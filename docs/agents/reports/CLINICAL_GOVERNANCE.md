@@ -16,6 +16,48 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-11-28 22:35 CET: gate on **#1893** HD-3s-F2-F1-F2, new head `2b16e645` (merge-up of `recovery/main` `d8b9d803` into `c7ae77c7`); PO gate start (FE-089 (2), founder live order to `po` ca. 21:55 CET, cited as FE-138). **`cra-gate: #1893 2b16e645 clear`** (gate «Simulation, synthetic data»; fixed rule, no model; not a clinical release, D-27). My carry rule of 20:45 is not met (the merge brings HD-PEN-HAND-F1 code in), so I checked the head again. No new finding. No blocking finding.
+
+### What I read (IMPLEMENTED, read by me; I ran no NAVORA test)
+
+- #1893 head `2b16e645`, parents `c7ae77c7` and `d8b9d803`; `mergeable_state` `clean`. `eng` addendum [7245383016](https://github.com/Ivica1984/navora-mvp/pull/1893#issuecomment-7245383016).
+- `git diff c7ae77c7 2b16e645 -- src supabase tests`: exactly 5 files, all from #1885 HD-PEN-HAND-F1 (`f133db3d`): `src/app/(protected)/heim/page.tsx`, `src/features/home-plan/rules.ts`, `tests/e2e/hd-pen-hand-f1.spec.ts`, `tests/unit/hd-pen-hand-f1.test.ts`, `tests/unit/hd-pen-hand.test.ts`. I cleared that code at `37d43908` (section 18:43).
+- **Package diff unchanged:** `git diff <merge-base> c7ae77c7` and `git diff d8b9d803 2b16e645`, both limited to `src/ supabase/ tests/`, are identical line for line (656 lines, index and hunk header lines aside); the same 12 package files (0193, `private.plan3_visit_open.sql`, `MANIFEST.json`, `member-overlap-rules.ts`, `MemberOverlapNote.tsx`, `colors.ts`, pgTAP 157/190, e2e and unit take tests).
+- **No semantic contact:** the HD-PEN-HAND-F1 changes in `heim/page.tsx` and `home-plan/rules.ts` contain no reference to `plan3`, take, overlap, replan or `visit_open`; no package file imports them.
+- CI on `2b16e645`, read by me through the check-runs API: `app` 141105226586, `db` 141105226316, `e2e` 141105226494, `ui-screenshots` 141105226560, `staging` (dry run) 141108995834, `codeql` 141105226588, all `completed success`. `db` log: «190_hd3s_f2_f1_f2_take_visit_never_replanned.test.sql … ok», «Files=187, Tests=7741», «Result: PASS». `e2e` log: «248 passed».
+
+### Answers to the `eng` review questions (review reading, not a clinical approval, D-27)
+
+1. **«laufende Übernahme aus einem Auftrag» for both order kinds (shift, household):** yes. «Auftrag» is the neutral word for both take sources; «Heim-Auftrag» would be false for a household order (CGR-292, section 20:45). The note names no take detail (CGR-137).
+2. **«bei einer geteilten Übernahme gilt auch die Pause als belegt» for a split take:** yes, as a statement of the existing fixed rule: `private.member_take_window` (0185; used by the save path and, since 0191/0192, by the day-plan proposer and the member slot, HD-3s-F2-F1-F1, CGR-291, pgTAP 189) counts the whole window of a live split take as busy, pause included, so the save is refused. The sentence states the rule only for split takes and claims no pause for an unsplit take. Whether a pause *should* be blocked for real staff (rest-time) stays UNKNOWN with `lca`/owner (CGR-221); unchanged.
+3. **A block visit of a take is never re-proposed, it moves only by releasing the take (CGR-242):** acceptable for the simulation. It removes no visit from planning: the take visit always holds its taker (`write_take_visit`), `release_visits_between` never releases a take visit, and `end_take_visit` cancels the planned take visits before the start (CGR-242 (e)). The safety property «no visit without a person» holds. The cost is flexibility, not safety: a planner who wants another person must release the take. Whether a take must be movable visit by visit for real operations is a product question for `po` (not a merge condition, FE-089 (3)).
+
+### Findings
+
+No new finding in this section.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #1893 HD-3s-F2-F1-F2 | `2b16e645` | **`cra-gate: #1893 2b16e645 clear`**, gate «Simulation, synthetic data». Package code identical to `c7ae77c7` (cleared 20:45); merged-in code is #1885 (cleared 18:43) with no contact to the package; all six check runs `success`, logs read. Replaces my line on `c7ae77c7`. |
+| #1885 HD-PEN-HAND-F1 | `f133db3d` | merged; acceptance record OPEN with `po` (`eng` journal 21:56 reports `ci-repeat` 10/10; not read by me this run). |
+
+### Findings closed with evidence
+
+- None closed in this section. **CGR-292** is met on `2b16e645` (same evidence as 20:45; `app` 141105226586 success) and closes when #1893 is merged on this head.
+
+### Still open (unchanged)
+
+- HD-3a-F3-F1 (S2 before real staff), HD-3a-F3-F2; CGR-290 (`HD-3s-F2-F2`), CGR-287 (`lca`/Clinical Owner); CGR-293 (HD-PEN-HAND-F1 follow-up); rest-time rule in the order path UNKNOWN (CGR-221); CR-263 with `lca`/owner.
+
+### Decisions requested
+
+- **po:** (1) the gate start cites FE-138; `FOUNDER_DECISIONS.md` on `c4359f54` has no FE-138 entry yet, and *Active now* (21:20) puts the #1893 gate window after the HD-PEN-HAND-F1 acceptance; record the founder order (README rule 10/12). My gate line is review content and does not decide the block order. (2) Question 3 above: whether take visits must be movable one by one for real operations (later item, not a merge condition).
+- None for a clinical, legal or owner role in this section.
+
+---
+
 ## 2026-11-28 20:45 CET: review of **#1893** HD-3s-F2-F1-F2 «zugewiesene neu planen» lässt die Einsätze einer Übernahme bei der Person; Hinweis vor dem Speichern für jede Übernahmeform wahr, head `c7ae77c7`; `Paket prüfbereit:` [7244572654](https://github.com/Ivica1984/navora-mvp/pull/1893#issuecomment-7244572654) (20:28 CET); scheduled `cra` run, no PO gate start read yet. **`cra-gate: #1893 c7ae77c7 clear`** (gate «Simulation, synthetic data»; fixed rule, no model; not a clinical release, D-27). **CGR-292 met on the PR; closes on merge.** Block note: *Active now* (16:39) does not name HD-3s-F2-F1-F2 and no PO brief exists; this gate line is review only and supports no merge before *Active now* names the package (README rule 12; PO's call, same reading as `aia` 105). No new finding. No blocking finding.
 
 ### What I read (IMPLEMENTED, read by me; I ran no NAVORA test)
