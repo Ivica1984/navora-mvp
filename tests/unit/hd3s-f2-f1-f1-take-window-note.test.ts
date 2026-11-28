@@ -30,7 +30,8 @@ describe("memberBusyNote", () => {
     const note = memberBusyNote("take_window", colleague);
     expect(note).toEqual({ kind: "take_window", text: memberTakeWindowText("Synth A") });
     expect(note?.text).toBe(
-      "Synth A hat zu dieser Zeit eine laufende geteilte Übernahme. Die Pause zwischen den Blöcken gilt als belegt. So wird nicht gespeichert.",
+      // HD-3s-F2-F1-F2 (CGR-292, UXR-319): wording true for every take shape, with the next step.
+      "Synth A hat zu dieser Zeit eine laufende Übernahme aus einem Auftrag; bei einer geteilten Übernahme gilt auch die Pause als belegt. So wird nicht gespeichert. Andere Zeit oder andere Person wählen.",
     );
     expect(note?.text).not.toContain("in diesem oder einem anderen Team");
   });

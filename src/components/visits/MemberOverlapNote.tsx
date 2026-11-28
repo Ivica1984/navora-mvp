@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { getMemberOverlapFact } from "@/features/visits/overlap-commands";
 import { memberBusyNote, type MemberBusyFact } from "@/features/visits/member-overlap-rules";
 import type { OverlapSlot } from "@/components/visits/OverlapNote";
+import { ATTENTION_LINE_CLASS } from "@/lib/ui/colors";
 
 /**
  * PLAN3-16 (ADR-161, `cra` CGR-137): whether the chosen member already has a visit at the form's times, in any team.
@@ -58,9 +59,10 @@ export default function MemberOverlapNote({ id, note, answered, kind = null }: {
   return (
     // data-read: whether the answer for the current member and times has arrived (tests wait on it).
     // HD-3s-F2-F1-F1 (UXR-302): a take window is stated as the coming refusal (tone warning), still a polite status.
+    // HD-3s-F2-F1-F2 (UXR-320): in the shared attention amber (ATTENTION_LINE_CLASS), not an own amber look.
     <p id={id} data-testid="member-overlap-note" data-tone={refusal ? "warning" : "info"} data-kind={kind ?? undefined}
       data-read={answered ? "yes" : "no"} role="status" aria-live="polite"
-      className={note ? (refusal ? "rounded-lg border border-amber-700 bg-amber-50 p-2 text-sm font-semibold text-amber-950"
+      className={note ? (refusal ? ATTENTION_LINE_CLASS
         : "rounded-lg border border-stone-300 bg-white p-2 text-sm text-stone-700") : "sr-only"}>
       {note ?? ""}
     </p>

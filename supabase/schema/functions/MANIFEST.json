@@ -938,6 +938,13 @@
       ]
     },
     {
+      "name": "private.plan3_visit_open",
+      "required": [
+        "SET search_path TO ''",
+        "v.order_take_id is null"
+      ]
+    },
+    {
       "name": "private.plan3_confirm_overlaps",
       "required": [
         "SECURITY DEFINER",
