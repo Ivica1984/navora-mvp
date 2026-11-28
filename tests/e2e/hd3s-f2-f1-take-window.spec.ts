@@ -117,8 +117,13 @@ for (const [width, days] of [[1440, 161], [390, 168]] as const) {
     const note = form.getByTestId("member-overlap-note");
     await expect(note).toHaveAttribute("data-read", "yes");
     // HD-3s-F2-F1-F1 (UXR-302, migration 0192): the note states the coming refusal before the click, not information.
-    await expect(note).toContainText("hat zu dieser Zeit eine laufende geteilte Übernahme");
+    // HD-3s-F2-F1-F2 (CGR-292, UXR-319): wording true for every take shape, with the next step at 12:00.
+    await expect(note).toContainText("hat zu dieser Zeit eine laufende Übernahme aus einem Auftrag");
+    await expect(note).toContainText("bei einer geteilten Übernahme gilt auch die Pause als belegt");
     await expect(note).toContainText("So wird nicht gespeichert.");
+    await expect(note).toContainText("Andere Zeit oder andere Person wählen.");
+    // UXR-320: the shared attention amber.
+    await expect(note).toHaveClass(/border-amber-800/);
     await expect(note).not.toContainText("in diesem oder einem anderen Team");
     await expect(note).toHaveAttribute("data-tone", "warning");
     await expect(form.getByRole("button", { name: "Einsatz speichern" })).toHaveAttribute("aria-describedby", /member-overlap-plan-/);
@@ -161,7 +166,8 @@ for (const [width, days] of [[1440, 161], [390, 168]] as const) {
     // HD-3s-F2-F1-F1 (UXR-302): the move form states the coming refusal before the click as well.
     const moveNote = move.getByTestId("member-overlap-note");
     await expect(moveNote).toHaveAttribute("data-read", "yes");
-    await expect(moveNote).toContainText("eine laufende geteilte Übernahme");
+    await expect(moveNote).toContainText("eine laufende Übernahme aus einem Auftrag");
+    await expect(moveNote).toContainText("Andere Zeit oder andere Person wählen.");
     await expect(moveNote).toHaveAttribute("data-tone", "warning");
     await move.getByRole("button", { name: "Verschieben" }).click();
     const moveReason = planned.getByTestId("command-error");
