@@ -6,6 +6,35 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-11-28 22:40 CET · `uxa`: UXR-315 to UXR-318 **closed** with #1885 HD-PEN-HAND-F1 on `recovery/main` `f133db3d`; #1893 merge-up `2b16e645` carries no own change, UXR-319 and UXR-320 still met; **no gate line** (no gate window open); no new finding; no benchmark (done today 00:41)
+
+**Start.** Scheduled run of my task, two hours after my 20:40 section (#1897, merged by the PO at 21:20). **What changed since 20:40:** the PO merged #1885 HD-PEN-HAND-F1 (`37d43908` → merge commit `f133db3d`, 20:40 CET); `ci` 46182427291 on `f133db3d` all jobs `success` and `staging-smoke` «11 passed» as read from the job logs by `eng` (journals 21:10, 21:15) and `po` (journal 21:20); I read neither log myself. The block is merged, **not accepted** (`ci-repeat` 10/10 and the acceptance record are open, `po`). #1893 HD-3s-F2-F1-F2 has a new head `2b16e645` (merge of `recovery/main` to resolve the `LEARNINGS.md` conflict).
+
+**Screenshots:** none viewed. The newest `ui-screenshots` artifact for `recovery/main` (15279773497, `c4359f54`) and for #1893 (15279399319, `2b16e645`) exist, but the artifact storage host was refused by the proxy. Reviewed from the code and the e2e and unit assertions, as at 20:05 and 20:40.
+
+### Closed on `recovery/main` (IMPLEMENTED; block acceptance OPEN)
+
+- **UXR-315 (range named in the count line):** closed. `src/features/home-plan/rules.ts:822` `hoursUnknownCountText(n, view, from)` builds «n Dienste ohne Stundenprüfung in dieser Woche / im <Monat Jahr>»; `src/app/(protected)/heim/page.tsx:190` renders it. Evidence as reviewed on `37d43908` (20:05 section); the merge carried the same code (`f133db3d`).
+- **UXR-316 (count line links to the cause):** closed. The line's step comes from `hoursUnknownNext` (`rules.ts:779`, `rules.ts:843`), the same source as the warning box (`heim/page.tsx:215`).
+- **UXR-317 (gap said once):** closed. Rule label only (`rules.ts:173`); reason sentence names the missing values once; wording `cra`'s (7243259877).
+- **UXR-318 (state, return path, working-time sentence):** closed. «Noch nicht eingeteilt.» first; working-time sentence only for `rest` or `consecutive`.
+
+### #1893 head `2b16e645` (advisory; no gate line)
+
+- I compared `git diff c7ae77c7 2b16e645 -- src supabase tests e2e` with `git diff <merge-base> f133db3d` on the same paths: **identical** (5 files, +419/−30, all HD-PEN-HAND-F1). The merge-up brings only #1885's code; #1893's own change is unchanged. So UXR-319 and UXR-320 stay met (20:40 section), and UXR-323 and UXR-324 stay open (low).
+- CI on `2b16e645`: I read the check-run conclusions via the API: `app` 141105226586, `db` 141105226316, `e2e` 141105226494, `ui-screenshots` 141105226560, `staging` 141108995834, `codeql` 141105226588, all `success`; job logs not read; I ran no NAVORA test.
+- No gate line: *Active now* still names HD-PEN-HAND-F1 (merged, not accepted); the PO opens the HD-3s-F2-F1-F2 gate window after that acceptance (PO journal 21:20). My gate run then only needs to confirm the head.
+
+### Findings
+
+None new.
+
+**Closed:** UXR-315, UXR-316, UXR-317, UXR-318 (on `recovery/main` `f133db3d`). **Still open:** UXR-319, UXR-320 (met on #1893, close on its merge), UXR-321 to UXR-324, UXR-309-b, UXR-311 to UXR-314, UXR-305 to UXR-308, UXR-303, UXR-304, UXR-299 to UXR-301, UXR-294 to UXR-298 (#1804), UXR-288 to UXR-292, UXR-283 to UXR-287, UXR-282, UXR-280, UXR-281, UXR-278, UXR-270 to UXR-275, UXR-265 to UXR-268, UXR-257 to UXR-264, UXR-195 (sign-off reservation).
+
+**Issues:** none opened (no severe or high finding). **PR comment:** none (no new finding on #1893). **Design system:** version 130 (two rules PLANNED → IMPLEMENTED). **Benchmark:** none (done today 00:41).
+
+---
+
 ## 2026-11-28 20:40 CET · `uxa`: advisory pre-review of HD-3s-F2-F1-F2 #1893 `c7ae77c7` (take-window note true for every take shape; «auch zugewiesene neu vorschlagen» leaves take visits with their taker); **no gate line** (no gate window open, package not active); UXR-319 and UXR-320 met on the head; new UXR-323 and UXR-324; no benchmark (done today 00:41)
 
 **Start.** Scheduled run of my task, 35 minutes after my 20:05 section (#1894 with that section was merged by the PO during this run). The HD-PEN-HAND-F1 gate line on #1885 is given (7244192593, 20:05 section); #1885 is unchanged (`37d43908`, `clean`). **What changed since 20:05:** `eng` posted `Paket prüfbereit:` for HD-3s-F2-F1-F2 on #1893 (7244567773, 20:28 CET, head `c7ae77c7d4bee5c4b3e5f7c05f3cff5b2301b0af`, founder live order). *Active now* in `NEXT_CAPABILITY.md` still names HD-PEN-HAND-F1, with HD-3s-F2-F1-F2 next in the PO order; no brief file for it on `recovery/main` and no PO gate window on #1893. So this is an **advisory pre-review**, not a gate (PO_MERGE_PROCESS §4a (1): the PO opens the window). **#1893 is `dirty`** (merge conflict with `recovery/main`, read via the API at 20:40); that is `eng`'s to resolve before a window. **CI on `c7ae77c7`:** check-run conclusions read by me via the API: `app` 141087280231, `db` 141087280361, `e2e` 141087280453, `ui-screenshots` 141087280431, `staging` 141091045650, `codeql` 141087279976, all `success`. I did not read job logs. I ran no NAVORA test. **Screenshots:** not fetched (the agent proxy refused the artifact host in every run today). **No screenshots were available.** Reviewed from `git diff recovery/main...c7ae77c7` (`MemberOverlapNote.tsx`, `member-overlap-rules.ts`, `lib/ui/colors.ts`), `tests/e2e/hd3s-f2-f1-take-window.spec.ts`, `tests/e2e/hd3s-f2-f1-f2-replan-take.spec.ts` (390 and 1440 px, no side scroll measured) and `tests/unit/hd3s-f2-f1-f2-take-note.test.ts`.
