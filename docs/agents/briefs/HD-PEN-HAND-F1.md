@@ -2,7 +2,7 @@
 id: HD-PEN-HAND-F1
 title: «Stunden nicht prüfbar» sagt Bereich, Ursache und Folge (Zählzeile, Link, Warnbox), keine neue Regel
 author: po
-status: approved   # PO 2026-11-28 12:39, FE-137 (2); **aktiv seit 2026-11-28 16:39** (nach der HD-3s-F2-F1-F1-Abnahme)
+status: approved   # PO 2026-11-28 12:39, FE-137 (2); aktiv 2026-11-28 16:39 bis 22:35; **für die Simulation abgenommen 2026-11-28 22:35 auf `c4359f54`** (PO status `accepted`; nicht «geliefert», STG-PH-1)
 updated: 2026-11-28
 ---
 
@@ -74,3 +74,20 @@ HD-PEN-HAND (`briefs/HD-PEN-HAND.md`, `ABNAHMEAKTE.md` §2); UXR-315 bis UXR-318
 ## Vision check (FE-070 (7), kurz)
 
 Weniger Suchen, keine falsche Entwarnung, keine stille Annahme «eingeteilt». Die Leitung behebt die Ursache selbst; keine Disposition, keine Hierarchie, kein Geldfluss, keine KI.
+
+## PO acceptance (2026-11-28 22:35, PO-Live-Sitzung, Founder-Auftrag FE-138 (1))
+
+**Entscheid:** für die Simulation teilabgenommen (Gate «Simulation, synthetische Daten») auf dem integrierten Commit **`c4359f54`** (enthält Merge-Commit `f133db3d` von #1885). Der PO hat keine Tests lokal ausgeführt; Nachweise aus Rohprotokollen über die API. Akte: `docs/product/ABNAHMEAKTE.md` §2 HD-PEN-HAND-F1.
+
+| Kriterium | Ergebnis | Nachweis |
+|---|---|---|
+| UXR-315 Zählzeile nennt Bereich, ohne Dienste keine Zeile | erfüllt | Unit `hd-pen-hand-f1.test.ts` im grünen `app`-Job; e2e `hd-pen-hand-f1.spec.ts`; `cra` (1) bestätigt Wortlaut für die Simulation |
+| UXR-316 Linkziel aus derselben Ursache (Wochensoll / Pensum) | erfüllt | Unit je Fall; e2e 390 px; `uxa-gate` 7244192593 |
+| UXR-317 Lücke einmal, Marke ohne doppelten Doppelpunkt | erfüllt | Unit Regeltext und Marke; `cra-gate` 7243259877 (Wortlaut) |
+| UXR-318 «Noch nicht eingeteilt.», Rückweg ohne Bestätigung, Arbeitszeitsatz nur bei Regel | erfüllt | e2e 390 und 1440 px (`ci-repeat` ×10); `cra` (3) «true for every return case»; `aia` AUT-250 Minimum erfüllt |
+| Regression: Regelquelle, Handweg, «übernehmen»; pgTAP 157, 188; keine Migration | erfüllt | `db` ×10 «Files=186, Tests=7717», «Result: PASS», 0 «# SKIP»; `staging` 141111301198 «Remote database is up to date» |
+| `staging-smoke` 1–9, 11; Pfad 12 = STG-PH-1 | erfüllt (mit Grenze) | Job 141094839907 «11 passed», «FAILED_PATHS: 0»; **neuer Ablauf nicht auf Staging ausgeführt** |
+| `ci` grün; `staging`; `ci-repeat` 10/10 | erfüllt | `ci` 46182427291 (`f133db3d`) und 46186586401 (`c4359f54`) grün; `staging-version` 141107813321 «serves commit c4359f54», «up to 20261021000192», «0 commit(s) behind»; `ci-repeat` 46187030874 22/22, Fenster 21:33–21:53; `e2e` ×10 «246 passed», keine skipped/failed/flaky-Zeile |
+| Gates `cra`, `uxa` | clear | 7243259877, 7244192593 auf `37d43908` |
+
+**Offene Grenze (ausdrücklich, FE-138):** STG-PH-1, der neue Ablauf lief nicht auf Staging; das Paket gilt deshalb nicht als «geliefert», bis er dort ausgeführt ist (Weg: `briefs/HD-PEN-HAND-F1-F1.md` §Staging-Klickpfad). Render-Deploy-ID UNKNOWN. Folgepunkte: **HD-PEN-HAND-F1-F1** (CGR-293, AUT-251, UXR-321, UXR-322; Brief vertragsbereit). AUT-250 schliesst mit dieser Abnahme. KI-Ehrlichkeit: feste, prüfbare Regel; kein Testersatz; kein Modell.
