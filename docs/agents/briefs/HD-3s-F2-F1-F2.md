@@ -1,0 +1,72 @@
+---
+id: HD-3s-F2-F1-F2
+title: «auch zugewiesene neu vorschlagen» lässt Übernahme-Einsätze bei der Person, die übernommen hat; Hinweis vor dem Speichern für jede Übernahmeform wahr
+author: po
+status: approved   # PO 2026-11-28 20:39 (Entscheid D nach dem Merge von #1885); **aktiv erst mit der Abnahme von HD-PEN-HAND-F1**
+updated: 2026-11-28
+---
+
+# HD-3s-F2-F1-F2 — Übernahme-Einsätze werden nie neu vorgeschlagen
+
+Block: **HEIM-DP**. Bündelt die benannten Folgepunkte der HD-3s-F2-F1-F1-Abnahme (`ABNAHMEAKTE.md` §2, 2026-11-28 16:39): `aia` AUT-248 (Probe #1868 §4), `cra` CGR-292, `uxa` UXR-319, UXR-320. Reihenfolge: HD-PEN-HAND-F1 (gemergt 2026-11-28 20:39, `f133db3d`, Abnahme offen) → **HD-3s-F2-F1-F2** → HD-PEN-HAND-F1-F1 → HD-3b-0.
+
+**Abweichung (FE-070 (2)):** `eng` hat das Paket vor diesem Brief gebaut (PR #1893, `Paket prüfbereit:` 7244572654 auf `c7ae77c7`, mit Verweis auf einen Live-Auftrag des Founders, der in `FOUNDER_DECISIONS.md` nicht steht: UNKNOWN). Dieser Brief übernimmt den Vertrag aus dem PR-Text und fügt keine weitere Merge-Bedingung hinzu. Kein Merge und kein Gate-Fenster, bevor *Active now* dieses Paket nennt (README Regel 12).
+
+## Problem
+
+Im Team-Tagesplan (`/team/tagesplan`) mit «auch zugewiesene neu vorschlagen» gab der Vorschlag die Block-Einsätze einer laufenden Übernahme (ein Auftrag, den ein Mitglied übernommen hat) als Vorschlagszeilen aus, auch mit einer anderen Person. Jede Bestätigung lehnte diese Zeilen mit `not_open` ab (IMPLEMENTED laut Probe #1891, `db`-Job 141070329009, pgTAP 190 Tests 2–3 rot). Die Leitung sah Vorschläge, die nie bestätigt werden konnten. Der Hinweis vor dem Speichern bei «Einsatz planen» / «Einsatz verschieben» war bei einer geteilten Übernahme nicht für die Pause wahr und nannte keinen nächsten Schritt (CGR-292, UXR-319); er hatte eine eigene Farbe (UXR-320).
+
+## Users and journey step
+
+Teamleitung und Teammitglieder im Tagesplan und in «Einsatz planen / verschieben»; Schritt «Planning» (Heim-Auftrag → Übernahme → Tagesplan).
+
+## Outcome
+
+Ein Vorschlag nennt nur Zeilen, die bestätigt werden können; Übernahme-Einsätze bleiben bei der Person, die übernommen hat. Der Hinweis vor dem Speichern ist für jede Übernahmeform wahr und sagt, was zu tun ist.
+
+## Acceptance criteria
+
+- [ ] **AUT-248:** mit «auch zugewiesene neu vorschlagen» erscheinen Block-Einsätze einer laufenden Übernahme nicht als Vorschlagszeile; sie zählen weiter als Last und belegte Zeit der übernehmenden Person; gewöhnliche zugewiesene Einsätze werden weiter vorgeschlagen. pgTAP (positiv und negativ), rot vorher (Probe #1891), grün nachher.
+- [ ] Die Regel ist dieselbe wie in der Bestätigung (BK-E1B-A, `order_take_id`): der Vorschlag wählt nichts, was die Bestätigung grundsätzlich ablehnt.
+- [ ] **CGR-292 / UXR-319:** der Hinweis vor dem Speichern ist wahr für eine Übernahme mit einem Block, für einen Einsatz in einem Block und für einen in der Pause einer geteilten Übernahme, und endet mit dem nächsten Schritt. Wortlaut PROPOSED, von `cra` und `uxa` bestätigt; Unit je Form.
+- [ ] **UXR-320:** der Hinweis nutzt die gemeinsame Aufmerksamkeitsfarbe; `data-tone="warning"` bleibt unverändert.
+- [ ] **Negativ / Berechtigung:** kein Weg, auf dem ein Vorschlag einen Übernahme-Einsatz einer anderen Person zuweist; keine Zugriffs- oder Zugangsende-Prüfung umgangen; Rechte der Funktion unverändert (IMMUTABLE, leerer `search_path`, kein SECURITY DEFINER, `revoke` wie bisher; pgTAP 157).
+- [ ] Migration nur als ganze Funktion aus der kanonischen Datei (`supabase/schema/functions/`), idempotent; keine Tabelle, Spalte, RLS, Grant oder Audit geändert.
+- [ ] e2e bei 390 und 1440 px auf eigenen Tagen und eigenem Team (e2e-Isolation).
+- [ ] `ci` grün auf dem Kopf; nach dem Merge `staging`-Job wendet die Migration auf `navora-staging` an; `staging-smoke` Pfade 1–9 und 11 grün; dann `ci-repeat` 10/10 (`db`, `e2e`). Neuer Ablauf auf Staging: bekannte Grenze STG-PH-1 (Seed ohne laufende Übernahme), vorab genannt.
+
+## Rules and their input class
+
+Keine neue fachliche Regel: eine bestehende Regel der Bestätigung (BK-E1B-A) gilt jetzt auch im Vorschlag. Input-Klasse *visit/schedule fact*, synthetisch. Kein klinischer Wert, keine Schwelle.
+
+## AI leverage
+
+1. Entfernen: Vorschläge, die nie bestätigt werden können, und das Suchen, warum sie scheitern. 2. Regel: fest (PLAN3-Regelvorschlag). 3. Überwachen: der Hinweis sagt vor dem Speichern, was belegt ist. 4. KI: **keine** (feste Regel, kein Modell, kein Test-Ersatz). 5.–7. Die Teamleitung bestätigt jede Zeile selbst. Messgrösse: Anteil der Vorschlagszeilen, die beim Bestätigen mit `not_open` scheitern, = 0 im e2e-Fall.
+
+## Integration (FE-136)
+
+1. Sichten: Team-Tagesplan, «Einsatz planen / verschieben»; `/heim`, `/field` unverändert. 2. Datensätze: keine neuen; liest `visits.order_take_id`. 3. Nachgelagert: unverändert (Übernahme, Freigabe über `release_visits_between` wie bisher). 4. Benachrichtigung: keine (ehrliche Grenze). 5. Schutz: Bestätigung prüft unverändert unter Sperren; Funktion ohne SECURITY DEFINER. 6. Staging-Pfad: STG-PH-1.
+
+## Gates
+
+`cra` (CGR-292, Fragen 1–3 im Bereitbericht), `uxa` (UXR-319, UXR-320, 390/1440 px). `lca` nicht für die Simulation. Ein Gate-Fenster nach `Paket prüfbereit:` auf dem dann aktuellen Kopf, erst wenn dieses Paket aktiv ist (FE-089 (2), FE-097).
+
+## Fixed residual list (FE-089 (3))
+
+Die Kriterien oben sind die vollständige Merge-Liste.
+
+## Out of scope
+
+Ablehnungstexte nach dem Speichern (`take-window.ts`); CGR-290; Ruhezeit auf dem Auftragsweg; ein Satz im Tagesplan, warum mit «auch zugewiesene» weniger Zeilen erscheinen (Vorschlag an `uxa`, eigener Folgepunkt); Verschieben eines Übernahme-Einsatzes ausser durch Freigabe der Übernahme (CGR-242).
+
+## Constraints and references
+
+HD-3s-F2-F1-F1 (`ABNAHMEAKTE.md` §2, 2026-11-28 16:39, `9d5d90fa`); Probe #1868 §4, Probe #1891; AUT-248, AUT-249 (`aia` 7244471726); CGR-292; UXR-319, UXR-320; BK-E1B-A (0143); ADR-233; FE-070 (2), FE-089 (3), FE-136, FE-137.
+
+## Open questions for engineering
+
+Keine neuen; die Gate-Fragen im Bereitbericht 7244572654 gelten.
+
+## Vision check (FE-070 (7), kurz)
+
+Keine falschen Vorschläge, die die Leitung prüfen und verwerfen muss; die Übernahme bleibt bei der Person, die sie gewählt hat (Teamautonomie). Keine Disposition, keine Hierarchie, kein Geldfluss, keine KI.
