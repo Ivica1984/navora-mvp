@@ -27,6 +27,18 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-11-28 / HD-3s-F2-F1-F2 #1893, Probe #1891, db-Job 141070329009] Gelernte Lektion: Was die Bestätigung grundsätzlich ablehnt, darf der Vorschlag gar nicht erst auswählen
+- **Was war das Fehlerbild?** Mit «auch zugewiesene neu vorschlagen» gab `private.plan3_lines` die beiden Block-Einsätze einer laufenden Übernahme als Vorschlagszeilen aus (Probe #1891, pgTAP 190 Tests 2–3 rot: 2 statt 0 Zeilen, 5 statt 3). Jede Bestätigung einer solchen Zeile endete mit `not_open`. Nichts Falsches wurde gespeichert, aber die Teamleitung sah Vorschläge, die sich nie bestätigen liessen.
+- **Was war die technische Ursache?** Zwei getrennte Regeln für dieselbe Frage «darf dieser Einsatz neu vergeben werden?»: die Auswahl des Vorschlags (`private.plan3_visit_open`, seit 0109) und die Bestätigung (BK-E1B-A in `aig1_apply_visit_responsible`: eine KI-Zeile vergibt nie einen Übernahme-Einsatz neu). Als BK-E1B-A in die Bestätigung kam, blieb die Auswahl unverändert. HD-3s-F2-F1-F1 hat danach nur die Pause behoben, nicht diesen Pfad; erst die Probe #1868 §4 fand ihn.
+- **Die verbindliche Lösungsregel ab jetzt:** Bekommt die Bestätigung eines Vorschlags eine neue Ablehnung für eine ganze Klasse von Datensätzen, bekommt die Auswahl des Vorschlags dieselbe Bedingung im selben Paket. Ein pgTAP zeigt am selben Fixture: keine Zeile des Vorschlags fällt unter diese Ablehnung (Vorschlag und Bestätigung lesen dieselbe Regel).
+- **Abgesichert durch:** pgTAP 190 §2 (keine Übernahme-Zeile mit `include_assigned`) und §5 (`propose_day_plan` speichert keine solche Zeile; die Bestätigung lehnt eine von Hand gebaute weiter mit `not_open` ab); MANIFEST `required` «v.order_take_id is null» für `private.plan3_visit_open` (pgTAP 157). Allgemeiner Check «jede PLAN3-Zeile besteht die Offen-Prüfung der Bestätigung»: OPEN (Vorschlag ADR-233).
+
+### [2026-11-28 / HD-3s-F2-F1-F2 #1893, eigene Arbeitsweise] Gelernte Lektion: Eine Statuszeile ohne PO-Brief braucht eine offene Herkunftsangabe
+- **Was war das Fehlerbild?** `node scripts/agents-check.mjs` lehnte die neue Zeile HD-3s-F2-F1-F2 mit Herkunft `po` ab («neither in NEXT_CAPABILITY.md nor in briefs/»), weil das Paket auf Founder-Auftrag startete, bevor der PO einen Brief schrieb.
+- **Was war die technische Ursache?** Die Prüfung kennt nur `po` (mit Queue-Zeile oder Brief) und `eng-proposal`. Den Brief zu schreiben ist Sache des PO.
+- **Die verbindliche Lösungsregel ab jetzt:** Ohne PO-Brief keine erfundene Herkunft: `eng-proposal` setzen und in «Deviations» offen sagen, dass der Auftrag vom Founder bzw. PO kommt und der Brief fehlt; den Brief nicht selbst anlegen.
+- **Abgesichert durch:** `agents-check` (Herkunftsprüfung, läuft im `app`-Job).
+
 ### [2026-11-28 / HD-3a-F1 Nachlauf, #1848] Gelernte Lektion (Arbeitsweise): Lektion im selben Lauf wie der Fix, LEARNINGS zu Beginn lesen
 - **Was war das Fehlerbild?** Der Fix #1848 (e2e-Wochen-Isolation) wurde ohne Eintrag in dieser Datei fertig gemeldet und gemergt (`c2a38a9a`); die Lektion kam erst in einem Folge-PR. Nach Regel 2 war der Fix-Commit damit nicht fertig, die Zeile «Lektionen:» fehlte in der Übergabe.
 - **Was war die technische Ursache?** `eng` las zu Beginn des Laufs 2026-11-28 02:10 `LEARNINGS.md` nicht. Die Lauf-Anweisung nennt die Datei nicht; die `CLAUDE.md`-Fassung im Sitzungskontext war eine ältere ohne den LEARNINGS-Absatz. Die einschlägige Lektion 2026-11-25 («Staging-Smoke-Pfade teilen eine Pflegekraft: der Tag muss für sie frei sein») beschreibt dasselbe Muster und hätte den Fehler beim Schreiben des Specs in #1838 verhindern können.
