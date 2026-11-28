@@ -884,6 +884,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control status:** the AUT-235 control (a proposer reads the same busy truth as its confirmer) holds for open visits in the pause of a split take on branch #1872; for assigned take visits under «zugewiesene neu planen» it does not yet (AUT-248, medium; probe #1868 §4). Entry condition for AI1-F1 «every proposed line is confirmable on unchanged inputs»: partly met. AUT-249 (low): a pre-save note that announces a refusal should also name the next step. AUT-250 (medium): the missing value, entered by the lead in the warning box, replaces a confirmation; no value is filled in by NAVORA or an AI.
 - **Catalogue:** unchanged. No agent added. Stage 1 synthetic only; stage 0 real data.
 
+**HD-3s-F2-F1-F1 accepted, HD-PEN-HAND-F1 PR #1885, draft #1893 (`aia` 2026-11-28 20:18, review 105, AUT-251):**
+- **Label check:** HD-3s-F2-F1-F1 (accepted `9d5d90fa`), HD-PEN-HAND-F1 (#1885, `37d43908`, not merged) and HD-3s-F2-F1-F2 (draft #1893, not active) are fixed rules, navigation and display («Keine KI»). No model, no proposed AI value.
+- **Control status:** new control pattern on #1885, supported: a return path never carries an earlier confirmation; the database re-reads every rule when the person comes back (no stale rule list confirmed). The AUT-235 control (proposer reads the confirmer's busy truth) is accepted for the pause of a split take and implemented on draft #1893 for assigned take visits (AUT-248): one predicate shared by proposer and confirm. AUT-251 (low): keep the pending assignment after a failed save as well.
+- **Catalogue:** unchanged. No agent added. Stage 1 synthetic only; stage 0 real data.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -990,3 +995,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-11-28 02:18 | `aia` | §12: block «HD-3a-F1 merged, ENG-PH1, ADR-231 draft HD-3a-F3»: label check (fixed rules and arithmetic, «Keine KI»); AUT-243, AUT-244 (PROPOSED, medium), AUT-245 (PROPOSED, low); AUT-241 implemented in `bf9185c0`. No agent added or removed |
 | 2026-11-28 08:19 | `aia` | §12: block «HD-3a-F3 merged, HD-3a-F1 accepted, ADR-232 draft HD-PEN-HAND»: label check (fixed rules and arithmetic, «Keine KI»); AUT-246, AUT-247 (PROPOSED, medium); AUT-241, AUT-245 closed; AUT-240 implemented in `bf64e753`. No agent added or removed |
 | 2026-11-28 14:25 | `aia` | §12: block «HD-PEN-HAND accepted, HD-3s-F2-F1-F1 branch #1872, HD-PEN-HAND-F1 brief»: label check (fixed rules and display, «Keine KI»); AUT-248, AUT-250 (PROPOSED, medium), AUT-249 (PROPOSED, low); AUT-247 (1), (2) closed; AUT-235 implemented on branch #1872. No agent added or removed |
+| 2026-11-28 20:18 | `aia` | §12: block «HD-3s-F2-F1-F1 accepted, HD-PEN-HAND-F1 PR #1885, draft #1893»: label check (fixed rules and navigation, «Keine KI»); return-path control (no carried confirmation) recorded; AUT-251 (PROPOSED, low); AUT-235 closed; AUT-248, AUT-249, AUT-250 (return path) implemented on branches. No agent added or removed |

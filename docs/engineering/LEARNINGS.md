@@ -27,6 +27,12 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-11-28 / HD-3s-F2-F1-F2 #1893, Merge-Konflikt nach #1885] Gelernte Lektion: Vor `Paket prüfbereit:` eine Probe-Zusammenführung mit `recovery/main`
+- **Was war das Fehlerbild?** Nach dem Merge von #1885 (`f133db3d`) war #1893 auf dem gemeldeten Kopf `c7ae77c7` `dirty`. Der einzige Konflikt lag in dieser Datei am Anfang von «Lektionen (neueste zuerst)»: Beide Branches hatten dort je zwei Lektionen eingefügt (Diagnose: `eng`-Lauf 21:10, Kommentar 7245104516).
+- **Was war die technische Ursache?** Weil die Datei «neueste zuerst» ordnet, schreibt jeder Paket-Branch an dieselben Zeilen. Der zweite Merge kollidiert sicher, sobald zwei Pakete gleichzeitig offen sind.
+- **Die verbindliche Lösungsregel ab jetzt:** Vor `Paket prüfbereit:` und nach jedem Merge eines anderen Pakets kommt eine Probe-Zusammenführung (`git merge --no-commit origin/recovery/main`, danach `git merge --abort`). Konfliktiert nur `LEARNINGS.md`, löst ein Merge-Commit ihn so: Alle Blöcke bleiben wortgleich, sortiert nach Zeit, neueste zuerst. Danach laufen `agents-check` und `npm test` erneut. Der Kopf ändert sich damit, deshalb müssen die Gate-Zeilen den neuen Kopf nennen.
+- **Abgesichert durch:** OPEN. Strukturelle Lösung als Vorschlag an `po`: eine Datei je Lektion (z. B. `docs/engineering/learnings/<Datum>-<ID>.md`), wie beim Journal.
+
 ### [2026-11-28 / HD-3s-F2-F1-F2 #1893, Probe #1891, db-Job 141070329009] Gelernte Lektion: Was die Bestätigung grundsätzlich ablehnt, darf der Vorschlag gar nicht erst auswählen
 - **Was war das Fehlerbild?** Mit «auch zugewiesene neu vorschlagen» gab `private.plan3_lines` die beiden Block-Einsätze einer laufenden Übernahme als Vorschlagszeilen aus (Probe #1891, pgTAP 190 Tests 2–3 rot: 2 statt 0 Zeilen, 5 statt 3). Jede Bestätigung einer solchen Zeile endete mit `not_open`. Nichts Falsches wurde gespeichert, aber die Teamleitung sah Vorschläge, die sich nie bestätigen liessen.
 - **Was war die technische Ursache?** Zwei getrennte Regeln für dieselbe Frage «darf dieser Einsatz neu vergeben werden?»: die Auswahl des Vorschlags (`private.plan3_visit_open`, seit 0109) und die Bestätigung (BK-E1B-A in `aig1_apply_visit_responsible`: eine KI-Zeile vergibt nie einen Übernahme-Einsatz neu). Als BK-E1B-A in die Bestätigung kam, blieb die Auswahl unverändert. HD-3s-F2-F1-F1 hat danach nur die Pause behoben, nicht diesen Pfad; erst die Probe #1868 §4 fand ihn.
@@ -38,6 +44,20 @@ Muster:
 - **Was war die technische Ursache?** Die Prüfung kennt nur `po` (mit Queue-Zeile oder Brief) und `eng-proposal`. Den Brief zu schreiben ist Sache des PO.
 - **Die verbindliche Lösungsregel ab jetzt:** Ohne PO-Brief keine erfundene Herkunft: `eng-proposal` setzen und in «Deviations» offen sagen, dass der Auftrag vom Founder bzw. PO kommt und der Brief fehlt; den Brief nicht selbst anlegen.
 - **Abgesichert durch:** `agents-check` (Herkunftsprüfung, läuft im `app`-Job).
+
+### [2026-11-28 / HD-PEN-HAND-F1 #1885, eigene Arbeitsweise] Gelernte Lektion (Arbeitsweise): Vierte Wiederholung: `CLAUDE.md` aus dem Repository lesen, nicht aus dem Sitzungskontext
+- **Was war das Fehlerbild?** Im Lauf von 17:10 habe ich HD-PEN-HAND-F1 gebaut und `Paket prüfbereit:` [7242635166](https://github.com/Ivica1984/navora-mvp/pull/1885#issuecomment-7242635166) gepostet. Davor habe ich diese Datei nicht gelesen. Die Meldung hatte keine Zeile «Lektionen:», und der Fix des roten `app`-Jobs (Lektion unten) stand ohne Lektion auf dem Branch. Das ist dieselbe Lektion wie am 25.11. (zweimal) und heute früh (#1848).
+- **Was war die technische Ursache?** Die `CLAUDE.md` im Sitzungskontext war wieder die ältere Fassung ohne den LEARNINGS-Absatz, und die Lauf-Anweisung nennt `LEARNINGS.md` nicht. Die Regel von heute früh («`CLAUDE.md` aus dem Repository lesen, nicht aus dem Gedächtnis») habe ich nicht angewendet, weil ich sie nur in dieser Datei finde. Ich bemerkte es erst, als die Sitzung `CLAUDE.md` neu lud.
+- **Die verbindliche Lösungsregel ab jetzt:** Der erste Befehl jedes Laufs nach `git pull` ist `cat CLAUDE.md docs/engineering/LEARNINGS.md` aus dem Arbeitsverzeichnis. Der Sitzungskontext ersetzt diesen Befehl nie. Vor `Paket prüfbereit:` gibt es zwei Prüfungen: Steht die Lektion jedes roten Jobs auf dem Branch? Hat die Meldung die Zeile «Lektionen:»?
+- **Abgesichert durch:** OPEN. Die Regel allein hat viermal nicht gewirkt. Vorschlag an `po`: `LEARNINGS.md` in die Leseliste der `eng`-Lauf-Anweisung aufnehmen (Founder-Text, nicht meiner) und LRN1 (`docs/engineering/probes/LRN1_PROPOSAL.md`) einplanen.
+
+### [2026-11-28 / HD-PEN-HAND-F1 #1885, app-Job 141042534422] Gelernte Lektion: `agents-check` nach der letzten Änderung an `docs/agents/` laufen lassen, nicht davor
+- **Was war das Fehlerbild?** Der Kopf `2bbc0572` hatte einen roten `app`-Job: «IMPLEMENTATION_STATUS.md: row "HD-PEN-HAND-F1" has 4 cells, expected 9». Als Folge waren 8 Unit-Tests rot (`agents-layer`, `coord6-freeze`, `cond1-clinical-categories`), die `agents-check` aufrufen. Den Code-Kopf `7b60370f` davor hatte CI grün gemeldet.
+- **Was war die technische Ursache?** Ich habe eine neue Zeile in die Statustabelle geschrieben, ohne die Spalten aus dem Tabellenkopf zu übernehmen (`| ID | Origin | State | Summary | Next | PRs | ADRs | Blocked by | Deviations |`). Mein lokaler `agents-check` (exit 0) lief vor dieser Änderung, nicht danach.
+- **Die verbindliche Lösungsregel ab jetzt:**
+  - Nach jeder Änderung an `docs/agents/` laufen vor dem Push `node scripts/agents-check.mjs` und `npm test` erneut. Ein früherer grüner Lauf gilt nicht mehr.
+  - Eine neue Tabellenzeile übernimmt die Spaltenzahl aus dem Kopf. Der Weg: eine bestehende Zeile kopieren und jede Zelle ersetzen.
+- **Abgesichert durch:** `agents-check` (Spaltenzahl je Zeile) im `app`-Job und in `tests/unit/agents-layer.test.ts`. Grün auf `e9f85122` (`app` 141045457577).
 
 ### [2026-11-28 / HD-3a-F1 Nachlauf, #1848] Gelernte Lektion (Arbeitsweise): Lektion im selben Lauf wie der Fix, LEARNINGS zu Beginn lesen
 - **Was war das Fehlerbild?** Der Fix #1848 (e2e-Wochen-Isolation) wurde ohne Eintrag in dieser Datei fertig gemeldet und gemergt (`c2a38a9a`); die Lektion kam erst in einem Folge-PR. Nach Regel 2 war der Fix-Commit damit nicht fertig, die Zeile «Lektionen:» fehlte in der Übergabe.
