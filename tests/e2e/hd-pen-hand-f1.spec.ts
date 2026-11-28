@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { zurichDay } from "./support/durchgang-time";
-import { addDays, weekStart } from "@/features/home-plan/rules";
+import { addDays, isoWeek, weekStart } from "@/features/home-plan/rules";
 
 // HD-PEN-HAND-F1 (brief docs/agents/briefs/HD-PEN-HAND-F1.md; UXR-315 to UXR-318), at 390 and 1440 px. No new rule:
 // the database decides `hours_unknown` (pgTAP 188); this spec pins what the lead sees and where the links lead.
@@ -10,7 +10,7 @@ import { addDays, weekStart } from "@/features/home-plan/rules";
 //   confirmation sent) and the database saves the shift without an override. Steps from the warning to the entered
 //   value: 2 (link, save).
 // - UXR-317: the rule line is «Stunden nicht prüfbar» only; the stored-shift mark has one colon.
-// - UXR-315 / UXR-316: the count line names «in dieser Woche» and links to the Pensum field of the first affected
+// - UXR-315 / UXR-316: the count line names its week (HD-PEN-HAND-F1-F1: «in KW n» for this future week) and links to the Pensum field of the first affected
 //   person; without affected shifts there is no line (this week is used by no other spec).
 // Weeks 238 and 245 days ahead (other /heim specs: weeks at most 217 days ahead, months 120, 280 and 315 days ahead).
 // The persons and their shifts are deleted from the local test database (port 54322 only) in afterAll. Synthetic data
@@ -144,7 +144,8 @@ for (const width of [390, 1440] as const) {
     await expect(early(thu).getByTestId("heim-assigned").filter({ hasText: ben }).getByTestId("heim-assigned-warning"))
       .toHaveText("Regel: Stunden nicht prüfbar (von Hand bestätigt)");
     const line = page.getByTestId("heim-hours-unknown-count");
-    await expect(line.getByTestId("heim-hours-unknown-text")).toHaveText("1 Dienst ohne Stundenprüfung in dieser Woche (davon 1 von Hand bestätigt)");
+    await expect(line.getByTestId("heim-hours-unknown-text")).toHaveText(
+      `1 Dienst ohne Stundenprüfung in KW ${isoWeek(wed)} (davon 1 von Hand bestätigt)`); // HD-PEN-HAND-F1-F1 CGR-293 (a): a future week
     await expect(line.getByTestId("heim-hours-unknown-weekly")).toHaveCount(0);
     await expect(line.getByTestId("heim-hours-unknown-note")).toHaveCount(0);
     const link = line.getByTestId("heim-hours-unknown-first");

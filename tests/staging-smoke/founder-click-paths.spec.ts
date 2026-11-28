@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { minutesBack, zurichDay } from "../e2e/support/durchgang-time";
 import { TAKE_HEADING } from "@/features/field/heading";
 import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
-import { addDays, dayLabel, monthStart, weekStart } from "@/features/home-plan/rules";
+import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, messageText, monthStart, weekStart } from "@/features/home-plan/rules";
 import { assertBelowRowCap, busyFromOrderLines, freeDayOffset, orderDaysFromLines, PATH5_MAX_WEEKS, path5GapDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, type Role } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
@@ -722,4 +722,117 @@ test("path 11: the home enters a monthly target for a person, reads Soll, geplan
 
   await remove();
   await expect(box.getByTestId("heim-month-target-none")).toContainText("kein Monatssoll: Wochenbudget gilt");
+});
+
+// HD-PEN-HAND-F1-F1 path 12 (brief docs/agents/briefs/HD-PEN-HAND-F1-F1.md, staging choice A, PO amendment 2026-11-28
+// 23:45; closes STG-PH-1 for the HD-PEN-HAND family): the home lead assigns a person without Pensum, follows «Pensum
+// eintragen» from the warning box, saves a refused value (the assignment stays open), saves a valid one and assigns
+// with «Jetzt einteilen». A dedicated synthetic person of Testheim Rhein, created once through the app, never one of the
+// example persons; a week about 15 months ahead that no other path uses. It cleans up at both ends, so a crashed run
+// leaves nothing that the next run or the proposer sees: at the start it reactivates her, resets her Pensum and removes
+// her assignment of the test week; at the end it removes the assignment, resets the Pensum and sets her inactive.
+// Needs the home's Wochensoll (path 7 fills it when «nicht eingetragen»).
+test("path 12: a person without Pensum: warning, «Pensum eintragen», refused value keeps it, valid value, «Jetzt einteilen» (390 px)", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  const NAME = "Smoke Pensum (synthetisch)";
+  const wed = addDays(weekStart(zurichDay(Date.now(), 470)), 2);
+  const cellOf = () => page.locator(`[data-testid="heim-day"][data-date="${wed}"] [data-testid="heim-cell"][data-station="Rhein 1"][data-shift="F"]`);
+  const mine = () => cellOf().getByTestId("heim-assigned").filter({ hasText: NAME });
+  const box = () => page.getByTestId("heim-rule-warning");
+  const sideScroll = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await page.getByTestId("heim-load-example").click();
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+  const openPerson = async () => {
+    await page.goto(`/heim?ansicht=personal&datum=${wed}`);
+    await page.getByTestId("heim-staff-link").filter({ hasText: NAME }).first().click();
+    await expect(page.getByTestId("heim-person")).toBeVisible();
+  };
+  const resetPensum = async () => {
+    const form = page.getByTestId("heim-staff-planning-form");
+    if (await form.getByTestId("heim-staff-planning-now").textContent().then((t) => t?.includes("Pensum nicht eingetragen"))) return;
+    await form.getByTestId("heim-staff-pensum").fill("");
+    await form.getByTestId("heim-staff-pensum-none").check();
+    await submitAndWait(page, form.getByTestId("heim-staff-planning-save"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Pensum und Schichtmodell gespeichert.");
+  };
+  const removeMine = async () => {
+    await page.goto(`/heim?ansicht=woche&datum=${wed}`);
+    await expect(cellOf()).toBeVisible();
+    while ((await mine().count()) > 0) {
+      await submitAndWait(page, mine().first().getByRole("button", { name: /entfernen/ }));
+      await expect(page.getByTestId("heim-message")).toHaveText("Aus dem Dienst entfernt.");
+    }
+  };
+
+  // Clean start: the person exists (created once through the app), is active, has no Pensum and no shift in the week.
+  await page.goto(`/heim?ansicht=personal&datum=${wed}`);
+  if ((await page.getByTestId("heim-staff-link").filter({ hasText: NAME }).count()) === 0) {
+    const add = page.getByTestId("heim-add-staff");
+    await add.getByLabel("Name (synthetisch)").fill(NAME);
+    await add.getByLabel("Stufe").selectOption({ label: "FaGe" });
+    await submitAndWait(page, add.getByRole("button", { name: "Hinzufügen" }));
+  }
+  await openPerson();
+  const reactivate = page.getByRole("button", { name: "Wieder aktiv" });
+  if (await reactivate.isVisible()) {
+    await submitAndWait(page, reactivate);
+    await openPerson();
+  }
+  await expect(page.getByRole("button", { name: "Nicht mehr aktiv" }), "path 12: the person must be active").toBeVisible();
+  await resetPensum();
+  await removeMine();
+
+  // CGR-293 (a): the week is named by its KW (never «in dieser Woche» for a future week).
+  await expect(page.getByTestId("heim-week-gaps")).toContainText(`in KW ${isoWeek(wed)}.`);
+  await expect(page.getByTestId("heim-week-gaps")).not.toContainText("in dieser Woche");
+
+  // The warning: nothing saved, the cause is the missing Pensum only.
+  await cellOf().getByTestId("heim-assign-select").selectOption({ label: `${NAME} (FaGe)` });
+  await submitAndWait(page, cellOf().getByTestId("heim-assign"));
+  await expect(box().getByTestId("heim-rule-warning-state")).toHaveText("Noch nicht eingeteilt.");
+  await expect(box().getByTestId("heim-rule-hours-unknown"), "path 12 needs the home's Wochensoll (path 7)").toContainText("kein Monatssoll und kein Pensum eingetragen");
+  await expect(mine()).toHaveCount(0);
+  expect(await sideScroll()).toBeLessThanOrEqual(0);
+
+  // «Pensum eintragen» → a refused value: the message, and the assignment stays open (CGR-293 (b)).
+  await box().getByTestId("heim-rule-next-pensum").click();
+  await expect(page).toHaveURL(/ansicht=personal/);
+  const form = () => page.getByTestId("heim-staff-planning-form");
+  await form().getByTestId("heim-staff-pensum-value").check();
+  await form().getByTestId("heim-staff-pensum").fill("8,5");
+  await submitAndWait(page, form().getByTestId("heim-staff-planning-save"));
+  await expect(page.getByTestId("heim-message")).toHaveText(messageText("pensum_not_whole")!.text);
+  await expect(page).toHaveURL(/warnung=/);
+  await expect(box().getByTestId("heim-rule-not-saved")).toHaveText(WARNING_RETURN_TEXT.not_saved);
+
+  // A valid value → saved; the box says the warning can come again and offers «Jetzt einteilen» (no confirmation).
+  await form().getByTestId("heim-staff-pensum-value").check();
+  await form().getByTestId("heim-staff-pensum").fill("80");
+  await submitAndWait(page, form().getByTestId("heim-staff-planning-save"));
+  await expect(page.getByTestId("heim-message")).toHaveText("Pensum und Schichtmodell gespeichert.");
+  await expect(box().getByTestId("heim-rule-returned")).toHaveText(WARNING_RETURN_TEXT.saved);
+  await expect(box().getByTestId("heim-rule-again")).toHaveText(WARNING_RETURN_TEXT.again);
+  await expect(box().getByTestId("heim-rule-confirm")).toHaveCount(0);
+  expect(await sideScroll()).toBeLessThanOrEqual(0);
+  await submitAndWait(page, box().getByTestId("heim-rule-assign-again"));
+  await expect(page.getByTestId("heim-message")).toHaveText("Eingeteilt.");
+  await expect(page.getByTestId("heim-rule-warning")).toHaveCount(0);
+  await expect(mine()).toHaveCount(1);
+  await expect(mine().getByTestId("heim-assigned-warning")).toHaveCount(0);
+
+  // Clean end: assignment removed, Pensum reset, person inactive (the proposer and the count lines never see her).
+  await removeMine();
+  await openPerson();
+  await resetPensum();
+  await openPerson();
+  await submitAndWait(page, page.getByRole("button", { name: "Nicht mehr aktiv" }));
+  await openPerson();
+  await expect(page.getByRole("button", { name: "Wieder aktiv" })).toBeVisible();
 });
