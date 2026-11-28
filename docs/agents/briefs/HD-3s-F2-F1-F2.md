@@ -2,7 +2,7 @@
 id: HD-3s-F2-F1-F2
 title: «auch zugewiesene neu vorschlagen» lässt Übernahme-Einsätze bei der Person, die übernommen hat; Hinweis vor dem Speichern für jede Übernahmeform wahr
 author: po
-status: approved   # PO 2026-11-28 20:39 (Entscheid D nach dem Merge von #1885); **aktiv erst mit der Abnahme von HD-PEN-HAND-F1**
+status: approved   # PO 2026-11-28 20:39 (Entscheid D nach dem Merge von #1885); **aktiv seit 2026-11-28 22:35** (Founder-Auftrag FE-138 (1); Gate-Fenster auf `2b16e645` geöffnet)
 updated: 2026-11-28
 ---
 
@@ -50,6 +50,8 @@ Keine neue fachliche Regel: eine bestehende Regel der Bestätigung (BK-E1B-A) gi
 ## Gates
 
 `cra` (CGR-292, Fragen 1–3 im Bereitbericht), `uxa` (UXR-319, UXR-320, 390/1440 px). `lca` nicht für die Simulation. Ein Gate-Fenster nach `Paket prüfbereit:` auf dem dann aktuellen Kopf, erst wenn dieses Paket aktiv ist (FE-089 (2), FE-097).
+
+**Gate-Fenster (PO-Live-Sitzung 2026-11-28 22:35, FE-138 (1)):** geöffnet auf **`2b16e645`** (Merge-up nach #1885; `ci` 46185773525 alle sechs Prüfungen `success`, `clean`). `cra` und `uxa` per `fire_trigger` gestartet (ca. 22:35). **Carry-Entscheid `cra`:** die Zeile `cra-gate: #1893 c7ae77c7 clear` (7244763888) trägt **nicht**: ihre Regel verlangt, dass unter `src/`, `supabase/`, `tests/` gegen `c7ae77c7` nichts ändert; der Merge-up bringt den HD-PEN-HAND-F1-Code (`heim/page.tsx`, `home-plan/rules.ts`, drei Testdateien). Die Dateien sind von den Paketdateien getrennt; über die Geltung des klinischen Urteils entscheidet trotzdem `cra` auf dem neuen Kopf. Merge erst, wenn beide Gate-Zeilen `2b16e645` (oder den dann genannten Kopf) `clear` nennen und `PO_MERGE_PROCESS.md` §4 hält.
 
 ## Fixed residual list (FE-089 (3))
 

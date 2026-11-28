@@ -96,6 +96,8 @@ All seven conditions must hold **for the head commit being merged**. The PO writ
 3. **Merge in the same cycle:** once every gate line names that head `clear` and conditions 1-7 of section 4 hold, the PO merges in the same run, then reads the `staging` job log (BK BUILD PHASE point 4).
 4. **Residual list fixed at the window:** findings after the window go to follow-up items, except a documented substantial safety, privacy or function defect in the agreed flow.
 5. A paused role is never counted as approving; a missing gate line is not `clear`.
+6. **Parallel packages (founder FE-138, 2026-11-28):** a finished, green package does not wait for the formal acceptance of the previous package, unless the two depend on each other technically or in substance (the PO names the dependency in *Active now*, or names its absence). Its gate window opens on its stable head as in points 1-5; its merge follows section 4 unchanged, at most one Engineering PR per run. The PO writes the contract of the next package as soon as the running package is reported `Paket prüfbereit:`; `eng` confirms it by comment and may open a red reproduction probe (unmerged); feature code for that next package starts only after the running package is merged (one package in build, README rule 12). Acceptance still needs `ci` green and `ci-repeat` 10/10; a merged package counts as delivered only once its flow has actually run on staging.
+7. **One writer per package (FE-138 (4), FE-099):** only the session in the PR's writer line posts `Paket prüfbereit:`, its addenda and the staging report of that package. A second report from another session is not a signal; the PO reads the writer's report.
 
 ## 5. After the merge: acceptance and milestone status
 
