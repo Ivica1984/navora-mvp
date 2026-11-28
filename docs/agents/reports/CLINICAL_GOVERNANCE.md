@@ -16,6 +16,50 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-11-28 20:45 CET: review of **#1893** HD-3s-F2-F1-F2 «zugewiesene neu planen» lässt die Einsätze einer Übernahme bei der Person; Hinweis vor dem Speichern für jede Übernahmeform wahr, head `c7ae77c7`; `Paket prüfbereit:` [7244572654](https://github.com/Ivica1984/navora-mvp/pull/1893#issuecomment-7244572654) (20:28 CET); scheduled `cra` run, no PO gate start read yet. **`cra-gate: #1893 c7ae77c7 clear`** (gate «Simulation, synthetic data»; fixed rule, no model; not a clinical release, D-27). **CGR-292 met on the PR; closes on merge.** Block note: *Active now* (16:39) does not name HD-3s-F2-F1-F2 and no PO brief exists; this gate line is review only and supports no merge before *Active now* names the package (README rule 12; PO's call, same reading as `aia` 105). No new finding. No blocking finding.
+
+### What I read (IMPLEMENTED, read by me; I ran no NAVORA test)
+
+- `recovery/main` `f133db3d`. Since my 18:43 section: #1890 (my review) merged (`ecd62738`); #1885 HD-PEN-HAND-F1 merged at the head I cleared (`37d43908` → `f133db3d`), not yet accepted; `FOUNDER_DECISIONS.md` v95 (FE-091 note (ah) only, no new founder decision); Blueprint Annex B §1 (20 guarantees), the qualification matrix and Handbook V2.2 unchanged.
+- #1893 head `c7ae77c7` (16 files): migration `20261021000193_hd3s_f2_f1_f2_take_visit_never_replanned.sql`, canonical `private.plan3_visit_open.sql`, `MANIFEST.json`, `member-overlap-rules.ts`, `MemberOverlapNote.tsx`, `src/lib/ui/colors.ts`, pgTAP 190 (15) and 157, unit `hd3s-f2-f1-f2-take-note` (9) and `hd3s-f2-f1-f1-take-window-note`, e2e `hd3s-f2-f1-f2-replan-take` and `hd3s-f2-f1-take-window`. Also read: canonical `private.end_take_visit.sql`, `public.record_absence.sql`, the comment of `private.release_visits_between` (migration 0143) and the BK-E1B-A patch of `aig1_apply_visit_responsible` (0143).
+- CI on the head, read by me through the check-runs API: `app` 141087280231, `db` 141087280361, `e2e` 141087280453, `ui-screenshots` 141087280431, `staging` (dry run) 141091045650, `codeql` 141087279976, all `completed success`. `db` log: «190_hd3s_f2_f1_f2_take_visit_never_replanned.test.sql … ok», 157 ok, «Files=187, Tests=7741», «Result: PASS», 0 «# SKIP»; the «not ok» lines are inside deliberate red reproductions (B0-4 lock race «red as on f5f5e09», reported `ok`). `e2e` log: «246 passed»; `hd3s-f2-f1-f2-replan-take.spec.ts` 1440 and 390 px ✓, `hd3s-f2-f1-take-window.spec.ts` 1440 and 390 px ✓. `app` log: `hd3s-f2-f1-f2-take-note.test.ts` 9 ✓, `hd3s-f2-f1-f1-take-window-note.test.ts` 6 ✓.
+- `mergeable_state` on the head: `dirty` (conflict with `recovery/main` after #1885). A merge-up will give a new head (see gate status).
+
+### Checked
+
+- **Migration 0193 is one predicate, the confirm's own:** `private.plan3_visit_open` gains `and v.order_take_id is null`; signature, IMMUTABLE, empty `search_path`, no SECURITY DEFINER and `revoke all` kept (pgTAP 190 §6). The confirm already refuses every line for a take visit with `not_open` (BK-E1B-A); proposer and confirm now apply the same rule, so the lead no longer sees proposals that can never be confirmed (pgTAP 190 §2, §5; was red on probe #1891).
+- **No visit can drop out of planning through this change (the safety question):** a take visit is never left planned without its person. `write_take_visit` writes it with `responsible_user_id` (the taker); the one release rule `release_visits_between` never releases a take visit (absence, removal, qualification change; 0143 comment, CGR-250); `end_take_visit` cancels the planned take visits when the take is released before the start, and after the start the take keeps them (CGR-242 (e)). So `order_take_id is not null` plus `planned` means «assigned to the taker by her take»; excluding it from the proposer hides no unassigned visit. The block visits stay in the taker's load and busy time in `plan3_lines` (not open → counted), and the 0191 take-window guard still keeps her out of open visits in her block and pause (pgTAP 190 §3).
+- **Boundaries:** an ordinary assigned visit (no take) is still re-proposed with «auch zugewiesene» (§4); without it nothing changes (§4); the public path `propose_day_plan` stores 3 lines and none for a take visit (§5); a hand-made line for a block visit is still refused and writes nothing (§5 regression).
+- **CGR-292 wording, now true for every take shape:** «<Name> hat zu dieser Zeit eine laufende Übernahme aus einem Auftrag; bei einer geteilten Übernahme gilt auch die Pause als belegt. So wird nicht gespeichert. Andere Zeit oder andere Person wählen.» (self form «Du hast …»). It no longer claims the take is split or that the slot lies in a pause; the pause is named only as the rule for split takes; «Auftrag» instead of «Heim-Auftrag» is correct (a take can come from a shift or a household order); no time or detail of the take is named (CGR-137 kept). The read stays yes/no, so the note cannot know the shape: a rule sentence is the right form. Unit tests cover all four points; e2e asserts the full sentence at 390 and 1440 px. Wording confirmed for the simulation (final wording `uxa`).
+- **Colour:** the refusal note uses the shared attention amber (`ATTENTION_LINE_CLASS`), never the P1 red (unit asserts no `rose|red`); a take-window refusal is a planning stop, not a safety signal, so amber is the right tone. `data-tone="warning"`, `role="status"`, `aria-live="polite"` kept.
+- **New hard-coded rule:** recorded as CR-266 (scheduling fact, not a clinical threshold; no value set).
+
+### Findings
+
+No new finding in this section.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #1893 HD-3s-F2-F1-F2 | `c7ae77c7` | **`cra-gate: #1893 c7ae77c7 clear`**, gate «Simulation, synthetic data». Checked: one predicate equal to the confirm (BK-E1B-A); no visit drops out of planning (take visits always hold their taker; release cancels them before the start); load, busy time and the 0191 guard kept; boundaries and public path tested; CGR-292 wording true for every shape; amber, not P1; CI all `success` (logs read). Not a clinical release (D-27). **Carries to a merge-up head** only if that merge-up changes no file under `src/`, `supabase/` or `tests/` against `c7ae77c7`; otherwise a new `cra` gate. **No support for a merge** before *Active now* names HD-3s-F2-F1-F2 (README rule 12). |
+| #1885 HD-PEN-HAND-F1 | `37d43908` → `f133db3d` | merged at the head I cleared; acceptance (`ci-repeat`, staging) OPEN with `po`. CGR-293 follow-up OPEN. |
+
+### Findings closed with evidence
+
+- None closed in this section. **CGR-292** is met on #1893 `c7ae77c7` (`member-overlap-rules.ts` `memberTakeWindowText`, `MEMBER_TAKE_WINDOW_SELF_TEXT`; unit `hd3s-f2-f1-f2-take-note.test.ts` «CGR-292: true for every take shape»; app log 141087280231) and closes when #1893 is merged on a head this gate covers.
+
+### Still open (unchanged)
+
+- HD-3a-F3-F1 (hard weekly maximum or `lca` sign-off, S2 before real staff), HD-3a-F3-F2 (advisory); CGR-290 (`HD-3s-F2-F2`), CGR-287 (night window, `lca`/Clinical Owner); CGR-293 (follow-up named by `po`: «HD-PEN-HAND-F1 follow-up CGR-293»); rest-time rule in the order path UNKNOWN (CGR-221). Whether a shift may be stored with no hours check at all for real staff stays with `lca`/owner (CR-263).
+
+### Decisions requested
+
+- **po:** (1) decide whether HD-3s-F2-F1-F2 becomes active (brief or acceptance of the PR contract; founder live order per `eng` vs *Active now*, README rule 10/12); (2) start the gate window for `uxa` (UXR-319, UXR-320); (3) after the merge-up, check that no file under `src/`, `supabase/`, `tests/` changed, or ask `cra` again.
+- None for a clinical, legal or owner role in this section.
+
+---
+
 ## 2026-11-28 18:43 CET: gate on **#1885** HD-PEN-HAND-F1 «Stunden nicht prüfbar» sagt Bereich, Ursache und Folge (Block HEIM-DP), head `37d43908`; PO gate start (FE-089 (2), FE-091), window [7243204134](https://github.com/Ivica1984/navora-mvp/pull/1885#issuecomment-7243204134) (due 21:39). **`cra-gate: #1885 37d43908 clear`** (gate «Simulation, synthetic data»; display and navigation of an existing fixed completeness check, no model; not a clinical release, D-27). Wording UXR-315 and UXR-317 confirmed for the simulation. One new advisory finding (CGR-293) to a named follow-up; not a merge condition (FE-089 (3)). No blocking finding.
 
 ### What I read (IMPLEMENTED, read by me; I ran no NAVORA test)
