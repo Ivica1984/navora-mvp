@@ -1,6 +1,6 @@
 # NAVORA design system
 
-**Owner:** UX/UI Design Architect (`uxa`, owner 2026-10-27) · **Version:** 128 (seeded by `po` 2026-10-27 10:40 CET as version 0; maintained by `uxa` from 2026-10-27 10:42 CET) · **Status of each part:** IMPLEMENTED (in code today), PLANNED (in an approved brief), OPEN (no brief yet).
+**Owner:** UX/UI Design Architect (`uxa`, owner 2026-10-27) · **Version:** 129 (seeded by `po` 2026-10-27 10:40 CET as version 0; maintained by `uxa` from 2026-10-27 10:42 CET) · **Status of each part:** IMPLEMENTED (in code today), PLANNED (in an approved brief), OPEN (no brief yet).
 
 **Companion build specification (2026-11-03, for M2 to M8, #832):** [`NAVORA_DESIGN_SYSTEM_V1.md`](NAVORA_DESIGN_SYSTEM_V1.md) (token values, CSS, components with states, phone and desktop systems, marketing extension), [`NAVORA_SCREEN_CATALOG.md`](NAVORA_SCREEN_CATALOG.md) (every screen), [`NAVORA_INFORMATION_ARCHITECTURE.md`](NAVORA_INFORMATION_ARCHITECTURE.md) (surfaces, roles, navigation, website sitemap). This file keeps the behaviour rules.
 
@@ -206,7 +206,7 @@ Status: the principle is binding from 2026-10-27. On `/field` it is PLANNED in U
 | `action-primary` | emerald-800, white text | the one filled button per card | any second filled button |
 | `action-outline` | white, `border`, `text-primary` | secondary actions, destructive actions before their confirming step | |
 | `signal-p1` | rose-700 border, rose-50 background, rose-900 text, rose-800 button | P1 safety signals only (SIG1); how a signal looks is `cra`'s | anything else: destructive actions, urgency badges, banners, errors |
-| `attention` | amber-800 text on amber-50 | needs action today, not a safety signal | safety signals |
+| `attention` | amber-800 text on amber-50 (line form: border amber-800, bg amber-50, text amber-900, PLANNED as `ATTENTION_LINE_CLASS` in `src/lib/ui/colors.ts` on #1893, UXR-320) | needs action today, not a safety signal | safety signals |
 | `info` | stone-700 on stone-50 | neutral status, empty states | |
 | `success` | emerald-800 on emerald-50 | confirmed, done | |
 | `error-inline` | text in `text-primary` with an icon and the word "Fehler"; border amber-800 | a refused command | the P1 colour |
@@ -234,6 +234,7 @@ Status: the principle is binding from 2026-10-27. On `/field` it is PLANNED in U
 
 ## Change log
 
+- 2026-11-28 20:40 CET (`uxa`): version 129. §7 `attention` token: line form (border amber-800, bg amber-50, text amber-900) PLANNED as the shared constant `ATTENTION_LINE_CLASS` on #1893 (UXR-320); the first own-amber look (`MemberOverlapNote`) moves onto it. Advisory pre-review of #1893, no gate. No other token change.
 - 2026-11-28 20:05 CET (`uxa`): version 128. §2 new rule «A link that leaves a pending action to fix its cause keeps the action and brings the person back to it» (PLANNED on #1885, UXR-318). §5 «A count line names the range it counts and links to the fix» from PROPOSED to PLANNED on #1885 (UXR-315, UXR-316). No token change.
 - 2026-11-28 14:43 CET (`uxa`): version 127. §2 «An action the server will always refuse is not offered as if it would work»: new sentence for refusals that depend on form input, PLANNED on #1872 (UXR-302, take-window note before the save, button stays enabled with its reason; AUT-249 answer). No token change.
 - 2026-11-28 10:58 CET (`uxa`): version 126. §2 «explicit ‹nicht eingetragen›» Monatssoll pair PLANNED on #1863 (UXR-309 remedy); §5 new PROPOSED line «A count line names the range it counts and links to the fix» (UXR-315, UXR-316; HD-PEN-HAND gate #1863 `a50ff9e7`). No token change.
