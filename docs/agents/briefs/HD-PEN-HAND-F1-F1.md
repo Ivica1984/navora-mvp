@@ -2,7 +2,7 @@
 id: HD-PEN-HAND-F1-F1
 title: «Stunden nicht prüfbar» – Woche benannt, offene Einteilung bleibt auch nach einem Fehler, Rückweg sagt, dass erneut gewarnt werden kann
 author: po
-status: approved   # PO 2026-11-28 22:35 (Founder-Auftrag FE-138 (2)); vertragsbereit, nicht aktiv; Feature-Code erst nach dem Merge von #1893
+status: approved   # PO 2026-11-28 22:35 (Founder-Auftrag FE-138 (2)); Vertrag von `eng` bestätigt 22:53 (#1885); #1893 gemergt 23:00 → Bau freigegeben; Ergänzung vor dem Bau 23:45
 updated: 2026-11-28
 ---
 
@@ -107,3 +107,15 @@ HD-PEN-HAND-F1 (`briefs/HD-PEN-HAND-F1.md`, `ABNAHMEAKTE.md` §2); CGR-293; AUT-
 ## Vision check (FE-070 (7), kurz)
 
 Keine doppelte Erfassung, keine falsche Lesart der Woche, keine Überraschung beim Rückweg. Die Leitung behebt die Ursache selbst; keine Disposition, keine Hierarchie, kein Geldfluss über NAVORA, keine KI. Patientensicherheit unverändert: nichts wird ohne Regelprüfung gespeichert.
+
+## PO amendment 2026-11-28 23:45 (vor dem Bau; Antwort auf die `eng`-Vertragsbestätigung)
+
+`eng` bestätigt den Vertrag in [#1885](https://github.com/Ivica1984/navora-mvp/pull/1885) (Kommentar vom 2026-11-28 22:53 CET, Sitzung `session_011vs874sB4awmwTfArG1xci`): machbar, keine Migration, rote Probe #1907 (`c4011f82`, nicht zum Merge). **Staging-Wahl: A** (neuer `staging-smoke`-Pfad 12 mit eigener synthetischer Person ohne Pensum im «Testheim Rhein (synthetisch)», über die App angelegt, Aufräumen am Anfang und Ende, eigene Testwoche). Damit schliesst STG-PH-1 für die Familie HD-PEN-HAND; kein Folgepunkt STG-PH-1-SEED. Wochenzahl nach ISO 8601 über das bestehende `isoWeek`.
+
+Entscheide des PO zu den drei Vorschlägen. Sie sind Teil des Vertrags, weil der Bau noch nicht begonnen hat; es ist keine Bedingung, die nach `Paket prüfbereit:` dazukommt:
+- **(a) Lückenzeile der Woche («Keine Lücke in dieser Woche.» / «… in dieser Woche.»): aufgenommen.** Gleicher Fehler wie CGR-293 (a), gleiche Ansicht, nur Darstellung. Kriterium: für eine nicht laufende Woche nennt auch die Lückenzeile die KW; Unit wie bei der Zählzeile.
+- **(b) UXR-321 konkret: aufgenommen, mit Grenze.** Nach dem Speichern nennt die Box den noch fehlenden Wert, wenn `hoursUnknownNext` ihn ohne neue Abfrage liefert («… gespeichert. Es fehlt noch: Wochensoll.»). Der allgemeine Satz «Fehlt noch ein Wert oder gilt eine andere Regel, zeigt NAVORA die Warnung erneut.» bleibt für alle anderen Fälle. Kein Satz darf behaupten, die Lücke sei geschlossen. Wortlaut `cra`.
+- **(c) `heim-rule-next-lead` in `text-xs`: aufgenommen** wie UXR-322 (14 px), wenn `uxa` ihn im Gate als handlungsleitend bestätigt. Sonst bleibt er, und das Gate nennt den Grund.
+- **Risiko aus Antwort 1 bleibt eine Bedingung vor dem Bereitbericht:** fällt eine inaktive Person auf Staging nicht aus jeder Zählzeile und aus dem Vorschlag, meldet `eng` das vor `Paket prüfbereit:`, und der PO entscheidet den Weg.
+
+Die feste Restliste (FE-089 (3)) ist damit geschlossen: Kriterien des Briefs plus (a) bis (c).
