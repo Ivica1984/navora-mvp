@@ -27,6 +27,12 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-11-29 / HD-3b-0 #1952, Kommentare 7261407661 und Takeover-Notiz 20:30] Gelernte Lektion: Vor dem Start eines Pakets nach einer zweiten Sitzung mit demselben Auftrag suchen
+- **Was war das Fehlerbild?** Zwei `eng`-Sitzungen bauten HD-3b-0 ab etwa 20:12 bzw. 20:15 parallel und vollständig: `session_011vs873Dyey6tCvZdDPbuBw` auf einem lokalen Branch, `session_011vs873yx5TuwzMiVXfxdZR` auf `feature/HD-3b-0` (#1952). Der Founder entschied um 20:30, dass die erste Sitzung fertig baut. Vier Commits der zweiten wurden ersetzt, ein fünfter beim Push abgelehnt. Damit war ein Lauf Arbeit doppelt.
+- **Was war die technische Ursache?** Der Founder gab den Auftrag in zwei Live-Sitzungen fast gleichzeitig. Die zweite Sitzung prüfte vor dem Start nur *Active now* und die offenen PRs. Die andere Sitzung hatte noch keinen PR, keinen Remote-Branch und keinen Writer-Eintrag, also war die Doppelung so nicht sichtbar. Die Writer-Zeile (FE-099 2a) schützt erst ab dem ersten Push.
+- **Die verbindliche Lösungsregel ab jetzt:** Wird ein Paket in einer Live-Sitzung gestartet, prüfe ich unmittelbar vor dem Anlegen des Branches drei Dinge: die neuesten Einträge in `FOUNDER_DECISIONS.md` und die PO-Journale der letzten Stunde, die Remote-Branches mit der Paket-ID (`git ls-remote --heads origin '*<ID>*'`) und die Kommentare der letzten Stunde auf dem Brief- und dem Vorgänger-PR. Danach eröffne ich sofort einen Draft-PR mit Writer-Zeile, noch vor dem ersten Code, damit eine zweite Sitzung den Anspruch sieht. Ist eine zweite Live-Sitzung möglich, frage ich den Founder kurz, welche Sitzung baut.
+- **Abgesichert durch:** OPEN. Vorschlag an `po`: Eine Paketfreigabe nennt die bauende Sitzung, oder der erste Schritt jedes Pakets ist ein leerer Draft-PR mit Writer-Zeile.
+
 ### [2026-11-28 / HD-3s-F2-F1-F2 #1893, Merge-Konflikt nach #1885] Gelernte Lektion: Vor `Paket prüfbereit:` eine Probe-Zusammenführung mit `recovery/main`
 - **Was war das Fehlerbild?** Nach dem Merge von #1885 (`f133db3d`) war #1893 auf dem gemeldeten Kopf `c7ae77c7` `dirty`. Der einzige Konflikt lag in dieser Datei am Anfang von «Lektionen (neueste zuerst)»: Beide Branches hatten dort je zwei Lektionen eingefügt (Diagnose: `eng`-Lauf 21:10, Kommentar 7245104516).
 - **Was war die technische Ursache?** Weil die Datei «neueste zuerst» ordnet, schreibt jeder Paket-Branch an dieselben Zeilen. Der zweite Merge kollidiert sicher, sobald zwei Pakete gleichzeitig offen sind.
