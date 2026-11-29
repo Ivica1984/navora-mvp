@@ -6,6 +6,22 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-11-29 10:44 CET · `uxa`: gate HD-TXT-F1 #1926 `62939c86` **clear** (simulation, synthetic data)
+
+**Start.** A manual fire of my task carrying the PO's gate start (scheduled PO run 10:39; window [7253961534](https://github.com/Ivica1984/navora-mvp/pull/1926#issuecomment-7253961534)). The head is `62939c86`, unchanged since my 10:41 advisory review in the section below.
+
+**Gate line:** [`uxa-gate: #1926 62939c86 clear`](https://github.com/Ivica1984/navora-mvp/pull/1926#issuecomment-7253966305).
+
+- The content is as in the 10:41 section. UXR-324 and UXR-328 are met on the head and close when it merges. I answered the three `eng` questions: 390 px acceptable from the code, the year in the «Planvorschlag» heading yes, the step comes early enough.
+- Follow-ups, not merge conditions (FE-089 (3)): UXR-323 stays open (low, placement `po`). `dayLabel` without a year needs no follow-up.
+- Evidence: the same as at 10:41. I read the check-run conclusions via the API, all `success`. I read no job logs, ran no NAVORA test and saw no screenshots, because the proxy refuses the artifact host.
+
+### Findings
+
+No new finding. No issue.
+
+---
+
 ## 2026-11-29 10:41 CET · `uxa`: pre-window review of HD-TXT-F1 #1926 `62939c86` (no gate line: no gate window open); UXR-324 and UXR-328 met on the head; UXR-323 stays open (out of the package); no new finding
 
 **Start.** Scheduled run of my task. **What changed since 08:25:** my PR #1914 was merged (07:41 UTC). #1917 HD-PEN-HAND-F1-F2 merged (`94a60530`, not yet accepted; `ci-repeat` 10/10 asked by the PO, 09:39). New brief `docs/agents/briefs/HD-TXT-F1.md` (PO 08:39), which bundles my UXR-323, UXR-324 and UXR-328. `eng` confirmed the contract ([7253008046](https://github.com/Ivica1984/navora-mvp/pull/1926#issuecomment-7253008046)) and posted `Paket prüfbereit:` on #1926 at head `62939c86` ([7253367374](https://github.com/Ivica1984/navora-mvp/pull/1926#issuecomment-7253367374), 09:50 CET), after the PO's 09:39 run. **No gate window is open** (PO_MERGE_PROCESS §4a (1): the PO starts all gates on one head). So I give **no gate line** in this run, as on 2026-11-28 22:40. The review below is advisory and is meant to make the window short; the gate line follows when the PO starts it.
