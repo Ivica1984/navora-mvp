@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { zurichDay } from "./support/durchgang-time";
 import { WARNING_RETURN_TEXT, addDays, messageText, monthLabel, weekStart, withWarning } from "@/features/home-plan/rules";
-import { otherWeekText } from "./support/week-text";
+import { otherWeekText, otherWeekTitleStart } from "./support/week-text";
 
 // HD-PEN-HAND-F1-F1 (brief docs/agents/briefs/HD-PEN-HAND-F1-F1.md; CGR-293 (a)(b), AUT-251, UXR-321, UXR-322, PO
 // amendment (a)-(c)). No new rule: the database decides `hours_unknown` (pgTAP 188). This spec pins, at 390 px:
@@ -97,6 +97,8 @@ test("HD-PEN-HAND-F1-F1: week named, pending assignment kept after a refused val
   await page.goto(`/heim?ansicht=woche&datum=${wed}`);
   await expect(page.getByTestId("heim-week-gaps")).toContainText(`${otherWeekText(wed)}.`); // HD-PEN-HAND-F1-F2 UXR-326 (b): year when another ISO year
   await expect(page.getByTestId("heim-week-gaps")).not.toContainText("in dieser Woche");
+  // HD-TXT-F1 (`uxa` UXR-328): the title names the same week as the count and gap lines, with the year when another ISO year.
+  await expect(page.getByTestId("heim-period")).toContainText(otherWeekTitleStart(wed));
 
   // The box: two values missing.
   await early().getByTestId("heim-assign-select").selectOption({ label: `${name} (FaGe)` });

@@ -39,15 +39,18 @@ export type MemberBusyFact = MemberOverlapFact | "take_window";
  * CGR-292: true for every take shape. The read (`member_slot_take_window`) says yes/no only, so the note cannot know
  * whether the take is split or where the slot lies; it claims no pause except as a rule for split takes. «Auftrag», not
  * «Heim-Auftrag»: a take can come from a shift or a household order (partner_requests.order_kind). UXR-319: the next step.
+ * HD-TXT-F1 (`uxa` UXR-324): the order is refusal, «So wird nicht gespeichert.», the step, then the rule for split takes,
+ * so at 390 px the step comes before the condition. Content of CGR-292 unchanged; wording PROPOSED (`cra` confirms).
  */
+export const TAKE_WINDOW_REFUSED = "So wird nicht gespeichert.";
 export const TAKE_WINDOW_NEXT_STEP = "Andere Zeit oder andere Person wählen.";
-const TAKE_WINDOW_RULE = "bei einer geteilten Übernahme gilt auch die Pause als belegt. So wird nicht gespeichert.";
+export const TAKE_WINDOW_RULE = "Bei einer geteilten Übernahme gilt auch die Pause als belegt.";
+const TAKE_WINDOW_TAIL = `${TAKE_WINDOW_REFUSED} ${TAKE_WINDOW_NEXT_STEP} ${TAKE_WINDOW_RULE}`;
 
-export const MEMBER_TAKE_WINDOW_SELF_TEXT =
-  `Du hast zu dieser Zeit eine laufende Übernahme aus einem Auftrag; ${TAKE_WINDOW_RULE} ${TAKE_WINDOW_NEXT_STEP}`;
+export const MEMBER_TAKE_WINDOW_SELF_TEXT = `Du hast zu dieser Zeit eine laufende Übernahme aus einem Auftrag. ${TAKE_WINDOW_TAIL}`;
 
 export function memberTakeWindowText(label: string): string {
-  return `${label} hat zu dieser Zeit eine laufende Übernahme aus einem Auftrag; ${TAKE_WINDOW_RULE} ${TAKE_WINDOW_NEXT_STEP}`;
+  return `${label} hat zu dieser Zeit eine laufende Übernahme aus einem Auftrag. ${TAKE_WINDOW_TAIL}`;
 }
 
 /** The pre-save line under "Verantwortlich": the refusal for a take window, else the PLAN3-16 information sentence. */
