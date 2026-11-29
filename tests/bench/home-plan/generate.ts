@@ -5,6 +5,8 @@
 // SYNTHETIC DATA ONLY. Every number below is a «Beispielwert» of a simulated home (staffing per cell, Pensum, monthly
 // target, rest hours, days in a row, absences, wishes); none is a planning, working-time or clinical rule, and none is
 // derived from a real person. Grade codes and shift times are the vocabulary of the existing seed and unit tests.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { draftContextRange, shiftMinutes, type DraftInput, type DraftMonthTarget, type DraftShiftType, type DraftStaff, type DraftWish, type ShiftModel } from "@/features/home-plan/draft";
 import { addDays, type Absence, type AssignedPerson, type PlanCell } from "@/features/home-plan/rules";
 
@@ -233,4 +235,10 @@ export const BENCH_SPECS: ReadonlyArray<Spec> = [
 
 export function generateBenchFixtures(): BenchFixture[] {
   return BENCH_SPECS.map(build);
+}
+
+/** The checked-in fixtures (what every benchmark and test reads; the generator is only for the drift guard). */
+export function loadBenchFixtures(): BenchFixture[] {
+  const dir = fileURLToPath(new URL("./fixtures/", import.meta.url));
+  return BENCH_SPECS.map((s) => JSON.parse(readFileSync(`${dir}${s.id}.json`, "utf8")) as BenchFixture);
 }

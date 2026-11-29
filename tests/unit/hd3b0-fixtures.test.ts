@@ -8,17 +8,13 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { buildDraft, verifyDraft } from "@/features/home-plan/draft";
-import { FIXTURE_MARK, generateBenchFixtures, type BenchFixture } from "../bench/home-plan/generate";
+import { FIXTURE_MARK, generateBenchFixtures, loadBenchFixtures } from "../bench/home-plan/generate";
 
 const dir = fileURLToPath(new URL("../bench/home-plan/fixtures/", import.meta.url));
 const WRITE = process.env.HD3B0_WRITE === "1";
 const sha = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
 
 type Golden = Record<string, { rows: number; sha256: string }>;
-
-export function loadBenchFixtures(): BenchFixture[] {
-  return generateBenchFixtures().map((f) => JSON.parse(readFileSync(`${dir}${f.id}.json`, "utf8")) as BenchFixture);
-}
 
 describe("HD-3b-0 fixtures", () => {
   const generated = generateBenchFixtures();
