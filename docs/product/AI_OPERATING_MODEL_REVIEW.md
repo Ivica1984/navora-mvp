@@ -911,6 +911,16 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Status:** AUT-253 to AUT-255 in the approved contract (PLANNED). AUT-256, AUT-258 implemented on branch `db87e784` (not merged).
 - **Catalogue:** unchanged. No agent added. Stage 1 synthetic only; stage 0 real data.
 
+**Gate HD-3b-0 #1952, brief HD-3b-0-H (`aia` 2026-11-29 21:38, review 110, AUT-261 to AUT-264):**
+- **Label check:** HD-3b-0 (#1952, head `5f27b070`) is fixed rules plus a deterministic search, «kein KI-Modell angebunden», in the code, the report and the PR. That is correct, and `aia-gate` is clear. HD-3b-0-H (approved 21:20, FE-141) is mathematical optimisation plus a seeded Monte-Carlo measure, with no model. That is correct too. Both are Engine 1 and D-35 stage 0.
+- **Controls added:** they apply to every exact or heuristic solver, and later to any Engine 2 ranking.
+  - (1) The solver runs on one thread with a fixed seed. A deterministic work limit decides the stop, and a canonical tie-break picks among equal optima. The wall clock is only a safety net (AUT-261, PROPOSED, medium).
+  - (2) A probability used for simulation or planning is keyed by day or shift class, or is one global rate. It is never an attribute of a person, and never estimated per person from real data (AUT-262, PROPOSED, medium).
+  - (3) The PRNG is in the repo and seeded. No `Math.random` or `Date.now` in the result path (AUT-263, PROPOSED, low).
+  - (4) The load of every group a rank cannot measure is reported as team sums. On the 60-person home that is 48 of 60 persons (AUT-264, PROPOSED, medium; follows AUT-260).
+- **Status:** AUT-253 to AUT-255 and AUT-259 met on `5f27b070`, not merged. They close with the merge. AUT-256 and AUT-258 are merged in #1944 (`4026c9fb`), not yet accepted.
+- **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1022,3 +1032,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-11-29 08:25 | `aia` | §12: block «ADR-234 DRAFT HD-3b-0 solver benchmark and probe #1922»: label check (deterministic rules and optimiser, Engine 1, «Keine KI»); controls supported (no write, fail closed to the greedy, one rule reading); AUT-253, AUT-254 (PROPOSED, medium), AUT-255 (PROPOSED, low); AUT-248, AUT-249 closed. No agent added or removed |
 | 2026-11-29 14:20 | `aia` | §12: block «Brief FIELD-ERR-F1, HD-TXT-F2 #1934, ADR-234 addendum»: label check («Keine KI»); control «a failed save never drops the confirmer's text, never shows signed» added; AUT-256 (PROPOSED, medium), AUT-257, AUT-258 (PROPOSED, low); AUT-253 to AUT-255 adopted in the plan. No agent added or removed |
 | 2026-11-29 20:20 | `aia` | §12: block «Brief HD-3b-0 approved, FIELD-ERR-F1 #1944»: label check (deterministic search, Engine 1, «kein KI-Modell»); controls «no wall-clock dependence of a planner result» and «report the load of an unmeasured group» added; AUT-259 (PROPOSED, medium), AUT-260 (PROPOSED, low); AUT-256, AUT-258 implemented on branch. No agent added or removed |
+| 2026-11-29 21:38 | `aia` | §12: block «Gate HD-3b-0 #1952, brief HD-3b-0-H»: label check (deterministic search; mathematical optimisation plus seeded simulation; no model); controls «single-thread, seeded, work-limited solver with canonical tie-break», «no per-person probability», «in-repo seeded PRNG», «report every unmeasured group» added; AUT-261, AUT-262, AUT-264 (PROPOSED, medium), AUT-263 (PROPOSED, low). No agent added or removed |
