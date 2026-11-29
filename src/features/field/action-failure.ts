@@ -59,13 +59,26 @@ export const RELOAD_PAGE_LABEL = "Seite neu laden";
  */
 export function reportStateKey(report: {
   report_id?: string | null;
+  version?: number | null;
   status?: string | null;
   signed_at?: string | null;
   countersigned_at?: string | null;
+  // R-1 (LEAVE1-11, migration 0075): a return while the performer is unavailable changes only these two fields.
+  returned?: boolean | null;
+  returned_at?: string | null;
   summary?: string | null;
 } | null): string {
   if (!report) return "none";
-  return [report.report_id ?? "", report.status ?? "", report.signed_at ?? "", report.countersigned_at ?? "", report.summary ?? ""].join("|");
+  return JSON.stringify([
+    report.report_id ?? "",
+    report.version ?? "",
+    report.status ?? "",
+    report.signed_at ?? "",
+    report.countersigned_at ?? "",
+    report.returned === true,
+    report.returned_at ?? "",
+    report.summary ?? "",
+  ]);
 }
 
 /** Which text the card shows for an interruption raised at `failedKey`, given the card's current stored state. */

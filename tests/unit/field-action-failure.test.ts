@@ -56,6 +56,18 @@ describe("interruptionMessage / reportStateKey", () => {
   it("partial case: summary saved, signature not: a changed summary counts as a newer stored state (CGR-297 (3))", () => {
     expect(reportStateKey(draft)).not.toBe(reportStateKey({ ...draft, summary: "neu" }));
   });
+  it("R-1: a return while the performer is unavailable keeps id, status and summary but still counts as newer (CGR-297 (2))", () => {
+    // LEAVE1-11 (migration 0075): return_report only inserts a visit_report_returns row; field_reports() keeps the same
+    // signed row and changes only returned / returned_at.
+    const signed = { ...draft, status: "signed", signed_at: "2026-11-29T14:00:00Z", version: 1, returned: false, returned_at: null };
+    const key = reportStateKey(signed);
+    const returned = reportStateKey({ ...signed, returned: true, returned_at: "2026-11-29T15:00:00Z" });
+    expect(interruptionMessage("return", key, returned)).toEqual({ text: INTERRUPTED_RELOADED_TEXT, reloaded: true });
+  });
+  it("a new version with the same status and summary counts as newer", () => {
+    const v1 = { ...draft, version: 1 };
+    expect(reportStateKey(v1)).not.toBe(reportStateKey({ ...v1, version: 2 }));
+  });
   it("a missing report has its own key", () => {
     expect(reportStateKey(null)).toBe("none");
   });
