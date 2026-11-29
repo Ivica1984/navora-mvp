@@ -119,7 +119,7 @@ for (const [width, days] of [[1440, 161], [390, 168]] as const) {
     // HD-3s-F2-F1-F1 (UXR-302, migration 0192): the note states the coming refusal before the click, not information.
     // HD-3s-F2-F1-F2 (CGR-292, UXR-319): wording true for every take shape, with the next step at 12:00.
     await expect(note).toContainText("hat zu dieser Zeit eine laufende Übernahme aus einem Auftrag");
-    await expect(note).toContainText("bei einer geteilten Übernahme gilt auch die Pause als belegt");
+    await expect(note).toContainText("Bei einer geteilten Übernahme gilt auch die Pause als belegt."); // HD-TXT-F1 UXR-324: own sentence
     await expect(note).toContainText("So wird nicht gespeichert.");
     await expect(note).toContainText("Andere Zeit oder andere Person wählen.");
     // UXR-320: the shared attention amber.

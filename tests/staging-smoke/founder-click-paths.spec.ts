@@ -807,6 +807,8 @@ test("path 12: a person without Pensum: warning, «Pensum eintragen», refused v
   expect(isoWeekYear(wed)).not.toBe(isoWeekYear(zurichDay()));
   await expect(page.getByTestId("heim-week-gaps")).toContainText(`in KW ${isoWeek(wed)}/${isoWeekYear(wed)}.`);
   await expect(page.getByTestId("heim-week-gaps")).not.toContainText("in dieser Woche");
+  // HD-TXT-F1 (`uxa` UXR-328): the week title carries the same ISO year («KW n/JJJJ · …»).
+  await expect(page.getByTestId("heim-period")).toContainText(`KW ${isoWeek(wed)}/${isoWeekYear(wed)} · `);
 
   // The warning: nothing saved, the cause is the missing Pensum only.
   await cellOf().getByTestId("heim-assign-select").selectOption({ label: `${NAME} (FaGe)` });

@@ -8,3 +8,9 @@ export function otherWeekText(day: string, today: string = zurichDay()): string 
   const year = isoWeekYear(day);
   return year === isoWeekYear(today) ? `in KW ${isoWeek(day)}` : `in KW ${isoWeek(day)}/${year}`;
 }
+
+// HD-TXT-F1 (`uxa` UXR-328): the expected start of the week title on /heim («KW 1/2028 · …»), written out the same way.
+export function otherWeekTitleStart(day: string, today: string = zurichDay()): string {
+  const year = isoWeekYear(day);
+  return year === isoWeekYear(today) ? `KW ${isoWeek(day)} · ` : `KW ${isoWeek(day)}/${year} · `;
+}

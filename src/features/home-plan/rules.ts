@@ -272,6 +272,17 @@ export function weekRangeText(from: string, today: string): string {
   const year = isoWeekYear(from);
   return year === isoWeekYear(today) ? `in KW ${isoWeek(from)}` : `in KW ${isoWeek(from)}/${year}`;
 }
+/**
+ * HD-TXT-F1 (`uxa` UXR-328, HD-WEEK-YEAR): the week title on /heim («KW 48 · Mo 23.11. bis So 29.11.») and of the
+ * «Planvorschlag». A week of another ISO 8601 week-numbering year carries that year («KW 1/2028 · …») under exactly the
+ * condition of `weekRangeText`, so the title and the count and gap lines name the same week the same way. The current
+ * week and weeks of the same ISO year keep the title without a year. Never the calendar year of `from`.
+ */
+export function weekTitle(from: string, to: string, today: string): string {
+  const year = isoWeekYear(from);
+  const kw = year === isoWeekYear(today) ? `KW ${isoWeek(from)}` : `KW ${isoWeek(from)}/${year}`;
+  return `${kw} · ${dayLabel(from)} bis ${dayLabel(to)}`;
+}
 /** HD-PEN-HAND-F1-F1 (PO amendment (a)): the gap line of the week names the same range as the count line. */
 export function weekGapsText(gaps: number, from: string, today: string): string {
   const range = weekRangeText(from, today);

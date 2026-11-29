@@ -30,7 +30,7 @@ describe("CGR-292: true for every take shape", () => {
     }
   });
   it("names the pause only as the rule for a split take", () => {
-    for (const t of texts) expect(t).toContain("bei einer geteilten Übernahme gilt auch die Pause als belegt");
+    for (const t of texts) expect(t).toContain("Bei einer geteilten Übernahme gilt auch die Pause als belegt.");
   });
   it("does not name the order's kind (a take can come from a shift or a household order)", () => {
     for (const t of texts) expect(t).not.toMatch(/Heim-Auftrag|Heim/);
@@ -44,9 +44,9 @@ describe("CGR-292: true for every take shape", () => {
 });
 
 describe("UXR-319: the next step", () => {
-  it("both texts end with what to do instead", () => {
+  it("both texts name what to do instead (HD-TXT-F1 UXR-324: before the rule for split takes)", () => {
     expect(TAKE_WINDOW_NEXT_STEP).toBe("Andere Zeit oder andere Person wählen.");
-    for (const t of texts) expect(t.endsWith(` ${TAKE_WINDOW_NEXT_STEP}`)).toBe(true);
+    for (const t of texts) expect(t).toContain(` ${TAKE_WINDOW_NEXT_STEP} `);
   });
   it("the information sentence for another visit gets no next step (the save is allowed there)", () => {
     expect(memberBusyNote(true, { label: "Synth A", me: false })?.text).not.toContain(TAKE_WINDOW_NEXT_STEP);

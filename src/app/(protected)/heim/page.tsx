@@ -16,7 +16,7 @@ import {
 import { SHIFT_MODELS, shiftMinutes } from "@/features/home-plan/draft";
 import {
   ABSENCE_KINDS, APPLY_RUN_CODES, EXAMPLE_NOTE, GRADE_CHOICES, HOME_PLAN_PATH, PLAN_VIEWS, WORKING_TIME_NOTE, absenceKindLabel, addDays, assignableStaff, canPlan, canPrepareOrder,
-  canSettle, canWithdrawOrder, cellOfDraft, cellStatusText, orderLine, orderSendSummary, ordersPerDay, tagList, dayLabel, daysBetween, gapsPerDay, gradeLabel, indexCells, isIsoDate, isWeekend, isoWeek, messageText,
+  canSettle, canWithdrawOrder, cellOfDraft, cellStatusText, orderLine, orderSendSummary, ordersPerDay, tagList, dayLabel, daysBetween, gapsPerDay, gradeLabel, indexCells, isIsoDate, isWeekend, messageText, weekTitle,
   hoursUnknownCount, hoursUnknownCountText, hoursUnknownFirstNote, hoursUnknownNext, hoursUnknownSteps, showsWorkingTimeNote, hoursStillMissingText, warningReturnState, weekGapsText, WARNING_RETURN_TEXT, type WarningReturnState, withoutPensumAndTarget, monthCode, monthLabel, monthPeople, monthTargetOf, parseApplyRun, parseCount, pensumMissingPersons, pensumMissingText, parseWarning, personPlan, plannedHours, rangeFor, requirementText, ruleText, ruleWarning, weekdayShort, type Plan, type PlanCell,
   type PendingWarning, type MonthTarget,
   type PlanView, type CellOrder,
@@ -151,7 +151,7 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
         <MonthView plan={plan} prev={href({ datum: addDays(from, -1) })} next={href({ datum: addDays(to, 1) })}
           personHref={(id) => href({ ansicht: "personal", person: id })} draftHref={href({ ansicht: "vorschlag", bereich: "monat" })} />
       ) : view === "vorschlag" ? (
-        <DraftProposal institutionId={inst.id} period={period} date={date}
+        <DraftProposal institutionId={inst.id} period={period} date={date} today={today}
           back={href({ ansicht: period, bereich: undefined })}
           limitsHref={canSettle(inst.role) ? `${href({ ansicht: "einstellungen", bereich: undefined })}#heim-limits` : null}
           personHref={(id) => `${href({ ansicht: "personal", bereich: undefined, person: id })}#heim-staff-planning`} />
@@ -352,7 +352,7 @@ function WeekView({ plan, back, prev, next, today, todayHref, draftHref }: {
   return (
     <section aria-label="Wochenplan" className="grid gap-3">
       <PeriodNav
-        title={`KW ${isoWeek(plan.from)} · ${dayLabel(plan.from)} bis ${dayLabel(plan.to)}`}
+        title={weekTitle(plan.from, plan.to, today)}
         prev={prev}
         next={next}
         extra={<>
@@ -992,13 +992,13 @@ function DraftButton({ href }: { href: string }) {
 // on the server on this home's plan (`institution_plan`, also the weeks around the period it needs for the rules) and
 // saves nothing. «Übernehmen» sends exactly the rows shown here (T-1) with one apply id; the database checks each row
 // again and refuses what no longer fits. Fixed, checkable rules, no AI.
-async function DraftProposal({ institutionId, period, date, back, limitsHref, personHref }: {
-  institutionId: string; period: DraftPeriod; date: string; back: string;
+async function DraftProposal({ institutionId, period, date, today, back, limitsHref, personHref }: {
+  institutionId: string; period: DraftPeriod; date: string; today: string; back: string;
   /** FE-128: «Kein Vorschlag» points at the limit fields; null for a planner (only the lead sets them). */
   limitsHref: string | null; personHref: (id: string) => string;
 }) {
   const { from, to } = draftPeriodRange(period, date);
-  const title = period === "woche" ? `KW ${isoWeek(from)} · ${dayLabel(from)} bis ${dayLabel(to)}` : monthLabel(from);
+  const title = period === "woche" ? weekTitle(from, to, today) : monthLabel(from);
   const plan = await getDraftPlan(institutionId, from, to);
   const head = (
     <>
