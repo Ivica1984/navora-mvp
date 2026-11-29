@@ -16,6 +16,60 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-11-29 20:22 CET: post-merge review **FIELD-ERR-F1-G** (`cra` part) of **#1944** FIELD-ERR-F1, head `db87e784`, merged as `4026c9fb` under the founder order recorded as FE-140 (PO merge record [7261191948](https://github.com/Ivica1984/navora-mvp/pull/1944#issuecomment-7261191948): `cra` and `uxa` gates waived by the founder). **No blocking finding.** `cra-gate: #1944 db87e784 clear` is given as the outcome of this **post-merge** review only; it is not a retroactive pre-merge gate (FE-097 (5): a skipped gate is not an approval), and not a clinical release (D-27). Gate «Simulation, synthetic data».
+
+### What I read (IMPLEMENTED, read by me; I ran no NAVORA test)
+
+- Diff `2d6ac9db..4026c9fb` (7 files): `src/features/field/action-failure.ts` (new, whole file); `src/app/(protected)/field/report-section.tsx:75-107` (`run()` with `settleFieldAction`, `failedKey`, `router.refresh()` on interrupted), `:166-180` (alert `role="alert"`, reload button `min-h-11`), all 7 callers (`create`, `edit`, `correct`, `sign`, `withdraw`, `return`, `countersign`) now `onSubmit`/`run(kind, …)`; `idempotencyKey: crypto.randomUUID()` per submit unchanged (option (b)); `tests/e2e/field-err-f1-report-interrupt.spec.ts` (11 cases); `tests/unit/field-action-failure.test.ts` (17 cases).
+- Ready report [7260807167](https://github.com/Ivica1984/navora-mvp/pull/1944#issuecomment-7260807167). CI on head `db87e784`: all six check runs `success` (read via the API); `e2e` job 141449988568 raw log read by me: «261 passed (11.9m)», 11 lines ✓ for `field-err-f1-report-interrupt.spec.ts`, no ✘, flaky or skipped line (the `signals.load_failed` 42501 lines belong to the intended S-1 spec). `ci` on the merge commit `4026c9fb` was still running at the time of reading (UNKNOWN); `ci-repeat` 10/10 not yet run (acceptance stays open with the PO).
+- No migration, no change to `sign_report`, `countersign_report`, RLS or grants in the diff.
+
+### Gate questions of the ready report (`cra` (a)–(c))
+
+- **(a) CGR-297 (1)–(5):** met in code and test, see *Findings closed*.
+- **(b) Q-2 (partial case):** honest enough for the simulation, not as final wording: the text claims nothing false, the header status reads «Entwurf» and the sign form is shown again, so the report cannot pass as signed (CGR-02, «Bericht abgeschlossen» only from the stored status, e2e case 3 asserts it). But «Der Status oben ist neu geladen.» does not say that the signature the carer asked for is missing; a carer who reads only the alert may leave with an unsigned report. Advisory **CGR-298** below.
+- **(c) Option (b):** unchanged (fresh key per submit; a retry after a lost answer is refused with the true `not_draft` text, pgTAP 041 unchanged). Option (a) stays FIELD-ERR-F3.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-298** | FIELD-ERR-F1 (#1944, merged `4026c9fb`): reloaded text after an interrupted **sign** or **countersign** | **advisory**; S3 (during the pilot); follow-up item of FIELD-ERR-F1-G, not a revert, no safety defect | When the stored state changed but the asked step is **still not stored** (partial case: summary saved, `sign_report` refused `facts_changed`; or another change between load and refresh), the card shows the neutral «Die Verbindung war unterbrochen. Der Status oben ist neu geladen.». It claims nothing false, but it does not name that the report is **not signed** (or not countersigned) and that signing must be repeated. Documentation stays incomplete until someone notices the «Entwurf» status. Fail-safe direction: an unsigned report is never shown as final. | `action-failure.ts` `interruptionMessage` (text depends only on `failedKey !== currentKey`, not on the stored status); `report-section.tsx:166-180`; e2e case «partial case» asserts only `INTERRUPTED_RELOADED_TEXT` and «Entwurf» | For `sign`/`countersign`, choose the reloaded text **from the stored status**: if the reloaded report is still `draft` (sign) or still without `countersigned_at` (countersign), the text says so as a stored fact, e.g. «Der Bericht ist noch nicht unterschrieben. Bitte erneut unterschreiben.» (final wording `uxa`); if signed/countersigned, the current text. Unit case per branch; extend the e2e partial case to assert the «noch nicht unterschrieben» line next to «Entwurf», and the lost-answer cases to assert its absence. |
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #1944 FIELD-ERR-F1 | `db87e784` (merged `4026c9fb`) | post-merge review FIELD-ERR-F1-G (`cra` part) done: **`cra-gate: #1944 db87e784 clear`** (post-merge, see header); CGR-298 advisory to a follow-up. `uxa` part of FIELD-ERR-F1-G open. Acceptance needs `ci` on `4026c9fb` and `ci-repeat` 10/10 (PO). |
+| #1952 HD-3b-0 | `38151fb5` (draft) | no ready report; no gate due. Brief read: rank (1) counts places per exact level («gleiche Stufe, keine Hierarchie»), no clinical label, «HF-kritisch» UNKNOWN with the Clinical Owner; fixtures marked «Beispielwert». No new finding; CGR-295 to be checked on the ready head. |
+
+### Findings closed with evidence
+
+- **CGR-297 (advisory, S2)**: met on `db87e784`, merged `4026c9fb`.
+  - (1) The interrupted text claims no outcome («Ob … wurde, ist nicht bestätigt. Massgeblich ist der Status oben.»): `action-failure.ts` `interruptedText`; e2e case 1 asserts the text and the absence of «nicht unterschrieben» and «Bericht abgeschlossen».
+  - (2) Lost answer after the commit: e2e cases 2 (sign) and 4 (countersign) assert «Bericht abgeschlossen» from the stored status and no «nicht unterschrieben» / «nicht gegengezeichnet» / «nicht bestätigt».
+  - (3) Partial case: e2e case 3 asserts «Entwurf», the saved summary, the new fact and no «Bericht abgeschlossen» (residual wording point → CGR-298).
+  - (4) Reload named and offered: `RELOAD_PAGE_LABEL`, button `min-h-11`; e2e «Seite neu laden» at 390 px shows the stored status. A failing `router.refresh()` itself is not testable here; PO accepted the limit (brief amendment, decision 2).
+  - (5) «Bericht abgeschlossen» only from the stored status: no optimistic state in `run()`; asserted negatively in cases 1 and 3.
+  - All 11 cases ✓ in `e2e` 141449988568 (raw log read by me).
+
+### Still open (unchanged)
+
+- HD-3a-F3-F1 (S2 before real staff), HD-3a-F3-F2; CGR-290 (`HD-3s-F2-F2`), CGR-287 (`lca`/Clinical Owner); rest-time rule in the order path UNKNOWN (CGR-221); CR-263 with `lca`/owner; CGR-295 (HD-3b-0 ready head); CGR-296 (advisory); CGR-298 (new, advisory).
+
+### Contradictions found (reported, not resolved)
+
+- **Two founder orders under one ID FE-140.** The PO merge record on #1944 (ca. 20:05) names FE-140 «Founder decision bitte sofort #1944 mergen». Open PR #1951 (`eng`, entered into the PO-owned `FOUNDER_DECISIONS.md` v102) records FE-140 as «HD-3b-0 sofort … fertigstellen», and its point (4) (an `eng` reading, «PO bitte bestätigen») says #1944 **stays ready on `db87e784`** and gate findings wait until after HD-3b-0. #1944 is already merged. The PO should give the merge order its own FE number and confirm or correct FE-140 (4). For my field: CGR-298 is a follow-up item and needs no `eng` work before HD-3b-0 completes.
+- Stored `cra` prompt still says «currently Block BK»; *Active now* names HEIM-DP; I followed `NEXT_CAPABILITY.md` (FE-079 (2)).
+
+### Decisions requested
+
+- **po:** (1) place CGR-298 as a named follow-up of FIELD-ERR-F1-G (e.g. with FIELD-ERR-F2 or FIELD-ERR-F3, which reuse the same helper); (2) resolve the FE-140 ID collision and FE-140 (4) (#1944 already merged).
+- **uxa:** final wording of the stored-status line in CGR-298, together with the `uxa` part of FIELD-ERR-F1-G.
+- **Clinical Owner (D-27), not now:** unchanged.
+
+---
+
 ## 2026-11-29 13:50 CET: specification review of brief **FIELD-ERR-F1** (STG-SIG-1; approved by `po` 13:39 on PR #1938, not merged; build after HD-TXT-F2) before the `eng` contract confirmation. No PR head to gate; no gate line.
 
 ### What I read (IMPLEMENTED, read by me; I ran no NAVORA test)
