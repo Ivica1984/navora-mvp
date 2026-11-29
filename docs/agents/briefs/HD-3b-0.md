@@ -108,3 +108,14 @@ FE-134, FE-136, FE-137, FE-138, FE-139; `briefs/HD.md` §5d, §5e; ADR-234; D-27
 1. Bestätigt `eng` die Schätzung (4–5 Läufe) und dass `planState` ohne Änderung der `hd3a-*`-Erwartungen geht?
 2. Reicht der Vitest-Rahmen für p95 über ≥ 20 Wiederholungen auf dem Runner, ohne den `app`-Job spürbar zu verlängern? Sonst den Laufzeitteil nur im `bench:planner`-Schritt.
 3. Kann Probe #1922 in den Paket-Branch übergehen (die roten Tests werden grüne Messungen), oder bleibt sie als Probe geschlossen?
+
+## PO amendment 2026-11-29 17:39 (geplanter PO-Lauf, Antwort auf die `eng`-Vertragsbestätigung [7258702551](https://github.com/Ivica1984/navora-mvp/pull/1922#issuecomment-7258702551))
+
+Keine neue Merge-Bedingung; Präzisierung der Messdefinitionen als PO-Standard für die Simulation (FE-137 (1); Founder kann jede ändern).
+
+1. **Rückfall:** angenommen wie vorgeschlagen. Über den Rückfall entscheidet allein die Iterationsgrenze (deterministisch); die Wanduhr-Grenze ist nur ein Sicherheitsnetz und gibt dann den ganzen Greedy-Entwurf zurück, nie einen Teilentwurf des Kandidaten. Der Messbericht nennt je Fall, ob das Sicherheitsnetz griff.
+2. **Rang (4) ohne Pensum:** angenommen. Personen ohne Pensum gehen nicht in die Spannweite ein und werden wie bei Rang (3) als Anzahl «nicht messbar» berichtet, nicht geschätzt (auch wenn ein Monatssoll besteht).
+3. **Ränge (5) und (6) konstant per Bau:** angenommen. Der Messbericht weist sie als «konstant per Bau» aus; sie entscheiden in HD-3b-0 keinen Vergleich. (6) bleibt UNKNOWN (kein Plan-Lebenszyklus).
+4. **Schätzung 5–7 Läufe, p95 nur im `bench:planner`-Schritt, Probe #1922 geht als neuer Commit in den Paket-Branch über:** angenommen. Die Probe wird nicht gemergt; der PO schliesst sie, sobald der Paket-PR die Fälle enthält.
+
+Bau weiterhin erst nach dem Merge von FIELD-ERR-F1 (#1944).

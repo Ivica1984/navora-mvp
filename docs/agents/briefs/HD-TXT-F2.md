@@ -2,7 +2,7 @@
 id: HD-TXT-F2
 title: Tagesvorschlag nennt die Anzahl der Einsätze, die bei einer laufenden Übernahme bleiben (UXR-323)
 author: po
-status: approved   # PO 2026-11-29 11:39 (geplanter Lauf 11:39, Schritt G nach dem Merge von #1926); Bau erst nach der `eng`-Vertragsbestätigung (Antworten auf die offenen Fragen unten)
+status: accepted   # PO-Abnahme 2026-11-29 17:39 (Simulation, synthetische Daten) auf `c4a818ab`; vorher approved: PO 2026-11-29 11:39 (geplanter Lauf 11:39, Schritt G nach dem Merge von #1926); Bau erst nach der `eng`-Vertragsbestätigung (Antworten auf die offenen Fragen unten)
 updated: 2026-11-29
 ---
 
@@ -94,3 +94,20 @@ HD-TXT-F1 (`briefs/HD-TXT-F1.md`, #1926); HD-3s-F2-F1-F2 (#1893); UXR-323; CGR-1
 ## Vision check (FE-070 (7), kurz)
 
 Das Team liest den Tagesvorschlag richtig, ohne nachzuzählen: weniger Verwaltung (Wertordnung 5), Kontinuität bleibt sichtbar (2). Keine Disposition, keine Hierarchie, kein Geldfluss über NAVORA, keine KI. Patientensicherheit unverändert (fail safe bleibt).
+
+## PO acceptance (2026-11-29 17:39, geplanter PO-Lauf 17:39, Signal FE-105 (1) (d))
+
+**Entscheid:** für die Simulation teilabgenommen (Gate «Simulation, synthetische Daten») auf dem integrierten Commit **`c4a818ab`** (enthält Merge-Commit `d85b8c2f` von #1934). Der PO hat keine Tests lokal ausgeführt; Nachweise aus Rohprotokollen über die API (alle 20 `db`/`e2e`-Protokolle von `ci-repeat` 46282525489 heruntergeladen und durchsucht). Akte: `docs/product/ABNAHMEAKTE.md` §2 HD-TXT-F2. **Geliefert im Sinn von FE-138** als Regression auf Staging; die neue Zeile selbst nur in CI (STG-PH-1, im Brief als bekannte Grenze vereinbart).
+
+| Kriterium | Ergebnis | Nachweis |
+|---|---|---|
+| pgTAP Zahl (`held_by_take` = 2 mit Übernahme, 0 ohne) | erfüllt | `db` ×10 «Files=188, Tests=7773», «Result: PASS»; `cra-gate` 7256032117 |
+| pgTAP Negativ: Vorschlagszeilen unverändert, kein Übernahme-Einsatz als Zeile | erfüllt | wie oben; `cra-gate` 7256032117 |
+| pgTAP Negativ Datensparsamkeit (nur die Zahl) | erfüllt | wie oben; CGR-137 im `cra-gate` |
+| pgTAP Rechte (ohne Mitgliedschaft abgelehnt, nur eigenes Team und Tag) | erfüllt | wie oben; Merge-Protokoll 7256723395 (Schutz und Rechte der Funktion unverändert) |
+| Unit / e2e: Zeile mit Anzahl, Einzahl, ohne Übernahme keine Zeile, 390/1440 px | erfüllt (nur CI, STG-PH-1) | `e2e` ×10 «250 passed», keine skipped/failed/flaky-Zeile; `uxa-gate` 7256029283 |
+| Regression (`hd3s-f2-f1-f2-replan-take.spec.ts`, pgTAP 190, Tagesplan-Tests) | erfüllt | `ci-repeat` 46282525489 22/22 |
+| `ci` grün, `staging` wendet 0194 an, `staging-smoke` grün, `ci-repeat` 10/10 | erfüllt | `ci` 46268765546 auf `d85b8c2f`; `staging`-Job 141367827395 (0194 angewendet); `staging-smoke` 46274220995 «12 passed» auf `03518e30`; `ci-repeat` 46282525489, Fenster 17:10–17:30 |
+| Gates `cra`, `uxa` | clear | 7256032117, 7256029283 auf `5700230c` |
+
+**Grenzen:** erster `staging-smoke` nach dem Merge (46268848386) rot in Pfad 5 (Staging-Daten im Suchfenster erschöpft), behoben durch STG-SMK-P5 (#1943). Render-Deploy-ID nur nach `eng`. KI-Ehrlichkeit: feste, prüfbare Regel; kein Testersatz; kein Modell.
