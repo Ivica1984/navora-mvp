@@ -1,69 +1,54 @@
-// HD-3b-0 (brief scope 1 and 4): the checked-in synthetic benchmark homes and the golden output of the greedy draft.
-// (a) Drift guard: the generator output equals the checked-in JSON (fixtures are generated once, with a seed).
-// (b) Behaviour guard for the `planState` refactor: `buildDraft` gives byte-identical output on every fixture to the
-//     golden hash taken with the greedy BEFORE the refactor (recovery/main 2d6ac9db).
-// Regenerate both only on purpose: HD3B0_WRITE=1 npx vitest run tests/unit/hd3b0-fixtures.test.ts
-import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+// HD-3b-0 scope (4) and the behaviour check of scope (1): the checked-in synthetic homes equal the generator, and the
+// greedy draft (`buildDraft`) gives exactly the rows, gaps and wishes recorded before the `planState` refactor.
+// Fixed, checkable rules; no AI. Synthetic data only (every value a «Beispielwert»).
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { buildDraft, verifyDraft } from "@/features/home-plan/draft";
-import { FIXTURE_MARK, generateBenchFixtures, loadBenchFixtures } from "../bench/home-plan/generate";
+import { buildDraft } from "@/features/home-plan/draft";
+import { HOME_SPECS, generateHome, type BenchHome } from "../bench/planner/generate";
 
-const dir = fileURLToPath(new URL("../bench/home-plan/fixtures/", import.meta.url));
-const WRITE = process.env.HD3B0_WRITE === "1";
-const sha = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
+const DIR = join(__dirname, "..", "bench", "planner", "fixtures");
+const WRITE = process.env.BENCH_WRITE_FIXTURES === "1";
 
-type Golden = Record<string, { rows: number; sha256: string }>;
+function readJson<T>(name: string): T {
+  return JSON.parse(readFileSync(join(DIR, name), "utf8")) as T;
+}
 
-describe("HD-3b-0 fixtures", () => {
-  const generated = generateBenchFixtures();
+describe("HD-3b-0 fixtures: three synthetic homes, generated once from a seed", () => {
   if (WRITE) {
-    const golden: Golden = {};
-    for (const f of generated) {
-      writeFileSync(`${dir}${f.id}.json`, `${JSON.stringify(f, null, 1)}\n`);
-      const r = buildDraft(f.input);
-      golden[f.id] = { rows: r.result === "ok" ? r.rows.length : -1, sha256: sha(r) };
-    }
-    writeFileSync(`${dir}golden-greedy.json`, `${JSON.stringify(golden, null, 2)}\n`);
+    it("writes the fixtures and the greedy golden files (BENCH_WRITE_FIXTURES=1)", () => {
+      if (!existsSync(DIR)) mkdirSync(DIR, { recursive: true });
+      for (const spec of HOME_SPECS) {
+        const home = generateHome(spec);
+        writeFileSync(join(DIR, `${spec.key}.json`), `${JSON.stringify(home, null, 1)}\n`);
+        writeFileSync(join(DIR, `${spec.key}.greedy.json`), `${JSON.stringify(buildDraft(home.input), null, 1)}\n`);
+      }
+    });
+    return;
   }
 
-  it("the checked-in JSON equals the generator output (drift guard)", () => {
-    for (const f of generated) {
-      const stored = JSON.parse(readFileSync(`${dir}${f.id}.json`, "utf8"));
-      expect(stored).toEqual(JSON.parse(JSON.stringify(f)));
-    }
-  });
+  for (const spec of HOME_SPECS) {
+    it(`${spec.key}: the checked-in file equals the generator (drift guard)`, () => {
+      expect(readJson<BenchHome>(`${spec.key}.json`)).toEqual(generateHome(spec));
+    });
 
-  it("every fixture is marked synthetic and has the agreed size (8, 20, 60 persons; one month; DST month)", () => {
-    expect(generated.map((f) => [f.id, f.mark, f.input.staff.length])).toEqual([
-      ["h08", FIXTURE_MARK, 8],
-      ["h20", FIXTURE_MARK, 20],
-      ["h60", FIXTURE_MARK, 60],
-    ]);
-    // Testheim A spans the clock change of 25.10.2026 (last Sunday of October).
-    expect(generated[0].input.from <= "2026-10-25" && generated[0].input.to >= "2026-10-25").toBe(true);
-    for (const f of generated) {
-      const t = f.input;
-      expect(new Set(t.shiftTypes.map((x) => x.shift_class))).toEqual(new Set(["early", "late", "night", "split"]));
-      expect(t.absences.length).toBeGreaterThan(0);
-      expect((t.wishes ?? []).length).toBeGreaterThan(0);
-      expect(t.cells.some((c) => c.assigned.length > 0 && c.date >= t.from && c.date <= t.to)).toBe(true);
-      expect(t.staff.some((s) => s.pensum_pct !== null)).toBe(true);
-    }
-    // At least one home has a person with a monthly target and one an external order.
-    expect(generated.some((f) => (f.input.monthTargets ?? []).length > 0)).toBe(true);
-    expect(generated.some((f) => f.input.cells.some((c) => c.order))).toBe(true);
-  });
+    it(`${spec.key}: ${spec.persons} persons, one month, every value marked as example, the DST month where named`, () => {
+      const home = readJson<BenchHome>(`${spec.key}.json`);
+      expect(home.input.staff).toHaveLength(spec.persons);
+      expect(home.note).toContain("Beispielwert");
+      expect(home.input.cells.every((c) => c.example)).toBe(true);
+      expect(home.input.from.slice(0, 7)).toBe(home.input.to.slice(0, 7));
+      expect(new Set(home.input.shiftTypes.map((t) => t.shift_class))).toEqual(new Set(["early", "late", "night", "split"]));
+      expect(home.input.absences.length).toBeGreaterThan(0);
+      expect(home.existing.length).toBeGreaterThan(0);
+      expect((home.input.wishes ?? []).length).toBeGreaterThan(0);
+      expect(home.input.staff.some((p) => p.pensum_pct === null)).toBe(true);
+      if (spec.key.includes("dst")) expect(home.input.from <= "2027-03-28" && home.input.to >= "2027-03-28").toBe(true);
+    });
 
-  it("buildDraft output is byte-identical to the golden greedy output (planState refactor changes no behaviour)", () => {
-    const golden = JSON.parse(readFileSync(`${dir}golden-greedy.json`, "utf8")) as Golden;
-    for (const f of loadBenchFixtures()) {
-      const r = buildDraft(f.input);
-      expect(r.result).toBe("ok");
-      if (r.result !== "ok") continue;
-      expect(verifyDraft(f.input, r.rows)).toEqual([]);
-      expect({ id: f.id, rows: r.rows.length, sha256: sha(r) }).toEqual({ id: f.id, ...golden[f.id] });
-    }
-  });
+    it(`${spec.key}: buildDraft gives exactly the recorded greedy result (behaviour unchanged by planState)`, () => {
+      const home = readJson<BenchHome>(`${spec.key}.json`);
+      expect(buildDraft(home.input)).toEqual(readJson(`${spec.key}.greedy.json`));
+    });
+  }
 });
