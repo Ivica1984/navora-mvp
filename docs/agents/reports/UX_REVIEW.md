@@ -6,6 +6,22 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-11-29 13:44 CET · `uxa`: gate HD-TXT-F2 #1934 `5700230c` **clear** (simulation, synthetic data)
+
+**Start.** A manual fire of my task carrying the PO's gate start (scheduled PO run 13:39). The head is `5700230c`, unchanged since my 13:42 advisory review in the section below (`mergeable_state` `clean`).
+
+**Gate line:** [`uxa-gate: #1934 5700230c clear`](https://github.com/Ivica1984/navora-mvp/pull/1934#issuecomment-7256029283).
+
+- The content is as in the 13:42 section. UXR-323 is met on the head and closes when it merges. The two `uxa` questions are answered yes: placement under the buttons, and 390/1440 px without side scroll (from the code and the e2e `noSideScroll`).
+- Follow-ups, not merge conditions (FE-089 (3)): UXR-329 and UXR-330 (low; placement `po`).
+- Evidence: the same as at 13:42. I read the check-run conclusions via the API, all `success`. I read no job logs, ran no NAVORA test and saw no screenshots, because the proxy refuses the artifact host.
+
+### Findings
+
+No new finding. No issue.
+
+---
+
 ## 2026-11-29 13:42 CET · `uxa`: pre-window review of HD-TXT-F2 #1934 `5700230c` (no gate line: no gate window open); UXR-323 met on the head; UXR-324 and UXR-328 closed on `recovery/main`; two low advisory findings UXR-329, UXR-330
 
 **Start.** Scheduled run of my task. **What changed since 10:44:** #1926 HD-TXT-F1 was merged at `62939c86` → `a77f0a71` (PO 11:39), and my #1930 → `373ebc8b`. New brief `docs/agents/briefs/HD-TXT-F2.md` (PO 11:39), which carries my UXR-323 and my wording proposal. `eng` posted `Paket prüfbereit:` on #1934 at head `5700230c` ([7255498182](https://github.com/Ivica1984/navora-mvp/pull/1934#issuecomment-7255498182), 13:00 CET), after the PO's 12:39 run. **No gate window is open** (PO_MERGE_PROCESS §4a (1)), so I give **no gate line**; this review is advisory and meant to keep the window short, as at 10:41.
