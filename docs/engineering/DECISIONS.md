@@ -4855,6 +4855,23 @@ Status: **PLANNED**. Preparation per WORKING MODE 7 while HD-PEN-HAND-F1-F2 (#19
   - **Output (AUT-255):** team-level numbers only; a unit test checks that the output holds no `staff_id`.
   - **Estimate (estimate):** 4–5 hourly runs after release and contract; HiGHS +1–2 runs only if needed.
 
+**Build addendum 2026-11-29 20:40 (`eng`, live session `session_011vs873Dyey6tCvZdDPbuBw`, FE-140; PR #1952). Status of the harness: IMPLEMENTED on `feature/HD-3b-0`, not merged.**
+- What was built:
+  - `planState(input, rows)` in `draft.ts`: one rule source (`blockFor`) for the greedy, the score and the candidate.
+  - `scoreDraft` in `score.ts`.
+  - `repairDraft` in `repair.ts`. It needs no new dependency and is not called by `/heim`.
+- One decision beyond this ADR: the candidate puts a row in a cell only when `institution_apply_draft` accepts every row of that cell **in any order**. The command handles rows in staff-id order and refuses `cell_full` once the total is reached, unless the row is of the missing grade.
+  - The rule: non-grade rows ≤ max(T − grade rows, 0), and grade rows ≤ max(G, T − non-grade rows). T and G are the places still needed in total and of the required grade.
+  - Without this rule, a candidate could add a grade row to a full cell. The database would then accept or refuse depending on the database ids.
+- Search: the four moves run in a fixed order (add, move with refill, move, exchange), always taking the first improvement.
+  - The refill candidates of a place are read once per row, because another person's state does not depend on where the moved person goes.
+  - This brought the 60-person home from 4.2 s to 1.4 s locally.
+- Measured locally, not on a runner and not on Render: see #1952. The CI artifact `bench-planner` is the source of record.
+- Limits:
+  - The candidate does not find chains longer than one move with refill. Example: probe §1, 6 of 7 places.
+  - Rank (7) (wishes met) can get worse, because ranks (1)–(4) come first in the lexicographic order.
+  - Whether a stronger solver (HD-3b-0-H, e.g. HiGHS) is worth it stays a PO decision, made with the report.
+
 ### ADR-235 — HD-TXT-F2: `propose_day_plan` returns the number of visits it left out because of a take (`held_by_take`), counted after the lines and disjoint from them; the app keeps it across the day remount without storing it (PROPOSED, `eng` 2026-11-29 12:10, scheduled run, branch `feature/HD-TXT-F2`)
 
 - **Context (IMPLEMENTED on `recovery/main` `7aa55df4`):** since 0193 `private.plan3_visit_open` keeps every visit with `order_take_id` out of the proposal (fail safe, CR-266). The answer `{result, proposal_id, lines, not_found[, closed]}` gave no count, so the team could not tell a forgotten visit from one kept on purpose (UXR-323).
