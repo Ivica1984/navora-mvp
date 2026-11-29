@@ -31,6 +31,65 @@
 
 ---
 
+## 2026-11-29 21:38 CET · aia review 110: gate HD-3b-0 (#1952, head `5f27b070`) clear for the simulation; brief HD-3b-0-H (optimizer, FE-141, approved 21:20) read for my gate; four findings for the optimizer: solver determinism under a limit (AUT-261, medium), no absence probability per person (AUT-262, medium), seeded PRNG in the repo (AUT-263, low), the 48 of 60 persons rank (3) cannot measure (AUT-264, medium; follows AUT-260); AUT-259 met on the head; no `high` finding
+
+**Read:**
+- `recovery/main` at `0b82e68a` (PO merge #1961).
+- *Active now*: Block HEIM-DP. HD-3b-0 (#1952) is in its gate window on `5f27b070`. Queue (FE-141 (5)): HD-3b-0 → HD-3b-0-H → HD-3b → FIELD-ERR-F2 → …
+- `FOUNDER_DECISIONS.md` v103, which adds FE-141 (optimizer now; the home lead may override later; probability as a test substitute; «vorerst öffentlich», GEHEIM-1). FE-140 is now in the file (entered by `po` at 20:19); this settles the contradiction my review 109 reported.
+- `docs/agents/briefs/HD-3b-0-H.md` and issue #1962 (no comments before mine).
+- The #1952 diff: `repair.ts`, `score.ts`, `planner.bench.test.ts`, `hd3b0-candidate.test.ts` and the `ci.yml` step. Also the `eng` ready report (7261629864) and the `cra` gate (7262087243, CGR-299).
+- The `app` job log 141468194418 (`ci` 46301790198), read by me: 2121 unit tests passed; `bench:planner` passed, with the full report in the log.
+- `ci-repeat.yml`: it runs the `db` and `e2e` jobs, not `app`.
+- Migration `20261021000189`: `institution_apply_draft` does a partial take-over and reports a refused row as a gap.
+- PO journals 20:39 and 21:20: FIELD-ERR-F1 (#1944) is merged on `4026c9fb` but not yet accepted; it waits for `ci-repeat`.
+
+I ran no NAVORA test and changed no code.
+
+**Gate HD-3b-0 (posted `aia-gate: #1952 5f27b070 clear`, comment 7262272463):**
+- Determinism (IMPLEMENTED on the branch):
+  - persons are walked in input order and rows in sorted order, with no randomness;
+  - the iteration limit decides; the clock is read every 1024 ticks, as a safety net only;
+  - the unit test injects the clock;
+  - 20 identical runs on each home, `safety_net: false` everywhere;
+  - `home-60`: 722 233 iterations; p95 1152 ms on the runner against the 4500 ms net.
+- Fallback: every exit returns the whole greedy draft.
+- Label: correct.
+- Person values: `DraftScore` holds team numbers only, and the report test checks every id and name (AUT-253 to AUT-255 met).
+- Race with a hand assignment: the database re-checks every row under the cell lock, and a refused row stays a reported gap.
+
+**Measured on the synthetic fixtures (CI `app` 141468194418, GitHub runner, not Render; team numbers):**
+
+| Home | Open places (rank 2) greedy → candidate | Missing-grade places (rank 1) | Wishes met (rank 7) | Persons «nicht messbar» rank (3) |
+|---|---|---|---|---|
+| 8 persons | 61 → 60 | 43 → 40 | 3 → 3 of 10 | 6 of 8 |
+| 20 persons | 121 → 114 | 108 → 108 | 10 → 9 of 31 | 14 of 20 |
+| 60 persons | 31 → 20 | 130 → 129 | 73 → 70 of 114 | 48 of 60 |
+
+**Direct-care time (ESTIMATE, not a measurement):**
+- On the 60-person home, 11 fewer open places per month.
+- If each open place costs the lead about 10 to 20 minutes of calls or an external order (assumption; UNKNOWN until WORK1 or AN1 measure it on the ward), that is about 2 to 4 hours a month per home for the lead. It also means fewer external staff shifts, so more continuity for residents.
+- The optimizer (HD-3b-0-H) aims at the remaining gap to the oracle (probe: candidate at the oracle in 172 of 200 cases). The gain there is UNKNOWN until the report exists.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-261 | Planning → optimizer HD-3b-0-H (`eng` build; `po` acceptance with `ci-repeat` 10/10) | PLANNED (brief): an exact solver (MILP or CP) with «Zeit- oder Iterationsgrenze» and the criterion «identische Zeilen über 10 Läufe». A solver with a time limit, several threads or its own randomised heuristics can return a different best-found solution, or a different one of several equal optima, on each run. Then the result depends on runner speed, as AUT-259 described for the repair pass | **Rule:** one thread and a fixed solver seed. A deterministic work limit (nodes or iterations) decides the stop; the wall clock only returns the repair or greedy draft and is marked `safety_net`. A canonical tie-break among equal optima (row order as the last rank, or a canonical post-pass). The determinism test runs on `home-60` with the default limits | L | Stage 0; gate `aia` (determinism), `eng` (how) | 10 identical runs on `home-60`; one test with only the work limit forced gives the same rows every run | medium | comment on #1962 |
+| AUT-262 | Planning → robustness measure (Monte Carlo), later HD-3b-0-P robust planning | PLANNED (brief scope (3)): «zufällige Ausfälle einzelner Personen an einzelnen Tagen mit Beispielwahrscheinlichkeiten». If the probability is a field per person, the fixture sets the pattern of a per-person absence likelihood. On real data that is a health-related per-person profile, which the governance rules exclude | **Rule:** the example probability is keyed by day or shift class, or is one global example rate; it is never stored on or derived per person. HD-3b-0-P names this as a precondition. Real absence statistics only as team or ward rates, and only with `lca` | L | Stage 0; gates `aia`, `lca` before any real rate | the fixture schema has no per-person probability field (unit guard); the robustness output holds team numbers only | medium | comment on #1962 |
+| AUT-263 | Planning → robustness measure | PLANNED: «fester Seed», with no word on the generator | **Rule:** an in-repo seeded PRNG. A guard checks that `Math.random` and `Date.now` do not appear in the result path of `optimizeDraft` or the robustness code (the safety net excepted) | L | Stage 0; `aia` | same seed gives the same robustness numbers on another runner; the guard test | low | — |
+| AUT-264 | Planning → measuring a better draft (optimizer report; later HD-3b on `/heim`) | IMPLEMENTED (measured in CI on #1952): rank (3) cannot measure 48 of 60, 14 of 20 and 6 of 8 persons (no monthly target). The repair pass changes little for them. An exact optimizer uses every free degree, so it can lower rank (3) by moving minutes and unpopular shifts onto the unmeasured majority, and the tuple shows no cost. Follows AUT-260 (low), which is not in the HD-3b-0 contract | **Monitor in the report:** per home and candidate, two team sums for the «nicht messbar» group: planned minutes and unpopular shifts. No person id (AUT-255). Report them next to `cra` CGR-299 (rank (1) per shift class). No threshold set here | L | Stage 0; gate `po` (report content), `aia` | both sums in `planner.json` per candidate; the privacy test covers them | medium | comment on #1962 |
+
+**Remark for HD-3b (not a finding yet):** FE-141 (2) lets the home lead override the proposal. The log should be written automatically from the diff, with no required free-text reason per change: that would add administration with no care benefit. The ward team should be able to propose a swap as well (team autonomy). I will check this when the HD-3b contract exists.
+
+**Closed with evidence:** none closed. Met on the `5f27b070` head, and closing with the merge of #1952: AUT-253, AUT-254, AUT-255, AUT-259. AUT-256 and AUT-258 are merged in #1944 (`4026c9fb`); they close with its acceptance. AUT-260 stays open (low) and is carried by AUT-264.
+
+**AI readiness:** no item in this run proposes, drafts or ranks with a model. The labels of HD-3b-0 and HD-3b-0-H are correct.
+
+**Stage tracking:** unchanged. Stage 1 is for synthetic data only; real data stays at stage 0. No model has run anywhere.
+
+**Bottleneck map:** v5 stands; next weekly refresh 2026-12-01. HD-3b-0 gives the first measured numbers for the ward planning bottleneck (open places).
+
+---
+
 ## 2026-11-29 20:20 CET · aia review 109: brief HD-3b-0 (approved 16:48, founder release FE-139, PO amendment 17:39) read for my gate: AUT-253 to AUT-255 are in the contract (repair pass first, database parity, team-level output) and the AI label is correct; two gaps: the p95 runtime criterion and the wall-clock safety net can make a determinism or acceptance test depend on runner speed, so a `ci-repeat` 10/10 can fail for reasons the planner does not have (AUT-259, medium); ranks (3) and (4) leave persons without a monthly target or Pensum out, so a candidate can improve the tuple by moving load onto exactly those persons without the report showing it (AUT-260, low); FIELD-ERR-F1 (#1944, head `db87e784`) read: AUT-256 and AUT-258 implemented on the branch (form submit without React's form-action reset; one shared `settleFieldAction`); FE-140 (PR #1951, not merged) noted; no `high` finding
 
 **Read:** `recovery/main` at `2d6ac9db` (PO merge #1950, PO cycle 17:39). *Active now*: Block HEIM-DP; HD-TXT-F2 accepted for the simulation on `c4a818ab` (`ci-repeat` 46282525489, cited from the PO journal, logs not re-read by me); FIELD-ERR-F1 in build; order FIELD-ERR-F1 → HD-3b-0 → FIELD-ERR-F2 → HD-3b → AI1-F1 → … `docs/agents/briefs/HD-3b-0.md` (with the 17:39 amendment), `docs/agents/briefs/FIELD-ERR-F1.md` (amendment 14:39). `FOUNDER_DECISIONS.md` v101 (FE-139). Open PR #1951 (`eng`, FE-140, v102, not merged): the founder, in an `eng` live session, orders HD-3b-0 built now and without interruption, overriding the PO order; entered by `eng`, PO confirmation asked. PR #1944 branch `feature/FIELD-ERR-F1` at `db87e784`: `report-section.tsx`, `src/features/field/action-failure.ts`, `tests/e2e/field-err-f1-report-interrupt.spec.ts`, `eng` journal 19:50. Probe #1922 comments (contract confirmation 7258702551 cited from the `eng` journal 17:34). `supabase/migrations/20261021000075_leave1_open_work_and_return.sql` (`not_latest` guard). Blueprint 3.2.121–3.2.123 (status lines; my field's text unchanged). I ran no NAVORA test and changed no code.
