@@ -58,6 +58,17 @@ jobs:
       - name: Unit tests
         if: success() || failure()
         run: scripts/ci-step.sh unit npm test
+      - name: Solver benchmark (HD-3b-0, synthetic; runtime on the runner, not Render)
+        if: success() || failure()
+        run: scripts/ci-step.sh bench-planner npm run bench:planner
+      - name: Upload solver benchmark report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-planner
+          path: bench-results/planner.json
+          if-no-files-found: warn
+          retention-days: 30
       - name: Supply-chain audit (runtime deps, fail on high/critical)
         if: success() || failure()
         run: scripts/ci-step.sh audit npm audit --omit=dev --audit-level=high
