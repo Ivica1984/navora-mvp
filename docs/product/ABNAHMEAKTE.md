@@ -455,6 +455,21 @@ Was die Protokolle zeigen:
 - **Vor realen Personen offen:** wie bei HD-PEN-HAND (CR-263; Kennzeichnung «Arbeitszeitgesetz nicht abschliessend geprüft»; G-COACH, §4).
 - **Folge:** HD-TXT-F2 (#1934, Gate-Fenster auf `5700230c`), dann FIELD-ERR-F1, dann HD-3b-0 (Founder-Freigabe offen, FE-135).
 
+### HD-TXT-F2 Tagesvorschlag nennt die Anzahl der Einsätze einer laufenden Übernahme, feste Regel (Teilabnahme im Block HEIM-DP, UXR-323, FE-138)
+
+- **Status:** **für die Simulation teilabgenommen und auf Staging ausgeführt (Regression)** (Gate «Simulation, synthetische Daten»; keine Freigabe für reale Personen und Daten). Entscheid geplanter PO-Lauf 2026-11-29 17:39 auf dem benannten integrierten Commit **`c4a818ab`** (enthält den Merge-Commit `d85b8c2f` von #1934; Abstammung vom PO mit git geprüft). Kriterien: `docs/agents/briefs/HD-TXT-F2.md` §Acceptance criteria. Teilabnahme des Pakets, nicht die Registerabnahme HEIM-DP «KI-gestützt».
+- **Umfang:** Migration 0194 (`propose_day_plan` gibt zusätzlich `held_by_take` zurück, aus der kanonischen Datei neu erstellt, Schutz und Rechte unverändert). `/team/tagesplan`: lässt «Tag vorschlagen» mit «auch zugewiesene neu vorschlagen» Einsätze einer laufenden Übernahme weg, sagt eine `role="status"`-Zeile, wie viele es sind und dass sie bei der übernehmenden Person bleiben; nur die Zahl, kein Name, keine Zeit (CGR-137). Ohne Übernahme keine Zeile. Vorschlagszeilen unverändert.
+- **Nachweis (vom PO gelesen, nicht selbst ausgeführt):**
+  - Gates auf dem Endstand `5700230c` von #1934: `uxa-gate` clear (7256029283), `cra-gate` clear (7256032117). Merge-Protokoll 7256723395.
+  - `ci` 46268765546 auf `d85b8c2f`: `app`, `db`, `e2e`, `ui-screenshots` `success`; `staging`-Job 141367827395 «Applying migration 20261021000194_hd_txt_f2_held_by_take_count.sql… Finished supabase db push», «migrations applied to navora-staging at d85b8c2f». `staging-version` 46268848292 «app and database match (migration 20261021000194)».
+  - **Auf Staging ausgeführt (Regression):** `staging-smoke` 46274220995, Job 141381787699 auf `03518e30` (enthält `d85b8c2f`): «12 passed». Ehrlich: der erste Lauf 46268848386 auf `fd956028` war in Pfad 5 rot (Staging-Daten im Suchfenster erschöpft, kein Produktfehler); behoben mit der Testkorrektur STG-SMK-P5 (#1943). Render-Deploy `dep-dc62n5gfa9lc73blspo0` nach `eng` (7257186545), vom PO nicht selbst gelesen.
+  - `ci-repeat` 46282525489 auf `c4a818ab` (Branch `repeat/hd-txt-f2-accept-c4a818a`): 22/22 `success`; Fenster-Urteil Job 141413472716 (Start 17:10, Ende 17:30). Alle 20 Rohprotokolle vom PO heruntergeladen: `db` ×10 «Files=188, Tests=7773», «Result: PASS», keine nicht eingerückte «not ok»-Zeile; die Zeilen «17 failed» / «44 failed» sind die erwarteten Rot-Vorher-Fixtures (079, B0-4), äusserer Test «ok»; `e2e` ×10 «250 passed», keine ✘-, skipped- oder flaky-Zeile.
+- **Abgenommen:** Ein Teammitglied sieht im Tagesvorschlag, wie viele Einsätze bewusst bei einer laufenden Übernahme bleiben, und muss nicht nachzählen oder nachfragen.
+- **KI-Ehrlichkeit:** **feste, prüfbare Regel**. Kein KI-Modell und kein Testersatz. D-35 Regel A unverändert.
+- **Bekannte Grenzen:** die neue Zeile selbst läuft nur in CI e2e (STG-PH-1: keine laufende Übernahme im Staging-Seed); auf Staging nur Regression. Folgepunkte HD-TXT-F3 (UXR-329, UXR-330, CGR-296 (a)).
+- **Vor realen Personen offen:** wie bei HD-PEN-HAND (CR-263; G-COACH, §4).
+- **Folge:** FIELD-ERR-F1 (#1944, im Bau), dann HD-3b-0 (freigegeben FE-139, Vertrag von `eng` bestätigt).
+
 ## 3. Offene Testfälle und was vor einer Abnahme zu beheben ist
 
 | Block | Offen | Vor der Abnahme zu tun |
@@ -510,3 +525,4 @@ Was die Protokolle zeigen:
 - 2026-11-29 02:39 (`po`): Blockakten HD-3s-F2-F1-F2 und HD-PEN-HAND-F1-F1 (Teilabnahmen im Block HEIM-DP, für die Simulation abgenommen auf `9e417818`, `ci-repeat` 46210849080 22/22 im Fenster, Datenbank 20261021000193; HD-PEN-HAND-F1-F1 auf Staging ausgeführt (Pfad 12), HD-3s-F2-F1-F2 nicht (STG-PH-1)).
 - 2026-11-29 10:39 (`po`): Blockakte HD-PEN-HAND-F1-F2 (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `de9266a7`, `ci-repeat` 46246087802 22/22 im Fenster, Datenbank 20261021000193; auf Staging ausgeführt (Pfad 12 mit «in KW n/JJJJ»)).
 - 2026-11-29 13:39 (`po`): Blockakte HD-TXT-F1 (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `7aa55df4`, `ci-repeat` 46260905346 22/22 im Fenster, Datenbank 20261021000193; auf Staging ausgeführt (Pfad 12 auf `69a42dd2`); Folgepaket FIELD-ERR-F1 für STG-SIG-1).
+- 2026-11-29 17:39 (`po`): Blockakte HD-TXT-F2 (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `c4a818ab`, `ci-repeat` 46282525489 22/22 im Fenster, Datenbank 20261021000194; auf Staging als Regression ausgeführt (`staging-smoke` 12/12 auf `03518e30`); neue Zeile nur in CI, STG-PH-1).

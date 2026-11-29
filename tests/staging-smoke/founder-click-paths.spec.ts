@@ -3,7 +3,7 @@ import { minutesBack, zurichDay } from "../e2e/support/durchgang-time";
 import { TAKE_HEADING } from "@/features/field/heading";
 import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, weekStart } from "@/features/home-plan/rules";
-import { assertBelowRowCap, busyFromOrderLines, freeDayOffset, orderDaysFromLines, PATH5_MAX_WEEKS, path5GapDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, type Role } from "./target";
+import { assertBelowRowCap, busyFromOrderLines, freeDayOffset, orderDaysFromLines, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, type Role } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
 // `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
@@ -275,8 +275,6 @@ test("path 4: the home assigns a person, records an absence, sees the gap in wee
 // (staging-smoke 45656894809, 45669102936: cell «K», no team eligible). No such day in the week → the next week.
 test("path 5: the home orders a gap externally, the Basel nurse takes it, the home's week reads «Gedeckt» (390 px)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
-  let week = weekStart(zurichDay(Date.now(), 120 + 7 * (offsets.day - 40)));
-
   await signIn(page, "kunde");
   await page.goto("/heim");
   await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
@@ -286,6 +284,8 @@ test("path 5: the home orders a gap externally, the Basel nurse takes it, the ho
   }
   // The nurse must be free that day: any client order (a path-1 /order order is no gap order) excludes the day.
   const used = await clientOrderDays(page);
+  // STG-SMK-P5: start at the first day free of client orders from the run-number offset (paths 1 and 2 fill days forward).
+  let week = weekStart(path5StartDay(Date.now(), 120 + 7 * (offsets.day - 40), used));
   let pick: string | null = null;
   for (let tries = 0; ; tries++) {
     await page.goto(`/heim?ansicht=woche&datum=${week}`);
@@ -613,8 +613,6 @@ test("path 9: the home orders a split gap as one order, the nurse takes it, /fie
   const CODE = "GS";
   const TIMES = "07:00–11:30 und 16:00–20:00";
   const BOTH = "07:00 – 11:30 und 16:00 – 20:00";
-  let week = weekStart(zurichDay(Date.now(), 900 + 7 * (offsets.day - 40)));
-
   await signIn(page, "kunde");
   await page.goto("/heim");
   await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
@@ -624,6 +622,8 @@ test("path 9: the home orders a split gap as one order, the nurse takes it, /fie
   }
   await ensureSplitType(page, CODE, TIMES);
   const used = await clientOrderDays(page);
+  // STG-SMK-P5: the same forward start as path 5, so the path-9 weeks cannot fall behind the used front either.
+  let week = weekStart(path5StartDay(Date.now(), 900 + 7 * (offsets.day - 40), used));
   let pick: string | null = null;
   for (let tries = 0; ; tries++) {
     await page.goto(`/heim?ansicht=woche&datum=${week}`);
