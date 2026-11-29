@@ -17,7 +17,7 @@ import { SHIFT_MODELS, shiftMinutes } from "@/features/home-plan/draft";
 import {
   ABSENCE_KINDS, APPLY_RUN_CODES, EXAMPLE_NOTE, GRADE_CHOICES, HOME_PLAN_PATH, PLAN_VIEWS, WORKING_TIME_NOTE, absenceKindLabel, addDays, assignableStaff, canPlan, canPrepareOrder,
   canSettle, canWithdrawOrder, cellOfDraft, cellStatusText, orderLine, orderSendSummary, ordersPerDay, tagList, dayLabel, daysBetween, gapsPerDay, gradeLabel, indexCells, isIsoDate, isWeekend, isoWeek, messageText,
-  hoursUnknownCount, hoursUnknownCountText, hoursUnknownFirstNote, hoursUnknownNext, hoursUnknownSteps, showsWorkingTimeNote, warningReturned, withoutPensumAndTarget, monthCode, monthLabel, monthPeople, monthTargetOf, parseApplyRun, parseCount, pensumMissingPersons, pensumMissingText, parseWarning, personPlan, plannedHours, rangeFor, requirementText, ruleText, ruleWarning, weekdayShort, type Plan, type PlanCell,
+  hoursUnknownCount, hoursUnknownCountText, hoursUnknownFirstNote, hoursUnknownNext, hoursUnknownSteps, showsWorkingTimeNote, hoursStillMissingText, warningReturnState, weekGapsText, WARNING_RETURN_TEXT, type WarningReturnState, withoutPensumAndTarget, monthCode, monthLabel, monthPeople, monthTargetOf, parseApplyRun, parseCount, pensumMissingPersons, pensumMissingText, parseWarning, personPlan, plannedHours, rangeFor, requirementText, ruleText, ruleWarning, weekdayShort, type Plan, type PlanCell,
   type PendingWarning, type MonthTarget,
   type PlanView, type CellOrder,
 } from "@/features/home-plan/rules";
@@ -41,7 +41,8 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
   });
   const pending = parseWarning(one(sp.warnung));
   // HD-PEN-HAND-F1 UXR-318: back from a save reached through the warning box (Pensum, Monatssoll, Wochensoll).
-  const returned = pending !== null && warningReturned(one(sp.meldung));
+  // HD-PEN-HAND-F1-F1 (CGR-293 (b), AUT-251): also back from «Monatssoll entfernen» or a refused value of those forms.
+  const returned = pending !== null ? warningReturnState(one(sp.meldung)) : null;
 
   const institutions = await getMyInstitutions();
   if (institutions.length === 0) {
@@ -134,7 +135,7 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
           limitsHref={`${href({ ansicht: "einstellungen", bereich: undefined, warnung: keep })}#heim-limits`} />
       )}
       {plan && (view === "woche" || view === "monat") && (
-        <HoursUnknownLine plan={plan} view={view} from={from}
+        <HoursUnknownLine plan={plan} view={view} from={from} today={today}
           personHref={(id, d) => `${href({ ansicht: "personal", bereich: undefined, person: id, datum: d })}#heim-staff-planning`}
           limitsHref={`${href({ ansicht: "einstellungen", bereich: undefined })}#heim-limits`} />
       )}
@@ -145,7 +146,7 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
         <EmptyHome plan={plan} back={back} weekStartDate={rangeFor("woche", today).from} settingsHref={href({ ansicht: "einstellungen" })} />
       ) : view === "woche" ? (
         <WeekView plan={plan} back={back} prev={href({ datum: addDays(from, -7) })} next={href({ datum: addDays(from, 7) })}
-          todayHref={href({ datum: today })} draftHref={href({ ansicht: "vorschlag", bereich: "woche" })} />
+          today={today} todayHref={href({ datum: today })} draftHref={href({ ansicht: "vorschlag", bereich: "woche" })} />
       ) : view === "monat" ? (
         <MonthView plan={plan} prev={href({ datum: addDays(from, -1) })} next={href({ datum: addDays(to, 1) })}
           personHref={(id) => href({ ansicht: "personal", person: id })} draftHref={href({ ansicht: "vorschlag", bereich: "monat" })} />
@@ -177,8 +178,8 @@ const btn = "min-h-11 rounded-lg border border-stone-400 bg-white px-3 text-sm f
 // HD-PEN-HAND (PO decision, AUT-247): one line above the week and month: stored shifts of the shown range whose hours
 // cannot be checked. No line when there are none. HD-PEN-HAND-F1: the line names its range (UXR-315) and offers the
 // step for the cause of the first affected shift, from the same function as the warning box (UXR-316).
-function HoursUnknownLine({ plan, view, from, personHref, limitsHref }: {
-  plan: Plan; view: "woche" | "monat"; from: string; personHref: (id: string, date: string) => string; limitsHref: string;
+function HoursUnknownLine({ plan, view, from, today, personHref, limitsHref }: {
+  plan: Plan; view: "woche" | "monat"; from: string; today: string; personHref: (id: string, date: string) => string; limitsHref: string;
 }) {
   const n = hoursUnknownCount(plan);
   if (n.shifts === 0 || !n.first) return null;
@@ -187,7 +188,7 @@ function HoursUnknownLine({ plan, view, from, personHref, limitsHref }: {
   return (
     <div role="status" data-testid="heim-hours-unknown-count"
       className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-amber-400 bg-amber-50 p-2 text-sm text-amber-950">
-      <span className="font-semibold" data-testid="heim-hours-unknown-text">{hoursUnknownCountText(n, view, from)}</span>
+      <span className="font-semibold" data-testid="heim-hours-unknown-text">{hoursUnknownCountText(n, view, from, today)}</span>
       {steps.map((x) => x.kind === "ask_lead" ? (
         <span key={x.kind} data-testid="heim-hours-unknown-ask-lead">{x.text}</span>
       ) : (
@@ -197,7 +198,7 @@ function HoursUnknownLine({ plan, view, from, personHref, limitsHref }: {
           {x.label}
         </Link>
       ))}
-      {note && <span className="text-xs" data-testid="heim-hours-unknown-note">{note}</span>}
+      {note && <span className="text-sm" data-testid="heim-hours-unknown-note">{note}</span>}
     </div>
   );
 }
@@ -207,8 +208,12 @@ function HoursUnknownLine({ plan, view, from, personHref, limitsHref }: {
 // role that can enter the rest). HD-PEN-HAND-F1 UXR-318: the first line says the shift is not yet assigned; the links
 // keep the pending assignment, and after the value is saved (`returned`) the box offers «Jetzt einteilen» without any
 // confirmation, so the database checks every rule again. The working-time sentence shows only for rest and days in a row.
+// HD-PEN-HAND-F1-F1: `returned` is the return state (`warningReturnState`): after a save or «Monatssoll entfernen» the
+// box offers «Jetzt einteilen» (still no confirmation) and names what is still missing (PO amendment (b)) or says that
+// the warning can come again (UXR-321); after a refused value it shows the warning as before and says the assignment
+// is still open (CGR-293 (b)).
 function RuleWarning({ plan, pending, back, returned, personHref, limitsHref }: {
-  plan: Plan; pending: PendingWarning; back: string; returned: boolean;
+  plan: Plan; pending: PendingWarning; back: string; returned: WarningReturnState | null;
   personHref: (id: string, date: string, anchor: string) => string; limitsHref: string;
 }) {
   const person = plan.staff.find((p) => p.id === pending.staff)?.display_name ?? "Diese Person";
@@ -216,6 +221,7 @@ function RuleWarning({ plan, pending, back, returned, personHref, limitsHref }: 
   const lead = canSettle(plan.institution.role);
   const t = plan.shift_types.find((x) => x.id === pending.shift);
   const station = plan.stations.find((x) => x.id === pending.station)?.name ?? "";
+  const missing = returned === "saved" || returned === "removed" ? hoursStillMissingText(plan, pending) : null;
   return (
     <section role="alert" aria-label="Regelwarnung" data-testid="heim-rule-warning"
       className="grid gap-2 rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
@@ -223,9 +229,11 @@ function RuleWarning({ plan, pending, back, returned, personHref, limitsHref }: 
       <p className="font-semibold">
         {person} · {t ? `${t.label} ${shiftTimesText(t)}` : "Dienst"}{station ? ` · ${station}` : ""} · {dayLabel(pending.date)}
       </p>
-      {returned ? (
+      {returned === "saved" || returned === "removed" ? (
         <>
-          <p data-testid="heim-rule-returned">Wert gespeichert. Beim Einteilen prüft NAVORA alle Regeln neu.</p>
+          <p data-testid="heim-rule-returned" data-state={returned}>{WARNING_RETURN_TEXT[returned]}</p>
+          {missing && <p data-testid="heim-rule-still-missing">{missing}</p>}
+          <p data-testid="heim-rule-again">{WARNING_RETURN_TEXT.again}</p>
           <div className="flex flex-wrap gap-2">
             <form action={assignStaff}>
               <Hidden values={{ institution: plan.institution.id, station: pending.station, shift: pending.shift, date: pending.date,
@@ -236,6 +244,7 @@ function RuleWarning({ plan, pending, back, returned, personHref, limitsHref }: 
           </div>
         </>
       ) : (<>
+      {returned === "not_saved" && <p className="font-semibold" data-testid="heim-rule-not-saved">{WARNING_RETURN_TEXT.not_saved}</p>}
       <ul className="list-disc pl-5" data-testid="heim-rule-warning-rules">
         {pending.rules.map((r) => <li key={r}>{ruleText(r)}</li>)}
       </ul>
@@ -254,11 +263,11 @@ function RuleWarning({ plan, pending, back, returned, personHref, limitsHref }: 
             ))}
           </ul>
           {!lead && gap.actions.some((a) => a.lead_only) && (
-            <p className="text-xs" data-testid="heim-rule-next-lead">
+            <p className="text-sm" data-testid="heim-rule-next-lead">
               {gap.actions.filter((a) => a.lead_only).map((a) => a.label.replace(" eintragen", "")).join(" und ")} trägt die Heimleitung ein.
             </p>
           )}
-          <p className="text-xs" data-testid="heim-rule-next-return">Nach dem Speichern bleibt dieser Dienst hier offen und kann eingeteilt werden.</p>
+          <p className="text-sm" data-testid="heim-rule-next-return">Nach dem Speichern bleibt dieser Dienst hier offen und kann eingeteilt werden.</p>
         </div>
       )}
       {showsWorkingTimeNote(pending.rules) && (
@@ -333,8 +342,8 @@ function statusClass(c: PlanCell): string {
   return "border-stone-200 bg-stone-50";
 }
 
-function WeekView({ plan, back, prev, next, todayHref, draftHref }: {
-  plan: Plan; back: string; prev: string; next: string; todayHref: string; draftHref: string;
+function WeekView({ plan, back, prev, next, today, todayHref, draftHref }: {
+  plan: Plan; back: string; prev: string; next: string; today: string; todayHref: string; draftHref: string;
 }) {
   const cells = indexCells(plan.cells);
   const days = daysBetween(plan.from, plan.to);
@@ -352,7 +361,7 @@ function WeekView({ plan, back, prev, next, todayHref, draftHref }: {
         </>}
       />
       <p className="text-sm" data-testid="heim-week-gaps">
-        {gaps === 0 ? "Keine Lücke in dieser Woche." : `${gaps} ${gaps === 1 ? "Dienst mit Lücke" : "Dienste mit Lücke"} in dieser Woche.`}
+        {weekGapsText(gaps, plan.from, today)}
       </p>
       {planner && <p className="text-xs text-secondary">{WORKING_TIME_NOTE}</p>}
       {/* HD-PEN-HAND (CI 46127290060): `min-w-0` on day, station, cell and assign form, so a long staff name in the

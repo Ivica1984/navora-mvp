@@ -32,15 +32,16 @@ const noWeekly = { ...base, institution: { ...base.institution, weekly_target_ho
 
 describe("HD-PEN-HAND-F1 UXR-315: the count line names its range", () => {
   it("week and month (positive)", () => {
-    expect(hoursUnknownCountText({ shifts: 2, confirmed: 0 }, "woche", "2026-11-30")).toBe("2 Dienste ohne Stundenprüfung in dieser Woche");
-    expect(hoursUnknownCountText({ shifts: 1, confirmed: 1 }, "monat", "2026-12-01"))
+    expect(hoursUnknownCountText({ shifts: 2, confirmed: 0 }, "woche", "2026-11-30", "2026-12-02")).toBe("2 Dienste ohne Stundenprüfung in dieser Woche");
+    expect(hoursUnknownCountText({ shifts: 1, confirmed: 1 }, "monat", "2026-12-01", "2026-12-02"))
       .toBe("1 Dienst ohne Stundenprüfung im Dezember 2026 (davon 1 von Hand bestätigt)");
-    expect(hoursUnknownCountText({ shifts: 3, confirmed: 0 }, "monat", "2027-03-01")).toBe("3 Dienste ohne Stundenprüfung im März 2027");
+    expect(hoursUnknownCountText({ shifts: 3, confirmed: 0 }, "monat", "2027-03-01", "2026-12-02")).toBe("3 Dienste ohne Stundenprüfung im März 2027");
   });
   it("never reads as a home-wide total (negative)", () => {
-    for (const t of [hoursUnknownCountText({ shifts: 2, confirmed: 0 }, "woche", "2026-11-30"),
-      hoursUnknownCountText({ shifts: 2, confirmed: 0 }, "monat", "2026-12-01")]) {
-      expect(t).toMatch(/ (in dieser Woche|im [A-ZÄÖÜ][a-zäöü]+ \d{4})( \(|$)/);
+    for (const t of [hoursUnknownCountText({ shifts: 2, confirmed: 0 }, "woche", "2026-11-30", "2026-12-02"),
+      hoursUnknownCountText({ shifts: 2, confirmed: 0 }, "woche", "2026-12-07", "2026-12-02"),
+      hoursUnknownCountText({ shifts: 2, confirmed: 0 }, "monat", "2026-12-01", "2026-12-02")]) {
+      expect(t).toMatch(/ (in dieser Woche|in KW \d{1,2}|im [A-ZÄÖÜ][a-zäöü]+ \d{4})( \(|$)/);
       expect(t).not.toMatch(/insgesamt|im Heim/);
     }
   });

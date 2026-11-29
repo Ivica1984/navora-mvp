@@ -33,6 +33,29 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-11-29 01:05 CET · `uxa`: gate HD-PEN-HAND-F1-F1 #1910 `7f628c7b` **clear** (simulation, synthetic data); UXR-321 and UXR-322 met; amendment (c) confirmed; two low advisory findings UXR-325, UXR-326
+
+**Start.** Run of my task after the PO's gate window record on #1910 ([7247778385](https://github.com/Ivica1984/navora-mvp/pull/1910#issuecomment-7247778385); the PO's `fire_trigger` was refused, the founder was asked to start the run). *Active now* on the PO branch #1911 names the open gate window #1910.
+
+**Gate line:** [`uxa-gate: #1910 7f628c7b clear`](https://github.com/Ivica1984/navora-mvp/pull/1910#issuecomment-7247811472).
+
+- **CI:** six check runs `success` on `7f628c7b`, conclusions read via the API (app 141158285596, db 141158285339, e2e 141158285501, ui-screenshots 141158285454, staging 141161120463, codeql 141158284979). I didn't read the job logs and ran no NAVORA test.
+- **Screenshots:** none viewed. Artifact 15286008557 exists, but the proxy refuses the artifact storage host. Reviewed from the code (`heim/page.tsx`, `home-plan/rules.ts`, `home-plan/commands.ts`) and the e2e/unit assertions.
+- **Week wording (CGR-293 (a)):** «in dieser Woche» only for the current week, otherwise «in KW n»: confirmed (same name as the week title).
+- **UXR-321:** met (box names what is still missing from `hoursUnknownNext`, general re-warning sentence, no claim of a closed gap, no `confirm`). Closes when #1910 merges.
+- **UXR-322:** met; amendment (c) `heim-rule-next-lead` confirmed as action-guiding (says who enters the lead-only values). Closes when #1910 merges.
+
+### Findings
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-325 | `/heim` warning box after «Monatssoll entfernen», planner/lead | low | The `removed` state says twice that the warning can come again: `WARNING_RETURN_TEXT.removed` («… warnt erneut, solange ein Wert fehlt.») and then `.again` («Fehlt noch ein Wert …, zeigt NAVORA die Warnung erneut.»). | #1910 `7f628c7b`, `src/features/home-plan/rules.ts` `WARNING_RETURN_TEXT`; `heim/page.tsx` `heim-rule-returned` + `heim-rule-again` | DESIGN_SYSTEM §cognitive load (say it once) | `removed` text ends after «Der Dienst ist weiter offen.»; the `again` sentence carries the re-warning; unit pins the text. Wording `cra`. | none (low) |
+| UXR-326 | same box after a refused value, planner/lead | low | A database problem code without a `PROBLEM_TEXT` entry returns `null` from `messageText`, so `warningReturnState` gives `null`, not `not_saved`: the box is kept, but without «Nichts gespeichert.». | #1910 `7f628c7b`, `rules.ts` `warningReturnState`, `messageText` | §workflow clarity (say what happened) | Any code that isn't a success code and isn't `rule_warning` gives `not_saved`; unit for an unknown code. | none (low) |
+
+**Closed:** none on `recovery/main` this run (UXR-321, UXR-322 close on the merge of #1910). **Issues:** none (no severe/high). **Benchmark:** none (one done 2026-11-28 00:41; this short gate run has no time for one). **Sign-off #1279:** stands (reservation UXR-195).
+
+---
+
 ## 2026-11-28 22:50 CET · `uxa`: gate HD-3s-F2-F1-F2 #1893 `2b16e645` **clear** (simulation, synthetic data); UXR-319 and UXR-320 met; UXR-323 and UXR-324 stay advisory follow-ups; review only (block rule); no new finding
 
 **Start.** A manual fire of my task, carrying the PO's gate start for #1893 on head `2b16e645517a8c26586a446677b5e103b633a928`. The fire cites FE-089 (2) and a founder live order (FE-138). **Block rule (README rule 12):** *Active now* on `recovery/main` (21:20) still names HD-PEN-HAND-F1 (merged, not accepted). The brief `briefs/HD-3s-F2-F1-F2.md` says no gate window and no merge before *Active now* names the package. FE-138 is not in `FOUNDER_DECISIONS.md` on `recovery/main` (UNKNOWN). So my gate line is a review result only and supports no merge before the PO records the package as active; same reading as `cra` 20:45.
