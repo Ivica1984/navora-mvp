@@ -4883,3 +4883,30 @@ Status: **PLANNED**. Preparation per WORKING MODE 7 while HD-PEN-HAND-F1-F2 (#19
 - **Known limits (OPEN):** STG-PH-1, no live take in the staging seed, so the new line is shown in CI e2e only; on staging only regression. The `staging-smoke` paths 1, 2, 5 and 9 do write takes on staging, so a later smoke path could ask a day proposal there; that needs a decision by `po` (it writes AIG1 ledger rows on `navora-staging`). The count includes a block visit of a take released after its start (`end_take_visit` leaves started visits planned); it does stay with that person, but «laufende Übernahme» is then a question for `cra`.
 - **AI label:** fixed, checkable rule (count of an existing fact); no model, no test substitute.
 - **Way back:** re-create the function from the canonical file at `6060f4b6` (the 0116 definition); remove the provider and the line. The app treats a missing key as 0, so the order of rollback does not matter.
+
+### ADR-236 — HD-3b-0-H: the optimizer is a deterministic large-neighbourhood search with exact branch-and-bound windows over the one rule source, no MILP library (PROPOSED, `eng` 2026-11-29 22:30, scheduled run, PR on `feature/HD-3b-0-H`)
+
+- **Context (IMPLEMENTED on `recovery/main` `9764b171`):** HD-3b-0 gives `planState` (one rule source, `blockFor`), `scoreDraft` (lexicographic ranks (1)–(7)), `repairDraft` (one-step local search) and `bench:planner`. The repair pass reaches 172 of 200 probe oracle cases. FE-141 orders a mathematical optimizer; brief HD-3b-0-H with the PO amendment of 21:49 (AUT-261 to AUT-264, CGR-299 (1)).
+- **Decision:** `optimizeDraft(input, greedyRows)` in `src/features/home-plan/optimize.ts`. It starts from the repair draft, so it is never worse. A window is a run of 1, 2, then 3 consecutive work dates (every station); the whole period when it has ≤ 24 open places. The window's proposed rows are freed and re-filled by branch and bound:
+  - phase 1 is exact on ranks (1)/(2). The bound is the cell's still-possible candidates plus a root lower bound per cell; the bound is valid because placing a row only adds shifts, and that never lifts a block;
+  - phase 2 looks, within the same budget, for a fill with equal (1)/(2) and a smaller rank (3). Rank (3) is computed incrementally over the window's persons and months, which orders fills exactly like the full rank (3). It uses at most 4 full scores per window for ties on (4)/(7);
+  - a window result is kept only when the full `scoreDraft` tuple gets strictly better; `verifyDraft` checks the result.
+- **Why not MILP or CP with a library (HiGHS-WASM is MIT; GLPK is GPL and excluded):** a MILP needs every hard rule (rest, days in a row, weekly minutes per Pensum, monthly target, DST, split shifts, absences, shift model, the `cell_full` order bound) a second time as linear constraints. That second rule source would drift from `blockFor` and from the database. Here every rule is read through `blockFor`, and nothing is added to the bundle or to the Render cold start. The `lca` licence gate is not needed.
+- **Determinism (AUT-261):** one thread; no randomness in the optimizer; a fixed order of windows, cells and candidates (required grade first, then open target minutes, then id); the first-found fill wins among equal ones. A work limit decides: 8 000 units per window and 3 000 000 in total, where a full score counts 2 000. The wall clock (4.5 s) is only a safety net. The robustness uses an in-repository seeded PRNG (mulberry32, AUT-263); the guard test allows `Date.now` only as the injectable `now` of the safety net.
+- **Fallback:** total work limit, safety net, error, violation → the whole repair draft. Invalid input (greedy rows that break a rule) → the greedy rows unchanged.
+- **Robustness (FE-141 (3), AUT-262):** `absenceRobustness` in `robustness.ts`. A worked day is lost with an example rate by shift class only, never by person. The fixture `absence-example.json` is labelled «Beispielwert, keine Statistik». The function refuses unlabelled rates. It reports team means only: places open after the absences, places opened, and places a person not planned that day could take (grade and every rule through `blockFor`).
+- **Side change:** `addDays` and `weekStart` (pure) keep their results in a bounded cache (50 000 entries). The results are the same, and an invalid date still throws. The search was 40 % in `addDays`; all three planners got faster (the repair pass on the 60-person home from about 2.0 s to 0.9 s locally).
+- **Measured (local machine, not Render, an estimate frame):** probe 200/200 at the oracle (repair 172), §1 7 of 7. Homes: home-08-dst rank (2) 60 → 59; home-20 114 → 112; home-60 equal to repair (no window found a better fill within the budget). Optimizer p95 on home-60 about 2.9 s, including its repair pass.
+- **Engineering questions (FE-096):**
+  - Steps that disappear: the places the optimizer fills are no longer filled by hand or ordered externally.
+  - Double input: none.
+  - Mobile: no UI in this package.
+  - Growth: a work limit, not the clock, bounds the cost; the bench in CI shows it on every planner change.
+  - Distinguishing: the robustness number lets a home see before the month how well a plan survives absences, not only whether it is full.
+- **Weaknesses, named:**
+  - no proof of optimality on the 30-day homes; the windows are local;
+  - phase 2 only looks at rank (3) within the budget, and ranks (4)/(7) get only 4 tie comparisons per window;
+  - home-60 has no gain (rank (1) there is limited by the grades of the persons).
+  - A proven optimum would need a MILP. It is only worth it with a rule compiler that generates `blockFor` and the constraints from one source; that is a proposal for later (after HD-3b), not this package.
+- **AI label:** fixed, checkable rules plus mathematical optimization; absence rates are a test substitute; no model connected.
+- **Way back:** delete `optimize.ts`, `robustness.ts`, the score helpers and the bench lines; nothing in `/heim` calls them. The date cache is independent.
