@@ -92,3 +92,21 @@ HD-PEN-HAND-F1-F1 (`briefs/HD-PEN-HAND-F1-F1.md`, #1910); CGR-294; UXR-325; UXR-
 ## Vision check (FE-070 (7), kurz)
 
 Die Leitung weiss bei jedem Ergebnis, ob etwas gespeichert ist, und liest die Woche richtig. Weniger Text, keine Disposition, keine Hierarchie, kein Geldfluss über NAVORA, keine KI. Patientensicherheit unverändert.
+
+## PO acceptance (2026-11-29 10:39, geplanter PO-Lauf 10:39, Signal FE-105 (1) (d))
+
+**Entscheid:** für die Simulation teilabgenommen (Gate «Simulation, synthetische Daten») auf dem integrierten Commit **`de9266a7`** (enthält Merge-Commit `94a60530` von #1917). Der PO hat keine Tests lokal ausgeführt; Nachweise aus Rohprotokollen über die API (alle 20 `db`/`e2e`-Protokolle von `ci-repeat` 46246087802 heruntergeladen und durchsucht). Akte: `docs/product/ABNAHMEAKTE.md` §2 HD-PEN-HAND-F1-F2. **Geliefert im Sinn von FE-138:** der Ablauf lief auf Staging (Pfad 12).
+
+| Kriterium | Ergebnis | Nachweis |
+|---|---|---|
+| CGR-294 (a) / UXR-326 (a): jeder Nicht-Erfolgscode ergibt `not_saved`, auch ein unbekannter | erfüllt | Unit im grünen `app`-Job (`ci` 46239147731, Ergebnis über die API gelesen); `cra-gate` 7252469912 |
+| UXR-325: «entfernt» und «erneut» je höchstens einmal | erfüllt | Unit; angepasste e2e in `e2e` ×10 grün; `cra-gate` 7252469912 |
+| UXR-326 (b): KW mit ISO-Jahr über den Jahreswechsel, nie Kalenderjahr | erfüllt | Unit; Staging-Pfad 12 prüft `in KW ${isoWeek}/${isoWeekYear}.` (`founder-click-paths.spec.ts:808`); `uxa-gate` 7252445031 |
+| CGR-294 (b): `not_saved`-Satz ohne verschachtelte Anführungszeichen | erfüllt | Unit; `uxa-gate` 7252445031 |
+| Negativ: «Jetzt einteilen» nie `confirm`, kein Speichern ohne Regelprüfung, Betrachter ohne Formularlinks | erfüllt | Quellwächter im `app`-Job; e2e ×10 «250 passed» |
+| Regression inkl. pgTAP; keine Migration | erfüllt | `db` ×10 «Files=187, Tests=7741», «Result: PASS», kein «# SKIP»; eingerückte «not ok» nur in erwarteten Rot-Vorher-Fixtures; `staging` 141274693227 «Remote database is up to date» |
+| `ci` grün, `staging`, `staging-smoke`, `ci-repeat` 10/10 | erfüllt | `ci` 46239147731 (`3776051e`) und 46244138530 (`de9266a7`) `success`; `staging-version` 46244138478 «serves commit de9266a7…, expects migration 20261021000193»; `ci-repeat` 46246087802 22/22, Fenster 10:10–10:25; `e2e` ×10 «250 passed», keine skipped/failed/flaky-Zeile |
+| Staging-Klickpfad Pfad 12 | erfüllt | `staging-smoke` Job 141275221912: Pfad 12 ✓; erster Durchgang Pfad 7 Zeitlimit während Deploy-Wechsel, Wiederholung «5 passed», Endstand «7 passed» (Zeilen vom PO gelesen) |
+| Gates `cra`, `uxa` | clear | 7252469912, 7252445031 auf `d0e09a6a` |
+
+**Grenzen:** Pfad 7 brauchte eine Wiederholung (Deploy-Wechsel, kein App-Fehler belegt). Render-Deploy-ID UNKNOWN. Folgepunkt Wochentitel mit Jahr: HD-TXT-F1 (#1926). KI-Ehrlichkeit: feste, prüfbare Regel; kein Testersatz; kein Modell.
