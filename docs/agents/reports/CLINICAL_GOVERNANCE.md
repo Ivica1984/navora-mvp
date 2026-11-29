@@ -16,6 +16,52 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-11-29 01:00 CET: gate on **#1910** HD-PEN-HAND-F1-F1, head `7f628c7b`; PO gate start (FE-089 (2), FE-138). **`cra-gate: #1910 7f628c7b clear`** (gate «Simulation, synthetic data»; not a clinical release, D-27)
+
+### What I read (IMPLEMENTED, read by me; I ran no NAVORA test)
+
+- Brief `docs/agents/briefs/HD-PEN-HAND-F1-F1.md` with the PO amendment 23:45 (fixed residual list: criteria plus (a) to (c)); `eng` ready report [7247743340](https://github.com/Ivica1984/navora-mvp/pull/1910#issuecomment-7247743340).
+- `git diff ab2594f6 7f628c7b`: 11 files; code in `src/app/(protected)/heim/page.tsx`, `src/features/home-plan/commands.ts`, `src/features/home-plan/rules.ts`; no file under `supabase/` (no migration, rule source `private.institution_rule_breaches` untouched).
+- CI on `7f628c7b`, read by me through the check-runs API: `app` 141158285596, `db` 141158285339, `e2e` 141158285501, `ui-screenshots` 141158285454, `staging` (dry run) 141161120463, `codeql` 141158284979, all `completed success`; `mergeable_state` `clean`. Logs: `db` «Files=187, Tests=7741», «Result: PASS», 157 and 188 ok; `e2e` «248 passed», `hd-pen-hand-f1-f1.spec.ts:72` and `:190`, `hd-pen-hand-f1.spec.ts` and `hd-pen-hand.spec.ts` (390 and 1440) passed; `app` «Tests 2039 passed», `hd-pen-hand-f1-f1.test.ts` 15 tests.
+- Staging path 12 (`tests/staging-smoke/founder-click-paths.spec.ts`): one synthetic person of the «Testheim Rhein (synthetisch)», created through the app, own week ~15 months ahead, cleanup at start and end, person set inactive at the end. Synthetic only; runs after the merge (not read as run).
+
+### Answers to the `eng` review questions (review reading, not a clinical approval, D-27)
+
+1. **Wording** (`rules.ts` `WARNING_RETURN_TEXT`, `hoursStillMissingText`):
+   - `not_saved` «Nichts gespeichert. Die Einteilung bleibt hier offen: Wert korrigieren und speichern, dann «Jetzt einteilen».»: **accepted.** True for every code it is shown for: `warningReturnState` gives `not_saved` only for a code with `messageText(...).kind === "error"` (validation, `changed_meanwhile`, `expected_not_valid`, `rejected`, `failed`); none of these stores a value. It says the assignment is open and names the next step; it does not say anything is assigned.
+   - `removed` «Monatssoll entfernt. Der Dienst ist weiter offen; beim Einteilen prüft NAVORA alle Regeln neu und warnt erneut, solange ein Wert fehlt.»: **accepted.** Conditional («solange ein Wert fehlt») and so correct also when Pensum and Wochensoll exist and no hours warning comes back.
+   - «Es fehlt noch: <Pensum / Wochensoll des Heims> (oder ein Monatssoll <Monat Jahr>).»: **accepted.** It mirrors `hoursUnknownNext` exactly (gap = no month target and Pensum or Wochensoll missing; the month target is the alternative), the list is never empty when shown, it appears only when the plan answer covers the day and `hours_unknown` is pending, and it never states that a gap is closed (e2e line 147: after a saved month target no line, the general sentence stays).
+   - «Fehlt noch ein Wert oder gilt eine andere Regel, zeigt NAVORA die Warnung erneut.»: **accepted.** Conditional, covers rest/consecutive and other rules, claims no closure.
+2. **No path carries a confirmation:** **confirmed.** `withMessage` keeps `warnung` only and never adds `confirm` (unit «negative (safety): keeping it adds no confirmation»); the source guard pins exactly one `confirm: pending.rules.join` and only before `heim-rule-confirm` («Trotzdem einteilen»), none in the «Jetzt einteilen» form; e2e: after «Monatssoll entfernen» → «Jetzt einteilen» the warning returns with «Trotzdem einteilen» visible and nothing saved; final save `override_rules` empty (psql assertion, line 187); viewer with a carried `warnung` sees no box and no form link (line 190).
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-294 | #1910 HD-PEN-HAND-F1-F1 | advisory, S3 (named follow-up, not a merge condition, FE-089 (3)) | (a) A refused result whose code has no text (`run` passes `r.problems[0]`; `messageText` returns `null` for an unknown code) gives `warningReturnState` `null`: the pending assignment is kept (no loss), but the box shows the plain warning without the `not_saved` sentence. Fail safe. (b) Nested guillemets in `not_saved` («… dann «Jetzt einteilen».»); Swiss typography uses ‹ › inside « ». | `rules.ts` `warningReturnState` (`messageText(code)?.kind === "error"`), `WARNING_RETURN_TEXT.not_saved`; `commands.ts` `run` | (a) treat any non-success code of the three forms as `not_saved` (or give every problem code a text); unit with an unknown code. (b) wording `uxa`. |
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #1910 HD-PEN-HAND-F1-F1 | `7f628c7b` | **`cra-gate: #1910 7f628c7b clear`**, gate «Simulation, synthetic data». CGR-293 (a) and (b) met in code and tests on this head; no migration; all six check runs `success`, logs read. Delivery after the merge needs staging path 12 run and `ci-repeat` 10/10 (brief). |
+| #1893 HD-3s-F2-F1-F2 | `2b16e645` | merged (`7fa5597e`); acceptance record OPEN with `po`. |
+
+### Findings closed with evidence
+
+- None closed in this section. **CGR-293** (a) and (b) are met on `7f628c7b`: (a) `weekRangeText`/`weekGapsText`, unit `hd-pen-hand-f1-f1` (current, past, future week, KW 53 → KW 1; negative «never in dieser Woche»), staging path 12 asserts «in KW <n>.»; (b) `KEEP` on all redirects of `setStaffPlanning`, `setMonthlyTarget`, `setPlanningLimits`, unit per code, e2e refused value → correction → «Jetzt einteilen» → «Eingeteilt.» without a new selection. CGR-293 closes when #1910 is merged on this head.
+
+### Still open (unchanged)
+
+- HD-3a-F3-F1 (S2 before real staff), HD-3a-F3-F2; CGR-290 (`HD-3s-F2-F2`), CGR-287 (`lca`/Clinical Owner); rest-time rule in the order path UNKNOWN (CGR-221); CR-263 with `lca`/owner; CGR-294 (new, follow-up).
+
+### Decisions requested
+
+- **po:** place CGR-294 as a named follow-up (FE-089 (3)).
+- None for a clinical, legal or owner role in this section.
+
+---
+
 ## 2026-11-28 22:35 CET: gate on **#1893** HD-3s-F2-F1-F2, new head `2b16e645` (merge-up of `recovery/main` `d8b9d803` into `c7ae77c7`); PO gate start (FE-089 (2), founder live order to `po` ca. 21:55 CET, cited as FE-138). **`cra-gate: #1893 2b16e645 clear`** (gate «Simulation, synthetic data»; fixed rule, no model; not a clinical release, D-27). My carry rule of 20:45 is not met (the merge brings HD-PEN-HAND-F1 code in), so I checked the head again. No new finding. No blocking finding.
 
 ### What I read (IMPLEMENTED, read by me; I ran no NAVORA test)
