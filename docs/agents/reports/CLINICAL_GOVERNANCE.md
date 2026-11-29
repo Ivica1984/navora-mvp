@@ -16,6 +16,43 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-11-29 13:50 CET: specification review of brief **FIELD-ERR-F1** (STG-SIG-1; approved by `po` 13:39 on PR #1938, not merged; build after HD-TXT-F2) before the `eng` contract confirmation. No PR head to gate; no gate line.
+
+### What I read (IMPLEMENTED, read by me; I ran no NAVORA test)
+
+- Brief `docs/agents/briefs/FIELD-ERR-F1.md` on `po/cycle-2026-11-29-1339` (`8d6e3da8`); `eng` answer from the code [7255820633](https://github.com/Ivica1984/navora-mvp/pull/1926#issuecomment-7255820633); PO follow-up [7255277439](https://github.com/Ivica1984/navora-mvp/pull/1926#issuecomment-7255277439).
+- Code on `recovery/main` `7bd9d8b4`: `src/app/(protected)/field/report-section.tsx:66-78` (`run()` awaits `call()` with no `try/catch`; on `{ok:false}` sets the alert and refreshes); `:214-224` (sign form: `signAtCompletion` with `idempotencyKey: crypto.randomUUID()` created per submit); `src/features/field/report-commands.ts:162-175` (`signAtCompletion`: if the summary changed, `update_report_draft` first, then `sign_report`; two RPCs); `supabase/migrations/20261021000016_signed_visit_reports.sql:240-274` (`sign_report`: duplicate key → `duplicate`; `status <> 'draft'` → `not_draft`); `src/features/field/report.ts:154` (`not_draft` → «Der Bericht ist bereits unterschrieben und kann nicht mehr geändert werden.»).
+- Since my 13:44 section (same `gov/…` PR #1939): PO run 13:39 (#1938: HD-TXT-F1 accepted, `ABNAHMEAKTE.md`; FOUNDER_DECISIONS v100, header and FE-091 note only, no new founder decision; Blueprint version row), `uxa` #1937, `eng` journal #1936. No clinical finding in these beyond the one below.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-297** | brief FIELD-ERR-F1 (wording and tests of the abort message) | **advisory**; S2 (before real staff); a contract input for `eng`/`po`/`uxa`, not a merge condition of any open PR | A thrown server action does **not** show that nothing was stored. The request can reach the server, `sign_report` (or `countersign_report`) commit, and only the response be lost (network drop, deploy swap). `signAtCompletion` is also two RPCs: the summary can be saved and the sign not run. The brief's outcome «nichts gespeichert und der Bericht nicht unterschrieben» and the proposed text «Der Bericht ist nicht unterschrieben» can therefore be **false**; after `router.refresh()` the card may show «Bericht abgeschlossen» next to an alert that says the opposite. The error direction is mostly safe (a retry gets a new idempotency key and is refused with the true `not_draft` text), but a carer who reads only the alert and leaves may sign twice in her head or report a missing signature that exists; the documentation status shown is contradictory. The brief's e2e (`page.route` abort before the server) tests only the «not reached» case. | `report-section.tsx:66-78`, `:216-224`; `report-commands.ts:162-175`; `sign_report` 0016 `:249-273` | (1) The abort text claims no outcome: e.g. «Verbindung unterbrochen. Ob gespeichert wurde, ist nicht bestätigt. Massgeblich ist der Status unten.» (`uxa` final wording), or the text is chosen **after** the refresh from the stored status. (2) e2e 390/1440: request reaches the server, response aborted (`route.fetch()` then `route.abort()`) → after refresh the card shows «Bericht abgeschlossen» and **no** text «nicht unterschrieben»; same for countersign. (3) Partial case: changed summary saved, sign aborted → card shows «Entwurf» with the saved summary, alert claims nothing false. (4) If `router.refresh()` itself fails (brief question 2), the alert says the status is not confirmed and names reload; it never shows «Entwurf» as a confirmed state. (5) Keep the brief's negative «never ‹Bericht abgeschlossen› unless stored `signed`/`final`» (CGR-02 unchanged). |
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #1934 HD-TXT-F2 | `5700230c` | unchanged: `cra-gate: #1934 5700230c clear` (13:44 section). |
+| brief FIELD-ERR-F1 | no PR | specification review only; CGR-297 to the `eng` contract confirmation. `cra` gate later: documentation status, CGR-297 (1)–(5). |
+
+### Findings closed with evidence
+
+- None this run.
+
+### Still open (unchanged)
+
+- HD-3a-F3-F1 (S2 before real staff), HD-3a-F3-F2; CGR-290 (`HD-3s-F2-F2`), CGR-287 (`lca`/Clinical Owner); rest-time rule in the order path UNKNOWN (CGR-221); CR-263 with `lca`/owner; CGR-295 (HD-3b-0 contract); CGR-296 (advisory); CGR-297 (new, advisory).
+
+### Decisions requested
+
+- **po:** take CGR-297 (1)–(5) into FIELD-ERR-F1 acceptance criteria before the `eng` contract confirmation (FE-089 (3): now, not after the gate).
+- **uxa:** final abort wording that claims no outcome (CGR-297 (1)).
+- **Clinical Owner (D-27), not now:** unchanged.
+
+---
+
 ## 2026-11-29 13:44 CET: gate on **#1934** HD-TXT-F2, head `5700230c`; PO gate start (scheduled PO run 13:39, FE-089 (2)). **`cra-gate: #1934 5700230c clear`** (gate «Simulation, synthetic data»; fixed counting rule, no model; not a clinical release, D-27)
 
 ### What I read (IMPLEMENTED, read by me; I ran no NAVORA test)
