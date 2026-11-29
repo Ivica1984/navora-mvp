@@ -15,6 +15,14 @@ import {
 import { returnConfirmation, reportView, type FieldReport } from "@/features/field/report";
 import { signWaitText, type SignGate } from "@/features/field/report-assist";
 import ReportAssistPanel from "./report-assist-panel";
+import {
+  RELOAD_PAGE_LABEL,
+  interruptionMessage,
+  reportStateKey,
+  settleFieldAction,
+  type FieldActionResult,
+  type ReportActionKind,
+} from "@/features/field/action-failure";
 import type { TakeInvoiceState } from "@/features/invoices/queries";
 import { fieldInvoiceLine } from "@/features/invoices/rules";
 
@@ -54,6 +62,8 @@ export default function ReportSection({
   const [mode, setMode] = useState<"idle" | "edit" | "correct" | "withdraw" | "return">("idle");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // FIELD-ERR-F1: an action that threw; `key` is the stored state the card showed when it threw (CGR-297 (1)).
+  const [interrupted, setInterrupted] = useState<{ kind: ReportActionKind; key: string } | null>(null);
   // BK-e2a part 2 (ADR-207): the summary in the sign form, so a decided draft can be placed into it;
   // whether signing waits for the draft: lines or sentences undecided, or decided but not yet placed (UXR-251).
   const [signSummary, setSignSummary] = useState<string | null>(null);
@@ -63,13 +73,22 @@ export default function ReportSection({
   const view = reportView(visitStatus, report);
   if (!view) return null;
 
-  async function run(call: () => Promise<{ ok: boolean; error?: string }>) {
+  async function run(kind: ReportActionKind, call: () => Promise<FieldActionResult>) {
     setPending(true);
     setError(null);
-    const result = await call();
+    setInterrupted(null);
+    const failedKey = reportStateKey(report);
+    const outcome = await settleFieldAction(call, "Bericht konnte nicht gespeichert werden.");
     setPending(false);
-    if (!result.ok) {
-      setError(result.error ?? "Bericht konnte nicht gespeichert werden.");
+    if (outcome.kind === "interrupted") {
+      // FIELD-ERR-F1: the button is free again, nothing is claimed, the stored state is reloaded; the form keeps its text
+      // (AUT-256: the forms submit through onSubmit, so React's form-action reset never clears it).
+      setInterrupted({ kind, key: failedKey });
+      router.refresh();
+      return;
+    }
+    if (outcome.kind === "refused") {
+      setError(outcome.error);
       // CSR1 / CGR-02: a refusal means the report or its facts are not what the card shows; reload them.
       router.refresh();
       return;
@@ -77,6 +96,15 @@ export default function ReportSection({
     setMode("idle");
     router.refresh();
   }
+
+  /** AUT-256: submit without a form action, so a failed save never resets the typed text. */
+  const submitWith = (kind: ReportActionKind, call: (form: FormData) => Promise<FieldActionResult>) =>
+    (event: React.FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      const form = new FormData(event.currentTarget);
+      void run(kind, () => call(form));
+    };
+  const shownInterruption = interrupted ? interruptionMessage(interrupted.kind, interrupted.key, reportStateKey(report)) : null;
 
   const summaryOf = (form: FormData) => {
     const text = String(form.get("summary") ?? "").trim();
@@ -135,6 +163,22 @@ export default function ReportSection({
         </div>
       )}
 
+      {shownInterruption && (
+        <div role="alert" data-testid="command-interrupted" className="grid gap-2 rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">
+          <p>{shownInterruption.text}</p>
+          {!shownInterruption.reloaded && (
+            <button
+              type="button"
+              data-testid="command-interrupted-reload"
+              onClick={() => window.location.reload()}
+              className="min-h-11 rounded-lg border border-rose-400 bg-white font-semibold"
+            >
+              {RELOAD_PAGE_LABEL}
+            </button>
+          )}
+        </div>
+      )}
+
       {error && (
         <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">
           {error}
@@ -143,7 +187,7 @@ export default function ReportSection({
 
       {view.actions.includes("create") && (
         <form
-          action={(form) => run(() => createReportDraft({ visitId, summary: summaryOf(form), idempotencyKey: crypto.randomUUID() }))}
+          onSubmit={submitWith("create", (form) => createReportDraft({ visitId, summary: summaryOf(form), idempotencyKey: crypto.randomUUID() }))}
           className="grid gap-2"
         >
           <SummaryField />
@@ -158,9 +202,9 @@ export default function ReportSection({
 
       {mode === "edit" && report && (
         <form
-          action={(form) =>
-            run(() => updateReportDraft({ reportId: report.report_id, summary: summaryOf(form), idempotencyKey: crypto.randomUUID() }))
-          }
+          onSubmit={submitWith("edit", (form) =>
+            updateReportDraft({ reportId: report.report_id, summary: summaryOf(form), idempotencyKey: crypto.randomUUID() }),
+          )}
           className="grid gap-2"
         >
           <SummaryField initial={report.summary ?? ""} />
@@ -177,16 +221,14 @@ export default function ReportSection({
 
       {mode === "correct" && report && (
         <form
-          action={(form) =>
-            run(() =>
-              correctReport({
-                reportId: report.report_id,
-                reason: String(form.get("reason") ?? ""),
-                summary: summaryOf(form),
-                idempotencyKey: crypto.randomUUID(),
-              }),
-            )
-          }
+          onSubmit={submitWith("correct", (form) =>
+            correctReport({
+              reportId: report.report_id,
+              reason: String(form.get("reason") ?? ""),
+              summary: summaryOf(form),
+              idempotencyKey: crypto.randomUUID(),
+            }),
+          )}
           className="grid gap-2"
         >
           <label className="grid gap-1">
@@ -212,18 +254,16 @@ export default function ReportSection({
         // F7: review and sign at completion, one confirmation; the summary is optional.
         <form
           aria-label="Bericht prüfen und unterschreiben"
-          action={(form) =>
-            run(() =>
-              signAtCompletion({
-                reportId: report.report_id,
-                summary: summaryOf(form),
-                previousSummary: report.summary ?? null,
-                // CSR1 / CGR-02: the hash of exactly the facts shown below; the database signs only those.
-                snapshotHash: report.snapshot_hash,
-                idempotencyKey: crypto.randomUUID(),
-              }),
-            )
-          }
+          onSubmit={submitWith("sign", (form) =>
+            signAtCompletion({
+              reportId: report.report_id,
+              summary: summaryOf(form),
+              previousSummary: report.summary ?? null,
+              // CSR1 / CGR-02: the hash of exactly the facts shown below; the database signs only those.
+              snapshotHash: report.snapshot_hash,
+              idempotencyKey: crypto.randomUUID(),
+            }),
+          )}
           className="grid gap-2"
         >
           <ReportFacts snapshot={report.snapshot} />
@@ -283,7 +323,7 @@ export default function ReportSection({
               type="button"
               data-testid="withdraw-correction-confirm"
               disabled={pending}
-              onClick={() => run(() => withdrawReportCorrection({ reportId: report.report_id, idempotencyKey: crypto.randomUUID() }))}
+              onClick={() => run("withdraw", () => withdrawReportCorrection({ reportId: report.report_id, idempotencyKey: crypto.randomUUID() }))}
               className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60"
             >
               {pending ? "Wird gespeichert …" : "Zurückziehen"}
@@ -299,11 +339,9 @@ export default function ReportSection({
         // F6R-8: required reason; the confirmation names what happens.
         <form
           aria-label="Bericht zurückgeben"
-          action={(form) =>
-            run(() =>
-              returnReport({ reportId: report.report_id, reason: String(form.get("reason") ?? ""), idempotencyKey: crypto.randomUUID() }),
-            )
-          }
+          onSubmit={submitWith("return", (form) =>
+            returnReport({ reportId: report.report_id, reason: String(form.get("reason") ?? ""), idempotencyKey: crypto.randomUUID() }),
+          )}
           className="grid gap-2"
         >
           <label className="grid gap-1">
@@ -332,7 +370,7 @@ export default function ReportSection({
             <button
               type="button"
               disabled={pending}
-              onClick={() => run(() => countersignReport({ reportId: report.report_id, idempotencyKey: crypto.randomUUID() }))}
+              onClick={() => run("countersign", () => countersignReport({ reportId: report.report_id, idempotencyKey: crypto.randomUUID() }))}
               className="col-span-2 min-h-11 rounded-lg bg-blue-800 font-bold text-white disabled:opacity-60"
             >
               {pending ? "Wird gespeichert …" : "Gegenzeichnen"}
