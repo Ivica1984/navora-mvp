@@ -905,6 +905,12 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **ADR-234 addendum:** AUT-253 to AUT-255 adopted in the plan (PLANNED, DRAFT); they stay open until delivered.
 - **Catalogue:** unchanged. No agent added. Stage 1 synthetic only; stage 0 real data.
 
+**Brief HD-3b-0 approved, FIELD-ERR-F1 #1944 (`aia` 2026-11-29 20:20, review 109, AUT-259, AUT-260):**
+- **Label check:** HD-3b-0 (approved, FE-139; not built) is fixed rules plus a deterministic search, Engine 1, «kein KI-Modell angebunden»; correct. FIELD-ERR-F1 is a fixed rule, «no AI»; correct.
+- **Control added (applies to every deterministic planner or search, and later to any Engine 2 ranking):** the result must not depend on wall-clock time; only a fixed iteration limit decides, and a time limit may only return the complete fallback plan, proven by one test with an injected clock (AUT-259, PROPOSED, medium). A measure that leaves a group out reports that group's load as a team-level sum, so a gain cannot come from moving burden onto unmeasured people (AUT-260, PROPOSED, low).
+- **Status:** AUT-253 to AUT-255 in the approved contract (PLANNED). AUT-256, AUT-258 implemented on branch `db87e784` (not merged).
+- **Catalogue:** unchanged. No agent added. Stage 1 synthetic only; stage 0 real data.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1015,3 +1021,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-11-29 02:18 | `aia` | §12: block «HD-3s-F2-F1-F2 and HD-PEN-HAND-F1-F1 merged, brief HD-PEN-HAND-F1-F2»: label check (fixed rules and display, «Keine KI»); fail-closed return-state control recorded; AUT-252 (PROPOSED, medium, process); AUT-251, AUT-250 (return path) closed. No agent added or removed |
 | 2026-11-29 08:25 | `aia` | §12: block «ADR-234 DRAFT HD-3b-0 solver benchmark and probe #1922»: label check (deterministic rules and optimiser, Engine 1, «Keine KI»); controls supported (no write, fail closed to the greedy, one rule reading); AUT-253, AUT-254 (PROPOSED, medium), AUT-255 (PROPOSED, low); AUT-248, AUT-249 closed. No agent added or removed |
 | 2026-11-29 14:20 | `aia` | §12: block «Brief FIELD-ERR-F1, HD-TXT-F2 #1934, ADR-234 addendum»: label check («Keine KI»); control «a failed save never drops the confirmer's text, never shows signed» added; AUT-256 (PROPOSED, medium), AUT-257, AUT-258 (PROPOSED, low); AUT-253 to AUT-255 adopted in the plan. No agent added or removed |
+| 2026-11-29 20:20 | `aia` | §12: block «Brief HD-3b-0 approved, FIELD-ERR-F1 #1944»: label check (deterministic search, Engine 1, «kein KI-Modell»); controls «no wall-clock dependence of a planner result» and «report the load of an unmeasured group» added; AUT-259 (PROPOSED, medium), AUT-260 (PROPOSED, low); AUT-256, AUT-258 implemented on branch. No agent added or removed |
