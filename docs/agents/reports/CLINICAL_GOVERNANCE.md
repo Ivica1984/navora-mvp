@@ -16,6 +16,50 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-11-29 10:46 CET: gate on **#1926** HD-TXT-F1, head `62939c86`; PO gate window [7253961534](https://github.com/Ivica1984/navora-mvp/pull/1926#issuecomment-7253961534) (*Active now* 10:39 on PR #1929, FE-089 (2)). **`cra-gate: #1926 62939c86 clear`** (gate «Simulation, synthetic data»; fixed display rule, no model; not a clinical release, D-27)
+
+### What I read (IMPLEMENTED, read by me; I ran no NAVORA test)
+
+- Brief `docs/agents/briefs/HD-TXT-F1.md` (approved 08:39); `eng` contract confirmation [7253008046](https://github.com/Ivica1984/navora-mvp/pull/1926#issuecomment-7253008046) and ready report [7253367374](https://github.com/Ivica1984/navora-mvp/pull/1926#issuecomment-7253367374); `uxa` advisory review and `uxa-gate: #1926 62939c86 clear`.
+- `git diff recovery/main...62939c86`: code only in `src/app/(protected)/heim/page.tsx` (both week titles now `weekTitle(from, to, today)`; `DraftProposal` receives `today`), `src/features/home-plan/rules.ts` (new `weekTitle`, same condition as `weekRangeText`, `isoWeekYear` of `from`), `src/features/visits/member-overlap-rules.ts` (sentence order of the take-window note; `TAKE_WINDOW_REFUSED`, `TAKE_WINDOW_RULE` exported). Tests: new unit `tests/unit/hd-txt-f1.test.ts`; adjusted unit `hd3s-f2-f1-f1-take-window-note`, `hd3s-f2-f1-f2-take-note`; e2e `hd-pen-hand-f1-f1.spec.ts` (title via `otherWeekTitleStart`, written out independently), `hd3s-f2-f1-take-window.spec.ts:122` (capital «Bei»); staging path 12 (title «KW n/JJJJ · »). No file under `supabase/`: no migration; `member_slot_take_window`, `private.plan3_lines`, `private.plan3_visit_open` and the server refusal untouched.
+- CI on `62939c86`, check runs and job logs read by me: `app` 141284489682, `db` 141284489989, `e2e` 141284489967, `ui-screenshots` 141284489916, `staging` (dry run) 141287848418, `codeql` 141284489611, all `completed success`; `mergeable_state` `clean`. `db` «Files=187, Tests=7741», «Result: PASS»; `e2e` «250 passed», `hd-pen-hand-f1-f1.spec.ts:73` and `:197`, `hd3s-f2-f1-take-window.spec.ts:95` (1440 and 390) passed; `app` «Test Files 178 passed», «Tests 2059 passed», `hd-txt-f1.test.ts` **8** tests.
+
+### Answers to the `cra` gate questions (review reading, not a clinical approval, D-27)
+
+1. **Wording:** «<Name> hat / Du hast zu dieser Zeit eine laufende Übernahme aus einem Auftrag. So wird nicht gespeichert. Andere Zeit oder andere Person wählen. Bei einer geteilten Übernahme gilt auch die Pause als belegt.» **accepted.** Every sentence is true for every case in which the note is shown (the read `member_slot_take_window` says yes only for a live take window, and the save is then refused on the server); the refusal is stated before the step and the step before the conditional rule. The changed order removes no information.
+2. **CGR-292:** **content unchanged.** The note still claims no split and no pause for this take; the pause appears only as the conditional rule for split takes (unit «CGR-292 content unchanged», negative `not.toContain("eine laufende geteilte Übernahme")`). A reader who moves the slot into a pause of a split take is still refused by the database; the error direction is safe.
+3. **CGR-137:** **kept.** No time, no order kind, no client, no taken order (unit: no `hh:mm`, no «Heim»; label is the member name already shown in the form).
+4. **Week title (UXR-328):** ISO week-numbering year from the Thursday, the same condition as the count and gap lines (unit loop over title, `weekRangeText`, `weekGapsText`; year-end cases both ways). Display only; no planning or rule consequence.
+5. **UXR-323 out of the package:** accepted from the safety side. The silent omission stays fail safe (take visits stay with the taking person; `plan3_visit_open` false for `order_take_id`, CR-266). For the follow-up (`held_by_take`, `eng` proposal): the count must name no person, order or client (CGR-137), must not change which visits are proposed, and needs a pgTAP test for both; no merge condition now.
+
+**Correction to the ready report (no finding):** the report says «12 cases» in `hd-txt-f1.test.ts`; the `app` log and the file show **8** tests (5 + 3). The criteria of the brief are covered by these 8; the count in the report is wrong, not the coverage.
+
+### Findings
+
+No new finding on #1926.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #1926 HD-TXT-F1 | `62939c86` (code identical to `61a2092b`, per `eng`; docs only between) | **`cra-gate: #1926 62939c86 clear`**, gate «Simulation, synthetic data». No migration; all six check runs `success`, logs read. Delivery after the merge: staging path 12 (title with year), `ci-repeat` 10/10 (brief). UXR-324 runs in CI e2e only (STG-PH-1). |
+| #1917 HD-PEN-HAND-F1-F2 | merged `d0e09a6a` → `94a60530` | merged on the head my 08:25 line named; `ci-repeat` 46246087802 on `de9266a7` 10/10 per `eng` ([7253592295](https://github.com/Ivica1984/navora-mvp/pull/1917#issuecomment-7253592295)), not read by me; acceptance record is the PO's (PR #1929 open). No new finding. |
+
+### Findings closed with evidence
+
+- **CGR-294** closed: #1917 merged at `d0e09a6a` → `94a60530` (the head my 08:25 gate named); code and unit `hd-pen-hand-f1-f2` «CGR-294 (a)» / «(b)» on `recovery/main`.
+
+### Still open (unchanged)
+
+- HD-3a-F3-F1 (S2 before real staff), HD-3a-F3-F2; CGR-290 (`HD-3s-F2-F2`), CGR-287 (`lca`/Clinical Owner); rest-time rule in the order path UNKNOWN (CGR-221); CR-263 with `lca`/owner; CGR-295 (HD-3b-0 contract).
+
+### Decisions requested
+
+- **po:** place UXR-323 (`held_by_take` count) as a named follow-up with the three conditions in answer 5; take CGR-295 into the HD-3b-0 contract (unchanged).
+- **Clinical Owner (D-27), not now:** unchanged (clinical criticality of a staffing gap UNKNOWN).
+
+---
+
 ## 2026-11-29 08:25 CET: gate on **#1917** HD-PEN-HAND-F1-F2, head `d0e09a6a` (merge-up of `recovery/main` `8ffebd57` into the ready head `b4dd9ddd`); PO gate window (*Active now* 03:39, FE-089 (2)). **`cra-gate: #1917 d0e09a6a clear`** (gate «Simulation, synthetic data»; fixed rule, no model; not a clinical release, D-27)
 
 ### What I read (IMPLEMENTED, read by me; I ran no NAVORA test)
