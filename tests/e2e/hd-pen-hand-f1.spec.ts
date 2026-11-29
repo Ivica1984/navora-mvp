@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { zurichDay } from "./support/durchgang-time";
-import { addDays, isoWeek, weekStart } from "@/features/home-plan/rules";
+import { addDays, weekStart } from "@/features/home-plan/rules";
+import { otherWeekText } from "./support/week-text";
 
 // HD-PEN-HAND-F1 (brief docs/agents/briefs/HD-PEN-HAND-F1.md; UXR-315 to UXR-318), at 390 and 1440 px. No new rule:
 // the database decides `hours_unknown` (pgTAP 188); this spec pins what the lead sees and where the links lead.
@@ -145,7 +146,7 @@ for (const width of [390, 1440] as const) {
       .toHaveText("Regel: Stunden nicht prüfbar (von Hand bestätigt)");
     const line = page.getByTestId("heim-hours-unknown-count");
     await expect(line.getByTestId("heim-hours-unknown-text")).toHaveText(
-      `1 Dienst ohne Stundenprüfung in KW ${isoWeek(wed)} (davon 1 von Hand bestätigt)`); // HD-PEN-HAND-F1-F1 CGR-293 (a): a future week
+      `1 Dienst ohne Stundenprüfung ${otherWeekText(wed)} (davon 1 von Hand bestätigt)`); // CGR-293 (a): a future week; HD-PEN-HAND-F1-F2 UXR-326 (b): with its ISO year when it differs
     await expect(line.getByTestId("heim-hours-unknown-weekly")).toHaveCount(0);
     await expect(line.getByTestId("heim-hours-unknown-note")).toHaveCount(0);
     const link = line.getByTestId("heim-hours-unknown-first");

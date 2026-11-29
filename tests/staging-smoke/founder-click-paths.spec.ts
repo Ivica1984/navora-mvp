@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { minutesBack, zurichDay } from "../e2e/support/durchgang-time";
 import { TAKE_HEADING } from "@/features/field/heading";
 import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
-import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, messageText, monthStart, weekStart } from "@/features/home-plan/rules";
+import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, weekStart } from "@/features/home-plan/rules";
 import { assertBelowRowCap, busyFromOrderLines, freeDayOffset, orderDaysFromLines, PATH5_MAX_WEEKS, path5GapDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, type Role } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
@@ -731,7 +731,9 @@ test("path 11: the home enters a monthly target for a person, reads Soll, geplan
 // example persons; a week about 15 months ahead that no other path uses. It cleans up at both ends, so a crashed run
 // leaves nothing that the next run or the proposer sees: at the start it reactivates her, resets her Pensum and removes
 // her assignment of the test week; at the end it removes the assignment, resets the Pensum and sets her inactive.
-// Needs the home's Wochensoll (path 7 fills it when «nicht eingetragen»).
+// Needs the home's Wochensoll (path 7 fills it when «nicht eingetragen»). HD-PEN-HAND-F1-F2 extends it: the gap line
+// names the week with its ISO year (UXR-326 (b)), and after the refused value she saves a Monatssoll from the box and
+// removes it again; each statement appears once (UXR-325). Her Monatssoll of that month is removed at both ends too.
 test("path 12: a person without Pensum: warning, «Pensum eintragen», refused value keeps it, valid value, «Jetzt einteilen» (390 px)", async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 390, height: 900 });
@@ -762,6 +764,15 @@ test("path 12: a person without Pensum: warning, «Pensum eintragen», refused v
     await submitAndWait(page, form.getByTestId("heim-staff-planning-save"));
     await expect(page.getByTestId("heim-message")).toHaveText("Pensum und Schichtmodell gespeichert.");
   };
+  // HD-PEN-HAND-F1-F2: the step «Monatssoll entfernen» saves a monthly target for her month; a crashed run may leave it.
+  const resetMonthTarget = async () => {
+    const mt = page.getByTestId("heim-person-month-target-box");
+    if (!(await mt.getByTestId("heim-month-target-numbers").isVisible())) return;
+    await mt.getByTestId("heim-month-target-input").fill("");
+    await mt.getByTestId("heim-month-target-none-choice").check();
+    await submitAndWait(page, mt.getByTestId("heim-month-target-save"));
+    await expect(page.getByTestId("heim-message")).toHaveText(messageText("monthly_target_removed")!.text);
+  };
   const removeMine = async () => {
     await page.goto(`/heim?ansicht=woche&datum=${wed}`);
     await expect(cellOf()).toBeVisible();
@@ -787,10 +798,14 @@ test("path 12: a person without Pensum: warning, «Pensum eintragen», refused v
   }
   await expect(page.getByRole("button", { name: "Nicht mehr aktiv" }), "path 12: the person must be active").toBeVisible();
   await resetPensum();
+  await openPerson();
+  await resetMonthTarget();
   await removeMine();
 
-  // CGR-293 (a): the week is named by its KW (never «in dieser Woche» for a future week).
-  await expect(page.getByTestId("heim-week-gaps")).toContainText(`in KW ${isoWeek(wed)}.`);
+  // CGR-293 (a): the week is named by its KW (never «in dieser Woche» for a future week). HD-PEN-HAND-F1-F2 UXR-326 (b):
+  // the week is about 15 months ahead, so always in another ISO year: «in KW n/JJJJ».
+  expect(isoWeekYear(wed)).not.toBe(isoWeekYear(zurichDay()));
+  await expect(page.getByTestId("heim-week-gaps")).toContainText(`in KW ${isoWeek(wed)}/${isoWeekYear(wed)}.`);
   await expect(page.getByTestId("heim-week-gaps")).not.toContainText("in dieser Woche");
 
   // The warning: nothing saved, the cause is the missing Pensum only.
@@ -812,6 +827,26 @@ test("path 12: a person without Pensum: warning, «Pensum eintragen», refused v
   await expect(page).toHaveURL(/warnung=/);
   await expect(box().getByTestId("heim-rule-not-saved")).toHaveText(WARNING_RETURN_TEXT.not_saved);
 
+  // HD-PEN-HAND-F1-F2 UXR-325: «Monatssoll eintragen» from the box, save 40 h, then «Monatssoll entfernen»: the
+  // assignment stays open, and page message plus box say «entfernt» once and «erneut» once.
+  await box().getByTestId("heim-rule-next-month_target").click();
+  const mt = () => page.getByTestId("heim-person-month-target-box");
+  await mt().getByTestId("heim-month-target-value").check();
+  await mt().getByTestId("heim-month-target-input").fill("40");
+  await submitAndWait(page, mt().getByTestId("heim-month-target-save"));
+  await expect(page.getByTestId("heim-message")).toHaveText(messageText("monthly_target_saved")!.text);
+  await expect(box().getByTestId("heim-rule-returned")).toHaveText(WARNING_RETURN_TEXT.saved);
+  await mt().getByTestId("heim-month-target-input").fill("");
+  await mt().getByTestId("heim-month-target-none-choice").check();
+  await submitAndWait(page, mt().getByTestId("heim-month-target-save"));
+  await expect(page.getByTestId("heim-message")).toHaveText(messageText("monthly_target_removed")!.text);
+  await expect(page).toHaveURL(/warnung=/);
+  await expect(box().getByTestId("heim-rule-returned")).toHaveText(WARNING_RETURN_TEXT.removed);
+  await expect(box().getByTestId("heim-rule-confirm")).toHaveCount(0);
+  const shown = `${await page.getByTestId("heim-message").innerText()} ${await box().innerText()}`;
+  expect(shown.match(/entfernt/g) ?? [], shown).toHaveLength(1);
+  expect(shown.match(/erneut/g) ?? [], shown).toHaveLength(1);
+
   // A valid value → saved; the box says the warning can come again and offers «Jetzt einteilen» (no confirmation).
   await form().getByTestId("heim-staff-pensum-value").check();
   await form().getByTestId("heim-staff-pensum").fill("80");
@@ -831,6 +866,8 @@ test("path 12: a person without Pensum: warning, «Pensum eintragen», refused v
   await removeMine();
   await openPerson();
   await resetPensum();
+  await openPerson();
+  await resetMonthTarget();
   await openPerson();
   await submitAndWait(page, page.getByRole("button", { name: "Nicht mehr aktiv" }));
   await openPerson();
