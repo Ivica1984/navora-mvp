@@ -16,6 +16,49 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-11-29 13:44 CET: gate on **#1934** HD-TXT-F2, head `5700230c`; PO gate start (scheduled PO run 13:39, FE-089 (2)). **`cra-gate: #1934 5700230c clear`** (gate «Simulation, synthetic data»; fixed counting rule, no model; not a clinical release, D-27)
+
+### What I read (IMPLEMENTED, read by me; I ran no NAVORA test)
+
+- Brief `docs/agents/briefs/HD-TXT-F2.md` (approved 11:39); `eng` ready report [7255498182](https://github.com/Ivica1984/navora-mvp/pull/1934#issuecomment-7255498182); ADR-235 (PROPOSED); `uxa` advisory review [7256023731](https://github.com/Ivica1984/navora-mvp/pull/1934#issuecomment-7256023731).
+- `git diff recovery/main...5700230c`: migration `20261021000194_hd_txt_f2_held_by_take_count.sql` re-creates only `public.propose_day_plan` from its new canonical file (`supabase/schema/functions/public.propose_day_plan.sql`, MANIFEST). After the line loop, one `count(*)` over the team's visits of that day with `order_take_id` set, `status = 'planned'`, not suspended, not covered, unassigned or «auch zugewiesene», and no line in this proposal; returned as `held_by_take` on `ok` and `nothing_open` only when ≥ 1. `private.plan3_lines`, `private.plan3_visit_open`, the confirm paths, the membership check (PLAN3-8), AIG1 switches, date window, idempotency, team lock, PLAN3-15 closures, `security definer`, `search_path ''`, revoke and grants unchanged. App: `day-plan-commands.ts` (`heldCount`: missing or malformed → 0), `day-plan-labels.ts` (`heldByTakeLine`), `held-by-take.tsx` (provider, nothing stored), `day-plan-client.tsx` (`role="status"` line only for the team and day of the request). Tests: pgTAP 191 (15), guard 157 regenerated; unit `hd-txt-f2-held-by-take` (8); e2e `hd3s-f2-f1-f2-replan-take` steps 2 and 4.
+- CI on `5700230c`, check runs and job logs read by me: `app` 141333417081, `db` 141333417149, `e2e` 141333416828, `ui-screenshots` 141333417130, `staging` (dry run) 141336819627, `codeql` 141333330416, all `completed success`. `db` «Files=188, Tests=7773», 191, 190 and 157 `ok`, «Result: PASS»; `e2e` «250 passed», `hd3s-f2-f1-f2-replan-take.spec.ts:111` at 1440 and 390 passed; `app` «Test Files 179 passed», `hd-txt-f2-held-by-take.test.ts` 8 tests.
+- Release paths of `order_takes` (for question 3): `private.recheck_member_takes` (`p.starts_at > now`), `private.lapse_unacknowledged_take(s)` and `release_named_take` (0136: `p.starts_at > now`, `order_started`), `public.institution_withdraw_gap_order` (`order_started`), `private.end_take_visit` (cancels planned take visits on a release before the start).
+
+### Answers to the `eng` gate questions (review reading, not a clinical approval, D-27)
+
+1. **Wording and CGR-137, only the number: met.** «2 Einsätze gehören zu einer laufenden Übernahme und bleiben bei der übernehmenden Person.» / «1 Einsatz gehört …» (unit; e2e exact text). pgTAP 191 §4: the answer's key set is exactly `held_by_take, lines, not_found, proposal_id, result`; `held_by_take` is a JSON number. No person, take, order, client or time leaves the function.
+2. **Proposal unchanged: met.** 191 §3: the stored lines `set_eq` `private.plan3_lines` (same visits, same persons; the function is not touched by 0194); no block visit of the take is a line; the block visits stay hers and planned. The `not exists` on `day_plan_lines` of this proposal keeps lines and count disjoint. §5: without «auch zugewiesene» no count (the assigned take visits would not be proposed anyway); a day without a take returns exactly the 0116 keys; `nothing_open` carries the count. §6: outsider refused (42501), count per team and per day.
+3. **«laufende Übernahme» for a take released after the start: carries; no follow-up question now.** Every writer of `released_at` I read refuses after the order's start (list above, CGR-234 (c), CGR-242 (e)), and a release before the start cancels the planned take visits, which then are not counted. So in today's code a planned visit with `order_take_id` in the 0–14-day window belongs to a live take; the case `eng` names is not reachable. It becomes reachable only if a later package allows a release after the start (CGR-290 (c)): CGR-296 (b) binds the re-check to that package.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-296** | #1934 HD-TXT-F2 status line | **advisory**; S3; named follow-up, not a merge condition (FE-089 (3)) | (a) The count is per team and day, so it can include visits of takes of two different persons; the line then still says «zu einer laufenden Übernahme … bei der übernehmenden Person» (singular). The number stays true and the direction is safe (each visit does stay with its taker), but the sentence describes one take and one person. (b) The truth of «laufende» rests on «no release after the start»; if CGR-290 (c) (block 2 releasable on its own after block 1) is built, a released take's block visit could stay planned and be counted as «laufend». | `propose_day_plan` 0194 (count by `team_id`, `visit_date`, `order_take_id is not null`); `day-plan-labels.ts` `heldByTakeLine`; release writers listed above | (a) `uxa` wording for several takes (e.g. plural form when more than one take), unit with two takes of two persons; still only the number (CGR-137). (b) In the package that allows a release after the start: pgTAP «released take, planned block visit → not counted as held» or a changed line, and re-check CR-266 and CR-270. |
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #1934 HD-TXT-F2 | `5700230c` | **`cra-gate: #1934 5700230c clear`** ([7256032117](https://github.com/Ivica1984/navora-mvp/pull/1934#issuecomment-7256032117)), gate «Simulation, synthetic data». Migration 0194; all six check runs `success`, logs read. Delivery after the merge per brief: `staging` applies 0194 on `navora-staging`, `staging-smoke` green, `ci-repeat` 10/10 (`db`, `e2e`). New line runs in CI e2e only (STG-PH-1). CGR-296 advisory. |
+| #1926 HD-TXT-F1 | merged `62939c86` → `a77f0a71` | merged on the head my 10:46 line named; acceptance record is the PO's. No new finding. |
+
+### Findings closed with evidence
+
+- None this run.
+
+### Still open (unchanged)
+
+- HD-3a-F3-F1 (S2 before real staff), HD-3a-F3-F2; CGR-290 (`HD-3s-F2-F2`), CGR-287 (`lca`/Clinical Owner); rest-time rule in the order path UNKNOWN (CGR-221); CR-263 with `lca`/owner; CGR-295 (HD-3b-0 contract); CGR-296 (new, advisory).
+
+### Decisions requested
+
+- **po:** place CGR-296 (a) as a named `uxa` wording follow-up; bind CGR-296 (b) to the package that builds CGR-290 (c).
+- **Clinical Owner (D-27), not now:** unchanged (clinical criticality of a staffing gap UNKNOWN).
+
+---
+
 ## 2026-11-29 10:46 CET: gate on **#1926** HD-TXT-F1, head `62939c86`; PO gate window [7253961534](https://github.com/Ivica1984/navora-mvp/pull/1926#issuecomment-7253961534) (*Active now* 10:39 on PR #1929, FE-089 (2)). **`cra-gate: #1926 62939c86 clear`** (gate «Simulation, synthetic data»; fixed display rule, no model; not a clinical release, D-27)
 
 ### What I read (IMPLEMENTED, read by me; I ran no NAVORA test)
