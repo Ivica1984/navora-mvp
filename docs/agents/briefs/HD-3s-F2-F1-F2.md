@@ -72,3 +72,21 @@ Keine neuen; die Gate-Fragen im Bereitbericht 7244572654 gelten.
 ## Vision check (FE-070 (7), kurz)
 
 Keine falschen Vorschläge, die die Leitung prüfen und verwerfen muss; die Übernahme bleibt bei der Person, die sie gewählt hat (Teamautonomie). Keine Disposition, keine Hierarchie, kein Geldfluss, keine KI.
+
+## PO acceptance (2026-11-29 02:48, geplanter PO-Lauf 02:39, Signal FE-105 (1) (d))
+
+**Entscheid:** für die Simulation teilabgenommen (Gate «Simulation, synthetische Daten») auf dem integrierten Commit **`9e417818`** (enthält Merge-Commit `7fa5597e` von #1893). Der PO hat keine Tests lokal ausgeführt; Nachweise aus Rohprotokollen über die API (alle 20 `db`/`e2e`-Protokolle von `ci-repeat` 46210849080 heruntergeladen und durchsucht). Akte: `docs/product/ABNAHMEAKTE.md` §2 HD-3s-F2-F1-F2. **Nicht «geliefert» (FE-138):** der neue Ablauf lief nicht auf Staging (STG-PH-1: keine laufende Übernahme im Staging-Seed).
+
+| Kriterium | Ergebnis | Nachweis |
+|---|---|---|
+| AUT-248 Block-Einsätze einer laufenden Übernahme nie neu vorgeschlagen, zählen weiter als Last | erfüllt | pgTAP `190_hd3s_f2_f1_f2_take_visit_never_replanned.test.sql … ok` in `db` ×10; Probe #1891 rot vorher |
+| Gleiche Regel wie die Bestätigung (`order_take_id`) | erfüllt | pgTAP 190; `cra-gate` 7246154458 |
+| CGR-292 / UXR-319 Hinweis wahr je Form, mit nächstem Schritt | erfüllt | Unit je Form im grünen `app`-Job (`ci` 46194053305); `cra-gate` 7246154458, `uxa-gate` 7246156292 |
+| UXR-320 gemeinsame Aufmerksamkeitsfarbe | erfüllt | `uxa-gate` 7246156292 |
+| Negativ / Berechtigung; pgTAP 157 | erfüllt | `db` ×10 «Files=187, Tests=7741», «Result: PASS», 0 «# SKIP» |
+| Migration als ganze Funktion, idempotent | erfüllt | Migration 0193 vom `staging`-Job 141134376893 angewendet («Applying migration 20261021000193_hd3s_f2_f1_f2_take_visit_never_replanned.sql»); `staging-version` «expects migration 20261021000193» |
+| e2e 390 und 1440 px | erfüllt | `hd3s-f2-f1-f2-replan-take.spec.ts:110` beide Breiten ×10 |
+| `ci`, `staging`, `staging-smoke` 1–9 und 11, `ci-repeat` 10/10 | erfüllt (mit Grenze) | `ci` 46194053305 5/5; `staging-smoke` 141131199248 «11 passed», «FAILED_PATHS: 0»; `ci-repeat` 46210849080 22/22, Fenster 02:26–02:46; `e2e` ×10 «250 passed»; **neuer Ablauf nicht auf Staging ausgeführt (STG-PH-1)** |
+| Gates `cra`, `uxa` | clear | 7246154458, 7246156292 auf `2b16e645` |
+
+**Offene Grenze:** STG-PH-1 für laufende Übernahmen (Seed ohne laufende geteilte Übernahme) bleibt; Folgepunkt STG-PH-1-SEED für Übernahmen (nicht eingeplant). Advisory: UXR-323, UXR-324. Der frühere `ci-repeat` 46200343375 (vor dem Fenster) ist kein Nachweis. KI-Ehrlichkeit: feste, prüfbare Regel; kein Testersatz; kein Modell.
