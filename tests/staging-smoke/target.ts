@@ -216,5 +216,18 @@ export function path5GapDay(candidates: readonly string[], usedDays: ReadonlySet
   return candidates.find((d) => !usedDays.has(d)) ?? null;
 }
 
+/**
+ * STG-SMK-P5 (staging-smoke 46268765547 on d85b8c2f and 46268848386 on fd956028, path 5 red «no Rhein 2 Früh gap free
+ * of client orders in 26 weeks»): paths 1 and 2 take the first free day from 40 and 75 and so fill used days forward
+ * without a gap; no smoke order can be withdrawn after a take. On 2026-11-29 (read-only aggregate on navora-staging)
+ * every day from today + 120 to today + 330 held a client order (377 orders, first free day today + 344). The fixed
+ * run-number start of path 5 (120 + 7·n) and its 26 weeks lay wholly behind that front. So the search starts at the
+ * first day free of client orders from the run-number offset (`freeDayOffset`, unbounded, superset-safe) and walks its
+ * weeks from there. Returns that day (YYYY-MM-DD, Zurich); the caller takes its week. Test code only: no app change.
+ */
+export function path5StartDay(nowMs: number, from: number, usedDays: ReadonlySet<string>): string {
+  return zurichDay(nowMs, freeDayOffset(nowMs, from, usedDays));
+}
+
 /** Path 5 tries at most this many weeks in a row before it fails (never skips): a sanity stop, not a window. */
 export const PATH5_MAX_WEEKS = 26;
