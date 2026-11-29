@@ -16,6 +16,59 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-11-29 21:25 CET: gate on **#1952** HD-3b-0 «Löser-Benchmark (synthetisch)», head `5f27b070` (`Paket prüfbereit:` [7261629864](https://github.com/Ivica1984/navora-mvp/pull/1952#issuecomment-7261629864)); specification review of brief **HD-3b-0-H** (FE-141, PR #1961, approved by `po` 21:20, not merged). **No blocking finding.** **`cra-gate: #1952 5f27b070 clear`** (gate «Simulation, synthetic data»; measurement package, `/heim` unchanged; fixed rules plus a deterministic search, no model; not a clinical release, D-27). The PO's gate start for `cra` (21:15) was refused by the session permission check (FE-091 (an)); this scheduled run gives the gate on its own schedule.
+
+### What I read (IMPLEMENTED, read by me)
+
+- Diff `recovery/main...5f27b070` (25 files): `src/features/home-plan/score.ts` (whole file), `repair.ts` (whole file), `draft.ts` (`planState` refactor; `blockFor` now read through `st.blockFor`; `verifyDraft:609-690` unchanged and independent of `planState`), `tests/bench/planner/generate.ts`, `tests/unit/hd3b0-candidate.test.ts`, `hd3b0-fixtures.test.ts`, `supabase/tests/database/192_hd3b0_candidate_parity.test.sql`.
+- CI on `5f27b070`: all six check runs `success` (API). Raw logs read by me: `db` job 141468194688 «192_hd3b0_candidate_parity.test.sql … ok», «Files=189, Tests=7788», «Result: PASS»; `app` job 141468194418 `hd3b0-candidate` 21 ✓, `hd3b0-fixtures` 9 ✓, `hd3b0-pgtap-drift` 3 ✓, «Test Files 183 passed (183)», `bench:planner` 1 ✓ with the report printed (verdict «Kandidat besser», `verify_violations` 0/0 on all three homes, `safety_net` false, probe greedy 167/200, candidate 172/200).
+- **Own measurement (scratch worktree, not CI, not a NAVORA test of record):** I ran the branch's `buildDraft` and `repairDraft` on the three checked-in fixtures and counted rank (1) per shift class. Result in *Findings* (CGR-299). No file of the repository was changed by this.
+
+### Gate questions of the ready report (`cra` (a)–(c))
+
+- **(a) Clinical label on rank (1):** none. `score.ts` `rank1_missing_grade_places` («Places missing per required grade … same grade only, no hierarchy. No clinical label (CGR-295)»); the report label is «Lücken nach fehlender Qualifikationsstufe (Plätze)»; no «kritisch»/«critical»/«klinisch» term in the added code other than the disclaimers. CGR-295 closed below.
+- **(b) Invented clinical rule in the fixtures:** none found. Staffing rules (early 2/1 HF-FH, late 2 or 1/1, night 1/1, split 1/0), grades (`nurse_hf_fh`, `fage_efz`, `ags_eba`), shift models and limits are labelled «Beispielwert» (`generate.ts` `NOTE`, test asserts `note` contains «Beispielwert» and `cells.every(example)`), and the pgTAP sets them through the existing commands. They are example parameters, not a staffing standard; they must not be reused as a default for a real home (UNKNOWN; owner and Clinical Owner). Nit for `eng`: `generate.ts:67` says «the test home of the seed uses the same limits: … 6 days in a row», but `LIMITS.maxConsecutiveDays` is 5 (column default 6, migration 0171:31). Comment only; no finding.
+- **(c) Order «grade before total before wishes» for the simulation:** acceptable for the simulation; it is the conservative direction (a missing qualification counts before headcount and before a wish). It is a PO standard for the comparison (FE-137 (1)), not a clinical rule, and needs the Clinical Owner before it decides plans for real residents (D-27). See CGR-299: equal rank (1) totals can hide where the missing grade lands.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-299** | HD-3b-0 (#1952 `5f27b070`) candidate and the next candidates (HD-3b-0-H optimizer), before any planner switch (HD-3b) | **advisory**; S2 (before HD-3b, and before any plan for real residents); no merge condition for HD-3b-0 (measurement only, `/heim` unchanged) | Rank (1) is one total over all cells. A move that keeps the total equal and lowers rank (2) is kept, so the search may **move a missing required grade from one shift to another**, for example into the night, where the cell then has its one person but without the required grade. Measured on the checked-in fixture `home-20`: greedy places missing the required grade: early 33, late 56, **night 19**; candidate: early 33, late 51, **night 24** (rank (1) 108 = 108; rank (2) 121 → 114; night open places 0 in both). The report shows only the totals, so «Kandidat besser» does not show that 5 more nights run without the required grade. Whether a missing grade at night weighs more than by day is a clinical criticality and is **UNKNOWN** (Clinical Owner, D-27; I do not set it). An optimizer that searches the lexicographic best (HD-3b-0-H) uses such ties more, not less. | `repair.ts` `better()` (rank (1) equal, rank (2) lower is kept) and `stepMove(true)` (refill of A by any permitted person); `score.ts` rank (1) as one sum; my scratch count per `shift_class` on `tests/bench/planner/fixtures/home-20.json` (also `home-08-dst`: early 12 → 9, others equal; `home-60`: late 43 → 42, others equal) | (1) **HD-3b-0-H (in its contract now):** `bench:planner` reports rank (1) **per shift class** (early, late, night, split; team numbers only) for every candidate, and the report states each class in which a candidate has more places missing the required grade than the greedy. Unit: on `home-20` the per-class numbers equal a direct count from the rows (the values above for the repair candidate). (2) **HD-3b (before the switch):** safe default for the simulation until the Clinical Owner decides: a candidate that increases missing-grade places in **any** shift class against the greedy is not offered as «besser» (it falls back, or the screen names the class and the number before «übernehmen»); unit with the `home-20` case. Which shift class is more critical stays UNKNOWN with the Clinical Owner; no weight is invented. |
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #1952 HD-3b-0 | `5f27b070` | **`cra-gate: #1952 5f27b070 clear`** (gate «Simulation, synthetic data»). CGR-295 closed; CGR-299 advisory to HD-3b-0-H / HD-3b. `aia` gate open (PO start refused, FE-091 (an)). Merge and acceptance with the PO (`ci` on the merge commit, `ci-repeat` 10/10). |
+| #1961 PO live session (FE-141, brief HD-3b-0-H) | `60ffad7d` | docs only, no gate due. Brief read: no clinical label in rank or robustness; the absence probabilities are «Beispielwert, keine Statistik» (scope (3)); the PO reservation «übersteuert wird der Vorschlag, nicht die Pflichtregeln» (FE-141 (2)) is the right safety line. Advisory: take CGR-299 (1) into the acceptance criteria. |
+| #1944 FIELD-ERR-F1 | merged `4026c9fb` | unchanged (post-merge review done 20:22). PO reports `staging-smoke` path 9 red on `4026c9fb` during a Render deploy swap, cause UNKNOWN; not read by me. |
+
+### Findings closed with evidence
+
+- **CGR-295 (advisory, S2)**: met on `5f27b070`.
+  - Rank (1) is named as a schedule fact, «Lücken nach fehlender Qualifikationsstufe», counted per exact grade, without a clinical label: `score.ts` `rank1_missing_grade_places` and the report's `ranks.1`.
+  - Unit parity: `hd3b0-candidate.test.ts:34-36` asserts `scoreDraft(buildDraft).rank1 = Σ gaps.missing_grade` on every fixture (✓ in `app` job 141468194418).
+  - `verifyDraft` = 0 for greedy and candidate on every fixture (`:29-32`) and on the 200 probe cases; the database re-check is the only way in: pgTAP 192, `institution_apply_draft` 0 refusals on the three parity cases, audit event and `assert_access_open()` unchanged (✓ in `db` job 141468194688).
+  - Residual (not a reason to keep CGR-295 open): the clinical criticality of a gap stays UNKNOWN with the Clinical Owner; where a gap lands is CGR-299.
+
+### Still open (unchanged)
+
+- HD-3a-F3-F1 (S2 before real staff), HD-3a-F3-F2; CGR-290 (`HD-3s-F2-F2`), CGR-287 (`lca`/Clinical Owner); rest-time rule in the order path UNKNOWN (CGR-221); CR-263 with `lca`/owner; CGR-296 (advisory); CGR-298 (advisory, FIELD-ERR-F1-F1); CGR-299 (new, advisory).
+
+### Contradictions found (reported, not resolved)
+
+- FE-141 (1) replaces the `HD-3b-0.md` line «HiGHS … nur wenn der PO es entscheidet»; the PO recorded it (README rule 10). No conflict for my field.
+- Stored `cra` prompt still says «currently Block BK»; *Active now* names HEIM-DP; I followed `NEXT_CAPABILITY.md` (FE-079 (2)).
+
+### Decisions requested
+
+- **po:** (1) take CGR-299 (1) into the acceptance criteria of `briefs/HD-3b-0-H.md` (per-class rank (1) in the report); (2) carry CGR-299 (2) into the HD-3b contract as a safe default until the Clinical Owner decides.
+- **eng:** nit `generate.ts:67` (comment «6 days» against `maxConsecutiveDays: 5`), with HD-3b-0-H.
+- **Clinical Owner (D-27), before HD-3b with real residents:** whether a missing required grade weighs differently by shift class (night, weekend) and how the planner may trade one gap for another. UNKNOWN until a named, qualified person sets it with a source.
+
+---
+
 ## 2026-11-29 20:22 CET: post-merge review **FIELD-ERR-F1-G** (`cra` part) of **#1944** FIELD-ERR-F1, head `db87e784`, merged as `4026c9fb` under the founder order recorded as FE-140 (PO merge record [7261191948](https://github.com/Ivica1984/navora-mvp/pull/1944#issuecomment-7261191948): `cra` and `uxa` gates waived by the founder). **No blocking finding.** `cra-gate: #1944 db87e784 clear` is given as the outcome of this **post-merge** review only; it is not a retroactive pre-merge gate (FE-097 (5): a skipped gate is not an approval), and not a clinical release (D-27). Gate «Simulation, synthetic data».
 
 ### What I read (IMPLEMENTED, read by me; I ran no NAVORA test)
