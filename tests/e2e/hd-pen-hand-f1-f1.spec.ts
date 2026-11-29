@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { zurichDay } from "./support/durchgang-time";
-import { WARNING_RETURN_TEXT, addDays, isoWeek, messageText, monthLabel, weekStart, withWarning } from "@/features/home-plan/rules";
+import { WARNING_RETURN_TEXT, addDays, messageText, monthLabel, weekStart, withWarning } from "@/features/home-plan/rules";
+import { otherWeekText } from "./support/week-text";
 
 // HD-PEN-HAND-F1-F1 (brief docs/agents/briefs/HD-PEN-HAND-F1-F1.md; CGR-293 (a)(b), AUT-251, UXR-321, UXR-322, PO
 // amendment (a)-(c)). No new rule: the database decides `hours_unknown` (pgTAP 188). This spec pins, at 390 px:
@@ -94,7 +95,7 @@ test("HD-PEN-HAND-F1-F1: week named, pending assignment kept after a refused val
 
   // CGR-293 (a) and PO amendment (a): a future week is named by its KW in the gap line.
   await page.goto(`/heim?ansicht=woche&datum=${wed}`);
-  await expect(page.getByTestId("heim-week-gaps")).toContainText(`in KW ${isoWeek(wed)}.`);
+  await expect(page.getByTestId("heim-week-gaps")).toContainText(`${otherWeekText(wed)}.`); // HD-PEN-HAND-F1-F2 UXR-326 (b): year when another ISO year
   await expect(page.getByTestId("heim-week-gaps")).not.toContainText("in dieser Woche");
 
   // The box: two values missing.
@@ -151,6 +152,10 @@ test("HD-PEN-HAND-F1-F1: week named, pending assignment kept after a refused val
   await expect(page.getByTestId("heim-message")).toHaveText("Monatssoll entfernt. Für diesen Monat gilt wieder das Wochenbudget (Pensum × Wochensoll).");
   await expect(page).toHaveURL(/warnung=/);
   await expect(box().getByTestId("heim-rule-returned")).toHaveText(WARNING_RETURN_TEXT.removed);
+  // HD-PEN-HAND-F1-F2 UXR-325: page message plus box say «entfernt» once and «erneut» once.
+  const shown = `${await page.getByTestId("heim-message").innerText()} ${await box().innerText()}`;
+  expect(shown.match(/entfernt/g) ?? [], shown).toHaveLength(1);
+  expect(shown.match(/erneut/g) ?? [], shown).toHaveLength(1);
   await expect(box().getByTestId("heim-rule-still-missing")).toHaveText(`Es fehlt noch: Wochensoll des Heims (oder ein Monatssoll ${monthLabel(wed)}).`);
   await expect(box().getByTestId("heim-rule-confirm")).toHaveCount(0);
   expect(saved()).toBe("0");

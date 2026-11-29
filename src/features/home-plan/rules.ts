@@ -265,7 +265,12 @@ export function rangeFor(view: PlanView, date: string): { from: string; to: stri
  * so a past or future week never reads as the current one. Wording `uxa`.
  */
 export function weekRangeText(from: string, today: string): string {
-  return weekStart(from) === weekStart(today) ? "in dieser Woche" : `in KW ${isoWeek(from)}`;
+  if (weekStart(from) === weekStart(today)) return "in dieser Woche";
+  // HD-PEN-HAND-F1-F2 UXR-326 (b): a week of another ISO year carries that year («in KW 1/2028»), so a week about a year
+  // ahead or behind never reads as a week of this year. The year is the ISO 8601 week-numbering year (the year of the
+  // week's Thursday), never the calendar year of `from`: 2025-12-29 is KW 1 of 2026. Wording `uxa` (UXR-326).
+  const year = isoWeekYear(from);
+  return year === isoWeekYear(today) ? `in KW ${isoWeek(from)}` : `in KW ${isoWeek(from)}/${year}`;
 }
 /** HD-PEN-HAND-F1-F1 (PO amendment (a)): the gap line of the week names the same range as the count line. */
 export function weekGapsText(gaps: number, from: string, today: string): string {
@@ -274,12 +279,21 @@ export function weekGapsText(gaps: number, from: string, today: string): string 
   return `${gaps} ${gaps === 1 ? "Dienst mit Lücke" : "Dienste mit Lücke"} ${range}.`;
 }
 
+/** The Thursday of the ISO week of `date` (UTC): it fixes both the ISO week number and the ISO week-numbering year. */
+function isoThursday(date: string): Date {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+  return d;
+}
 /** The ISO week number (for «KW 48»). */
 export function isoWeek(date: string): number {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7)); // the Thursday of the same ISO week
+  const d = isoThursday(date);
   const yearStart = Date.UTC(d.getUTCFullYear(), 0, 1);
   return Math.ceil(((d.getTime() - yearStart) / 86_400_000 + 1) / 7);
+}
+/** HD-PEN-HAND-F1-F2: the ISO 8601 week-numbering year of `date` (the year of its week's Thursday). */
+export function isoWeekYear(date: string): number {
+  return isoThursday(date).getUTCFullYear();
 }
 
 const WEEKDAY = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
@@ -691,6 +705,12 @@ function shiftClassText(affected: number): string {
     + "zum Schichtmodell der Person. Nichts wurde entfernt; die Warnung steht im Plan.";
 }
 
+/**
+ * HD-PEN-HAND-F1-F2 (CGR-294 (a)): the problem codes that have a text, read-only, so a unit test can check every
+ * existing refusal against `warningReturnState` (it adds no code and no text).
+ */
+export const PROBLEM_CODES: ReadonlyArray<string> = Object.freeze(Object.keys(PROBLEM_TEXT));
+
 export function messageText(
   code: string | undefined, counts?: { applied: number; refused: number; affected?: number },
 ): { kind: "ok" | "error"; text: string } | null {
@@ -908,17 +928,29 @@ export function warningReturned(code: string | undefined): boolean {
  * - `null`: the box as the database returned it (`rule_warning`, or no message).
  */
 export type WarningReturnState = "saved" | "removed" | "not_saved";
+// HD-PEN-HAND-F1-F2 (CGR-294 (a), UXR-326 (a)): with `warnung` kept, only the three forms or the database box can
+// return (`withMessage` drops `warnung` after every other command). Their success codes are a closed set
+// (`WARNING_RETURN_CODES` and `monthly_target_removed`); so every other code is a refusal or a failure and reads
+// `not_saved`, also a database problem code that has no text yet (`messageText` gives `null` for it). Only
+// `rule_warning` (the box as the database returned it) and no code at all keep the plain box. Fail safe: the box never
+// claims a save that did not happen and sends no confirmation in any state.
 export function warningReturnState(code: string | undefined): WarningReturnState | null {
+  if (!code || code === "rule_warning") return null;
   if (warningReturned(code)) return "saved";
   if (code === "monthly_target_removed") return "removed";
-  if (code === "rule_warning") return null;
-  return messageText(code)?.kind === "error" ? "not_saved" : null;
+  return "not_saved";
 }
-/** The sentences of the three return states (wording `cra`). The general one never says that a gap is closed. */
+/**
+ * The sentences of the three return states (wording `cra`). The general one never says that a gap is closed.
+ * HD-PEN-HAND-F1-F2 UXR-325: `removed` says only that the shift is still open; the page message already says
+ * «Monatssoll entfernt …» and `again` carries the re-warning, so each statement appears once (placeholder until the
+ * `cra` gate). CGR-294 (b): `not_saved` names no button in quotation marks, so no nested guillemets arise when the
+ * sentence is quoted (placeholder until the `uxa` gate).
+ */
 export const WARNING_RETURN_TEXT = {
   saved: "Wert gespeichert. Beim Einteilen prüft NAVORA alle Regeln neu.",
-  removed: "Monatssoll entfernt. Der Dienst ist weiter offen; beim Einteilen prüft NAVORA alle Regeln neu und warnt erneut, solange ein Wert fehlt.",
-  not_saved: "Nichts gespeichert. Die Einteilung bleibt hier offen: Wert korrigieren und speichern, dann «Jetzt einteilen».",
+  removed: "Der Dienst ist weiter offen.",
+  not_saved: "Nichts gespeichert. Die Einteilung bleibt hier offen: Wert korrigieren und speichern, danach hier einteilen.",
   again: "Fehlt noch ein Wert oder gilt eine andere Regel, zeigt NAVORA die Warnung erneut.",
 } as const;
 /**

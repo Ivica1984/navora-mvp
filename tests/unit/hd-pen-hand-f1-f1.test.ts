@@ -47,7 +47,7 @@ describe("CGR-293 (a): the week is named; «in dieser Woche» only for the curre
   it("over the year change: 2026 has a KW 53, then KW 1 of 2027", () => {
     expect(isoWeek("2026-12-28")).toBe(53);
     expect(weekRangeText("2026-12-28", today)).toBe("in KW 53");
-    expect(weekRangeText("2027-01-04", today)).toBe("in KW 1");
+    expect(weekRangeText("2027-01-04", today)).toBe("in KW 1/2027"); // HD-PEN-HAND-F1-F2 UXR-326 (b): another ISO year
     expect(weekRangeText("2025-12-29", today)).toBe("in KW 1"); // ISO week 1 of 2026 starts in December 2025
     expect(weekRangeText("2026-12-21", today)).toBe("in KW 52");
     // Across the year change the current week still reads «in dieser Woche».
@@ -106,13 +106,15 @@ describe("CGR-293 (b) / AUT-251: the three forms keep the pending assignment aft
     // The database's own warning and no message: the box as returned (offers «Trotzdem einteilen»), not a return.
     expect(warningReturnState("rule_warning")).toBeNull();
     expect(warningReturnState(undefined)).toBeNull();
-    expect(warningReturnState("unknown_code")).toBeNull();
+    // HD-PEN-HAND-F1-F2 CGR-294 (a): a code without a text is a refusal too (was `null` before).
+    expect(warningReturnState("unknown_code")).toBe("not_saved");
   });
   it("the sentences say the assignment is open; none claims a closed gap", () => {
     expect(WARNING_RETURN_TEXT.not_saved).toMatch(/Nichts gespeichert/);
     expect(WARNING_RETURN_TEXT.not_saved).toMatch(/bleibt hier offen/);
     expect(WARNING_RETURN_TEXT.removed).toMatch(/weiter offen/);
-    expect(WARNING_RETURN_TEXT.removed).toMatch(/warnt erneut/);
+    // HD-PEN-HAND-F1-F2 UXR-325: the re-warning is said once, by `again` (was also in `removed`).
+    expect(WARNING_RETURN_TEXT.removed).not.toMatch(/entfernt|erneut/);
     for (const t of Object.values(WARNING_RETURN_TEXT)) expect(t).not.toMatch(/geschlossen|vollständig|geprüft und gültig/);
   });
 });
