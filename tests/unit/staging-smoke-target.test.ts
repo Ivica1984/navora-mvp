@@ -6,6 +6,7 @@ import {
   freeDayOffset,
   orderDaysFromLines,
   path5GapDay,
+  path5StartDay,
   SMOKE_EMAILS,
   smokeAccounts,
   smokeDayOffsets,
@@ -210,6 +211,28 @@ describe("path5GapDay (staging-smoke path 5, runs 45656894809 and 45669102936)",
   it("returns null when every candidate is used or there is none (the caller moves on a week, never skips)", () => {
     expect(path5GapDay(["2027-05-18"], new Set(["2027-05-18"]))).toBeNull();
     expect(path5GapDay([], new Set())).toBeNull();
+  });
+});
+
+describe("path5StartDay (STG-SMK-P5, staging-smoke 46268848386 job 141369030192 and 46268765547)", () => {
+  // Staging fact (read-only aggregate on navora-staging, 2026-11-29 15:20): the client has 377 orders; no day from
+  // today + 120 to today + 330 is free of a client order (first free day 2027-11-08 = today + 344). Paths 1 and 2 fill
+  // used days forward from 40 and 75, so the run-number start of path 5 (120 + 7·n, run 304: n = 4 → 148) and its 26
+  // weeks (to about 330) lay wholly behind that front: «no Rhein 2 Früh gap free of client orders in 26 weeks».
+  const now = Date.UTC(2026, 10, 29, 14, 0);
+  const usedTo = (last: number) => new Set(Array.from({ length: last - 40 + 1 }, (_, k) => zurich(now, 40 + k)));
+
+  it("starts at the first day free of client orders, not inside the used front (the red of run 304)", () => {
+    const used = usedTo(343);
+    const start = path5StartDay(now, 148, used);
+    expect(start).toBe(zurich(now, 344));
+    expect(used.has(start)).toBe(false);
+  });
+  it("keeps the run-number start when that day is free (no move without need)", () => {
+    expect(path5StartDay(now, 148, usedTo(100))).toBe(zurich(now, 148));
+  });
+  it("refuses a start that is not a whole future day (a guard, never a skip)", () => {
+    expect(() => path5StartDay(now, 0, new Set())).toThrow(RangeError);
   });
 });
 
