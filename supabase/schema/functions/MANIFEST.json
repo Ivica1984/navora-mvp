@@ -975,6 +975,19 @@
         "order_take_member:",
         "member_take_window"
       ]
+    },
+    {
+      "name": "public.propose_day_plan",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "begin_command",
+        "is_team_member(p_team_id)",
+        "aig1_check(org, agent)",
+        "for update",
+        "date_out_of_range",
+        "private.plan3_lines(p_team_id, p_date, p_include_assigned)"
+      ]
     }
   ]
 }
