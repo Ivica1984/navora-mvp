@@ -2,7 +2,7 @@
 id: HD-TXT-F1
 title: Wochentitel mit ISO-Jahr (HD-WEEK-YEAR), Tagesplan-Hinweis zu laufenden Übernahmen, kürzerer Übernahme-Hinweis
 author: po
-status: approved   # PO 2026-11-29 08:39 (geplanter Lauf 08:39, Schritt G nach dem Merge von #1917); Bau erst nach dem Merge von #1917 (erledigt) und der `eng`-Vertragsbestätigung (Antworten auf die offenen Fragen unten)
+status: accepted   # PO-Abnahme 2026-11-29 13:39 (Simulation, synthetische Daten) auf `7aa55df4`; vorher approved: PO 2026-11-29 08:39 (geplanter Lauf 08:39, Schritt G nach dem Merge von #1917); Bau erst nach dem Merge von #1917 (erledigt) und der `eng`-Vertragsbestätigung (Antworten auf die offenen Fragen unten)
 updated: 2026-11-29
 ---
 
@@ -100,3 +100,19 @@ HD-PEN-HAND-F1-F2 (`briefs/HD-PEN-HAND-F1-F2.md`, #1917, gemergt `94a60530`); HD
 ## Vision check (FE-070 (7), kurz)
 
 Das Team liest die Woche und den Tagesvorschlag richtig, ohne nachzuzählen oder nachzufragen: weniger Verwaltung (Wertordnung 5), Kontinuität bleibt sichtbar (Übernahme bleibt bei der übernehmenden Person, 2). Keine Disposition, keine Hierarchie, kein Geldfluss über NAVORA, keine KI. Patientensicherheit unverändert.
+
+## PO acceptance (2026-11-29 13:39, geplanter PO-Lauf 13:39, Signal FE-105 (1) (d))
+
+**Entscheid:** für die Simulation teilabgenommen (Gate «Simulation, synthetische Daten») auf dem integrierten Commit **`7aa55df4`** (enthält Merge-Commit `a77f0a71` von #1926). Der PO hat keine Tests lokal ausgeführt; Nachweise aus Rohprotokollen über die API (alle 20 `db`/`e2e`-Protokolle von `ci-repeat` 46260905346 heruntergeladen und durchsucht). Akte: `docs/product/ABNAHMEAKTE.md` §2 HD-TXT-F1. **Geliefert im Sinn von FE-138:** Pfad 12 lief auf Staging mit dem Wochentitel des App-Stands von #1926.
+
+| Kriterium | Ergebnis | Nachweis |
+|---|---|---|
+| UXR-328: Wochentitel mit ISO-Wochenjahr nur bei anderem ISO-Jahr, nie Kalenderjahr | erfüllt | Unit im grünen `app`-Job (Merge-Protokoll 7254595778); `staging-smoke` 46253546734 Job 141320780902 Pfad 12 ✓; `uxa-gate` 7253966305 |
+| UXR-323 | nicht Teil dieses Pakets | Brief-Non-goal (kein Lesezugriff); Folgepaket HD-TXT-F2 (#1934) |
+| UXR-324: Reihenfolge Ablehnung → «So wird nicht gespeichert.» → Schritt → Regel | erfüllt (nur CI, STG-PH-1) | Unit; `cra-gate` 7253996270 |
+| Negativ: keine Speicherung ohne Datenbankprüfung; Ablehnung bleibt serverseitig | erfüllt | `db` ×10 «Files=187, Tests=7741», «Result: PASS»; keine Migration |
+| Regression | erfüllt | `e2e` ×10 «250 passed», keine skipped/failed/flaky-Zeile |
+| `ci` grün, `staging`, `staging-smoke`, `ci-repeat` 10/10 | erfüllt | `ci` 46255466135 auf `7aa55df4` `success`, `staging`-Job 141326053078 «Remote database is up to date», «migrations applied to navora-staging at 7aa55df4» (Datenbank 20261021000193); `ci-repeat` 46260905346 22/22, Fenster 13:10–13:24; `db` ohne «# SKIP», eingerückte «not ok» nur in den erwarteten Rot-Vorher-Fixtures (079 «test 44 failed», B0-4 «17 failed of 58», äusserer Test «ok») |
+| Gates `cra`, `uxa` | clear | 7253996270, 7253966305 auf `62939c86` |
+
+**Grenzen:** `staging-smoke` 46253511214 auf `a77f0a71` rot in Pfad 3 («Entwurf» statt «Bericht abgeschlossen») während eines Render-Deploy-Wechsels; Wiederholung auf `69a42dd2` «12 passed». Ursache UNKNOWN; `eng` schliesst einen falschen Erfolg aus dem Code aus und benennt eine stille Hänge-Lücke → Folgepaket **FIELD-ERR-F1** (STG-SIG-1). Render-Deploy-ID UNKNOWN. KI-Ehrlichkeit: feste, prüfbare Regel; kein Testersatz; kein Modell.
