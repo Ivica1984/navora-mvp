@@ -986,7 +986,9 @@
         "aig1_check(org, agent)",
         "for update",
         "date_out_of_range",
-        "private.plan3_lines(p_team_id, p_date, p_include_assigned)"
+        "private.plan3_lines(p_team_id, p_date, p_include_assigned)",
+        "dl.proposal_id = pid and dl.visit_id = x.id",
+        "'held_by_take', hb"
       ]
     }
   ]

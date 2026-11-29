@@ -19,6 +19,7 @@ declare
   n     integer := 0;
   nf    integer := 0;
   cl    integer := 0;
+  hb    integer := 0;
   agent constant text := 'plan3_day_proposal';
   ver   text;
 begin
@@ -67,9 +68,21 @@ begin
     n := n + 1;
     if l.member_id is null then nf := nf + 1; end if;
   end loop;
+  -- HD-TXT-F2 (UXR-323; `cra` CLINICAL_GOVERNANCE 2026-11-29 answer 5, CGR-137): the number of the team's visits of
+  -- that day that the run left out only because they belong to a take (plan3_visit_open: order_take_id is null). They
+  -- stay with the taking person (CR-266, BK-E1B-A); the app says so in one status line. Counted after the lines, the
+  -- lines are unchanged; a visit that got a line in this proposal is never counted (disjoint even if a take was
+  -- written in between). Only the number leaves: no person, take, order, client or time.
+  select count(*)::int into hb
+  from public.care_visits x
+  where x.team_id = p_team_id and x.visit_date = p_date and x.order_take_id is not null
+    and x.status = 'planned' and x.suspended_at is null and x.covered_by is null
+    and (x.responsible_user_id is null or p_include_assigned)
+    and not exists (select 1 from public.day_plan_lines dl where dl.proposal_id = pid and dl.visit_id = x.id);
   if n = 0 then
     -- Nothing new to propose: the earlier lines, if any, stay as they are (nothing replaces them).
-    return jsonb_build_object('result', private.end_command('nothing_open'));
+    return jsonb_build_object('result', private.end_command('nothing_open'))
+           || case when hb > 0 then jsonb_build_object('held_by_take', hb) else '{}'::jsonb end;
   end if;
   -- PLAN3-15: the earlier proposals' undecided lines of still-open visits are closed with their own outcome. Decided
   -- lines (confirmed, corrected, rejected, not_found) are never closed; nothing is deleted; care_visits is not written.
@@ -85,11 +98,13 @@ begin
   get diagnostics cl = row_count;
   -- `closed` only when a line was closed, so a first request returns exactly 0109's result.
   return jsonb_build_object('result', private.end_command('ok'), 'proposal_id', pid, 'lines', n, 'not_found', nf)
-         || case when cl > 0 then jsonb_build_object('closed', cl) else '{}'::jsonb end;
+         || case when cl > 0 then jsonb_build_object('closed', cl) else '{}'::jsonb end
+         -- HD-TXT-F2: `held_by_take` only when at least 1, so a request without a take returns exactly the 0116 result.
+         || case when hb > 0 then jsonb_build_object('held_by_take', hb) else '{}'::jsonb end;
 end;
 $function$;
 
 revoke all on function public.propose_day_plan(p_team_id uuid, p_date date, p_include_assigned boolean, p_idempotency_key uuid) from public, anon, authenticated, service_role;
 grant execute on function public.propose_day_plan(p_team_id uuid, p_date date, p_include_assigned boolean, p_idempotency_key uuid) to authenticated;
 grant execute on function public.propose_day_plan(p_team_id uuid, p_date date, p_include_assigned boolean, p_idempotency_key uuid) to service_role;
-comment on function public.propose_day_plan(p_team_id uuid, p_date date, p_include_assigned boolean, p_idempotency_key uuid) is 'PLAN3-1/-6/-8/-10/-15: an active member asks for her team''s day plan (today to 14 days ahead). Refused with no ledger row when the agent is off or stopped or the team switch is off. One AIG1 ledger row per line; a fresh request closes the earlier undecided lines of still-open visits (day_plan_line_closures, not a decision). Never writes care_visits.';
+comment on function public.propose_day_plan(p_team_id uuid, p_date date, p_include_assigned boolean, p_idempotency_key uuid) is 'PLAN3-1/-6/-8/-10/-15: an active member asks for her team''s day plan (today to 14 days ahead). Refused with no ledger row when the agent is off or stopped or the team switch is off. One AIG1 ledger row per line; a fresh request closes the earlier undecided lines of still-open visits (day_plan_line_closures, not a decision). Never writes care_visits. HD-TXT-F2 (UXR-323): `held_by_take`, only when at least 1, counts the day''s visits left out because they belong to a take (they stay with the taking person); only the number.';

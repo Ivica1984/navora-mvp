@@ -39,9 +39,18 @@ export async function setTeamDayProposal(input: unknown): Promise<CommandResult>
   return { ok: false, error: data === "rejected" ? MESSAGES.rejected : MESSAGES.failed };
 }
 
+/**
+ * `heldByTake` (HD-TXT-F2, 0194): the number of the day's visits the request left out because they belong to a take
+ * (they stay with the taking person). The database sends it only when at least 1; a missing key reads as 0.
+ */
 export type ProposeResult =
-  | { ok: true; lines: number; notFound: number }
-  | { ok: false; error: string; reason?: string };
+  | { ok: true; lines: number; notFound: number; heldByTake: number }
+  | { ok: false; error: string; reason?: string; heldByTake?: number };
+
+function heldCount(v: unknown): number {
+  const n = Number(v ?? 0);
+  return Number.isInteger(n) && n > 0 ? n : 0;
+}
 
 export async function proposeDayPlan(input: unknown): Promise<ProposeResult> {
   const p = z
@@ -67,9 +76,11 @@ export async function proposeDayPlan(input: unknown): Promise<ProposeResult> {
   if (r.result === "ok" || r.result === "duplicate") {
     revalidatePath("/team/tagesplan");
     revalidatePath("/team/vorschlaege");
-    return { ok: true, lines: Number(r.lines ?? 0), notFound: Number(r.not_found ?? 0) };
+    return { ok: true, lines: Number(r.lines ?? 0), notFound: Number(r.not_found ?? 0), heldByTake: heldCount(r.held_by_take) };
   }
-  if (r.result === "nothing_open") return { ok: false, error: dayPlanRefusalText("nothing_open"), reason: "nothing_open" };
+  if (r.result === "nothing_open") {
+    return { ok: false, error: dayPlanRefusalText("nothing_open"), reason: "nothing_open", heldByTake: heldCount(r.held_by_take) };
+  }
   if (r.result === "refused") {
     const reason = typeof r.reason === "string" ? r.reason : "";
     return { ok: false, error: dayPlanRefusalText(reason), reason };
