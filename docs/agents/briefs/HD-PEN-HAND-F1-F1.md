@@ -119,3 +119,21 @@ Entscheide des PO zu den drei Vorschlägen. Sie sind Teil des Vertrags, weil der
 - **Risiko aus Antwort 1 bleibt eine Bedingung vor dem Bereitbericht:** fällt eine inaktive Person auf Staging nicht aus jeder Zählzeile und aus dem Vorschlag, meldet `eng` das vor `Paket prüfbereit:`, und der PO entscheidet den Weg.
 
 Die feste Restliste (FE-089 (3)) ist damit geschlossen: Kriterien des Briefs plus (a) bis (c).
+
+## PO acceptance (2026-11-29 02:48, geplanter PO-Lauf 02:39, Signal FE-105 (1) (d))
+
+**Entscheid:** für die Simulation teilabgenommen (Gate «Simulation, synthetische Daten») auf dem integrierten Commit **`9e417818`** (enthält Merge-Commit `67438d35` von #1910). Der PO hat keine Tests lokal ausgeführt; Nachweise aus Rohprotokollen über die API (alle 20 `db`/`e2e`-Protokolle von `ci-repeat` 46210849080 heruntergeladen und durchsucht). Akte: `docs/product/ABNAHMEAKTE.md` §2 HD-PEN-HAND-F1-F1. **Geliefert im Sinn von FE-138:** der Ablauf lief auf Staging (Pfad 12).
+
+| Kriterium | Ergebnis | Nachweis |
+|---|---|---|
+| CGR-293 (a) Woche benannt, nie «in dieser Woche» für eine andere Woche | erfüllt | Unit im grünen `app`-Job (`ci` 46207555536, Ergebnis über die API gelesen); e2e `hd-pen-hand-f1-f1.spec.ts:72` grün in `e2e` ×10; `cra-gate` 7247808334 |
+| CGR-293 (b) / AUT-251 offene Einteilung bleibt nach Fehler und `monthly_target_removed` | erfüllt | e2e `hd-pen-hand-f1-f1.spec.ts:72` (390 px) ×10; Staging-Pfad 12 grün |
+| Negativ: kein Speichern ohne Regelprüfung, `confirm` nie übernommen, Betrachter ohne Formularlinks | erfüllt | e2e `hd-pen-hand-f1-f1.spec.ts:190` ×10 |
+| UXR-321 ehrlicher Rückweg | erfüllt | Unit; e2e; `uxa-gate` 7247811472, 7247812035 |
+| UXR-322 kein `text-xs` an den zwei Zeilen | erfüllt | e2e-Assertion; `uxa-gate` |
+| Regression: Regelquelle, Handweg, pgTAP 157, 188; keine Migration | erfüllt | `db` ×10 «Files=187, Tests=7741», «Result: PASS», 0 «# SKIP»; `staging` 141176380316 «Remote database is up to date» |
+| `ci` grün, `staging`, `staging-smoke`, `ci-repeat` 10/10 | erfüllt | `ci` 46207555536 (`67438d35`) 5/5 und `ci` 46208910061 (`9e417818`) `success`; `staging-version` «serves commit 9e417818…», «expects migration 20261021000193», «0 commit(s) behind»; `ci-repeat` 46210849080 22/22, Fenster 02:26–02:46; `e2e` ×10 «250 passed», keine skipped/failed/flaky-Zeile |
+| Staging-Klickpfad (A) Pfad 12 | erfüllt | `staging-smoke` Job 141173694219: «path 12: a person without Pensum … (390 px)» ✓ gegen `9e417818`; erster Durchgang Pfad 8 rot während Deploy `6025b66f` → `9e417818`, Pfade 9, 11, 12 nicht gelaufen; eine Wiederholung 4 passed, Urteil «green after one rerun of 4 failed paths; deploy …» (Zeilen vom PO gelesen) |
+| Gates `cra`, `uxa` | clear | 7247808334, 7247811472, 7247812035 auf `7f628c7b` |
+
+**Grenzen:** Pfad 8 brauchte eine Wiederholung (Deploy-Wechsel im Lauf, kein App-Fehler belegt; ein späterer `staging-smoke` ohne Deploy bestätigt ihn). Folgepunkte: HD-PEN-HAND-F1-F2 (#1917: CGR-294 (a)(b), UXR-325, UXR-326 (a)/(b)); HD-WEEK-YEAR (Wochentitel ohne Jahr, `eng`-Hinweis, nicht eingeplant). STG-PH-1 für die Familie HD-PEN-HAND geschlossen. KI-Ehrlichkeit: feste, prüfbare Regel; kein Testersatz; kein Modell.
