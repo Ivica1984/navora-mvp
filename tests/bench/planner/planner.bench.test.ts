@@ -65,6 +65,8 @@ describe("bench:planner (HD-3b-0)", () => {
       const c = first!;
       const o = firstOpt!;
       const g = greedyRows(home.input);
+      // Acceptance «Pflichtregeln»: 0 violations for all three candidates.
+      expect(verifyDraft(home.input, g)).toEqual([]);
       expect(verifyDraft(home.input, c.rows)).toEqual([]);
       expect(verifyDraft(home.input, o.rows)).toEqual([]);
       // Never worse (acceptance): optimizer >= repair >= greedy, lexicographically.
@@ -94,7 +96,7 @@ describe("bench:planner (HD-3b-0)", () => {
         candidate_steps: c.steps,
         candidate_iterations: c.iterations,
         safety_net: c.safety_net,
-        verify_violations: { greedy: 0, candidate: verifyDraft(home.input, c.rows).length, optimizer: verifyDraft(home.input, o.rows).length },
+        verify_violations: { greedy: verifyDraft(home.input, g).length, candidate: verifyDraft(home.input, c.rows).length, optimizer: verifyDraft(home.input, o.rows).length },
         runs: RUNS,
         runtime_ms: {
           label: process.env.GITHUB_ACTIONS ? "GitHub-Runner, nicht Render (Schätzrahmen)" : "lokale Maschine, nicht Render (Schätzrahmen)",
@@ -126,6 +128,8 @@ describe("bench:planner (HD-3b-0)", () => {
       if (c.rows.length === best) candidateAtOracle++;
       if (c.rows.length > g.length) candidateAboveGreedy++;
       const o = optimizeDraft(i, g);
+      expect(verifyDraft(i, g)).toEqual([]);
+      expect(verifyDraft(i, c.rows)).toEqual([]);
       expect(verifyDraft(i, o.rows)).toEqual([]);
       expect(compareScores(o.score, c.score)).toBeLessThanOrEqual(0);
       if (o.exact) optimizerExact++;
