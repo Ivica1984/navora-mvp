@@ -249,6 +249,7 @@ export function optimizeDraft(input: DraftInput, greedyRows: ReadonlyArray<Draft
       // Nothing to gain: no rows freed and the empty window already meets its lower bound.
       if (cmp12(suffix[0], t0) >= 0 && saved.every((s) => s.length === 0)) {
         putBack(saved);
+        if (wantExact) exact = true;
         return false;
       }
 

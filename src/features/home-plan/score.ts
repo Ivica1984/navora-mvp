@@ -130,3 +130,67 @@ export function compareScores(a: DraftScore, b: DraftScore): number {
   for (const d of lower) if (Math.abs(d) > EPS) return d;
   return 0;
 }
+
+/**
+ * HD-3b-0-H report (CGR-299 (1), AUT-264): rank (1) per shift class, so a candidate that moves missing grade places from
+ * one class to another is visible. Same reading as `scoreDraft` rank (1). Team numbers; no clinical weighting (D-27).
+ */
+export function missingGradeByShiftClass(input: DraftInput, rows: ReadonlyArray<DraftRow>): Record<string, number> {
+  const types = new Map(input.shiftTypes.map((t) => [t.id, t]));
+  const staff = new Map(input.staff.map((s) => [s.id, s]));
+  const inPeriod = (d: string) => d >= input.from && d <= input.to;
+  const byCell = new Map<string, string[]>();
+  for (const r of rows) {
+    const k = `${r.date}|${r.station_id}|${r.shift_type_id}`;
+    byCell.set(k, [...(byCell.get(k) ?? []), r.staff_id]);
+  }
+  const out: Record<string, number> = {};
+  for (const t of [...types.values()].sort((a, b) => (a.code < b.code ? -1 : 1))) out[t.shift_class ?? "none"] = 0;
+  const seen = new Set<string>();
+  for (const c of input.cells) {
+    const t = types.get(c.shift_type_id);
+    if (!t || !inPeriod(c.date) || c.required_total === null) continue;
+    const k = `${c.date}|${c.station_id}|${c.shift_type_id}`;
+    if (seen.has(k) || !c.required_grade) continue;
+    seen.add(k);
+    const ext = c.order?.cover_state === "covered" && c.order?.grade === c.required_grade ? 1 : 0;
+    const placed = (byCell.get(k) ?? []).filter((id) => staff.get(id)?.grade === c.required_grade).length;
+    const grade = Math.max(c.required_grade_count - c.grade_present - ext, 0);
+    out[t.shift_class ?? "none"] += Math.max(grade - placed, 0);
+  }
+  return out;
+}
+
+/** Team sums of one «nicht messbar» group. */
+export type GroupSums = { persons: number; planned_minutes: number; unpopular_shifts: number };
+
+/**
+ * HD-3b-0-H report (AUT-264): two team sums for each «nicht messbar» group: persons without a monthly target in a month
+ * of the period (rank (3)) and persons without a Pensum (rank (4)). The sums are their planned minutes in the period
+ * (stored and proposed) and their unpopular shifts. Sums over the group only; never a value of one person.
+ */
+export function notMeasurableSums(input: DraftInput, rows: ReadonlyArray<DraftRow>): { rank3: GroupSums; rank4: GroupSums } {
+  const st = planState(input, rows);
+  const months = new Set<string>();
+  for (let d = input.from; d <= input.to; d = addDays(d, 1)) months.add(`${d.slice(0, 7)}-01`);
+  const g3: GroupSums = { persons: 0, planned_minutes: 0, unpopular_shifts: 0 };
+  const g4: GroupSums = { persons: 0, planned_minutes: 0, unpopular_shifts: 0 };
+  for (const p of st.persons.values()) {
+    if (!p.active) continue;
+    let minutes = 0;
+    let unpop = 0;
+    for (const s of p.shifts) {
+      if (!st.inPeriod(s.date)) continue;
+      minutes += s.minutes;
+      if (unpopular(s.date, st.types.get(s.typeId)?.shift_class)) unpop++;
+    }
+    const add = (g: GroupSums) => {
+      g.persons++;
+      g.planned_minutes += minutes;
+      g.unpopular_shifts += unpop;
+    };
+    if ([...months].some((m) => !p.targets.has(m))) add(g3);
+    if (p.pensum_pct === null || !(p.pensum_pct > 0)) add(g4);
+  }
+  return { rank3: g3, rank4: g4 };
+}
