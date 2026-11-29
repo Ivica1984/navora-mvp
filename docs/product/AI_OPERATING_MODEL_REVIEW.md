@@ -894,6 +894,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control status:** the return-path control (no carried confirmation, fresh rule check) now holds on `recovery/main` for success, removal and every known error code; the brief extends it fail closed to unknown codes (classification by the closed success list). This is the pattern any later AI-proposal return path should follow: an unrecognised result is treated as «nothing saved». AUT-252 (medium) is a process finding, not a control.
 - **Catalogue:** unchanged. No agent added. Stage 1 synthetic only; stage 0 real data.
 
+**ADR-234 DRAFT HD-3b-0 solver benchmark and probe #1922 (`aia` 2026-11-29 08:25, review 107, AUT-253 to AUT-255):**
+- **Label check:** ADR-234 (DRAFT, PROPOSED, no brief, founder release open) and the probe (test only, red by design) are fixed rules plus a deterministic optimiser («mathematischer Optimierer, kein gelerntes Modell»). This is Engine 1 (hard rules and their best valid plan), not Engine 2 (AI ranking). No model, no proposed AI value.
+- **Control status:** supported controls: the planner never writes (only `institution_apply_draft`), fail closed to the greedy on any violation, timeout or solver error, constraints generated from the same rule functions (one rule reading). Added proposals: compare a dependency-free improvement pass beside HiGHS before choosing (AUT-253); a database parity case for candidate rows (AUT-254); `scoreDraft` output team level only, no person id (AUT-255). Rule for a later Engine 2: an explanation may only rephrase a recorded rule reason code, never create one.
+- **Catalogue:** unchanged. No agent added. Stage 1 synthetic only; stage 0 real data.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1002,3 +1007,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-11-28 14:25 | `aia` | §12: block «HD-PEN-HAND accepted, HD-3s-F2-F1-F1 branch #1872, HD-PEN-HAND-F1 brief»: label check (fixed rules and display, «Keine KI»); AUT-248, AUT-250 (PROPOSED, medium), AUT-249 (PROPOSED, low); AUT-247 (1), (2) closed; AUT-235 implemented on branch #1872. No agent added or removed |
 | 2026-11-28 20:18 | `aia` | §12: block «HD-3s-F2-F1-F1 accepted, HD-PEN-HAND-F1 PR #1885, draft #1893»: label check (fixed rules and navigation, «Keine KI»); return-path control (no carried confirmation) recorded; AUT-251 (PROPOSED, low); AUT-235 closed; AUT-248, AUT-249, AUT-250 (return path) implemented on branches. No agent added or removed |
 | 2026-11-29 02:18 | `aia` | §12: block «HD-3s-F2-F1-F2 and HD-PEN-HAND-F1-F1 merged, brief HD-PEN-HAND-F1-F2»: label check (fixed rules and display, «Keine KI»); fail-closed return-state control recorded; AUT-252 (PROPOSED, medium, process); AUT-251, AUT-250 (return path) closed. No agent added or removed |
+| 2026-11-29 08:25 | `aia` | §12: block «ADR-234 DRAFT HD-3b-0 solver benchmark and probe #1922»: label check (deterministic rules and optimiser, Engine 1, «Keine KI»); controls supported (no write, fail closed to the greedy, one rule reading); AUT-253, AUT-254 (PROPOSED, medium), AUT-255 (PROPOSED, low); AUT-248, AUT-249 closed. No agent added or removed |
