@@ -58,6 +58,14 @@ A **watcher** turns the state of these files into **hand-off issues** on GitHub.
 6. **Clinical review gate (owner, 2026-10-22, D-27):** before Engineering delivers, and before the PO accepts, any item affecting patient care, documentation, billing, quality, assessment, LTCF, PAG or MQI, each reads the latest Clinical Governance Report (`reports/CLINICAL_GOVERNANCE.md`), as described in README *Clinical review gate*. The Clinical & Regulatory Architect is a mandatory reviewer. Its findings are recommendations; only the named human clinical owner approves clinical rules. Engineering also checks scope when it claims an item, writes a remediation plan (`clinical/remediation/<finding ID>.md`) before proceeding when a finding creates a safety, billing or regulatory risk, and names the findings in the PR and journal (README *Clinical review gate*).
 7. **Leave a trail:** every run that changes the files adds a journal entry as a new file `docs/agents/journal/YYYY-MM-DD-HHMM-<role>.md` (Europe/Zurich time; FE-053). `JOURNAL.md` is the archive.
 
+**PO note: how to read the writer rule (FE-099)** (PO live session 2026-11-29 17:27 CET, written at the founder's request; an interpretation only, the rule is unchanged). The rule is point 2a of [`ENG_PROMPT_FE-099.md`](ENG_PROMPT_FE-099.md). Another session pushes no code to a package branch while **(A)** the `Writer:` line in the PR body is younger than 3 hours, **or (B)** the newest push by another session is younger than 60 minutes. Either one is enough to block.
+
+- **A «finished» message lifts only (A).** It must be posted by the writing session itself, on the same PR, and say explicitly that the session has finished (for example `RELEASED`). The rule has no special keyword: any explicit statement of this kind counts, and only this kind.
+- **(B) still applies after a finished message.** The taking-over session waits 60 minutes from the last push by another session. Then it writes its own line `Writer: <session> since <time>` into the PR body before it pushes.
+- **What does not count:** a message by a third session, a journal entry, or a comment on another PR.
+- **Deviation in the source (not changed here):** the change matrix in `ENG_PROMPT_FE-099.md` (row 1) does not name the «finished» exception; only point 2a does. Where the two differ, the stricter reading applies. The exception stays usable because 2a states it word for word, but it loosens nothing beyond (A).
+- **Unchanged:** tests, CI, `ci-repeat`, gates, safety and privacy checks, and the merge conditions of `PO_MERGE_PROCESS.md` §4. Only the founder can change the rule itself (for example a formal `RELEASED` keyword, or dropping (B)).
+
 ## Turning it off or changing the pace
 
 - Pause an agent: disable its scheduled task. The watcher keeps the issues current; nothing is lost.
