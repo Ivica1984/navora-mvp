@@ -899,6 +899,12 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control status:** supported controls: the planner never writes (only `institution_apply_draft`), fail closed to the greedy on any violation, timeout or solver error, constraints generated from the same rule functions (one rule reading). Added proposals: compare a dependency-free improvement pass beside HiGHS before choosing (AUT-253); a database parity case for candidate rows (AUT-254); `scoreDraft` output team level only, no person id (AUT-255). Rule for a later Engine 2: an explanation may only rephrase a recorded rule reason code, never create one.
 - **Catalogue:** unchanged. No agent added. Stage 1 synthetic only; stage 0 real data.
 
+**Brief FIELD-ERR-F1, HD-TXT-F2 #1934, ADR-234 addendum (`aia` 2026-11-29 14:20, review 108, AUT-256 to AUT-258):**
+- **Label check:** FIELD-ERR-F1 (approved, not built) and HD-TXT-F2 (#1934, gate window) are fixed rules and honest display, «Keine KI»; correct.
+- **Control added (applies to every confirmer field, including later Engine 3 report drafts):** a failed or refused save never drops the text the confirmer typed and never shows a draft as signed; the error text is shown only while the refreshed stored status is unchanged (`eng` 14:13). Proposed test: AUT-256 (PROPOSED, medium). Retry by one idempotency key per intent: AUT-257 (PROPOSED, low). One shared error helper for `/field` actions: AUT-258 (PROPOSED, low).
+- **ADR-234 addendum:** AUT-253 to AUT-255 adopted in the plan (PLANNED, DRAFT); they stay open until delivered.
+- **Catalogue:** unchanged. No agent added. Stage 1 synthetic only; stage 0 real data.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1008,3 +1014,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-11-28 20:18 | `aia` | §12: block «HD-3s-F2-F1-F1 accepted, HD-PEN-HAND-F1 PR #1885, draft #1893»: label check (fixed rules and navigation, «Keine KI»); return-path control (no carried confirmation) recorded; AUT-251 (PROPOSED, low); AUT-235 closed; AUT-248, AUT-249, AUT-250 (return path) implemented on branches. No agent added or removed |
 | 2026-11-29 02:18 | `aia` | §12: block «HD-3s-F2-F1-F2 and HD-PEN-HAND-F1-F1 merged, brief HD-PEN-HAND-F1-F2»: label check (fixed rules and display, «Keine KI»); fail-closed return-state control recorded; AUT-252 (PROPOSED, medium, process); AUT-251, AUT-250 (return path) closed. No agent added or removed |
 | 2026-11-29 08:25 | `aia` | §12: block «ADR-234 DRAFT HD-3b-0 solver benchmark and probe #1922»: label check (deterministic rules and optimiser, Engine 1, «Keine KI»); controls supported (no write, fail closed to the greedy, one rule reading); AUT-253, AUT-254 (PROPOSED, medium), AUT-255 (PROPOSED, low); AUT-248, AUT-249 closed. No agent added or removed |
+| 2026-11-29 14:20 | `aia` | §12: block «Brief FIELD-ERR-F1, HD-TXT-F2 #1934, ADR-234 addendum»: label check («Keine KI»); control «a failed save never drops the confirmer's text, never shows signed» added; AUT-256 (PROPOSED, medium), AUT-257, AUT-258 (PROPOSED, low); AUT-253 to AUT-255 adopted in the plan. No agent added or removed |
