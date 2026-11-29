@@ -234,7 +234,8 @@ export function draftContextRange(from: string, to: string, limits: Pick<DraftLi
 
 // --- Model ----------------------------------------------------------------------------------------------------------------
 type Shift = { date: string; week: string; typeId: string; span: Span; minutes: number; proposed: boolean };
-type Person = DraftStaff & {
+/** HD-3b-0: one person of the plan state, with every stored and proposed shift the hard rules read. */
+export type PlanPerson = DraftStaff & {
   shifts: Shift[];
   dates: Map<string, number>;
   minutesInPeriod: number;
@@ -249,7 +250,7 @@ const daysInMonth = (month: string): number => new Date(Date.UTC(+month.slice(0,
 
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
-function blockFor(p: Person, date: string, t: DraftShiftType, input: DraftInput, absent: Map<string, Absence[]>): BlockReason | null {
+function blockFor(p: PlanPerson, date: string, t: DraftShiftType, input: DraftInput, absent: Map<string, Absence[]>): BlockReason | null {
   const { limits } = input;
   const target = p.targets.get(monthOf(date));
   if (p.pensum_pct === null && !target) return "pensum_missing";
@@ -280,6 +281,185 @@ function blockFor(p: Person, date: string, t: DraftShiftType, input: DraftInput,
   return null;
 }
 
+/**
+ * HD-3b-0 (ADR-234 addendum, brief scope 1): the person state the hard rules read, built from `(input, rows)` and shared
+ * by the greedy `buildDraft` and the repair candidate, so the rules stay in one place. Stored assignments of every cell
+ * the caller read count as `proposed: false` (also absent or inactive ones: the database checks overlap against all of
+ * them); `rows` count as `proposed: true`, in the given order. `verifyDraft` deliberately does NOT use this state: it is
+ * the independent check of both planners.
+ */
+export type PlanState = {
+  readonly input: DraftInput;
+  readonly types: ReadonlyMap<string, DraftShiftType>;
+  /** Every person of the input, in ascending id order. */
+  readonly persons: ReadonlyMap<string, PlanPerson>;
+  /** The first hard rule that forbids `p` to take shift `t` on `date` now, or null when she may. */
+  blockFor(p: PlanPerson, date: string, t: DraftShiftType): BlockReason | null;
+  add(p: PlanPerson, date: string, t: DraftShiftType, proposed: boolean): void;
+  /** Removes one proposed shift of `p` on `date` of type `typeId`; false when there is none (stored shifts stay). */
+  remove(p: PlanPerson, date: string, typeId: string): boolean;
+  /** Planned minutes in the period per Pensum point (an order only, no rule); needs the full-time reference. */
+  loadOf(p: PlanPerson, date: string): number;
+  inPeriod(date: string): boolean;
+};
+
+export function planState(input: DraftInput, rows: ReadonlyArray<DraftRow> = []): PlanState {
+  const types = new Map(input.shiftTypes.map((t) => [t.id, t]));
+  const absent = new Map<string, Absence[]>();
+  for (const a of input.absences) absent.set(a.staff_id, [...(absent.get(a.staff_id) ?? []), a]);
+  const persons = new Map<string, PlanPerson>();
+  for (const s of [...input.staff].sort((a, b) => cmp(a.id, b.id))) {
+    persons.set(s.id, { ...s, shifts: [], dates: new Map(), minutesInPeriod: 0, targets: new Map() });
+  }
+  for (const m of [...(input.monthTargets ?? [])].sort((a, b) => cmp(a.staff_id, b.staff_id) || cmp(a.month, b.month))) {
+    const p = persons.get(m.staff_id);
+    if (!p || !(m.target_minutes > 0) || !(m.planned_minutes >= 0)) continue;
+    p.targets.set(m.month, { target: m.target_minutes, stored: m.planned_minutes, proposed: 0 });
+  }
+  const inPeriod = (d: string) => d >= input.from && d <= input.to;
+  // The load of a person with a target is read against her target as an equivalent Pensum of the month (an order
+  // only, no rule): target x 100 / (full-time minutes per week x days of the month / 7).
+  const fullTime = input.limits.fullTimeMinutesPerWeek ?? 0;
+  const loadOf = (p: PlanPerson, date: string): number => {
+    const tg = p.targets.get(monthOf(date));
+    const pct = tg ? (tg.target * 100 * 7) / (fullTime * daysInMonth(monthOf(date))) : (p.pensum_pct as number);
+    return p.minutesInPeriod / pct;
+  };
+  const add = (p: PlanPerson, date: string, t: DraftShiftType, proposed: boolean) => {
+    const span = shiftSpan(date, t.starts_at, t.ends_at);
+    const minutes = shiftMinutes(date, t);
+    p.shifts.push({ date, week: weekStart(date), typeId: t.id, span, minutes, proposed });
+    p.dates.set(date, (p.dates.get(date) ?? 0) + 1);
+    if (inPeriod(date)) p.minutesInPeriod += minutes;
+    // R-m: a stored shift is already in `planned_minutes` of the database; only proposed minutes are added.
+    const tg = proposed ? p.targets.get(monthOf(date)) : undefined;
+    if (tg) tg.proposed += minutes;
+  };
+  const remove = (p: PlanPerson, date: string, typeId: string): boolean => {
+    let k = -1;
+    for (let i = p.shifts.length - 1; i >= 0; i--) {
+      const s = p.shifts[i];
+      if (s.proposed && s.date === date && s.typeId === typeId) {
+        k = i;
+        break;
+      }
+    }
+    if (k < 0) return false;
+    const [s] = p.shifts.splice(k, 1);
+    const n = (p.dates.get(date) ?? 0) - 1;
+    if (n > 0) p.dates.set(date, n);
+    else p.dates.delete(date);
+    if (inPeriod(date)) p.minutesInPeriod -= s.minutes;
+    const tg = p.targets.get(monthOf(date));
+    if (tg) tg.proposed -= s.minutes;
+    return true;
+  };
+  const seen = new Set<string>();
+  for (const c of input.cells) {
+    const t = types.get(c.shift_type_id);
+    if (!t) continue;
+    for (const a of c.assigned) {
+      const p = persons.get(a.staff_id);
+      if (!p || seen.has(a.assignment_id)) continue;
+      seen.add(a.assignment_id);
+      add(p, c.date, t, false);
+    }
+  }
+  for (const r of rows) {
+    const p = persons.get(r.staff_id);
+    const t = types.get(r.shift_type_id);
+    if (p && t) add(p, r.date, t, true);
+  }
+  return {
+    input,
+    types,
+    persons,
+    blockFor: (p, date, t) => blockFor(p, date, t, input, absent),
+    add,
+    remove,
+    loadOf,
+    inPeriod,
+  };
+}
+
+/** Wishes as two lookups (input order does not matter): `${staff}|${weekday}|${type}` and `${staff}|${weekday}`. */
+function wishSets(input: DraftInput, persons: ReadonlyMap<string, PlanPerson>): { work: Set<string>; off: Set<string> } {
+  const work = new Set<string>();
+  const off = new Set<string>();
+  for (const w of input.wishes ?? []) {
+    if (!persons.has(w.staff_id) || !(w.weekday >= 1 && w.weekday <= 7)) continue;
+    if (w.kind === "work" && w.shift_type_id) work.add(`${w.staff_id}|${w.weekday}|${w.shift_type_id}`);
+    else if (w.kind === "off") off.add(`${w.staff_id}|${w.weekday}`);
+  }
+  return { work, off };
+}
+
+/** The input-only parts of `wishSummary`, computed once per plan state (the repair candidate re-counts often). */
+const wishBases = new WeakMap<PlanState, { wishOff: Set<string>; periodDates: string[]; sortedWishes: DraftWish[] }>();
+function wishBasis(st: PlanState) {
+  const hit = wishBases.get(st);
+  if (hit) return hit;
+  const { input, persons } = st;
+  const periodDates: string[] = [];
+  for (let d = input.from; d <= input.to; d = addDays(d, 1)) periodDates.push(d);
+  const basis = {
+    wishOff: wishSets(input, persons).off,
+    periodDates,
+    sortedWishes: [...(input.wishes ?? [])].sort(
+      (a, b) => cmp(a.staff_id, b.staff_id) || a.weekday - b.weekday || cmp(a.kind, b.kind) || cmp(a.shift_type_id ?? "", b.shift_type_id ?? ""),
+    ),
+  };
+  wishBases.set(st, basis);
+  return basis;
+}
+
+/**
+ * Every wish on every date of the period, met or not, read from a plan state (inactive persons are not planned and are
+ * left out). The greedy reports it with its draft; `scoreDraft` reads `met` as rank (7). `only` restricts the summary to
+ * the wishes of one person (the repair candidate re-counts only the persons a step changed; same source).
+ */
+export function wishSummary(st: PlanState, only?: string): WishSummary {
+  const { persons, types } = st;
+  const { wishOff, periodDates, sortedWishes } = wishBasis(st);
+  const wishes: WishSummary = { total: 0, met: 0, unmet: [] };
+  const counted = new Set<string>();
+  for (const w of sortedWishes) {
+    if (only !== undefined && w.staff_id !== only) continue;
+    const p = persons.get(w.staff_id);
+    if (!p || !p.active) continue;
+    const t = w.shift_type_id ? types.get(w.shift_type_id) : undefined;
+    if (w.kind === "work" && !t) continue;
+    // W-2 wins over W-1 on the same weekday (the command refuses the pair; this keeps the solver total).
+    if (w.kind === "work" && wishOff.has(`${p.id}|${w.weekday}`)) continue;
+    const key = `${p.id}|${w.weekday}|${w.kind}|${t?.id ?? ""}`;
+    if (counted.has(key)) continue;
+    counted.add(key);
+    for (const date of periodDates) {
+      if (isoWeekday(date) !== w.weekday) continue;
+      wishes.total++;
+      if (w.kind === "work") {
+        if (p.shifts.some((s) => s.date === date && s.typeId === t!.id)) {
+          wishes.met++;
+          continue;
+        }
+        const r = st.blockFor(p, date, t!);
+        wishes.unmet.push({ staff_id: p.id, date, kind: "work", shift_type_id: t!.id, reason: r ?? "no_open_place" });
+      } else {
+        // A day off by work date (as R-g counts days): no shift whose work date is that day.
+        const that = p.shifts.filter((s) => s.date === date);
+        if (that.length === 0) {
+          wishes.met++;
+          continue;
+        }
+        const reason = that.some((s) => s.proposed) ? "needed_for_staffing" : "existing_assignment";
+        wishes.unmet.push({ staff_id: p.id, date, kind: "off", shift_type_id: null, reason });
+      }
+    }
+  }
+  wishes.unmet.sort((a, b) => cmp(a.date, b.date) || cmp(a.staff_id, b.staff_id) || cmp(a.kind, b.kind));
+  return wishes;
+}
+
 function emptyBlocked(): Record<BlockReason, number> {
   return Object.fromEntries(BLOCK_ORDER.map((r) => [r, 0])) as Record<BlockReason, number>;
 }
@@ -295,65 +475,16 @@ export function buildDraft(input: DraftInput): DraftResult {
   if (limits.fullTimeMinutesPerWeek === null || !(limits.fullTimeMinutesPerWeek > 0)) {
     return { result: "pensum_reference_missing" };
   }
-  const types = new Map(input.shiftTypes.map((t) => [t.id, t]));
-  const absent = new Map<string, Absence[]>();
-  for (const a of input.absences) absent.set(a.staff_id, [...(absent.get(a.staff_id) ?? []), a]);
-
-  const persons = new Map<string, Person>();
-  for (const s of [...input.staff].sort((a, b) => cmp(a.id, b.id))) {
-    persons.set(s.id, { ...s, shifts: [], dates: new Map(), minutesInPeriod: 0, targets: new Map() });
-  }
-  for (const m of [...(input.monthTargets ?? [])].sort((a, b) => cmp(a.staff_id, b.staff_id) || cmp(a.month, b.month))) {
-    const p = persons.get(m.staff_id);
-    if (!p || !(m.target_minutes > 0) || !(m.planned_minutes >= 0)) continue;
-    p.targets.set(m.month, { target: m.target_minutes, stored: m.planned_minutes, proposed: 0 });
-  }
-  // The load of a person with a target is read against her target as an equivalent Pensum of the month (an order
-  // only, no rule): target x 100 / (full-time minutes per week x days of the month / 7).
-  const fullTime = limits.fullTimeMinutesPerWeek;
-  const loadOf = (p: Person, date: string): number => {
-    const tg = p.targets.get(monthOf(date));
-    const pct = tg ? (tg.target * 100 * 7) / (fullTime * daysInMonth(monthOf(date))) : (p.pensum_pct as number);
-    return p.minutesInPeriod / pct;
-  };
-  const inPeriod = (d: string) => d >= input.from && d <= input.to;
-  // Wishes as two lookups (input order does not matter): `${staff}|${weekday}|${type}` and `${staff}|${weekday}`.
-  const wishWork = new Set<string>();
-  const wishOff = new Set<string>();
-  for (const w of input.wishes ?? []) {
-    if (!persons.has(w.staff_id) || !(w.weekday >= 1 && w.weekday <= 7)) continue;
-    if (w.kind === "work" && w.shift_type_id) wishWork.add(`${w.staff_id}|${w.weekday}|${w.shift_type_id}`);
-    else if (w.kind === "off") wishOff.add(`${w.staff_id}|${w.weekday}`);
-  }
+  const st = planState(input);
+  const { types, persons } = st;
+  const inPeriod = st.inPeriod;
+  const { work: wishWork, off: wishOff } = wishSets(input, persons);
   // 0 = wishes this weekday with this shift type, 1 = no wish, 2 = wishes this weekday off (W-2 wins over W-1).
-  const wishTier = (p: Person, date: string, typeId: string): number => {
+  const wishTier = (p: PlanPerson, date: string, typeId: string): number => {
     const wd = isoWeekday(date);
     if (wishOff.has(`${p.id}|${wd}`)) return 2;
     return wishWork.has(`${p.id}|${wd}|${typeId}`) ? 0 : 1;
   };
-  const addShift = (p: Person, date: string, t: DraftShiftType, proposed: boolean) => {
-    const span = shiftSpan(date, t.starts_at, t.ends_at);
-    const minutes = shiftMinutes(date, t);
-    p.shifts.push({ date, week: weekStart(date), typeId: t.id, span, minutes, proposed });
-    p.dates.set(date, (p.dates.get(date) ?? 0) + 1);
-    if (inPeriod(date)) p.minutesInPeriod += minutes;
-    // R-m: a stored shift is already in `planned_minutes` of the database; only proposed minutes are added.
-    const tg = proposed ? p.targets.get(monthOf(date)) : undefined;
-    if (tg) tg.proposed += minutes;
-  };
-  // Existing assignments, of every person and every cell the caller read (also absent or inactive ones: the database
-  // checks overlap against all of them).
-  const seen = new Set<string>();
-  for (const c of input.cells) {
-    const t = types.get(c.shift_type_id);
-    if (!t) continue;
-    for (const a of c.assigned) {
-      const p = persons.get(a.staff_id);
-      if (!p || seen.has(a.assignment_id)) continue;
-      seen.add(a.assignment_id);
-      addShift(p, c.date, t, false);
-    }
-  }
 
   type Need = { cell: PlanCell; t: DraftShiftType; total: number; grade: number; addedGrade: number; addedAny: number };
   const needs: Need[] = [];
@@ -382,7 +513,7 @@ export function buildDraft(input: DraftInput): DraftResult {
     for (const p of persons.values()) {
       if (!p.active) continue;
       if (n.grade > 0 && p.grade !== n.cell.required_grade) continue;
-      if (blockFor(p, n.cell.date, n.t, input, absent) === null) k++;
+      if (st.blockFor(p, n.cell.date, n.t) === null) k++;
     }
     eligibleAtStart.set(n, k);
   }
@@ -396,16 +527,16 @@ export function buildDraft(input: DraftInput): DraftResult {
   );
 
   const rows: DraftRow[] = [];
-  const pick = (n: Need, grade: string | null): Person | null => {
+  const pick = (n: Need, grade: string | null): PlanPerson | null => {
     // Hard rules first (a wish never makes a person permitted), then the wish tier, then the load, then the lowest id.
-    let best: Person | null = null;
+    let best: PlanPerson | null = null;
     let bestTier = Infinity;
     let bestLoad = Infinity;
     for (const p of persons.values()) {
       if (!p.active || (grade !== null && p.grade !== grade)) continue;
-      if (blockFor(p, n.cell.date, n.t, input, absent) !== null) continue;
+      if (st.blockFor(p, n.cell.date, n.t) !== null) continue;
       const tier = wishTier(p, n.cell.date, n.t.id);
-      const load = loadOf(p, n.cell.date);
+      const load = st.loadOf(p, n.cell.date);
       if (tier < bestTier || (tier === bestTier && load < bestLoad)) {
         best = p;
         bestTier = tier;
@@ -415,8 +546,8 @@ export function buildDraft(input: DraftInput): DraftResult {
     return best;
   };
   for (const n of needs) {
-    const place = (p: Person) => {
-      addShift(p, n.cell.date, n.t, true);
+    const place = (p: PlanPerson) => {
+      st.add(p, n.cell.date, n.t, true);
       rows.push({ date: n.cell.date, station_id: n.cell.station_id, shift_type_id: n.t.id, staff_id: p.id });
       if (p.grade === n.cell.required_grade) n.addedGrade++;
       n.addedAny++;
@@ -442,7 +573,7 @@ export function buildDraft(input: DraftInput): DraftResult {
     for (const p of persons.values()) {
       if (!p.active || (pool !== null && p.grade !== pool)) continue;
       active++;
-      const r = blockFor(p, n.cell.date, n.t, input, absent);
+      const r = st.blockFor(p, n.cell.date, n.t);
       if (r) blocked[r]++;
     }
     gaps.push(gapOf(n.cell, "unfilled", missingTotal, missingGrade, active, blocked));
@@ -460,47 +591,7 @@ export function buildDraft(input: DraftInput): DraftResult {
     predicted.push({ date: c.date, station_id: c.station_id, shift_type_id: c.shift_type_id, status: ok ? "ok" : "gap" });
   }
   gaps.sort((a, b) => cmp(a.date, b.date) || cmp(a.station_id, b.station_id) || cmp(a.shift_type_id, b.shift_type_id));
-  // Every wish on every date of the period, met or not (inactive persons are not planned and are left out).
-  const wishes: WishSummary = { total: 0, met: 0, unmet: [] };
-  const periodDates: string[] = [];
-  for (let d = input.from; d <= input.to; d = addDays(d, 1)) periodDates.push(d);
-  const sortedWishes = [...(input.wishes ?? [])].sort(
-    (a, b) => cmp(a.staff_id, b.staff_id) || a.weekday - b.weekday || cmp(a.kind, b.kind) || cmp(a.shift_type_id ?? "", b.shift_type_id ?? ""),
-  );
-  const counted = new Set<string>();
-  for (const w of sortedWishes) {
-    const p = persons.get(w.staff_id);
-    if (!p || !p.active) continue;
-    const t = w.shift_type_id ? types.get(w.shift_type_id) : undefined;
-    if (w.kind === "work" && !t) continue;
-    // W-2 wins over W-1 on the same weekday (the command refuses the pair; this keeps the solver total).
-    if (w.kind === "work" && wishOff.has(`${p.id}|${w.weekday}`)) continue;
-    const key = `${p.id}|${w.weekday}|${w.kind}|${t?.id ?? ""}`;
-    if (counted.has(key)) continue;
-    counted.add(key);
-    for (const date of periodDates) {
-      if (isoWeekday(date) !== w.weekday) continue;
-      wishes.total++;
-      if (w.kind === "work") {
-        if (p.shifts.some((s) => s.date === date && s.typeId === t!.id)) {
-          wishes.met++;
-          continue;
-        }
-        const r = blockFor(p, date, t!, input, absent);
-        wishes.unmet.push({ staff_id: p.id, date, kind: "work", shift_type_id: t!.id, reason: r ?? "no_open_place" });
-      } else {
-        // A day off by work date (as R-g counts days): no shift whose work date is that day.
-        const that = p.shifts.filter((s) => s.date === date);
-        if (that.length === 0) {
-          wishes.met++;
-          continue;
-        }
-        const reason = that.some((s) => s.proposed) ? "needed_for_staffing" : "existing_assignment";
-        wishes.unmet.push({ staff_id: p.id, date, kind: "off", shift_type_id: null, reason });
-      }
-    }
-  }
-  wishes.unmet.sort((a, b) => cmp(a.date, b.date) || cmp(a.staff_id, b.staff_id) || cmp(a.kind, b.kind));
+  const wishes = wishSummary(st);
   rows.sort(
     (a, b) =>
       cmp(a.date, b.date) || cmp(a.station_id, b.station_id) || cmp(a.shift_type_id, b.shift_type_id) || cmp(a.staff_id, b.staff_id),
