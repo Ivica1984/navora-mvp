@@ -74,6 +74,17 @@ KI-Kennzeichnung: feste, prüfbare Regeln plus mathematische Optimierung; Ausfal
 - Schutz des Optimierer-Kerns als Geschäftsgeheimnis: **GEHEIM-1** (Founder); bis dahin wird öffentlich gebaut (FE-141 (4)).
 - Reale Personen, reale Ausfallstatistiken, jede KI-Schnittstelle.
 
+### PO amendment 2026-11-29 21:49 (vor dem Bau; HD-3b-0 gemergt, `9764b171`)
+
+Vor dem ersten Feature-Commit übernimmt der PO diese Gate-Eingaben in die Abnahmekriterien (Bericht und Determinismus; keine neue Regel, keine klinische Gewichtung):
+
+- [ ] **AUT-261 (Determinismus unter Grenze):** ein Thread, fester Solver-Seed; eine deterministische Arbeitsgrenze (Knoten oder Iterationen) entscheidet den Abbruch, die Uhr ist nur Sicherheitsnetz (wie `repairDraft`); fester Gleichstandsbrecher unter gleich guten Lösungen. Test: 10 identische Läufe auf `home-60` mit Standardgrenzen und ein Test nur mit erzwungener Arbeitsgrenze.
+- [ ] **AUT-262 (Datenschutz, negativ):** die Beispiel-Ausfallwahrscheinlichkeit hängt an Tag oder Dienstklasse oder ist eine globale Beispielrate, **nie ein Feld je Person**. Test: das Fixture-Schema hat kein personenbezogenes Wahrscheinlichkeitsfeld; die Robustheitsausgabe enthält nur Teamzahlen.
+- [ ] **AUT-263:** der Zufallsgenerator liegt im Repository und ist geseedet; ein Wächtertest prüft, dass `Math.random` und `Date.now` im Ergebnispfad von `optimizeDraft` und der Robustheit nicht vorkommen (nur im Sicherheitsnetz).
+- [ ] **CGR-299 (1) und AUT-264 (Bericht):** `bench:planner` nennt je Heim und Kandidat Rang (1) **je Dienstklasse** sowie für die Gruppe «nicht messbar» zwei Teamsummen (geplante Minuten, unbeliebte Dienste); keine `staff_id` (AUT-255), vom Datenschutztest abgedeckt.
+
+CGR-299 (2) (kein Kandidat gilt als «besser», wenn er fehlende Qualifikationsplätze in einer Dienstklasse erhöht, oder die Klasse wird vor «übernehmen» genannt) ist Vertragseingabe für **HD-3b**, nicht für dieses Paket. Die klinische Gewichtung je Dienstklasse bleibt UNKNOWN beim Clinical Owner (D-27). Der AIA-Hinweis zum automatisch protokollierten Übersteuern geht ebenfalls an HD-3b.
+
 ## Fixed residual list (BK BUILD PHASE 3)
 
 Das Paket schliesst gegen die Abnahmekriterien oben. Neue Befunde im Gate werden benannte Folgepunkte, ausser ein dokumentierter, wesentlicher Sicherheits-, Datenschutz- oder Funktionsfehler im vereinbarten Ablauf.
