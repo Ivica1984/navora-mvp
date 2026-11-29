@@ -16,6 +16,51 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-11-29 08:25 CET: gate on **#1917** HD-PEN-HAND-F1-F2, head `d0e09a6a` (merge-up of `recovery/main` `8ffebd57` into the ready head `b4dd9ddd`); PO gate window (*Active now* 03:39, FE-089 (2)). **`cra-gate: #1917 d0e09a6a clear`** (gate «Simulation, synthetic data»; fixed rule, no model; not a clinical release, D-27)
+
+### What I read (IMPLEMENTED, read by me; I ran no NAVORA test)
+
+- Brief `docs/agents/briefs/HD-PEN-HAND-F1-F2.md` (approved 01:42); `eng` merge-up note [7250604491](https://github.com/Ivica1984/navora-mvp/pull/1917#issuecomment-7250604491) and CI note [7250731950](https://github.com/Ivica1984/navora-mvp/pull/1917#issuecomment-7250731950).
+- `git diff 8ffebd57...d0e09a6a`: code only in `src/features/home-plan/rules.ts` (`weekRangeText`, new `isoThursday`/`isoWeekYear`, `PROBLEM_CODES`, `warningReturnState`, `WARNING_RETURN_TEXT`); tests `tests/unit/hd-pen-hand-f1-f2.test.ts` (12), `tests/unit/hd-pen-hand-f1-f1.test.ts`, `tests/e2e/hd-pen-hand-f1-f1.spec.ts`, `tests/e2e/hd-pen-hand-f1.spec.ts`, `tests/e2e/support/week-text.ts`, staging path 12. No file under `supabase/`: no migration, rule source `private.institution_rule_breaches` and `institution_assign_staff` untouched. `git diff b4dd9ddd d0e09a6a` touches docs only, so this line covers the code of the ready head `b4dd9ddd` as well.
+- CI on `d0e09a6a`, check runs and job logs read by me: `app`, `db`, `e2e`, `ui-screenshots`, `staging` (dry run), `codeql` all `completed success`; `mergeable_state` `clean`. `db` «Files=187, Tests=7741», «Result: PASS»; `e2e` «250 passed», `hd-pen-hand-f1-f1.spec.ts:73` and `:195`, `hd-pen-hand-f1.spec.ts` and `hd-pen-hand.spec.ts` (390 and 1440) passed; `app` `hd-pen-hand-f1-f2.test.ts` 12 tests passed.
+
+### Answers to the brief's `cra` questions (review reading, not a clinical approval, D-27)
+
+1. **`not_saved` for every refusal (CGR-294 (a)):** **confirmed.** `warningReturnState` now returns `null` only for no code and `rule_warning`, `saved` for the three closed success codes, `removed` for `monthly_target_removed`, and `not_saved` for every other code, also an unknown one. `warnung` survives only through `KEEP` (the three forms in `commands.ts`) or `keepsWarning` (`rule_warning` and the three success codes), so no other command's success code can reach this function with the box kept. The error direction is safe: the box never claims a save that did not happen and sends no `confirm` in any state. Unit: invented codes, every `PROBLEM_CODES` entry, every field error of the three forms; success list pinned by equality.
+2. **Wording UXR-325:** `removed` «Der Dienst ist weiter offen.» **accepted.** With the page message «Monatssoll entfernt. Für diesen Monat gilt wieder das Wochenbudget (Pensum × Wochensoll).» and `again` «Fehlt noch ein Wert oder gilt eine andere Regel, zeigt NAVORA die Warnung erneut.», «entfernt» and «erneut» appear once each (unit on the text; e2e on the rendered page message plus box). True in every case it is shown: the shift is not assigned until «Jetzt einteilen» passes the database check.
+3. **CGR-294 (b):** `not_saved` «Nichts gespeichert. Die Einteilung bleibt hier offen: Wert korrigieren und speichern, danach hier einteilen.» has no quotation marks (unit). Accepted from the safety side; typography and wording stay with `uxa`.
+4. **KW with year (UXR-326 (b)):** ISO week-numbering year from the week's Thursday, unit over the year change both ways and negatives (never «in dieser Woche» for another week, never the calendar year). Display only; no planning or rule consequence.
+5. **Safety negatives unchanged:** the «Jetzt einteilen» form still carries no `confirm` (source guard in `hd-pen-hand-f1-f1.test.ts` green); viewer without form links (e2e `:195`).
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-295 | ADR-234 DRAFT (HD-3b-0 solver benchmark, docs only, not active, founder release open FE-135) | advisory, S2 (before any planner switch HD-3b; no merge condition now) | ADR-234 item 5 asks `po` or `cra` to name «HF-critical» for rank (1). I may not define a clinical criticality (no invented clinical rule). Today the code knows only «missing grade» (`blockFor`, gap by missing grade), a schedule fact, not a clinical criticality. If rank (1) is labelled «HF-critical» without a source, the benchmark would optimise an invented clinical rule. Rank (4) «fairness» is a product metric (no clinical content). Probe #1922 (33 of 200 small instances with a fillable place left open by the greedy) is a test oracle only; the better plans were not checked by `institution_apply_draft` (UNKNOWN). | `docs/engineering/DECISIONS.md` ADR-234 item 5; PR #1922 body | In the HD-3b-0 contract: rank (1) is named «Lücken nach fehlender Qualifikationsstufe» (count by the existing grade fact) and carries no clinical label; any clinical criticality (which gap is unsafe for residents) stays UNKNOWN with the Clinical Owner (D-27) until a named, qualified person sets it with a source. Unit: `scoreDraft` rank (1) equals the count of cells with a missing grade from `blockFor`. Keep `verifyDraft` = 0 and the database re-check as the only way in (ADR-234 item 2). |
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #1917 HD-PEN-HAND-F1-F2 | `d0e09a6a` (code identical to `b4dd9ddd`) | **`cra-gate: #1917 d0e09a6a clear`**, gate «Simulation, synthetic data». CGR-294 (a) and (b) met in code and tests on this head; no migration; all six check runs `success`, logs read. Delivery after the merge needs staging path 12 run and `ci-repeat` 10/10 (brief). |
+| #1910 HD-PEN-HAND-F1-F1, #1893 HD-3s-F2-F1-F2 | `9e417818` | accepted (simulation) by `po`, `ABNAHMEAKTE.md` §2; no new finding. |
+
+### Findings closed with evidence
+
+- **CGR-293** closed: #1910 merged at head `7f628c7b` → `67438d35` (the head my 01:00 gate named), accepted on `9e417818`.
+- **CGR-294** (a) and (b) are met on `d0e09a6a` (`rules.ts` `warningReturnState`, `WARNING_RETURN_TEXT.not_saved`; unit `hd-pen-hand-f1-f2` «CGR-294 (a)» and «CGR-294 (b)»); closes when #1917 is merged on this head.
+
+### Still open (unchanged)
+
+- HD-3a-F3-F1 (S2 before real staff), HD-3a-F3-F2; CGR-290 (`HD-3s-F2-F2`), CGR-287 (`lca`/Clinical Owner); rest-time rule in the order path UNKNOWN (CGR-221); CR-263 with `lca`/owner; CGR-295 (new).
+
+### Decisions requested
+
+- **po:** take CGR-295 into the HD-3b-0 contract (rank (1) named as a schedule fact; no clinical label).
+- **Clinical Owner (D-27), not now:** any clinical criticality of a staffing gap, if NAVORA should ever rank gaps by resident risk (UNKNOWN; source needed).
+
+---
+
 ## 2026-11-29 01:00 CET: gate on **#1910** HD-PEN-HAND-F1-F1, head `7f628c7b`; PO gate start (FE-089 (2), FE-138). **`cra-gate: #1910 7f628c7b clear`** (gate «Simulation, synthetic data»; not a clinical release, D-27)
 
 ### What I read (IMPLEMENTED, read by me; I ran no NAVORA test)
