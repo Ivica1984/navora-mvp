@@ -52,3 +52,4 @@ supabase/.temp
 
 # UX1-14: CI screenshots (uploaded as an artifact, never committed)
 /ui-screenshots/
+/bench-results/
