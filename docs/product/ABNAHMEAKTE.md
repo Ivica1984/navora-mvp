@@ -440,6 +440,21 @@ Was die Protokolle zeigen:
 - **Vor realen Personen offen:** wie bei HD-PEN-HAND (CR-263; Kennzeichnung «Arbeitszeitgesetz nicht abschliessend geprüft»; G-COACH, §4).
 - **Folge:** HD-TXT-F1 (#1926, Gate-Fenster auf `62939c86`), dann HD-3b-0 (Founder-Freigabe offen, FE-135).
 
+### HD-TXT-F1 Wochentitel mit ISO-Jahr, kürzerer Übernahme-Hinweis, feste Regel (Teilabnahme im Block HEIM-DP, UXR-328, UXR-324, FE-138)
+
+- **Status:** **für die Simulation teilabgenommen und auf Staging ausgeführt** (Gate «Simulation, synthetische Daten»; keine Freigabe für reale Personen und Daten). Entscheid geplanter PO-Lauf 2026-11-29 13:39 auf dem benannten integrierten Commit **`7aa55df4`** (enthält den Merge-Commit `a77f0a71` von #1926). Kriterien: `docs/agents/briefs/HD-TXT-F1.md` §Acceptance criteria. Teilabnahme des Pakets, nicht die Registerabnahme HEIM-DP «KI-gestützt».
+- **Umfang:** keine Migration. `/heim`: der Wochentitel einer Woche eines anderen ISO-Wochenjahrs heisst «KW n/JJJJ · …», gleich wie die Zählzeile; laufende Woche und Wochen desselben ISO-Jahrs unverändert. `/team`: der Übernahme-Hinweis nennt zuerst die Ablehnung, dann «So wird nicht gespeichert.», dann den Schritt, dann die Regel (CGR-292 unverändert). UXR-323 (Anzahl der Übernahme-Einsätze) nicht enthalten; Folgepaket HD-TXT-F2 (#1934).
+- **Nachweis (vom PO gelesen, nicht selbst ausgeführt):**
+  - Gates auf dem Endstand `62939c86` von #1926: `uxa-gate` clear (7253966305), `cra-gate` clear (7253996270). Merge-Protokoll 7254595778.
+  - `ci` 46255466135 auf `7aa55df4`: `success`; `staging`-Job 141326053078 «Remote database is up to date», «migrations applied to navora-staging at 7aa55df4» (Datenbank bleibt 20261021000193). `staging-version` 46255466089: App-Stand `7aa55df4`.
+  - **Auf Staging ausgeführt:** `staging-smoke` 46253546734, Job 141320780902 auf `69a42dd2` (gleicher App-Code): «12 passed», Pfad 12 ✓, Pfad 3 ✓. Ehrlich: der vorherige Lauf 46253511214 (Job 141316936573) auf `a77f0a71` war in Pfad 3 rot («Entwurf» statt «Bericht abgeschlossen», Spec-Zeile 190) während eines Render-Deploy-Wechsels; Ursache UNKNOWN.
+  - `ci-repeat` 46260905346 auf `7aa55df4` (Branch `repeat/hd-txt-f1-accept-7aa55df`): 22/22 `success`; Fenster-Urteil Job 141343954899 «Inside the e2e acceptance window: start 2026-11-29 13:10, end 2026-11-29 13:24». Alle 20 Rohprotokolle vom PO heruntergeladen: `db` ×10 «Files=187, Tests=7741», «Result: PASS», kein «# SKIP»; die eingerückten «not ok»-Zeilen sind die erwarteten Rot-Vorher-Fixtures (079 «test 44 failed», B0-4 «17 failed of 58», äusserer Test «ok»); `e2e` ×10 «250 passed», keine skipped-, failed- oder flaky-Zeile.
+- **Abgenommen:** Die Heimleitung liest auf `/heim` eine Woche im nächsten Jahr im Titel und in der Zählzeile gleich als «KW n/JJJJ»; ein Teammitglied liest bei einer abgelehnten Übernahme zuerst, dass nichts gespeichert wurde und was es als Nächstes tun kann.
+- **KI-Ehrlichkeit:** **feste, prüfbare Regel**. Kein KI-Modell und kein Testersatz. D-35 Regel A unverändert.
+- **Bekannte Grenzen:** UXR-324 nur in CI (STG-PH-1); Pfad-3-Rot während eines Deploy-Wechsels ungeklärt; `eng` schliesst aus dem Code einen falschen Erfolg aus und benennt eine stille Hänge-Lücke bei einer werfenden Server-Aktion → Folgepaket FIELD-ERR-F1 (STG-SIG-1, Brief freigegeben). Render-Deploy-ID UNKNOWN.
+- **Vor realen Personen offen:** wie bei HD-PEN-HAND (CR-263; Kennzeichnung «Arbeitszeitgesetz nicht abschliessend geprüft»; G-COACH, §4).
+- **Folge:** HD-TXT-F2 (#1934, Gate-Fenster auf `5700230c`), dann FIELD-ERR-F1, dann HD-3b-0 (Founder-Freigabe offen, FE-135).
+
 ## 3. Offene Testfälle und was vor einer Abnahme zu beheben ist
 
 | Block | Offen | Vor der Abnahme zu tun |
@@ -494,3 +509,4 @@ Was die Protokolle zeigen:
 - 2026-11-28 22:35 (`po`, PO-Live-Sitzung, FE-138 (1)): Blockakte HD-PEN-HAND-F1 (für die Simulation teilabgenommen auf `c4359f54`, `ci-repeat` 46187030874 22/22; neuer Ablauf nicht auf Staging ausgeführt, STG-PH-1 als offene Grenze, nicht «geliefert»).
 - 2026-11-29 02:39 (`po`): Blockakten HD-3s-F2-F1-F2 und HD-PEN-HAND-F1-F1 (Teilabnahmen im Block HEIM-DP, für die Simulation abgenommen auf `9e417818`, `ci-repeat` 46210849080 22/22 im Fenster, Datenbank 20261021000193; HD-PEN-HAND-F1-F1 auf Staging ausgeführt (Pfad 12), HD-3s-F2-F1-F2 nicht (STG-PH-1)).
 - 2026-11-29 10:39 (`po`): Blockakte HD-PEN-HAND-F1-F2 (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `de9266a7`, `ci-repeat` 46246087802 22/22 im Fenster, Datenbank 20261021000193; auf Staging ausgeführt (Pfad 12 mit «in KW n/JJJJ»)).
+- 2026-11-29 13:39 (`po`): Blockakte HD-TXT-F1 (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `7aa55df4`, `ci-repeat` 46260905346 22/22 im Fenster, Datenbank 20261021000193; auf Staging ausgeführt (Pfad 12 auf `69a42dd2`); Folgepaket FIELD-ERR-F1 für STG-SIG-1).
