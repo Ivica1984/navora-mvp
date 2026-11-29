@@ -14,9 +14,11 @@ import {
   type PlanTeamMeasure,
 } from "@/features/ai/labels";
 import { proposeDayPlan, setTeamDayProposal } from "@/features/planning/day-plan-commands";
+import { useHeldByTake } from "./held-by-take";
 import {
   confirmButtonLabel,
   dayPlanRefusalText,
+  heldByTakeLine,
   lineNotFoundText,
   lineReasonText,
   otherTeamVisitsLine,
@@ -191,7 +193,10 @@ function AskForm({ teamId, date, bounds }: { teamId: string; date: string | null
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // HD-TXT-F2 (UXR-323): the visits the last request left out because they belong to a take, for the day it shows.
+  const held = useHeldByTake(teamId, date);
   const initial = date ?? addOneDay(bounds.min);
+  const heldLine = heldByTakeLine(held.count);
   return (
     <form
       aria-label="Tag vorschlagen"
@@ -200,6 +205,7 @@ function AskForm({ teamId, date, bounds }: { teamId: string; date: string | null
         const day = String(form.get("datum") ?? "");
         setPending(true);
         setError(null);
+        held.set(null);
         const result = await proposeDayPlan({
           teamId,
           date: day,
@@ -207,6 +213,8 @@ function AskForm({ teamId, date, bounds }: { teamId: string; date: string | null
           idempotencyKey: crypto.randomUUID(),
         });
         setPending(false);
+        // The line belongs to the day the page shows next: the asked day after a new proposal, else the current one.
+        if (result.heldByTake) held.set({ teamId, day: result.ok ? day : date, count: result.heldByTake });
         // PLAN3-15 (ADR-157): a fresh request replaces the earlier undecided lines, so there is no refusal to redirect.
         if (result.ok) router.push(hrefFor(teamId, day));
         if (!result.ok) setError(result.error);
@@ -231,6 +239,11 @@ function AskForm({ teamId, date, bounds }: { teamId: string; date: string | null
           </Link>
         )}
       </div>
+      {heldLine && (
+        <p role="status" data-testid="day-plan-held-by-take" className="rounded border border-stone-300 bg-stone-50 p-2 text-stone-800">
+          {heldLine}
+        </p>
+      )}
       {error && (
         <p role="alert" data-testid="day-plan-error" className="rounded border border-rose-300 bg-white p-2 font-semibold text-rose-800">
           {error}

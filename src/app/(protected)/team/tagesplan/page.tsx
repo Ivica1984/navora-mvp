@@ -7,6 +7,7 @@ import { dayPlanDateBounds, isDayPlanDate } from "@/features/planning/day-plan-v
 import { getPlanTeamMeasures } from "@/features/ai/queries";
 import { monthParam } from "@/features/ai/labels";
 import DayPlanClient from "./day-plan-client";
+import { HeldByTakeProvider } from "./held-by-take";
 
 // PLAN3 part (b) (ADR-147): the team's day-plan proposal (PLAN3-1, -3, -4, -9, -10, -14; 390 px first). The team asks
 // for a day, sees per member who would take which open visit and why, and confirms line by line or by a list it ticked.
@@ -43,18 +44,20 @@ export default async function DayPlanPage({ searchParams }: PageProps<"/team/tag
       </header>
       <main className="mx-auto grid max-w-xl gap-3 px-4 py-4">
         {selected ? (
-          <DayPlanClient
-            key={`${selected.team_id}:${date ?? ""}`}
-            teams={teams.map((t) => ({ team_id: t.team_id, team_name: t.team_name }))}
-            team={selected}
-            state={state}
-            date={date}
-            bounds={bounds}
-            lines={plan?.lines ?? []}
-            load={plan?.load ?? []}
-            measure={ownMeasure}
-            measureFailed={measures === null}
-          />
+          <HeldByTakeProvider>
+            <DayPlanClient
+              key={`${selected.team_id}:${date ?? ""}`}
+              teams={teams.map((t) => ({ team_id: t.team_id, team_name: t.team_name }))}
+              team={selected}
+              state={state}
+              date={date}
+              bounds={bounds}
+              lines={plan?.lines ?? []}
+              load={plan?.load ?? []}
+              measure={ownMeasure}
+              measureFailed={measures === null}
+            />
+          </HeldByTakeProvider>
         ) : (
           <p data-testid="day-plan-no-team" className="rounded-2xl border border-dashed border-emerald-900/20 bg-white/70 p-6 text-center">
             Du bist in keinem Team mit laufenden Klientinnen und Klienten.

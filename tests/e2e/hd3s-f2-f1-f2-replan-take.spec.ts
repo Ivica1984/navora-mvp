@@ -10,7 +10,8 @@ import { zurichDay } from "./support/durchgang-time";
 // visits stay with pflegebs. Fixed, checkable rule, no AI (PLAN3 rule agent). Synthetic local accounts.
 // Fixture (local database only): the split order is prepared, sent and taken through the real commands as the home lead
 // and as pflegebs; team (created before the send, so it gets an offer), memberships, case and the open visit as the table
-// owner. Own team per width. Days +8 and +9 (inside the 14-day bound of the day plan; no other spec uses them; checked with
+// owner. HD-TXT-F2 (UXR-323, migration 0194, ADR-235) adds the status line that names how many visits stay with the
+// taking person (steps 2 and 4). Own team per width. Days +8 and +9 (inside the 14-day bound of the day plan; no other spec uses them; checked with
 // `grep -rn "zurichDay(" tests/`). Shift code GF6 (GF2, GF3, GF5: other specs).
 const PASSWORD = "navora-local-only";
 const VIEWER = "kolleginbs.test@navora.test";
@@ -139,6 +140,11 @@ for (const [width, offset] of [[1440, 8], [390, 9]] as const) {
     await expect(lines.filter({ hasText: "16:00" })).toHaveCount(0);
     const line1200 = lines.filter({ hasText: "12:00" });
     await expect(line1200.getByTestId("day-plan-reason")).toHaveText("freie Kapazität");
+    // HD-TXT-F2: the two left-out block visits are named by number only, in a status line (no person, order, time).
+    const held = page.getByTestId("day-plan-held-by-take");
+    await expect(held).toHaveCount(1);
+    await expect(held).toHaveAttribute("role", "status");
+    await expect(held).toHaveText("2 Einsätze gehören zu einer laufenden Übernahme und bleiben bei der übernehmenden Person.");
     await noSideScroll(page);
 
     // 3. What is proposed confirms; no refusal; the take and its block visits stay hers.
@@ -149,6 +155,22 @@ for (const [width, offset] of [[1440, 8], [390, 9]] as const) {
                    where case_id = '${caseOf(width)}' and to_char(time_start, 'HH24:MI') = '12:00'`)).toBe(COLLEAGUE);
     expect(blocks()).toBe("2");
     expect(live()).toBe("1");
+    await noSideScroll(page);
+
+    // 4. HD-TXT-F2 negatives: without «auch zugewiesene» nothing is left out because of the take, so no status line; a
+    //    day of this team without a take shows none either.
+    await page.getByLabel("Tag", { exact: true }).fill(day);
+    await page.getByLabel("auch zugewiesene neu vorschlagen").uncheck();
+    await page.getByRole("button", { name: "Tag vorschlagen" }).click();
+    await expect(page.getByTestId("day-plan-error")).toHaveText("An diesem Tag ist kein Einsatz offen.");
+    await expect(page.getByTestId("day-plan-held-by-take")).toHaveCount(0);
+    const other = zurichDay(Date.now(), offset + 2);
+    await page.getByLabel("Tag", { exact: true }).fill(other);
+    await page.getByLabel("auch zugewiesene neu vorschlagen").check();
+    await page.getByRole("button", { name: "Tag vorschlagen" }).click();
+    await expect(page.getByTestId("day-plan-error")).toHaveText("An diesem Tag ist kein Einsatz offen.");
+    await expect(page.getByTestId("day-plan-held-by-take")).toHaveCount(0);
+    expect(blocks()).toBe("2");
     await noSideScroll(page);
   });
 }

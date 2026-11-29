@@ -57,6 +57,18 @@ export function dayPlanRefusalText(reason: string): string {
   return REFUSALS[reason] ?? UNAVAILABLE;
 }
 
+/**
+ * HD-TXT-F2 (UXR-323; wording `uxa` UXR-323, conditions `cra` CLINICAL_GOVERNANCE 2026-11-29 answer 5, CGR-137): the
+ * status line when the request left out visits of a take. Only the number: no person, take, order, client or time.
+ * Null for 0 (no line).
+ */
+export function heldByTakeLine(count: number): string | null {
+  if (!Number.isInteger(count) || count < 1) return null;
+  return count === 1
+    ? "1 Einsatz gehört zu einer laufenden Übernahme und bleibt bei der übernehmenden Person."
+    : `${count} Einsätze gehören zu einer laufenden Übernahme und bleiben bei der übernehmenden Person.`;
+}
+
 /** PLAN3-9: the confirm button names its count; there is no bulk label without one. */
 export function confirmButtonLabel(count: number): string {
   if (!Number.isInteger(count) || count < 1) {
