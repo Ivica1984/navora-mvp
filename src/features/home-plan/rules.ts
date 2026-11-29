@@ -259,6 +259,21 @@ export function rangeFor(view: PlanView, date: string): { from: string; to: stri
   return { from: monthStart(date), to: monthEnd(date) };
 }
 
+/**
+ * HD-PEN-HAND-F1-F1 CGR-293 (a): the words for the shown week. «in dieser Woche» only for the week that contains today
+ * (Europe/Zurich, `zurichToday`); any other week is named by its ISO 8601 number, as in the week title («KW 48 · Mo …»),
+ * so a past or future week never reads as the current one. Wording `uxa`.
+ */
+export function weekRangeText(from: string, today: string): string {
+  return weekStart(from) === weekStart(today) ? "in dieser Woche" : `in KW ${isoWeek(from)}`;
+}
+/** HD-PEN-HAND-F1-F1 (PO amendment (a)): the gap line of the week names the same range as the count line. */
+export function weekGapsText(gaps: number, from: string, today: string): string {
+  const range = weekRangeText(from, today);
+  if (gaps === 0) return `Keine Lücke ${range}.`;
+  return `${gaps} ${gaps === 1 ? "Dienst mit Lücke" : "Dienste mit Lücke"} ${range}.`;
+}
+
 /** The ISO week number (for «KW 48»). */
 export function isoWeek(date: string): number {
   const d = new Date(`${date}T00:00:00Z`);
@@ -696,10 +711,17 @@ export function safeReturnPath(input: unknown): string {
   return rest === "" || rest.startsWith("?") ? input : HOME_PLAN_PATH;
 }
 
-export function withMessage(path: string, code: string): string {
+/**
+ * The return path with the message code. `warnung` (a pending hand assignment) stays only after `keepsWarning` codes,
+ * or, HD-PEN-HAND-F1-F1 (CGR-293 (b), AUT-251), when the command is one of the three forms the warning box links to
+ * (Pensum, Monatssoll, Wochensoll: `keepWarning`), for every result of that form: saved, removed, refused or failed.
+ * Every other command drops it after every result, as before. Keeping it never confirms anything: the box sends no
+ * `confirm` after a return, and «Trotzdem einteilen» is a click of its own that the database checks again.
+ */
+export function withMessage(path: string, code: string, opts?: { keepWarning?: boolean }): string {
   const url = new URL(path, "http://x");
   url.searchParams.set("meldung", code);
-  if (!keepsWarning(code)) url.searchParams.delete("warnung");
+  if (!opts?.keepWarning && !keepsWarning(code)) url.searchParams.delete("warnung");
   return `${url.pathname}${url.search}`;
 }
 
@@ -819,8 +841,10 @@ export function hoursUnknownCount(plan: Pick<Plan, "cells">): { shifts: number; 
  * the plan answer for that range), so it names the range; it is never a home-wide total. Wording placeholder until the
  * `cra` gate.
  */
-export function hoursUnknownCountText(n: { shifts: number; confirmed: number }, view: "woche" | "monat", from: string): string {
-  const range = view === "woche" ? "in dieser Woche" : `im ${monthLabel(from)}`;
+export function hoursUnknownCountText(
+  n: { shifts: number; confirmed: number }, view: "woche" | "monat", from: string, today: string,
+): string {
+  const range = view === "woche" ? weekRangeText(from, today) : `im ${monthLabel(from)}`;
   const what = `${n.shifts} ${n.shifts === 1 ? "Dienst" : "Dienste"} ohne Stundenprüfung ${range}`;
   return n.confirmed > 0 ? `${what} (davon ${n.confirmed} von Hand bestätigt)` : what;
 }
@@ -874,6 +898,45 @@ export function keepsWarning(code: string | undefined): boolean {
 export function warningReturned(code: string | undefined): boolean {
   return (WARNING_RETURN_CODES as ReadonlyArray<string>).includes(code ?? "");
 }
+/**
+ * HD-PEN-HAND-F1-F1 (CGR-293 (b), AUT-251, UXR-321): the state of the warning box when it comes back from one of the
+ * three forms with `warnung` kept.
+ * - `saved`: a value was saved (`warningReturned`); the box offers «Jetzt einteilen» (no confirmation).
+ * - `removed`: «Monatssoll entfernen»; the shift is still open and the check will warn again; «Jetzt einteilen» as well.
+ * - `not_saved`: the form refused or failed (an error message); nothing changed, the box shows the warning as before and
+ *   says that the assignment is still open.
+ * - `null`: the box as the database returned it (`rule_warning`, or no message).
+ */
+export type WarningReturnState = "saved" | "removed" | "not_saved";
+export function warningReturnState(code: string | undefined): WarningReturnState | null {
+  if (warningReturned(code)) return "saved";
+  if (code === "monthly_target_removed") return "removed";
+  if (code === "rule_warning") return null;
+  return messageText(code)?.kind === "error" ? "not_saved" : null;
+}
+/** The sentences of the three return states (wording `cra`). The general one never says that a gap is closed. */
+export const WARNING_RETURN_TEXT = {
+  saved: "Wert gespeichert. Beim Einteilen prüft NAVORA alle Regeln neu.",
+  removed: "Monatssoll entfernt. Der Dienst ist weiter offen; beim Einteilen prüft NAVORA alle Regeln neu und warnt erneut, solange ein Wert fehlt.",
+  not_saved: "Nichts gespeichert. Die Einteilung bleibt hier offen: Wert korrigieren und speichern, dann «Jetzt einteilen».",
+  again: "Fehlt noch ein Wert oder gilt eine andere Regel, zeigt NAVORA die Warnung erneut.",
+} as const;
+/**
+ * PO amendment (b): after a return, the value the hours check still lacks for this shift, from the same mirror as the
+ * box (`hoursUnknownNext`, no new query). Only when the plan answer covers the day (so its month target is read) and
+ * the pending rules contain `hours_unknown`; otherwise null and only the general sentence stays. It names what is
+ * missing; it never says the gap is closed (the database decides at «Jetzt einteilen»).
+ */
+export function hoursStillMissingText(
+  plan: Pick<Plan, "staff" | "month_targets" | "institution" | "from" | "to">, pending: Pick<PendingWarning, "staff" | "date" | "rules">,
+): string | null {
+  if (!pending.rules.includes("hours_unknown") || pending.date < plan.from || pending.date > plan.to) return null;
+  const gap = hoursUnknownNext(plan, pending.staff, pending.date);
+  if (!gap) return null;
+  const what = gap.actions.filter((a) => a.kind !== "month_target").map((a) => (a.kind === "pensum" ? "Pensum" : "Wochensoll des Heims"));
+  return `Es fehlt noch: ${what.join(" und ")} (oder ein Monatssoll ${monthLabel(pending.date)}).`;
+}
+
 /** UXR-318: the working-time sentence of the box only for the rules it is about. */
 export const showsWorkingTimeNote = (rules: ReadonlyArray<PlanningRule>): boolean =>
   rules.includes("rest") || rules.includes("consecutive");

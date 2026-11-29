@@ -23,7 +23,11 @@ const grade = z.enum(["ags_eba", "fage_efz", "nurse_hf_fh"]);
 
 type Result = { result?: string; problems?: string[] };
 
-async function run(op: string, args: Record<string, unknown>, done: string, back: string): Promise<never> {
+// HD-PEN-HAND-F1-F1 (CGR-293 (b), AUT-251): the three forms the warning box links to (Pensum, Monatssoll, Wochensoll)
+// keep a pending hand assignment (`warnung`) after every result, so a refused value never drops it silently.
+const KEEP = { keepWarning: true } as const;
+
+async function run(op: string, args: Record<string, unknown>, done: string, back: string, opts?: { keepWarning?: boolean }): Promise<never> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.rpc(op as never, args as never);
   let code = done;
@@ -36,7 +40,7 @@ async function run(op: string, args: Record<string, unknown>, done: string, back
     else if (r.result !== "ok") code = r.problems?.[0] ?? "failed";
   }
   revalidatePath(HOME_PLAN_PATH);
-  redirect(withMessage(back, code));
+  redirect(withMessage(back, code, opts));
 }
 
 const str = (f: FormData, k: string) => {
@@ -49,9 +53,9 @@ const raw = (f: FormData, k: string) => {
   return typeof v === "string" ? v : null;
 };
 
-function parse<T>(schema: z.ZodType<T>, value: unknown, back: string): T {
+function parse<T>(schema: z.ZodType<T>, value: unknown, back: string, opts?: { keepWarning?: boolean }): T {
   const p = schema.safeParse(value);
-  if (!p.success) redirect(withMessage(back, "input_not_valid"));
+  if (!p.success) redirect(withMessage(back, "input_not_valid", opts));
   return p.data;
 }
 
@@ -369,27 +373,27 @@ export async function applyDraft(form: FormData) {
 // model: lead and planner), LEAVE1-3 and the ranges, and audit old and new.
 export async function setPlanningLimits(form: FormData) {
   const back = safeReturnPath(form.get("back"));
-  const institution = parse(uuid, str(form, "institution"), back);
+  const institution = parse(uuid, str(form, "institution"), back, KEEP);
   const read = readLimitsForm(form);
-  if (!read.ok) redirect(withMessage(back, read.error));
+  if (!read.ok) redirect(withMessage(back, read.error, KEEP));
   const expected = expectedLimits(form);
-  if (!expected) redirect(withMessage(back, "changed_meanwhile"));
+  if (!expected) redirect(withMessage(back, "changed_meanwhile", KEEP));
   await run("institution_set_planning_limits", {
     p_institution_id: institution, p_min_rest_hours: read.value.minRestHours, p_max_consecutive_days: read.value.maxConsecutiveDays,
     p_weekly_target_hours: read.value.weeklyTargetHours, p_expected: expected,
-  }, "limits_saved", back);
+  }, "limits_saved", back, KEEP);
 }
 
 export async function setStaffPlanning(form: FormData) {
   const back = safeReturnPath(form.get("back"));
-  const v = parse(z.object({ institution: uuid, staff: uuid }), { institution: str(form, "institution"), staff: str(form, "staff") }, back);
+  const v = parse(z.object({ institution: uuid, staff: uuid }), { institution: str(form, "institution"), staff: str(form, "staff") }, back, KEEP);
   const read = readStaffPlanningForm(form);
-  if (!read.ok) redirect(withMessage(back, read.error));
+  if (!read.ok) redirect(withMessage(back, read.error, KEEP));
   const expected = expectedStaffPlanning(form);
-  if (!expected) redirect(withMessage(back, "changed_meanwhile"));
+  if (!expected) redirect(withMessage(back, "changed_meanwhile", KEEP));
   await run("institution_set_staff_planning", {
     p_staff_id: v.staff, p_pensum_pct: read.value.pensumPct, p_shift_model: read.value.shiftModel, p_expected: expected,
-  }, "staff_planning_saved", back);
+  }, "staff_planning_saved", back, KEEP);
 }
 
 export async function setShiftClass(form: FormData) {
@@ -425,14 +429,14 @@ export async function setShiftClass(form: FormData) {
  */
 export async function setMonthlyTarget(form: FormData) {
   const back = safeReturnPath(form.get("back"));
-  const v = parse(z.object({ staff: uuid }), { staff: str(form, "staff") }, back);
+  const v = parse(z.object({ staff: uuid }), { staff: str(form, "staff") }, back, KEEP);
   const read = readMonthTargetForm(form);
-  if (!read.ok) redirect(withMessage(back, read.error));
+  if (!read.ok) redirect(withMessage(back, read.error, KEEP));
   const expected = expectedMonthTarget(form);
-  if (!expected) redirect(withMessage(back, "expected_not_valid"));
+  if (!expected) redirect(withMessage(back, "expected_not_valid", KEEP));
   await run("institution_set_monthly_target", {
     p_staff_id: v.staff, p_month: read.value.month, p_target_minutes: read.value.targetMinutes, p_expected: expected,
-  }, read.value.targetMinutes === null ? "monthly_target_removed" : "monthly_target_saved", back);
+  }, read.value.targetMinutes === null ? "monthly_target_removed" : "monthly_target_saved", back, KEEP);
 }
 
 /** HD-3a-F3: «Abweichungsschwelle (Stunden)» of the home (lead only); «keine Schwelle» = every deviation is shown. */
