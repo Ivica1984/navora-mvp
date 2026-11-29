@@ -425,6 +425,21 @@ Was die Protokolle zeigen:
 - **Vor realen Personen offen:** wie bei HD-PEN-HAND (CR-263; Kennzeichnung «Arbeitszeitgesetz nicht abschliessend geprüft»; G-COACH, §4).
 - **Folge:** HD-PEN-HAND-F1-F2 (#1917, aktiv), dann HD-3b-0 (Founder-Freigabe offen, FE-135).
 
+### HD-PEN-HAND-F1-F2 Jeder Fehler sagt «Nichts gespeichert», kürzere Entfernen-Box, KW mit ISO-Jahr, feste Regel (Teilabnahme im Block HEIM-DP, CGR-294, UXR-325, UXR-326 (a)/(b), FE-138)
+
+- **Status:** **für die Simulation teilabgenommen und auf Staging ausgeführt** (Gate «Simulation, synthetische Daten»; keine Freigabe für reale Personen und Daten). Entscheid geplanter PO-Lauf 2026-11-29 10:39 auf dem benannten integrierten Commit **`de9266a7`** (enthält den Merge-Commit `94a60530` von #1917). Kriterien: `docs/agents/briefs/HD-PEN-HAND-F1-F2.md` §Acceptance criteria. Teilabnahme des Pakets, nicht die Registerabnahme HEIM-DP «KI-gestützt».
+- **Umfang:** keine Migration. `/heim`: jedes Nicht-Erfolgsergebnis der drei Formulare (Pensum, Monatssoll, Wochensoll) zeigt «Nichts gespeichert. …», auch ein Code ohne eigenen Text; nach «Monatssoll entfernen» sagt die Box jede Aussage einmal; die Zähl- und Lückenzeile einer Woche eines anderen ISO-Jahrs sagt «in KW n/JJJJ» (ISO-Wochenjahr, nicht Kalenderjahr). Der Wochentitel trägt das Jahr noch nicht (HD-TXT-F1, #1926).
+- **Nachweis (vom PO gelesen, nicht selbst ausgeführt):**
+  - Gates auf dem Endstand `d0e09a6a` von #1917: `uxa-gate` clear (7252445031), `cra-gate` clear (7252469912). Merge-Protokoll 7252622100.
+  - `ci` 46239147731 auf `3776051e` (enthält `94a60530`): alle Jobs `success`; `staging`-Job 141274693227 «Remote database is up to date», «migrations applied to navora-staging at 3776051e» (Datenbank bleibt 20261021000193). `ci` 46244138530 und 46244143130 auf `de9266a7` `success`. `staging-version` 46244138478: «navora-staging serves commit de9266a70bbb…, expects migration 20261021000193».
+  - **Auf Staging ausgeführt:** `staging-smoke` 46239147708, Job 141275221912: Pfad 12 ✓ (Spec prüft `in KW ${isoWeek}/${isoWeekYear}.`, `tests/staging-smoke/founder-click-paths.spec.ts:808`), Endstand «7 passed». Ehrlich: im ersten Durchgang lief Pfad 7 in sein Zeitlimit, während Render den Deploy wechselte (Job-Warnung «a deploy went live during the run»); die Wiederholung der fehlenden Pfade «5 passed» (Zeilen vom PO gelesen). `staging-smoke` 46244138473 auf `de9266a7`: übersprungen (nur Docs).
+  - `ci-repeat` 46246087802 auf `de9266a7` (Branch `repeat/hd-pen-hand-f1-f2-accept-de9266a`): 22/22 `success`; Fenster-Urteil Job 141297173631 «Inside the e2e acceptance window: start 2026-11-29 10:10, end 2026-11-29 10:25». Alle 20 Rohprotokolle vom PO heruntergeladen: `db` ×10 «Files=187, Tests=7741», «Result: PASS», kein «# SKIP» oder «# TODO»; die eingerückten «not ok»-Zeilen sind die erwarteten Rot-Vorher-Fixtures (B0-4 «vor #922 … 17 failed of 58», äusserer Test «ok»); `e2e` ×10 «250 passed», keine skipped-, failed- oder flaky-Zeile.
+- **Abgenommen:** Die Heimleitung liest auf `/heim` bei jedem abgelehnten Wert ehrlich «Nichts gespeichert», auch bei einem unerwarteten Fehler; nach dem Entfernen eines Monatssolls wiederholt die Box nichts; und eine Woche im nächsten Jahr heisst in der Zählzeile «in KW n/JJJJ», nicht verwechselbar mit derselben KW des laufenden Jahrs.
+- **KI-Ehrlichkeit:** **feste, prüfbare Regel**. Kein KI-Modell und kein Testersatz. D-35 Regel A unverändert.
+- **Bekannte Grenzen:** Pfad 7 brauchte eine Wiederholung (Deploy-Wechsel, kein App-Fehler belegt); Render-Deploy-ID UNKNOWN (`eng`: kein Render-Arbeitsbereich gewählt). Wochentitel ohne Jahr bis HD-TXT-F1 (#1926, Gate-Fenster offen).
+- **Vor realen Personen offen:** wie bei HD-PEN-HAND (CR-263; Kennzeichnung «Arbeitszeitgesetz nicht abschliessend geprüft»; G-COACH, §4).
+- **Folge:** HD-TXT-F1 (#1926, Gate-Fenster auf `62939c86`), dann HD-3b-0 (Founder-Freigabe offen, FE-135).
+
 ## 3. Offene Testfälle und was vor einer Abnahme zu beheben ist
 
 | Block | Offen | Vor der Abnahme zu tun |
@@ -478,3 +493,4 @@ Was die Protokolle zeigen:
 - 2026-11-28 16:39 (`po`): Blockakte HD-3s-F2-F1-F1 (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `9d5d90fa`, `ci-repeat` 46158746414 22/22 im Fenster, `staging-smoke` 46156056711 11 passed, Datenbank 20261021000192; neuer Ablauf nur in CI, STG-PH-1).
 - 2026-11-28 22:35 (`po`, PO-Live-Sitzung, FE-138 (1)): Blockakte HD-PEN-HAND-F1 (für die Simulation teilabgenommen auf `c4359f54`, `ci-repeat` 46187030874 22/22; neuer Ablauf nicht auf Staging ausgeführt, STG-PH-1 als offene Grenze, nicht «geliefert»).
 - 2026-11-29 02:39 (`po`): Blockakten HD-3s-F2-F1-F2 und HD-PEN-HAND-F1-F1 (Teilabnahmen im Block HEIM-DP, für die Simulation abgenommen auf `9e417818`, `ci-repeat` 46210849080 22/22 im Fenster, Datenbank 20261021000193; HD-PEN-HAND-F1-F1 auf Staging ausgeführt (Pfad 12), HD-3s-F2-F1-F2 nicht (STG-PH-1)).
+- 2026-11-29 10:39 (`po`): Blockakte HD-PEN-HAND-F1-F2 (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `de9266a7`, `ci-repeat` 46246087802 22/22 im Fenster, Datenbank 20261021000193; auf Staging ausgeführt (Pfad 12 mit «in KW n/JJJJ»)).
