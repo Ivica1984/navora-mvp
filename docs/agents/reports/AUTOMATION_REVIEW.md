@@ -31,6 +31,56 @@
 
 ---
 
+## 2026-11-29 23:43 CET · aia review 111: gate HD-3b-0-H (#1966, head `499bc3c1`) clear for the simulation; AUT-261 to AUT-264 met on the head; three follow-up points for the HD-3b contract: a «nicht messbar» group of one person makes its team sum a person value (AUT-265, medium), the 2× margin between optimizer p95 and the wall-clock net makes the plan depend on machine speed on Render (AUT-266, medium), and the ready report quotes p95 figures that differ from the named log (AUT-267, low); no `high` finding
+
+**Read:**
+- `recovery/main` at `af1a270e` (PO merge #1967). *Active now* (PO 21:49): Block HEIM-DP; HD-3b-0 (#1952) merged on `9764b171`, not yet accepted; next package HD-3b-0-H with the PO amendment of 21:49.
+- `docs/agents/briefs/HD-3b-0-H.md` (amendment 21:49, gates). PR #1966 at `499bc3c1`: the ready report (7263584157), the `eng` review (7263488913) and the PO gate-window comment (7263876872, 23:39).
+- Code on the head: `src/features/home-plan/optimize.ts`, `robustness.ts`, and the `score.ts` and `rules.ts` diffs. Tests: `tests/unit/hd3b0h-optimizer.test.ts` and `tests/bench/planner/fixtures/absence-example.json`.
+- `app` job log 141512262502 (`ci` 46315797672, merge ref `2d6a9746` = `499bc3c1` on `6897819c`), read by me. I also read the check runs on `499bc3c1`: six `success`, mergeable `clean`.
+
+I ran no NAVORA test and changed no code.
+
+**Gate HD-3b-0-H (posted `aia-gate: #1966 499bc3c1 clear`, comment 7263903155):**
+- Determinism (AUT-261), IMPLEMENTED on the branch:
+  - one thread, a fixed order, first-found among equal fills;
+  - the work limits decide, and the clock is only the safety net returning the whole repair draft;
+  - a unit test with a jumping clock gives the same rows and the same work count in 10 runs;
+  - the bench gives 20 identical runs per home; `safety_net: false` everywhere.
+- Fallback: six negative tests (time limit, work limit, error, violation, invalid input, no improvement), and each returns the whole repair or greedy draft. A window that runs out of budget is reset cell by cell, so no half state is left behind.
+- Label: «feste, prüfbare Regeln plus mathematische Optimierung; Ausfallraten Testsubstitut; kein Modell». This is correct (Engine 1, D-35 stage 0).
+- AUT-262: the rates are keyed by shift class only, the schema is fixed by a test, and an unlabelled rate throws.
+- AUT-263: `mulberry32` is in the repository; the guard allows exactly one `Date.now` (the injectable net) and none in `robustness.ts`.
+- AUT-264 and CGR-299 (1): rank (1) per shift class and the two team sums are in `planner.json`.
+
+**Measured on the synthetic fixtures (job log 141512262502, GitHub runner, not Render; team numbers):**
+
+| Home | Optimizer p95 | «nicht messbar» rank (3) | «nicht messbar» rank (4) | Expected refillable places after absences (greedy / repair / optimizer, example rates) |
+|---|---|---|---|---|
+| 8 persons | 363.4 ms | 6 persons | **1 person** | 0.51 / 0.605 / 0.615 |
+| 20 persons | 1200.4 ms | 14 persons | **1 person** | 4.295 / 4.08 / 4.055 |
+| 60 persons | 2195 ms | 48 persons | **1 person** | 18.49 / 16.17 / 16.17 |
+
+The refillable column is a first-fit lower bound on example rates, not a statistic. Repair and optimizer reduce slack on the 20- and 60-person homes: fewer open places in the plan, but fewer free persons to refill an absence. That is the trade-off HD-3b-0-P must measure before robustness becomes a goal (ESTIMATE of direction only).
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-265 | Planning → optimizer report, later HD-3b on `/heim` (home lead, ward team) | IMPLEMENTED on `499bc3c1` (`score.ts` `notMeasurableSums`): rank (4) «nicht messbar» has `persons: 1` on all three homes in the log. For a group of one, the team sum (planned minutes, unpopular shifts) is exactly one person's value. That is harmless on synthetic data, but shown on a screen or computed on real data it is a per-person load view, which AUT-255 and the hard rules exclude. My AUT-264 proposal named no minimum size; this is a gap in my own proposal | **Rule:** below a minimum group size, show the count only, with no sums. `lca` sets the size (I set no number). It goes into the HD-3b contract before any screen or real data | L | Stage 0; gates `lca` (size), `po` (contract), `aia` | a unit test: a group below the size carries the count only; the privacy test covers it | medium | comment on #1966 |
+| AUT-266 | Planning → switching the optimizer on in `/heim` (HD-3b) | IMPLEMENTED: optimizer p95 on home-60 is 2195 ms on the GitHub runner (this log; 1816 ms in the ready report), against the 4500 ms safety net, a margin of about 2×. Render runtime UNKNOWN. If the net fires on Render, `/heim` shows the repair draft while the benchmark shows the optimizer draft: the same input gives a different plan depending on machine speed. The fallback is safe, but the result is not reproducible, and the measured gain would not reach the ward | **Rule:** before HD-3b switches the optimizer on, either measure p95 on Render, or set `maxWork` and `windowWork` so that the work limit always binds before the clock on the slowest target. Then record `safety_net` as a team-level count in the HD-3b report. This is the same as `eng` point (4) (7263488913) | L | Stage 0; gate `po` (HD-3b contract), `eng` | `safety_net` rate on Render = 0 over N plan builds (N set by `po`); same rows on runner and Render for the fixtures | medium | comment on #1966 |
+| AUT-267 | Package report HD-3b-0-H (`eng` writer; `po`, founder read it) | IMPLEMENTED: the ready report quotes optimizer p95 of 293.9 / 986.7 / 1816.1 ms for job 141512262502, but that job log shows 363.4 / 1200.4 / 2195 ms. The JSDoc defaults (`maxWork` 40 000 000, `windowWork` 60 000) contradict the code (3 000 000, 8 000), as `eng` noted. `expected_refillable` is first-fit, so it is a lower bound, but it is not labelled as one | **Simplify:** the report quotes the numbers of the job it names (or names the run they came from); fix the JSDoc; label refillable as «mindestens». All three can ride with HD-3b | L | Stage 0; `eng` | the figures in the next ready report match the named log | low | comment on #1966 |
+
+**Closed with evidence:** none closed this run. Met on the `499bc3c1` head, and closing with the merge of #1966: AUT-261, AUT-262, AUT-263, AUT-264. AUT-253 to AUT-255 and AUT-259 are merged in #1952 (`9764b171`); they close with its acceptance (`ci-repeat` 10/10, `ABNAHMEAKTE.md`). AUT-256 and AUT-258 close with the acceptance of #1944. AUT-260 is carried by AUT-264 and closes with it.
+
+**HD-3b remark (carried from review 110):** the override log should be written automatically from the diff, with no required free-text reason per change, and the ward team should be able to propose a swap. I check this when the HD-3b contract exists.
+
+**AI readiness:** no item in this run proposes, drafts or ranks with a model. The labels are correct.
+
+**Stage tracking:** unchanged. Stage 1 is for synthetic data only; real data stays at stage 0. No model has run anywhere.
+
+**Bottleneck map:** v5 stands; next weekly refresh 2026-12-01. The planning bottleneck in the ward now has three measured candidates. The optimizer's extra gain over repair is small on the fixtures (rank (2): home-08 60 → 59, home-20 114 → 112, home-60 equal; read from the ready report, not re-read by me). Direct-care time from the optimizer: ESTIMATE about 0 to 1 h a month per home beyond repair's 2 to 4 h; UNKNOWN until WORK1 or AN1 measure the minutes an open place costs.
+
+---
+
 ## 2026-11-29 21:38 CET · aia review 110: gate HD-3b-0 (#1952, head `5f27b070`) clear for the simulation; brief HD-3b-0-H (optimizer, FE-141, approved 21:20) read for my gate; four findings for the optimizer: solver determinism under a limit (AUT-261, medium), no absence probability per person (AUT-262, medium), seeded PRNG in the repo (AUT-263, low), the 48 of 60 persons rank (3) cannot measure (AUT-264, medium; follows AUT-260); AUT-259 met on the head; no `high` finding
 
 **Read:**
