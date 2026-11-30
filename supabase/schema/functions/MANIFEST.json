@@ -497,6 +497,44 @@
       ]
     },
     {
+      "name": "public.institution_record_draft_proposal",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "assert_access_open",
+        "is_institution_member(p_institution_id, array['lead', 'planner'])",
+        "institution_audit",
+        "on conflict (id) do nothing",
+        "outside_period",
+        "s.institution_id = p_institution_id",
+        "class_missing_not_valid"
+      ]
+    },
+    {
+      "name": "public.institution_draft_proposal",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "is_institution_member(p_institution_id, array['lead', 'planner'])",
+        "institution_id = p_institution_id"
+      ]
+    },
+    {
+      "name": "public.institution_apply_proposal",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "assert_access_open",
+        "is_institution_member(p_institution_id, array['lead', 'planner'])",
+        "for update",
+        "public.institution_apply_draft(p_institution_id, v.id, p_rows)",
+        "institution_audit",
+        "already_applied",
+        "outside_proposal",
+        "'refused_hand'"
+      ]
+    },
+    {
       "name": "public.institution_add_station",
       "required": [
         "SECURITY DEFINER",
