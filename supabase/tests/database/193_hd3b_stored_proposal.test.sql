@@ -13,7 +13,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(64);
+select plan(70);
 
 -- HD-3a-F1 R-6-2 (b), migration 0188: the planning commands take the values the form showed (`p_expected`). These
 -- helpers read the current values as the test owner (authenticated cannot read the tables), so each call below states
@@ -249,6 +249,28 @@ select ok(not pg_temp.has('z', 's', 11) and not pg_temp.has('z', 'n', 12) and pg
 select is((select string_agg(x ->> 'reason', ',' order by x ->> 'reason') from public.institution_draft_runs r,
              jsonb_array_elements(r.refused) x where r.id = pg_temp.id('p2')), 'cell_full,no_staffing_rule',
           'each refusal keeps its reason (no override of a hard rule in the batch)');
+
+-- 6b. Missing qualification and the weekly budget (R-h) stay hard for a hand-added row -------------------------------------
+-- The early cell of day 14 holds two FaGe (stored): the total is met and only the HF is missing, so another FaGe added by
+-- hand is refused (cell_full: not the required grade). Zoe gets Pensum 10 % (4.2 h of 42 h a week) after her stored
+-- shift, so one more early shift that week breaks R-h and is refused as a planning rule (no confirmation in the batch).
+insert into ids select 'w', (pg_temp.cmd(pg_temp.lead(), format('select public.institution_add_staff(%L, %L, %L, null)',
+  pg_temp.inst(), 'HD3b Wanda', 'fage_efz')) ->> 'staff_id')::uuid;
+insert into ids values ('p6', pg_temp.u('b6'));
+select pg_temp.cmd(pg_temp.lead(), format('select public.institution_set_staff_planning(%L, 100, %L, %L::jsonb)', pg_temp.id('w'), 'any', pg_temp.exp_staff(pg_temp.id('w'))));
+select is(pg_temp.cmd(pg_temp.lead(), format('select public.institution_assign_staff(%L, %L, %L, %L, %L, null)', pg_temp.inst(),
+            pg_temp.id('st'), pg_temp.id('f'), pg_temp.d(14), pg_temp.id(k))) ->> 'result', 'ok', 'stored FaGe ' || k || ' on day 14')
+  from (values ('x'), ('z')) v(k);
+select pg_temp.cmd(pg_temp.lead(), format('select public.institution_set_staff_planning(%L, 10, %L, %L::jsonb)', pg_temp.id('z'), 'any', pg_temp.exp_staff(pg_temp.id('z'))));
+select is(pg_temp.rec(pg_temp.lead(), 'p6', 13, 19, jsonb_build_array(pg_temp.dr('y', 'f', 13))) ->> 'result', 'ok', 'a proposal for the next week');
+select is(pg_temp.app(pg_temp.lead(), 'p6', jsonb_build_array(pg_temp.dr('y', 'f', 13), pg_temp.dr('w', 'f', 14), pg_temp.dr('z', 'f', 16))) -> 'diff',
+          jsonb_build_object('kept', 1, 'changed', 0, 'removed', 0, 'added', 2, 'refused_unchanged', 0, 'refused_hand', 2),
+          'a FaGe where only the HF is missing and a shift over Zoe''s weekly budget, both added by hand, are refused');
+select is((select string_agg(x ->> 'reason', ',' order by x ->> 'reason') from public.institution_draft_runs r,
+             jsonb_array_elements(r.refused) x where r.id = pg_temp.id('p6')), 'cell_full,planning_rule',
+          'the missing grade keeps the cell closed for another grade, and R-h is not overridden in the batch');
+select ok(not pg_temp.has('w', 'f', 14) and not pg_temp.has('z', 'f', 16) and pg_temp.has('y', 'f', 13),
+          'both stay gaps; the kept row is saved');
 
 -- 7. A run id used without the proposal (direct call): the proposal closes, the difference stays unknown --------------------
 select is(pg_temp.rec(pg_temp.lead(), 'p3', 24, 26, jsonb_build_array(pg_temp.dr('y', 'f', 24))) ->> 'result', 'ok', 'a third proposal');
