@@ -1179,6 +1179,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"institution_draft_proposals": {
+                  Row: {
+                    "applied_at": string | null,"applied_by": string | null,"class_held": boolean,"class_missing": NonNullable<Json>,"created_at": string,"created_by": string | null,"diff": Json | null,"id": string,"institution_id": string,"period_from": string,"period_to": string,"proposal_rows": NonNullable<Json>,"reason": string,"rows_count": number,"solver": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "applied_at"?: string | null,"applied_by"?: string | null,"class_held"?: boolean,"class_missing": NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"diff"?: Json | null,"id": string,"institution_id": string,"period_from": string,"period_to": string,"proposal_rows": NonNullable<Json>,"reason": string,"rows_count": number,"solver": string
+                  }
+                  Update: {
+                    "applied_at"?: string | null,"applied_by"?: string | null,"class_held"?: boolean,"class_missing"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"diff"?: Json | null,"id"?: string,"institution_id"?: string,"period_from"?: string,"period_to"?: string,"proposal_rows"?: NonNullable<Json>,"reason"?: string,"rows_count"?: number,"solver"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "institution_draft_proposals_institution_id_fkey"
+      columns: ["institution_id"]
+isOneToOne: false
+      referencedRelation: "institutions"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"institution_draft_runs": {
                   Row: {
                     "applied_at": string,"applied_by": string | null,"assignment_ids": (string)[],"id": string,"institution_id": string,"provenance": string,"refused": NonNullable<Json>,"rows_applied": number,"rows_offered": number
@@ -3579,11 +3599,17 @@ isOneToOne: false
 "institution_apply_draft":
 { Args: { "p_apply_id": string,"p_institution_id": string,"p_rows": Json }; Returns: Json
                            },
+"institution_apply_proposal":
+{ Args: { "p_institution_id": string,"p_proposal_id": string,"p_rows": Json }; Returns: Json
+                           },
 "institution_assign_staff":
 { Args: { "p_confirm_rules"?: (string)[],"p_institution_id": string,"p_shift_type_id": string,"p_staff_id": string,"p_station_id": string,"p_work_date": string }; Returns: Json
                            },
 "institution_discard_gap_order":
 { Args: { "p_gap_order_id": string }; Returns: Json
+                           },
+"institution_draft_proposal":
+{ Args: { "p_institution_id": string,"p_proposal_id": string }; Returns: Json
                            },
 "institution_draft_run_refusals":
 { Args: { "p_apply_id": string,"p_institution_id": string }; Returns: Json
@@ -3602,6 +3628,9 @@ isOneToOne: false
                            },
 "institution_record_absence":
 { Args: { "p_ends_on": string,"p_institution_id": string,"p_kind"?: string,"p_staff_id": string,"p_starts_on": string }; Returns: Json
+                           },
+"institution_record_draft_proposal":
+{ Args: { "p_class_held": boolean,"p_class_missing": Json,"p_from": string,"p_institution_id": string,"p_proposal_id": string,"p_reason": string,"p_rows": Json,"p_solver": string,"p_to": string }; Returns: Json
                            },
 "institution_remove_absence":
 { Args: { "p_absence_id": string }; Returns: Json
