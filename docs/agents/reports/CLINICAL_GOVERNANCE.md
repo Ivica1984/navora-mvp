@@ -16,6 +16,53 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-11-30 11:05 CET: gate on **#1990** FIELD-ERR-F2 «Einsatz-Aktionen in /field melden einen Abbruch sichtbar», head `e4cef7899e916f363e5d57f413632bcad7ee4ac8` (PO gate start FE-089 (2); ready report [7274897290](https://github.com/Ivica1984/navora-mvp/pull/1990#issuecomment-7274897290); brief `briefs/FIELD-ERR-F2.md` incl. PO amendment 2026-11-30 09:39). **No blocking finding.** **`cra-gate: #1990 e4cef7899e916f363e5d57f413632bcad7ee4ac8 clear`** (gate «Simulation, synthetic data»; no migration; fixed rules, no model; not a clinical release, D-27). Per FE-089 (3) and the brief's fixed residual list, the two new advisory findings go to named follow-up items, not merge conditions.
+
+### What I read (IMPLEMENTED, read by me)
+
+- `git diff origin/recovery/main...e4cef789` (14 files): `action-failure.ts` (`catchInterruption`, `runFieldStep`, `STEP_UNCONFIRMED`/`STEP_AUTHORITY` for 18 step kinds, `stepInterruptedText`, `stepReloadedText`, `COMPLETE_DRAFT_*_TEXT`, `keyForIntent`/`heldAfterOutcome`/`correctionIntent`), new `visit-action.ts` (`runVisitAction`), new `interrupted-alert.tsx`, `field-client.tsx` (status buttons, observation, time correction with held key, «Heute machen»), `visit-lifecycle.tsx`, `quality-section.tsx`, `cover-section.tsx`, `absence-section.tsx` `take()`; pgTAP `194_field_err_f2_retry.test.sql`; e2e `field-err-f2-step-interrupt.spec.ts`; unit `field-err-f2-steps.test.ts` (names only).
+- No `redirect()` in any server action the new catch wraps (`features/{field,lifecycle,quality,cover,absence}/*commands*.ts`), so the catch does not swallow a navigation.
+- CI on `e4cef789`: six check runs `success` (API). Raw logs read by me: `db` job 141757975134 «194_field_err_f2_retry.test.sql … ok», «Files=191, Tests=7948», «Result: PASS» (the only «not ok» lines are the indented red-before fixtures of the outer CGR test); `e2e` job 141757975200 «270 passed», no ✘/failed/flaky line, the new spec present. `app`, `ui-screenshots`, `staging`, `codeql` read as status only. Tests not run by me.
+
+### Gate questions of `eng` (`cra`)
+
+- **(1) Does any text after an interruption claim a result?** No. Each of the 18 texts is «Verbindung unterbrochen. Ob <Schritt> wurde, ist nicht bestätigt. Massgeblich ist <Ort>. …» (`action-failure.ts` `stepInterruptedText`); the replacement after a changed stored state says only «… ist neu geladen.» (`stepReloadedText`, switched by the state key, CGR-297 (1)). «Einsatz beendet» appears only in `COMPLETE_DRAFT_*_TEXT`, which `runVisitAction` sets only after `complete` answered `ok` (`visit-action.ts`), so it is true. e2e asserts no «nicht begonnen/gestartet/beendet/korrigiert/abgesagt» and no «nicht bestätigt» after a lost answer on «Abschliessen». Nit (no ID, `uxa`): «Verbindung unterbrochen» names a cause for every throw (also a server error); it claims no outcome.
+- **(2) Is «Einsatz beendet. Ob der Bericht … nicht bestätigt» sufficient for time recording?** Yes. The time fact is the stored `completed` event; `complete` answered `ok`, pgTAP 194 §2 shows a second end with a new key is refused (exactly one end event), §3 a second draft is refused `draft_exists`. The report is a separate documentation fact; its «Bericht anlegen» step stays while no draft is stored. Exception for carried visits: CGR-302.
+- **(3) Are limits 1–3 acceptable for the simulation until FIELD-ERR-F3?** Yes for «Simulation, synthetic data»; not for real persons and data (CGR-303, S2). Limit 1 leaves the effective time and every duration unchanged (pgTAP 194 §4/§5) but doubles the audit trail; limit 2 can double an observation (also one marked for handover) or a quality event, i.e. over-reporting, never a lost fact; limit 3 is a narrow concurrent window that ends in a visible refusal.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-302** | #1990 FIELD-ERR-F2 (carried visit) | **advisory**; S2 (before real staff) | For a visit carried over from an earlier day, `complete` with a lost answer, or `complete` ok with a draft call that throws, shows the message **inside the card** and reloads; a completed carried visit is no longer listed on this day (BK-e1c), so the card and its message disappear, there is no navigation to the visit's own day, and in the first case no report draft was requested. Nothing false is shown and no fact is doubled, but the carer loses the only pointer that the report may still be missing. Same mechanism as ready-report limit 4 («Heute machen»). | `visit-action.ts` (no `push` when interrupted / draft interrupted); `carried.ts:53-55` `afterCompleteHref`; `field-client.tsx` `InterruptedAlert` inside `VisitCard` | Follow-up (FIELD-ERR-F2-F1 or inside FIELD-ERR-F3, PO decides): when an interrupted step's visit leaves the shown list after the reload, keep the message at list level with a link «Zum Einsatz am <Tag>» (`/field?datum=<visit_date>`); e2e 390 px: carried visit, `complete` answer lost → message and link visible after reload, report step reachable on the visit's day. |
+| **CGR-303** | #1990 FIELD-ERR-F2 limits 1–3 and the per-tap keys | **advisory**; S2 (before real persons and data) | Retry after a lost answer is proven single only for start, complete, draft (state machine, pgTAP 194 §1–§3) and the same-tab correction (§4). Observation, quality event, quality status and hold, no-show, no-show outcome, end-not-completed, cancel, cover and take still draw one key per tap; whether the database refuses their second attempt is **UNKNOWN** (not shown by a test). A doubled quality event or handover observation inflates incident and handover counts; any later quality indicator built on them (MQI use UNKNOWN, owner `lca`/Clinical Owner) would be wrong. Limit 1 (two tabs) and limit 3 (concurrent retry, key renewed) leave the correction trail doubled. | ready report limits 1–3; `quality-section.tsx`, `visit-lifecycle.tsx`, `field-client.tsx` `ObservationForm` (`crypto.randomUUID()` per tap); pgTAP 194 | FIELD-ERR-F3 before the gate «released for real persons and data»: (a) one key per intent for every `/field` step listed, or a database guard; (b) one pgTAP per command: second attempt after a lost answer with a new key → refused or `duplicate`, row count 1; (c) the two-tab correction case → one row (database guard, option (b) of the 09:39 amendment). |
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #1990 FIELD-ERR-F2 | `e4cef7899e916f363e5d57f413632bcad7ee4ac8` | **`cra-gate: #1990 e4cef7899e916f363e5d57f413632bcad7ee4ac8 clear`** (gate «Simulation, synthetic data»). CGR-302, CGR-303 advisory to named follow-ups (FIELD-ERR-F3; PO names the item for CGR-302). `uxa` with the PO on this head. Merge and acceptance with the PO (`ci` on the merge commit, `staging-smoke`, `ci-repeat` 10/10). |
+| #1988 probe | `660cec9d` | red probe, do not merge; its content is now pgTAP 194 on #1990. |
+
+### Findings closed with evidence
+
+- None closed. CGR-297 rule (stored state counts) is extended to every `/field` step on #1990 (`stepInterruptionMessage`, e2e above); effective when merged.
+
+### Still open (unchanged)
+
+- HD-3a-F3-F1, HD-3a-F3-F2; CGR-290, CGR-287; rest-time rule in the order path UNKNOWN (CGR-221); CR-263; CGR-296, CGR-298, CGR-300, CGR-301 (advisory).
+
+### Contradictions found (reported, not resolved)
+
+- Stored `cra` prompt still says «currently Block BK»; *Active now* names HEIM-DP; I followed `NEXT_CAPABILITY.md` (FE-079 (2)).
+
+### Decisions requested
+
+- **po:** name the follow-up item for CGR-302 (FIELD-ERR-F2-F1 or inside FIELD-ERR-F3); add CGR-303 (a)–(c) to the FIELD-ERR-F3 brief. No merge condition for #1990.
+- **lca / Clinical Owner (D-27), before real data:** whether quality events or observations feed any regulated quality indicator (MQI) — UNKNOWN; this decides whether CGR-303 becomes S1 for that path.
+
+---
+
 ## 2026-11-30 05:42 CET: gate on **#1975** HD-3b «Optimierer in /heim einschalten, mit manuellem Übersteuern», new head `2ee75da138ff9dbe10730044ab008f15e40999f8` (PO gate start 05:39, FE-089 (2), FE-097; renewed ready report [`Paket prüfbereit:`](https://github.com/Ivica1984/navora-mvp/pull/1975#issuecomment-7268488368) 04:07 UTC). Delta review `d083511e..2ee75da1` only; the 04:35 review of `d083511e` stays the basis. **No blocking finding, no new finding.** **`cra-gate: #1975 2ee75da1 clear`** (gate «Simulation, synthetic data»; migration 0195 amended in place, not yet on `navora-staging`; fixed rules plus deterministic optimization, no model; not a clinical release, D-27). Per FE-089 (3) and the brief's fixed residual list, no new merge condition.
 
 ### What I read (IMPLEMENTED, read by me)
