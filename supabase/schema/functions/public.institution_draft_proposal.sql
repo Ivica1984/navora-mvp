@@ -24,7 +24,7 @@ begin
   end if;
   return jsonb_build_object('result', 'ok', 'proposal_id', v.id, 'from', v.period_from, 'to', v.period_to,
     'solver', v.solver, 'reason', v.reason, 'class_held', v.class_held, 'class_missing', v.class_missing,
-    'applied', v.applied_at is not null, 'diff', v.diff,
+    'applied', v.applied_at is not null, 'diff', v.diff, 'compute_ms', v.compute_ms,
     'rows', coalesce((select jsonb_agg(jsonb_build_object('date', x ->> 'date', 'station_id', x ->> 'station_id',
                                                          'shift_type_id', x ->> 'shift_type_id', 'staff_id', x ->> 'staff_id')
                                        order by x ->> 'date', x ->> 'station_id', x ->> 'shift_type_id', x ->> 'staff_id')

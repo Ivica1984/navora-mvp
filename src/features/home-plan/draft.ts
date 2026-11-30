@@ -568,6 +568,78 @@ export function buildDraft(input: DraftInput): DraftResult {
 
 const cellId = (c: Pick<PlanCell, "date" | "station_id" | "shift_type_id">) => `${c.date}|${c.station_id}|${c.shift_type_id}`;
 
+/**
+ * HD-3b (brief docs/agents/briefs/HD-3b.md scope (1), (2)): the gaps, the predicted cell status and the wishes of GIVEN
+ * rows (a stored proposal, or one changed by hand), read exactly as `buildDraft` reads its own rows after placing them:
+ * the same canonical cells, the same gap pool and block reasons from the one rule source (`planState().blockFor`), the
+ * same cell reading (CGR-284 (b)). For the rows of `buildDraft` it returns the same `gaps`, `predicted` and `wishes`
+ * (unit test on the synthetic homes). It places nothing and checks no row: rows that break a rule are the caller's
+ * concern (`verifyDraft`; the database decides at «übernehmen»).
+ */
+export function describeDraft(input: DraftInput, rowsIn: ReadonlyArray<DraftRow>): DraftResult {
+  const { limits } = input;
+  if (limits.fullTimeMinutesPerWeek === null || !(limits.fullTimeMinutesPerWeek > 0)) {
+    return { result: "pensum_reference_missing" };
+  }
+  const rows = [...rowsIn].sort(rowOrder);
+  const st = planState(input, rows);
+  const { types, persons, inPeriod } = st;
+  const byCell = new Map<string, { any: number; grade: number }>();
+  const canonical = [...input.cells]
+    .filter((c) => inPeriod(c.date) && types.has(c.shift_type_id))
+    .sort((a, b) => cmp(a.date, b.date) || cmp(a.station_id, b.station_id) || cmp(a.shift_type_id, b.shift_type_id));
+  const cellOf = new Map(canonical.map((c) => [cellId(c), c]));
+  for (const r of rows) {
+    const c = cellOf.get(cellId(r));
+    const p = persons.get(r.staff_id);
+    if (!c || !p) continue;
+    const a = byCell.get(cellId(c)) ?? { any: 0, grade: 0 };
+    a.any++;
+    if (p.grade === c.required_grade) a.grade++;
+    byCell.set(cellId(c), a);
+  }
+  const gaps: DraftGap[] = [];
+  const predicted: PredictedCell[] = [];
+  for (const c of canonical) {
+    if (c.required_total === null) continue;
+    const ext = c.order?.cover_state === "covered" ? 1 : 0;
+    const extGrade = ext && c.order?.grade === c.required_grade ? 1 : 0;
+    const total = Math.max(c.required_total - c.present - ext, 0);
+    const grade = c.required_grade ? Math.max(c.required_grade_count - c.grade_present - extGrade, 0) : 0;
+    if (total === 0 && grade === 0) continue;
+    if (c.order) {
+      gaps.push(gapOf(c, "external_order", total, grade, 0, emptyBlocked()));
+      continue;
+    }
+    const a = byCell.get(cellId(c)) ?? { any: 0, grade: 0 };
+    const missingGrade = Math.max(grade - a.grade, 0);
+    const missingTotal = Math.max(total - a.any, 0);
+    if (missingGrade === 0 && missingTotal === 0) continue;
+    const t = types.get(c.shift_type_id)!;
+    const pool = missingGrade > 0 ? c.required_grade : null;
+    const blocked = emptyBlocked();
+    let active = 0;
+    for (const p of persons.values()) {
+      if (!p.active || (pool !== null && p.grade !== pool)) continue;
+      active++;
+      const r = st.blockFor(p, c.date, t);
+      if (r) blocked[r]++;
+    }
+    gaps.push(gapOf(c, "unfilled", missingTotal, missingGrade, active, blocked));
+  }
+  for (const c of canonical) {
+    if (c.required_total === null) continue;
+    const a = c.order ? { any: 0, grade: 0 } : (byCell.get(cellId(c)) ?? { any: 0, grade: 0 });
+    const ext = c.order?.cover_state === "covered" ? 1 : 0;
+    const extGrade = ext && c.order?.grade === c.required_grade ? 1 : 0;
+    const ok =
+      c.present + a.any + ext >= c.required_total && c.grade_present + a.grade + extGrade >= c.required_grade_count;
+    predicted.push({ date: c.date, station_id: c.station_id, shift_type_id: c.shift_type_id, status: ok ? "ok" : "gap" });
+  }
+  gaps.sort((a, b) => cmp(a.date, b.date) || cmp(a.station_id, b.station_id) || cmp(a.shift_type_id, b.shift_type_id));
+  return { result: "ok", rows, gaps, predicted, wishes: wishSummary(st) };
+}
+
 function gapOf(
   c: PlanCell,
   kind: DraftGap["kind"],

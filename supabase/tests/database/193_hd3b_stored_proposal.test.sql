@@ -13,7 +13,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(60);
+select plan(64);
 
 -- HD-3a-F1 R-6-2 (b), migration 0188: the planning commands take the values the form showed (`p_expected`). These
 -- helpers read the current values as the test owner (authenticated cannot read the tables), so each call below states
@@ -96,10 +96,12 @@ create function pg_temp.dr(person text, shift text, n int) returns jsonb languag
                             'shift_type_id', pg_temp.id(shift), 'staff_id', pg_temp.id(person))
 $$;
 create function pg_temp.rec(p_user text, k text, a int, b int, p_rows jsonb, home uuid default null, solver text default 'optimizer',
-                            reason text default 'improved', classes jsonb default '{"early": 1, "late": 0, "night": 0, "split": 0}')
+                            reason text default 'improved', classes jsonb default '{"early": 1, "late": 0, "night": 0, "split": 0}',
+                            ms int default 120)
   returns jsonb language sql as $$
-  select pg_temp.cmd(p_user, format('select public.institution_record_draft_proposal(%L, %L, %L, %L, %L, %L, false, %L::jsonb, %L::jsonb)',
-    coalesce(home, pg_temp.inst()), pg_temp.id(k), pg_temp.d(a), pg_temp.d(b), solver, reason, p_rows, classes))
+  select pg_temp.cmd(p_user, format('select public.institution_record_draft_proposal(%L, %L, %L, %L, %L, %L, false, %L::jsonb, %L::jsonb, %s)',
+    coalesce(home, pg_temp.inst()), pg_temp.id(k), pg_temp.d(a), pg_temp.d(b), solver, reason, p_rows, classes,
+    coalesce(ms::text, 'null')))
 $$;
 create function pg_temp.app(p_user text, k text, p_rows jsonb, home uuid default null) returns jsonb language sql as $$
   select pg_temp.cmd(p_user, format('select public.institution_apply_proposal(%L, %L, %L::jsonb)',
@@ -130,7 +132,7 @@ select ok(not has_table_privilege('authenticated', 'public.institution_draft_pro
           'no table grant to the app roles; written only by the commands');
 select is(pg_temp.cmd(pg_temp.lead(), format($q$select count(*) from public.institution_draft_proposals$q$)) ->> 'sqlstate', '42501',
           'authenticated cannot read the table directly');
-select ok(not has_function_privilege('anon', 'public.institution_record_draft_proposal(uuid, uuid, date, date, text, text, boolean, jsonb, jsonb)', 'execute')
+select ok(not has_function_privilege('anon', 'public.institution_record_draft_proposal(uuid, uuid, date, date, text, text, boolean, jsonb, jsonb, integer)', 'execute')
           and not has_function_privilege('anon', 'public.institution_apply_proposal(uuid, uuid, jsonb)', 'execute')
           and not has_function_privilege('anon', 'public.institution_draft_proposal(uuid, uuid)', 'execute'),
           'anon cannot record, read or apply a proposal');
@@ -147,6 +149,10 @@ select is(pg_temp.rec(pg_temp.lead(), 'p1', 1, 7, '[]'::jsonb, reason => 'becaus
           'an unknown reason (no free text) is refused');
 select is(pg_temp.rec(pg_temp.lead(), 'p1', 1, 40, '[]'::jsonb) -> 'problems', '["proposal_not_valid"]'::jsonb,
           'a period longer than 31 days is refused');
+select is(pg_temp.rec(pg_temp.lead(), 'p1', 1, 7, '[]'::jsonb, ms => -1) -> 'problems', '["proposal_not_valid"]'::jsonb,
+          'a negative compute time is refused');
+select is(pg_temp.rec(pg_temp.lead(), 'p1', 1, 7, '[]'::jsonb, ms => null) -> 'problems', '["proposal_not_valid"]'::jsonb,
+          'a missing compute time is refused');
 select is(pg_temp.rec(pg_temp.lead(), 'p1', 1, 7, '[]'::jsonb, classes => '{"night": "viele"}') -> 'problems',
           '["class_missing_not_valid"]'::jsonb, 'a class count that is not a number is refused');
 select is(pg_temp.rec(pg_temp.lead(), 'p1', 1, 7, '[]'::jsonb, classes => '{"hf_critical": 1}') -> 'problems',
@@ -180,6 +186,7 @@ select is(jsonb_array_length(pg_temp.read(pg_temp.lead(), 'p1') -> 'rows'), 3, '
 select is(pg_temp.read(pg_temp.lead(), 'p1') -> 'rows' -> 0 ->> 'staff_id',
           least(pg_temp.id('x')::text, pg_temp.id('y')::text), 'rows come back in a fixed order (date, station, type, person)');
 select is(pg_temp.read(pg_temp.lead(), 'p1') ->> 'solver', 'optimizer', 'the read names the solver');
+select is(pg_temp.read(pg_temp.lead(), 'p1') ->> 'compute_ms', '120', 'and the measured compute time');
 select is(pg_temp.read(pg_temp.lead(), 'p1') ->> 'applied', 'false', 'not applied yet');
 select is(pg_temp.read(pg_temp.u('02')::text, 'p1') ->> 'result', 'rejected', 'a viewer cannot read a proposal');
 select is(pg_temp.read(pg_temp.u('01')::text, 'p1', pg_temp.u('11')) ->> 'result', 'not_found', 'another home does not see it');
@@ -227,13 +234,17 @@ select is(pg_temp.app(pg_temp.lead(), 'p1', jsonb_build_array(pg_temp.dr('x', 'f
 select ok(pg_temp.n_assign() = 3 and pg_temp.audits('institution_apply_proposal', 'p1') = 1, 'and writes nothing');
 
 -- 6. Hard rules stay: hand-added rows the database refuses, counted apart from hand changes ------------------------------
+-- Deterministic setup (the database checks rows in staff-id order, and ids are random): the late cell of day 11 is
+-- already full by a stored hand assignment before «übernehmen».
+select is(pg_temp.cmd(pg_temp.lead(), format('select public.institution_assign_staff(%L, %L, %L, %L, %L, null)', pg_temp.inst(),
+            pg_temp.id('st'), pg_temp.id('s'), pg_temp.d(11), pg_temp.id('x'))) ->> 'result', 'ok', 'the late cell of day 11 is full');
 select is(pg_temp.rec(pg_temp.lead(), 'p2', 10, 16, jsonb_build_array(pg_temp.dr('x', 'f', 10), pg_temp.dr('y', 'f', 10))) ->> 'result',
           'ok', 'a second proposal');
 select is(pg_temp.app(pg_temp.lead(), 'p2', jsonb_build_array(pg_temp.dr('x', 'f', 10), pg_temp.dr('y', 'f', 10),
-                                                              pg_temp.dr('z', 'f', 10), pg_temp.dr('z', 'n', 12))) -> 'diff',
+                                                              pg_temp.dr('z', 's', 11), pg_temp.dr('z', 'n', 12))) -> 'diff',
           jsonb_build_object('kept', 2, 'changed', 0, 'removed', 0, 'added', 2, 'refused_unchanged', 0, 'refused_hand', 2),
-          'a third person in a full early cell and a row without a staffing rule are added by hand and refused by the database');
-select ok(not pg_temp.has('z', 'f', 10) and not pg_temp.has('z', 'n', 12) and pg_temp.has('x', 'f', 10),
+          'a person in a full late cell and a row without a staffing rule are added by hand and refused by the database');
+select ok(not pg_temp.has('z', 's', 11) and not pg_temp.has('z', 'n', 12) and pg_temp.has('x', 'f', 10) and pg_temp.has('y', 'f', 10),
           'the refused rows stay gaps; the kept rows are saved');
 select is((select string_agg(x ->> 'reason', ',' order by x ->> 'reason') from public.institution_draft_runs r,
              jsonb_array_elements(r.refused) x where r.id = pg_temp.id('p2')), 'cell_full,no_staffing_rule',

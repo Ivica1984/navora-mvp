@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { zurichToday } from "@/features/orders/queries";
-import { getDraftPlan, getDraftRunRefusals, getMyInstitutions, newApplyId, getOrderChoices, getPlan, previewGapOrder } from "@/features/home-plan/queries";
-import { DRAFT_MARK, WORKING_TIME_LAW_MARK, gapReasonText, unmetWishReasonText } from "@/features/home-plan/draft";
+import { getDraftPlan, getDraftProposal, getDraftRunRefusals, getMyInstitutions, newApplyId, getOrderChoices, getPlan, previewGapOrder } from "@/features/home-plan/queries";
+import { CLASS_HELD_TEXT, describeStored, handChangeText, handChoices, openPlaces } from "@/features/home-plan/proposal";
+import { DRAFT_MARK, WORKING_TIME_LAW_MARK, buildDraft, gapReasonText, unmetWishReasonText, type DraftResult } from "@/features/home-plan/draft";
 import { draftInputFromPlan, draftPeriodRange, rowsFormValue, sortGaps, sortRows, timedDraft, type DraftPeriod } from "@/features/home-plan/draft-screen";
 import {
-  addStaff, addStation, applyDraft, assignStaff, checkGapOrder, discardGapOrder, loadExample, withdrawGapOrder, prepareGapOrder, recordAbsence, removeAbsence, sendGapOrder,
+  addStaff, addStation, applyDraft, applyProposal, assignStaff, proposePlan, checkGapOrder, discardGapOrder, loadExample, withdrawGapOrder, prepareGapOrder, recordAbsence, removeAbsence, sendGapOrder,
   setMonthlyTarget, setMonthlyTargetThreshold, setPlanningLimits, setShiftClass, setShiftType, setSplitShiftType, setStaffActive,
   setStaffPlanning, setStaffingRule, setWorkDaysPerWeek, unassignStaff,
 } from "@/features/home-plan/commands";
@@ -17,7 +18,7 @@ import { SHIFT_MODELS, shiftMinutes } from "@/features/home-plan/draft";
 import {
   ABSENCE_KINDS, APPLY_RUN_CODES, EXAMPLE_NOTE, GRADE_CHOICES, HOME_PLAN_PATH, PLAN_VIEWS, WORKING_TIME_NOTE, absenceKindLabel, addDays, assignableStaff, canPlan, canPrepareOrder,
   canSettle, canWithdrawOrder, cellOfDraft, cellStatusText, orderLine, orderSendSummary, ordersPerDay, tagList, dayLabel, daysBetween, gapsPerDay, gradeLabel, indexCells, isIsoDate, isWeekend, messageText, weekTitle,
-  hoursUnknownCount, hoursUnknownCountText, hoursUnknownFirstNote, hoursUnknownNext, hoursUnknownSteps, showsWorkingTimeNote, hoursStillMissingText, warningReturnState, weekGapsText, WARNING_RETURN_TEXT, type WarningReturnState, withoutPensumAndTarget, monthCode, monthLabel, monthPeople, monthTargetOf, parseApplyRun, parseCount, pensumMissingPersons, pensumMissingText, parseWarning, personPlan, plannedHours, rangeFor, requirementText, ruleText, ruleWarning, weekdayShort, type Plan, type PlanCell,
+  hoursUnknownCount, hoursUnknownCountText, hoursUnknownFirstNote, hoursUnknownNext, hoursUnknownSteps, showsWorkingTimeNote, hoursStillMissingText, warningReturnState, weekGapsText, WARNING_RETURN_TEXT, type WarningReturnState, withoutPensumAndTarget, monthCode, monthLabel, monthPeople, monthTargetOf, parseApplyRun, parseCount, parseHandChanges, parseProposalId, pensumMissingPersons, pensumMissingText, parseWarning, personPlan, plannedHours, rangeFor, requirementText, ruleText, ruleWarning, weekdayShort, type Plan, type PlanCell,
   type PendingWarning, type MonthTarget,
   type PlanView, type CellOrder,
 } from "@/features/home-plan/rules";
@@ -39,6 +40,8 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
   const message = messageText(one(sp.meldung), {
     applied: parseCount(one(sp.uebernommen)), refused: parseCount(one(sp.abgelehnt)), affected: parseCount(one(sp.betroffen)),
   });
+  // HD-3b scope (4): after «übernehmen» of a stored proposal, the difference counts the database returned (no person).
+  const hand = parseHandChanges(one(sp.hand));
   const pending = parseWarning(one(sp.warnung));
   // HD-PEN-HAND-F1 UXR-318: back from a save reached through the warning box (Pensum, Monatssoll, Wochensoll).
   // HD-PEN-HAND-F1-F1 (CGR-293 (b), AUT-251): also back from «Monatssoll entfernen» or a refused value of those forms.
@@ -113,6 +116,11 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
           {message.text}
         </p>
       )}
+      {hand && (
+        <p role="status" data-testid="heim-hand-changes" className="rounded-lg border border-stone-300 bg-white p-2 text-sm">
+          {handChangeText(hand)}
+        </p>
+      )}
       {noPensumRefused.length > 0 && (
         <ul role="alert" className="grid gap-1 rounded-lg border border-amber-400 bg-amber-50 p-2 text-sm text-amber-950" data-testid="heim-apply-no-pensum">
           {noPensumRefused.map((p) => (
@@ -146,10 +154,16 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
         <EmptyHome plan={plan} back={back} weekStartDate={rangeFor("woche", today).from} settingsHref={href({ ansicht: "einstellungen" })} />
       ) : view === "woche" ? (
         <WeekView plan={plan} back={back} prev={href({ datum: addDays(from, -7) })} next={href({ datum: addDays(from, 7) })}
-          today={today} todayHref={href({ datum: today })} draftHref={href({ ansicht: "vorschlag", bereich: "woche" })} />
+          today={today} todayHref={href({ datum: today })} proposeBack={href({ ansicht: "vorschlag", bereich: "woche" })} />
       ) : view === "monat" ? (
         <MonthView plan={plan} prev={href({ datum: addDays(from, -1) })} next={href({ datum: addDays(to, 1) })}
           personHref={(id) => href({ ansicht: "personal", person: id })} draftHref={href({ ansicht: "vorschlag", bereich: "monat" })} />
+      ) : view === "vorschlag" && period === "woche" ? (
+        <StoredProposalView institutionId={inst.id} date={date} today={today} proposalId={parseProposalId(one(sp.vorschlag))}
+          self={href({ vorschlag: undefined })}
+          back={href({ ansicht: "woche", bereich: undefined, vorschlag: undefined })}
+          limitsHref={canSettle(inst.role) ? `${href({ ansicht: "einstellungen", bereich: undefined, vorschlag: undefined })}#heim-limits` : null}
+          personHref={(id) => `${href({ ansicht: "personal", bereich: undefined, vorschlag: undefined, person: id })}#heim-staff-planning`} />
       ) : view === "vorschlag" ? (
         <DraftProposal institutionId={inst.id} period={period} date={date} today={today}
           back={href({ ansicht: period, bereich: undefined })}
@@ -342,8 +356,10 @@ function statusClass(c: PlanCell): string {
   return "border-stone-200 bg-stone-50";
 }
 
-function WeekView({ plan, back, prev, next, today, todayHref, draftHref }: {
-  plan: Plan; back: string; prev: string; next: string; today: string; todayHref: string; draftHref: string;
+function WeekView({ plan, back, prev, next, today, todayHref, proposeBack }: {
+  plan: Plan; back: string; prev: string; next: string; today: string; todayHref: string;
+  /** HD-3b: where «Plan vorschlagen» (a POST) returns when no proposal can be computed (the week's proposal view). */
+  proposeBack: string;
 }) {
   const cells = indexCells(plan.cells);
   const days = daysBetween(plan.from, plan.to);
@@ -357,7 +373,7 @@ function WeekView({ plan, back, prev, next, today, todayHref, draftHref }: {
         next={next}
         extra={<>
           <Link href={todayHref} className={`${btn} grid place-items-center`}>Heute</Link>
-          {planner && <DraftButton href={draftHref} />}
+          {planner && <ProposeButton institutionId={plan.institution.id} date={plan.from} back={proposeBack} />}
         </>}
       />
       <p className="text-sm" data-testid="heim-week-gaps">
@@ -1116,6 +1132,245 @@ async function DraftProposal({ institutionId, period, date, today, back, limitsH
           </ul>
         </details>
       ))}
+      {unmet.length > 0 && (
+        <details className="rounded-lg border border-stone-200 bg-white p-2" data-testid="heim-draft-unmet">
+          <summary className="min-h-11 cursor-pointer py-2 font-semibold">{unmet.length} {unmet.length === 1 ? "Wunsch" : "Wünsche"} nicht erfüllt</summary>
+          <ul className="grid gap-1 text-sm">
+            {unmet.map((w) => (
+              <li key={`${w.staff_id}-${w.date}-${w.kind}-${w.shift_type_id ?? ""}`}>
+                {dayLabel(w.date)} · {person.get(w.staff_id)?.display_name} · {w.kind === "off" ? "frei" : shiftText(w.shift_type_id ?? "")}: {unmetWishReasonText(w)}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
+// HD-3b (brief docs/agents/briefs/HD-3b.md scope (1)): «Plan vorschlagen» for a week is a POST: the server computes the
+// proposal once (optimizer with the class guard against greedy), the database records it, and the page reads it back.
+function ProposeButton({ institutionId, date, back }: { institutionId: string; date: string; back: string }) {
+  return (
+    <form action={proposePlan}>
+      <Hidden values={{ institution: institutionId, date, back }} />
+      <button type="submit" data-testid="heim-draft-start"
+        className="grid min-h-11 place-items-center rounded-lg border border-emerald-800 bg-emerald-800 px-3 text-sm font-semibold text-white">
+        Plan vorschlagen
+      </button>
+    </form>
+  );
+}
+
+/**
+ * FE-128 / HD-3a-F3: persons without Pensum and without a monthly target are never planned automatically; the lead and
+ * the planner see who and go to exactly that field. Read from the plan only (no solver), so the week view shows it
+ * before and after «Plan vorschlagen».
+ */
+function NoPensumBlock({ plan, from, to, personHref }: { plan: Plan; from: string; to: string; personHref: (id: string) => string }) {
+  const hasTarget = (id: string) => (plan.month_targets ?? []).some((m) => m.staff_id === id && m.target_minutes != null
+    && m.month <= to && m.month >= `${from.slice(0, 7)}-01`);
+  const noPensum = plan.staff.filter((x) => x.active && x.pensum_pct == null && !hasTarget(x.id));
+  if (noPensum.length === 0) return null;
+  return (
+    <div className="grid gap-1 rounded-lg border border-amber-400 bg-amber-50 p-2 text-sm text-amber-950" data-testid="heim-draft-no-pensum">
+      <p>
+        {noPensum.length} {noPensum.length === 1 ? "Person wird" : "Personen werden"} nicht automatisch eingeteilt, weil weder
+        Pensum noch Monatssoll eingetragen ist:
+      </p>
+      <ul className="flex flex-wrap gap-2">
+        {noPensum.map((x) => (
+          <li key={x.id}>
+            <Link href={personHref(x.id)} className="inline-grid min-h-11 place-items-center underline" data-testid="heim-draft-no-pensum-link">
+              {x.display_name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** «Kein Vorschlag» with the next step (FE-128), shared by the week and the month view. */
+function NoDraft({ head, result, limitsHref, cancel }: {
+  head: React.ReactNode; result: DraftResult | null; limitsHref: string | null; cancel: React.ReactNode;
+}) {
+  const why = !result
+    ? "Ruhezeit oder Arbeitstage in Folge des Heims fehlen, oder eine Angabe passt nicht zu dieser App-Version."
+    : "Das Wochensoll des Heims (Stunden pro Woche bei 100 %) ist nicht eingetragen.";
+  return (
+    <section aria-label="Planvorschlag" className="grid gap-3" data-testid="heim-draft">
+      {head}
+      <p role="alert" data-testid="heim-draft-none">Kein Vorschlag: {why}</p>
+      {limitsHref ? (
+        <Link href={limitsHref} className={`${btnPrimary} grid w-fit place-items-center`} data-testid="heim-draft-limits-link">
+          Planungsgrenzen eintragen
+        </Link>
+      ) : (
+        <p className="text-sm" data-testid="heim-draft-limits-lead">Diese Werte trägt die Heimleitung ein (Einstellungen · Planungsgrenzen).</p>
+      )}
+      {cancel}
+    </section>
+  );
+}
+
+// HD-3b scope (1), (2), (5), (6): the stored proposal of a week. The page reads it back (`institution_draft_proposal`)
+// and never runs the solver while rendering, so a reload shows the same rows. Each row can be changed or removed and
+// each open place filled by hand (one select each, 390 px); the select offers only persons the one rule source allows
+// there, and the database stays the judge of every hard rule at «übernehmen». «Vorschlag laut App» (AUT-268).
+async function StoredProposalView({ institutionId, date, today, proposalId, self, back, limitsHref, personHref }: {
+  institutionId: string; date: string; today: string; proposalId: string | null;
+  /** This view without a proposal id (the form returns here on a refusal). */
+  self: string;
+  /** The week plan. */
+  back: string;
+  limitsHref: string | null; personHref: (id: string) => string;
+}) {
+  const { from, to } = draftPeriodRange("woche", date);
+  const title = weekTitle(from, to, today);
+  const head = (
+    <>
+      <h2 className="text-lg font-bold">Planvorschlag · {title}</h2>
+      <p className="text-xs text-secondary" data-testid="heim-draft-mark">
+        {DRAFT_MARK} · {WORKING_TIME_LAW_MARK} · Vorschlag laut App, gespeichert. Noch nicht eingeteilt: erst «Übernehmen» teilt ein.
+      </p>
+    </>
+  );
+  const cancel = <Link href={back} className={`${btn} grid place-items-center`} data-testid="heim-draft-cancel">Zurück zum Plan</Link>;
+  const plan = await getDraftPlan(institutionId, from, to);
+  if (!plan) {
+    return <section aria-label="Planvorschlag" className="grid gap-3" data-testid="heim-draft">{head}<p role="alert">Der Plan konnte nicht geladen werden.</p>{cancel}</section>;
+  }
+  const input = draftInputFromPlan(plan, from, to);
+  // Only the fail-closed input checks here (no solver): limits and the weekly target.
+  const check = input ? (input.limits.fullTimeMinutesPerWeek === null ? buildDraft(input) : null) : null;
+  if (!input || check) return <NoDraft head={head} result={check} limitsHref={limitsHref} cancel={cancel} />;
+  const stored = proposalId ? await getDraftProposal(institutionId, proposalId) : null;
+  const again = <ProposeButton institutionId={institutionId} date={from} back={self} />;
+  if (!stored || stored.from !== from) {
+    return (
+      <section aria-label="Planvorschlag" className="grid gap-3" data-testid="heim-draft">
+        {head}
+        {proposalId && <p role="alert" data-testid="heim-draft-missing">Dieser Vorschlag ist nicht mehr vorhanden.</p>}
+        <NoPensumBlock plan={plan} from={from} to={to} personHref={personHref} />
+        <div className="flex flex-wrap gap-2">{again}{cancel}</div>
+      </section>
+    );
+  }
+  if (stored.applied) {
+    return (
+      <section aria-label="Planvorschlag" className="grid gap-3" data-testid="heim-draft">
+        {head}
+        <p data-testid="heim-draft-applied">Dieser Vorschlag wurde schon übernommen. Für Änderungen bitte neu vorschlagen.</p>
+        <div className="flex flex-wrap gap-2">{again}{cancel}</div>
+      </section>
+    );
+  }
+  const described = describeStored(input, stored);
+  if (described.result !== "ok") return <NoDraft head={head} result={described} limitsHref={limitsHref} cancel={cancel} />;
+  const shownRows = sortRows(stored.rows, plan);
+  const gaps = sortGaps(described.gaps, plan);
+  const places = openPlaces(gaps);
+  const choices = handChoices(input, stored.rows, places);
+  const indexOf = new Map(stored.rows.map((r, i) => [`${r.date}|${r.station_id}|${r.shift_type_id}|${r.staff_id}`, i]));
+  const station = new Map(plan.stations.map((x) => [x.id, x]));
+  const shift = new Map(plan.shift_types.map((t) => [t.id, t]));
+  const person = new Map(plan.staff.map((x) => [x.id, x]));
+  const shiftText = (id: string) => {
+    const t = shift.get(id);
+    return t ? `${t.label} ${shiftTimesText(t)}` : "";
+  };
+  const personText = (id: string) => {
+    const p = person.get(id);
+    return p ? `${p.display_name} (${gradeLabel(p.grade ?? null)})` : "";
+  };
+  const days = daysBetween(from, to).filter((d) => shownRows.some((r) => r.date === d) || gaps.some((g) => g.date === d));
+  const unmet = described.wishes.unmet;
+  const n = stored.rows.length;
+  const select = "min-h-11 w-full min-w-0 rounded-lg border border-stone-400 bg-white px-2 text-sm";
+  return (
+    <section aria-label="Planvorschlag" className="grid gap-3" data-testid="heim-draft" data-proposal={stored.id}>
+      {head}
+      <p className="font-semibold" data-testid="heim-draft-summary">
+        {n} {n === 1 ? "Dienst" : "Dienste"} vorgeschlagen · {gaps.length} {gaps.length === 1 ? "Lücke bleibt" : "Lücken bleiben"}
+        {" "}· berechnet in {stored.compute_ms} ms
+      </p>
+      {stored.class_held && (
+        <p className="text-sm" data-testid="heim-draft-class-held">{CLASS_HELD_TEXT}</p>
+      )}
+      <NoPensumBlock plan={plan} from={from} to={to} personHref={personHref} />
+      {described.wishes.total > 0 && (
+        <p className="text-sm" data-testid="heim-draft-wishes">Wünsche: {described.wishes.met} von {described.wishes.total} erfüllt.</p>
+      )}
+      {n === 0 && gaps.length === 0 && <p data-testid="heim-draft-empty">Nichts vorzuschlagen: Jeder Dienst mit Vorgabe ist besetzt.</p>}
+      <form action={applyProposal} className="grid gap-3">
+        <Hidden values={{ institution: institutionId, proposal: stored.id, back: self }} />
+        <p className="text-xs text-secondary" data-testid="heim-draft-edit-note">
+          Sie können jede Zeile ändern oder entfernen und offene Plätze von Hand besetzen. Die Auswahl zeigt nur Personen, die
+          nach den Regeln des Heims passen; beim Übernehmen prüft die Datenbank jede Zeile noch einmal.
+        </p>
+        {days.map((d) => (
+          <details key={d} open className="rounded-lg border border-stone-200 bg-white p-2" data-testid="heim-draft-day" data-date={d}>
+            <summary className="min-h-11 cursor-pointer py-2 font-semibold">{dayLabel(d)}</summary>
+            <ul className="grid gap-1 text-sm">
+              {shownRows.filter((r) => r.date === d).map((r) => {
+                const i = indexOf.get(`${r.date}|${r.station_id}|${r.shift_type_id}|${r.staff_id}`)!;
+                const options = choices.rows[i] ?? [r.staff_id];
+                return [
+                  <li key={`row-${i}`} data-testid="heim-draft-row"
+                    data-station={station.get(r.station_id)?.name} data-shift={shift.get(r.shift_type_id)?.code}>
+                    <span className="font-semibold">Neu:</span> {station.get(r.station_id)?.name} · {shiftText(r.shift_type_id)} · {personText(r.staff_id)}
+                  </li>,
+                  <li key={`edit-${i}`} data-testid="heim-draft-row-edit" className="pb-1">
+                    <label className="grid gap-1 text-xs text-secondary">
+                      Person für diesen Dienst
+                      <select name={`r${i}`} defaultValue={r.staff_id} className={select} data-testid="heim-draft-row-select">
+                        {options.map((id) => <option key={id} value={id}>{personText(id)}</option>)}
+                        <option value="">— Dienst entfernen —</option>
+                      </select>
+                    </label>
+                  </li>,
+                ];
+              })}
+              {gaps.filter((g) => g.date === d).map((g) => {
+                const mine = places.filter((p) => p.date === g.date && p.station_id === g.station_id && p.shift_type_id === g.shift_type_id);
+                return [
+                  <li key={`gap-${g.station_id}-${g.shift_type_id}`} className="text-rose-800" data-testid="heim-draft-gap"
+                    data-station={station.get(g.station_id)?.name} data-shift={shift.get(g.shift_type_id)?.code}>
+                    <span className="font-semibold">Lücke:</span> {station.get(g.station_id)?.name} · {shiftText(g.shift_type_id)} · {gapReasonText(g, gradeLabel)}
+                  </li>,
+                  ...mine.map((p) => {
+                    const k = places.indexOf(p);
+                    const options = choices.places.get(p.key) ?? [];
+                    if (options.length === 0) return null;
+                    return (
+                      <li key={`place-${k}`} data-testid="heim-draft-place" className="pb-1">
+                        <input type="hidden" name={`pc${k}`} value={`${p.date}|${p.station_id}|${p.shift_type_id}`} />
+                        <label className="grid gap-1 text-xs text-secondary">
+                          Person eintragen
+                          <select name={`p${k}`} defaultValue="" className={select} data-testid="heim-draft-place-select">
+                            <option value="">— offen lassen —</option>
+                            {options.map((id) => <option key={id} value={id}>{personText(id)}</option>)}
+                          </select>
+                        </label>
+                      </li>
+                    );
+                  }),
+                ];
+              })}
+            </ul>
+          </details>
+        ))}
+        <div className="flex flex-wrap gap-2">
+          {(n > 0 || places.some((p) => (choices.places.get(p.key) ?? []).length > 0)) && (
+            <button type="submit" data-testid="heim-draft-apply"
+              className="min-h-11 rounded-lg border border-emerald-800 bg-emerald-800 px-3 text-sm font-semibold text-white">
+              Vorschlag übernehmen ({n} {n === 1 ? "Dienst" : "Dienste"})
+            </button>
+          )}
+          {cancel}
+        </div>
+      </form>
       {unmet.length > 0 && (
         <details className="rounded-lg border border-stone-200 bg-white p-2" data-testid="heim-draft-unmet">
           <summary className="min-h-11 cursor-pointer py-2 font-semibold">{unmet.length} {unmet.length === 1 ? "Wunsch" : "Wünsche"} nicht erfüllt</summary>

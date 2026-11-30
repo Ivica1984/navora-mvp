@@ -3630,7 +3630,7 @@ isOneToOne: false
 { Args: { "p_ends_on": string,"p_institution_id": string,"p_kind"?: string,"p_staff_id": string,"p_starts_on": string }; Returns: Json
                            },
 "institution_record_draft_proposal":
-{ Args: { "p_class_held": boolean,"p_class_missing": Json,"p_from": string,"p_institution_id": string,"p_proposal_id": string,"p_reason": string,"p_rows": Json,"p_solver": string,"p_to": string }; Returns: Json
+{ Args: { "p_class_held": boolean,"p_class_missing": Json,"p_compute_ms": number,"p_from": string,"p_institution_id": string,"p_proposal_id": string,"p_reason": string,"p_rows": Json,"p_solver": string,"p_to": string }; Returns: Json
                            },
 "institution_remove_absence":
 { Args: { "p_absence_id": string }; Returns: Json
