@@ -1028,6 +1028,78 @@
         "dl.proposal_id = pid and dl.visit_id = x.id",
         "'held_by_take', hb"
       ]
+    },
+    {
+      "name": "public.institution_add_rule_note",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "assert_access_open",
+        "is_institution_member(p_institution_id, array['lead', 'planner'])",
+        "institution_audit",
+        "on conflict (institution_id, create_key) do nothing",
+        "note_text_not_valid",
+        "s.institution_id = p_institution_id",
+        "t.institution_id = p_institution_id"
+      ]
+    },
+    {
+      "name": "public.institution_confirm_rule_note_staffing",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "assert_access_open",
+        "is_institution_member(p_institution_id, array['lead'])",
+        "institution_id = p_institution_id for update",
+        "'duplicate'",
+        "public.institution_set_staffing_rule(",
+        "institution_audit"
+      ]
+    },
+    {
+      "name": "public.institution_confirm_rule_note_wish",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "assert_access_open",
+        "is_institution_member(p_institution_id, array['lead', 'planner'])",
+        "institution_id = p_institution_id for update",
+        "'duplicate'",
+        "public.institution_set_staff_wishes(",
+        "institution_audit"
+      ]
+    },
+    {
+      "name": "public.institution_mark_rule_note_not_mappable",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "assert_access_open",
+        "is_institution_member(p_institution_id, array['lead', 'planner'])",
+        "institution_id = p_institution_id for update",
+        "institution_audit"
+      ]
+    },
+    {
+      "name": "public.institution_delete_rule_note",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "assert_access_open",
+        "is_institution_member(p_institution_id, array['lead', 'planner'])",
+        "institution_id = p_institution_id for update",
+        "institution_audit"
+      ]
+    },
+    {
+      "name": "public.institution_rule_notes",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "is_institution_member(p_institution_id, array['lead', 'planner'])",
+        "n.institution_id = p_institution_id",
+        "when n.status <> 'confirmed' then false"
+      ]
     }
   ]
 }
