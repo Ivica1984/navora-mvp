@@ -16,6 +16,58 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-11-30 05:42 CET: gate on **#1975** HD-3b «Optimierer in /heim einschalten, mit manuellem Übersteuern», new head `2ee75da138ff9dbe10730044ab008f15e40999f8` (PO gate start 05:39, FE-089 (2), FE-097; renewed ready report [`Paket prüfbereit:`](https://github.com/Ivica1984/navora-mvp/pull/1975#issuecomment-7268488368) 04:07 UTC). Delta review `d083511e..2ee75da1` only; the 04:35 review of `d083511e` stays the basis. **No blocking finding, no new finding.** **`cra-gate: #1975 2ee75da1 clear`** (gate «Simulation, synthetic data»; migration 0195 amended in place, not yet on `navora-staging`; fixed rules plus deterministic optimization, no model; not a clinical release, D-27). Per FE-089 (3) and the brief's fixed residual list, no new merge condition.
+
+### What I read (IMPLEMENTED, read by me)
+
+- `git diff d083511e 2ee75da1` (14 files; commits `63e46a10`, `2ee75da1` types-bot): migration `20261021000195_hd3b_stored_proposal.sql` (`seq bigint generated always as identity`, index `(institution_id, period_from, period_to, seq)`, `newer_proposal_id` in `institution_draft_proposal`, run lookup filtered by `institution_id` and the `proposal_superseded` refusal in `institution_apply_proposal`), the two canonical function files (same text), `proposal.ts` (`newer_proposal_id`, fail closed when absent or malformed), `rules.ts` `PROBLEM_TEXT.proposal_superseded`, `/heim` `StoredProposalView` superseded branch, pgTAP 193 §7b–§7d (plan 70 → 89), unit `hd3b-proposal-screen` (+4), e2e «an older proposal of the week is shown as replaced» (390 px), `database.types.ts`.
+- **Unchanged by the delta (checked with `git diff --stat`):** `propose.ts` (class guard, `classCap`, `guardProposal`), `CLASS_HELD_TEXT`, `handChoices`, `handChangeText`, canonical `institution_apply_draft.sql` (cell rule `:185-188`).
+- CI on `2ee75da1`: all six check runs `success` (API). Raw logs read by me: `db` job 141619757324 «193_hd3b_stored_proposal.test.sql … ok», «Files=190, Tests=7933», «Result: PASS»; `app` job 141619757511 «Test Files 188 passed (188)», `hd3b-proposal-screen` 32 ✓, `hd3b-propose` 14 ✓, `hd3b-describe` 7 ✓, `hd3b-no-solver-on-render` 3 ✓; `e2e` job 141619757640 «264 passed», the new superseded test present; `staging` job 141624618759 `supabase db push --dry-run` «Would push these migrations: 20261021000195_hd3b_stored_proposal.sql» (0195 not applied yet, so the in-place amendment of an unmerged migration is safe).
+
+### Gate questions of the PO (`cra`)
+
+- **Does the delta change my clear of `d083511e`?** No.
+  - **Guard against greedy:** `propose.ts` and the per-class check are untouched; the offered proposal is the same.
+  - **`CLASS_HELD_TEXT`:** unchanged; its unit «no clinical label and no weight» ✓ on this head.
+  - **Refused hand rows:** the cell rule is unchanged. §7b adds the stale case: a proposal taken over unchanged after an absence was entered; the database refuses the absent person's row (re-check per row), the difference reads `refused_unchanged` 1, `changed` 0, and the screen says «Keine Zeile von Hand geändert. 1 Zeile vom System abgelehnt (bleiben offen).» (unit ✓). That is the safe direction: the hard rule wins over the stored proposal, nothing is counted as the lead's decision, and the open place stays visible.
+  - **`proposal_superseded`:** fail-closed. It runs after the `FOR UPDATE` lock and after `already_applied`, writes no row, run or audit event (pgTAP §7c ✓), and the `/heim` page offers no «übernehmen» for an older proposal. A stale reference can no longer be taken over from another tab or the browser history, so the change log never compares with an outdated plan. The residual race (a newer proposal recorded while an older one is applied) has no safety effect, because `institution_apply_draft` re-checks every row (agree with `eng` and the ADR-238 addendum).
+  - **Home filter §7d:** defence in depth; the answer carries nothing of another home's run (pgTAP ✓). No health data involved.
+- **Is the superseded notice free of any clinical label?** Yes. «Für diese Woche gibt es einen neueren Vorschlag. Dieser hier kann nicht mehr übernommen werden.», «Neuesten Vorschlag öffnen» and the `proposal_superseded` message («… es wurde nichts eingeteilt. Bitte den neuesten Vorschlag öffnen.») name only the order of proposals and that nothing was written; no grade, risk, weight or quality term. Wording and placement stay with `uxa`.
+
+### Findings
+
+No new finding.
+
+Note on **CGR-301** (advisory, S2; status unchanged, follow-up HD-3b-F1): §7b shows a second way the applied plan can end with more places without the required grade than the guarded proposal, without a hand change: a row refused at «übernehmen» (here an absence entered after «Plan vorschlagen»). The open place is visible («bleiben offen»), but not which shift class it is in. Remedy (a) of CGR-301 (class delta of the applied rows against the stored proposal, named after «übernehmen») should count refused rows as well as hand changes; pgTAP (c) can reuse §7b with an HF night row. No merge condition.
+
+Nit (no ID; follows `eng` item 4): «superseded» compares equal `period_from`/`period_to`; with HD-3b-F-MONAT (month periods) an overlapping week and month proposal will not mark each other. No safety effect (rows re-checked); the brief of HD-3b-F-MONAT should state which proposal is the reference then.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #1975 HD-3b | `2ee75da1` | **`cra-gate: #1975 2ee75da1 clear`** (gate «Simulation, synthetic data»). Replaces my line on `d083511e` for PO_MERGE_PROCESS §4 condition 2. CGR-301 advisory to HD-3b-F1. `aia`, `uxa` with the PO on this head. Merge and acceptance with the PO (`ci` on the merge commit, `staging` applies 0195, `staging-smoke` path 13, `ci-repeat` 10/10). |
+| #1981 `eng` docs | `ec998dd3` | docs only (journal, delta review); no clinical content. No gate line needed. |
+
+### Findings closed with evidence
+
+- None new. CGR-299 stays closed on `2ee75da1` (`propose.ts` unchanged; `hd3b-propose` 14 ✓ in `app` 141619757511); effective when #1975 is merged.
+
+### Still open (unchanged)
+
+- HD-3a-F3-F1 (S2 before real staff), HD-3a-F3-F2; CGR-290 (`HD-3s-F2-F2`), CGR-287 (`lca`/Clinical Owner); rest-time rule in the order path UNKNOWN (CGR-221); CR-263 with `lca`/owner; CGR-296, CGR-298 (advisory); CGR-300 (advisory, HD-3b-0-P); CGR-301 (advisory, HD-3b-F1).
+
+### Contradictions found (reported, not resolved)
+
+- Stored `cra` prompt still says «currently Block BK»; *Active now* names HEIM-DP; I followed `NEXT_CAPABILITY.md` (FE-079 (2)).
+
+### Decisions requested
+
+- **po:** carry the CGR-301 note above (refused rows in the class delta) into HD-3b-F1; no merge condition for #1975.
+- **Clinical Owner (D-27), before real residents:** unchanged from 04:35 (grade in an under-staffed cell; «not worse than greedy» as floor vs. an adequacy level). UNKNOWN until set with a source.
+
+---
+
 ## 2026-11-30 04:35 CET: gate on **#1975** HD-3b «Optimierer in /heim einschalten, mit manuellem Übersteuern», head `d083511e` (ready report [`Paket prüfbereit:`](https://github.com/Ivica1984/navora-mvp/pull/1975) 03:24 UTC); specification review of brief **HD-3b** (approved by `po` 03:05, on `recovery/main` `82819f68`). **No blocking finding.** **`cra-gate: #1975 d083511e clear`** (gate «Simulation, synthetic data»; migration 0195; fixed rules plus deterministic optimization, no model; not a clinical release, D-27). Per FE-089 (3) and the brief's fixed residual list, new findings go to named follow-up items.
 
 ### What I read (IMPLEMENTED, read by me)
