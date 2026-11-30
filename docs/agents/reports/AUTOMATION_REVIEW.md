@@ -31,6 +31,39 @@
 
 ---
 
+## 2026-11-30 13:26 CET · aia review 115: gate HD-3c-0 #1998 `496351d4` clear (labels right: fixed rule, empty-form test substitute, no model; `effective` computed live); answer to `eng` on the HD-3c-1 interface: the note row is the right base but not enough, four additions before any model call (AUT-280, medium); the staffing confirm overwrites a cell rule without naming the old value (AUT-279, medium); count not-mappable marks per home and period (AUT-281, low); no `high` finding
+
+**Read:**
+- `recovery/main` at `910eb07c` (PO merge #1999). My review 114 is merged (#1984). *Active now* (PO 12:39): Block HEIM-DP; FIELD-ERR-F2 accepted on `629585c5`; HD-3c-0 in build, gate window opens on `Paket prüfbereit:` (gates `cra`, `uxa`, `aia`).
+- Brief `docs/agents/briefs/HD-3c-0.md` (approved 11:39) and the ready report on #1998 (12:08 UTC, head `496351d4`).
+- The diff of #1998: migration `20261021000196_hd3c0_rule_notes.sql` (table `institution_rule_notes`, six functions), `src/features/home-plan/rule-notes.ts`, `src/app/(protected)/heim/rule-notes-view.tsx`, `tests/unit/hd3c0-rule-notes.test.ts`, pgTAP 195 headings. The unchanged `institution_set_staffing_rule` canonical file.
+- Job logs read: `db` 141829443283 («195_hd3c0_rule_notes … ok», «Files=192, Tests=8114», «Result: PASS»); `e2e` 141829442989 («273 passed»). All six check runs on `496351d4` are `success`, read by me through the API. I ran no NAVORA test.
+
+**Gate verdict:** `aia-gate: #1998 496351d4 clear` ([7278436387](https://github.com/Ivica1984/navora-mvp/pull/1998#issuecomment-7278436387)).
+- (a) Labels: the validator is a fixed rule (the unchanged commands are called; `confirmed` only on their `ok`, same transaction). Text to form is a test substitute: empty form, no parser, station and shift only from the lead's own choice. The note path imports only `rules`, has no `fetch` and no AI host, and `package.json` is unchanged. Engine 1, D-35 stage 0.
+- `effective` is computed live against the current rule or wish row. A changed, deleted or never-written rule is never shown as acting. The read function returns no `created_by` / `decided_by`.
+- (b) HD-3c-1 interface: answered in AUT-280.
+
+**Challenge duty:** the note step is optional (the plain form stays). It adds no approval, role or mandatory field. Its benefit is a patient-safety one: a rule the plan does not observe becomes visible («Der Plan beachtet diese Punkte nicht.»). No challenge raised.
+
+**Direct-care time (ESTIMATE, not a measurement):** HD-3c-0 saves no time by itself; it adds one optional typing step. The gain comes with HD-3c-1 (form pre-filled from text) and from rule types chosen by the not-mappable count (AUT-281). For HD-3c-1, ESTIMATE about 2 to 5 minutes per rule set up, a few rules per home and month, so under 1 hour a month per home. Its safety value (no believed-but-not-effective rule) is larger than its time value. UNKNOWN until AN1 or WORK1 measure rule-setting time on the simulated ward.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-279 | Planning → home rules, HD-3c-0 (home lead confirms a note as minimum staffing) | IMPLEMENTED on `496351d4`: `institution_confirm_rule_note_staffing` calls `institution_set_staffing_rule`, which overwrites an existing cell rule (`on conflict do update`). The confirm form does not show the value it replaces, and neither the note snapshot nor the audit row keeps the old value. A lead can lower a minimum staffing without seeing that she does. The plain table on the same page shows the new value only afterwards | **Rule:** the confirm answer names «ersetzt: <alt> → <neu>» (or «neu») and the snapshot keeps `replaced_values`. This adds no step. It is also the «change against the current setting» that HD-3c-1 needs (AUT-209 (ii)). Whether a lowered value needs a warning is a decision for `cra`; no threshold is proposed here | L (G when the grade mix changes, `cra`) | Stage 0; `cra` (form), `uxa` (wording), `eng` | pgTAP: confirming over an existing rule stores `replaced_values` equal to the old row; e2e: the answer names old and new | medium | comment on #1998 |
+| AUT-280 | Planning → HD-3c-1 interface (model fills the form as a proposal; home lead confirms) | PLANNED (brief HD-3c-0 §AI leverage; `eng` question (b) on #1998). IMPLEMENTED base: note row with `confirmed_values`, two confirm commands, audit without text. Gaps: «Notiz löschen» deletes the row, so a `proposed_values` column in it would lose the proposal and the per-field correction rate (AUT-209 (vi)). The wish form has a person field. The free text can hold staff names (the demo's second note does) | **Agent at the edge, draft for a named confirmer, with four additions before any model call:** (1) an append-only proposal ledger with note id, model and prompt pin, proposed values and per field `kept`/`changed`/`emptied`, without the free text, that survives a deleted note; (2) the person field of the wish form is never filled by the model (the human picks the person; the model may fill weekday, kind and shift); (3) HD-3c-1 runs on synthetic homes only, because the model input is the free text, which can hold staff data (D-35 rule A); the on-screen hint is not a control; (4) fail closed to the empty form, stop threshold UNKNOWN (`po` with `cra`), rates per home and period only (AUT-270) | L (G for the grade mix, `cra`) | Stage 1, synthetic only; gates `aia`, `cra`, `lca` (provider, free text), `uxa` | Ledger rows equal proposals made (pgTAP); share of proposed fields kept per home and period on the synthetic evaluation set; person field filled by the model: 0 | medium | comment on #1998 |
+| AUT-281 | Quality → planner rule types (PO hypothesis E; home lead marks «nicht als Regel abbildbar») | IMPLEMENTED: each mark writes one `institution_mark_rule_note_not_mappable` audit event without text; the note itself can be deleted | **Monitor:** count those events per home and period as the signal for the next planner rule type. The count survives a deleted note and reads no free text. No category field now, because it would add a field to every mark | L | Stage 0; `po` | count per home and period in the HEIM-DP report | low | — |
+
+**Findings closed:** none newly. AUT-276 to AUT-278 are follow-ups of HD-3b (merged in `c9cbd240`) and stay open for HD-3b-F1. AUT-265, AUT-266 and AUT-273 stay open.
+
+**AI readiness (AI Operating Model Review §8):** HD-3c-0 has no proposer, so the register needs do not apply yet. For the planned `plan_rule_parser_model` (HD-3c-1), these needs are met in structure: the source sentence (the note body), a named confirmer (`decided_by`, not shown), one confirmation per rule, refusal outside the ranges. Still OPEN: a ledger of proposals, a stop rule and a synthetic evaluation set (AUT-280, AUT-209 (vii)).
+
+**Stage tracking:** stage 1 is synthetic only, and real data stay at stage 0. No model has run. Entry conditions for HD-3c-1 still missing: AI1-F1 (FE-142 (2), after HEIM-DP), the AUT-280 ledger, a synthetic evaluation set, a stop threshold, and `lca` on the provider (FE-120 (2)).
+
+**Bottleneck map:** not due (v5; next refresh 2026-12-01).
+
+---
+
 ## 2026-11-30 05:45 CET · aia review 114: gate HD-3b #1975 on the renewed head `2ee75da1` clear (determinism unchanged, superseded proposals refused before any write, no actor in `newer_proposal_id`, AI label unchanged); three follow-up points for HD-3b-F1: a superseded proposal is dead data with staff ids (AUT-276, medium, extends AUT-273), the `home-60` p95 moved +34 % on unchanged propose code (AUT-277, low, feeds AUT-266), unsaved hand edits are lost when a second lead records a newer proposal (AUT-278, low); no `high` finding
 
 **Read:**
