@@ -10,6 +10,8 @@ import { offerMinutes } from "@/features/cover/rules";
 import { MEMBER_OVERLAP_SELF_TEXT, memberOverlapAfterSave } from "@/features/visits/member-overlap-rules";
 import { earliestTakeableToday, formatDayLabel, formatTime } from "@/features/field/rules";
 import { OPEN_VISITS_UNQUALIFIED_TEXT, splitOpenVisits } from "@/features/field/qualification";
+import { fieldStateKey, runFieldStep, type StepInterruption } from "@/features/field/action-failure";
+import InterruptedAlert from "./interrupted-alert";
 
 function useAbsenceRun() {
   const router = useRouter();
@@ -228,6 +230,8 @@ export function OpenVisitsSection({ open: all, today, unqualifiedTeams = [] }: {
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [takenOverlap, setTakenOverlap] = useState(false);
+  // FIELD-ERR-F2 (PO amendment 09:39, decision 3): a take that threw, and the stored open list at the failure.
+  const [interrupted, setInterrupted] = useState<StepInterruption | null>(null);
   // UX2-22 (uxa 16:10, po 16:24; ADR-124): visits of a team where her qualification is missing are not offered; when
   // nothing else is open, the section keeps its heading without a count, in `info`, and one line only.
   const { shown: open, withheld } = splitOpenVisits(all, unqualifiedTeams);
@@ -239,21 +243,28 @@ export function OpenVisitsSection({ open: all, today, unqualifiedTeams = [] }: {
       </section>
     );
   }
-  if (open.length === 0) return null;
+  // FIELD-ERR-F2: the section stays while it shows an interruption, even when the reloaded list is empty.
+  if (open.length === 0 && !interrupted) return null;
+  const openKey = fieldStateKey(all.map((o) => o.visit_id));
   // UX1-6a: while collapsed, the earliest visit of today she may take stays one tap away in the header.
   const first = expanded ? null : earliestTakeableToday(open, today);
 
   // PLAN3-16 (ADR-161): `shown` is whether her overlap line ("überschneidet sich mit deinem Einsatz …") was on screen
   // at the take; the server's fact (any team) is stated after the take when it was not. Never a refusal.
   async function take(visitId: string, shown: boolean) {
-    setPending(visitId);
-    setError(null);
     setTakenOverlap(false);
-    const result = await takeOpenVisit({ visitId, idempotencyKey: crypto.randomUUID(), memberOverlapShown: shown });
-    setPending(null);
-    if (!result.ok) setError(result.error);
-    else setTakenOverlap(memberOverlapAfterSave(shown, result.memberOverlap));
-    router.refresh();
+    const outcome = await runFieldStep(
+      "take",
+      openKey,
+      () => takeOpenVisit({ visitId, idempotencyKey: crypto.randomUUID(), memberOverlapShown: shown }),
+      { setPending: (on) => setPending(on ? visitId : null), setError, setInterrupted, refresh: () => router.refresh() },
+      { refreshOnRefusal: true },
+    );
+    if (outcome.kind === "done") {
+      const result = outcome.result;
+      if (result.ok) setTakenOverlap(memberOverlapAfterSave(shown, result.memberOverlap));
+      router.refresh();
+    }
   }
 
   return (
@@ -265,6 +276,7 @@ export function OpenVisitsSection({ open: all, today, unqualifiedTeams = [] }: {
           {expanded ? "Weniger anzeigen" : "Alle anzeigen"}
         </button>
       </div>
+      <InterruptedAlert interruption={interrupted} currentKey={openKey} />
       {error && <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>}
       {takenOverlap && (
         <p role="status" data-testid="member-overlap-after-save" data-tone="info" className="rounded-lg border border-stone-300 bg-white p-2 text-stone-700">

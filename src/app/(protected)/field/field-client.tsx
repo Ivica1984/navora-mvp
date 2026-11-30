@@ -68,6 +68,9 @@ import { openReportsText } from "@/features/admin/rules";
 import { REASON_LABEL as LIFECYCLE_REASON_LABEL, doorNoteText } from "@/features/lifecycle/rules";
 import { ACCESS_CATEGORY } from "@/features/door/rules";
 import { createReportDraft } from "@/features/field/report-commands";
+import { catchInterruption, correctionIntent, fieldStateKey, heldAfterOutcome, keyForIntent, reportStateKey, runFieldStep, type HeldIntentKey, type StepInterruption } from "@/features/field/action-failure";
+import { runVisitAction } from "@/features/field/visit-action";
+import InterruptedAlert from "./interrupted-alert";
 import type { CountersignItem, DoorNote, ReturnedItem, SafetyAlert, SafetyAlertHistoryEntry, TeamOpenReport } from "@/features/field/queries";
 import { AccessRow, SafetyAlertRow } from "@/components/door/SafetyAlertForm";
 import type { CoverOffer, MyCover } from "@/features/cover/queries";
@@ -469,6 +472,8 @@ function VisitCard({
   const router = useRouter();
   const [pending, setPending] = useState<FieldAction | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // FIELD-ERR-F2: a status step that threw, with the stored state at the failure.
+  const [interrupted, setInterrupted] = useState<StepInterruption | null>(null);
   // UX1-8: the card's "Mehr" menu (first tap) and the action chosen in it (second tap opens its form with the consequence).
   const [moreOpen, setMoreOpen] = useState(false);
   const [moreAction, setMoreAction] = useState<"cancel" | "hold" | null>(null);
@@ -511,25 +516,30 @@ function VisitCard({
     if (focusOnMount) articleRef.current?.focus();
   }, [focusOnMount]);
 
+  // FIELD-ERR-F2: the stored facts this card shows; a step that threw compares against them (CGR-297 (1)).
+  const visitKey = fieldStateKey(visit.status, visit.suspended, visit.system_end_reason, visit.visit_date, visit.events);
+  const reportKey = reportStateKey(report);
+  const stepHooks = {
+    setPending: (on: boolean) => { if (!on) setPending(null); },
+    setError,
+    setInterrupted,
+    refresh: () => router.refresh(),
+  };
+
   async function run(action: FieldAction) {
     setPending(action);
-    setError(null);
-    // One idempotency key per tap: a retried request is applied at most once (T10).
-    const result = await COMMANDS[action]({ visitId: visit.visit_id, idempotencyKey: crypto.randomUUID() });
-    // F7: completing opens the report draft at once (built from the visit data). If the database refuses
-    // the draft (e.g. no recorded start), the F6 "create" step stays available on the card.
-    let draftError: string | null = null;
-    if (result.ok && action === "complete") {
-      const draft = await createReportDraft({ visitId: visit.visit_id, summary: null, idempotencyKey: crypto.randomUUID() });
-      if (!draft.ok) draftError = `Einsatz abgeschlossen, aber der Bericht konnte nicht automatisch entstehen: ${draft.error}`;
-    }
-    setPending(null);
-    if (!result.ok) setError(result.error);
-    else if (draftError) setError(draftError);
-    // BK-e1c (PROPOSED, `uxa`): a completed carried visit is no longer listed on this day; go to its own day.
-    const next = result.ok && action === "complete" && !draftError ? afterCompleteHref(visit) : null;
-    if (next) router.push(next);
-    else router.refresh();
+    await runVisitAction(action, {
+      command: COMMANDS[action],
+      createDraft: createReportDraft,
+      visitId: visit.visit_id,
+      stateKey: visitKey,
+      reportKey,
+      // BK-e1c (PROPOSED, `uxa`): a completed carried visit is no longer listed on this day; go to its own day.
+      afterCompleteHref: afterCompleteHref(visit),
+      hooks: stepHooks,
+      push: (href) => router.push(href),
+      mintKey: () => crypto.randomUUID(),
+    });
   }
 
   return (
@@ -667,6 +677,8 @@ function VisitCard({
         cancelRequested={moreAction === "cancel"} onCancelClosed={() => setMoreAction(null)}
       />
 
+      <InterruptedAlert interruption={interrupted} currentKey={interrupted?.scope === "report" ? reportKey : visitKey} className="mt-3" />
+
       {error && (
         <p role="alert" data-testid="command-error" className="mt-3 rounded-lg border border-amber-800 bg-amber-50 p-3 text-sm font-semibold text-stone-900">
           {error}
@@ -762,6 +774,8 @@ function Observations({
   notes: FieldNote[];
 }) {
   if (!canRecord && notes.length === 0) return null;
+  // FIELD-ERR-F2: the stored observations this card shows (what counts after a step that threw).
+  const notesKey = fieldStateKey(notes.map((n) => [n.id, n.content, n.for_handover, n.edited]));
   return (
     <section aria-label="Beobachtungen" className="mt-3 grid gap-2 text-sm">
       <h3 className="font-bold">Beobachtungen</h3>
@@ -769,12 +783,12 @@ function Observations({
         <ul className="grid gap-2">
           {notes.map((note) => (
             <li key={note.id}>
-              <ObservationEntry visitId={visitId} note={note} locked={locked} />
+              <ObservationEntry visitId={visitId} note={note} locked={locked} notesKey={notesKey} />
             </li>
           ))}
         </ul>
       )}
-      {canRecord && !locked && <ObservationForm visitId={visitId} supersedesId={null} />}
+      {canRecord && !locked && <ObservationForm visitId={visitId} supersedesId={null} notesKey={notesKey} />}
       {canRecord && locked && (
         <p data-testid="facts-locked" className="text-xs text-secondary">
           {lockedHint}
@@ -784,13 +798,14 @@ function Observations({
   );
 }
 
-function ObservationEntry({ visitId, note, locked }: { visitId: string; note: FieldNote; locked: boolean }) {
+function ObservationEntry({ visitId, note, locked, notesKey }: { visitId: string; note: FieldNote; locked: boolean; notesKey: string }) {
   const [editing, setEditing] = useState(false);
   if (editing) {
     return (
       <ObservationForm
         visitId={visitId}
         supersedesId={note.id}
+        notesKey={notesKey}
         initialContent={note.content}
         initialHandover={note.for_handover}
         onDone={() => setEditing(false)}
@@ -824,12 +839,14 @@ function ObservationEntry({ visitId, note, locked }: { visitId: string; note: Fi
 function ObservationForm({
   visitId,
   supersedesId,
+  notesKey,
   initialContent = "",
   initialHandover = false,
   onDone,
 }: {
   visitId: string;
   supersedesId: string | null;
+  notesKey: string;
   initialContent?: string;
   initialHandover?: boolean;
   onDone?: () => void;
@@ -839,21 +856,23 @@ function ObservationForm({
   const [error, setError] = useState<string | null>(null);
   const [formKey, setFormKey] = useState(0);
 
+  // FIELD-ERR-F2: an observation that threw; `key` is the list of observations this card showed then.
+  const [interrupted, setInterrupted] = useState<StepInterruption | null>(null);
+
   async function save(form: FormData) {
-    setPending(true);
-    setError(null);
-    const result = await recordObservation({
-      visitId,
-      content: String(form.get("content") ?? ""),
-      forHandover: form.get("handover") === "on",
-      supersedesId,
-      idempotencyKey: crypto.randomUUID(),
-    });
-    setPending(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
+    const outcome = await runFieldStep(
+      "observe",
+      notesKey,
+      () => recordObservation({
+        visitId,
+        content: String(form.get("content") ?? ""),
+        forHandover: form.get("handover") === "on",
+        supersedesId,
+        idempotencyKey: crypto.randomUUID(),
+      }),
+      { setPending, setError, setInterrupted, refresh: () => router.refresh() },
+    );
+    if (outcome.kind !== "done") return;
     setFormKey((k) => k + 1); // clears the form for the next observation
     onDone?.();
     router.refresh();
@@ -861,7 +880,15 @@ function ObservationForm({
 
   const label = supersedesId ? "Beobachtung ändern" : "Neue Beobachtung";
   return (
-    <form key={formKey} action={save} className="grid gap-2 rounded-lg border border-stone-200 p-2">
+    // AUT-256 / FIELD-ERR-F2: submitted without a form action, so a throw or refusal never resets the typed text.
+    <form
+      key={formKey}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save(new FormData(event.currentTarget));
+      }}
+      className="grid gap-2 rounded-lg border border-stone-200 p-2"
+    >
       <label className="grid gap-1">
         <span className="text-xs font-semibold">{label}</span>
         <textarea
@@ -877,6 +904,7 @@ function ObservationForm({
         <input name="handover" type="checkbox" defaultChecked={initialHandover} className="size-5" />
         <span>Für die Übergabe markieren</span>
       </label>
+      <InterruptedAlert interruption={interrupted} currentKey={notesKey} />
       {error && (
         <p role="alert" data-testid="command-error" className="rounded-lg border border-amber-800 bg-amber-50 p-2 font-semibold text-stone-900">
           {error}
@@ -930,6 +958,12 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
   const [error, setError] = useState<string | null>(null);
   const label = EVENT_LABEL[event.type] ?? event.type;
 
+  // FIELD-ERR-F2: a correction that threw, and the stored time line of this event at the failure.
+  const [interrupted, setInterrupted] = useState<StepInterruption | null>(null);
+  const eventKey = fieldStateKey(event.at, event.corrected, event.recorded_at, event.reason);
+  // PO amendment 09:39, decision 1 (a): one key per correction intent, kept until a definitive answer.
+  const heldKey = useRef<HeldIntentKey | null>(null);
+
   async function save(form: FormData) {
     if (!event.id) return;
     const time = String(form.get("time") ?? "");
@@ -939,19 +973,17 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
       setError("Bitte eine gültige Uhrzeit angeben.");
       return;
     }
-    setPending(true);
-    setError(null);
-    const result = await correctVisitTime({
-      eventId: event.id,
-      correctedAt,
-      reason,
-      idempotencyKey: crypto.randomUUID(),
-    });
-    setPending(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
+    const eventId = event.id;
+    const held = keyForIntent(heldKey.current, correctionIntent(eventId, correctedAt, reason), () => crypto.randomUUID());
+    heldKey.current = held;
+    const outcome = await runFieldStep(
+      "correct_time",
+      eventKey,
+      () => correctVisitTime({ eventId, correctedAt, reason, idempotencyKey: held.key }),
+      { setPending, setError, setInterrupted, refresh: () => router.refresh() },
+    );
+    heldKey.current = heldAfterOutcome(held, outcome);
+    if (outcome.kind !== "done") return;
     setEditing(false);
     router.refresh();
   }
@@ -980,7 +1012,14 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
         )}
       </div>
       {editing && (
-        <form action={save} className="mt-2 grid gap-2">
+        // AUT-256 / FIELD-ERR-F2: submitted without a form action, so the typed reason stays after a throw or refusal.
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save(new FormData(e.currentTarget));
+          }}
+          className="mt-2 grid gap-2"
+        >
           <label className="grid gap-1">
             <span className="text-xs font-semibold">Richtige Uhrzeit</span>
             <input
@@ -1002,6 +1041,7 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
               className="rounded-lg border border-stone-300 bg-white p-2"
             />
           </label>
+          <InterruptedAlert interruption={interrupted} currentKey={eventKey} />
           {error && (
             <p role="alert" data-testid="command-error" className="rounded-lg border border-amber-800 bg-amber-50 p-2 font-semibold text-stone-900">
               {error}
@@ -1011,7 +1051,7 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
             <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
               {pending ? "Wird gespeichert …" : "Korrektur speichern"}
             </button>
-            <button type="button" onClick={() => { setEditing(false); setError(null); }} className="min-h-11 rounded-lg border border-stone-300 font-semibold">
+            <button type="button" onClick={() => { setEditing(false); setError(null); setInterrupted(null); }} className="min-h-11 rounded-lg border border-stone-300 font-semibold">
               Abbrechen
             </button>
           </div>
@@ -1069,6 +1109,9 @@ function MoveToToday({ visit, today }: { visit: FieldVisit; today: string }) {
   const [reload, setReload] = useState(false);
   const [timesEpoch, setTimesEpoch] = useState(0);
   const [reasonText, setReasonText] = useState("");
+  // FIELD-ERR-F2: a move that threw, and the stored visit (day, times, status) at the failure.
+  const [interrupted, setInterrupted] = useState<StepInterruption | null>(null);
+  const moveKey = fieldStateKey(visit.visit_date, visit.time_start, visit.time_end, visit.status);
   const dayNoteRef = useRef<HTMLParagraphElement>(null);
   // VIS2-1 / VIS2-5 (1): the overlap for the times in the form, re-read as they change and when the form is offered again.
   const overlap = useOverlapNote(null, visit.visit_id, { date: shownDay, start: typed.start, end: typed.end }, shownDay, open);
@@ -1102,6 +1145,7 @@ function MoveToToday({ visit, today }: { visit: FieldVisit; today: string }) {
     setDayNote(null);
     setReload(false);
     setReasonText("");
+    setInterrupted(null);
     setTimesEpoch((n) => n + 1);
     setOpen(true);
     void getMoveLeavesFact(visit.visit_id).then(setLeaves, () => setLeaves(null));
@@ -1111,12 +1155,15 @@ function MoveToToday({ visit, today }: { visit: FieldVisit; today: string }) {
     returnFocus.current = true;
     setOpen(false);
     setError(null);
+    setInterrupted(null);
   }
 
   async function submit(form: FormData) {
     setPending(true);
     setError(null);
-    const result = await moveVisitToToday({
+    setInterrupted(null);
+    const failedKey = moveKey;
+    const caught = await catchInterruption(() => moveVisitToToday({
       visitId: visit.visit_id,
       // VIS1-10: the date shown as "Heute" in this form; the database moves to its today only if it is this one.
       date: String(form.get("shown") ?? shownDay),
@@ -1125,8 +1172,15 @@ function MoveToToday({ visit, today }: { visit: FieldVisit; today: string }) {
       reason: String(form.get("reason") ?? ""),
       idempotencyKey: crypto.randomUUID(),
       overlapShown: overlap.shown,
-    });
+    }));
     setPending(false);
+    if (caught.interrupted) {
+      // FIELD-ERR-F2: nothing is claimed; the form stays open with the typed times and reason; the stored day reloads.
+      setInterrupted({ kind: "move_today", key: failedKey });
+      router.refresh();
+      return;
+    }
+    const result = caught.result;
     if (!result.ok && "dayChanged" in result) {
       const next = afterDayChanged(result.today, result.visitDate);
       if (next.kind === "reload") {
@@ -1189,8 +1243,12 @@ function MoveToToday({ visit, today }: { visit: FieldVisit; today: string }) {
   }
 
   return (
+    // FIELD-ERR-F2 / AUT-256: submitted without a form action, so a throw never resets the typed times.
     <form
-      action={submit}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit(new FormData(e.currentTarget));
+      }}
       onChange={(e) => {
         const f = new FormData(e.currentTarget);
         setTyped({ start: String(f.get("start") ?? ""), end: String(f.get("end") ?? "") });
@@ -1249,6 +1307,7 @@ function MoveToToday({ visit, today }: { visit: FieldVisit; today: string }) {
           className="w-full min-w-0 rounded-lg border border-stone-300 bg-white p-2 text-base font-normal" />
       </label>
       <p className="text-secondary">{MOVE_TO_TODAY_HINT}</p>
+      <InterruptedAlert interruption={interrupted} currentKey={moveKey} />
       {error && (
         <p role="alert" data-testid="move-to-today-error" className="rounded-lg border border-amber-800 bg-amber-50 p-3 font-semibold text-stone-900">
           {error}
