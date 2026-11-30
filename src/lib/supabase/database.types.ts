@@ -3647,7 +3647,7 @@ isOneToOne: false
 { Args: { "p_confirm_rules"?: (string)[],"p_institution_id": string,"p_shift_type_id": string,"p_staff_id": string,"p_station_id": string,"p_work_date": string }; Returns: Json
                            },
 "institution_confirm_rule_note_staffing":
-{ Args: { "p_institution_id": string,"p_note_id": string,"p_required_grade": string,"p_required_grade_count": number,"p_required_total": number,"p_shift_type_id": string,"p_station_id": string }; Returns: Json
+{ Args: { "p_confirm_lower"?: boolean,"p_institution_id": string,"p_note_id": string,"p_required_grade": string,"p_required_grade_count": number,"p_required_total": number,"p_shift_type_id": string,"p_station_id": string }; Returns: Json
                            },
 "institution_confirm_rule_note_wish":
 { Args: { "p_institution_id": string,"p_kind": string,"p_note_id": string,"p_shift_type_id": string,"p_staff_id": string,"p_weekday": number }; Returns: Json

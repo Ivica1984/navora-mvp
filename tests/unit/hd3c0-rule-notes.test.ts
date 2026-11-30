@@ -3,7 +3,9 @@
 // The planner reads no note: buildDraft's input is built from the plan alone, so the same plan gives the same draft.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { NOTE_TEXT, confirmedText, drafts, notMappable, noteScope, parseRuleNotes } from "@/features/home-plan/rule-notes";
+import {
+  NOTE_TEXT, confirmedText, drafts, lowerText, notMappable, noteScope, parseLowerRequest, parseRuleNotes, withLowerRequest,
+} from "@/features/home-plan/rule-notes";
 import { messageText } from "@/features/home-plan/rules";
 
 const ST = "00000000-0000-4000-a000-0000000000a1";
@@ -49,7 +51,9 @@ describe("HD-3c-0 parseRuleNotes", () => {
 describe("HD-3c-0 wording", () => {
   it("an effective staffing note names station, shift and the confirmed rule", () => {
     const [n] = parseRuleNotes({ result: "ok", notes: [note({ status: "confirmed", target: "staffing_rule", confirmed_values: rule, effective: true })] })!;
-    expect(confirmedText(names, n)).toEqual({ effective: true, text: "Wirksam als Mindestbesetzung: Station Rhein · Früh: 2 Personen, davon mindestens 1 HF." });
+    // CGR-305 (a): the line says the rule applies on every day and that nothing else of the text acts.
+    expect(confirmedText(names, n)).toEqual({ effective: true,
+      text: "Wirksam als Mindestbesetzung an jedem Tag: Station Rhein · Früh: 2 Personen, davon mindestens 1 HF. Der Plan beachtet nur diese Werte, nichts anderes aus dem Text." });
   });
   it("a staffing note whose rule changed later is not shown as acting and names the current rule", () => {
     const [n] = parseRuleNotes({ result: "ok", notes: [note({ status: "confirmed", target: "staffing_rule", confirmed_values: rule,
@@ -87,6 +91,46 @@ describe("HD-3c-0 wording", () => {
       expect(messageText(c)?.kind, c).toBe("error");
     }
     expect(messageText("note_rule_not_valid")?.text).toMatch(/die Notiz bleibt Entwurf/);
+  });
+});
+
+describe("CGR-305: every day, and no silent lowering", () => {
+  const req = { note: "00000000-0000-4000-a000-0000000000c1", station: ST, shift: SH, total: 2, grade: "nurse_hf_fh", count: 1 };
+  const back = "/heim?ansicht=einstellungen&datum=2026-12-01";
+  const fromUrl = (url: string) => {
+    const q = new URLSearchParams(url.slice(url.indexOf("?") + 1));
+    return (k: string) => q.get(k) ?? undefined;
+  };
+  it("(a) the form text says every day and that the plan ignores the rest of the text", () => {
+    expect(NOTE_TEXT.everyDay).toMatch(/an jedem Tag/);
+    expect(NOTE_TEXT.everyDay).toMatch(/nichts anderes aus dem Text/);
+  });
+  it("(b) the would_lower return path round-trips the entered values and nothing else", () => {
+    const url = withLowerRequest(back, req);
+    expect(url.startsWith("/heim?")).toBe(true);
+    expect(url).not.toMatch(/Rhein|HF|Wochenende/);
+    expect(parseLowerRequest(fromUrl(url))).toEqual(req);
+    expect(parseLowerRequest(fromUrl(withLowerRequest(back, { ...req, grade: null, count: 0 })))).toEqual({ ...req, grade: null, count: 0 });
+  });
+  it("(b) a malformed or foreign request shows no box (fail closed)", () => {
+    const good = new URLSearchParams(withLowerRequest(back, req).split("?")[1]);
+    const variant = (k: string, v: string) => { const q = new URLSearchParams(good); q.set(k, v); return (x: string) => q.get(x) ?? undefined; };
+    expect(parseLowerRequest(variant("meldung", "note_confirmed"))).toBeNull();
+    expect(parseLowerRequest(variant("senken", "x"))).toBeNull();
+    expect(parseLowerRequest(variant("senken_wert", "51.-.0"))).toBeNull();
+    expect(parseLowerRequest(variant("senken_wert", "2.chief.1"))).toBeNull();
+    expect(parseLowerRequest(variant("senken_wert", "2.nurse_hf_fh"))).toBeNull();
+    expect(parseLowerRequest(() => undefined)).toBeNull();
+  });
+  it("(b) «bisher → neu» names the current rule and the new values", () => {
+    expect(lowerText(names, req, { required_total: 4, required_grade: "nurse_hf_fh", required_grade_count: 1 }))
+      .toBe("Station Rhein · Früh: bisher 4 Personen, davon mindestens 1 HF → neu 2 Personen, davon mindestens 1 HF.");
+    expect(lowerText(names, { ...req, grade: null, count: 0 }, null)).toBe("Station Rhein · Früh: bisher keine Vorgabe → neu 2 Personen.");
+  });
+  it("(b) the two new codes: would_lower is an error that says nothing was confirmed; lowered is ok", () => {
+    expect(messageText("note_would_lower")).toEqual({ kind: "error", text: expect.stringMatching(/^Nichts wurde bestätigt: .*an jedem Tag/) });
+    expect(messageText("note_lowered")?.kind).toBe("ok");
+    expect(messageText("note_confirmed")?.text).toMatch(/an jedem Tag\.$/);
   });
 });
 

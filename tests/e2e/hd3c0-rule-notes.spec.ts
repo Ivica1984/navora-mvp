@@ -95,7 +95,14 @@ for (const [w, h] of [[390, 900], [1440, 900]] as const) {
     const sh = await form.getByTestId("heim-note-shift").locator("option:not([disabled])").first().getAttribute("value");
     if (!st || !sh) throw new Error("example home has no station or shift type");
     if (!restore) restore = { st, sh, rule: ruleOf(st, sh) };
+    // CGR-305: start from a cell rule below the one confirmed here, so this path never needs the lowering step (tested
+    // on its own below). Local database only; afterAll restores the example rule.
+    psql(`update public.institution_staffing_rules set required_total = 1, required_grade = null, required_grade_count = 0
+          where station_id = '${st}' and shift_type_id = '${sh}'`);
+    await page.reload();
     const before = ruleOf(st, sh);
+    // CGR-305 (a): the form says that a staffing rule applies on every day and that the rest of the text is ignored.
+    await expect(ruleNote.getByTestId("heim-note-every-day")).toHaveText(/an jedem Tag.*nichts anderes aus dem Text/);
     await form.getByTestId("heim-note-station").selectOption(st);
     await form.getByTestId("heim-note-shift").selectOption(sh);
 
@@ -117,12 +124,13 @@ for (const [w, h] of [[390, 900], [1440, 900]] as const) {
     await f2.getByTestId("heim-note-grade-count").fill("1");
     await f2.getByTestId("heim-note-grade").selectOption("nurse_hf_fh");
     await f2.getByTestId("heim-note-confirm-staffing").click();
-    await expect(page.getByTestId("heim-message")).toHaveText("Bestätigt. Ab dem nächsten Vorschlag gilt die Formularregel.");
+    await expect(page.getByTestId("heim-message")).toHaveText("Bestätigt. Ab dem nächsten Vorschlag gilt die Formularregel an jedem Tag.");
     expect(ruleOf(st, sh)).toBe("2|nurse_hf_fh|1|f");
     const confirmed = page.getByTestId("heim-note").filter({ hasText: `${MARK} ${w} Am Wochenende` });
     await expect(confirmed).toHaveAttribute("data-status", "confirmed");
     await expect(confirmed.getByTestId("heim-note-state")).toHaveAttribute("data-effective", "yes");
     await expect(confirmed.getByTestId("heim-note-state")).toContainText("2 Personen, davon mindestens 1 HF");
+    await expect(confirmed.getByTestId("heim-note-state")).toContainText("an jedem Tag");
 
     // A later change in the plain form: the note no longer claims to act and names the current rule.
     psql(`update public.institution_staffing_rules set required_total = 3, required_grade = null, required_grade_count = 0
@@ -182,4 +190,68 @@ test("HD-3c-0 negatives: a planner sees the list but no settings; a viewer and a
   await page.goto("/heim?ansicht=woche");
   await expect(page.getByText(`${MARK} neg`)).toHaveCount(0);
   await expect(page.getByTestId("heim-not-considered")).toHaveCount(0);
+});
+
+// CGR-305 (cra review of 496351d4; PO merge conditions (a), (b), (d)): «Am Wochenende im Frühdienst immer zwei, davon eine
+// HF» confirmed on a cell at 4 (1 HF) would lower that cell on every day. It is refused with «bisher → neu»; «Nicht
+// senken» leaves the rule as it is; only «Senken bestätigen» lowers it, and the note then says «an jedem Tag».
+test("CGR-305: a lowering confirmation shows «bisher → neu», writes nothing, and lowers only on «Senken bestätigen» (390 px)", async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await signIn(page, HOME);
+  await ensureExample(page);
+  const note = await addNote(page, `${MARK} lower Am Wochenende im Frühdienst immer zwei, davon eine HF`);
+  const form = note.getByTestId("heim-note-staffing-form");
+  const st = await form.getByTestId("heim-note-station").locator("option:not([disabled])").first().getAttribute("value");
+  const sh = await form.getByTestId("heim-note-shift").locator("option:not([disabled])").first().getAttribute("value");
+  if (!st || !sh) throw new Error("example home has no station or shift type");
+  if (!restore) restore = { st, sh, rule: ruleOf(st, sh) };
+  psql(`insert into public.institution_staffing_rules (institution_id, station_id, shift_type_id, required_total, required_grade,
+          required_grade_count, example) values ('${INST}', '${st}', '${sh}', 4, 'nurse_hf_fh', 1, false)
+        on conflict (station_id, shift_type_id) do update set required_total = 4, required_grade = 'nurse_hf_fh', required_grade_count = 1, example = false`);
+  await page.reload();
+  const fresh = () => page.getByTestId("heim-note").filter({ hasText: `${MARK} lower` });
+  await expect(fresh().getByTestId("heim-note-every-day")).toContainText("Eine Mindestbesetzung gilt an jedem Tag");
+
+  const confirm = async () => {
+    const f = fresh().getByTestId("heim-note-staffing-form");
+    await f.getByTestId("heim-note-station").selectOption(st);
+    await f.getByTestId("heim-note-shift").selectOption(sh);
+    await f.getByTestId("heim-note-total").fill("2");
+    await f.getByTestId("heim-note-grade-count").fill("1");
+    await f.getByTestId("heim-note-grade").selectOption("nurse_hf_fh");
+    await f.getByTestId("heim-note-confirm-staffing").click();
+    await expect(page.getByTestId("heim-message")).toHaveText(/^Nichts wurde bestätigt: Diese Werte senken die Mindestbesetzung an jedem Tag\./);
+  };
+
+  // (b) refused: nothing written, note stays draft, the box beside the note shows «bisher → neu».
+  await confirm();
+  expect(ruleOf(st, sh)).toBe("4|nurse_hf_fh|1|f");
+  await expect(fresh()).toHaveAttribute("data-status", "draft");
+  const box = fresh().getByTestId("heim-note-lower");
+  await expect(box).toBeVisible();
+  await expect(box).toContainText("Das senkt die Mindestbesetzung an jedem Tag.");
+  await expect(box.getByTestId("heim-note-lower-values"))
+    .toContainText("bisher 4 Personen, davon mindestens 1 HF → neu 2 Personen, davon mindestens 1 HF.");
+  await noSideScroll(page);
+
+  // «Nicht senken» leaves; still nothing written.
+  await box.getByTestId("heim-note-lower-cancel").click();
+  await expect(page.getByTestId("heim-note-lower")).toHaveCount(0);
+  expect(ruleOf(st, sh)).toBe("4|nurse_hf_fh|1|f");
+  await expect(fresh()).toHaveAttribute("data-status", "draft");
+
+  // Asked again, then explicitly lowered.
+  await confirm();
+  await fresh().getByTestId("heim-note-confirm-lower").click();
+  await expect(page.getByTestId("heim-message")).toHaveText("Bestätigt. Die Mindestbesetzung ist gesenkt; ab dem nächsten Vorschlag gilt sie an jedem Tag.");
+  expect(ruleOf(st, sh)).toBe("2|nurse_hf_fh|1|f");
+  await expect(fresh()).toHaveAttribute("data-status", "confirmed");
+  await expect(fresh().getByTestId("heim-note-state")).toHaveAttribute("data-effective", "yes");
+  await expect(fresh().getByTestId("heim-note-state")).toContainText("Wirksam als Mindestbesetzung an jedem Tag");
+  await expect(page.getByTestId("heim-note-lower")).toHaveCount(0);
+  expect(psql(`select changed -> 'previous' ->> 'required_total' from public.institution_audit_events
+               where command = 'institution_confirm_rule_note_staffing' and institution_id = '${INST}'
+               order by id desc limit 1`)).toBe("4");
+  await noSideScroll(page);
 });
