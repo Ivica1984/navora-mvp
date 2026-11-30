@@ -1181,14 +1181,14 @@ isOneToOne: false
                   ]
                 },"institution_draft_proposals": {
                   Row: {
-                    "applied_at": string | null,"applied_by": string | null,"class_held": boolean,"class_missing": NonNullable<Json>,"created_at": string,"created_by": string | null,"diff": Json | null,"id": string,"institution_id": string,"period_from": string,"period_to": string,"proposal_rows": NonNullable<Json>,"reason": string,"rows_count": number,"solver": string
+                    "applied_at": string | null,"applied_by": string | null,"class_held": boolean,"class_missing": NonNullable<Json>,"compute_ms": number,"created_at": string,"created_by": string | null,"diff": Json | null,"id": string,"institution_id": string,"period_from": string,"period_to": string,"proposal_rows": NonNullable<Json>,"reason": string,"rows_count": number,"solver": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "applied_at"?: string | null,"applied_by"?: string | null,"class_held"?: boolean,"class_missing": NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"diff"?: Json | null,"id": string,"institution_id": string,"period_from": string,"period_to": string,"proposal_rows": NonNullable<Json>,"reason": string,"rows_count": number,"solver": string
+                    "applied_at"?: string | null,"applied_by"?: string | null,"class_held"?: boolean,"class_missing": NonNullable<Json>,"compute_ms": number,"created_at"?: string,"created_by"?: string | null,"diff"?: Json | null,"id": string,"institution_id": string,"period_from": string,"period_to": string,"proposal_rows": NonNullable<Json>,"reason": string,"rows_count": number,"solver": string
                   }
                   Update: {
-                    "applied_at"?: string | null,"applied_by"?: string | null,"class_held"?: boolean,"class_missing"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"diff"?: Json | null,"id"?: string,"institution_id"?: string,"period_from"?: string,"period_to"?: string,"proposal_rows"?: NonNullable<Json>,"reason"?: string,"rows_count"?: number,"solver"?: string
+                    "applied_at"?: string | null,"applied_by"?: string | null,"class_held"?: boolean,"class_missing"?: NonNullable<Json>,"compute_ms"?: number,"created_at"?: string,"created_by"?: string | null,"diff"?: Json | null,"id"?: string,"institution_id"?: string,"period_from"?: string,"period_to"?: string,"proposal_rows"?: NonNullable<Json>,"reason"?: string,"rows_count"?: number,"solver"?: string
                   }
                   Relationships: [
                     {
