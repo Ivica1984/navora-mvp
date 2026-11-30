@@ -954,6 +954,16 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Status:** AUT-267 to AUT-271 still met on `2ee75da1`, not merged. AUT-265, AUT-266, AUT-273 OPEN. AUT-278 (PROPOSED, low) is a count only.
 - **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
 
+**Gate HD-3c-0 #1998 (`aia` 2026-11-30 13:26, review 115, AUT-279 to AUT-281):**
+- **Label check:** HD-3c-0 (head `496351d4`) has a fixed-rule validator (the unchanged staffing and wish commands) and an empty-form test substitute for text to form. No parser, no model. Engine 1, D-35 stage 0. `effective` is computed live, so a rule that does not act is never shown as acting.
+- **Controls added:**
+  - (1) A confirmation that overwrites a stored rule names the value it replaces and keeps it in the record (AUT-279, PROPOSED, medium).
+  - (2) A model proposal is kept in an append-only ledger that survives deletion of its source note, without the free text (AUT-280 (1), PROPOSED, medium).
+  - (3) A model never fills a person field from free text; the human picks the person (AUT-280 (2), PROPOSED, medium).
+  - (4) A model whose input is free text that can hold staff data runs on synthetic homes only until the owner decides a later stage (AUT-280 (3); D-35 rule A).
+- **Status:** `plan_rule_parser_model` (HD-3c-1) stays a PLANNED candidate, not registered. Its open register needs are a ledger, a stop rule and an evaluation set.
+- **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1070,3 +1080,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-11-30 02:18 | `aia` | §12: block «ADR-237 draft and probe #1973»: label check (rule proposer, no model); controls «user-written proposal labelled, attribution re-opened before real data», «fixed per-class guard with counted fallbacks», «change rates per home and period only» added; AUT-268 to AUT-270 (PROPOSED, medium), AUT-271 (PROPOSED, low). No agent added or removed |
 | 2026-11-30 04:42 | `aia` | §12: block «Gate HD-3b #1975»: label check (stored rule proposal, no model); controls «no unbounded store of unapplied proposals» and «safety signal on a hand change as a count line, not an approval» added; AUT-273 (PROPOSED, medium), AUT-272, AUT-274, AUT-275 (PROPOSED, low); AUT-261 to AUT-264 closed. No agent added or removed |
 | 2026-11-30 05:45 | `aia` | §12: block «Gate HD-3b #1975 renewed head»: label check (newest proposal only, no model); controls «no person rows in a proposal that can no longer be confirmed» and «runtime margin as p95 and max on the target machine» added; AUT-276 (PROPOSED, medium), AUT-277, AUT-278 (PROPOSED, low). No agent added or removed |
+| 2026-11-30 13:26 | `aia` | §12: block «Gate HD-3c-0 #1998»: label check (fixed-rule validator, empty-form test substitute, no model); controls «an overwrite names the replaced value», «append-only proposal ledger that survives the note», «no person field filled from free text», «free-text model input on synthetic homes only» added; AUT-279, AUT-280 (PROPOSED, medium), AUT-281 (PROPOSED, low). No agent added or removed |

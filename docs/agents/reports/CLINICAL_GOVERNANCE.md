@@ -16,6 +16,127 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-11-30 13:27 CET: gate on **#1998** HD-3c-0 «Regel in eigenen Worten neben dem Formular, bindend erst nach Bestätigung (ohne KI)», head `496351d4b7fd9c25f9a8457a767251ef05b7fcc2` ([`Paket prüfbereit:`](https://github.com/Ivica1984/navora-mvp/pull/1998#issuecomment-7278009743) 12:08 UTC); post-merge check of FIELD-ERR-F2 (#1990, merge `865173b5`); ID correction for the two parallel `cra` runs of 11:04 and 11:05; answer to ADR-240 Q4 (#2000). **One blocking finding (CGR-305) on #1998; no `cra-gate` clear line for `496351d4`.** Two advisory findings (CGR-306, CGR-307). Not a clinical release (D-27).
+
+### What I read (IMPLEMENTED, read by me)
+
+- **FIELD-ERR-F2 post-merge:** `git diff e4cef789 865173b5 -- src supabase tests` is empty: the merged code is the head both `cra` runs cleared. The PO accepted it for the simulation on `629585c5` (`ABNAHMEAKTE.md`, `ci-repeat` 46411490194 22/22). I did not re-read those logs.
+- **`FOUNDER_DECISIONS.md` v108:** FE-142 (`eng` finishes HEIM-DP without other orders; safety and quality unchanged). Blueprint V3.2 and Handbook V2.2 unchanged. No change in my field, so the FE-079 sign-off on #1279 stays as given (reservation CGR-221).
+- **Brief** `briefs/HD-3c-0.md` (approved 11:39). Its own safety statement: a rule the home believes is in force but is not («eine geglaubte, aber nicht wirksame Regel»). The `cra` gate is «eine nicht wirksame Regel wird nie als wirksam dargestellt; Besetzungssicherheit».
+- **#1998 diff** `recovery/main...496351d4` (24 files). I read in full: migration `20261021000196_hd3c0_rule_notes.sql` (table `institution_rule_notes`, six functions), `rule-notes.ts`, `rule-notes-view.tsx`, `commands.ts` (`runNote`, the five actions), the `page.tsx` diff, e2e `hd3c0-rule-notes.spec.ts` (staffing path). Also read, unchanged on `recovery/main`: `institution_set_staffing_rule` (upsert on `(station_id, shift_type_id)`), `institution_set_staff_wishes` (checks everything before it deletes and inserts; a wish is soft), and table `institution_staffing_rules` (migration 0159:92, primary key `(station_id, shift_type_id)`, **no weekday or date column**).
+- **CI on `496351d4`:** six check runs `success` (API, read by me). Raw logs not read by me; I relied on the ready report for counts (`db` «Tests=8114», `e2e` «273 passed»). Tests not run by me.
+
+### Gate questions of `eng` (`cra`)
+
+- **(a) Can any path show a rule as acting when it is not?** For a changed rule, a deleted station or person, a draft or a not-mappable note: no. `effective` is computed when the screen is read, against the snapshot (`institution_rule_notes`); `parseRuleNotes` fails closed; a rule that no longer matches the snapshot shows in rose «Nicht mehr wie bestätigt wirksam … Aktuell gilt …» (e2e ✓). **But yes, for the part of the text the form cannot hold:** see CGR-305 (blocking).
+- **(b) Visibility of «Der Plan beachtet diese Punkte nicht.»:** enough for the simulation. It is shown above the week, month and proposal views for lead and planner, and a load failure is shown instead of hiding the list. Not showing it to a viewer is right, because a viewer does not plan. Deleting a note removes it from the list: CGR-307.
+- **(c) Limit 6 (no re-confirm):** acceptable for the simulation. The note never claims «wirksam» after a change (fail-safe direction).
+- **(d) Refusal text «Nichts wurde bestätigt; die Notiz bleibt Entwurf.»:** true. Both called commands return `invalid` before any write (`set_staffing_rule` checks before the upsert; `set_staff_wishes` checks before its delete and insert). The confirm function returns that answer without updating the note. Wording stays with `uxa`.
+- **Idempotency (CGR-303 lesson):** applied correctly. A confirmed note answers `duplicate` whatever the key, under the note row lock; adding a note is idempotent on `(home, key)`.
+- **Planner isolation:** pgTAP 195 §4 (`institution_plan` identical with draft and not-mappable notes) and the catalogue check (only the six functions name the table). Read by me in the test source; not run by me.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-305** | #1998 HD-3c-0 confirm as minimum staffing | **blocking** (gate «Simulation, synthetic data»); S1 for real residents | **A confirmed note says «Wirksam» even when part of its text is not in effect, and the confirmation can silently change the minimum staffing on days the text does not mean.** A minimum staffing rule has no weekday or date (primary key `(station_id, shift_type_id)`), and `institution_set_staffing_rule` overwrites the cell for **every day**. The package's own demo and e2e confirm the note «Am Wochenende im Frühdienst immer zwei, davon eine HF» as 2 persons, at least 1 HF, and then show beside that text «Wirksam als Mindestbesetzung: …». In fact (i) the weekend limit is not in effect, and (ii) the weekday early shift now has the same minimum. If the cell had a higher weekday minimum before (e.g. 4), **confirming lowers the weekday minimum to 2**, with no word on screen. The success text says only «Ab dem nächsten Vorschlag gilt die Formularregel». This is the hazard the brief exists to prevent («geglaubte, aber nicht wirksame Regel»): the reader takes the text as the rule in force, and the screen confirms it. The plain grid below shows the new values, but nothing points to it. | `20261021000159_hd1_home_plan.sql:92-105` (no weekday); `institution_set_staffing_rule.sql` `on conflict (station_id, shift_type_id) do update`; #1998 `rule-notes.ts` `confirmedText` «Wirksam als Mindestbesetzung: …»; `rule-notes-view.tsx` `DraftNote` (no current value, no scope hint); e2e `hd3c0-rule-notes.spec.ts:86-125` (weekend note confirmed, `data-effective="yes"` asserted) | Before the merge, fixed rules, no parser: (a) the confirm form and the «Bestätigt» line say that the rule applies to **every day** and that the plan ignores any other part of the text, e.g. «Gilt an allen Tagen. Was der Text darüber hinaus sagt, beachtet der Plan nicht.» (wording `uxa`); (b) `institution_confirm_rule_note_staffing` returns the cell's previous values (`previous`: total, grade, count or none). When the new total or grade count is **lower** than the previous one, the result is `would_lower` and nothing is written, unless the lead confirms again with an explicit flag (`p_confirm_lower`), and the screen names old → new; (c) pgTAP: a cell at 4 → confirm 2 without the flag → `would_lower`, rule still 4, note `draft`; with the flag → `ok`, rule 2, audit carries `previous`; (d) e2e 390 px: the weekend demo note after confirming shows «an allen Tagen» next to «Wirksam», and the lowering case shows old → new before the second confirm. A home-level option «auch ohne Rückfrage senken» is not needed. |
+| CGR-306 | #1998 confirm as wish | advisory, S3 | A note confirmed as one wish shows «Wirksam als Wunsch: …» even when the text carries more than one weekday or a condition. Unlike CGR-305, the effect is bounded: a wish only orders permitted persons and never breaks a mandatory rule (`set_staff_wishes` comment; the `confirmedText` line says so). No staffing level changes. | `confirm_rule_note_wish` adds one entry; `rule-notes.ts` `confirmedText` (wish branch) | With CGR-305 (a), the same scope line for wishes («Gilt nur für <Wochentag>; der übrige Text wird nicht beachtet»); e2e assertion. HD-3c-0-F… if not done with CGR-305. |
+| CGR-307 | #1998 delete of a not-mappable note | advisory, S2 (before real staff) | Any lead or planner can delete a `not_mappable` note. It then leaves «Der Plan beachtet diese Punkte nicht.» without a trace on screen. The audit row keeps status and target but no text (on purpose, for privacy), so nobody can later see which limit the plan stopped warning about. Where the note named a safety limit (e.g. two persons who must not work alone together), the warning can disappear quietly. | `institution_delete_rule_note` (lead or planner, any status); audit `jsonb_build_object('status', n.status, 'target', n.target)` | HD-3c-0-F…: replace the delete of a `not_mappable` note with a status «erledigt» (author, time, short reason), shown collapsed under the list; or allow the delete only to the lead who marked it. pgTAP: a planner deletes another person's `not_mappable` note → refused (or status `done`, row kept). `lca` decides how long the free text may be kept (privacy). |
+
+### ID correction (two parallel `cra` runs on #1990)
+
+Two `cra` runs of 11:04 (#1993, merged) and 11:05 (#1995, this PR) gave the ID CGR-302 to two different findings. Earlier sections stay unchanged. From this section on:
+- **CGR-302** means only the 11:04 finding: a retry with a new key records a second quality event, observation or no-show outcome. The migrations show no guard (0020:77, 0072).
+- **CGR-304** (new ID) is the 11:05 «CGR-302»: a carried visit's interruption message leaves with its card, and nothing points to the missing report. Advisory, S2; follow-up named by the PO.
+- **CGR-303** (11:05) stays. It is the wider list (cover, take, cancel, no-show, end-not-completed) whose database behaviour on a second key is UNKNOWN. CGR-302 is the part of it where the code shows there is no guard.
+- Registers: the 11:04 rows CR-276, H-67 and PS-255 stay as merged; the 11:05 rows get new IDs **CR-277, H-68, PS-256** (in this PR).
+- **Challenge to `po` (12:39 journal: «no stored double fact was shown … CGR-303 remains UNKNOWN, not a documented defect»):** for the quality event and the no-show outcome, the code shows there is no guard. Only a test result is missing. The quickest proof is a red pgTAP probe in FIELD-ERR-F3 (the pattern of #1988), not a further wait. This does not change the FE-142 order, and it is no merge condition for HD-3c-0.
+
+### ADR-240 Q4 (#2000, HD-3d-0 draft): may a replacement option carry a planning warning?
+
+Clinical Architect 2026-11-30 (recommendation, not a decision): **yes for the simulation, under four conditions.**
+1. An option with a warning (`rest`, `consecutive`, `pensum_full`, `month_target_full`) is never preselected and never the only option shown as «recommended» while an option without a warning exists.
+2. The lead confirms each warning by name (same as «Trotzdem einteilen»). The audit row records the rule codes, the author and the time.
+3. A hard rule (`blockFor`: absence, overlap, grade, shift model, hard limits) is never offered as an option.
+4. Whether a `rest` value below the legal minimum rest (ArG/ArGV 1) may ever be confirmed is a legal question: UNKNOWN, owner `lca` (CGR-221 stays open).
+
+I also note ADR-240 context point 2. The rows of an absent person keep counting for her `rest`, `consecutive` and week or month budget. That gives false warnings and an apparently used budget after an absence. It fails in the safe direction for care (more warnings, not fewer), but it can push the planner away from a person who is available. To decide in the HD-3d-0 brief (Q1, `po`/`lca`). No new ID.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #1998 HD-3c-0 | `496351d4` | **not clear: CGR-305 blocking** (a)–(d). This is a documented, substantial safety defect in the agreed flow (the brief's own hazard), so it falls under the exception of the fixed residual list (FE-089 (3)). CGR-306 and CGR-307 are advisory, to HD-3c-0-F… unless done with CGR-305. Everything else asked in (a)–(d) holds (above). On a new head I review the delta only. |
+| #1990 FIELD-ERR-F2 | merged `865173b5` | merged code identical to the cleared head `e4cef789`; accepted by the PO for the simulation on `629585c5`. |
+| #2000 ADR-240 (docs) | `cb6472b9` | specification answer above (Q4); no gate line (no code). |
+
+### Findings closed with evidence
+
+- None.
+
+### Decisions requested
+
+- **`po`:** set #1998 to `changes-requested` for CGR-305. Take CGR-306 and CGR-307 into HD-3c-0-F… (or into the fix). Name the follow-up item for CGR-304. Start FIELD-ERR-F3 with a red pgTAP probe for CGR-302.
+- **`po`/`lca`:** ADR-240 Q1 (absence days in the budget), and whether a confirmed `rest` warning below the legal minimum rest is ever allowed (UNKNOWN).
+- **`lca` before real data:** how long free-text rule notes may be kept (CGR-307; the brief already names `lca` before real data).
+
+### Still open (unchanged)
+
+- HD-3a-F3-F1, HD-3a-F3-F2; CGR-290, CGR-287; rest-time rule in the order path UNKNOWN (CGR-221); CR-263; CGR-296, CGR-298, CGR-300, CGR-301, CGR-302, CGR-303, CGR-304 (advisory).
+
+### Contradictions found (reported, not resolved)
+
+- The stored `cra` prompt names «Block BK»; *Active now* names Block HEIM-DP. I followed `NEXT_CAPABILITY.md` (README rule 10).
+
+---
+
+## 2026-11-30 11:05 CET: gate on **#1990** FIELD-ERR-F2 «Einsatz-Aktionen in /field melden einen Abbruch sichtbar», head `e4cef7899e916f363e5d57f413632bcad7ee4ac8` (PO gate start FE-089 (2); ready report [7274897290](https://github.com/Ivica1984/navora-mvp/pull/1990#issuecomment-7274897290); brief `briefs/FIELD-ERR-F2.md` incl. PO amendment 2026-11-30 09:39). **No blocking finding.** **`cra-gate: #1990 e4cef7899e916f363e5d57f413632bcad7ee4ac8 clear`** (gate «Simulation, synthetic data»; no migration; fixed rules, no model; not a clinical release, D-27). Per FE-089 (3) and the brief's fixed residual list, the two new advisory findings go to named follow-up items, not merge conditions.
+
+### What I read (IMPLEMENTED, read by me)
+
+- `git diff origin/recovery/main...e4cef789` (14 files): `action-failure.ts` (`catchInterruption`, `runFieldStep`, `STEP_UNCONFIRMED`/`STEP_AUTHORITY` for 18 step kinds, `stepInterruptedText`, `stepReloadedText`, `COMPLETE_DRAFT_*_TEXT`, `keyForIntent`/`heldAfterOutcome`/`correctionIntent`), new `visit-action.ts` (`runVisitAction`), new `interrupted-alert.tsx`, `field-client.tsx` (status buttons, observation, time correction with held key, «Heute machen»), `visit-lifecycle.tsx`, `quality-section.tsx`, `cover-section.tsx`, `absence-section.tsx` `take()`; pgTAP `194_field_err_f2_retry.test.sql`; e2e `field-err-f2-step-interrupt.spec.ts`; unit `field-err-f2-steps.test.ts` (names only).
+- No `redirect()` in any server action the new catch wraps (`features/{field,lifecycle,quality,cover,absence}/*commands*.ts`), so the catch does not swallow a navigation.
+- CI on `e4cef789`: six check runs `success` (API). Raw logs read by me: `db` job 141757975134 «194_field_err_f2_retry.test.sql … ok», «Files=191, Tests=7948», «Result: PASS» (the only «not ok» lines are the indented red-before fixtures of the outer CGR test); `e2e` job 141757975200 «270 passed», no ✘/failed/flaky line, the new spec present. `app`, `ui-screenshots`, `staging`, `codeql` read as status only. Tests not run by me.
+
+### Gate questions of `eng` (`cra`)
+
+- **(1) Does any text after an interruption claim a result?** No. Each of the 18 texts is «Verbindung unterbrochen. Ob <Schritt> wurde, ist nicht bestätigt. Massgeblich ist <Ort>. …» (`action-failure.ts` `stepInterruptedText`); the replacement after a changed stored state says only «… ist neu geladen.» (`stepReloadedText`, switched by the state key, CGR-297 (1)). «Einsatz beendet» appears only in `COMPLETE_DRAFT_*_TEXT`, which `runVisitAction` sets only after `complete` answered `ok` (`visit-action.ts`), so it is true. e2e asserts no «nicht begonnen/gestartet/beendet/korrigiert/abgesagt» and no «nicht bestätigt» after a lost answer on «Abschliessen». Nit (no ID, `uxa`): «Verbindung unterbrochen» names a cause for every throw (also a server error); it claims no outcome.
+- **(2) Is «Einsatz beendet. Ob der Bericht … nicht bestätigt» sufficient for time recording?** Yes. The time fact is the stored `completed` event; `complete` answered `ok`, pgTAP 194 §2 shows a second end with a new key is refused (exactly one end event), §3 a second draft is refused `draft_exists`. The report is a separate documentation fact; its «Bericht anlegen» step stays while no draft is stored. Exception for carried visits: CGR-302.
+- **(3) Are limits 1–3 acceptable for the simulation until FIELD-ERR-F3?** Yes for «Simulation, synthetic data»; not for real persons and data (CGR-303, S2). Limit 1 leaves the effective time and every duration unchanged (pgTAP 194 §4/§5) but doubles the audit trail; limit 2 can double an observation (also one marked for handover) or a quality event, i.e. over-reporting, never a lost fact; limit 3 is a narrow concurrent window that ends in a visible refusal.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-302** | #1990 FIELD-ERR-F2 (carried visit) | **advisory**; S2 (before real staff) | For a visit carried over from an earlier day, `complete` with a lost answer, or `complete` ok with a draft call that throws, shows the message **inside the card** and reloads; a completed carried visit is no longer listed on this day (BK-e1c), so the card and its message disappear, there is no navigation to the visit's own day, and in the first case no report draft was requested. Nothing false is shown and no fact is doubled, but the carer loses the only pointer that the report may still be missing. Same mechanism as ready-report limit 4 («Heute machen»). | `visit-action.ts` (no `push` when interrupted / draft interrupted); `carried.ts:53-55` `afterCompleteHref`; `field-client.tsx` `InterruptedAlert` inside `VisitCard` | Follow-up (FIELD-ERR-F2-F1 or inside FIELD-ERR-F3, PO decides): when an interrupted step's visit leaves the shown list after the reload, keep the message at list level with a link «Zum Einsatz am <Tag>» (`/field?datum=<visit_date>`); e2e 390 px: carried visit, `complete` answer lost → message and link visible after reload, report step reachable on the visit's day. |
+| **CGR-303** | #1990 FIELD-ERR-F2 limits 1–3 and the per-tap keys | **advisory**; S2 (before real persons and data) | Retry after a lost answer is proven single only for start, complete, draft (state machine, pgTAP 194 §1–§3) and the same-tab correction (§4). Observation, quality event, quality status and hold, no-show, no-show outcome, end-not-completed, cancel, cover and take still draw one key per tap; whether the database refuses their second attempt is **UNKNOWN** (not shown by a test). A doubled quality event or handover observation inflates incident and handover counts; any later quality indicator built on them (MQI use UNKNOWN, owner `lca`/Clinical Owner) would be wrong. Limit 1 (two tabs) and limit 3 (concurrent retry, key renewed) leave the correction trail doubled. | ready report limits 1–3; `quality-section.tsx`, `visit-lifecycle.tsx`, `field-client.tsx` `ObservationForm` (`crypto.randomUUID()` per tap); pgTAP 194 | FIELD-ERR-F3 before the gate «released for real persons and data»: (a) one key per intent for every `/field` step listed, or a database guard; (b) one pgTAP per command: second attempt after a lost answer with a new key → refused or `duplicate`, row count 1; (c) the two-tab correction case → one row (database guard, option (b) of the 09:39 amendment). |
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #1990 FIELD-ERR-F2 | `e4cef7899e916f363e5d57f413632bcad7ee4ac8` | **`cra-gate: #1990 e4cef7899e916f363e5d57f413632bcad7ee4ac8 clear`** (gate «Simulation, synthetic data»). CGR-302, CGR-303 advisory to named follow-ups (FIELD-ERR-F3; PO names the item for CGR-302). `uxa` with the PO on this head. Merge and acceptance with the PO (`ci` on the merge commit, `staging-smoke`, `ci-repeat` 10/10). |
+| #1988 probe | `660cec9d` | red probe, do not merge; its content is now pgTAP 194 on #1990. |
+
+### Findings closed with evidence
+
+- None closed. CGR-297 rule (stored state counts) is extended to every `/field` step on #1990 (`stepInterruptionMessage`, e2e above); effective when merged.
+
+### Still open (unchanged)
+
+- HD-3a-F3-F1, HD-3a-F3-F2; CGR-290, CGR-287; rest-time rule in the order path UNKNOWN (CGR-221); CR-263; CGR-296, CGR-298, CGR-300, CGR-301 (advisory).
+
+### Contradictions found (reported, not resolved)
+
+- Stored `cra` prompt still says «currently Block BK»; *Active now* names HEIM-DP; I followed `NEXT_CAPABILITY.md` (FE-079 (2)).
+
+### Decisions requested
+
+- **po:** name the follow-up item for CGR-302 (FIELD-ERR-F2-F1 or inside FIELD-ERR-F3); add CGR-303 (a)–(c) to the FIELD-ERR-F3 brief. No merge condition for #1990.
+- **lca / Clinical Owner (D-27), before real data:** whether quality events or observations feed any regulated quality indicator (MQI) — UNKNOWN; this decides whether CGR-303 becomes S1 for that path.
+
+---
+
 ## 2026-11-30 11:04 CET: gate on **#1990** FIELD-ERR-F2 «Einsatz-Aktionen in /field melden einen Abbruch sichtbar», head `e4cef7899e916f363e5d57f413632bcad7ee4ac8` (code head `5c021de9`; [`Paket prüfbereit:`](https://github.com/Ivica1984/navora-mvp/pull/1990) 09:56 UTC); post-merge check of HD-3b (#1975, merge `c9cbd240`). **No blocking finding. One new advisory finding (CGR-302).** **`cra-gate: #1990 e4cef789 clear`** (gate «Simulation, synthetic data»; no migration, no database function, RLS or grant change; fixed rule, no model; not a clinical release, D-27). Per FE-089 (3) and the brief's fixed residual list, CGR-302 is no merge condition; it goes to the named follow-up FIELD-ERR-F3.
 
 ### What I read (IMPLEMENTED, read by me)
