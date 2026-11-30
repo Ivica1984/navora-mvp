@@ -946,6 +946,14 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Status:** AUT-261 to AUT-264 closed (HD-3b-0-H accepted on `17ee41cc`). AUT-267 to AUT-271 are met on `d083511e`, not merged. AUT-265 and AUT-266 are OPEN.
 - **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
 
+**Gate HD-3b #1975 renewed head (`aia` 2026-11-30 05:45, review 114, AUT-276 to AUT-278):**
+- **Label check:** unchanged on `2ee75da1`: stored rule proposal, «Vorschlag laut App», `optimizer_rules`, no model; Engine 1, D-35 stage 0. New: only the newest proposal of a home and period can be confirmed (`proposal_superseded`), so the confirmed reference is always the newest shown proposal.
+- **Controls added:**
+  - (1) A proposal that can no longer be confirmed keeps no person rows; a stub is enough (AUT-276, PROPOSED, medium; extends AUT-273).
+  - (2) A runtime margin is recorded as p95 and maximum on the target machine, not read from one CI run (AUT-277, PROPOSED, low).
+- **Status:** AUT-267 to AUT-271 still met on `2ee75da1`, not merged. AUT-265, AUT-266, AUT-273 OPEN. AUT-278 (PROPOSED, low) is a count only.
+- **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1061,3 +1069,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-11-29 23:43 | `aia` | §12: block «Gate HD-3b-0-H #1966»: label check (branch and bound plus seeded simulation; no model); controls «minimum group size before a team sum is shown» and «work limit binds before the clock on the target machine before a planner is switched on» added; AUT-265, AUT-266 (PROPOSED, medium), AUT-267 (PROPOSED, low). No agent added or removed |
 | 2026-11-30 02:18 | `aia` | §12: block «ADR-237 draft and probe #1973»: label check (rule proposer, no model); controls «user-written proposal labelled, attribution re-opened before real data», «fixed per-class guard with counted fallbacks», «change rates per home and period only» added; AUT-268 to AUT-270 (PROPOSED, medium), AUT-271 (PROPOSED, low). No agent added or removed |
 | 2026-11-30 04:42 | `aia` | §12: block «Gate HD-3b #1975»: label check (stored rule proposal, no model); controls «no unbounded store of unapplied proposals» and «safety signal on a hand change as a count line, not an approval» added; AUT-273 (PROPOSED, medium), AUT-272, AUT-274, AUT-275 (PROPOSED, low); AUT-261 to AUT-264 closed. No agent added or removed |
+| 2026-11-30 05:45 | `aia` | §12: block «Gate HD-3b #1975 renewed head»: label check (newest proposal only, no model); controls «no person rows in a proposal that can no longer be confirmed» and «runtime margin as p95 and max on the target machine» added; AUT-276 (PROPOSED, medium), AUT-277, AUT-278 (PROPOSED, low). No agent added or removed |
