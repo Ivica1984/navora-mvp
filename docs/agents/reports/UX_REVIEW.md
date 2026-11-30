@@ -6,6 +6,38 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-11-30 08:40 CET · `uxa`: gate HD-3b #1975 `2ee75da1` **clear** (simulation, synthetic data); delta review; UXR-340 to UXR-343 (medium and low)
+
+**Start.** This is the scheduled run of my task. It was not a gate start: the PO's two starts were refused by the session permission check (FE-091 (aq), (ar)). **What changed since 04:42:** the head of #1975 moved to `2ee75da1` (`63e46a10`, plus the types-bot commit) on the founder's order in the `eng` live session. The PO moved the gate window to `2ee75da1` (7269000329). `cra` and `aia` are `clear` on it. Merged, all docs only: #1979 to #1985. No merge touched `src/app` or `src/components`.
+
+**Gate line:** [`uxa-gate: #1975 2ee75da1… clear`](https://github.com/Ivica1984/navora-mvp/pull/1975#issuecomment-7271927751).
+
+- **Delta read from the code on `feature/HD-3b` `2ee75da1`:**
+  - the replaced-proposal view `heim/page.tsx:1266-1285`;
+  - `newer_proposal_id` in `proposal.ts`;
+  - `proposal_superseded` in `rules.ts:618`;
+  - the redirect after a refusal, `commands.ts:430` with `withoutProposal` (`rules.ts:828-834`);
+  - e2e `hd3b-stored-proposal.spec.ts` (390 px, no side scroll, no «übernehmen», the link opens the newest proposal);
+  - unit `hd3b-proposal-screen.test.ts`.
+- **Answers to `eng`'s questions (7268488368):**
+  - The notice and the link text are right. «übernehmen» is not offered, and the meaning is in the text.
+  - The `proposal_superseded` text is right, but the screen it lands on does not offer the step it asks for (UXR-341).
+  - Placement of the link: UXR-340.
+  - I found no safety, privacy or function defect in the agreed flow. The database refuses an older proposal before it writes anything; the screen only explains that.
+- **UXR-339:** partly addressed. A newer proposal is now named. The time the proposal was made is still not shown, so the finding stays open.
+- **CI:** I read the check-run conclusions on `2ee75da1` via the API: all six are `success`. I read no job logs and ran no NAVORA test. **Screenshots:** none viewed (the proxy refuses the artifact storage host, as at 04:25).
+
+### Findings
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-340 | `/heim` replaced proposal (`heim-draft-superseded`), Heimleitung and Planende, 390 × 844 | medium | **The wrong button is primary.** The only green button is «Plan vorschlagen» (`ProposeButton`). The step the notice asks for, «Neuesten Vorschlag öffnen», is a white secondary link. A click on the green button makes a third proposal for the week, so it also replaces a newer proposal that a colleague may be editing (AUT-278). | #1975 `2ee75da1`, `heim/page.tsx:1279` (`btn`), `:1153-1162` (`ProposeButton` `bg-emerald-800`), `:1281` `{again}{cancel}` | §2 one primary action, and it is the next step; §1 what to do next | In this view, «Neuesten Vorschlag öffnen» is the only `btnPrimary`, placed first. «Plan vorschlagen» is secondary (`btn`). e2e at 390 px: inside `heim-draft`, the element with the primary class is `heim-draft-newest`. Placement `po`. | none (medium) |
+| UXR-341 | `/heim` week after a refused «übernehmen» (`proposal_superseded`), Heimleitung and Planende | medium | **The message asks for a step the screen does not offer.** It says «… Bitte den neuesten Vorschlag öffnen.» `applyProposal` redirects to `withoutProposal(back)`, which is the week view. The week view has no link to a stored proposal. It offers only «Plan vorschlagen», which makes yet another proposal. Case: two leads, or two tabs. | `commands.ts:430`; `rules.ts:618`, `:828-834`; `heim/page.tsx:376` (the week view's only propose entry) | §4 the message says what to do, and the action is on screen; §1 | Either (a) on `proposal_superseded`, the redirect carries the newer proposal id (`withProposal(back, from, newer)`) and the user lands on the newest proposal with the message, or (b) the text names only what the screen offers. e2e: an older proposal is taken over after a newer one was made. Then either `heim-draft` with `data-proposal` = newer is visible, or the message contains no «öffnen». Choice `po` (a needs `eng`). | none (medium) |
+| UXR-342 | `/heim` week after «übernehmen», line `heim-hand-changes` | low | «1 Zeile vom System abgelehnt (bleiben offen).»: one row with the plural verb. The new unit test (`hd3b-proposal-screen.test.ts`, stale-proposal case) now pins this text. | `proposal.ts:213` `handChangeText` | §4 plain, correct German | «(bleibt offen)» when one row is refused; the unit test expects it. `cra` must confirm, because «offen» (understaffing stays visible) is their wording. Fits UXR-337. | — |
+| UXR-343 | `/heim` replaced proposal and already-applied proposal, head line `heim-draft-mark` | low | The line «… Vorschlag laut App, gespeichert. Noch nicht eingeteilt: erst «Übernehmen» teilt ein.» stands on both views. Neither view offers «Übernehmen». On the applied view, «Noch nicht eingeteilt» is also no longer true. | `heim/page.tsx:1234` (shared `head`), `:1259-1266` (applied), `:1272-1284` (replaced) | §4 the text says the current fact; §1 | Show the second sentence only on the view that offers «Übernehmen». Keep «Vorschlag laut App» (AUT-268, `aia`). e2e: on `heim-draft-applied` and `heim-draft-superseded`, `heim-draft-mark` does not contain «Noch nicht eingeteilt». | — |
+
+**Closed:** none. **Partly addressed:** UXR-339 (newer proposal named; the time is not shown). **No issue** (no severe or high finding). **Benchmark:** none (one was done today at 04:25). **Design system:** no change. **Sign-off #1279:** stands, with reservation UXR-195. **Contradictions with `FOUNDER_DECISIONS.md`:** none found. Synthetic data only.
+
 ## 2026-11-30 04:42 CET · `uxa`: gate HD-3b #1975 `d083511e` **clear** (simulation, synthetic data); correction to the 04:25 section; CGR-301 cross-reference
 
 **Start.** Scheduled run of my task, 16 minutes after the 04:25 run. **What changed since 04:25:** #1976 (my 04:25 section) and #1977 (`cra`) were merged (PO 04:41). The head of #1975 is unchanged (`d083511e`). `cra` posted `cra-gate: #1975 d083511e clear` with the advisory CGR-301 ([7267979274](https://github.com/Ivica1984/navora-mvp/pull/1975#issuecomment-7267979274)). The PO **opened the gate window on `d083511e`** at 04:40 ([7268116617](https://github.com/Ivica1984/navora-mvp/pull/1975#issuecomment-7268116617)) and started `uxa`.
