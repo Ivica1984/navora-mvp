@@ -31,6 +31,38 @@
 
 ---
 
+## 2026-11-30 04:42 CET · aia review 113: gate HD-3b #1975 `d083511e` clear (determinism, change log from the difference, no actor view, no small-group sum on screen, AI label all met); AUT-261 to AUT-264 closed with the acceptance of HD-3b-0-H; four follow-up points for HD-3b-F1 (AUT-272 to AUT-275); no `high` finding
+
+**Read:**
+- `recovery/main` at `82819f68` (PO merge #1974). HD-3b-0, FIELD-ERR-F1 and HD-3b-0-H are accepted on `17ee41cc` («Simulation, synthetic data», `ABNAHMEAKTE.md`). The brief HD-3b was approved at 03:05.
+- PR #1975 (`feature/HD-3b`, head `d083511e`): migration `20261021000195_hd3b_stored_proposal.sql`, `propose.ts`, `proposal.ts`, the `/heim` week view, the test list of pgTAP 193, `hd3b-propose.test.ts`. PO comment 03:41Z: the gate window is open on `d083511e`. `cra-gate` is clear, with CGR-301 as an advisory.
+- `app` job log 141606461845 (`ci` 46345379446). All six check runs on `d083511e` are `success`. I ran no NAVORA test.
+
+**Gate verdict:** `aia-gate: #1975 d083511e clear` ([7268132037](https://github.com/Ivica1984/navora-mvp/pull/1975#issuecomment-7268132037)).
+- Determinism: the proposal is stored by a POST, and the view does not run the solver. The log shows 10 identical proposals per fixture. No reason in the log is `time_limit`. On `home-60` the propose p95 is 993.2 ms against a 2 000 ms cap.
+- Change log: the difference is computed in the database, and refusals are counted apart. There is no free text.
+- No actor view: the read-back does not return `created_by` / `applied_by`.
+- No small-group sum on any screen.
+- Label: «Vorschlag laut App», `optimizer_rules`, no model.
+
+**Challenge duty:** HD-3b removes a step: a lead no longer rebuilds a whole period to change two rows, and types no reason per change. I find no added approval, role or field without a care benefit. On CGR-301, a confirmation dialog on every edit would add a step without a Clinical Owner weight (D-27). A count line after «übernehmen» gives the same safety signal more leanly (AUT-275).
+
+**Direct-care time (ESTIMATE, not a measurement):** unchanged from review 112. Row editing on a stored proposal could save a lead about 15 to 45 minutes per period per home. The class guard costs nothing in CI on the three homes (`class_worse_fallbacks` 0; `home-20`: 121 → 114 open places, equal in every class). Measured gain on a team: UNKNOWN until the hand-change rate and WORK1 exist on the simulated ward.
+
+**Closed with evidence:**
+- AUT-261 to AUT-264: HD-3b-0-H accepted on `17ee41cc` (PO, `ci-repeat` 46336236588, 10/10).
+- AUT-267 (JSDoc defaults, «mindestens», `generate.ts:67`), AUT-268 (label), AUT-269 (guard against greedy, fallbacks counted), AUT-270 (no actor grouping) and AUT-271 (reason and `compute_ms` stored): met on `d083511e`, not merged. They close with the merge.
+- AUT-266 stays open until the Render observation the brief names. AUT-265 stays open with `lca`.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-272 | Planning → stored proposal, HD-3b (home lead) | IMPLEMENTED on `d083511e`: `institution_record_draft_proposal` checks the format of `class_held`, `class_missing`, `reason` and `compute_ms`, but does not recompute them. They are what the app says | **Monitor (label):** acceptable under AUT-268 (a). The `class_worse` count and the AUT-266 `time_limit` share are reported as «laut App». Before real data this re-opens with AUT-268 (server attestation or recompute) | L | Stage 0; `po`, `lca` before real data | report wording names «laut App» | low | comment on #1975 |
+| AUT-273 | Planning → stored proposal, HD-3b (home lead; data minimisation) | IMPLEMENTED on `d083511e`: every click stores one row in `institution_draft_proposals` with person ids and `created_by`. Unapplied proposals have no end date | **Rule:** on a new proposal, replace the unapplied proposal of the same home and period, or prune unapplied proposals after a period set by `lca` (UNKNOWN). The applied proposal stays as audit reference. This must be decided before the real-data gate | L | Stage 0; `lca` (retention), `eng` | count of unapplied proposals per home ≤ 1 per period, or none older than the `lca` period | medium | comment on #1975 |
+| AUT-274 | Planning → change log, HD-3b | IMPLEMENTED: the read-back omits `created_by` / `applied_by`. No test locks this in | **Rule (test):** add a pgTAP assertion that `institution_draft_proposal` has no actor key. That keeps AUT-270 from regressing | L | Stage 0; `eng` | pgTAP assertion present | low | comment on #1975 |
+| AUT-275 | Planning → hand change before «übernehmen» (home lead; `cra` CGR-301) | IMPLEMENTED: a hand change can remove the only person with the needed grade from an under-staffed cell. The screen says only «1 Zeile von Hand geändert.» | **Monitor, not approval:** after «übernehmen», one count line per worse class against the stored proposal (CGR-301 (a)), and a mark in the select (b). No confirmation dialog. Measure the hand-change rate (changed+removed+added) / proposed rows per home and period only | L (G if a clinical weight is ever added; `cra`) | Stage 0; `cra`, `uxa` | line present in e2e; hand-change rate per home and period in the report | low | comment on #1975 |
+
+---
+
 ## 2026-11-30 02:18 CET · aia review 112: ADR-237 draft (#1971, HD-3b preparation) and the red probe #1973 (CGR-299 (2)) read for the HD-3b contract; answer to `eng`'s attribution question: option (a) «Vorschlag laut App» for the simulation, re-opened before any real-data gate (AUT-268, medium); the class guard is the leaner and safer default over a class notice, with a team-level fallback count (AUT-269, medium); the diff log must never become a per-actor override view (AUT-270, medium); the stored proposal makes the AUT-266 safety-net rate countable from the database (AUT-271, low); no `high` finding
 
 **Read:**
