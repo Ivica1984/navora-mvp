@@ -223,16 +223,33 @@ export function isIsoDate(s: unknown): s is string {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 
+// HD-3b-0-H: both helpers are pure and called millions of times by the planners' searches, so their results are kept
+// in a bounded cache (same result; an invalid date still throws, because only results are stored).
+const DAY_CACHE_MAX = 50_000;
+const addDaysCache = new Map<string, string>();
+const weekStartCache = new Map<string, string>();
+
 export function addDays(date: string, n: number): string {
+  const key = `${date}|${n}`;
+  const hit = addDaysCache.get(key);
+  if (hit !== undefined) return hit;
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
+  const out = d.toISOString().slice(0, 10);
+  if (addDaysCache.size >= DAY_CACHE_MAX) addDaysCache.clear();
+  addDaysCache.set(key, out);
+  return out;
 }
 
 /** Monday of the ISO week of `date`. */
 export function weekStart(date: string): string {
+  const hit = weekStartCache.get(date);
+  if (hit !== undefined) return hit;
   const day = new Date(`${date}T00:00:00Z`).getUTCDay(); // 0 = Sunday
-  return addDays(date, -((day + 6) % 7));
+  const out = addDays(date, -((day + 6) % 7));
+  if (weekStartCache.size >= DAY_CACHE_MAX) weekStartCache.clear();
+  weekStartCache.set(date, out);
+  return out;
 }
 
 export function monthStart(date: string): string {

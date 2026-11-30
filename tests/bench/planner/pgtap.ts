@@ -27,6 +27,8 @@ function caseSql(c: ParityCase, n: number): { sql: string; tests: number } {
   const lead = `00000000-0000-4000-b192-0000000001${String(n).padStart(2, "0")}`;
   const apply = `00000000-0000-4000-b192-0000000002${String(n).padStart(2, "0")}`;
   const L: string[] = [];
+  // Fixture ids are keyed per case, so two cases may rebuild the same fixture (HD-3b-0-H: repair and optimizer rows).
+  const K = (id: string) => `${n}:${id}`;
   const step = (label: string, sqlText: string, idKey?: string, idField?: string) => {
     L.push(
       `select pg_temp.run(${q(`${c.key}: ${label}`)}, ${q(lead)}, ${q(sqlText)}${idKey ? `, ${q(idKey)}, ${q(idField!)}` : ""});`,
@@ -39,20 +41,20 @@ function caseSql(c: ParityCase, n: number): { sql: string; tests: number } {
     `insert into public.institutions (id, display_name, kind, simulation) values (${q(inst)}, ${q(`Testheim HD-3b-0 ${c.key} (synthetisch)`)}, 'home', true);`,
   );
   L.push(`insert into public.institution_members (institution_id, user_id, role) values (${q(inst)}, ${q(lead)}, 'lead');`);
-  for (const s of c.stations) step(`station ${s.name}`, fmt("institution_add_station", [lit(inst), lit(s.name)]), s.id, "station_id");
+  for (const s of c.stations) step(`station ${s.name}`, fmt("institution_add_station", [lit(inst), lit(s.name)]), K(s.id), "station_id");
   for (const t of c.input.shiftTypes) {
     if (t.shift_class === "split") {
       step(
         `split type ${t.code}`,
         fmt("institution_set_split_shift_type", [lit(inst), lit(t.code), lit(t.label), lit(t.starts_at), lit(t.block1_ends_at!), lit(t.block2_starts_at!), lit(t.ends_at)]),
-        t.id,
+        K(t.id),
         "shift_type_id",
       );
     } else {
-      step(`type ${t.code}`, fmt("institution_set_shift_type", [lit(inst), lit(t.code), lit(t.label), lit(t.starts_at), lit(t.ends_at)]), t.id, "shift_type_id");
+      step(`type ${t.code}`, fmt("institution_set_shift_type", [lit(inst), lit(t.code), lit(t.label), lit(t.starts_at), lit(t.ends_at)]), K(t.id), "shift_type_id");
       if (t.shift_class) {
         L.push(
-          `select pg_temp.run(${q(`${c.key}: class ${t.code}`)}, ${q(lead)}, format('select public.institution_set_shift_class(%L, %L, %L::jsonb)', pg_temp.id(${q(t.id)}), ${q(t.shift_class)}, pg_temp.exp_class(pg_temp.id(${q(t.id)}))));`,
+          `select pg_temp.run(${q(`${c.key}: class ${t.code}`)}, ${q(lead)}, format('select public.institution_set_shift_class(%L, %L, %L::jsonb)', pg_temp.id(${q(K(t.id))}), ${q(t.shift_class)}, pg_temp.exp_class(pg_temp.id(${q(K(t.id))}))));`,
         );
       }
     }
@@ -63,36 +65,36 @@ function caseSql(c: ParityCase, n: number): { sql: string; tests: number } {
   );
   for (const r of c.rules) {
     L.push(
-      `select pg_temp.run(${q(`${c.key}: rule`)}, ${q(lead)}, format('select public.institution_set_staffing_rule(%L, %L, %L, ${r.required_total}, ${r.required_grade ? `%L` : "null"}, ${r.required_grade_count})', ${q(inst)}::uuid, pg_temp.id(${q(r.station_id)}), pg_temp.id(${q(r.shift_type_id)})${r.required_grade ? `, ${q(r.required_grade)}` : ""}));`,
+      `select pg_temp.run(${q(`${c.key}: rule`)}, ${q(lead)}, format('select public.institution_set_staffing_rule(%L, %L, %L, ${r.required_total}, ${r.required_grade ? `%L` : "null"}, ${r.required_grade_count})', ${q(inst)}::uuid, pg_temp.id(${q(K(r.station_id))}), pg_temp.id(${q(K(r.shift_type_id))})${r.required_grade ? `, ${q(r.required_grade)}` : ""}));`,
     );
   }
   for (const p of c.input.staff) {
-    step(`person ${p.display_name}`, fmt("institution_add_staff", [lit(inst), lit(p.display_name), lit(p.grade), "null"]), p.id, "staff_id");
+    step(`person ${p.display_name}`, fmt("institution_add_staff", [lit(inst), lit(p.display_name), lit(p.grade), "null"]), K(p.id), "staff_id");
     if (p.pensum_pct !== null || p.shift_model !== "any") {
       L.push(
-        `select pg_temp.run(${q(`${c.key}: planning ${p.display_name}`)}, ${q(lead)}, format('select public.institution_set_staff_planning(%L, ${p.pensum_pct ?? "null"}, %L, %L::jsonb)', pg_temp.id(${q(p.id)}), ${q(p.shift_model)}, pg_temp.exp_staff(pg_temp.id(${q(p.id)}))));`,
+        `select pg_temp.run(${q(`${c.key}: planning ${p.display_name}`)}, ${q(lead)}, format('select public.institution_set_staff_planning(%L, ${p.pensum_pct ?? "null"}, %L, %L::jsonb)', pg_temp.id(${q(K(p.id))}), ${q(p.shift_model)}, pg_temp.exp_staff(pg_temp.id(${q(K(p.id))}))));`,
       );
     }
     if (!p.active) {
-      L.push(`select pg_temp.run(${q(`${c.key}: inactive ${p.display_name}`)}, ${q(lead)}, format('select public.institution_set_staff_active(%L, false)', pg_temp.id(${q(p.id)})));`);
+      L.push(`select pg_temp.run(${q(`${c.key}: inactive ${p.display_name}`)}, ${q(lead)}, format('select public.institution_set_staff_active(%L, false)', pg_temp.id(${q(K(p.id))})));`);
     }
   }
   for (const a of c.input.absences) {
     L.push(
-      `select pg_temp.run(${q(`${c.key}: absence`)}, ${q(lead)}, format('select public.institution_record_absence(%L, %L, %L, %L, %L)', ${q(inst)}::uuid, pg_temp.id(${q(a.staff_id)}), ${q(a.starts_on)}, ${q(a.ends_on)}, 'vacation'));`,
+      `select pg_temp.run(${q(`${c.key}: absence`)}, ${q(lead)}, format('select public.institution_record_absence(%L, %L, %L, %L, %L)', ${q(inst)}::uuid, pg_temp.id(${q(K(a.staff_id))}), ${q(a.starts_on)}, ${q(a.ends_on)}, 'vacation'));`,
     );
   }
   for (const m of c.input.monthTargets ?? []) {
     L.push(
-      `select pg_temp.run(${q(`${c.key}: monthly target`)}, ${q(lead)}, format('select public.institution_set_monthly_target(%L, %L, ${m.target_minutes}, %L::jsonb)', pg_temp.id(${q(m.staff_id)}), ${q(m.month)}, '{"target_minutes": null}'));`,
+      `select pg_temp.run(${q(`${c.key}: monthly target`)}, ${q(lead)}, format('select public.institution_set_monthly_target(%L, %L, ${m.target_minutes}, %L::jsonb)', pg_temp.id(${q(K(m.staff_id))}), ${q(m.month)}, '{"target_minutes": null}'));`,
     );
   }
   for (const e of c.existing) {
     L.push(
-      `select pg_temp.run(${q(`${c.key}: stored assignment`)}, ${q(lead)}, format('select public.institution_assign_staff(%L, %L, %L, %L, %L, null)', ${q(inst)}::uuid, pg_temp.id(${q(e.station_id)}), pg_temp.id(${q(e.shift_type_id)}), ${q(e.date)}, pg_temp.id(${q(e.staff_id)})));`,
+      `select pg_temp.run(${q(`${c.key}: stored assignment`)}, ${q(lead)}, format('select public.institution_assign_staff(%L, %L, %L, %L, %L, null)', ${q(inst)}::uuid, pg_temp.id(${q(K(e.station_id))}), pg_temp.id(${q(K(e.shift_type_id))}), ${q(e.date)}, pg_temp.id(${q(K(e.staff_id))})));`,
     );
   }
-  const values = c.rows.map((r) => `(${q(r.date)}, ${q(r.station_id)}, ${q(r.shift_type_id)}, ${q(r.staff_id)})`).join(",\n    ");
+  const values = c.rows.map((r) => `(${q(r.date)}, ${q(K(r.station_id))}, ${q(K(r.shift_type_id))}, ${q(K(r.staff_id))})`).join(",\n    ");
   L.push(
     `insert into results select ${q(c.key)}, pg_temp.cmd(${q(lead)}, format('select public.institution_apply_draft(%L, %L, %L::jsonb)', ${q(inst)}::uuid, ${q(apply)}::uuid,
   (select jsonb_agg(jsonb_build_object('date', d, 'station_id', pg_temp.id(s), 'shift_type_id', pg_temp.id(t), 'staff_id', pg_temp.id(p)))
@@ -113,10 +115,11 @@ function caseSql(c: ParityCase, n: number): { sql: string; tests: number } {
 export function parityPgtap(cases: ParityCase[]): string {
   const parts = cases.map((c, i) => caseSql(c, i + 1));
   const plan = parts.reduce((n, p) => n + p.tests, 0) + 3;
-  return `-- GENERATED by tests/bench/planner/pgtap.ts (HD-3b-0 scope (5), AUT-254). Do not edit by hand: regenerate with
+  return `-- GENERATED by tests/bench/planner/pgtap.ts (HD-3b-0 scope (5), AUT-254; HD-3b-0-H scope (5)). Do not edit by hand: regenerate with
 --   BENCH_WRITE_FIXTURES=1 npx vitest run tests/unit/hd3b0-pgtap-drift.test.ts
 -- The drift guard (same test, without the variable) fails when this file and the generator differ.
--- Database parity of the solver benchmark: the candidate rows (and the 7-place plan of probe #1922) are taken over by
+-- Database parity of the solver benchmark: the candidate rows, the optimizer rows (HD-3b-0-H) and the 7-place plan of
+-- probe #1922 are taken over by
 -- public.institution_apply_draft with 0 refusals; the batch audit event and the access-end check run unchanged.
 -- Synthetic data only (every value a «Beispielwert»); rolled back. No migration, no function change.
 begin;
@@ -172,7 +175,7 @@ end $$;
 ${parts.map((p) => p.sql).join("\n\n")}
 
 select is((select count(*)::int from setup where res ->> 'result' is distinct from 'ok'), 0,
-  'every setup command of the three homes answered ok (no stored assignment needed a confirmation)');
+  'every setup command of the parity homes answered ok (no stored assignment needed a confirmation)');
 select ok(pg_get_functiondef('public.institution_apply_draft(uuid, uuid, jsonb)'::regprocedure) like '%private.assert_access_open()%',
   'institution_apply_draft still checks the access end first (LEAVE1-3, unchanged)');
 select ok(pg_get_functiondef('public.institution_apply_draft(uuid, uuid, jsonb)'::regprocedure) like '%private.institution_audit(p_institution_id, ''institution_apply_draft''%',
