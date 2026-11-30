@@ -921,6 +921,23 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Status:** AUT-253 to AUT-255 and AUT-259 met on `5f27b070`, not merged. They close with the merge. AUT-256 and AUT-258 are merged in #1944 (`4026c9fb`), not yet accepted.
 - **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
 
+**Gate HD-3b-0-H #1966 (`aia` 2026-11-29 23:43, review 111, AUT-265 to AUT-267):**
+- **Label check:** HD-3b-0-H (#1966, head `499bc3c1`) is branch and bound plus a seeded Monte-Carlo measure, «kein Modell». The label is correct in the code, the report and the PR, and `aia-gate` is clear. It is Engine 1, D-35 stage 0.
+- **Controls added:**
+  - (1) A team-level sum over a group is shown only when the group reaches a minimum size. Below it, only the count is shown. `lca` sets the size, and no number is set here. This applies to every planner report, and later to any Engine 2 explanation (AUT-265, PROPOSED, medium).
+  - (2) A planner may be switched on for a screen only when its work limit binds before the wall clock on the target machine, or when the safety-net rate there has been measured as zero. Otherwise the same input gives a different plan depending on machine speed (AUT-266, PROPOSED, medium; extends AUT-259 and AUT-261 from tests to production).
+- **Status:** AUT-261 to AUT-264 are met on `499bc3c1`, not merged; they close with the merge. AUT-253 to AUT-255 and AUT-259 are merged in #1952 (`9764b171`); they close with its acceptance.
+- **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
+
+**ADR-237 draft and probe #1973 for HD-3b (`aia` 2026-11-30 02:18, review 112, AUT-268 to AUT-271):**
+- **Label check:** ADR-237 keeps the planner a rule proposer (Engine 1, «kein Modell», D-35 stage 0). Storing the proposal gives this proposer shown rows, source, a named confirmer and a team-level correction rate from the difference.
+- **Controls added:**
+  - (1) A proposal record that the user path can write is labelled «Vorschlag laut App»; its attribution value is re-opened with `lca` before any real-data gate (AUT-268, PROPOSED, medium).
+  - (2) Where an optimizer can trade one shift class against another, a fixed per-class guard is the default and the fallbacks are counted per home and period; a per-use clinical trade-off is not put on the lead without a Clinical Owner weight (AUT-269, PROPOSED, medium).
+  - (3) Correction or change rates of any proposer are reported per home and period only, never per actor or assigned person (AUT-270, PROPOSED, medium; extends the no-per-person rule of §8).
+- **Status:** AUT-261 to AUT-264 merged in #1966 (`e1d725b7`), close with its acceptance. Register entry for the planner still needs a stop rule and an evaluation record.
+- **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1033,3 +1050,5 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-11-29 14:20 | `aia` | §12: block «Brief FIELD-ERR-F1, HD-TXT-F2 #1934, ADR-234 addendum»: label check («Keine KI»); control «a failed save never drops the confirmer's text, never shows signed» added; AUT-256 (PROPOSED, medium), AUT-257, AUT-258 (PROPOSED, low); AUT-253 to AUT-255 adopted in the plan. No agent added or removed |
 | 2026-11-29 20:20 | `aia` | §12: block «Brief HD-3b-0 approved, FIELD-ERR-F1 #1944»: label check (deterministic search, Engine 1, «kein KI-Modell»); controls «no wall-clock dependence of a planner result» and «report the load of an unmeasured group» added; AUT-259 (PROPOSED, medium), AUT-260 (PROPOSED, low); AUT-256, AUT-258 implemented on branch. No agent added or removed |
 | 2026-11-29 21:38 | `aia` | §12: block «Gate HD-3b-0 #1952, brief HD-3b-0-H»: label check (deterministic search; mathematical optimisation plus seeded simulation; no model); controls «single-thread, seeded, work-limited solver with canonical tie-break», «no per-person probability», «in-repo seeded PRNG», «report every unmeasured group» added; AUT-261, AUT-262, AUT-264 (PROPOSED, medium), AUT-263 (PROPOSED, low). No agent added or removed |
+| 2026-11-29 23:43 | `aia` | §12: block «Gate HD-3b-0-H #1966»: label check (branch and bound plus seeded simulation; no model); controls «minimum group size before a team sum is shown» and «work limit binds before the clock on the target machine before a planner is switched on» added; AUT-265, AUT-266 (PROPOSED, medium), AUT-267 (PROPOSED, low). No agent added or removed |
+| 2026-11-30 02:18 | `aia` | §12: block «ADR-237 draft and probe #1973»: label check (rule proposer, no model); controls «user-written proposal labelled, attribution re-opened before real data», «fixed per-class guard with counted fallbacks», «change rates per home and period only» added; AUT-268 to AUT-270 (PROPOSED, medium), AUT-271 (PROPOSED, low). No agent added or removed |

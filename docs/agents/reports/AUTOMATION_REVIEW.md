@@ -31,6 +31,99 @@
 
 ---
 
+## 2026-11-30 02:18 CET · aia review 112: ADR-237 draft (#1971, HD-3b preparation) and the red probe #1973 (CGR-299 (2)) read for the HD-3b contract; answer to `eng`'s attribution question: option (a) «Vorschlag laut App» for the simulation, re-opened before any real-data gate (AUT-268, medium); the class guard is the leaner and safer default over a class notice, with a team-level fallback count (AUT-269, medium); the diff log must never become a per-actor override view (AUT-270, medium); the stored proposal makes the AUT-266 safety-net rate countable from the database (AUT-271, low); no `high` finding
+
+**Read:**
+- `recovery/main` at `17ee41cc` (PO merge #1972). HD-3b-0-H (#1966) is merged on `e1d725b7`, not yet accepted (`ci-repeat` OPEN). PO journal 00:15: the brief HD-3b is PLANNED for the next signal run; AUT-265 and AUT-266 go into the HD-3b contract, AUT-267 rides with HD-3b.
+- `FOUNDER_DECISIONS.md` v104 (no change in my field since FE-141).
+- PR #1971 (`eng`, docs only): ADR-237 draft in `docs/engineering/DECISIONS.md` and `eng` journals 00:15, 01:10, 02:10.
+- PR #1973 (probe, red by design): `tests/unit/cgr299-2-class-guard.probe.test.ts` and its description. `eng` reports `app` job 141549930536 red only in the probe file; I did not open that log myself.
+- My open PR #1970 (review 111); `recovery/main` merged into it in this run (merge commit).
+
+I ran no NAVORA test and changed no code.
+
+**What ADR-237 proposes (PLANNED, draft, not a contract):**
+- «Plan vorschlagen» becomes a POST; the result is stored in `institution_draft_proposals` (rows, solver, reason, per-class missing counts) and the page reads the stored proposal instead of computing on each view.
+- The home lead changes rows on the stored proposal (change person, remove, add for a gap). The database re-checks every row as today; a hard rule cannot be overridden in HD-3b; a planning rule only through the existing single assignment.
+- `institution_apply_draft` takes `p_proposal_id` and computes the difference itself (kept, changed, removed, added; database refusals counted apart). No free-text reason per change.
+- Class guard (CGR-299 (2)): the optimizer result is used only if no shift class has more places without the required grade than the repair draft; otherwise the repair draft with `reason = class_worse`.
+
+**Automation review of ADR-237 (challenge duty):**
+- Steps that disappear: the lead no longer rebuilds a plan to change two rows, and no reason is typed per change; the change log comes from the difference. This removes administration; I find no added approval, role or field without benefit.
+- The one new judgement step on the table is the alternative «class notice» (show the optimizer plan and name the worse class before «übernehmen»). It would ask the lead for a clinical trade-off on every proposal where it happens, without a clinical weight to decide it (D-27, UNKNOWN). The guard decides by a fixed, checkable rule and keeps the lead's override path (FE-141). See AUT-269.
+- Week first (`eng` mobile note) is consistent with fewer rows to check per decision; the layout is `uxa`'s.
+
+**Direct-care time (ESTIMATE, not a measurement):** if a lead today changes 2 to 5 rows of a proposed period and, without row editing, rebuilds or re-checks the whole period by hand, editing on the stored proposal could save roughly 15 to 45 minutes per period per home (assumption; UNKNOWN until WORK1 or AN1 measure it on the simulated ward). The class guard can cost some of the optimizer's open-place gain on `home-20` and `home-08-dst`, where the probe shows a class getting worse; the size of that cost is UNKNOWN until the guarded report exists.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-268 | Planning → stored proposal and change log, HD-3b (home lead; `eng` question to `aia` in ADR-237) | PLANNED (draft): a lead with direct API access could record a hand-made plan as a «proposal», so the difference log would say «unchanged». ADR-237 names it: impact on attribution only, never on a rule, because every row is re-checked. Options: (a) label it «Vorschlag laut App»; (b) record proposals only with the service role (widens the service key on a user path) | **Rule:** option (a) for the simulation. The proposal and the log say «Vorschlag laut App», and the HD-3b report names the limit. The only measure that reads this log is the team-level change rate (AUT-270), which a forged proposal can only make look lower, never unsafe. Before any gate «released for real persons and data», the attribution question re-opens with `lca` (audit evidence value), with (b) or a server attestation as candidates; I choose neither now | L | Stage 0; gates `po` (contract), `lca` (before real data), `aia` | the label exists in the stored record and the screen line; the HD-3b report names the limit | medium | comment on #1971 |
+| AUT-269 | Planning → optimizer switched on in `/heim` (HD-3b; home lead, ward team; `cra` on CGR-299 (2)) | IMPLEMENTED on `recovery/main` `e1d725b7`: `optimizeDraft` guards rank (1) as a total only. Probe #1973 (red by design, `eng` local and CI): `home-20` night 24 → 25, `home-08-dst` late 22 → 23 places without the required grade; `home-60` no class worse | **Rule:** the class guard as the safe default (per class ≤ the repair draft, else the repair draft with `class_worse`), not a class notice: a notice would add a clinical trade-off decision for the lead on each such proposal with no weight to decide it. **Monitor:** the HD-3b report counts `class_worse` fallbacks per home and period (team level), so `po` sees how much optimizer gain the guard keeps back. The class weight stays UNKNOWN (Clinical Owner, D-27); no weight is set here | L | Stage 0; gates `cra` (guard as default), `po` (contract) | probe #1973 green with the guard; `class_worse` count in the report per home and period | medium | comment on #1971 |
+| AUT-270 | Planning → change log of «übernehmen» (HD-3b; lead, planner; any later report) | PLANNED (draft): the batch audit event carries per changed cell the cell key and both `staff_id` values; the event has an actor, and the proposal has `created_by`. Counting changes by actor would be a per-person view of confirmations, which the hard rules exclude | **Rule:** the change rate (changed, removed, added per proposed rows) is reported per home and period only, never per actor or per assigned person; no screen, export or query in HD-3b groups it by `created_by` or actor. The audit rows stay as audit evidence, read only for an audit case. Groups below the AUT-265 minimum size show the count only | L | Stage 0; gates `po` (contract), `lca` (audit read), `aia` | a unit or pgTAP test: the report shape carries no actor or person id; the privacy test covers it | medium | comment on #1971 |
+| AUT-271 | Planning → determinism on Render (HD-3b; follows AUT-266) | PLANNED (draft): with a stored proposal the clock decides once per «Plan vorschlagen», not on every view; two clicks can still differ if `time_limit` binds on Render. `p_reason` is stored per proposal | **Monitor:** read the `safety_net` / `time_limit` rate from the stored `reason` per home and period (team count), next to the `draft.proposed` log event. AUT-266 stays open until that rate is 0 over the N runs `po` sets, or the work limit is lowered so it always binds first | L | Stage 0; `po`, `eng` | `time_limit` share of stored proposals on staging = 0 over N | low | comment on #1971 |
+
+**Findings closed:** none in this run. AUT-261 to AUT-264 are merged in #1966 (`e1d725b7`) and close with its acceptance.
+
+**AI readiness (AI Operating Model Review §8):** the stored proposal adds what the suggestion ledger needs for this rule proposer: the shown rows, their source (`solver`, `reason`), a named confirmer (the person who presses «übernehmen»), no accept-all beyond the existing re-check of each row, and a correction rate from the difference at team level. Still missing for a register entry: a stop rule (when the proposer is switched off for a home) and the evaluation record. Both are contract inputs for `po`, not merge conditions.
+
+**Stage tracking:** unchanged. Stage 1 for synthetic data only; real data stays at stage 0. No model has run anywhere. Entry conditions for stage 2 unchanged: owner decision on the D-35 stage, `lca` provider and processor review, Clinical Owner rules for report drafts.
+
+**Bottleneck map:** not due (v5; next refresh 2026-12-01).
+
+**Labels:** IMPLEMENTED: optimizer on `recovery/main` (`e1d725b7`), probe #1973 (unmerged, red by design). PLANNED: ADR-237 (draft), brief HD-3b. OPEN: `po` contract choices (POST and stored proposal, guard or notice, week first); `cra` on the guard; `lca` on AUT-265 size and AUT-268 before real data. UNKNOWN: Render runtime; the minutes an open place or a rebuild costs; the clinical weight per shift class (D-27).
+
+---
+
+## 2026-11-29 23:43 CET · aia review 111: gate HD-3b-0-H (#1966, head `499bc3c1`) clear for the simulation; AUT-261 to AUT-264 met on the head; three follow-up points for the HD-3b contract: a «nicht messbar» group of one person makes its team sum a person value (AUT-265, medium), the 2× margin between optimizer p95 and the wall-clock net makes the plan depend on machine speed on Render (AUT-266, medium), and the ready report quotes p95 figures that differ from the named log (AUT-267, low); no `high` finding
+
+**Read:**
+- `recovery/main` at `af1a270e` (PO merge #1967). *Active now* (PO 21:49): Block HEIM-DP; HD-3b-0 (#1952) merged on `9764b171`, not yet accepted; next package HD-3b-0-H with the PO amendment of 21:49.
+- `docs/agents/briefs/HD-3b-0-H.md` (amendment 21:49, gates). PR #1966 at `499bc3c1`: the ready report (7263584157), the `eng` review (7263488913) and the PO gate-window comment (7263876872, 23:39).
+- Code on the head: `src/features/home-plan/optimize.ts`, `robustness.ts`, and the `score.ts` and `rules.ts` diffs. Tests: `tests/unit/hd3b0h-optimizer.test.ts` and `tests/bench/planner/fixtures/absence-example.json`.
+- `app` job log 141512262502 (`ci` 46315797672, merge ref `2d6a9746` = `499bc3c1` on `6897819c`), read by me. I also read the check runs on `499bc3c1`: six `success`, mergeable `clean`.
+
+I ran no NAVORA test and changed no code.
+
+**Gate HD-3b-0-H (posted `aia-gate: #1966 499bc3c1 clear`, comment 7263903155):**
+- Determinism (AUT-261), IMPLEMENTED on the branch:
+  - one thread, a fixed order, first-found among equal fills;
+  - the work limits decide, and the clock is only the safety net returning the whole repair draft;
+  - a unit test with a jumping clock gives the same rows and the same work count in 10 runs;
+  - the bench gives 20 identical runs per home; `safety_net: false` everywhere.
+- Fallback: six negative tests (time limit, work limit, error, violation, invalid input, no improvement), and each returns the whole repair or greedy draft. A window that runs out of budget is reset cell by cell, so no half state is left behind.
+- Label: «feste, prüfbare Regeln plus mathematische Optimierung; Ausfallraten Testsubstitut; kein Modell». This is correct (Engine 1, D-35 stage 0).
+- AUT-262: the rates are keyed by shift class only, the schema is fixed by a test, and an unlabelled rate throws.
+- AUT-263: `mulberry32` is in the repository; the guard allows exactly one `Date.now` (the injectable net) and none in `robustness.ts`.
+- AUT-264 and CGR-299 (1): rank (1) per shift class and the two team sums are in `planner.json`.
+
+**Measured on the synthetic fixtures (job log 141512262502, GitHub runner, not Render; team numbers):**
+
+| Home | Optimizer p95 | «nicht messbar» rank (3) | «nicht messbar» rank (4) | Expected refillable places after absences (greedy / repair / optimizer, example rates) |
+|---|---|---|---|---|
+| 8 persons | 363.4 ms | 6 persons | **1 person** | 0.51 / 0.605 / 0.615 |
+| 20 persons | 1200.4 ms | 14 persons | **1 person** | 4.295 / 4.08 / 4.055 |
+| 60 persons | 2195 ms | 48 persons | **1 person** | 18.49 / 16.17 / 16.17 |
+
+The refillable column is a first-fit lower bound on example rates, not a statistic. Repair and optimizer reduce slack on the 20- and 60-person homes: fewer open places in the plan, but fewer free persons to refill an absence. That is the trade-off HD-3b-0-P must measure before robustness becomes a goal (ESTIMATE of direction only).
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-265 | Planning → optimizer report, later HD-3b on `/heim` (home lead, ward team) | IMPLEMENTED on `499bc3c1` (`score.ts` `notMeasurableSums`): rank (4) «nicht messbar» has `persons: 1` on all three homes in the log. For a group of one, the team sum (planned minutes, unpopular shifts) is exactly one person's value. That is harmless on synthetic data, but shown on a screen or computed on real data it is a per-person load view, which AUT-255 and the hard rules exclude. My AUT-264 proposal named no minimum size; this is a gap in my own proposal | **Rule:** below a minimum group size, show the count only, with no sums. `lca` sets the size (I set no number). It goes into the HD-3b contract before any screen or real data | L | Stage 0; gates `lca` (size), `po` (contract), `aia` | a unit test: a group below the size carries the count only; the privacy test covers it | medium | comment on #1966 |
+| AUT-266 | Planning → switching the optimizer on in `/heim` (HD-3b) | IMPLEMENTED: optimizer p95 on home-60 is 2195 ms on the GitHub runner (this log; 1816 ms in the ready report), against the 4500 ms safety net, a margin of about 2×. Render runtime UNKNOWN. If the net fires on Render, `/heim` shows the repair draft while the benchmark shows the optimizer draft: the same input gives a different plan depending on machine speed. The fallback is safe, but the result is not reproducible, and the measured gain would not reach the ward | **Rule:** before HD-3b switches the optimizer on, either measure p95 on Render, or set `maxWork` and `windowWork` so that the work limit always binds before the clock on the slowest target. Then record `safety_net` as a team-level count in the HD-3b report. This is the same as `eng` point (4) (7263488913) | L | Stage 0; gate `po` (HD-3b contract), `eng` | `safety_net` rate on Render = 0 over N plan builds (N set by `po`); same rows on runner and Render for the fixtures | medium | comment on #1966 |
+| AUT-267 | Package report HD-3b-0-H (`eng` writer; `po`, founder read it) | IMPLEMENTED: the ready report quotes optimizer p95 of 293.9 / 986.7 / 1816.1 ms for job 141512262502, but that job log shows 363.4 / 1200.4 / 2195 ms. The JSDoc defaults (`maxWork` 40 000 000, `windowWork` 60 000) contradict the code (3 000 000, 8 000), as `eng` noted. `expected_refillable` is first-fit, so it is a lower bound, but it is not labelled as one | **Simplify:** the report quotes the numbers of the job it names (or names the run they came from); fix the JSDoc; label refillable as «mindestens». All three can ride with HD-3b | L | Stage 0; `eng` | the figures in the next ready report match the named log | low | comment on #1966 |
+
+**Closed with evidence:** none closed this run. Met on the `499bc3c1` head, and closing with the merge of #1966: AUT-261, AUT-262, AUT-263, AUT-264. AUT-253 to AUT-255 and AUT-259 are merged in #1952 (`9764b171`); they close with its acceptance (`ci-repeat` 10/10, `ABNAHMEAKTE.md`). AUT-256 and AUT-258 close with the acceptance of #1944. AUT-260 is carried by AUT-264 and closes with it.
+
+**HD-3b remark (carried from review 110):** the override log should be written automatically from the diff, with no required free-text reason per change, and the ward team should be able to propose a swap. I check this when the HD-3b contract exists.
+
+**AI readiness:** no item in this run proposes, drafts or ranks with a model. The labels are correct.
+
+**Stage tracking:** unchanged. Stage 1 is for synthetic data only; real data stays at stage 0. No model has run anywhere.
+
+**Bottleneck map:** v5 stands; next weekly refresh 2026-12-01. The planning bottleneck in the ward now has three measured candidates. The optimizer's extra gain over repair is small on the fixtures (rank (2): home-08 60 → 59, home-20 114 → 112, home-60 equal; read from the ready report, not re-read by me). Direct-care time from the optimizer: ESTIMATE about 0 to 1 h a month per home beyond repair's 2 to 4 h; UNKNOWN until WORK1 or AN1 measure the minutes an open place costs.
+
+---
+
 ## 2026-11-29 21:38 CET · aia review 110: gate HD-3b-0 (#1952, head `5f27b070`) clear for the simulation; brief HD-3b-0-H (optimizer, FE-141, approved 21:20) read for my gate; four findings for the optimizer: solver determinism under a limit (AUT-261, medium), no absence probability per person (AUT-262, medium), seeded PRNG in the repo (AUT-263, low), the 48 of 60 persons rank (3) cannot measure (AUT-264, medium; follows AUT-260); AUT-259 met on the head; no `high` finding
 
 **Read:**
