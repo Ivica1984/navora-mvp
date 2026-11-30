@@ -16,6 +16,56 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-11-30 04:35 CET: gate on **#1975** HD-3b «Optimierer in /heim einschalten, mit manuellem Übersteuern», head `d083511e` (ready report [`Paket prüfbereit:`](https://github.com/Ivica1984/navora-mvp/pull/1975) 03:24 UTC); specification review of brief **HD-3b** (approved by `po` 03:05, on `recovery/main` `82819f68`). **No blocking finding.** **`cra-gate: #1975 d083511e clear`** (gate «Simulation, synthetic data»; migration 0195; fixed rules plus deterministic optimization, no model; not a clinical release, D-27). Per FE-089 (3) and the brief's fixed residual list, new findings go to named follow-up items.
+
+### What I read (IMPLEMENTED, read by me)
+
+- Diff `recovery/main...d083511e` (29 files): migration `20261021000195_hd3b_stored_proposal.sql` (whole file: table, `institution_record_draft_proposal`, `institution_draft_proposal`, `institution_apply_proposal`), `src/features/home-plan/propose.ts` (whole file), `proposal.ts` (whole file), the `StoredProposalView` of `src/app/(protected)/heim/page.tsx`, `draft.ts` `blockFor`/`planState`; unchanged canonical `supabase/schema/functions/public.institution_apply_draft.sql:150-190` (cell rule); tests `hd3b-propose.test.ts`, `hd3b-proposal-screen.test.ts`, pgTAP `193_hd3b_stored_proposal.test.sql` (§1–§8).
+- CI on `d083511e`: all six check runs `success` (API). Raw logs read by me: `app` job 141606461845 «Test Files 188 passed (188)», `hd3b-propose` 14 ✓, `hd3b-proposal-screen` 28 ✓, `hd3b-describe` 7 ✓, `hd3b-no-solver-on-render` 3 ✓; `bench:planner` report: `class_worse_fallbacks` 0 on all homes, `propose_p95` 88.9 / 249.7 / 993.2 ms, `verdict_proposal` «Vorschlag (HD-3b) in keiner Dienstklasse mit mehr Plätzen ohne verlangte Stufe als Greedy (geprüft je Heim); Gewicht je Dienstklasse UNKNOWN (D-27)»; `home-20` proposal `solver` optimizer, `reason` improved, `class_held` true, rank (1) 108, rank (2) 114 (greedy 121). `db` job 141606461855 «193_hd3b_stored_proposal.test.sql … ok», «Files=190, Tests=7914», «Result: PASS». `e2e` job 141606461509 «263 passed».
+
+### Gate questions of the ready report (`cra`)
+
+- **(1) Class guard against greedy as the safe default for the simulation:** yes. It is a fixed non-worsening rule against the plan `/heim` shows today, checked twice (inside the search with `classCap`, and independently in `guardProposal` from the rows, `propose.ts`), and it falls back optimizer → repair → greedy. It is the conservative direction. Limit: greedy is a reference, not an adequacy standard; «not worse than greedy» does not mean «enough HF at night» (UNKNOWN; Clinical Owner, D-27). Recorded as CR-274.
+- **(2) The line `CLASS_HELD_TEXT`:** no clinical label and no weight («rechnerisch besserer Plan … mehr Plätze ohne die verlangte Stufe»; unit «the class guard line carries no clinical label and no weight» ✓). Acceptable.
+- **(3) Missing case among the refused hand rows:** yes, one: a hand change in a cell whose **total is not met**. The database refuses a person without the required grade only when the cell total is already met (`institution_apply_draft.sql:185-188`); pgTAP 193 §6b tests only that case. See CGR-301.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-301** | HD-3b (#1975 `d083511e`): hand change of a proposed row | **advisory**; S2 (before real residents; the simulation may run with it named) | The guard protects the **offered** proposal only. A hand change can take the required grade out of an under-staffed cell without any notice: in a night cell 1 required / 1 HF, «Person für diesen Dienst» offers persons of any grade (row lists are not filtered by grade), and the database accepts a FaGe in place of the HF because `present` (0) < `required_total` (1). The screen then says «1 Zeile von Hand geändert.», nothing about a night now without the required grade; the edit note says the list shows «nur Personen, die nach den Regeln des Heims passen», which a lead can read as «grade fits». The resulting gap is visible later as a gap in the week, so this is not hidden data, but at the moment of the decision the lead is not told that her change undoes what the guard protected. The brief outcome «Kein Vorschlag ist in irgendeiner Dienstklasse schlechter besetzt als der heutige Greedy-Plan» holds for the proposal, not for the applied plan after hand changes. | `proposal.ts` `handChoices` (`allowed(st, r, …)` with `grade = null` for rows; grade filter only for grade-only open places); `institution_apply_draft.sql:185-188` (`cell_full` only when `present >= required_total`); `page.tsx` `heim-draft-edit-note`; pgTAP 193 §6b (total met only); `handChangeText` (counts only). Read from the code, not run by me. | **Named follow-up (HD-3b-F1 or with HD-3b-F-MONAT):** (a) after «übernehmen», when the applied rows have more places without the required grade in a shift class than the stored proposal, the status line names the class and the number (e.g. «Nacht: 1 Platz mehr ohne verlangte Stufe als im Vorschlag»; wording `uxa`, no weight); (b) in the row select, a person without the grade the cell still needs is marked (e.g. «ohne verlangte Stufe»), or the edit note no longer implies grade fit; (c) pgTAP: night 1/1 HF, the HF row changed to a FaGe → accepted (documents today's rule), `diff.changed` 1; unit: the class delta of (a) counted from the rows. Whether the database should refuse it stays a Clinical Owner question (D-27), not a change in this package. |
+
+Nit (no ID): the `bench:planner` report prints the proposal score and `class_held` but not `rank1_by_shift_class` of the proposal; the per-class ≤ greedy check is asserted only in `hd3b-propose.test.ts`. Adding the per-class counts to the report would let a reader check the guard from the job log (rides with AUT-267).
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #1975 HD-3b | `d083511e` | **`cra-gate: #1975 d083511e clear`** (gate «Simulation, synthetic data»). CGR-299 (2) and (c) met; CGR-301 advisory to a named follow-up. `aia`, `uxa` with the PO. Merge and acceptance with the PO (`ci` on the merge commit, `staging` applies 0195, `staging-smoke` path 13, `ci-repeat` 10/10). |
+| Brief HD-3b | `recovery/main` `82819f68` | specification reviewed: no invented clinical, tariff, LTCF, PAG or MQI rule; the guard is labelled a non-worsening rule, not a clinical weight; hard-rule override excluded (D-27). Deviations of the mechanism in the ready report (new apply command around the unchanged `institution_apply_draft`; 8 s net; guard inside the search) change no clinical control. |
+| #1973 probe | `c3c530d6` | red by design; its test is taken over by `hd3b-propose.test.ts` (home-20, home-08-dst ✓ on `d083511e`). Not to merge. |
+| #1971 ADR-237 draft | `a3bde0ca` | docs only; no clinical content beyond the brief. No gate line needed. |
+
+### Findings closed with evidence
+
+- **CGR-299** (whole finding): closed on `d083511e`, effective when #1975 is merged. Part (2): `propose.ts` `proposeDraft`/`guardProposal` offer no plan with more places without the required grade in any shift class than greedy; units «home-20: the unguarded optimizer and the repair draft are worse at night than greedy; the proposal is not» ✓ and «home-08-dst: … worse late than greedy; the proposal is not» ✓, counted independently from the rows (`hd3b-propose` 14 ✓, `app` 141606461845); `bench:planner` `class_worse_fallbacks` 0 and `verdict_proposal` per class. Part (c) (independent per-class unit on `home-20`): met by the same tests. Part (a) (name the worse class before «übernehmen») is superseded by the PO decision «guard, not notice» (brief scope (5)): no offered plan is worse in any class, so there is nothing to name; the residual after hand changes is CGR-301. H-64 and PS-252: control IMPLEMENTED on the ready head.
+
+### Still open (unchanged)
+
+- HD-3a-F3-F1 (S2 before real staff), HD-3a-F3-F2; CGR-290 (`HD-3s-F2-F2`), CGR-287 (`lca`/Clinical Owner); rest-time rule in the order path UNKNOWN (CGR-221); CR-263 with `lca`/owner; CGR-296, CGR-298 (advisory); CGR-300 (advisory, HD-3b-0-P); CGR-301 (new, advisory).
+
+### Contradictions found (reported, not resolved)
+
+- Stored `cra` prompt still says «currently Block BK»; *Active now* names HEIM-DP; I followed `NEXT_CAPABILITY.md` (FE-079 (2)).
+- Brief HD-3b acceptance criterion «eine von Hand eingetragene Person ohne verlangte Qualifikation … wird abgelehnt» holds only when the cell total is met (`institution_apply_draft.sql:185-188`); in an under-staffed cell a person without the grade is accepted as a place for the total. Code and brief differ in reading; code has precedence (CLAUDE.md). Recorded in CGR-301, not changed.
+
+### Decisions requested
+
+- **po:** name CGR-301 (a)–(c) as a follow-up item (FE-089 (3)); no merge condition for #1975.
+- **Clinical Owner (D-27), before real residents:** whether a person without the required grade may fill a place of an under-staffed cell that needs that grade (today: yes, counted for the total, the grade gap stays), and whether «not worse than greedy» is an acceptable floor or an adequacy level is needed. UNKNOWN until set with a source.
+
+---
+
 ## 2026-11-29 23:43 CET: gate on **#1966** HD-3b-0-H «Optimierer (synthetisch)», head `499bc3c1` (PO gate start FE-089 (2); ready report [7263584157](https://github.com/Ivica1984/navora-mvp/pull/1966#issuecomment-7263584157)). **No blocking finding.** **`cra-gate: #1966 499bc3c1 clear`** (gate «Simulation, synthetic data»; measurement package, `/heim` unchanged, no migration; fixed rules plus deterministic search with exact branch-and-bound windows, no model; not a clinical release, D-27). Per FE-089 (3) no new merge condition: findings go to named follow-up items.
 
 ### What I read (IMPLEMENTED, read by me)
