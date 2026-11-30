@@ -526,3 +526,89 @@ export async function setMonthlyTargetThreshold(form: FormData) {
     p_institution_id: v.institution, p_hours: read.value, p_expected: expected,
   }, "threshold_saved", back);
 }
+
+// --- HD-3c-0 (migration 0196, ADR-239): a rule in the home's own words beside the existing form. The note never acts;
+// «bestätigen» goes through one database command that calls the unchanged staffing rule or wish command and marks the
+// note confirmed only on its ok. No AI, no parser: the form beside the text starts empty.
+const NOTE_PROBLEM: Record<string, string> = {
+  key_missing: "note_key_missing", input_not_valid: "note_rule_not_valid", not_draft: "note_not_draft", not_found: "note_not_found",
+};
+
+async function runNote(op: string, args: Record<string, unknown>, done: string, again: string, back: string): Promise<never> {
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.rpc(op as never, args as never);
+  let code = done;
+  if (error) {
+    logEvent("warn", "command.failed", { op, ...errorFields(error) });
+    code = "failed";
+  } else {
+    const r = (data ?? {}) as Result;
+    if (r.result === "duplicate") code = again;
+    else if (r.result === "rejected") code = "rejected";
+    else if (r.result !== "ok") {
+      const p = r.result === "invalid" ? (r.problems?.[0] ?? "failed") : (r.result ?? "failed");
+      code = NOTE_PROBLEM[p] ?? p;
+    }
+  }
+  revalidatePath(HOME_PLAN_PATH);
+  redirect(`${withMessage(back, code)}#heim-rule-notes`);
+}
+
+export async function addRuleNote(form: FormData) {
+  const back = safeReturnPath(form.get("back"));
+  const text = raw(form, "text") ?? "";
+  if (text.trim().length < 1 || text.trim().length > 500) redirect(`${withMessage(back, "note_text_not_valid")}#heim-rule-notes`);
+  const v = parse(z.object({ institution: uuid, key: uuid, station: uuid.nullable(), shift: uuid.nullable() }), {
+    institution: str(form, "institution"), key: str(form, "key"), station: str(form, "station"), shift: str(form, "shift"),
+  }, back);
+  await runNote("institution_add_rule_note", {
+    p_institution_id: v.institution, p_body: text, p_station_id: v.station, p_shift_type_id: v.shift, p_idempotency_key: v.key,
+  }, "note_added", "note_already_added", back);
+}
+
+export async function confirmRuleNoteStaffing(form: FormData) {
+  const back = safeReturnPath(form.get("back"));
+  // The values are passed as entered; the database's existing checks decide (out of range is refused, never approximated).
+  const whole = (k: string) => {
+    const s = str(form, k);
+    return s !== null && /^\d{1,3}$/.test(s) ? Number(s) : s === null ? null : Number.NaN;
+  };
+  const total = whole("total");
+  const count = whole("gradeCount") ?? 0;
+  if (total === null || Number.isNaN(total) || Number.isNaN(count)) redirect(`${withMessage(back, "note_rule_not_valid")}#heim-rule-notes`);
+  const v = parse(z.object({ institution: uuid, note: uuid, station: uuid, shift: uuid, grade: grade.nullable() }), {
+    institution: str(form, "institution"), note: str(form, "note"), station: str(form, "station"), shift: str(form, "shift"),
+    grade: str(form, "grade"),
+  }, back);
+  await runNote("institution_confirm_rule_note_staffing", {
+    p_institution_id: v.institution, p_note_id: v.note, p_station_id: v.station, p_shift_type_id: v.shift,
+    p_required_total: total, p_required_grade: v.grade, p_required_grade_count: count,
+  }, "note_confirmed", "note_already_confirmed", back);
+}
+
+export async function confirmRuleNoteWish(form: FormData) {
+  const back = safeReturnPath(form.get("back"));
+  const v = parse(z.object({
+    institution: uuid, note: uuid, staff: uuid, weekday: z.coerce.number().int(), kind: z.enum(["work", "off"]), shift: uuid.nullable(),
+  }), {
+    institution: str(form, "institution"), note: str(form, "note"), staff: str(form, "staff"), weekday: str(form, "weekday"),
+    kind: str(form, "kind"), shift: str(form, "shift"),
+  }, back);
+  await runNote("institution_confirm_rule_note_wish", {
+    p_institution_id: v.institution, p_note_id: v.note, p_staff_id: v.staff, p_weekday: v.weekday, p_kind: v.kind,
+    p_shift_type_id: v.kind === "work" ? v.shift : null,
+  }, "note_confirmed", "note_already_confirmed", back);
+}
+
+export async function markRuleNoteNotMappable(form: FormData) {
+  const back = safeReturnPath(form.get("back"));
+  const v = parse(z.object({ institution: uuid, note: uuid }), { institution: str(form, "institution"), note: str(form, "note") }, back);
+  await runNote("institution_mark_rule_note_not_mappable", { p_institution_id: v.institution, p_note_id: v.note },
+    "note_marked", "note_already_marked", back);
+}
+
+export async function deleteRuleNote(form: FormData) {
+  const back = safeReturnPath(form.get("back"));
+  const v = parse(z.object({ institution: uuid, note: uuid }), { institution: str(form, "institution"), note: str(form, "note") }, back);
+  await runNote("institution_delete_rule_note", { p_institution_id: v.institution, p_note_id: v.note }, "note_deleted", "note_deleted", back);
+}
