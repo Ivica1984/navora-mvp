@@ -123,9 +123,24 @@ export async function removeAbsence(form: FormData) {
 // second row. The answer returns to the week of the shift.
 export async function applyReplacement(form: FormData) {
   const back = safeReturnPath(form.get("back"));
-  const v = parse(z.object({ assignment: uuid, staff: uuid }), { assignment: str(form, "assignment"), staff: str(form, "staff") }, back);
+  const list = (k: string) => (str(form, k) ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  const v = parse(z.object({
+    assignment: uuid, staff: uuid, absences: z.array(uuid).min(1).max(10),
+    confirm: z.array(z.enum(["consecutive", "pensum_full", "month_target_full"])).max(3),
+    from: uuid.nullable(), refill: uuid.nullable(),
+    position: z.number().int().min(1).max(3).nullable(), shown: z.number().int().min(1).max(3).nullable(),
+  }), {
+    assignment: str(form, "assignment"), staff: str(form, "staff"), absences: list("absences"), confirm: list("confirm"),
+    from: str(form, "from"), refill: str(form, "refill"),
+    position: str(form, "position") ? Number(str(form, "position")) : null, shown: str(form, "shown") ? Number(str(form, "shown")) : null,
+  }, back);
   const { supabase } = await requireUser();
-  const { data, error } = await supabase.rpc("institution_apply_replacement", { p_assignment_id: v.assignment, p_staff_id: v.staff });
+  const { data, error } = await supabase.rpc("institution_apply_replacement", {
+    p_assignment_id: v.assignment, p_staff_id: v.staff, p_absence_ids: v.absences,
+    ...(v.confirm.length > 0 ? { p_confirm_rules: v.confirm } : {}),
+    ...(v.from ? { p_move_from: v.from } : {}), ...(v.refill ? { p_refill_staff_id: v.refill } : {}),
+    ...(v.position ? { p_option_position: v.position } : {}), ...(v.shown ? { p_options_shown: v.shown } : {}),
+  });
   let code: string;
   if (error) {
     logEvent("warn", "command.failed", { op: "institution_apply_replacement", ...errorFields(error) });

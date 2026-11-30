@@ -36,6 +36,7 @@ function cell(page: Page, date: string, station: string, shift: string): Locator
 }
 
 const usedMondays = new Set<string>();
+const madeStaff = new Set<string>();
 test.describe.configure({ mode: "serial" });
 test.afterAll(() => {
   for (const monday of usedMondays) {
@@ -45,6 +46,7 @@ test.afterAll(() => {
     psql(`delete from public.institution_absences where institution_id = '${INST}'
           and starts_on between '${monday}' and '${sunday}'`);
   }
+  for (const id of madeStaff) psql(`delete from public.institution_staff where id = '${id}' and institution_id = '${INST}'`);
 });
 
 for (const [width, days] of [[390, 343], [1440, 371]] as const) {
@@ -118,6 +120,63 @@ for (const [width, days] of [[390, 343], [1440, 371]] as const) {
     await page.goto(replaceUrl);
     await expect(page.getByTestId("heim-replacement-none")).toBeVisible();
     await expect(page.getByTestId("heim-replacement-apply")).toHaveCount(0);
+  });
+}
+
+// Brief acceptance: «Keine Option im Haus» is shown and option (c) stays reachable; an option with a planning warning
+// (here Pensum) stands alone with its warning and is saved only through «Trotzdem einteilen». Every other person of the
+// home is made absent that day by fixture; a synthetic person with a 10 % Pensum is added and removed again.
+for (const [width, days] of [[390, 357], [1440, 385]] as const) {
+  test(`HD-3d-0: «Keine Option im Haus», the external order stays; a Pensum warning only with «Trotzdem einteilen» (${width} px)`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width, height: 900 });
+    const monday = weekStart(addDays(zurichDay(), days));
+    usedMondays.add(monday);
+    const wed = addDays(monday, 2);
+    await signIn(page, HOME);
+    await page.goto("/heim");
+    if (await page.getByTestId("heim-empty").isVisible()) {
+      await page.getByTestId("heim-load-example").click();
+      await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+    }
+    const anna = psql(`select id from public.institution_staff where institution_id = '${INST}' and display_name = 'Anna Muster'`);
+    const w = psql(`insert into public.institution_staff (institution_id, display_name, grade, pensum_pct, shift_model)
+                    values ('${INST}', 'W3d0 Teilzeit ${width}', 'fage_efz', 10, 'any') returning id`);
+    madeStaff.add(w);
+    await page.goto(`/heim?ansicht=woche&datum=${wed}`);
+    const c = cell(page, wed, "Rhein 2", "F");
+    await c.getByTestId("heim-assign-select").selectOption({ label: "Anna Muster (HF)" });
+    await c.getByTestId("heim-assign").click();
+    await expect(page.getByTestId("heim-message")).toHaveText("Eingeteilt.");
+    // Anna and everybody else of the home absent that day (W too, first).
+    psql(`insert into public.institution_absences (institution_id, staff_id, starts_on, ends_on, kind)
+          select '${INST}', s.id, '${wed}', '${wed}', 'absent' from public.institution_staff s
+          where s.institution_id = '${INST}' and not exists (select 1 from public.institution_absences a where a.staff_id = s.id
+            and a.starts_on <= '${wed}' and a.ends_on >= '${wed}')`);
+    await page.goto(`/heim?ansicht=woche&datum=${wed}`);
+    await cell(page, wed, "Rhein 2", "F").getByTestId("heim-assigned").filter({ hasText: "Anna Muster" }).getByTestId("heim-find-replacement").click();
+    const view = page.getByTestId("heim-replacement");
+    await expect(view.getByTestId("heim-replacement-nobody")).toHaveText("Keine Option im Haus: niemand kann diesen Dienst nach den Regeln des Heims übernehmen.");
+    await expect(view.getByTestId("heim-replacement-option")).toHaveCount(0);
+    await expect(view.getByTestId("heim-replacement-external").getByTestId("heim-replacement-order")).toBeVisible();
+    await expect(view.getByTestId("heim-replacement-blocked")).toContainText("abwesend");
+    await noSideScroll(page);
+
+    // W is back: she is offered, with her Pensum warning, and only «Trotzdem einteilen» saves her.
+    psql(`delete from public.institution_absences where staff_id = '${w}'`);
+    expect(anna).not.toBe("");
+    await page.reload();
+    const opt = view.getByTestId("heim-replacement-option");
+    await expect(opt).toHaveCount(1);
+    await expect(opt).toHaveAttribute("data-warning", "yes");
+    await expect(opt.getByTestId("heim-replacement-warning")).toHaveText("Warnung: Pensum der Woche überschritten.");
+    await expect(opt.getByTestId("heim-replacement-apply")).toHaveText(`Trotzdem einteilen: W3d0 Teilzeit ${width}`);
+    await noSideScroll(page);
+    await opt.getByTestId("heim-replacement-apply").click();
+    await expect(page.getByTestId("heim-message")).toHaveText("Ersatz eingeteilt. Der Dienst der abwesenden Person ist freigegeben.");
+    await expect(cell(page, wed, "Rhein 2", "F").getByTestId("heim-assigned").filter({ hasText: `W3d0 Teilzeit ${width}` })).toHaveCount(1);
+    expect(psql(`select changed -> 'confirmed_rules' from public.institution_audit_events where institution_id = '${INST}'
+                 and command = 'institution_apply_replacement' and changed ->> 'staff_id' = '${w}'`)).toBe('["pensum_full"]');
   });
 }
 

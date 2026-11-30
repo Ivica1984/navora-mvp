@@ -4,7 +4,7 @@ import { getDraftPlan, getDraftProposal, getDraftRunRefusals, getMyInstitutions,
 import type { RuleNote } from "@/features/home-plan/rule-notes";
 import { CLASS_HELD_TEXT, describeStored, handChangeText, handChoices, openPlaces } from "@/features/home-plan/proposal";
 import { DRAFT_MARK, WORKING_TIME_LAW_MARK, buildDraft, gapReasonText, unmetWishReasonText, type DraftResult } from "@/features/home-plan/draft";
-import { absentPerson, blockedText, personReasonText, replacementOptions } from "@/features/home-plan/replace";
+import { absentPerson, blockedText, personReasonText, replacementOptions, warningText } from "@/features/home-plan/replace";
 import { draftInputFromPlan, draftPeriodRange, rowsFormValue, sortGaps, sortRows, timedDraft, type DraftPeriod } from "@/features/home-plan/draft-screen";
 import {
   addStaff, addStation, applyDraft, applyProposal, applyReplacement, assignStaff, proposePlan, checkGapOrder, discardGapOrder, loadExample, withdrawGapOrder, prepareGapOrder, recordAbsence, removeAbsence, sendGapOrder,
@@ -924,21 +924,47 @@ async function ReplacementView({ plan, date, assignmentId, weekBack }: {
       ) : (
         <>
           <ol className="grid gap-2" data-testid="heim-replacement-options">
-            {options.persons.map((p, i) => (
-              <li key={p.staff_id} className="grid gap-1 rounded-lg border border-stone-300 bg-white p-2" data-testid="heim-replacement-option">
-                <p className="font-semibold">Option {i + 1}: {p.display_name}</p>
-                <p className="text-sm text-secondary" data-testid="heim-replacement-reason">{personReasonText(p)}</p>
-                <form action={applyReplacement}>
-                  <Hidden values={{ assignment: assignmentId, staff: p.staff_id, back: weekBack }} />
-                  <button type="submit" className={`${btn} w-full sm:w-fit`} data-testid="heim-replacement-apply">
-                    {p.display_name} einteilen
-                  </button>
-                </form>
-              </li>
-            ))}
+            {options.options.map((o, i) => {
+              const shown = String(options.options.length + (options.external ? 1 : 0));
+              const base = { assignment: assignmentId, absences: options.absence_ids.join(","), position: String(i + 1), shown, back: weekBack };
+              if (o.kind === "move") {
+                const fromStation = plan.stations.find((s) => s.id === o.from_station_id)?.name ?? "";
+                const fromType = plan.shift_types.find((t) => t.id === o.from_shift_type_id);
+                return (
+                  <li key={`${o.from_assignment_id}|${o.refill.staff_id}`} className="grid gap-1 rounded-lg border border-stone-300 bg-white p-2"
+                    data-testid="heim-replacement-option" data-kind="move">
+                    <p className="font-semibold">Option {i + 1}: {o.mover.display_name} wechselt hierher, {o.refill.display_name} übernimmt ihren Dienst</p>
+                    <p className="text-sm text-secondary" data-testid="heim-replacement-reason">
+                      {o.mover.display_name} verlässt {fromType?.label ?? ""} {fromStation}: {personReasonText(o.mover)}. {o.refill.display_name}: {personReasonText(o.refill)}.
+                    </p>
+                    <form action={applyReplacement}>
+                      <Hidden values={{ ...base, staff: o.mover.staff_id, from: o.from_assignment_id, refill: o.refill.staff_id }} />
+                      <button type="submit" className={`${btn} w-full sm:w-fit`} data-testid="heim-replacement-apply">
+                        Wechsel einteilen
+                      </button>
+                    </form>
+                  </li>
+                );
+              }
+              const warn = warningText(o.warnings);
+              return (
+                <li key={o.staff_id} className={`grid gap-1 rounded-lg border p-2 ${warn ? "border-amber-400 bg-amber-50" : "border-stone-300 bg-white"}`}
+                  data-testid="heim-replacement-option" data-kind="person" data-warning={warn ? "yes" : "no"}>
+                  <p className="font-semibold">Option {i + 1}: {o.display_name}</p>
+                  <p className="text-sm text-secondary" data-testid="heim-replacement-reason">{personReasonText(o)}</p>
+                  {warn && <p className="text-sm font-semibold text-amber-950" data-testid="heim-replacement-warning">{warn}</p>}
+                  <form action={applyReplacement}>
+                    <Hidden values={{ ...base, staff: o.staff_id, ...(warn ? { confirm: o.warnings.join(",") } : {}) }} />
+                    <button type="submit" className={`${btn} w-full sm:w-fit`} data-testid="heim-replacement-apply">
+                      {warn ? `Trotzdem einteilen: ${o.display_name}` : `${o.display_name} einteilen`}
+                    </button>
+                  </form>
+                </li>
+              );
+            })}
             {options.external && (
               <li className="grid gap-1 rounded-lg border border-stone-300 bg-white p-2" data-testid="heim-replacement-external">
-                <p className="font-semibold">Option {options.persons.length + 1}: externer Auftrag</p>
+                <p className="font-semibold">Option {options.options.length + 1}: externer Auftrag</p>
                 <p className="text-sm text-secondary">
                   Ein Team ausserhalb des Heims übernimmt den Dienst. Der Dienst von {person.display_name} bleibt im Plan, bis Sie ihn entfernen.
                 </p>
@@ -949,8 +975,10 @@ async function ReplacementView({ plan, date, assignmentId, weekBack }: {
               </li>
             )}
           </ol>
-          {options.persons.length === 0 && (
-            <p role="status" data-testid="heim-replacement-nobody">Im Haus kann niemand diesen Dienst ohne Regelwarnung übernehmen.</p>
+          {options.options.length === 0 && (
+            <p role="status" data-testid="heim-replacement-nobody">
+              Keine Option im Haus: niemand kann diesen Dienst nach den Regeln des Heims übernehmen.
+            </p>
           )}
           {options.missing_grade && (
             <p className="text-sm" data-testid="heim-replacement-grade">Es fehlt {gradeLabel(options.missing_grade)} in diesem Dienst.</p>
@@ -964,9 +992,11 @@ async function ReplacementView({ plan, date, assignmentId, weekBack }: {
 }
 
 const REPLACEMENT_NOTE =
-  "Feste Regeln, keine KI. Angeboten wird nur, wer den Dienst ohne Regelwarnung übernehmen kann (Schichtmodell, Ruhezeit, " +
-  "Tage in Folge, Pensum oder Monatssoll nach den Werten des Heims; Arbeitszeitgesetz nicht abschliessend geprüft). " +
-  "Beim Einteilen prüft NAVORA alles noch einmal und gibt den Dienst der abwesenden Person frei.";
+  "Feste Regeln, keine KI. Angeboten wird, wer den Dienst nach den Regeln des Heims übernehmen kann (Schichtmodell, Ruhezeit, " +
+  "Tage in Folge, Pensum oder Monatssoll; Arbeitszeitgesetz nicht abschliessend geprüft); Optionen mit Warnung stehen zuletzt, " +
+  "eine zu kurze Ruhezeit wird nie angeboten. " +
+  "Beim Einteilen prüft NAVORA alles noch einmal und gibt den Dienst der abwesenden Person frei. Eine Warnung bestätigen " +
+  "Sie mit «Trotzdem einteilen». NAVORA benachrichtigt die eingeteilte Person nicht.";
 
 function OrderBlock({ order, reviewHref, planner, withdraw, back }: {
   order: CellOrder; reviewHref: string; planner: boolean; withdraw: boolean; back: string;

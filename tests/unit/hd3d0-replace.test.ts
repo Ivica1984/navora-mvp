@@ -1,11 +1,12 @@
 // HD-3d-0 (founder decision 2026-11-30; ADR-240): replacement options for one shift of an absent person. Synthetic data.
-// Contract: only persons without any warning are offered (every hard and planning rule of `blockFor`, checked again by
-// `verifyDraft`), the absent person never, at most three options with the external order, a fixed and stated order,
-// fail closed without the home's weekly target, deterministic; the answers of the command as message codes.
+// Contract (PO brief HD-3d-0): no hard rule and no rest warning is ever offered; options without a warning first, by the
+// score tuple; a move with refill only when no option brings the missing grade; options with a planning warning last;
+// every option passes `verifyDraft` (its confirmed warnings excepted); at most three options with the external order;
+// fail closed without the home's weekly target; deterministic; the answers of the command as message codes.
 import { describe, expect, it } from "vitest";
 import { draftContextRange, verifyDraft, type DraftInput, type DraftShiftType, type DraftStaff, type DraftWish } from "@/features/home-plan/draft";
 import {
-  MAX_OPTIONS, blockedText, comparePersons, personReasonText, replacementOptions, replacementOutcome, type ReplacementPerson,
+  MAX_OPTIONS, blockedText, personReasonText, replacementOptions, replacementOutcome, warningText, type ReplacementOption,
 } from "@/features/home-plan/replace";
 import { addDays, messageText, type Absence, type AssignedPerson, type PlanCell } from "@/features/home-plan/rules";
 
@@ -26,6 +27,8 @@ type Fx = {
   absences?: Absence[];
   existing?: Array<{ id: string; date: string; station?: string; type: string; staff: string; absent?: boolean }>;
   rule?: { total: number; grade: string | null; gradeCount: number };
+  /** A rule per station (else `rule`). */
+  rules?: Record<string, { total: number; grade: string | null; gradeCount: number }>;
   limits?: Partial<DraftInput["limits"]>;
   wishes?: DraftWish[];
 };
@@ -33,11 +36,12 @@ type Fx = {
 function input(f: Fx): DraftInput {
   const limits = { ...LIMITS, ...f.limits };
   const ctx = draftContextRange(DAY, DAY, limits);
-  const rule = f.rule ?? { total: 1, grade: null, gradeCount: 0 };
+  const fallback = f.rule ?? { total: 1, grade: null, gradeCount: 0 };
   const staff = new Map(f.staff.map((s) => [s.id, s]));
   const cells: PlanCell[] = [];
   for (let d = ctx.from; d <= ctx.to; d = addDays(d, 1)) {
     for (const st of ["S1", "S2"]) {
+      const rule = f.rules?.[st] ?? fallback;
       for (const t of TYPES) {
         const assigned: AssignedPerson[] = (f.existing ?? [])
           .filter((e) => e.date === d && (e.station ?? "S1") === st && e.type === t.id)
@@ -70,6 +74,8 @@ function okOptions(i: DraftInput, external = false, id = "x-a", type = "F") {
   return r;
 }
 
+const ids = (o: ReplacementOption[]) => o.map((x) => (x.kind === "person" ? x.staff_id : `${x.mover.staff_id}>${x.refill.staff_id}`));
+
 describe("HD-3d-0 replacement options", () => {
   it("offers nothing for a shift whose person is not absent, and fails closed without input or weekly target", () => {
     const i = input({ staff: [person("A"), person("B")], existing: [{ id: "x-b", date: DAY, type: "F", staff: "B" }] });
@@ -81,7 +87,7 @@ describe("HD-3d-0 replacement options", () => {
     expect(replacementOptions(k, cellOf(k), "x-a", false).result).toBe("no_input");
   });
 
-  it("offers only persons without any warning, never the absent person, and counts why the others are not offered", () => {
+  it("never offers a hard block or a rest warning, never the absent person, and counts why", () => {
     const i = input({
       staff: [
         person("A"), person("Free"), person("Busy"), person("Rest"), person("Away"), person("Model", FAGE, { shift_model: "night_only" }),
@@ -95,58 +101,86 @@ describe("HD-3d-0 replacement options", () => {
       ],
     });
     const r = okOptions(i);
-    expect(r.persons.map((p) => p.staff_id)).toEqual(["Free"]);
+    expect(ids(r.options)).toEqual(["Free"]);
+    expect(r.absence_ids).toEqual(["ab-a"]);
     expect(r.blocked).toEqual({ busy: 1, rest: 1, absent: 1, shift_model: 1, inactive: 1, pensum_missing: 1 });
     expect(blockedText(r.blocked)).toBe(
       "Nicht angeboten (Regel des Heims verletzt oder gesperrt): 1 nicht mehr aktiv, 1 ohne Pensum oder Monatssoll, "
       + "1 Schichtmodell passt nicht, 1 abwesend, 1 bereits im Dienst, 1 Ruhezeit zu kurz.");
   });
 
-  it("does not offer a person whose Pensum or days in a row would be exceeded (a warning, not offered)", () => {
+  it("offers a Pensum or days-in-a-row warning only after every option without a warning, with its codes", () => {
     const week = [-2, -1, 1].map((n, k) => ({ id: `p${k}`, date: addDays(DAY, n), type: "F", staff: "Part" }));
     const run = [-6, -5, -4, -3, -2, -1].map((n, k) => ({ id: `r${k}`, date: addDays(DAY, n), type: "F", staff: "Run" }));
-    const i = input({ staff: [person("A"), person("Part", FAGE, { pensum_pct: 40 }), person("Run")], absences: [absenceA], existing: [absentA, ...week, ...run] });
+    const i = input({
+      staff: [person("A"), person("Part", FAGE, { pensum_pct: 40 }), person("Run"), person("Zed")],
+      absences: [absenceA], existing: [absentA, ...week, ...run],
+    });
     const r = okOptions(i);
-    expect(r.persons).toEqual([]);
-    expect(r.blocked).toEqual({ pensum_full: 1, consecutive: 1 });
+    expect(ids(r.options)).toEqual(["Zed", "Part", "Run"]);
+    const warned = r.options.slice(1).map((o) => (o.kind === "person" ? o.warnings : []));
+    expect(warned).toEqual([["pensum_full"], ["consecutive"]]);
+    expect(r.options[0].kind === "person" && r.options[0].warnings).toEqual([]);
+    expect(warningText(["pensum_full"])).toBe("Warnung: Pensum der Woche überschritten.");
+    expect(warningText([])).toBe("");
   });
 
-  it("keeps at most three options in total, two persons when the external order is offered", () => {
+  it("keeps at most three options in total, two when the external order is offered", () => {
     const staff = [person("A"), ...["P1", "P2", "P3", "P4", "P5"].map((n) => person(n))];
     const i = input({ staff, absences: [absenceA], existing: [absentA] });
-    expect(okOptions(i, false).persons).toHaveLength(MAX_OPTIONS);
+    expect(okOptions(i, false).options).toHaveLength(MAX_OPTIONS);
     const withOrder = okOptions(i, true);
-    expect(withOrder.persons).toHaveLength(MAX_OPTIONS - 1);
+    expect(withOrder.options).toHaveLength(MAX_OPTIONS - 1);
     expect(withOrder.external).toBe(true);
   });
 
-  it("orders by missing grade, work wish, no off wish, home station, fewer week minutes, then name", () => {
+  it("orders by the score tuple: the missing grade first, then a met wish; facts as a fixed template", () => {
     const i = input({
-      staff: [
-        person("A", HF), person("Zoe", HF), person("Bea", FAGE, { home_station_id: "S1" }), person("Cem"), person("Dan"),
-        person("Eva"), person("Off"),
-      ],
+      staff: [person("A", HF), person("Zoe", HF), person("Bea"), person("Cem")],
       rule: { total: 1, grade: HF, gradeCount: 1 },
       absences: [absenceA],
-      existing: [{ ...absentA }, { id: "d1", date: addDays(DAY, -2), type: "F", staff: "Dan", station: "S2" }],
-      wishes: [{ staff_id: "Cem", weekday: 3, kind: "work", shift_type_id: "F" }, { staff_id: "Off", weekday: 3, kind: "off", shift_type_id: null }],
+      existing: [{ ...absentA }],
+      wishes: [{ staff_id: "Cem", weekday: 3, kind: "work", shift_type_id: "F" }],
     });
     const r = okOptions(i);
     expect(r.missing_grade).toBe(HF);
-    expect(r.persons.map((p) => p.staff_id)).toEqual(["Zoe", "Cem", "Bea"]);
-    const all = [...r.persons].sort(comparePersons);
-    expect(all).toEqual(r.persons);
-    const zoe = r.persons[0];
-    expect(personReasonText(zoe)).toBe("HF · bringt die fehlende Fachstufe · 0 Std. in dieser Woche geplant");
-    expect(personReasonText(r.persons[1])).toBe("FaGe · Fachstufe fehlt danach weiterhin · Wunsch: arbeitet an diesem Tag · 0 Std. in dieser Woche geplant");
-    // Without the three first ones: Eva (0 min) before Dan (8.5 h), Off (off wish) last.
-    const rest: ReplacementPerson[] = [
-      { staff_id: "Off", display_name: "Off", grade: FAGE, fills_grade: false, wish: "off", home_station: false, week_minutes: 0 },
-      { staff_id: "Dan", display_name: "Dan", grade: FAGE, fills_grade: false, wish: null, home_station: false, week_minutes: 510 },
-      { staff_id: "Eva", display_name: "Eva", grade: FAGE, fills_grade: false, wish: null, home_station: false, week_minutes: 0 },
-    ];
-    expect(rest.sort(comparePersons).map((p) => p.staff_id)).toEqual(["Eva", "Dan", "Off"]);
-    expect(personReasonText(rest[1])).toBe("FaGe · Fachstufe fehlt danach weiterhin · 8,5 Std. in dieser Woche geplant");
+    expect(ids(r.options)).toEqual(["Zoe", "Cem", "Bea"]);
+    const [zoe, cem] = r.options;
+    expect(zoe.kind === "person" && personReasonText(zoe)).toBe("HF · bringt die fehlende Fachstufe · 0 Std. in dieser Woche geplant");
+    expect(cem.kind === "person" && personReasonText(cem)).toBe(
+      "FaGe · Fachstufe fehlt danach weiterhin · Wunsch: arbeitet an diesem Tag · 0 Std. in dieser Woche geplant");
+  });
+
+  it("offers a move with refill only when no option brings the missing grade, keeping the left cell's grade", () => {
+    // Hana (HF) works S2 Früh; Fio (FaGe) is free; nobody HF is free. S2 needs one person of any grade, so Fio may refill.
+    const i = input({
+      staff: [person("A", HF), person("Hana", HF), person("Fio")],
+      rules: { S1: { total: 1, grade: HF, gradeCount: 1 }, S2: { total: 1, grade: null, gradeCount: 0 } },
+      absences: [absenceA],
+      existing: [absentA, { id: "x-h", date: DAY, station: "S2", type: "F", staff: "Hana" }],
+    });
+    const r = okOptions(i);
+    expect(ids(r.options)).toEqual(["Fio", "Hana>Fio"]);
+    const mv = r.options[1];
+    expect(mv.kind === "move" && [mv.from_assignment_id, mv.from_station_id, mv.from_shift_type_id]).toEqual(["x-h", "S2", "F"]);
+    // When a free person brings the grade, no move is offered.
+    const j = input({
+      staff: [person("A", HF), person("Hana", HF), person("Fio"), person("Ida", HF)],
+      rules: { S1: { total: 1, grade: HF, gradeCount: 1 }, S2: { total: 1, grade: null, gradeCount: 0 } }, absences: [absenceA],
+      existing: [absentA, { id: "x-h", date: DAY, station: "S2", type: "F", staff: "Hana" }],
+    });
+    expect(okOptions(j).options.some((o) => o.kind === "move")).toBe(false);
+  });
+
+  it("offers no move whose refill would drop the left cell's required grade", () => {
+    // Same, but S2 Früh needs one HF itself: Fio (FaGe) cannot refill Hana's place.
+    const base = input({
+      staff: [person("A", HF), person("Hana", HF), person("Fio")],
+      rule: { total: 1, grade: HF, gradeCount: 1 }, absences: [absenceA],
+      existing: [absentA, { id: "x-h", date: DAY, station: "S2", type: "F", staff: "Hana" }],
+    });
+    const r = okOptions(base);
+    expect(r.options.some((o) => o.kind === "move")).toBe(false);
   });
 
   it("treats the night into an absence day as absent and checks the night's rules (HD-1 R3)", () => {
@@ -161,21 +195,32 @@ describe("HD-3d-0 replacement options", () => {
       ],
     });
     const r = okOptions(i, false, "x-n", "N");
-    expect(r.persons.map((p) => p.staff_id)).toEqual(["Free"]);
+    expect(ids(r.options)).toEqual(["Free"]);
+    expect(r.absence_ids).toEqual(["ab"]);
     expect(r.blocked).toEqual({ rest: 1 });
   });
 
-  it("every offered person passes the independent check and the result is deterministic", () => {
-    const staff = [person("A"), ...Array.from({ length: 12 }, (_, k) => person(`P${k}`, k % 3 === 0 ? HF : FAGE, { pensum_pct: 40 + 5 * k }))];
-    const existing = [absentA, ...Array.from({ length: 20 }, (_, k) => ({
-      id: `e${k}`, date: addDays(DAY, (k % 7) - 3), type: k % 2 ? "F" : "N", staff: `P${k % 12}`, station: k % 3 ? "S2" : "S1",
-    }))].filter((e, idx, arr) => arr.findIndex((o) => o.staff === e.staff && o.date === e.date) === idx);
-    const i = input({ staff, absences: [absenceA], existing, rule: { total: 1, grade: HF, gradeCount: 1 } });
-    const a = okOptions(i);
-    const b = okOptions(i);
-    expect(a).toEqual(b);
-    for (const p of a.persons) {
-      expect(verifyDraft({ ...i, from: DAY, to: DAY }, [{ date: DAY, station_id: "S1", shift_type_id: "F", staff_id: p.staff_id }])).toEqual([]);
+  it("every offered option passes the independent check (its warnings excepted) and the result is deterministic", () => {
+    for (let seed = 0; seed < 25; seed++) {
+      const staff = [person("A"), ...Array.from({ length: 12 }, (_, k) => person(`P${k}`, (k + seed) % 3 === 0 ? HF : FAGE, { pensum_pct: 20 + 7 * ((k + seed) % 11) }))];
+      const existing = [absentA, ...Array.from({ length: 24 }, (_, k) => ({
+        id: `e${k}`, date: addDays(DAY, ((k * 5 + seed) % 7) - 3), type: (k + seed) % 2 ? "F" : "N", staff: `P${(k * 7 + seed) % 12}`,
+        station: (k + seed) % 3 ? "S2" : "S1",
+      }))].filter((e, idx, arr) => arr.findIndex((o) => o.staff === e.staff && o.date === e.date) === idx);
+      const i = input({ staff, absences: [absenceA], existing, rule: { total: 1, grade: HF, gradeCount: 1 } });
+      const a = okOptions(i);
+      expect(okOptions(i)).toEqual(a);
+      const day = { ...i, from: DAY, to: DAY };
+      for (const o of a.options) {
+        if (o.kind === "person") {
+          const v = verifyDraft(day, [{ date: DAY, station_id: "S1", shift_type_id: "F", staff_id: o.staff_id }]);
+          expect(v.filter((x) => !(o.warnings as string[]).includes(x.rule))).toEqual([]);
+          expect(v.some((x) => x.rule === "rest")).toBe(false);
+        }
+      }
+      // Warning-free options never stand after an option with a warning.
+      const flags = a.options.map((o) => (o.kind === "person" ? o.warnings.length > 0 : false));
+      expect(flags.indexOf(true) === -1 || flags.slice(flags.indexOf(true)).every(Boolean)).toBe(true);
     }
   });
 });
@@ -188,6 +233,14 @@ describe("HD-3d-0 command answers", () => {
       [{ result: "rejected" }, "rejected"],
       [{ result: "stale", problems: ["already_replaced"] }, "replacement_already_replaced"],
       [{ result: "stale", problems: ["planning_rule"], rules: ["rest"] }, "replacement_rule_changed"],
+      [{ result: "warning", problems: ["planning_rule"], rules: ["pensum_full"] }, "replacement_rule_changed"],
+      [{ result: "invalid", problems: ["rest_not_offered"] }, "replacement_rest"],
+      [{ result: "invalid", problems: ["confirm_not_valid"] }, "confirm_not_valid"],
+      [{ result: "invalid", problems: ["move_not_valid"] }, "move_not_valid"],
+      [{ result: "invalid", problems: ["absence_ids_missing"] }, "absence_ids_missing"],
+      [{ result: "stale", problems: ["absence_changed"] }, "replacement_stale"],
+      [{ result: "stale", problems: ["refill_grade"] }, "replacement_stale"],
+      [{ result: "stale", problems: ["refill_rule"] }, "replacement_rule_changed"],
       [{ result: "stale", problems: ["not_absent"] }, "replacement_not_absent"],
       [{ result: "stale", problems: ["assignment_gone"] }, "replacement_stale"],
       [{ result: "invalid", problems: ["cell_has_order"] }, "replacement_has_order"],

@@ -715,6 +715,11 @@ const PROBLEM_TEXT: Record<string, string> = {
   replacement_has_order:
     "Für diesen Dienst läuft ein externer Auftrag. Nichts wurde geändert; ziehen Sie den Auftrag zuerst zurück, wenn Sie intern ersetzen wollen.",
   same_person: "Die abwesende Person kann sich nicht selbst ersetzen. Nichts wurde geändert.",
+  replacement_rest:
+    "Diese Person hätte zu wenig Ruhezeit. Als Ersatz wird das nicht angeboten (gesetzliche Mindestruhezeit nicht geprüft). Nichts wurde gespeichert.",
+  confirm_not_valid: "Diese Warnung kann hier nicht bestätigt werden. Nichts wurde gespeichert.",
+  move_not_valid: "Dieser Wechsel ist unvollständig. Nichts wurde gespeichert; bitte die Optionen neu ansehen.",
+  absence_ids_missing: "Die Abwesenheit fehlt in der Anfrage. Nichts wurde gespeichert; bitte die Optionen neu ansehen.",
   failed: "Das hat nicht geklappt. Bitte erneut versuchen.",
 };
 
