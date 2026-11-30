@@ -470,6 +470,44 @@ Was die Protokolle zeigen:
 - **Vor realen Personen offen:** wie bei HD-PEN-HAND (CR-263; G-COACH, §4).
 - **Folge:** FIELD-ERR-F1 (#1944, im Bau), dann HD-3b-0 (freigegeben FE-139, Vertrag von `eng` bestätigt).
 
+### FIELD-ERR-F1 Bericht-Aktion meldet einen Abbruch sichtbar, feste Regel (Teilabnahme im Block HEIM-DP, STG-SIG-1, FE-140)
+
+- **Status:** **für die Simulation teilabgenommen und auf Staging ausgeführt** (Gate «Simulation, synthetische Daten»; keine Freigabe für reale Personen und Daten). Entscheid geplanter PO-Lauf 2026-11-30 02:39 auf dem benannten integrierten Commit **`17ee41cc`** (enthält den Merge-Commit `4026c9fb` von #1944). Kriterien: `docs/agents/briefs/FIELD-ERR-F1.md`. Auf Founder-Befehl ohne Gate gemergt (FE-140); die Nachprüfung FIELD-ERR-F1-G (`uxa`, `cra`) ist ohne Merge-Bedingung und bleibt offen.
+- **Umfang:** `/field` Berichtkarte: wirft eine Bericht-Aktion (Entwurf, Unterschrift, Gegenzeichnung), zeigt die Karte eine `role="alert"`-Meldung, gibt die Taste frei und lädt den gespeicherten Zustand neu; massgeblich ist der gespeicherte Status (CGR-297). Keine Migration.
+- **Nachweis (vom PO gelesen, nicht selbst ausgeführt):**
+  - `ci` 46300274317 auf `4026c9fb`: `app`, `db`, `e2e`, `ui-screenshots`, `staging` `success`; `staging`-Job 141467543098 «Remote database is up to date».
+  - **Auf Staging ausgeführt:** `staging-smoke` 46308577108 auf `9764b171` (enthält `4026c9fb`): «12 passed», einschliesslich Pfad 9.
+  - `ci-repeat` 46336236588 auf **`17ee41cc`** (Branch `repeat/hd3b0-h-accept-17ee41c`, enthält `4026c9fb`, `9764b171` und `e1d725b7`; Abstammung vom PO mit git geprüft): 22/22 `success`; Fenster-Urteil Job 141581874072 «Inside the e2e acceptance window: start 02:40, end 02:55». Alle 20 Rohprotokolle vom PO heruntergeladen: `db` ×10 «Files=189, Tests=7800», «Result: PASS», keine nicht eingerückte «not ok»-Zeile; die Zeilen «17 failed» / «44 failed» sind die erwarteten Rot-Vorher-Fixtures (079, B0-4), äusserer Test «ok»; `e2e` ×10 «261 passed», keine ✘-, skipped- oder flaky-Zeile.
+- **Abgenommen:** Eine Pflegeperson sieht bei einem Verbindungsabbruch, dass ihr Bericht nicht unterschrieben ist, statt vor einer hängenden Taste zu warten.
+- **KI-Ehrlichkeit:** **feste, prüfbare Regel**. Kein KI-Modell und kein Testersatz. D-35 Regel A unverändert.
+- **Bekannte Grenzen:** FIELD-ERR-F1-G (Wortlaut `uxa`, Dokumentationsstatus `cra`) offen; FIELD-ERR-F1-F1 benannt. Render-Deploy-ID vom PO nicht selbst gelesen.
+- **Vor realen Personen offen:** wie bei HD-PEN-HAND (CR-263; G-COACH, §4).
+
+### HD-3b-0 Messrahmen und Reparaturlauf für den Dienstplanvorschlag (Teilabnahme im Block HEIM-DP, FE-134, FE-139)
+
+- **Status:** **für die Simulation teilabgenommen** (Gate «Simulation, synthetische Daten»). Entscheid geplanter PO-Lauf 2026-11-30 02:39 auf **`17ee41cc`** (enthält den Merge-Commit `9764b171` von #1952). Kriterien: `docs/agents/briefs/HD-3b-0.md`. Messpaket: `/heim` unverändert, kein neuer Klickpfad.
+- **Umfang:** Rangfolge `scoreDraft`, eine Regelquelle `planState`, `verifyDraft`, Reparaturlauf `repairDraft`, Bericht `bench:planner` in CI, pgTAP-Parität zu `institution_apply_draft`. Keine Migration.
+- **Nachweis (vom PO gelesen, nicht selbst ausgeführt):**
+  - Gates auf `5f27b070`: `cra-gate` clear (7262087243), `aia-gate` clear (7262272463); Merge-Protokoll 7262372118.
+  - `ci` 46308577120 / 46308583737 auf `9764b171`: alle Jobs `success`, `bench:planner` 1 passed; `staging`-Job «Remote database is up to date» (Datenbank 20261021000194); `staging-smoke` 46308577108 «12 passed» (Regression).
+  - `ci-repeat` 46336236588 auf **`17ee41cc`** (Branch `repeat/hd3b0-h-accept-17ee41c`, enthält `4026c9fb`, `9764b171` und `e1d725b7`; Abstammung vom PO mit git geprüft): 22/22 `success`; Fenster-Urteil Job 141581874072 «Inside the e2e acceptance window: start 02:40, end 02:55». Alle 20 Rohprotokolle vom PO heruntergeladen: `db` ×10 «Files=189, Tests=7800», «Result: PASS», keine nicht eingerückte «not ok»-Zeile; die Zeilen «17 failed» / «44 failed» sind die erwarteten Rot-Vorher-Fixtures (079, B0-4), äusserer Test «ok»; `e2e` ×10 «261 passed», keine ✘-, skipped- oder flaky-Zeile.
+- **Abgenommen:** NAVORA misst jeden Planer gegen dieselbe Rangfolge und dieselben Pflichtregeln, bevor etwas im Heim eingeschaltet wird.
+- **KI-Ehrlichkeit:** **feste, prüfbare Regeln**; kein KI-Modell.
+- **Bekannte Grenzen:** Messung nur auf dem GitHub-Runner; «HF-kritisch» UNKNOWN (D-27, CGR-295).
+
+### HD-3b-0-H Optimierer (synthetisch) als dritter Kandidat im Messrahmen (Teilabnahme im Block HEIM-DP, FE-141)
+
+- **Status:** **für die Simulation teilabgenommen** (Gate «Simulation, synthetische Daten»). Entscheid geplanter PO-Lauf 2026-11-30 02:39 auf **`17ee41cc`** (enthält den Merge-Commit `e1d725b7` von #1966). Kriterien: `docs/agents/briefs/HD-3b-0-H.md` mit PO amendment 21:49. Messpaket: `/heim` unverändert.
+- **Umfang:** `optimizeDraft` mit deterministischer Arbeitsgrenze und Rückfall (Reparaturlauf, sonst Greedy), geseedete Ausfall-Robustheit mit Beispielwerten, Rang (1) je Dienstklasse im Bericht. Keine neue Abhängigkeit, keine Migration.
+- **Nachweis (vom PO gelesen, nicht selbst ausgeführt):**
+  - Gates auf `499bc3c1`: `aia-gate` clear (7263903155), `cra-gate` clear (7263915079); Merge-Protokoll 7264324656.
+  - `ci` 46322323125 auf `e1d725b7`: alle Jobs `success` (`app` 184 Dateien / 2142 Tests, `bench:planner`); `staging`-Job 141536291673 «Remote database is up to date»; `staging-smoke` 46322323114 Versuch 2 (Job 141538128557) «12 passed», Render liefert `e1d725b7` (Versuch 1 rot nur durch die eigene Zeitsperre von Pfad 3, kein Produktfehler).
+  - `ci-repeat` 46336236588 auf **`17ee41cc`** (Branch `repeat/hd3b0-h-accept-17ee41c`, enthält `4026c9fb`, `9764b171` und `e1d725b7`; Abstammung vom PO mit git geprüft): 22/22 `success`; Fenster-Urteil Job 141581874072 «Inside the e2e acceptance window: start 02:40, end 02:55». Alle 20 Rohprotokolle vom PO heruntergeladen: `db` ×10 «Files=189, Tests=7800», «Result: PASS», keine nicht eingerückte «not ok»-Zeile; die Zeilen «17 failed» / «44 failed» sind die erwarteten Rot-Vorher-Fixtures (079, B0-4), äusserer Test «ok»; `e2e` ×10 «261 passed», keine ✘-, skipped- oder flaky-Zeile.
+- **Abgenommen:** Der Optimierer findet unter denselben Pflichtregeln mindestens so gute Pläne wie Greedy und Reparaturlauf, deterministisch und ohne Personenwerte; ob er im Heim eingeschaltet wird, regelt HD-3b.
+- **KI-Ehrlichkeit:** **feste, prüfbare Regeln plus mathematische Optimierung**; Ausfallwahrscheinlichkeiten **Testsubstitut**; kein KI-Modell.
+- **Bekannte Grenzen:** Laufzeit auf Render UNKNOWN (AUT-266); CGR-299 (2) Klassenverschiebung (home-20 Nacht +6) und CGR-300 → HD-3b und HD-3b-0-P; AUT-265 Mindestgruppengrösse (`lca`). Code öffentlich (FE-141 (4), GEHEIM-1).
+- **Folge:** HD-3b (Brief `docs/agents/briefs/HD-3b.md`, freigegeben 2026-11-30 03:05).
+
 ## 3. Offene Testfälle und was vor einer Abnahme zu beheben ist
 
 | Block | Offen | Vor der Abnahme zu tun |
@@ -526,3 +564,4 @@ Was die Protokolle zeigen:
 - 2026-11-29 10:39 (`po`): Blockakte HD-PEN-HAND-F1-F2 (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `de9266a7`, `ci-repeat` 46246087802 22/22 im Fenster, Datenbank 20261021000193; auf Staging ausgeführt (Pfad 12 mit «in KW n/JJJJ»)).
 - 2026-11-29 13:39 (`po`): Blockakte HD-TXT-F1 (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `7aa55df4`, `ci-repeat` 46260905346 22/22 im Fenster, Datenbank 20261021000193; auf Staging ausgeführt (Pfad 12 auf `69a42dd2`); Folgepaket FIELD-ERR-F1 für STG-SIG-1).
 - 2026-11-29 17:39 (`po`): Blockakte HD-TXT-F2 (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `c4a818ab`, `ci-repeat` 46282525489 22/22 im Fenster, Datenbank 20261021000194; auf Staging als Regression ausgeführt (`staging-smoke` 12/12 auf `03518e30`); neue Zeile nur in CI, STG-PH-1).
+- 2026-11-30 02:39 (`po`): Blockakten FIELD-ERR-F1, HD-3b-0 und HD-3b-0-H (Teilabnahmen im Block HEIM-DP, für die Simulation abgenommen auf `17ee41cc`, `ci-repeat` 46336236588 22/22 im Fenster, Datenbank 20261021000194; FIELD-ERR-F1 auf Staging ausgeführt (Pfad 9), HD-3b-0 und HD-3b-0-H Messpakete ohne Klickpfad).
