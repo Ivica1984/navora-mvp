@@ -1100,6 +1100,24 @@
         "n.institution_id = p_institution_id",
         "when n.status <> 'confirmed' then false"
       ]
+    },
+    {
+      "name": "public.institution_apply_replacement",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "perform private.assert_access_open();",
+        "is_institution_member(a.institution_id, array['lead', 'planner'])",
+        "for update",
+        "private.institution_cell_lock(a.station_id, a.shift_type_id, a.work_date)",
+        "for share",
+        "public.institution_assign_staff(a.institution_id, a.station_id, a.shift_type_id, a.work_date, r.id, null)",
+        "'planning_rule'",
+        "'cell_has_order'",
+        "'not_absent'",
+        "already_applied",
+        "institution_audit"
+      ]
     }
   ]
 }

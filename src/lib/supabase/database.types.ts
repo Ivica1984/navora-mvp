@@ -3643,6 +3643,9 @@ isOneToOne: false
 "institution_apply_proposal":
 { Args: { "p_institution_id": string,"p_proposal_id": string,"p_rows": Json }; Returns: Json
                            },
+"institution_apply_replacement":
+{ Args: { "p_assignment_id": string,"p_staff_id": string }; Returns: Json
+                           },
 "institution_assign_staff":
 { Args: { "p_confirm_rules"?: (string)[],"p_institution_id": string,"p_shift_type_id": string,"p_staff_id": string,"p_station_id": string,"p_work_date": string }; Returns: Json
                            },

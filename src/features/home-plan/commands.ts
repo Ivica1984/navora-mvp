@@ -11,6 +11,7 @@ import { errorFields, logEvent } from "@/lib/log";
 import { applyOutcome, draftInputFromPlan, draftPeriodRange } from "./draft-screen";
 import { computeProposal, diffCounts, editedRows, parseStoredProposal, proposedCode, recordArgs } from "./proposal";
 import { getDraftPlan, newApplyId } from "./queries";
+import { replacementOutcome } from "./replace";
 import {
   expectedLimits, expectedMonthTarget, expectedShiftClass, expectedStaffPlanning, expectedThreshold, parseWhole, readLimitsForm,
   readMonthTargetForm, readShiftClassForm, readStaffPlanningForm, readThresholdForm,
@@ -114,6 +115,24 @@ export async function removeAbsence(form: FormData) {
   const back = safeReturnPath(form.get("back"));
   const id = parse(uuid, str(form, "absence"), back);
   await run("institution_remove_absence", { p_absence_id: id }, "absence_removed", back);
+}
+
+// HD-3d-0: «Ersatz einteilen». The database checks everything again under its locks (person, shift type, home, plan
+// cell, absence) and writes the replacement and the release of the absent person's shift in one transaction; a rule
+// that appeared since the options were shown, a removed absence or a second click answer with a message, never with a
+// second row. The answer returns to the week of the shift.
+export async function applyReplacement(form: FormData) {
+  const back = safeReturnPath(form.get("back"));
+  const v = parse(z.object({ assignment: uuid, staff: uuid }), { assignment: str(form, "assignment"), staff: str(form, "staff") }, back);
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.rpc("institution_apply_replacement", { p_assignment_id: v.assignment, p_staff_id: v.staff });
+  let code: string;
+  if (error) {
+    logEvent("warn", "command.failed", { op: "institution_apply_replacement", ...errorFields(error) });
+    code = "failed";
+  } else code = replacementOutcome(data);
+  revalidatePath(HOME_PLAN_PATH);
+  redirect(withMessage(back, code));
 }
 
 export async function addStaff(form: FormData) {
