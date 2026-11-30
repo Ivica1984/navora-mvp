@@ -19,6 +19,8 @@
 --     between the proposal rows and the sent rows per cell: kept, changed person, removed, added; refusals by the
 --     database are counted apart (refused_unchanged, refused_hand). One audit event with the counts and the changed
 --     cells (cell key and staff ids, the identity the per-row institution_assign_staff events already carry).
+--   Only the newest proposal of a home and period (insert order `seq`) can be taken over; an older one answers
+--   proposal_superseded and writes nothing, and the read-back names the newer one (HD-3b review 7267669143 (3)).
 -- Concurrency: only institution_apply_proposal locks a proposal row, and it takes that lock before the person -> type ->
 -- home -> cell order of institution_apply_draft, so no new lock cycle; a second tab waits on the proposal row and then
 -- answers already_applied. A proposal is a reference for the difference only, never a fact: a forged proposal can make
@@ -29,6 +31,8 @@
 
 create table if not exists public.institution_draft_proposals (
   id             uuid primary key,
+  -- Insert order (HD-3b review 7267669143 (3)): the newest proposal of a home and period is the one with the highest seq.
+  seq            bigint generated always as identity,
   institution_id uuid not null references public.institutions (id) on delete cascade,
   period_from    date not null,
   period_to      date not null,
@@ -59,6 +63,8 @@ comment on table public.institution_draft_proposals is
   'grade places per shift class (counts), rows with four keys, applied time and difference counts. Reference for the '
   'change log only, never a planning fact. No free text, no name.';
 create index if not exists institution_draft_proposals_by_inst on public.institution_draft_proposals (institution_id, created_at);
+create index if not exists institution_draft_proposals_by_period
+  on public.institution_draft_proposals (institution_id, period_from, period_to, seq);
 alter table public.institution_draft_proposals enable row level security;
 revoke all on public.institution_draft_proposals from public, anon, authenticated;
 
@@ -204,6 +210,11 @@ begin
   return jsonb_build_object('result', 'ok', 'proposal_id', v.id, 'from', v.period_from, 'to', v.period_to,
     'solver', v.solver, 'reason', v.reason, 'class_held', v.class_held, 'class_missing', v.class_missing,
     'applied', v.applied_at is not null, 'diff', v.diff, 'compute_ms', v.compute_ms,
+    -- HD-3b review 7267669143 (3): a newer proposal of the same home and period replaces this one for «übernehmen».
+    'newer_proposal_id', (select n.id from public.institution_draft_proposals n
+                           where n.institution_id = p_institution_id and n.period_from = v.period_from
+                             and n.period_to = v.period_to and n.seq > v.seq
+                           order by n.seq desc limit 1),
     'rows', coalesce((select jsonb_agg(jsonb_build_object('date', x ->> 'date', 'station_id', x ->> 'station_id',
                                                          'shift_type_id', x ->> 'shift_type_id', 'staff_id', x ->> 'staff_id')
                                        order by x ->> 'date', x ->> 'station_id', x ->> 'shift_type_id', x ->> 'staff_id')
@@ -248,9 +259,18 @@ begin
     return jsonb_build_object('result', 'invalid', 'problems', jsonb_build_array('proposal_not_found'));
   end if;
   if v.applied_at is not null then
-    select * into v_run from public.institution_draft_runs where id = v.id;
+    select * into v_run from public.institution_draft_runs where id = v.id and institution_id = p_institution_id;
     return jsonb_build_object('result', 'already_applied', 'apply_id', v.id, 'applied', coalesce(v_run.rows_applied, 0),
                               'refused', coalesce(v_run.refused, '[]'::jsonb), 'diff', v.diff);
+  end if;
+  -- HD-3b review 7267669143 (3): only the newest proposal of a home and period can be taken over. An older one (another
+  -- tab, the browser history, a second lead) is refused before anything is written, so the change log never compares
+  -- with an outdated reference. A retry of an applied proposal still answers already_applied above. The order is the
+  -- insert sequence, not the clock (two proposals of one transaction keep their order).
+  if exists (select 1 from public.institution_draft_proposals n
+             where n.institution_id = p_institution_id and n.period_from = v.period_from and n.period_to = v.period_to
+               and n.seq > v.seq) then
+    return jsonb_build_object('result', 'invalid', 'problems', jsonb_build_array('proposal_superseded'));
   end if;
   -- Hand changes stay inside the proposal's period (text compare of ISO dates; a malformed row is refused by
   -- institution_apply_draft below, which checks every format before it writes anything).

@@ -13,7 +13,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(70);
+select plan(89);
 
 -- HD-3a-F1 R-6-2 (b), migration 0188: the planning commands take the values the form showed (`p_expected`). These
 -- helpers read the current values as the test owner (authenticated cannot read the tables), so each call below states
@@ -280,6 +280,53 @@ select is(pg_temp.app(pg_temp.lead(), 'p3', jsonb_build_array(pg_temp.dr('y', 'f
           'the proposal answers already_applied');
 select ok(pg_temp.read(pg_temp.lead(), 'p3') ->> 'applied' = 'true' and pg_temp.read(pg_temp.lead(), 'p3') -> 'diff' = 'null'::jsonb,
           'closed, with an unknown difference');
+
+-- 7b. A stale proposal (review 7267669143 (1)): an absence is entered after «Plan vorschlagen», and the proposal is taken
+-- over unchanged. The database refuses the row it no longer allows; the difference counts it as refused_unchanged, it
+-- stays «kept» (the lead did not touch it) and is no hand change.
+insert into ids values ('p7', pg_temp.u('b7')), ('p8', pg_temp.u('b8')), ('p9', pg_temp.u('b9')), ('pa', pg_temp.u('ba')),
+                       ('pb', pg_temp.u('bb'));
+select is(pg_temp.rec(pg_temp.lead(), 'p7', 30, 36, jsonb_build_array(pg_temp.dr('y', 'f', 30), pg_temp.dr('x', 'f', 31))) ->> 'result',
+          'ok', 'a proposal for a later week');
+select is(pg_temp.cmd(pg_temp.lead(), format('select public.institution_record_absence(%L, %L, %L, %L, %L)', pg_temp.inst(),
+            pg_temp.id('x'), pg_temp.d(31), pg_temp.d(31), 'absent')) ->> 'result', 'ok',
+          'after the proposal, Xaver is entered as absent on day 31');
+select is(pg_temp.app(pg_temp.lead(), 'p7', jsonb_build_array(pg_temp.dr('y', 'f', 30), pg_temp.dr('x', 'f', 31))) -> 'diff',
+          jsonb_build_object('kept', 2, 'changed', 0, 'removed', 0, 'added', 0, 'refused_unchanged', 1, 'refused_hand', 0),
+          'taken over unchanged: the row of the absent person is refused and counted as refused_unchanged, not as a hand change');
+select ok(pg_temp.has('y', 'f', 30) and not pg_temp.has('x', 'f', 31), 'the absent person is not planned; the other row is saved');
+select is(pg_temp.read(pg_temp.lead(), 'p7') -> 'diff' ->> 'refused_unchanged', '1', 'the stored difference keeps the count');
+
+-- 7c. Only the newest proposal of a home and period can be taken over (review 7267669143 (3)) -------------------------------
+select is(pg_temp.rec(pg_temp.lead(), 'p8', 50, 56, jsonb_build_array(pg_temp.dr('y', 'f', 50))) ->> 'result', 'ok', 'an older proposal');
+select is(pg_temp.rec(pg_temp.lead(), 'p9', 50, 56, jsonb_build_array(pg_temp.dr('y', 'f', 51))) ->> 'result', 'ok',
+          'a newer proposal of the same week (in the same transaction: the order is the insert sequence, not the clock)');
+select is(pg_temp.read(pg_temp.lead(), 'p8') ->> 'newer_proposal_id', pg_temp.id('p9')::text, 'the older one names the newer one');
+select is(pg_temp.read(pg_temp.lead(), 'p9') -> 'newer_proposal_id', 'null'::jsonb, 'the newest one names none');
+select is(pg_temp.app(pg_temp.lead(), 'p8', jsonb_build_array(pg_temp.dr('y', 'f', 50))) -> 'problems', '["proposal_superseded"]'::jsonb,
+          'the older proposal cannot be taken over');
+select ok(not pg_temp.has('y', 'f', 50) and not exists (select 1 from public.institution_draft_runs where id = pg_temp.id('p8'))
+          and pg_temp.read(pg_temp.lead(), 'p8') ->> 'applied' = 'false' and pg_temp.audits('institution_apply_proposal', 'p8') = 0,
+          'and nothing was written: no row, no run, no audit event, the proposal stays open');
+select is(pg_temp.app(pg_temp.lead(), 'p9', jsonb_build_array(pg_temp.dr('y', 'f', 51))) ->> 'result', 'ok', 'the newest one is taken over');
+select is(pg_temp.rec(pg_temp.lead(), 'pa', 50, 56, '[]'::jsonb) ->> 'result', 'ok', 'a third proposal of the same week after it');
+select is(pg_temp.app(pg_temp.lead(), 'p9', jsonb_build_array(pg_temp.dr('y', 'f', 51))) ->> 'result', 'already_applied',
+          'a retry of the applied proposal still answers already_applied, even with a newer one');
+select is(pg_temp.app(pg_temp.lead(), 'p8', jsonb_build_array(pg_temp.dr('y', 'f', 50))) -> 'problems', '["proposal_superseded"]'::jsonb,
+          'the oldest stays refused');
+select is(pg_temp.rec(pg_temp.lead(), 'pb', 50, 55, '[]'::jsonb) ->> 'result', 'ok', 'a proposal of another period');
+select is(pg_temp.read(pg_temp.lead(), 'pa') -> 'newer_proposal_id', 'null'::jsonb, 'does not replace one of a different period');
+
+-- 7d. Defense in depth (review 7267669143 (2)): the run of an applied proposal is read for this home only. Forged state as
+-- the test owner (not reachable through the commands): an applied proposal whose id names a run of another home.
+insert into ids values ('pc', pg_temp.u('bc'));
+select is(pg_temp.rec(pg_temp.lead(), 'pc', 60, 60, '[]'::jsonb) ->> 'result', 'ok', 'an empty proposal');
+update public.institution_draft_proposals set applied_at = private.now() where id = pg_temp.id('pc');
+insert into public.institution_draft_runs (id, institution_id, rows_offered, rows_applied, refused)
+  values (pg_temp.id('pc'), pg_temp.u('11'), 1, 0, jsonb_build_array(jsonb_build_object('staff_id', pg_temp.u('99'), 'reason', 'cell_full')));
+select is(pg_temp.app(pg_temp.lead(), 'pc', '[]'::jsonb) - 'diff',
+          jsonb_build_object('result', 'already_applied', 'apply_id', pg_temp.id('pc'), 'applied', 0, 'refused', '[]'::jsonb),
+          'the answer carries nothing of the other home''s run');
 
 -- 8. Access end (LEAVE1-3) ---------------------------------------------------------------------------------------------------
 select is(pg_temp.rec(pg_temp.u('01')::text, 'p5', 40, 40, '[]'::jsonb, pg_temp.u('11'), classes => '{}') ->> 'result', 'ok',

@@ -17,7 +17,7 @@ import {
 import { SHIFT_MODELS, shiftMinutes } from "@/features/home-plan/draft";
 import {
   ABSENCE_KINDS, APPLY_RUN_CODES, EXAMPLE_NOTE, GRADE_CHOICES, HOME_PLAN_PATH, PLAN_VIEWS, WORKING_TIME_NOTE, absenceKindLabel, addDays, assignableStaff, canPlan, canPrepareOrder,
-  canSettle, canWithdrawOrder, cellOfDraft, cellStatusText, orderLine, orderSendSummary, ordersPerDay, tagList, dayLabel, daysBetween, gapsPerDay, gradeLabel, indexCells, isIsoDate, isWeekend, messageText, weekTitle,
+  canSettle, canWithdrawOrder, cellOfDraft, cellStatusText, orderLine, orderSendSummary, ordersPerDay, tagList, dayLabel, daysBetween, gapsPerDay, gradeLabel, indexCells, isIsoDate, isWeekend, messageText, weekTitle, withProposal,
   hoursUnknownCount, hoursUnknownCountText, hoursUnknownFirstNote, hoursUnknownNext, hoursUnknownSteps, showsWorkingTimeNote, hoursStillMissingText, warningReturnState, weekGapsText, WARNING_RETURN_TEXT, type WarningReturnState, withoutPensumAndTarget, monthCode, monthLabel, monthPeople, monthTargetOf, parseApplyRun, parseCount, parseHandChanges, parseProposalId, pensumMissingPersons, pensumMissingText, parseWarning, personPlan, plannedHours, rangeFor, requirementText, ruleText, ruleWarning, weekdayShort, type Plan, type PlanCell,
   type PendingWarning, type MonthTarget,
   type PlanView, type CellOrder,
@@ -1263,6 +1263,23 @@ async function StoredProposalView({ institutionId, date, today, proposalId, self
         {head}
         <p data-testid="heim-draft-applied">Dieser Vorschlag wurde schon übernommen. Für Änderungen bitte neu vorschlagen.</p>
         <div className="flex flex-wrap gap-2">{again}{cancel}</div>
+      </section>
+    );
+  }
+  // Review 7267669143 (3): an older proposal of this week (another tab, the browser history) is shown as replaced; it
+  // offers no «übernehmen» (the database refuses it too, proposal_superseded) and links to the newest one.
+  if (stored.newer_proposal_id) {
+    return (
+      <section aria-label="Planvorschlag" className="grid gap-3" data-testid="heim-draft">
+        {head}
+        <p role="status" data-testid="heim-draft-superseded">
+          Für diese Woche gibt es einen neueren Vorschlag. Dieser hier kann nicht mehr übernommen werden.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Link href={withProposal(self, from, stored.newer_proposal_id)} className={`${btn} grid place-items-center`}
+            data-testid="heim-draft-newest">Neuesten Vorschlag öffnen</Link>
+          {again}{cancel}
+        </div>
       </section>
     );
   }

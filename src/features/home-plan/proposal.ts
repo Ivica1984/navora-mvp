@@ -45,6 +45,8 @@ export type StoredProposal = {
   diff: DiffCounts | null;
   /** Measured once when the proposal was computed (the POST), on the server that computed it. */
   compute_ms: number;
+  /** A newer proposal of the same home and week (review 7267669143 (3)): this one can no longer be taken over. */
+  newer_proposal_id: string | null;
   rows: DraftRow[];
 };
 
@@ -85,9 +87,12 @@ export function parseStoredProposal(data: unknown): StoredProposal | null {
   if (!SOLVERS.includes(r.solver as ProposeSolver) || !REASONS.includes(r.reason as ProposeReason)) return null;
   if (typeof r.class_held !== "boolean" || typeof r.applied !== "boolean" || !Array.isArray(r.rows) || !r.rows.every(isRow)) return null;
   if (!whole(r.compute_ms)) return null;
+  // Present on every answer of migration 0195: null, or the id of the newer proposal (anything else is no proposal).
+  if (!(r.newer_proposal_id === null || (typeof r.newer_proposal_id === "string" && UUID.test(r.newer_proposal_id)))) return null;
   return {
     id: r.proposal_id, from: r.from, to: r.to, solver: r.solver as ProposeSolver, reason: r.reason as ProposeReason,
     class_held: r.class_held, applied: r.applied, diff: r.diff == null ? null : diffCounts(r.diff), compute_ms: r.compute_ms,
+    newer_proposal_id: r.newer_proposal_id as string | null,
     rows: (r.rows as DraftRow[]).map((x) => ({ date: x.date, station_id: x.station_id, shift_type_id: x.shift_type_id, staff_id: x.staff_id })),
   };
 }

@@ -43,13 +43,17 @@ describe("computeProposal and recordArgs", () => {
 describe("parseStoredProposal (fail closed)", () => {
   const ok = {
     result: "ok", proposal_id: ID, from: "2026-12-07", to: "2026-12-13", solver: "optimizer", reason: "improved",
-    class_held: true, class_missing: { early: 1 }, applied: false, diff: null, compute_ms: 120, rows: [row(P1)],
+    class_held: true, class_missing: { early: 1 }, applied: false, diff: null, compute_ms: 120, newer_proposal_id: null,
+    rows: [row(P1)],
   };
   it("reads a valid proposal", () => {
     expect(parseStoredProposal(ok)).toEqual({
       id: ID, from: "2026-12-07", to: "2026-12-13", solver: "optimizer", reason: "improved", class_held: true, applied: false, diff: null,
-      compute_ms: 120, rows: [row(P1)],
+      compute_ms: 120, newer_proposal_id: null, rows: [row(P1)],
     });
+  });
+  it("reads the id of a newer proposal of the same week (review 7267669143 (3))", () => {
+    expect(parseStoredProposal({ ...ok, newer_proposal_id: P2 })?.newer_proposal_id).toBe(P2);
   });
   for (const [label, bad] of [
     ["not found", { result: "not_found" }],
@@ -58,6 +62,8 @@ describe("parseStoredProposal (fail closed)", () => {
     ["row with a fifth key", { ...ok, rows: [{ ...row(P1), note: "x" }] }],
     ["malformed id", { ...ok, rows: [row("nope")] }],
     ["no compute time", { ...ok, compute_ms: null }],
+    ["no newer-proposal field (database without the review fix)", Object.fromEntries(Object.entries(ok).filter(([k]) => k !== "newer_proposal_id"))],
+    ["malformed newer-proposal id", { ...ok, newer_proposal_id: "neuer" }],
   ] as const) {
     it(`refuses ${label}`, () => expect(parseStoredProposal(bad)).toBeNull());
   }
@@ -130,6 +136,10 @@ describe("texts (counts only)", () => {
   it("refusals are named apart from hand changes", () => {
     expect(handChangeText({ kept: 4, changed: 0, removed: 1, added: 2, refused_unchanged: 1, refused_hand: 1 }))
       .toBe("3 Zeilen von Hand geändert. 2 Zeilen vom System abgelehnt (bleiben offen).");
+  });
+  it("a stale proposal taken over unchanged: the refused row is no hand change (review 7267669143 (1), pgTAP 193 §7b)", () => {
+    expect(handChangeText({ kept: 2, changed: 0, removed: 0, added: 0, refused_unchanged: 1, refused_hand: 0 }))
+      .toBe("Keine Zeile von Hand geändert. 1 Zeile vom System abgelehnt (bleiben offen).");
   });
   it("the class guard line carries no clinical label and no weight", () => {
     expect(CLASS_HELD_TEXT).not.toMatch(/HF-kritisch|kritisch|Gewicht|gefährlich|Risiko/i);

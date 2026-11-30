@@ -615,6 +615,7 @@ const PROBLEM_TEXT: Record<string, string> = {
   proposal_id_used: "Dieser Vorschlag gehört zu einem anderen Heim. Es wurde nichts gespeichert. Bitte neu vorschlagen.",
   outside_period: "Der Vorschlag passte nicht zur gewählten Woche. Es wurde nichts gespeichert. Bitte neu vorschlagen.",
   outside_proposal: "Eine Änderung lag ausserhalb der Woche des Vorschlags. Es wurde nichts übernommen.",
+  proposal_superseded: "Für diese Woche gibt es einen neueren Vorschlag. Dieser hier wurde nicht übernommen; es wurde nichts eingeteilt. Bitte den neuesten Vorschlag öffnen.",
   nothing_to_apply: "Alle Zeilen wurden entfernt. Es gibt nichts zu übernehmen.",
   // HD-3a-F1 R-6-1 (migration 0186): without the home's weekly target the database cannot check the weekly hours (R-h).
   weekly_target_missing:

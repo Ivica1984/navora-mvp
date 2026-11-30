@@ -119,3 +119,34 @@ for (const [width, days] of [[390, 196], [1440, 224]] as const) {
     await expect(page.getByTestId("heim-draft-apply")).toHaveCount(0);
   });
 }
+
+// Review 7267669143 (3): only the newest proposal of a week can be taken over. An older one opened again (browser
+// history, another tab) says it was replaced, offers no «übernehmen» and links to the newest one. Week 38 ahead; nothing
+// is taken over, so no assignment is written.
+test("HD-3b: an older proposal of the week is shown as replaced, without «übernehmen» (390 px)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  const monday = weekStart(addDays(zurichDay(), 266));
+  await signIn(page, HOME);
+  const propose = async () => {
+    await page.goto(`/heim?ansicht=woche&datum=${monday}`);
+    await page.getByTestId("heim-draft-start").click();
+    await expect(page).toHaveURL(/ansicht=vorschlag.*vorschlag=[0-9a-f-]{36}/);
+    return /vorschlag=([0-9a-f-]{36})/.exec(page.url())![1];
+  };
+  const older = await propose();
+  const newer = await propose();
+  expect(newer).not.toBe(older);
+  await expect(page.getByTestId("heim-draft-superseded")).toHaveCount(0);
+
+  await page.goto(`/heim?ansicht=vorschlag&bereich=woche&datum=${monday}&vorschlag=${older}`);
+  await expect(page.getByTestId("heim-draft-superseded")).toHaveText(
+    "Für diese Woche gibt es einen neueren Vorschlag. Dieser hier kann nicht mehr übernommen werden.");
+  await expect(page.getByTestId("heim-draft-apply")).toHaveCount(0);
+  await noSideScroll(page);
+  await page.getByTestId("heim-draft-newest").click();
+  await expect(page).toHaveURL(new RegExp(`vorschlag=${newer}`));
+  await expect(page.getByTestId("heim-draft")).toHaveAttribute("data-proposal", newer);
+  await expect(page.getByTestId("heim-draft-superseded")).toHaveCount(0);
+  expect(psql(`select count(*) from public.institution_draft_runs where id in ('${older}', '${newer}')`)).toBe("0");
+});

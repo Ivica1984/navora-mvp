@@ -25,6 +25,11 @@ begin
   return jsonb_build_object('result', 'ok', 'proposal_id', v.id, 'from', v.period_from, 'to', v.period_to,
     'solver', v.solver, 'reason', v.reason, 'class_held', v.class_held, 'class_missing', v.class_missing,
     'applied', v.applied_at is not null, 'diff', v.diff, 'compute_ms', v.compute_ms,
+    -- HD-3b review 7267669143 (3): a newer proposal of the same home and period replaces this one for «übernehmen».
+    'newer_proposal_id', (select n.id from public.institution_draft_proposals n
+                           where n.institution_id = p_institution_id and n.period_from = v.period_from
+                             and n.period_to = v.period_to and n.seq > v.seq
+                           order by n.seq desc limit 1),
     'rows', coalesce((select jsonb_agg(jsonb_build_object('date', x ->> 'date', 'station_id', x ->> 'station_id',
                                                          'shift_type_id', x ->> 'shift_type_id', 'staff_id', x ->> 'staff_id')
                                        order by x ->> 'date', x ->> 'station_id', x ->> 'shift_type_id', x ->> 'staff_id')

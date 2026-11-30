@@ -32,9 +32,18 @@ begin
     return jsonb_build_object('result', 'invalid', 'problems', jsonb_build_array('proposal_not_found'));
   end if;
   if v.applied_at is not null then
-    select * into v_run from public.institution_draft_runs where id = v.id;
+    select * into v_run from public.institution_draft_runs where id = v.id and institution_id = p_institution_id;
     return jsonb_build_object('result', 'already_applied', 'apply_id', v.id, 'applied', coalesce(v_run.rows_applied, 0),
                               'refused', coalesce(v_run.refused, '[]'::jsonb), 'diff', v.diff);
+  end if;
+  -- HD-3b review 7267669143 (3): only the newest proposal of a home and period can be taken over. An older one (another
+  -- tab, the browser history, a second lead) is refused before anything is written, so the change log never compares
+  -- with an outdated reference. A retry of an applied proposal still answers already_applied above. The order is the
+  -- insert sequence, not the clock (two proposals of one transaction keep their order).
+  if exists (select 1 from public.institution_draft_proposals n
+             where n.institution_id = p_institution_id and n.period_from = v.period_from and n.period_to = v.period_to
+               and n.seq > v.seq) then
+    return jsonb_build_object('result', 'invalid', 'problems', jsonb_build_array('proposal_superseded'));
   end if;
   -- Hand changes stay inside the proposal's period (text compare of ISO dates; a malformed row is refused by
   -- institution_apply_draft below, which checks every format before it writes anything).
