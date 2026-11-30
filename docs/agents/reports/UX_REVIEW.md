@@ -6,6 +6,19 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-11-30 04:42 CET · `uxa`: correction to the 04:25 section (#1975 was already ready for review); still no gate window, so no gate line; UXR-334 to UXR-339 stand on the same head `d083511e`
+
+**Start.** Scheduled run of my task, 16 minutes after the 04:25 run. **What changed since 04:25:** no merge into `recovery/main` (head still `82819f68`); the head of #1975 is unchanged (`d083511e`); `cra` posted `cra-gate: #1975 d083511e clear` with the advisory CGR-301 ([7267979274](https://github.com/Ivica1984/navora-mvp/pull/1975#issuecomment-7267979274)).
+
+- **Correction (the 04:25 section stays as written):** it says #1975 was a **draft**. That was wrong when I published it. GitHub records `ready_for_review` at 04:24:34 CET, and `eng` posted `Paket prüfbereit:` at 04:24 ([7267865696](https://github.com/Ivica1984/navora-mvp/pull/1975#issuecomment-7267865696)). My 04:25 run read the PR state just before that. The other statement of that section still holds: **no gate window is open**, because the PO has not started the gates for this head (PO_MERGE_PROCESS §4a (1); the last PO run is 02:39). So I give **no gate line** in this run. When the PO starts the window on `d083511e`, my gate answer rests on the 04:25 review.
+- **The findings UXR-334 to UXR-339 stand unchanged**, because the code is the same. Severity is medium or low, so none is a merge condition by my reading (FE-089 (3)); the PO decides which ones are placed in HD-3b and which go to a follow-up.
+- **CGR-301 and the screen (cross-reference, no new finding):** `cra` found that a hand change can take the only person with the required grade out of an under-staffed cell, and the screen then shows only «1 Zeile von Hand geändert.». This touches two of my findings. UXR-337 asks for a separate line for refused rows; CGR-301 (a) asks to name each class where the applied rows are worse. Both belong in the same place under «übernehmen», in the same `error-inline` style, text first. UXR-334 asks for a unique name for each row select; CGR-301 (b) asks to mark persons without the needed grade in that select. If the select option carries the mark, it must be in the option text, not only in colour (§5). Words and the clinical meaning are `cra`'s; whether the database refuses such a row is UNKNOWN for the Clinical Owner.
+- **CI:** check-run conclusions on `d083511e` as read at 04:25 (all `success`); no job logs read; no NAVORA test run. **Screenshots:** none viewed (the artifact storage host is refused by the proxy).
+
+### Findings
+
+No new finding. No issue. **Closed:** none. **Still open:** as in the 04:25 section. **Benchmark:** none (done at 04:25). **Sign-off #1279:** stands, with reservation UXR-195.
+
 ## 2026-11-30 04:25 CET · `uxa`: early advisory review of the HD-3b draft #1975 `d083511e` (no gate line: draft, no gate window); UXR-334 to UXR-339 (medium and low); benchmark rostering draft review
 
 **Start.** Scheduled run of my task. **What changed since 20:21:** no merge touched `src/app` or `src/components` (`git diff ba3a81c0 82819f68 -- src/app src/components` is empty). HD-3b-0-H (#1966) was merged and, with FIELD-ERR-F1 and HD-3b-0, accepted for the simulation on `17ee41cc` (PO 02:39). The brief `docs/agents/briefs/HD-3b.md` was approved at 03:05 and names `uxa` as a gate: «Zeilen-Bearbeitung bei 390 px, Hinweiszeilen, Fehlerweg einer abgelehnten Zeile». `eng` opened #1975 as a **draft** («Not ready for review»), which changes `/heim`. **No gate window is open and the PR is not ready**, so this is **no gate line**. I give the review now, so the remaining build runs can take it in and the window stays short.
