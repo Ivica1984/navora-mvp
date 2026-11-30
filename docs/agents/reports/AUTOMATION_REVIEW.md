@@ -31,6 +31,42 @@
 
 ---
 
+## 2026-11-30 05:45 CET · aia review 114: gate HD-3b #1975 on the renewed head `2ee75da1` clear (determinism unchanged, superseded proposals refused before any write, no actor in `newer_proposal_id`, AI label unchanged); three follow-up points for HD-3b-F1: a superseded proposal is dead data with staff ids (AUT-276, medium, extends AUT-273), the `home-60` p95 moved +34 % on unchanged propose code (AUT-277, low, feeds AUT-266), unsaved hand edits are lost when a second lead records a newer proposal (AUT-278, low); no `high` finding
+
+**Read:**
+- `recovery/main` at `c93929b2` (PO merge #1981). My review 113 is merged (#1980). PO journal 04:39: the gate window is open on `d083511e`; `cra` clear; `aia` and `uxa` started at 04:40.
+- PR #1975: the head moved to `2ee75da1` at 04:46/04:47, after the gate lines on `d083511e`. The push rests on a founder order in a live `eng` session (README rule 10; `eng` comments 7268191173, 7268488368). `eng` 05:10 (7268552979): independent review of the delta, no defect; it notes that all three gate lines name `d083511e`.
+- The delta `d083511e..2ee75da1`: migration 0195 (`seq` identity, the index `(institution_id, period_from, period_to, seq)`, the `proposal_superseded` check, the home filter on the run lookup), `public.institution_apply_proposal.sql`, `public.institution_draft_proposal.sql`, pgTAP 193 §7b to §7d (89 assertions), `proposal.ts` (`newer_proposal_id`, fail-closed parser), `rules.ts` (`proposal_superseded` text) and the replaced-proposal view in `/heim`.
+- `app` job log 141619757511 (`ci` 46349288441): determinism tests green; bench reasons `improved` / `no_improvement`, no `time_limit`; `propose_p95` 104.8 / 326.3 / 1326 ms. All six check runs on `2ee75da1` are `success`, read by me through the API. I ran no NAVORA test.
+
+**Gate verdict:** `aia-gate: #1975 2ee75da1 clear` ([7269018541](https://github.com/Ivica1984/navora-mvp/pull/1975#issuecomment-7269018541)). Whether a line given on the renewed head counts for the window is the PO's call (PO_MERGE_PROCESS §4a). My lines on `d083511e` do not name this head.
+- Determinism: the delta does not touch the propose path.
+- Change log: a superseded proposal is refused before anything is written (§7c: no row, no run, no audit event). The stale case counts as `refused_unchanged` (§7b).
+- No actor view: `newer_proposal_id` names a proposal, filtered by the home; `created_by` / `applied_by` are still not returned.
+- Label: «Vorschlag laut App», `optimizer_rules`, no model; Engine 1, D-35 stage 0.
+
+**Challenge duty:** the superseded refusal adds one click for a lead with an old tab («Neuesten Vorschlag öffnen»). It prevents a change log against an outdated reference. No approval, role or field is added. The one cost I see is rework of unsaved hand edits in a home with two leads (AUT-278); it is small and countable, so I propose a count, not a lock or a notice flow.
+
+**Direct-care time (ESTIMATE, not a measurement):** unchanged from review 112: about 15 to 45 minutes per period per home from row editing on a stored proposal. AUT-278 could cost a lead the edits of one proposal per collision; frequency UNKNOWN (one lead per home in the synthetic seed, so likely 0 in Phase A).
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-276 | Planning → stored proposal, HD-3b (home lead; data minimisation; extends AUT-273) | IMPLEMENTED on `2ee75da1`: once a newer proposal of the same home and period exists, the older unapplied one answers `proposal_superseded` for ever (pgTAP 193 §7c), yet keeps `proposal_rows` (staff ids) and `created_by` with no end date | **Eliminate:** when a newer proposal is recorded, clear the rows of the superseded unapplied ones and keep a stub (id, home, period, `seq`) for the «replaced» view and its link. No function is lost, since the stub cannot be applied anyway. The period for the newest unapplied proposal stays with `lca` (AUT-273) | L | Stage 0; `lca` (retention), `eng` | pgTAP: after a newer proposal, the superseded one has no rows; the «replaced» view still links the newest | medium | comment on #1975 |
+| AUT-277 | Planning → determinism on Render (HD-3b; feeds AUT-266) | IMPLEMENTED: `home-60` `propose_p95` 993.2 ms on `d083511e` (job 141606461845) and 1326 ms on `2ee75da1` (job 141619757511), propose code unchanged: about +34 % from the runner alone; headroom to the 2 000 ms cap is about 34 %, to the 8 s net about 6× | **Monitor:** the Render observation that closes AUT-266 records the p95 and the maximum of stored `compute_ms` per home next to the `time_limit` share, not the share alone. One CI run is not the record for a runtime margin | L | Stage 0; `po` (observation N), `eng` | Render report: `time_limit` share 0, p95 and max `compute_ms` per home | low | comment on #1975 |
+| AUT-278 | Planning → hand edits before «übernehmen» (home lead; second lead of the same home) | IMPLEMENTED: hand edits live in the form until «übernehmen»; if another lead records a newer proposal in between, «übernehmen» answers `proposal_superseded` and the edits must be made again on the newest proposal | **Monitor:** count `proposal_superseded` refusals per home and period (team level, no actor). Add a lock or a notice flow only if the count is not 0 on the simulated ward; no new step now | L | Stage 0; `po`, `uxa` (wording) | refusal count per home and period in the HD-3b report | low | comment on #1975 |
+
+**Findings closed:** none newly. AUT-267 to AUT-271 are still met on `2ee75da1`; they close with the merge. AUT-265, AUT-266 and AUT-273 stay open.
+
+**AI readiness (AI Operating Model Review §8):** unchanged from review 113; the superseded rule strengthens the ledger property «the confirmed reference is the newest shown proposal». A stop rule and an evaluation record are still OPEN.
+
+**Stage tracking:** unchanged. Stage 1 for synthetic data only; real data stays at stage 0. No model has run.
+
+**Bottleneck map:** not due (v5; next refresh 2026-12-01).
+
+**Labels:** IMPLEMENTED (branch, not merged): HD-3b on `2ee75da1`. OPEN: PO window decision for the renewed head; HD-3b-F1; AUT-265, AUT-266, AUT-273, AUT-276. UNKNOWN: Render runtime; how often two leads of one home collide; clinical weight per shift class (D-27).
+
+---
+
 ## 2026-11-30 04:42 CET · aia review 113: gate HD-3b #1975 `d083511e` clear (determinism, change log from the difference, no actor view, no small-group sum on screen, AI label all met); AUT-261 to AUT-264 closed with the acceptance of HD-3b-0-H; four follow-up points for HD-3b-F1 (AUT-272 to AUT-275); no `high` finding
 
 **Read:**
