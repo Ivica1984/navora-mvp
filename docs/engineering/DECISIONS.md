@@ -4872,6 +4872,71 @@ Status: **PLANNED**. Preparation per WORKING MODE 7 while HD-PEN-HAND-F1-F2 (#19
   - Rank (7) (wishes met) can get worse, because ranks (1)–(4) come first in the lexicographic order.
   - Whether a stronger solver (HD-3b-0-H, e.g. HiGHS) is worth it stays a PO decision, made with the report.
 
+### ADR-237 — HD-3b: the proposal is stored by the database before it is shown, the home management changes rows on that stored proposal, and `institution_apply_draft` writes the change log from the difference itself (DRAFT, PROPOSED, `eng` 2026-11-30 00:15, scheduled run `session_011vs875MFmDy6jsPsGpnrE9`, docs only; no code, package not active)
+Status: **PLANNED**. Preparation per WORKING MODE 7 while HD-3b-0-H (#1966) waits only for the PO merge (both gate lines `clear` on `499bc3c1`). This ADR is a proposal for the PO's HD-3b contract (FE-141 (2), queue in *Active now* 2026-11-29 21:49). It decides nothing about scope. It is placed before ADR-235 only to avoid a merge conflict with ADR-236 on #1966, which also appends at the end of this file.
+
+- **Context (IMPLEMENTED, read in the code on `recovery/main` `af1a270e`):**
+  - `/heim?ansicht=vorschlag` computes the draft **while the page renders** (`timedDraft` → `buildDraft`, `draft-screen.ts`). Each view or reload computes again. The form carries the shown rows as hidden JSON, and `applyDraft` sends them to `institution_apply_draft(p_institution_id, p_apply_id, p_rows)`.
+  - The database re-checks every row under its locks, and refuses what no longer fits. It records one `institution_draft_runs` row, one batch audit event, and one `institution_assign_staff` event per saved row.
+  - The database does not know **what was proposed**. So today a hand change cannot be told apart from a proposal; it only becomes visible as a different set of rows.
+  - On #1966 (IMPLEMENTED on the branch, not merged): `optimizeDraft` with a fallback to repair (`work_limit`, `time_limit`, `error`, `violation`, `no_improvement`), `missingGradeByShiftClass`, and a local p95 of 2.5 s on `home-60` (my machine, not Render).
+- **Weak points of simply switching the optimizer on in today's render path (named early, FE-099):**
+  1. **Determinism depends on the clock.** If Render is slower than CI, the `time_limit` safety net decides. Then two views of the same plan can show different proposals (AUT-261 holds in CI only).
+  2. **Cost on every view.** Up to seconds of CPU on every GET of the proposal page, also for a prefetch or a reload.
+  3. **No proof of «übernommen = gezeigt»** once rows can be changed by hand. The aia proposal to log an override *from the difference* needs a stored reference, and today there is none.
+  4. **CGR-299 (2).** The optimizer can make the total of rank (1) better while it raises the missing grade in one shift class, for example night. Today nothing stops that or names it before «übernehmen».
+- **Proposal (for the contract):**
+  1. **«Plan vorschlagen» becomes a POST** (server action). It reads the plan as today (`readDraftPlan`), runs `optimizeDraft`, and records the result with a new command `public.institution_record_draft_proposal(p_institution_id, p_proposal_id, p_from, p_to, p_solver, p_reason, p_rows, p_class_missing)`. Then it redirects to `?ansicht=vorschlag&vorschlag=<id>`.
+     - The page **reads the stored proposal**; it does not compute it again. A reload shows the same rows and costs nothing, and the clock decides only once.
+     - `p_solver` ∈ {`greedy`, `repair`, `optimizer`}; `p_reason` is the `OptimizeReason`. There is no free text and no name.
+  2. **A new table `public.institution_draft_proposals`.** Columns: id (= the later `apply_id`), institution, period, solver, reason, rows `jsonb` (the four keys only, checked as in apply), per-class missing grade `jsonb` (counts only), created_by, created_at, applied_at.
+     - RLS on. Select only for the home's lead and planner, through the existing role helper, and LEAVE1 `assert_access_open` in every command.
+     - No insert, update or delete grant to `authenticated`; writes go only through the two security-definer commands; the audit trigger follows the existing pattern.
+     - Idempotent DDL (`create table if not exists`, `create or replace`, `drop policy if exists` and then `create policy`).
+  3. **Changing rows by hand on the stored proposal.** Per row: «Person ändern» (a select of the persons that the one rule source `planState().blockFor` allows in that cell), «entfernen», and «Person eintragen» for a gap the proposal left open.
+     - The app filters only for convenience. The database stays the judge of every hard rule, exactly as today; a refused row stays a gap and is named.
+     - Today there are two kinds of rule (IMPLEMENTED): a **block** is never saved, and a **planning rule** can be confirmed only on the single hand path (`institution_assign_staff(..., p_confirm_rules)`, stored as `override_rules`). `institution_apply_draft` calls it without a confirmation, so a batch row that breaks a planning rule is refused (comment in its source, line 35). HD-3b keeps that: no confirmation inside the batch. A row the lead wants despite a planning rule goes afterwards through the existing single assignment, which already logs `override_by`.
+     - **A hard rule cannot be overridden in HD-3b.** Whether it ever may be stays the open question for `cra` and the founder (brief HD-3b-0-H §Non-goals, D-27). Until then the safe answer is «no».
+  4. **`institution_apply_draft` takes `p_proposal_id`.** It is a complete `create or replace` from `supabase/schema/functions/public.institution_apply_draft.sql` (TESTS 6), as a new 4-argument function. The 3-argument function stays for one release as a thin wrapper with `p_proposal_id = null` (the behaviour of today), so the order of the migration and the Render deploy does not matter. A follow-up drops it.
+     - With a proposal: the proposal must belong to the same home, must not be applied yet, and `p_apply_id` must equal `p_proposal_id`.
+     - **The database computes the difference itself**: kept, changed person, removed, added. The batch audit event carries these counts and, per changed cell, the cell key and both `staff_id` values.
+     - This is the same identity the per-row `institution_assign_staff` events already carry, so it adds no new person data. There is no free-text field per change (aia).
+     - Refusals by the database are counted separately from hand changes, so «von Hand geändert» and «vom System abgelehnt» never mix.
+     - All guards of today stay: `security definer`, `search_path = ''`, the grants and revokes, `assert_access_open`, the role check after the person lock, the weekly-target check, the idempotent `already_applied` answer. pgTAP proves each kept guard and the catalogue (grants, `prosecdef`, `proconfig`).
+  5. **CGR-299 (2): safe default, a fixed and checkable rule, not a clinical weight.** The optimizer result is used only when **no shift class** has more places without the required grade than in the repair draft (`missingGradeByShiftClass`, per class ≤). Otherwise the proposal is the repair draft, with `p_reason = class_worse`.
+     - The screen names the reason in one line, without a class weight.
+     - The alternative («show the optimizer result and name the class before «übernehmen»») is a decision for `po` with `cra`. I propose the guard, because then a «better» plan can never be better only on paper.
+     - The clinical weight per class stays UNKNOWN (Clinical Owner, D-27).
+  6. **Determinism on Render.** `server action → draft.proposed` log event with solver, reason, ms, row count, and no name or id of a person. The first staging runs then show whether `time_limit` ever decides there.
+     - If it does, the contract lowers `maxWork`, so that the deterministic work limit always stops first. Keeping the best windows on `work_limit` stays a `po` decision (from my review on #1966).
+- **Concurrency and RLS (simulated before writing):**
+  - Between proposal and «übernehmen» somebody else can assign or record an absence. The stored proposal does not go stale silently: `institution_apply_draft` re-checks every row under the cell and person locks as today. A row that no longer fits is refused and shown, and the stale-value path of #1745 stays relevant.
+  - Two tabs with the same proposal: the first «übernehmen» marks it applied, and the second gets `already_applied` (the same row key as today, so nothing is written twice).
+  - Two proposals of the same period: each is its own record; applying the older one is still re-checked per row. The contract can add a «newer proposal exists» notice; that is a UX choice for `uxa` and `po`.
+  - A planner whose role ends between propose and apply: LEAVE1 and the role check after the lock refuse, as today.
+  - RLS bypass check: the proposal rows are never trusted as facts. They are only the reference for the difference, and every row still goes through the same checks. A forged proposal can therefore never place a person anywhere the database would refuse.
+  - **Known limit (OPEN):** a lead with direct API access could record a hand-made plan as a «proposal», so the log would then say «unchanged». The impact is on attribution only, never on a rule. Remedies: (a) label it honestly as «Vorschlag laut App», or (b) record proposals only with the server's service role. I propose (a) for the simulation and ask `aia` and `cra`; (b) widens the use of the service key on a user path.
+- **Tests (for the contract):**
+  - unit: the diff classes, the class guard, the POST/redirect glue;
+  - pgTAP: the proposal command (roles, LEAVE1, other home refused, rows schema), the 4-argument apply (diff counts in the audit, refused versus changed, `already_applied`, a wrong home's proposal refused, wrapper parity with today), and the catalogue of the kept guards;
+  - e2e at 390 and 1440 px: propose → change one person → «übernehmen» → the plan shows the change and the line «1 Zeile von Hand geändert»;
+  - **`staging-smoke` path 13** on the path 7 home, with the same clean-up as path 7 (STAGING 3a).
+- **Engineering questions (FE-096):**
+  - Steps that disappear: the lead no longer rebuilds a whole plan to change two rows, and nobody writes a reason per change.
+  - Double input: none; the log comes from the difference.
+  - Earlier help: the class guard prevents a night without the required grade from looking «better».
+  - Mobile: one select per row at 390 px; a month (up to about 2000 rows) needs grouping by day. That is a `uxa` question, and the reason why I propose week first.
+  - Growth and operation: one stored proposal per run instead of one compute per view; the log event gives latency on Render.
+  - Distinctive: an auditable record of «proposed by the optimizer, changed by a person, checked by the database», per row.
+- **Estimate (estimate, not a promise):** 4 to 6 hourly runs, one migration (table and two functions), one staging-smoke path. Gates: `cra` (class guard, no hard-rule override), `aia` (log and attribution limit), `uxa` (row editing at 390 px).
+- **Way back:** the app goes back to the render path of today; the 3-argument function is unchanged; the table can stay empty.
+- **AI label:** fixed, checkable rules plus mathematical optimization; no model connected; synthetic data only.
+- **Decisions for others (OPEN):**
+  - `po`: POST plus a stored proposal (yes/no); the class guard or the class notice; week first.
+  - `cra`: confirm the class guard as a safe default for the simulation; a hard-rule override stays «no».
+  - `aia`: the attribution limit, (a) or (b).
+  - `uxa`: row editing at 390 px.
+
 ### ADR-235 — HD-TXT-F2: `propose_day_plan` returns the number of visits it left out because of a take (`held_by_take`), counted after the lines and disjoint from them; the app keeps it across the day remount without storing it (PROPOSED, `eng` 2026-11-29 12:10, scheduled run, branch `feature/HD-TXT-F2`)
 
 - **Context (IMPLEMENTED on `recovery/main` `7aa55df4`):** since 0193 `private.plan3_visit_open` keeps every visit with `order_take_id` out of the proposal (fail safe, CR-266). The answer `{result, proposal_id, lines, not_found[, closed]}` gave no count, so the team could not tell a forgotten visit from one kept on purpose (UXR-323).
