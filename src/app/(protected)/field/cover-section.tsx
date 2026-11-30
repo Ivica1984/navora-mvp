@@ -7,6 +7,8 @@ import type { CoverOffer, MyCover } from "@/features/cover/queries";
 import { offerMinutes } from "@/features/cover/rules";
 import { formatDayLabel, formatTime } from "@/features/field/rules";
 import { QUALIFICATION_LABEL } from "@/features/team/rules";
+import { fieldStateKey, runFieldStep, type StepInterruption } from "@/features/field/action-failure";
+import InterruptedAlert from "./interrupted-alert";
 
 /**
  * COVER1 on /field: visits a neighbouring team could not cover, offered without client identity,
@@ -16,15 +18,20 @@ export default function CoverSection({ offers, mine }: { offers: CoverOffer[]; m
   const router = useRouter();
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  if (offers.length === 0 && mine.length === 0) return null;
+  // FIELD-ERR-F2: a step that threw, and the stored offers and own covers at the failure (CGR-297 (1)).
+  const [interrupted, setInterrupted] = useState<StepInterruption | null>(null);
+  if (offers.length === 0 && mine.length === 0 && !interrupted) return null;
+  const stateKey = fieldStateKey(offers.map((o) => o.visit_id), mine.map((m) => m.visit_id));
+  const hooks = (visitId: string) => ({
+    setPending: (on: boolean) => setPending(on ? visitId : null),
+    setError,
+    setInterrupted,
+    refresh: () => router.refresh(),
+  });
 
   async function accept(visitId: string) {
-    setPending(visitId);
-    setError(null);
-    const result = await acceptCover({ visitId, idempotencyKey: crypto.randomUUID() });
-    setPending(null);
-    if (!result.ok) setError(result.error);
-    router.refresh();
+    const outcome = await runFieldStep("accept_cover", stateKey, () => acceptCover({ visitId, idempotencyKey: crypto.randomUUID() }), hooks(visitId), { refreshOnRefusal: true });
+    if (outcome.kind === "done") router.refresh();
   }
 
   const slot = (date: string, start: string | null, end: string | null) =>
@@ -54,6 +61,7 @@ export default function CoverSection({ offers, mine }: { offers: CoverOffer[]; m
           </p>
         </>
       )}
+      <InterruptedAlert interruption={interrupted} currentKey={stateKey} />
       {error && <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>}
       {mine.length > 0 && (
         <>
@@ -67,12 +75,12 @@ export default function CoverSection({ offers, mine }: { offers: CoverOffer[]; m
                   const reason = String(new FormData(e.currentTarget).get("reason") ?? "").trim();
                   if (reason.length < 3) return setError("Bitte einen Grund angeben.");
                   void (async () => {
-                    setPending(m.visit_id);
-                    setError(null);
-                    const result = await withdrawCover({ visitId: m.visit_id, reason, idempotencyKey: crypto.randomUUID() });
-                    setPending(null);
-                    if (!result.ok) setError(result.error);
-                    router.refresh();
+                    const outcome = await runFieldStep(
+                      "withdraw_cover", stateKey,
+                      () => withdrawCover({ visitId: m.visit_id, reason, idempotencyKey: crypto.randomUUID() }),
+                      hooks(m.visit_id), { refreshOnRefusal: true },
+                    );
+                    if (outcome.kind === "done") router.refresh();
                   })();
                 }}>
                   <input name="reason" required minLength={3} maxLength={300} placeholder="Grund" aria-label="Grund für die Rückgabe"

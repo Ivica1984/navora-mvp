@@ -85,3 +85,189 @@ export function reportStateKey(report: {
 export function interruptionMessage(kind: ReportActionKind, failedKey: string, currentKey: string): { text: string; reloaded: boolean } {
   return failedKey === currentKey ? { text: interruptedText(kind), reloaded: false } : { text: INTERRUPTED_RELOADED_TEXT, reloaded: true };
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// FIELD-ERR-F2 (brief docs/agents/briefs/FIELD-ERR-F2.md, PO amendment 2026-11-30 09:39): every other /field step uses
+// the same helper. Fixed, checkable rule; no AI. No optimistic state, no background retry, no local storage.
+
+/** Catches a throw of a call whose answer is richer than {ok, error} (e.g. «Heute machen», «Einsatz übernehmen»). */
+export async function catchInterruption<R>(call: () => Promise<R>): Promise<{ interrupted: true } | { interrupted: false; result: R }> {
+  try {
+    return { interrupted: false, result: await call() };
+  } catch {
+    return { interrupted: true };
+  }
+}
+
+/** The /field steps outside the report card; each names what may or may not have happened. */
+export type FieldStepKind =
+  | "depart" | "start" | "pause" | "resume" | "complete"
+  | "observe" | "correct_time" | "move_today"
+  | "cancel" | "no_show" | "no_show_outcome" | "end_not_completed"
+  | "quality_event" | "quality_status" | "quality_hold"
+  | "accept_cover" | "withdraw_cover" | "take";
+
+export const FIELD_STEP_KINDS: readonly FieldStepKind[] = [
+  "depart", "start", "pause", "resume", "complete", "observe", "correct_time", "move_today", "cancel", "no_show",
+  "no_show_outcome", "end_not_completed", "quality_event", "quality_status", "quality_hold", "accept_cover",
+  "withdraw_cover", "take",
+];
+
+const STEP_UNCONFIRMED: Record<FieldStepKind, string> = {
+  depart: "die Abfahrt gespeichert",
+  start: "der Einsatz begonnen",
+  pause: "die Pause gespeichert",
+  resume: "der Einsatz fortgesetzt",
+  complete: "der Einsatz beendet",
+  observe: "die Beobachtung gespeichert",
+  correct_time: "die Zeit korrigiert",
+  move_today: "der Einsatz auf heute verschoben",
+  cancel: "der Einsatz abgesagt",
+  no_show: "das Nichtantreffen gespeichert",
+  no_show_outcome: "das Ergebnis gespeichert",
+  end_not_completed: "der Einsatz als nicht abgeschlossen beendet",
+  quality_event: "das Ereignis gemeldet",
+  quality_status: "der Status des Ereignisses gespeichert",
+  quality_hold: "die Abrechnungssperre gesetzt",
+  accept_cover: "der Einsatz übernommen",
+  withdraw_cover: "die Übernahme zurückgegeben",
+  take: "der Einsatz übernommen",
+};
+
+/** Where the stored state of the step is shown on the page (what counts, CGR-297 (1)). */
+const STEP_AUTHORITY: Record<FieldStepKind, { counts: string; reloaded: string }> = {
+  depart: { counts: "der Status oben", reloaded: "Der Status oben" },
+  start: { counts: "der Status oben", reloaded: "Der Status oben" },
+  pause: { counts: "der Status oben", reloaded: "Der Status oben" },
+  resume: { counts: "der Status oben", reloaded: "Der Status oben" },
+  complete: { counts: "der Status oben", reloaded: "Der Status oben" },
+  observe: { counts: "die Liste der Beobachtungen", reloaded: "Die Liste der Beobachtungen" },
+  correct_time: { counts: "die Zeit im Verlauf", reloaded: "Der Zeitverlauf" },
+  move_today: { counts: "der Status oben", reloaded: "Der Status oben" },
+  cancel: { counts: "der Status oben", reloaded: "Der Status oben" },
+  no_show: { counts: "der Status oben", reloaded: "Der Status oben" },
+  no_show_outcome: { counts: "der Eintrag oben", reloaded: "Der Eintrag oben" },
+  end_not_completed: { counts: "der Status oben", reloaded: "Der Status oben" },
+  quality_event: { counts: "die Liste der Ereignisse", reloaded: "Die Liste der Ereignisse" },
+  quality_status: { counts: "die Liste der Ereignisse", reloaded: "Die Liste der Ereignisse" },
+  quality_hold: { counts: "die Anzeige oben", reloaded: "Die Anzeige oben" },
+  accept_cover: { counts: "die Liste", reloaded: "Die Liste" },
+  withdraw_cover: { counts: "die Liste", reloaded: "Die Liste" },
+  take: { counts: "die Liste", reloaded: "Die Liste" },
+};
+
+/**
+ * FIELD-ERR-F2: shown while the page still shows the state it had when the step threw. It claims no result (neither «…»
+ * nor «nicht …») and names the way out. Pattern of `interruptedText`; final wording `uxa`, confirmation `cra` (gate).
+ */
+export function stepInterruptedText(kind: FieldStepKind): string {
+  const a = STEP_AUTHORITY[kind];
+  return `Verbindung unterbrochen. Ob ${STEP_UNCONFIRMED[kind]} wurde, ist nicht bestätigt. Massgeblich ist ${a.counts}. Ändert sich nichts, bitte Seite neu laden.`;
+}
+
+/** Shown once the page holds a newer stored state than at the failure. */
+export function stepReloadedText(kind: FieldStepKind): string {
+  return `Die Verbindung war unterbrochen. ${STEP_AUTHORITY[kind].reloaded} ist neu geladen.`;
+}
+
+/**
+ * PO amendment 09:39, decision 2: `complete` answered ok, the report draft call after it threw. «Einsatz beendet» is
+ * allowed (stored and answered); whether the draft exists is not; the «Bericht anlegen» step stays on the card.
+ */
+export const COMPLETE_DRAFT_INTERRUPTED_TEXT =
+  "Einsatz beendet. Ob der Bericht automatisch angelegt wurde, ist nicht bestätigt. Massgeblich ist der Bericht unten.";
+
+/** The draft case once the report below holds a newer stored state than at the failure. */
+export const COMPLETE_DRAFT_RELOADED_TEXT = "Einsatz beendet. Die Verbindung war unterbrochen. Der Bericht unten ist neu geladen.";
+
+/** A step that threw, and the stored state its section showed then. */
+export type StepInterruption = {
+  kind: FieldStepKind;
+  key: string;
+  /** Replaces the default «nicht bestätigt» text (the draft case after `complete`). */
+  text?: string;
+  /** Replaces the default reloaded text. */
+  reloadedText?: string;
+  /** Which stored state the key is taken from: the section's own (default) or the visit's report. */
+  scope?: "section" | "report";
+};
+
+/** The stored facts a section shows, as one comparable key (order-sensitive, JSON). */
+export function fieldStateKey(...parts: unknown[]): string {
+  return JSON.stringify(parts, (_k, v) => (v === undefined ? null : v));
+}
+
+/** Which text a section shows for an interruption, given its current stored state. */
+export function stepInterruptionMessage(interruption: StepInterruption, currentKey: string): { text: string; reloaded: boolean } {
+  if (interruption.key !== currentKey) return { text: interruption.reloadedText ?? stepReloadedText(interruption.kind), reloaded: true };
+  return { text: interruption.text ?? stepInterruptedText(interruption.kind), reloaded: false };
+}
+
+/** The state setters of a section; injected so the same rule is tested without React. */
+export type FieldStepHooks = {
+  setPending: (on: boolean) => void;
+  setError: (text: string | null) => void;
+  setInterrupted: (interruption: StepInterruption | null) => void;
+  refresh: () => void;
+};
+
+export type FieldStepOutcome<R> =
+  | { kind: "done"; result: R }
+  | { kind: "refused"; result: R; error: string }
+  | { kind: "interrupted" };
+
+export const STEP_REFUSED_FALLBACK = "Konnte nicht gespeichert werden.";
+
+/**
+ * FIELD-ERR-F2 scope: the one way a /field step runs. The waiting state is always reset; a throw sets the interruption
+ * (with the state key at the failure) and reloads; a refusal shows its text as before (and reloads only where the caller
+ * did so before, `refreshOnRefusal`). On «done» the caller decides (refresh or navigation), as before.
+ */
+export async function runFieldStep<R extends FieldActionResult>(
+  kind: FieldStepKind,
+  stateKey: string,
+  call: () => Promise<R>,
+  hooks: FieldStepHooks,
+  options: { refusedFallback?: string; refreshOnRefusal?: boolean } = {},
+): Promise<FieldStepOutcome<R>> {
+  hooks.setPending(true);
+  hooks.setError(null);
+  hooks.setInterrupted(null);
+  let caught: { interrupted: true } | { interrupted: false; result: R };
+  try {
+    caught = await catchInterruption(call);
+  } finally {
+    hooks.setPending(false);
+  }
+  if (caught.interrupted) {
+    hooks.setInterrupted({ kind, key: stateKey });
+    hooks.refresh();
+    return { kind: "interrupted" };
+  }
+  const result = caught.result;
+  if (result && result.ok === true) return { kind: "done", result };
+  const error = result?.error ?? options.refusedFallback ?? STEP_REFUSED_FALLBACK;
+  hooks.setError(error);
+  if (options.refreshOnRefusal) hooks.refresh();
+  return { kind: "refused", result, error };
+}
+
+/**
+ * PO amendment 09:39, decision 1 (option a): one idempotency key per correction intent, held until a definitive answer
+ * (done or refused), renewed only then (pattern of `proposeKey`). A changed time or reason is a new intent. A retry
+ * after a lost answer sends the same key, so the database answers `duplicate` and the trail stays single. Limit: two
+ * tabs or devices hold two keys (database guard → FIELD-ERR-F3).
+ */
+export type HeldIntentKey = { intent: string; key: string };
+
+export function keyForIntent(held: HeldIntentKey | null, intent: string, mint: () => string): HeldIntentKey {
+  return held && held.intent === intent ? held : { intent, key: mint() };
+}
+
+export function heldAfterOutcome(held: HeldIntentKey, outcome: { kind: "done" | "refused" | "interrupted" }): HeldIntentKey | null {
+  return outcome.kind === "interrupted" ? held : null;
+}
+
+export function correctionIntent(eventId: number | string, correctedAt: string, reason: string): string {
+  return JSON.stringify([String(eventId), correctedAt, reason.trim()]);
+}

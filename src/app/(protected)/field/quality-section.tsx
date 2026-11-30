@@ -6,6 +6,14 @@ import { recordQualityEvent, setQualityEventStatus, setQualityHold } from "@/fea
 import { HOLD_MEANING, NO_TYPES_NOTICE, SEVERITIES, SEVERITY_LABEL, canTakeOver, eventStatusText, isSerious } from "@/features/quality/rules";
 import type { FieldQuality, QualityEventType } from "@/features/quality/queries";
 import { HOLD_CONSEQUENCE } from "@/features/field/rules";
+import { fieldStateKey, runFieldStep, type FieldStepKind, type StepInterruption } from "@/features/field/action-failure";
+import InterruptedAlert from "./interrupted-alert";
+
+/** AUT-256 / FIELD-ERR-F2: submit without a form action, so a throw or refusal never resets the typed text. */
+const onSubmitForm = (handle: (form: FormData) => void) => (event: React.FormEvent<HTMLFormElement>) => {
+  event.preventDefault();
+  handle(new FormData(event.currentTarget));
+};
 
 /**
  * QG1 on the /field card: events and holds of this visit, report an event (clinically approved
@@ -33,15 +41,13 @@ export default function QualitySection({
   const events = items.filter((i) => i.kind === "event");
   const openHold = items.find((i) => i.kind === "hold" && i.status === "open");
 
-  async function run(call: () => Promise<{ ok: boolean; error?: string }>) {
-    setPending(true);
-    setError(null);
-    const result = await call();
-    setPending(false);
-    if (!result.ok) {
-      setError(result.error ?? "Konnte nicht gespeichert werden.");
-      return;
-    }
+  // FIELD-ERR-F2: a step that threw, and the stored events and holds of this visit at the failure (CGR-297 (1)).
+  const [interrupted, setInterrupted] = useState<StepInterruption | null>(null);
+  const stateKey = fieldStateKey(items.map((i) => [i.kind, i.id, i.status]));
+
+  async function run(kind: FieldStepKind, call: () => Promise<{ ok: boolean; error?: string }>) {
+    const outcome = await runFieldStep(kind, stateKey, call, { setPending, setError, setInterrupted, refresh: () => router.refresh() });
+    if (outcome.kind !== "done") return;
     setMode("idle");
     onHoldClosed?.();
     router.refresh();
@@ -70,12 +76,13 @@ export default function QualitySection({
         <ul className="grid gap-1" aria-label="Qualitätsereignisse">
           {events.map((e) => (
             <li key={e.id}>
-              <EventRow event={e} onRun={run} pending={pending} />
+              <EventRow event={e} onRun={(kind, call) => void run(kind, call)} pending={pending} />
             </li>
           ))}
         </ul>
       )}
 
+      <InterruptedAlert interruption={interrupted} currentKey={stateKey} />
       {error && (
         <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">
           {error}
@@ -102,8 +109,8 @@ export default function QualitySection({
           </div>
         ) : (
           <form
-            action={(form) =>
-              run(() =>
+            onSubmit={onSubmitForm((form) =>
+              void run("quality_event", () =>
                 recordQualityEvent({
                   visitId,
                   typeCode: String(form.get("type") ?? ""),
@@ -111,8 +118,8 @@ export default function QualitySection({
                   note: String(form.get("note") ?? ""),
                   idempotencyKey: crypto.randomUUID(),
                 }),
-              )
-            }
+              ),
+            )}
             className="grid gap-2"
           >
             <label className="grid gap-1">
@@ -143,9 +150,9 @@ export default function QualitySection({
         <form
           aria-label="Abrechnungssperre setzen"
           ref={scrollNear}
-          action={(form) =>
-            run(() => setQualityHold({ visitId, reason: String(form.get("reason") ?? ""), idempotencyKey: crypto.randomUUID() }))
-          }
+          onSubmit={onSubmitForm((form) =>
+            void run("quality_hold", () => setQualityHold({ visitId, reason: String(form.get("reason") ?? ""), idempotencyKey: crypto.randomUUID() })),
+          )}
           className="grid gap-2"
         >
           <p data-testid="more-consequence" className="font-semibold">{HOLD_CONSEQUENCE}</p>
@@ -172,7 +179,7 @@ function EventRow({
   pending,
 }: {
   event: FieldQuality;
-  onRun: (call: () => Promise<{ ok: boolean; error?: string }>) => void;
+  onRun: (kind: FieldStepKind, call: () => Promise<{ ok: boolean; error?: string }>) => void;
   pending: boolean;
 }) {
   const [closing, setClosing] = useState(false);
@@ -187,13 +194,13 @@ function EventRow({
         <div className="mt-1 flex gap-2">
           {event.status === "open" && (
             <button type="button" disabled={pending} className="min-h-10 px-2 font-semibold underline underline-offset-4"
-              onClick={() => onRun(() => setQualityEventStatus({ eventId: event.id, status: "in_review", note: "", idempotencyKey: crypto.randomUUID() }))}>
+              onClick={() => onRun("quality_status", () => setQualityEventStatus({ eventId: event.id, status: "in_review", note: "", idempotencyKey: crypto.randomUUID() }))}>
               In Prüfung nehmen
             </button>
           )}
           {canTakeOver(event) && (
             <button type="button" disabled={pending} data-testid="event-take-over" className="min-h-10 px-2 font-semibold underline underline-offset-4"
-              onClick={() => onRun(() => setQualityEventStatus({ eventId: event.id, status: "in_review", note: "", idempotencyKey: crypto.randomUUID() }))}>
+              onClick={() => onRun("quality_status", () => setQualityEventStatus({ eventId: event.id, status: "in_review", note: "", idempotencyKey: crypto.randomUUID() }))}>
               Übernehmen
             </button>
           )}
@@ -204,11 +211,11 @@ function EventRow({
       )}
       {closing && (
         <form
-          action={(form) =>
-            onRun(() =>
+          onSubmit={onSubmitForm((form) =>
+            onRun("quality_status", () =>
               setQualityEventStatus({ eventId: event.id, status: "closed", note: String(form.get("note") ?? ""), idempotencyKey: crypto.randomUUID() }),
-            )
-          }
+            ),
+          )}
           className="mt-1 grid gap-1"
         >
           <label className="grid gap-1">

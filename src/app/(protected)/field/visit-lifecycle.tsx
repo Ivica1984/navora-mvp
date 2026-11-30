@@ -14,6 +14,8 @@ function formatTime(iso: string): string {
 import type { VisitStatusNote } from "@/features/lifecycle/queries";
 import { CANCEL_CONSEQUENCE } from "@/features/field/rules";
 import InterruptionFollowupForm from "@/components/lifecycle/InterruptionFollowupForm";
+import { fieldStateKey, runFieldStep, type FieldStepKind, type StepInterruption } from "@/features/field/action-failure";
+import InterruptedAlert from "./interrupted-alert";
 
 /**
  * C1 on the /field card: cancel before start, record a no-show after arrival, and its outcome.
@@ -37,15 +39,14 @@ export default function VisitLifecycle({ visitId, status, notes, afterToday = fa
   const interrupted = notes.find((n) => n.kind === "interrupted");
   const followup = followupOf(notes);
 
-  async function run(call: () => Promise<{ ok: boolean; error?: string }>) {
-    setPending(true);
-    setError(null);
-    const result = await call();
-    setPending(false);
-    if (!result.ok) {
-      setError(result.error ?? "Konnte nicht gespeichert werden.");
-      return;
-    }
+  // FIELD-ERR-F2: a step that threw, and the stored status and notes of this visit at the failure (CGR-297 (1)).
+  const [stepInterrupted, setStepInterrupted] = useState<StepInterruption | null>(null);
+  const stateKey = fieldStateKey(status, notes.map((n) => [n.kind, n.reason_code, n.note, n.created_at]));
+
+  async function run(kind: FieldStepKind, call: () => Promise<{ ok: boolean; error?: string }>) {
+    const outcome = await runFieldStep(kind, stateKey, call, { setPending, setError, setInterrupted: setStepInterrupted, refresh: () => router.refresh() });
+    // A throw or a refusal keeps the form open with its typed text; Escape and «Abbrechen» are never held (UX1-28).
+    if (outcome.kind !== "done") return;
     setMode("idle");
     onCancelClosed?.();
     router.refresh();
@@ -112,6 +113,7 @@ export default function VisitLifecycle({ visitId, status, notes, afterToday = fa
           <InterruptionFollowupForm visitId={visitId} />
         </div>
       ))}
+      <InterruptedAlert interruption={stepInterrupted} currentKey={stateKey} />
       {error && (
         <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>
       )}
@@ -143,7 +145,7 @@ export default function VisitLifecycle({ visitId, status, notes, afterToday = fa
           onSubmit={(code, note) => {
             const problem = reasonError(code, note, CANCEL_REASONS);
             if (problem) return setError(problem);
-            run(() => cancelVisit({ visitId, reasonCode: code, note, idempotencyKey: crypto.randomUUID() }));
+            void run("cancel", () => cancelVisit({ visitId, reasonCode: code, note, idempotencyKey: crypto.randomUUID() }));
           }}
         />
         </div>
@@ -157,18 +159,20 @@ export default function VisitLifecycle({ visitId, status, notes, afterToday = fa
             onSubmit={(code, note) => {
               const problem = reasonError(code, note, INTERRUPT_REASONS);
               if (problem) return setError(problem);
-              run(() => endVisitNotCompleted({ visitId, reasonCode: code, note, idempotencyKey: crypto.randomUUID() }));
+              void run("end_not_completed", () => endVisitNotCompleted({ visitId, reasonCode: code, note, idempotencyKey: crypto.randomUUID() }));
             }}
           />
         </div>
       )}
       {mode === "no_show" && (
         <form
-          action={(f) => {
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
             // DOOR1-5: "an der Tür: ja/nein" is required (the database refuses a no-show without it).
             const door = String(f.get("at_door") ?? "");
             if (door !== "yes" && door !== "no") return setError("Bitte angeben, ob du an der Tür warst.");
-            run(() => recordNoShow({ visitId, atDoor: door === "yes", note: String(f.get("note") ?? ""), idempotencyKey: crypto.randomUUID() }));
+            void run("no_show", () => recordNoShow({ visitId, atDoor: door === "yes", note: String(f.get("note") ?? ""), idempotencyKey: crypto.randomUUID() }));
           }}
           className="grid gap-2"
         >
@@ -195,7 +199,7 @@ export default function VisitLifecycle({ visitId, status, notes, afterToday = fa
           onSubmit={(code, note, basis) => {
             const problem = outcomeError(code, note, basis);
             if (problem) return setError(problem);
-            run(() => recordNoShowOutcome({ visitId, outcome: code, note, basis, idempotencyKey: crypto.randomUUID() }));
+            void run("no_show_outcome", () => recordNoShowOutcome({ visitId, outcome: code, note, basis, idempotencyKey: crypto.randomUUID() }));
           }}
         />
       )}
@@ -215,8 +219,13 @@ function OutcomeForm({ pending, onSubmit, onCancel }: {
   const [code, setCode] = useState("");
   const needsBasis = outcomeNeedsBasis(code);
   return (
+    // AUT-256 / FIELD-ERR-F2: no form action, so a throw or refusal never resets the typed note.
     <form
-      action={(f) => onSubmit(code, String(f.get("note") ?? ""), needsBasis ? String(f.get("basis") ?? "") || null : null)}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget);
+        onSubmit(code, String(f.get("note") ?? ""), needsBasis ? String(f.get("basis") ?? "") || null : null);
+      }}
       className="grid gap-2"
     >
       <label className="grid gap-1">
@@ -250,7 +259,15 @@ function ReasonForm({ title, reasons, pending, submitLabel, onSubmit, onCancel, 
   onSubmit: (code: string, note: string) => void; onCancel: () => void;
 }) {
   return (
-    <form action={(f) => onSubmit(String(f.get("code") ?? ""), String(f.get("note") ?? ""))} className="grid gap-2">
+    // AUT-256 / FIELD-ERR-F2: no form action, so a throw or refusal never resets the chosen reason and the typed note.
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget);
+        onSubmit(String(f.get("code") ?? ""), String(f.get("note") ?? ""));
+      }}
+      className="grid gap-2"
+    >
       <label className="grid gap-1">
         <span className="text-xs font-semibold">{title}</span>
         <select name="code" required defaultValue="" className="min-h-11 rounded-lg border border-stone-300 bg-white px-2">
