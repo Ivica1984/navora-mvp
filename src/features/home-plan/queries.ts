@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { requireUser } from "@/lib/auth/session";
 import { errorFields, logEvent } from "@/lib/log";
 import { readDraftPlan, type DraftPlan } from "./draft-screen";
+import { parseStoredProposal, type StoredProposal } from "./proposal";
 import { withKnownRules, type InstitutionRole, type Plan, type RunRefusal } from "./rules";
 
 export type MyInstitution = { id: string; display_name: string; kind: string; role: InstitutionRole; simulation: boolean };
@@ -92,6 +93,20 @@ export async function previewGapOrder(args: {
 // screen then shows no draft rather than a draft from part of the plan).
 export async function getDraftPlan(institutionId: string, from: string, to: string): Promise<DraftPlan | null> {
   return readDraftPlan((a, b) => getPlan(institutionId, a, b) as Promise<DraftPlan | null>, from, to);
+}
+
+/**
+ * HD-3b: the stored proposal of this home (lead or planner; the database checks it). Null when the read fails, the
+ * proposal is not this home's or its answer is not what this app expects (fail closed: no proposal, never a guess).
+ */
+export async function getDraftProposal(institutionId: string, proposalId: string): Promise<StoredProposal | null> {
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.rpc("institution_draft_proposal", { p_institution_id: institutionId, p_proposal_id: proposalId });
+  if (error) {
+    logEvent("warn", "query.failed", { op: "institution_draft_proposal", ...errorFields(error) });
+    return null;
+  }
+  return parseStoredProposal(data);
 }
 
 /** One apply id per shown draft (`institution_apply_draft`: the same id again is answered «already_applied»). */

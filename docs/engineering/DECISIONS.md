@@ -4975,3 +4975,59 @@ Status: **PLANNED**. Preparation per WORKING MODE 7 while HD-3b-0-H (#1966) wait
   - A proven optimum would need a MILP. It is only worth it with a rule compiler that generates `blockFor` and the constraints from one source; that is a proposal for later (after HD-3b), not this package.
 - **AI label:** fixed, checkable rules plus mathematical optimization; absence rates are a test substitute; no model connected.
 - **Way back:** delete `optimize.ts`, `robustness.ts`, the score helpers and the bench lines; nothing in `/heim` calls them. The date cache is independent.
+
+### ADR-238 — HD-3b as built: stored proposal, a new `institution_apply_proposal` that wraps the unchanged `institution_apply_draft`, and the class guard against greedy inside the search and as an independent final check (PROPOSED, `eng` 2026-11-30 03:10, scheduled run, PR #1975 on `feature/HD-3b`; addendum to the draft ADR-237 on #1971)
+- **Context:** brief HD-3b (approved by `po` 2026-11-30 03:05) took ADR-237 (draft) with three PO choices:
+  - greedy, not the repair draft, is the class reference;
+  - the guard, not a notice;
+  - the week first.
+  Code facts are IMPLEMENTED on #1975 and tested in CI.
+- **Decision 1 (deviates from ADR-237 (4) and brief scope (4) in form, not in goal):** «übernehmen» of a stored proposal is a **new** command `public.institution_apply_proposal(p_institution_id, p_proposal_id, p_rows)`. It:
+  - locks the proposal row;
+  - calls the **unchanged** `institution_apply_draft` with the proposal id as apply id;
+  - then computes the difference per cell (kept, changed, removed, added) and counts refusals apart (`refused_unchanged`, `refused_hand`);
+  - writes one audit event with the counts and the changed cells.
+
+  Reasons:
+  - The most guarded function of the module stays byte-identical, so «the old signature behaves as today» holds by construction (`fn-source check`, guard test 157).
+  - It avoids a PostgREST overload of the same name.
+  - Migration and Render deploy can land in any order.
+  - A thin 3-argument wrapper would have failed the STAB1 MANIFEST guards, which are checked on every overload of a name.
+  - The lock order stays acyclic: proposal row first, then person → type → home → cell. Only this command locks a proposal row.
+- **Decision 2:** the class guard (CGR-299 (2)) works in two layers.
+  - **Inside the search:** `optimizeDraft(…, { classCap })` keeps a window fill only if no shift class rises above the greedy count. It starts from greedy when the repair draft breaks the cap.
+  - **Independent final check:** `guardProposal` runs `verifyDraft`, counts per class from the rows, and falls back from optimizer to repair to greedy with reason `class_worse`.
+  - Measured on `home-20`: the final check alone would offer plain greedy (121 open places), because the optimizer and the repair draft are both worse at night. With the in-search guard the offered plan has 114 open places, with every class equal to greedy.
+- **Decision 3 (scope (8)):** the proposal is computed once per POST.
+  - The safety net is 8 s for the repair pass and the optimizer, with `windowWork` 1 000 and `maxWork` 1.5 M.
+  - `bench:planner` asserts proposal p95 ≤ 2 s on `home-60` (CI runner; locally 1.10 s).
+  - ¼ of 4.5 s was not reachable with work limits alone, because the repair pass already takes about 0.8 s on `home-60`.
+  - The runtime on Render is UNKNOWN until staging shows `time_limit` = 0 (AUT-266, PO observation).
+- **Decision 4:** the page never runs a solver for the week.
+  - `describeDraft` reads the gaps and wishes of the stored rows; it matches `buildDraft` on its own rows for the 3 homes and the 200 probe cases.
+  - A source guard test pins «no optimizer import in /heim».
+- **Concurrency and RLS (simulated before writing, tested where one session can):**
+  - Two tabs: the second waits on the proposal row and answers `already_applied` with the stored difference.
+  - A run id used directly as apply id: the proposal closes with an unknown difference.
+  - A proposal of another home: `proposal_not_found`.
+  - A hand row outside the proposal period: `outside_proposal`.
+  - Viewer: rejected. Access end: raises.
+  - The table has RLS on and no grant to the app roles.
+  - Proposal rows are a reference only, never a fact (AUT-268 (a), «Vorschlag laut App»).
+  - Known limit: the database checks rows in staff-id order, so in a cell where only the grade is missing, row order decides which extra row is refused (as before HD-3b). pgTAP 193 avoids depending on it.
+- **Engineering questions (FE-096):**
+  - Steps removed: no rebuild of a plan for one or two changes, and no typed reason per change.
+  - Double input: none; the log comes from the difference.
+  - Earlier help: no proposal is worse than today in any shift class.
+  - Mobile: one select per row at 390 px; the month is not editable yet (HD-3b-F-MONAT).
+  - Operation: one compute per click, `draft.proposed` log event (code = solver:reason[:held], ms, count; no person), stored `compute_ms`.
+  - Distinctive: a per-row audit of «proposed by the app, changed by a person, checked by the database».
+- **Way back:** the week button links to the HD-3a render path again; drop the three functions and the table (nothing else depends on them).
+- **AI label:** fixed, checkable rules plus mathematical optimization; no model connected; synthetic data only.
+- **Addendum 2026-11-30 04:35 (`eng`, founder order 2026-11-30 in the live session: build the three findings of the review [7267669143](https://github.com/Ivica1984/navora-mvp/pull/1975#issuecomment-7267669143)):**
+  - **(1) Stale proposal:** a proposal taken over unchanged after an absence was entered. The database refuses the row; the difference counts it as `refused_unchanged`, it stays `kept`, and the screen says «Keine Zeile von Hand geändert. 1 Zeile vom System abgelehnt (bleiben offen).». Behaviour was already right; pgTAP 193 §7b now proves it.
+  - **(2) Defense in depth:** the `already_applied` branch of `institution_apply_proposal` reads the run with `and institution_id = p_institution_id`. Red before (forged state as test owner: an applied proposal whose id names a run of another home returned that run's refusals), green after (pgTAP 193 §7d).
+  - **(3) Only the newest proposal of a home and period can be taken over.** New column `seq` (identity, insert order, not the clock: two proposals of one transaction keep their order) and index `(institution_id, period_from, period_to, seq)`. `institution_apply_proposal` answers `proposal_superseded` for an older one before it writes anything; a retry of an applied proposal still answers `already_applied`. `institution_draft_proposal` returns `newer_proposal_id`. The week view shows «Für diese Woche gibt es einen neueren Vorschlag. Dieser hier kann nicht mehr übernommen werden.», offers no «übernehmen» and links to the newest one (wording for `uxa`).
+  - **Concurrency:** `record` takes no lock. If a newer proposal is recorded while an older one is being applied, the older one may still commit (it did not see the uncommitted newer row); the newer one can then still be taken over and the database re-checks every row against the plan the older one wrote. No safety effect, no lost write; accepted.
+  - **Migration:** the changes are in `20261021000195` itself (still unmerged and on no persistent database: the `staging` job ran a dry run only), regenerated from the canonical files by `fn-source migration`. No historical migration is rewritten.
+  - **Way back:** unchanged (drop the three functions and the table).

@@ -8,13 +8,15 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { errorFields, logEvent } from "@/lib/log";
-import { applyOutcome } from "./draft-screen";
+import { applyOutcome, draftInputFromPlan, draftPeriodRange } from "./draft-screen";
+import { computeProposal, diffCounts, editedRows, parseStoredProposal, proposedCode, recordArgs } from "./proposal";
+import { getDraftPlan, newApplyId } from "./queries";
 import {
   expectedLimits, expectedMonthTarget, expectedShiftClass, expectedStaffPlanning, expectedThreshold, parseWhole, readLimitsForm,
   readMonthTargetForm, readShiftClassForm, readStaffPlanningForm, readThresholdForm,
 } from "./planning-inputs";
 import { validateSplitShift } from "./split";
-import { ABSENCE_KINDS, HOME_PLAN_PATH, isPlanningRule, parseRules, safeReturnPath, sameOrderChoice, carriesApplyRun, withAffected, withApplyRun, withDraftCounts, withMessage, withWarning } from "./rules";
+import { ABSENCE_KINDS, HOME_PLAN_PATH, isPlanningRule, parseRules, safeReturnPath, sameOrderChoice, carriesApplyRun, withAffected, withApplyRun, withDraftCounts, withHandChanges, withMessage, withProposal, withWarning, withoutProposal } from "./rules";
 
 const uuid = z.uuid();
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -364,6 +366,79 @@ export async function applyDraft(form: FormData) {
   }
   revalidatePath(HOME_PLAN_PATH);
   redirect(target);
+}
+
+// HD-3b (brief docs/agents/briefs/HD-3b.md scope (1), (8)): «Plan vorschlagen» for a week is a POST. The proposal is
+// computed once here (greedy, then the optimizer with the class guard against greedy), recorded by the database and
+// then read back by the page, so a reload shows the same rows and the solver's clock decides at most once. One log
+// event `draft.proposed` with solver, reason, ms and the number of rows; no name and no person id (AUT-270, AUT-271).
+export async function proposePlan(form: FormData) {
+  const back = safeReturnPath(form.get("back"));
+  const v = parse(z.object({ institution: uuid, date }), { institution: str(form, "institution"), date: str(form, "date") }, back);
+  const { from, to } = draftPeriodRange("woche", v.date);
+  const plan = await getDraftPlan(v.institution, from, to);
+  const input = plan ? draftInputFromPlan(plan, from, to) : null;
+  const computed = input ? computeProposal(input) : null;
+  // No proposal (limits or the weekly target missing): back to the proposal view, which names the missing value and
+  // links to its field (FE-128); a plan that could not be read is a failure.
+  if (!plan) redirect(withMessage(back, "failed"));
+  if (!input || !computed || computed.result !== "ok") redirect(back);
+  const id = newApplyId();
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.rpc("institution_record_draft_proposal", recordArgs(v.institution, id, input, computed.outcome, computed.ms));
+  const r = (data ?? {}) as Result;
+  if (error || r.result !== "ok") {
+    // A database without migration 0195 (Render deployed first): fail closed with a visible message, nothing saved.
+    const code = error ? (isMissingFunction(error) ? "proposal_unavailable" : "failed") : r.result === "rejected" ? "rejected" : (r.problems?.[0] ?? "failed");
+    if (error) logEvent("warn", "command.failed", { op: "institution_record_draft_proposal", ...errorFields(error) });
+    redirect(withMessage(back, code));
+  }
+  // The logger keeps only safe keys: solver, reason and the guard flag travel as one code («optimizer:improved:held»).
+  logEvent("info", "draft.proposed", {
+    op: "institution_record_draft_proposal", code: proposedCode(computed.outcome), durationMs: computed.ms, count: computed.outcome.rows.length,
+  });
+  redirect(withProposal(back, v.date, id));
+}
+
+// HD-3b scope (2), (4): «übernehmen» of a stored proposal with hand changes. The rows come from the STORED proposal (read
+// again here), changed only by the form's per-row choices; the database checks every row as for any draft and writes
+// the difference (kept / changed / removed / added; refusals apart) into its audit. No free text per change.
+export async function applyProposal(form: FormData) {
+  const back = safeReturnPath(form.get("back"));
+  const v = parse(z.object({ institution: uuid, proposal: uuid }), { institution: str(form, "institution"), proposal: str(form, "proposal") }, back);
+  const { supabase } = await requireUser();
+  const read = await supabase.rpc("institution_draft_proposal", { p_institution_id: v.institution, p_proposal_id: v.proposal });
+  if (read.error) {
+    logEvent("warn", "query.failed", { op: "institution_draft_proposal", ...errorFields(read.error) });
+    redirect(withMessage(back, isMissingFunction(read.error) ? "proposal_unavailable" : "failed"));
+  }
+  const stored = parseStoredProposal(read.data);
+  if (!stored) redirect(withMessage(back, "proposal_not_found"));
+  const edited = editedRows(stored.rows, (k) => raw(form, k));
+  if (!edited.ok) redirect(withMessage(back, edited.error));
+  const { data, error } = await supabase.rpc("institution_apply_proposal", {
+    p_institution_id: v.institution, p_proposal_id: stored.id, p_rows: edited.rows,
+  });
+  let target: string;
+  if (error) {
+    logEvent("warn", "command.failed", { op: "institution_apply_proposal", ...errorFields(error) });
+    target = withMessage(back, isMissingFunction(error) ? "proposal_unavailable" : "failed");
+  } else {
+    const o = applyOutcome(data);
+    const d = diffCounts((data as { diff?: unknown } | null)?.diff);
+    logEvent("info", "draft.applied", { op: "institution_apply_proposal", code: o.code, count: o.applied });
+    target = withDraftCounts(withMessage(withoutProposal(back), o.code), o.applied, o.refused);
+    if (d) target = withHandChanges(target, d);
+    if (carriesApplyRun(o.code, o.refused)) target = withApplyRun(target, stored.id);
+  }
+  revalidatePath(HOME_PLAN_PATH);
+  redirect(target);
+}
+
+/** PostgREST «function not found» (PGRST202) or Postgres «undefined function» (42883): the database lacks 0195. */
+function isMissingFunction(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return code === "PGRST202" || code === "42883";
 }
 
 // HD-3a FE-128 (brief HD.md §5b, PO amendment 2026-11-25 10:39): the planning inputs of the home, through the existing

@@ -875,3 +875,75 @@ test("path 12: a person without Pensum: warning, «Pensum eintragen», refused v
   await openPerson();
   await expect(page.getByRole("button", { name: "Wieder aktiv" })).toBeVisible();
 });
+
+// Path 13 (HD-3b, brief HD-3b.md acceptance «Staging»; STAGING 3a): on the home of path 7, «Plan vorschlagen» stores the
+// proposal (the URL carries only its id), a reload shows the same proposal, the home changes one row by hand (another
+// person the rules allow there, else removes it), takes it over and reads «1 Zeile von Hand geändert.»; then it removes
+// every row the take-over saved (as path 7), so staging keeps no plan row of the run. Weeks of its own, 900 days and more
+// ahead, offset by the run number (paths 7 and 8 use 400 to about 860 days). Fixed, checkable rules plus mathematical
+// optimization; no AI. Synthetic data only.
+test("path 13: the home changes one row of a stored proposal by hand, takes it over, then removes the plan (390 px)", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  let week = weekStart(zurichDay(Date.now(), 900 + 7 * (offsets.day - 40)));
+
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await page.getByTestId("heim-load-example").click();
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+  await fillMissingPlanningInputs(page);
+
+  const draft = page.getByTestId("heim-draft");
+  for (let tries = 0; ; tries++) {
+    await page.goto(`/heim?ansicht=woche&datum=${week}`);
+    await page.getByTestId("heim-draft-start").click();
+    await expect(page).toHaveURL(/vorschlag=[0-9a-f-]{36}/);
+    await expect(draft.getByTestId("heim-draft-summary")).toHaveText(/^\d+ Dienste? vorgeschlagen · /);
+    if ((await draft.getByTestId("heim-draft-row").count()) > 0) break;
+    expect(tries, "staging-smoke path 13: nothing to propose in 8 weeks in a row").toBeLessThan(8);
+    week = addDays(week, 7);
+  }
+  await expect(draft.getByTestId("heim-draft-mark")).toContainText("Vorschlag laut App");
+  const read = async () => {
+    const out: Array<{ date: string; station: string; shift: string; person: string }> = [];
+    for (const day of await draft.getByTestId("heim-draft-day").all()) {
+      const date = (await day.getAttribute("data-date")) as string;
+      for (const r of await day.getByTestId("heim-draft-row").all()) {
+        const person = ((await r.textContent()) ?? "").split(" · ").at(-1)!.replace(/\s*\([^)]*\)\s*$/, "").trim();
+        out.push({ date, station: (await r.getAttribute("data-station")) as string, shift: (await r.getAttribute("data-shift")) as string, person });
+      }
+    }
+    return out;
+  };
+  const shown = await read();
+  // Stored, not computed again: the reload shows the same rows.
+  await page.reload();
+  expect(await read()).toEqual(shown);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  const select = draft.getByTestId("heim-draft-row-select").first();
+  const options = await select.locator("option").evaluateAll((os) => os.map((o) => ({ value: (o as HTMLOptionElement).value, text: o.textContent ?? "" })));
+  const other = options.slice(1).find((o) => o.value !== "");
+  await select.selectOption(other ? other.value : "");
+  await submitAndWait(page, draft.getByTestId("heim-draft-apply"));
+  await expect(page.getByTestId("heim-message")).toHaveText(/^Vorschlag (teilweise )?übernommen: \d+ Dienste? eingeteilt/);
+  await expect(page.getByTestId("heim-hand-changes")).toHaveText(/^1 Zeile von Hand geändert\./);
+
+  // Clean up: every row now in the plan that the take-over saved (the changed first row with its new person, if saved).
+  await page.goto(`/heim?ansicht=woche&datum=${week}`);
+  const cellOf = (s: { date: string; station: string; shift: string }) =>
+    page.locator(`[data-testid="heim-day"][data-date="${s.date}"] [data-testid="heim-cell"][data-station="${s.station}"][data-shift="${s.shift}"]`);
+  const saved = [...shown.slice(1)];
+  if (other) saved.push({ ...shown[0], person: other.text.replace(/\s*\([^)]*\)\s*$/, "").trim() });
+  await expect(cellOf(shown[0]).getByTestId("heim-assigned").filter({ hasText: shown[0].person })).toHaveCount(0);
+  for (const s of saved) {
+    const chip = cellOf(s).getByTestId("heim-assigned").filter({ hasText: s.person });
+    if ((await chip.count()) === 0) continue; // refused by the database (stays a gap): nothing to remove
+    await submitAndWait(page, chip.getByRole("button", { name: `${s.person} entfernen` }));
+    await expect(page.getByTestId("heim-message")).toHaveText("Aus dem Dienst entfernt.");
+    await expect(chip).toHaveCount(0);
+  }
+});

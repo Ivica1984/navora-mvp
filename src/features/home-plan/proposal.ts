@@ -1,0 +1,224 @@
+// HD-3b (brief docs/agents/briefs/HD-3b.md scope (1), (2), (4), (9)): the pure parts of the stored proposal in /heim.
+// No database call here (the server actions in commands.ts and the page call the functions); unit-tested on their own.
+//
+//   * `computeProposal`: the greedy draft of the plan, then `proposeDraft` (class guard against greedy, scope (5));
+//   * `parseStoredProposal`: the read-back of `institution_draft_proposal`, checked fail-closed (an unknown solver,
+//     reason or row shape is no proposal, never a guess);
+//   * `handChoices`: for each proposed row and each open place, the persons the one rule source (`planState().blockFor`)
+//     allows there. A convenience only: the database stays the judge of every hard rule at «übernehmen»;
+//   * `editedRows`: the rows to send, read from the form against the STORED proposal (the hidden fields never carry the
+//     proposal rows, so «übernommen» always compares with what the database recorded);
+//   * `diffCounts` / `handChangeText`: the difference counts the database returned, as one line (no name, no person).
+// Fixed, checkable rules plus mathematical optimization; no AI. Synthetic data only.
+import { buildDraft, describeDraft, planState, rowOrder, type DraftGap, type DraftInput, type DraftResult, type DraftRow } from "./draft";
+import { proposeDraft, type ProposeOutcome, type ProposeReason, type ProposeSolver } from "./propose";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const SOLVERS: ReadonlyArray<ProposeSolver> = ["optimizer", "repair", "greedy"];
+const REASONS: ReadonlyArray<ProposeReason> = [
+  "improved", "no_improvement", "work_limit", "time_limit", "violation", "error", "base_invalid", "class_worse",
+];
+const CLASS_KEYS = ["early", "late", "night", "split", "none"];
+
+export type ComputedProposal =
+  | { result: "pensum_reference_missing" }
+  | { result: "ok"; outcome: ProposeOutcome; ms: number };
+
+/** The proposal of one period, computed once (the POST). `now` is injectable for the duration only. */
+export function computeProposal(input: DraftInput, now: () => number = () => performance.now()): ComputedProposal {
+  const started = now();
+  const g = buildDraft(input);
+  if (g.result !== "ok") return { result: g.result };
+  const outcome = proposeDraft(input, g.rows);
+  return { result: "ok", outcome, ms: Math.max(1, Math.round(now() - started)) };
+}
+
+export type StoredProposal = {
+  id: string;
+  from: string;
+  to: string;
+  solver: ProposeSolver;
+  reason: ProposeReason;
+  class_held: boolean;
+  applied: boolean;
+  diff: DiffCounts | null;
+  /** Measured once when the proposal was computed (the POST), on the server that computed it. */
+  compute_ms: number;
+  /** A newer proposal of the same home and week (review 7267669143 (3)): this one can no longer be taken over. */
+  newer_proposal_id: string | null;
+  rows: DraftRow[];
+};
+
+export type DiffCounts = {
+  kept: number;
+  changed: number;
+  removed: number;
+  added: number;
+  refused_unchanged: number;
+  refused_hand: number;
+};
+
+const whole = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
+
+/** The difference counts of `institution_apply_proposal` (or of the stored proposal); null when malformed or absent. */
+export function diffCounts(v: unknown): DiffCounts | null {
+  if (typeof v !== "object" || v === null) return null;
+  const d = v as Record<string, unknown>;
+  const keys: Array<keyof DiffCounts> = ["kept", "changed", "removed", "added", "refused_unchanged", "refused_hand"];
+  if (!keys.every((k) => whole(d[k]))) return null;
+  return Object.fromEntries(keys.map((k) => [k, d[k] as number])) as DiffCounts;
+}
+
+const isRow = (r: unknown): r is DraftRow => {
+  if (typeof r !== "object" || r === null) return false;
+  const x = r as Record<string, unknown>;
+  if (Object.keys(x).length !== 4) return false;
+  return typeof x.date === "string" && DATE.test(x.date) && typeof x.station_id === "string" && UUID.test(x.station_id)
+    && typeof x.shift_type_id === "string" && UUID.test(x.shift_type_id) && typeof x.staff_id === "string" && UUID.test(x.staff_id);
+};
+
+/** The read-back of `institution_draft_proposal` (fail closed: anything unexpected is no proposal). */
+export function parseStoredProposal(data: unknown): StoredProposal | null {
+  if (typeof data !== "object" || data === null) return null;
+  const r = data as Record<string, unknown>;
+  if (r.result !== "ok" || typeof r.proposal_id !== "string" || !UUID.test(r.proposal_id)) return null;
+  if (typeof r.from !== "string" || !DATE.test(r.from) || typeof r.to !== "string" || !DATE.test(r.to)) return null;
+  if (!SOLVERS.includes(r.solver as ProposeSolver) || !REASONS.includes(r.reason as ProposeReason)) return null;
+  if (typeof r.class_held !== "boolean" || typeof r.applied !== "boolean" || !Array.isArray(r.rows) || !r.rows.every(isRow)) return null;
+  if (!whole(r.compute_ms)) return null;
+  // Present on every answer of migration 0195: null, or the id of the newer proposal (anything else is no proposal).
+  if (!(r.newer_proposal_id === null || (typeof r.newer_proposal_id === "string" && UUID.test(r.newer_proposal_id)))) return null;
+  return {
+    id: r.proposal_id, from: r.from, to: r.to, solver: r.solver as ProposeSolver, reason: r.reason as ProposeReason,
+    class_held: r.class_held, applied: r.applied, diff: r.diff == null ? null : diffCounts(r.diff), compute_ms: r.compute_ms,
+    newer_proposal_id: r.newer_proposal_id as string | null,
+    rows: (r.rows as DraftRow[]).map((x) => ({ date: x.date, station_id: x.station_id, shift_type_id: x.shift_type_id, staff_id: x.staff_id })),
+  };
+}
+
+/** The arguments of `institution_record_draft_proposal` for one computed proposal (counts only; four-key rows). */
+export function recordArgs(institutionId: string, proposalId: string, input: DraftInput, o: ProposeOutcome, ms: number) {
+  const classes: Record<string, number> = {};
+  for (const [k, v] of Object.entries(o.class_missing)) if (CLASS_KEYS.includes(k)) classes[k] = v;
+  return {
+    p_institution_id: institutionId, p_proposal_id: proposalId, p_from: input.from, p_to: input.to,
+    p_solver: o.solver, p_reason: o.reason, p_class_held: o.class_held,
+    p_rows: [...o.rows].sort(rowOrder).map((r) => ({ date: r.date, station_id: r.station_id, shift_type_id: r.shift_type_id, staff_id: r.staff_id })),
+    p_class_missing: classes,
+    p_compute_ms: Math.min(600_000, Math.max(0, Math.round(ms))),
+  };
+}
+
+/** The code of the `draft.proposed` log event: solver, reason and the guard flag; no person (AUT-270, AUT-271). */
+export function proposedCode(o: Pick<ProposeOutcome, "solver" | "reason" | "class_held">): string {
+  return `${o.solver}:${o.reason}${o.class_held ? ":held" : ""}`;
+}
+
+/** One open place of the proposal that the lead may fill by hand («Person eintragen»). */
+export type OpenPlace = {
+  key: string; date: string; station_id: string; shift_type_id: string;
+  /** Set when only the required grade is missing (the total is met): only that grade may fill it (else `cell_full`). */
+  grade: string | null;
+};
+const cellKey = (c: { date: string; station_id: string; shift_type_id: string }) => `${c.date}|${c.station_id}|${c.shift_type_id}`;
+
+/** The open places of a described proposal: one per missing place of an unfilled cell (no place for an external order). */
+export function openPlaces(gaps: ReadonlyArray<DraftGap>): OpenPlace[] {
+  const out: OpenPlace[] = [];
+  for (const g of gaps) {
+    if (g.kind !== "unfilled") continue;
+    const n = Math.max(g.missing_total, g.missing_grade);
+    const gradeOnly = g.missing_total === 0 ? g.grade : null;
+    for (let i = 0; i < n; i++) {
+      out.push({ key: `${cellKey(g)}|${i}`, date: g.date, station_id: g.station_id, shift_type_id: g.shift_type_id, grade: gradeOnly });
+    }
+  }
+  return out;
+}
+
+/**
+ * For each proposed row (index) and each open place (key): the ids of the persons the rule source allows there, in id
+ * order. A row's own person is always first. Convenience only; the database re-checks every row.
+ */
+export function handChoices(input: DraftInput, rows: ReadonlyArray<DraftRow>, places: ReadonlyArray<OpenPlace>): {
+  rows: string[][];
+  places: Map<string, string[]>;
+} {
+  const inCell = (c: OpenPlace | DraftRow, except: number) =>
+    new Set(rows.filter((r, j) => j !== except && cellKey(r) === cellKey(c)).map((r) => r.staff_id));
+  const allowed = (st: ReturnType<typeof planState>, c: OpenPlace | DraftRow, taken: Set<string>, grade: string | null = null) => {
+    const t = st.types.get(c.shift_type_id);
+    if (!t) return [];
+    const out: string[] = [];
+    for (const p of st.persons.values()) {
+      if (!p.active || taken.has(p.id) || (grade !== null && p.grade !== grade)) continue;
+      if (st.blockFor(p, c.date, t) === null) out.push(p.id);
+    }
+    return out;
+  };
+  const rowLists = rows.map((r, i) => {
+    const st = planState(input, rows.filter((_, j) => j !== i));
+    const list = allowed(st, r, inCell(r, i)).filter((id) => id !== r.staff_id);
+    return [r.staff_id, ...list];
+  });
+  const all = planState(input, rows);
+  const placeLists = new Map<string, string[]>();
+  for (const p of places) placeLists.set(p.key, allowed(all, p, inCell(p, -1), p.grade));
+  return { rows: rowLists, places: placeLists };
+}
+
+export type EditedRows = { ok: true; rows: DraftRow[] } | { ok: false; error: "input_not_valid" | "duplicate_row" | "nothing_to_apply" };
+
+/**
+ * The rows to send. `field(name)` reads the form: `r<i>` is the person of proposed row i ("" = removed; absent = kept),
+ * `p<k>` / `pc<k>` the person and the cell of open place k ("" = stays open). The proposal rows come from the stored
+ * proposal, never from the form.
+ */
+export function editedRows(stored: ReadonlyArray<DraftRow>, field: (name: string) => string | null, maxPlaces = 400): EditedRows {
+  const out: DraftRow[] = [];
+  for (let i = 0; i < stored.length; i++) {
+    const v = field(`r${i}`);
+    if (v === null) out.push({ ...stored[i] });
+    else if (v === "") continue;
+    else if (UUID.test(v)) out.push({ ...stored[i], staff_id: v.toLowerCase() });
+    else return { ok: false, error: "input_not_valid" };
+  }
+  for (let k = 0; k < maxPlaces; k++) {
+    const cell = field(`pc${k}`);
+    if (cell === null) break;
+    const v = field(`p${k}`);
+    if (v === null || v === "") continue;
+    const [date, station, type] = cell.split("|");
+    if (!DATE.test(date ?? "") || !UUID.test(station ?? "") || !UUID.test(type ?? "") || !UUID.test(v)) {
+      return { ok: false, error: "input_not_valid" };
+    }
+    out.push({ date, station_id: station.toLowerCase(), shift_type_id: type.toLowerCase(), staff_id: v.toLowerCase() });
+  }
+  const keys = new Set(out.map((r) => `${r.staff_id}|${r.date}|${r.shift_type_id}`));
+  if (keys.size !== out.length) return { ok: false, error: "duplicate_row" };
+  if (out.length === 0) return { ok: false, error: "nothing_to_apply" };
+  return { ok: true, rows: out.sort(rowOrder) };
+}
+
+/** Rows changed by hand (changed + removed + added), the number the screen names after «übernehmen». */
+export const handChanged = (d: DiffCounts): number => d.changed + d.removed + d.added;
+
+/** One line for the screen after «übernehmen» (counts only; «von Hand geändert» never mixed with database refusals). */
+export function handChangeText(d: DiffCounts): string {
+  const n = handChanged(d);
+  const rows = (k: number) => `${k} ${k === 1 ? "Zeile" : "Zeilen"}`;
+  const hand = n === 0 ? "Keine Zeile von Hand geändert." : `${rows(n)} von Hand geändert.`;
+  const refused = d.refused_unchanged + d.refused_hand;
+  return refused === 0 ? hand : `${hand} ${rows(refused)} vom System abgelehnt (bleiben offen).`;
+}
+
+/** The one line when the class guard kept back a plan (scope (5)): no class weight, no clinical label. */
+export const CLASS_HELD_TEXT =
+  "Ein rechnerisch besserer Plan wurde zurückgehalten: Er hätte in einer Schichtklasse (Früh, Spät, Nacht oder geteilt) "
+  + "mehr Plätze ohne die verlangte Stufe offen gelassen als der bisherige Vorschlag.";
+
+/** The stored proposal described as the screen shows it (gaps and wishes of exactly the stored rows). */
+export function describeStored(input: DraftInput, stored: StoredProposal): DraftResult {
+  return describeDraft(input, stored.rows);
+}

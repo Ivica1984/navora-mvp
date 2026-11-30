@@ -607,6 +607,16 @@ const PROBLEM_TEXT: Record<string, string> = {
   duplicate_row: "Der Vorschlag enthielt einen Dienst doppelt. Es wurde nichts übernommen. Bitte neu vorschlagen.",
   period_too_long: "Ein Vorschlag umfasst höchstens einen Monat. Es wurde nichts übernommen.",
   apply_id_used: "Dieser Vorschlag gehört zu einem anderen Heim. Es wurde nichts übernommen. Bitte neu vorschlagen.",
+  // HD-3b (migration 0195): the stored proposal. Every refusal says that nothing was saved and what to do next.
+  proposal_unavailable: "Der Vorschlag kann gerade nicht gespeichert werden (App und Datenbank sind nicht auf demselben Stand). Es wurde nichts eingeteilt. Bitte in einigen Minuten erneut versuchen.",
+  proposal_not_found: "Dieser Vorschlag ist nicht mehr vorhanden. Es wurde nichts übernommen. Bitte neu vorschlagen.",
+  proposal_not_valid: "Der Vorschlag war nicht lesbar. Es wurde nichts gespeichert. Bitte neu vorschlagen.",
+  class_missing_not_valid: "Der Vorschlag war nicht lesbar. Es wurde nichts gespeichert. Bitte neu vorschlagen.",
+  proposal_id_used: "Dieser Vorschlag gehört zu einem anderen Heim. Es wurde nichts gespeichert. Bitte neu vorschlagen.",
+  outside_period: "Der Vorschlag passte nicht zur gewählten Woche. Es wurde nichts gespeichert. Bitte neu vorschlagen.",
+  outside_proposal: "Eine Änderung lag ausserhalb der Woche des Vorschlags. Es wurde nichts übernommen.",
+  proposal_superseded: "Für diese Woche gibt es einen neueren Vorschlag. Dieser hier wurde nicht übernommen; es wurde nichts eingeteilt. Bitte den neuesten Vorschlag öffnen.",
+  nothing_to_apply: "Alle Zeilen wurden entfernt. Es gibt nichts zu übernehmen.",
   // HD-3a-F1 R-6-1 (migration 0186): without the home's weekly target the database cannot check the weekly hours (R-h).
   weekly_target_missing:
     "Nicht übernommen: Für dieses Heim ist kein Wochensoll eingetragen; ohne Wochensoll lässt sich die Stundengrenze nicht prüfen. "
@@ -799,6 +809,44 @@ export function carriesApplyRun(code: string | undefined, refused: number): bool
 }
 export function parseApplyRun(v: string | undefined): string | null {
   return typeof v === "string" && UUID_RE.test(v) ? v : null;
+}
+
+/**
+ * HD-3b: the stored proposal of a week travels in the URL only as its id (`vorschlag`), never as rows or names; the page
+ * reads it back from the database (`institution_draft_proposal`).
+ */
+export function withProposal(path: string, date: string, proposalId: string): string {
+  const url = new URL(path, "http://x");
+  url.searchParams.set("ansicht", "vorschlag");
+  url.searchParams.set("bereich", "woche");
+  if (/^\d{4}-\d{2}-\d{2}$/.test(date)) url.searchParams.set("datum", date);
+  if (UUID_RE.test(proposalId)) url.searchParams.set("vorschlag", proposalId);
+  url.searchParams.delete("meldung");
+  return `${url.pathname}${url.search}`;
+}
+/** After «übernehmen» the page returns to the week plan: no proposal id and no proposal view in the URL. */
+export function withoutProposal(path: string): string {
+  const url = new URL(path, "http://x");
+  url.searchParams.delete("vorschlag");
+  if (url.searchParams.get("ansicht") === "vorschlag") url.searchParams.set("ansicht", "woche");
+  url.searchParams.delete("bereich");
+  return `${url.pathname}${url.search}`;
+}
+export function parseProposalId(v: string | undefined): string | null {
+  return typeof v === "string" && UUID_RE.test(v) ? v : null;
+}
+/** HD-3b scope (4): the difference counts of «übernehmen» next to the message (whole numbers only; no person). */
+export function withHandChanges(path: string, d: { changed: number; removed: number; added: number; refused_unchanged: number; refused_hand: number; kept: number }): string {
+  const url = new URL(path, "http://x");
+  const w = (k: number) => String(Math.max(0, Math.trunc(k)));
+  url.searchParams.set("hand", `${w(d.kept)}.${w(d.changed)}.${w(d.removed)}.${w(d.added)}.${w(d.refused_unchanged)}.${w(d.refused_hand)}`);
+  return `${url.pathname}${url.search}`;
+}
+/** The counts of `hand` (six whole numbers), or null. */
+export function parseHandChanges(v: string | undefined): { kept: number; changed: number; removed: number; added: number; refused_unchanged: number; refused_hand: number } | null {
+  if (typeof v !== "string" || !/^\d{1,4}(\.\d{1,4}){5}$/.test(v)) return null;
+  const [kept, changed, removed, added, refused_unchanged, refused_hand] = v.split(".").map(Number);
+  return { kept, changed, removed, added, refused_unchanged, refused_hand };
 }
 
 /** One refused row of a take-over as `institution_draft_run_refusals` returns it. */
