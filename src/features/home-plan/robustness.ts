@@ -40,7 +40,10 @@ export type Robustness = {
   expected_open_after: number;
   /** Mean over the scenarios: places the absences opened. */
   expected_opened: number;
-  /** Mean over the scenarios: opened places a person not planned that day could take (grade and every hard rule). */
+  /**
+   * Mean over the scenarios: opened places a person not planned that day could take (grade and every hard rule). A lower
+   * bound («mindestens», AUT-267): persons are matched first-fit, not by an optimal assignment.
+   */
   expected_refillable: number;
 };
 

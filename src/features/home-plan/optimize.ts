@@ -3,7 +3,7 @@
 // neighbourhood search with exact sub-solves (branch and bound). No new dependency, no randomness, no AI model: fixed,
 // checkable rules plus mathematical optimization.
 //
-// Not used by /heim (the screen keeps calling `buildDraft`). Switching it on is HD-3b with its own contract.
+// HD-3b: `/heim` uses it only through `proposeDraft` (propose.ts), with the class limit `classCap` of the greedy draft.
 //
 // How it works:
 //   * it starts from the better of the repair pass and the greedy draft (`repairDraft`), so it is never worse;
@@ -23,12 +23,12 @@
 import { planState, rowOrder, verifyDraft, type DraftInput, type DraftRow, type DraftShiftType, type PlanPerson } from "./draft";
 import { repairDraft, type RepairOptions } from "./repair";
 import type { PlanCell } from "./rules";
-import { compareScores, scoreDraft, type DraftScore } from "./score";
+import { compareScores, missingGradeByShiftClass, scoreDraft, type DraftScore } from "./score";
 
 export type OptimizeOptions = {
-  /** Total work units (search nodes; a full score counts `SCORE_WORK`) before the repair draft is returned (default 40 000 000). */
+  /** Total work units (search nodes; a full score counts `SCORE_WORK`) before the repair draft is returned (default 3 000 000; HD-3b proposal: `PROPOSE_OPTIONS`). */
   maxWork?: number;
-  /** Work units one window may use; when spent the window keeps its best fill so far (default 60 000). */
+  /** Work units one window may use; when spent the window keeps its best fill so far (default 8 000; HD-3b proposal: 1 000). */
   windowWork?: number;
   /** Window lengths in days, tried in this order, one pass each (default [1, 2, 3]). */
   windowDays?: ReadonlyArray<number>;
@@ -42,6 +42,14 @@ export type OptimizeOptions = {
   now?: () => number;
   /** Options of the repair pass the optimizer starts from. */
   repair?: RepairOptions;
+  /**
+   * HD-3b scope (5) (CGR-299 (2), AUT-269): an upper limit of places without the required grade per shift class (as
+   * `missingGradeByShiftClass` counts them). When given, the optimizer starts from the repair draft only if the repair
+   * draft keeps every class within the limit (else from the greedy rows), and it keeps a window fill only if every class
+   * stays within the limit. A fixed, checkable non-worsening rule, not a clinical weight (D-27). `proposeDraft` passes
+   * the counts of the greedy draft. Absent: the HD-3b-0-H behaviour, unchanged.
+   */
+  classCap?: Readonly<Record<string, number>>;
   /** Test hook only: changes the optimizer rows before the final independent check (to prove the fallback). */
   tamper?: (rows: DraftRow[]) => DraftRow[];
   /** Test hook only: throws inside the search (to prove the fallback on an error). */
@@ -71,6 +79,13 @@ export type OptimizeOutcome = {
   exact: boolean;
   /** True when the wall-clock safety net decided. */
   safety_net: boolean;
+  /** True when the safety net of the repair pass the optimizer starts from decided (HD-3b scope (8), AUT-271). */
+  repair_safety_net: boolean;
+  /**
+   * With `classCap` only: true when the limit held back a plan that is better on the score tuple: the repair draft (the
+   * optimizer then starts from greedy) or at least one window fill. Always false without `classCap`.
+   */
+  class_held: boolean;
   greedy_score: DraftScore;
   repair_score: DraftScore;
   score: DraftScore;
@@ -114,8 +129,23 @@ export function optimizeDraft(input: DraftInput, greedyRows: ReadonlyArray<Draft
 
   const greedy = [...greedyRows].sort(rowOrder);
   const rep = repairDraft(input, greedy, { now, ...opts.repair });
-  const baseSource: "repair" | "greedy" = rep.source === "candidate" ? "repair" : "greedy";
-  const base = [...rep.rows].sort(rowOrder);
+  const cap = opts.classCap;
+  const withinCap = (rows: ReadonlyArray<DraftRow>) => {
+    if (!cap) return true;
+    const m = missingGradeByShiftClass(input, rows);
+    return Object.keys(m).every((k) => m[k] <= (cap[k] ?? 0));
+  };
+  let classHeld = false;
+  let baseSource: "repair" | "greedy" = rep.source === "candidate" ? "repair" : "greedy";
+  let base = [...rep.rows].sort(rowOrder);
+  let baseScore = rep.score;
+  if (cap && baseSource === "repair" && !withinCap(base)) {
+    // The repair draft is better on the tuple but worse in one shift class: start from greedy instead.
+    classHeld = true;
+    baseSource = "greedy";
+    base = greedy;
+    baseScore = rep.greedy_score;
+  }
   let work = 0;
   let windows = 0;
   let kept = 0;
@@ -129,11 +159,13 @@ export function optimizeDraft(input: DraftInput, greedyRows: ReadonlyArray<Draft
     kept,
     exact: false,
     safety_net: safetyNet,
+    repair_safety_net: rep.safety_net,
+    class_held: classHeld,
     greedy_score: rep.greedy_score,
     repair_score: rep.score,
-    score: rep.score,
+    score: baseScore,
   });
-  if (rep.reason === "greedy_invalid" || verifyDraft(input, base).length > 0) return fallback("base_invalid");
+  if (rep.reason === "greedy_invalid" || verifyDraft(input, base).length > 0 || !withinCap(base)) return fallback("base_invalid");
 
   try {
     const st = planState(input, base);
@@ -171,6 +203,14 @@ export function optimizeDraft(input: DraftInput, greedyRows: ReadonlyArray<Draft
       return n <= Math.max(c.T - g, 0) && g <= Math.max(c.G, c.T - n);
     };
     const missing = (c: Cell) => ({ m1: Math.max(c.G - gradeCount(c), 0), m2: Math.max(c.T - c.rows.length, 0) });
+    const classOf = (c: Cell) => c.t.shift_class ?? "none";
+    /** Missing grade places per shift class of the whole draft, kept current as windows are kept (only with `cap`). */
+    const classNow: Record<string, number> = cap ? missingGradeByShiftClass(input, base) : {};
+    const classSum = (wc: Cell[]) => {
+      const out: Record<string, number> = {};
+      for (const c of wc) out[classOf(c)] = (out[classOf(c)] ?? 0) + missing(c).m1;
+      return out;
+    };
 
     let windowLeft = Infinity;
     const tick = (units = 1) => {
@@ -225,6 +265,15 @@ export function optimizeDraft(input: DraftInput, greedyRows: ReadonlyArray<Draft
         const m = missing(c);
         t0 = [t0[0] + m.m1, t0[1] + m.m2];
       }
+      // With `cap`: how many missing grade places each class may have inside this window (the rows outside are fixed).
+      const before = cap ? classSum(wc) : {};
+      const allowance: Record<string, number> = {};
+      if (cap) for (const k of Object.keys(classNow)) allowance[k] = (cap[k] ?? 0) - (classNow[k] - (before[k] ?? 0));
+      const fitsCap = () => {
+        if (!cap) return true;
+        const after = classSum(wc);
+        return Object.keys(after).every((k) => after[k] <= (allowance[k] ?? 0));
+      };
       for (const c of wc) for (const id of [...c.rows]) unplace(byId.get(id)!, c);
       // Root lower bound per cell. Placing a row only adds a shift to a person, which never lifts a block, so the set of
       // permitted persons of a cell only shrinks deeper in the search; the bound stays valid at every node.
@@ -305,6 +354,11 @@ export function optimizeDraft(input: DraftInput, greedyRows: ReadonlyArray<Draft
         if (!c) {
           tick();
           const d = cmp12(acc, best);
+          if (d <= 0 && !fitsCap()) {
+            // A fill at least as good on (1)/(2) that would raise one shift class above the limit (CGR-299 (2)).
+            if (d < 0) classHeld = true;
+            return;
+          }
           if (d < 0) {
             best = acc;
             bestRows = snapshot();
@@ -383,6 +437,10 @@ export function optimizeDraft(input: DraftInput, greedyRows: ReadonlyArray<Draft
         putBack(saved);
         return false;
       }
+      if (cap) {
+        const after = classSum(wc);
+        for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) classNow[k] = (classNow[k] ?? 0) - (before[k] ?? 0) + (after[k] ?? 0);
+      }
       current = s;
       kept++;
       return true;
@@ -406,9 +464,9 @@ export function optimizeDraft(input: DraftInput, greedyRows: ReadonlyArray<Draft
 
     let rows = allRows();
     if (opts.tamper) rows = opts.tamper(rows).sort(rowOrder);
-    if (verifyDraft(input, rows).length > 0) return fallback("violation");
+    if (verifyDraft(input, rows).length > 0 || !withinCap(rows)) return fallback("violation");
     const score = scoreDraft(input, rows);
-    if (compareScores(score, rep.score) >= 0) {
+    if (compareScores(score, baseScore) >= 0) {
       const out = fallback("no_improvement");
       out.exact = exact;
       return out;
@@ -422,6 +480,8 @@ export function optimizeDraft(input: DraftInput, greedyRows: ReadonlyArray<Draft
       kept,
       exact,
       safety_net: false,
+      repair_safety_net: rep.safety_net,
+      class_held: classHeld,
       greedy_score: rep.greedy_score,
       repair_score: rep.score,
       score,

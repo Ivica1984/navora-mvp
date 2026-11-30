@@ -64,7 +64,8 @@ const hex = (n: number, width = 12) => n.toString(16).padStart(width, "0");
 /** A fixed synthetic UUID per home and object kind (`b3b0` marks the benchmark). */
 const uid = (home: number, kind: number, n: number) => `00000000-0000-4000-b3b0-${hex(home, 2)}${hex(kind, 2)}${hex(n, 8)}`;
 
-// Beispielwerte of the homes (the test home of the seed uses the same limits: 11 h rest, 6 days in a row, 42 h).
+// Beispielwerte of the homes: 11 h rest and 42 h as the test home of the seed; 5 days in a row, stricter than the database
+// default of 6 (`institutions.max_consecutive_days`). Changing it would change every checked-in fixture (HD-3b nit).
 const LIMITS = { minRestHours: 11, maxConsecutiveDays: 5, fullTimeMinutesPerWeek: 42 * 60 };
 const GRADES = ["nurse_hf_fh", "fage_efz", "ags_eba"] as const;
 const MODELS: ShiftModel[] = ["any", "any", "any", "no_night", "early_only", "late_only", "night_only"];
