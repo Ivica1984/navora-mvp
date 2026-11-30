@@ -100,6 +100,7 @@ async function signIn(page: Page, email: string) {
   await page.getByRole("button", { name: "Anmelden" }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
 }
+const de = (iso: string) => iso.split("-").reverse().join(".");
 async function noSideScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 }
@@ -143,8 +144,10 @@ for (const [width, offset] of [[1440, 8], [390, 9]] as const) {
     // HD-TXT-F2: the two left-out block visits are named by number only, in a status line (no person, order, time).
     const held = page.getByTestId("day-plan-held-by-take");
     await expect(held).toHaveCount(1);
-    await expect(held).toHaveAttribute("role", "status");
-    await expect(held).toHaveText("2 Einsätze gehören zu einer laufenden Übernahme und bleiben bei der übernehmenden Person.");
+    // HD-TXT-F3 (UXR-330, CGR-296 (a)): the line sits in the always-rendered live region; plural per visit.
+    await expect(page.getByTestId("day-plan-status")).toHaveAttribute("role", "status");
+    await expect(page.getByTestId("day-plan-status").getByTestId("day-plan-held-by-take")).toHaveCount(1);
+    await expect(held).toHaveText("2 Einsätze gehören je zu einer laufenden Übernahme und bleiben jeweils bei der Person, die ihn übernommen hat.");
     await noSideScroll(page);
 
     // 3. What is proposed confirms; no refusal; the take and its block visits stay hers.
@@ -162,14 +165,34 @@ for (const [width, offset] of [[1440, 8], [390, 9]] as const) {
     await page.getByLabel("Tag", { exact: true }).fill(day);
     await page.getByLabel("auch zugewiesene neu vorschlagen").uncheck();
     await page.getByRole("button", { name: "Tag vorschlagen" }).click();
-    await expect(page.getByTestId("day-plan-error")).toHaveText("An diesem Tag ist kein Einsatz offen.");
+    // HD-TXT-F3 (UXR-329 (b)): the refusal names the asked day.
+    await expect(page.getByTestId("day-plan-error")).toHaveText(`Am ${de(day)} ist kein Einsatz offen.`);
     await expect(page.getByTestId("day-plan-held-by-take")).toHaveCount(0);
+    // UXR-330: the live region exists, empty, when there is no line.
+    await expect(page.getByTestId("day-plan-status")).toHaveText("");
     const other = zurichDay(Date.now(), offset + 2);
     await page.getByLabel("Tag", { exact: true }).fill(other);
     await page.getByLabel("auch zugewiesene neu vorschlagen").check();
     await page.getByRole("button", { name: "Tag vorschlagen" }).click();
-    await expect(page.getByTestId("day-plan-error")).toHaveText("An diesem Tag ist kein Einsatz offen.");
+    await expect(page.getByTestId("day-plan-error")).toHaveText(`Am ${de(other)} ist kein Einsatz offen.`);
     await expect(page.getByTestId("day-plan-held-by-take")).toHaveCount(0);
+    expect(blocks()).toBe("2");
+    await noSideScroll(page);
+
+    // 5. HD-TXT-F3 (UXR-329 (a)): only take visits left on the asked day (the 12:00 visit suspended): the answer comes
+    //    first («Am … ist kein Einsatz offen.»), then its reason (the take line), in this order on the screen.
+    psql(`update public.care_visits set suspended_at = now() where case_id = '${caseOf(width)}'
+            and to_char(time_start, 'HH24:MI') = '12:00'`);
+    await page.getByLabel("Tag", { exact: true }).fill(day);
+    await page.getByLabel("auch zugewiesene neu vorschlagen").check();
+    await page.getByRole("button", { name: "Tag vorschlagen" }).click();
+    const refusal = page.getByTestId("day-plan-error");
+    await expect(refusal).toHaveText(`Am ${de(day)} ist kein Einsatz offen.`);
+    const heldAgain = page.getByTestId("day-plan-held-by-take");
+    await expect(heldAgain).toHaveText("2 Einsätze gehören je zu einer laufenden Übernahme und bleiben jeweils bei der Person, die ihn übernommen hat.");
+    const a = await refusal.boundingBox();
+    const b = await heldAgain.boundingBox();
+    expect(a && b && a.y + a.height <= b.y, "the refusal is above the take line").toBe(true);
     expect(blocks()).toBe("2");
     await noSideScroll(page);
   });

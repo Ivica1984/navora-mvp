@@ -26,8 +26,8 @@ const input = {
 };
 
 describe("HD-TXT-F2 status line text", () => {
-  it("uses the `uxa`/`cra` wording, with the singular for 1", () => {
-    expect(heldByTakeLine(2)).toBe("2 Einsätze gehören zu einer laufenden Übernahme und bleiben bei der übernehmenden Person.");
+  it("uses the `uxa`/`cra` wording, with the singular for 1 (plural: HD-TXT-F3, CGR-296 (a))", () => {
+    expect(heldByTakeLine(2)).toBe("2 Einsätze gehören je zu einer laufenden Übernahme und bleiben jeweils bei der Person, die ihn übernommen hat.");
     expect(heldByTakeLine(1)).toBe("1 Einsatz gehört zu einer laufenden Übernahme und bleibt bei der übernehmenden Person.");
   });
 
@@ -64,7 +64,7 @@ describe("HD-TXT-F2 proposeDayPlan reads held_by_take", () => {
     const { proposeDayPlan } = await import("@/features/planning/day-plan-commands");
     expect(await proposeDayPlan(input)).toEqual({
       ok: false,
-      error: "An diesem Tag ist kein Einsatz offen.",
+      error: "Am 19.11.2026 ist kein Einsatz offen.",
       reason: "nothing_open",
       heldByTake: 1,
     });
@@ -81,7 +81,9 @@ describe("HD-TXT-F2 wiring", () => {
   const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
   it("the line is a role=status element outside the alert, and the page keeps the count across the day remount", () => {
     const client = read("src/app/(protected)/team/tagesplan/day-plan-client.tsx");
-    expect(client).toMatch(/role="status" data-testid="day-plan-held-by-take"/);
+    // HD-TXT-F3 (UXR-330): the line sits inside an always-rendered live region (not a role=status mounted with its text).
+    expect(client).toMatch(/<div role="status" aria-live="polite" data-testid="day-plan-status">/);
+    expect(client).toMatch(/<p data-testid="day-plan-held-by-take"/);
     const page = read("src/app/(protected)/team/tagesplan/page.tsx");
     expect(page.indexOf("<HeldByTakeProvider>")).toBeLessThan(page.indexOf("<DayPlanClient"));
   });
