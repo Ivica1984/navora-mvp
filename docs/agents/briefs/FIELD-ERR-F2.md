@@ -124,3 +124,18 @@ FIELD-ERR-F1 (#1944, Ergänzung 2026-11-29 14:39, Entscheid 3); CGR-297, CGR-85,
 ## Vision check (FE-070 (7), kurz)
 
 Die Pflegeperson weiss nach jedem Tippen sicher, ob ihr Einsatz begonnen, beendet oder korrigiert ist: Zeiterfassung und Kontinuität (Wertordnung 2), weniger Rückfragen und Nacharbeit (5), mehr Vertrauen in die eigene Zeiterfassung der Teams (4). Keine Disposition, keine Hierarchie, kein Geldfluss über NAVORA, keine KI. Patientensicherheit: schliesst eine stille Lücke im Einsatzstatus.
+
+## PO-Abnahme 2026-11-30 12:39 (geplanter PO-Lauf 12:39, Signal FE-105 (1) (d))
+
+Vom PO gelesen, keine Tests lokal ausgeführt. Gate: «Simulation, synthetische Daten». Integrierter Commit `629585c5` (enthält `865173b5`).
+
+| Kriterium | Ergebnis | Nachweis |
+|---|---|---|
+| Unit je Aufrufer (Wurf → Wartezustand zurück, Meldung, `refresh`; Ablehnung unverändert) | erfüllt | `app` 141757974670 «Tests 2286 passed» auf `e4cef789`; `ci` 46402387445 auf `865173b5` grün |
+| e2e Beginnen 390/1440 px, Beenden (Antwort verloren), Zeitkorrektur (Grund bleibt, eine Zeile), Absage (Dialog bedienbar) | erfüllt | `e2e` «270 passed» in `ci` und ×10 in `ci-repeat` 46411490194 |
+| Negativ: kein doppelter Fakt | erfüllt für Beginnen/Beenden (Zustandsautomat, pgTAP 009) und Zeitkorrektur (Schlüssel je Absicht); Datenbankgrenze zwei Tabs → FIELD-ERR-F3 | `db` ×10 «Files=191, Tests=7948», «Result: PASS» |
+| Negativ: kein falscher Status | erfüllt (Gate `cra` clear) | `cra-gate` 10:05/10:06 UTC auf `e4cef789` |
+| Regression `/field`, FIELD-ERR-F1, `staging-smoke` | erfüllt | `staging-smoke` 46402387330 «13 passed» auf `865173b5` |
+| `ci` grün, `staging`-Job, `ci-repeat` 10/10 (`db`, `e2e`) | erfüllt | `staging` 141798377223 «Remote database is up to date»; `ci-repeat` 22/22, Fenster 12:40–12:55 (Job 141831047985) |
+
+PO-Status: **accepted** (`ABNAHMEAKTE.md`).
