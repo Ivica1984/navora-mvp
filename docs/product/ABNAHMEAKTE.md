@@ -508,6 +508,19 @@ Was die Protokolle zeigen:
 - **Bekannte Grenzen:** Laufzeit auf Render UNKNOWN (AUT-266); CGR-299 (2) Klassenverschiebung (home-20 Nacht +6) und CGR-300 → HD-3b und HD-3b-0-P; AUT-265 Mindestgruppengrösse (`lca`). Code öffentlich (FE-141 (4), GEHEIM-1).
 - **Folge:** HD-3b (Brief `docs/agents/briefs/HD-3b.md`, freigegeben 2026-11-30 03:05).
 
+### HD-3b Optimierer in `/heim` mit gespeichertem Vorschlag und Übersteuern von Hand (Teilabnahme im Block HEIM-DP, FE-141 (2))
+
+- **Status:** **für die Simulation teilabgenommen** (Gate «Simulation, synthetische Daten»). Entscheid geplanter PO-Lauf 2026-11-30 09:39 auf **`c5b64bd5`** (enthält den Merge-Commit `c9cbd240` von #1975). Kriterien: `docs/agents/briefs/HD-3b.md` (freigegeben 03:05).
+- **Umfang:** Wochenvorschlag in `/heim` aus Optimierer → Reparaturlauf → Greedy mit Klassenwächter (`class_worse`); Vorschlag gespeichert (Migration 0195 `hd3b_stored_proposal`, RLS an, `revoke all`, drei `SECURITY DEFINER`-Funktionen mit `search_path ''`, Audit-Ereignisse); einzelne Zeilen von Hand änderbar, Übernahme prüft jede Zeile gegen die Pflichtregeln, Unterschied protokolliert; nur der neueste Vorschlag einer Woche übernehmbar; `institution_apply_draft` unverändert; kein Übersteuern einer Pflichtregel (D-27).
+- **Nachweis (vom PO gelesen, nicht selbst ausgeführt):**
+  - Gates auf `2ee75da1`: `cra-gate` clear (7269027870), `aia-gate` clear (7269037289), `uxa-gate` clear (7271927751); Merge-Protokoll 7272015150.
+  - `ci` 46375708708 auf `c9cbd240`: `app`, `db`, `e2e`, `ui-screenshots`, `staging` `success`; `staging`-Job 141708602539 «Applying migration 20261021000195_hd3b_stored_proposal.sql … Finished supabase db push»; `staging-version` 46375817246 «app and database match (migration 20261021000195)», Render `navora-staging` liefert `9a8de28e` (enthält `c9cbd240`); `staging-smoke` 46375708647 Job 141702747104 «13 passed», inkl. **Pfad 13** (eine Zeile von Hand geändert, übernommen, «1 Zeile von Hand geändert.», Plan entfernt, 390 px). Staging-Bericht `eng` 7272692905.
+  - `ci-repeat` 46383828946 auf **`c5b64bd5`** (Branch `repeat/hd3b-accept-c5b64bd`, vom PO um 09:41 gepusht; Abstammung von `c9cbd240` mit git geprüft): 22/22 `success`; Fenster-Urteil Job 141736215697 «Inside the e2e acceptance window: start 2026-11-30 09:41, end 2026-11-30 09:56». Alle 20 Rohprotokolle vom PO heruntergeladen: `db` ×10 «Files=190, Tests=7933», «Result: PASS», keine nicht eingerückte «not ok»-Zeile; die Zeilen «17 failed» / «44 failed» sind die erwarteten Rot-Vorher-Fixtures, äusserer Test «ok»; `e2e` ×10 «264 passed», keine ✘-, failed-, skipped- oder flaky-Zeile.
+- **Abgenommen:** Die Heimleitung bekommt einen gespeicherten, reproduzierbaren Wochenvorschlag unter denselben Pflichtregeln, ändert ihn von Hand und übernimmt ihn; die Datenbank prüft jede Zeile und protokolliert, was von Hand geändert wurde. Auf Staging ausgeführt (Pfad 13).
+- **KI-Ehrlichkeit:** **feste, prüfbare Regeln plus mathematische Optimierung**; Ausfallraten **Testsubstitut**; kein KI-Modell.
+- **Bekannte Grenzen:** Laufzeit auf Render OPEN bis 20 Staging-Vorschläge mit `time_limit`-Anteil 0 (AUT-266); Monatsbearbeitung nicht gebaut (HD-3b-F-MONAT); AUT-265 Mindestgruppengrösse vor jeder Anzeige und realen Daten (`lca`); Render-Deploy-ID UNKNOWN. Folgepunkt HD-3b-F1 (UXR-334 bis UXR-343, AUT-272 bis AUT-278, CGR-301, `eng` Punkte 1–3).
+- **Folge:** FIELD-ERR-F2 (Brief freigegeben 08:39, PO-Ergänzung 09:39).
+
 ## 3. Offene Testfälle und was vor einer Abnahme zu beheben ist
 
 | Block | Offen | Vor der Abnahme zu tun |
@@ -565,3 +578,4 @@ Was die Protokolle zeigen:
 - 2026-11-29 13:39 (`po`): Blockakte HD-TXT-F1 (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `7aa55df4`, `ci-repeat` 46260905346 22/22 im Fenster, Datenbank 20261021000193; auf Staging ausgeführt (Pfad 12 auf `69a42dd2`); Folgepaket FIELD-ERR-F1 für STG-SIG-1).
 - 2026-11-29 17:39 (`po`): Blockakte HD-TXT-F2 (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `c4a818ab`, `ci-repeat` 46282525489 22/22 im Fenster, Datenbank 20261021000194; auf Staging als Regression ausgeführt (`staging-smoke` 12/12 auf `03518e30`); neue Zeile nur in CI, STG-PH-1).
 - 2026-11-30 02:39 (`po`): Blockakten FIELD-ERR-F1, HD-3b-0 und HD-3b-0-H (Teilabnahmen im Block HEIM-DP, für die Simulation abgenommen auf `17ee41cc`, `ci-repeat` 46336236588 22/22 im Fenster, Datenbank 20261021000194; FIELD-ERR-F1 auf Staging ausgeführt (Pfad 9), HD-3b-0 und HD-3b-0-H Messpakete ohne Klickpfad).
+- 2026-11-30 09:39 (`po`): Blockakte HD-3b (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `c5b64bd5`, `ci-repeat` 46383828946 22/22 im Fenster, Datenbank 20261021000195; auf Staging ausgeführt (Pfad 13, `staging-smoke` 13/13 auf `9a8de28e`)).

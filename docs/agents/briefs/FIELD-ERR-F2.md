@@ -2,7 +2,7 @@
 id: FIELD-ERR-F2
 title: Einsatz-Aktionen in /field melden einen Abbruch sichtbar statt still zu hängen (Folgepunkt aus FIELD-ERR-F1)
 author: po
-status: approved   # PO 2026-11-30 08:39 (geplanter Lauf 08:39, Schritt G nach dem Merge von HD-3b #1975, FE-138 (6)); Bau ab sofort, nach der `eng`-Vertragsbestätigung (Antworten auf die offenen Fragen unten)
+status: approved   # PO 2026-11-30 08:39 (geplanter Lauf 08:39, Schritt G nach dem Merge von HD-3b #1975, FE-138 (6)); PO-Ergänzung 2026-11-30 09:39 (Antworten `eng` 7272702751, siehe unten): Bau ab sofort
 updated: 2026-11-30
 ---
 
@@ -40,8 +40,8 @@ Wirft eine dieser Aktionen, gibt die Karte die Taste frei, zeigt eine sichtbare 
 
 - Keine Änderung an Datenbankfunktionen, RLS, Grants; keine Migration.
 - Kein optimistischer Zustand; kein automatisches Wiederholen im Hintergrund; kein lokaler Speicher; keine Offline-Warteschlange.
-- Kein neuer Idempotenz-Schlüssel je Absicht (das ist FIELD-ERR-F3); heute bleibt: ein Schlüssel je Tippen.
-- `absence-section.tsx` bleibt wie es ist (fängt schon ab), ausser `eng` vereinheitlicht ohne Verhaltensänderung.
+- Kein neuer Idempotenz-Schlüssel je Absicht (das ist FIELD-ERR-F3); heute bleibt: ein Schlüssel je Tippen. **Ausnahme (PO-Ergänzung 09:39, Entscheid 1):** die Zeitkorrektur.
+- `absence-section.tsx` bleibt wie es ist (fängt schon ab), ausser `eng` vereinheitlicht ohne Verhaltensänderung. **Ausnahme (PO-Ergänzung 09:39, Entscheid 3):** `take()`.
 - Keine globale `error.tsx`-Gestaltung.
 
 ## Acceptance criteria (positive und negative Tests)
@@ -96,6 +96,20 @@ Die Kriterien oben sind die vollständige Merge-Liste. Spätere Befunde gehen in
 ## Ready report (FE-105 (4), FE-095, FE-138 (4))
 
 Genau ein `Paket prüfbereit:`-Kommentar von der Sitzung in der Writer-Zeile: Kopf-SHA, Tests je CI-Job, Migration (keine erwartet), bekannte Grenzen, angepasste Erwartungen, Review-Fragen je Gate.
+
+## PO-Ergänzung 2026-11-30 09:39 (geplanter PO-Lauf 09:39, auf die Vertragsbestätigung `eng` 09:11)
+
+Gelesen: Vertragsbestätigung `eng` auf #1975 ([7272702751](https://github.com/Ivica1984/navora-mvp/pull/1975#issuecomment-7272702751), 2026-11-30 08:16 UTC) und Rot-Probe #1988 (`194_field_err_f2_retry_probe.test.sql`, `db` rot nur in der Probe, Job 141717217290). Vom PO gelesen, nicht ausgeführt. Die Ergänzung gilt vor dem Bau; sie ist Teil der festen Restliste (FE-089 (3)).
+
+1. **Zweiter Versuch der Zeitkorrektur (Frage 1): Option (a), im Paket.** Befund `eng`: eine identische Korrektur mit neuem Schlüssel legt eine zweite Zeile in `visit_time_corrections` an; die wirksame Zeit und jede Dauer bleiben gleich, aber der Korrekturverlauf (Team- und Abrechnungssicht) zeigt sie doppelt. Das verletzt das bestehende Negativkriterium «keine zweite Korrektur» und die Nachvollziehbarkeit (Audit vor Tempo). Darum: **ein Schlüssel je Korrektur-Absicht im Client**, gehalten bis zu einer endgültigen Antwort (`ok` oder Ablehnung) und erst danach erneuert, im Muster von `proposeKey` (`report-assist-panel.tsx`). Der zweite Versuch nach verlorener Antwort antwortet `duplicate`, der Verlauf bleibt einfach. Keine Migration. Zusätzliche Tests:
+   - [ ] **Unit:** Schlüssel bleibt nach einem Wurf gleich, wechselt nach `ok` und nach einer Ablehnung; eine geänderte Zeit oder ein geänderter Grund ist eine neue Absicht (neuer Schlüssel).
+   - [ ] **e2e 390 px:** Anfrage erreicht den Server, die Antwort bricht ab, zweiter Versuch → genau **eine** Zeile im Korrekturverlauf; die Probe #1988 (oder ihr Inhalt) wird zum grünen Test, der die Client-Seite belegt, und die Datenbankgrenze (zwei Tabs oder Geräte) steht als bekannte Grenze im Bereitbericht.
+   Option (b) (Datenbankwächter «Korrektur gleich wirksamer Zeit → `duplicate`», mit Migration) geht in den benannten Folgepunkt **FIELD-ERR-F3**; keine Migration in F2. Beginnen und Beenden sind laut Probe schon durch den Zustandsautomaten abgewiesen (pgTAP 009, Probe §1–§3); `eng` nennt diese pgTAP im Bereitbericht als Nachweis des Negativkriteriums.
+2. **Abbruch zwischen `complete` und Berichtsentwurf (Frage 2): Vorschlag `eng` übernommen.** `complete` hat `ok` geantwortet, also darf «Einsatz beendet» stehen; Text sinngemäss «Einsatz beendet. Ob der Bericht automatisch angelegt wurde, ist nicht bestätigt. Massgeblich ist der Bericht unten.»; Schritt «Bericht anlegen» bleibt auf der Karte; keine Weiterleitung in diesem Fall; wirft `complete` selbst, wird der Entwurf nicht angefragt und der Text behauptet weder «beendet» noch «nicht beendet». Endgültiger Wortlaut `uxa`, Bestätigung `cra` im Gate. Zusätzlicher Test:
+   - [ ] **Unit:** `complete` `ok`, Entwurf wirft → Text wie oben, keine Weiterleitung, `refresh` aufgerufen.
+3. **Weitere Aufrufer (Frage 3):** `absence-section.tsx` `take()` → `takeOpenVisit` kommt **in den Umfang** (gleiches Muster wie `acceptCover`, Taste bleibt sonst im Wartezustand); Unit-Test wie für die übrigen Aufrufer. `report-assist-panel.tsx` (`proposeReportDraft`, `recordReportInput`, `decideReportDraftLine`) bleibt **ausserhalb**: benannter Folgepunkt **FIELD-ERR-F2-AI** (Gate `aia`, `uxa`; UXR-252), damit F2 kein KI-Gate öffnet. `since-last-section.tsx`: nichts zu tun.
+
+Gates unverändert: `cra`, `uxa`. Schätzung `eng` (nicht gemessen): 4–5 Stundenläufe bis zum Bereitbericht.
 
 ## Constraints and references
 
