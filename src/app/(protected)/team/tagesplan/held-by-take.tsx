@@ -6,7 +6,9 @@
 
 import { createContext, useContext, useState, type ReactNode } from "react";
 
-export type HeldByTake = { teamId: string; day: string | null; count: number };
+// HD-TXT-F4 (CGR-312): `day` is the day of the page the line stands on; `asked` the day the request asked for (after a
+// refusal the page stays on its day, so the two differ and the line names `asked`).
+export type HeldByTake = { teamId: string; day: string | null; asked: string; count: number };
 
 const Ctx = createContext<{ held: HeldByTake | null; setHeld: (h: HeldByTake | null) => void } | null>(null);
 
@@ -16,9 +18,14 @@ export function HeldByTakeProvider({ children }: { children: ReactNode }) {
 }
 
 /** The count for this team and day, or 0; and the setter. Without the provider: always 0 and a no-op. */
-export function useHeldByTake(teamId: string, day: string | null): { count: number; set: (h: HeldByTake | null) => void } {
+export function useHeldByTake(teamId: string, day: string | null): { count: number; otherDay: string | null; set: (h: HeldByTake | null) => void } {
   const c = useContext(Ctx);
-  if (!c) return { count: 0, set: () => {} };
-  const h = c.held;
-  return { count: h && h.teamId === teamId && h.day === day ? h.count : 0, set: c.setHeld };
+  if (!c) return { count: 0, otherDay: null, set: () => {} };
+  return { ...pickHeld(c.held, teamId, day), set: c.setHeld };
+}
+
+/** The count for the page of `teamId` and `day`, and the asked day when it is another one (CGR-312); pure. */
+export function pickHeld(h: HeldByTake | null, teamId: string, day: string | null): { count: number; otherDay: string | null } {
+  const mine = h && h.teamId === teamId && h.day === day ? h : null;
+  return { count: mine ? mine.count : 0, otherDay: mine && mine.asked !== day ? mine.asked : null };
 }

@@ -196,7 +196,7 @@ function AskForm({ teamId, date, bounds }: { teamId: string; date: string | null
   // HD-TXT-F2 (UXR-323): the visits the last request left out because they belong to a take, for the day it shows.
   const held = useHeldByTake(teamId, date);
   const initial = date ?? addOneDay(bounds.min);
-  const heldLine = heldByTakeLine(held.count);
+  const heldLine = heldByTakeLine(held.count, held.otherDay);
   // HD-TXT-F3 (UXR-330): after «Tag vorschlagen» the page remounts this form with the line already known; the line is
   // put into the (already mounted, empty) live region one tick later, so it is a change a screen reader announces.
   const [shownLine, setShownLine] = useState<string | null>(null);
@@ -220,8 +220,9 @@ function AskForm({ teamId, date, bounds }: { teamId: string; date: string | null
           idempotencyKey: crypto.randomUUID(),
         });
         setPending(false);
-        // The line belongs to the day the page shows next: the asked day after a new proposal, else the current one.
-        if (result.heldByTake) held.set({ teamId, day: result.ok ? day : date, count: result.heldByTake });
+        // The line stands on the day the page shows next: the asked day after a new proposal, else the current one.
+        // HD-TXT-F4 (CGR-312): it always counts the asked day, so after a refusal it names that day.
+        if (result.heldByTake) held.set({ teamId, day: result.ok ? day : date, asked: day, count: result.heldByTake });
         // PLAN3-15 (ADR-157): a fresh request replaces the earlier undecided lines, so there is no refusal to redirect.
         if (result.ok) router.push(hrefFor(teamId, day));
         if (!result.ok) setError(result.error);

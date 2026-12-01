@@ -221,13 +221,31 @@ export const handChanged = (d: DiffCounts): number => d.changed + d.removed + d.
  * the database are their own line (`refused`, null without a refusal), because a refused row is a place that is now open
  * and needs the lead next. UXR-342: «bleibt offen» for one row.
  */
-export function handChangeParts(d: DiffCounts): { hand: string; refused: string | null } {
+export function handChangeParts(d: DiffCounts, reasons: ReadonlyArray<string> | null = null): { hand: string; refused: string | null } {
   const n = handChanged(d);
   const rows = (k: number) => `${k} ${k === 1 ? "Zeile" : "Zeilen"}`;
   const hand = n === 0 ? "Keine Zeile von Hand geändert." : `${rows(n)} von Hand geändert.`;
   const k = d.refused_unchanged + d.refused_hand;
-  const refused = k === 0 ? null : `${rows(k)} vom System abgelehnt (${k === 1 ? "bleibt" : "bleiben"} offen).`;
-  return { hand, refused };
+  if (k === 0) return { hand, refused: null };
+  // HD-TXT-F4 (CGR-313): «offen» only for a refusal that leaves the place open. When the reason of every refused row is
+  // known, the line counts the open ones and the list names each reason («schon besetzt», «durch Auftrag gedeckt»).
+  // Without the reasons (the run could not be read) the former wording stays: it may over-report, never under-report.
+  if (reasons === null || reasons.length !== k) return { hand, refused: `${rows(k)} vom System abgelehnt (${k === 1 ? "bleibt" : "bleiben"} offen).` };
+  const open = reasons.filter((r) => !COVERED_REFUSALS.has(r)).length;
+  const tail = open === k ? ` (${k === 1 ? "bleibt" : "bleiben"} offen)`
+    : open === 0 ? ` (${k === 1 ? "Platz ist" : "Plätze sind"} schon gedeckt)`
+    : `, davon ${open} offen`;
+  return { hand, refused: `${rows(k)} vom System abgelehnt${tail}.` };
+}
+
+/** CGR-313: refusals whose place is already covered (database codes of institution_apply_draft). */
+const COVERED_REFUSALS: ReadonlySet<string> = new Set(["cell_full", "cell_has_order"]);
+
+/** CGR-313: the short reason after a refused row's day and shift (wording `cra` CGR-313, `uxa`). */
+export function refusedRowReason(reason: string): string {
+  if (reason === "cell_full") return "schon besetzt";
+  if (reason === "cell_has_order") return "durch Auftrag gedeckt";
+  return "bleibt offen";
 }
 
 /** Both parts as one line (log and older callers). */
@@ -310,13 +328,18 @@ export function appliedRows(sent: ReadonlyArray<DraftRow>, refused: unknown): Dr
   return sent.filter((r) => !out.has(key(r)));
 }
 
-/** The line of CGR-301 (a), e.g. «Nacht: 1 Platz mehr ohne verlangte Stufe als im Vorschlag.»; null when no class got worse. */
+/** The line of CGR-301 (a), e.g. «Nach Ihren Änderungen sind mehr Plätze ohne verlangte Stufe als im Vorschlag: Nacht 1. …»; null when no class got worse. */
 export function gradeDeltaText(delta: Readonly<Record<string, number>>): string | null {
   const parts = CLASS_ORDER.filter((k) => (delta[k] ?? 0) > 0)
-    .map((k) => `${CLASS_NAME[k]}: ${delta[k]} ${delta[k] === 1 ? "Platz" : "Plätze"} mehr`);
+    .map((k) => `${CLASS_NAME[k]} ${delta[k]}`);
   if (parts.length === 0) return null;
-  return `Nach Ihren Änderungen: ${parts.join(", ")} ohne verlangte Stufe als im Vorschlag.`;
+  // HD-TXT-F4 (UXR-366): the qualifier first, then the list; (UXR-365) the next step, true because every such place is
+  // a cell the week view shows as «… fehlt» (cellStatusText).
+  return `Nach Ihren Änderungen sind mehr Plätze ohne verlangte Stufe als im Vorschlag: ${parts.join(", ")}. Die Dienste sind in der Woche markiert.`;
 }
+
+/** HD-TXT-F4 (CGR-314 (1), AUT-291): the neutral line when the input could not be read before the write (no count). */
+export const GRADE_UNCHECKED_TEXT = "Stufe nach Ihren Änderungen nicht geprüft.";
 
 /**
  * UXR-339: «Vorgeschlagen am Di 1.12., 01:40» (Europe/Zurich) from the stored `created_at`; null when the time is absent
