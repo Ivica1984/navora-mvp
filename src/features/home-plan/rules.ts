@@ -720,6 +720,9 @@ const PROBLEM_TEXT: Record<string, string> = {
   confirm_not_valid: "Diese Warnung kann hier nicht bestätigt werden. Nichts wurde gespeichert.",
   move_not_valid: "Dieser Wechsel ist unvollständig. Nichts wurde gespeichert; bitte die Optionen neu ansehen.",
   absence_ids_missing: "Die Abwesenheit fehlt in der Anfrage. Nichts wurde gespeichert; bitte die Optionen neu ansehen.",
+  // CGR-305: a confirmation that would lower the cell's minimum (for every day) needs a second, explicit confirmation.
+  note_would_lower:
+    "Nichts wurde bestätigt: Diese Werte senken die Mindestbesetzung an jedem Tag. Bitte bei der Notiz «bisher → neu» prüfen und ausdrücklich bestätigen.",
   failed: "Das hat nicht geklappt. Bitte erneut versuchen.",
 };
 
@@ -749,7 +752,8 @@ const DONE_TEXT: Record<string, string> = {
   threshold_saved: "Abweichungsschwelle gespeichert.",
   note_added: "Notiz gespeichert (Entwurf). Sie wirkt erst, wenn Sie sie als Regel bestätigen.",
   note_already_added: "Diese Notiz ist schon gespeichert. Nichts wurde doppelt gespeichert.",
-  note_confirmed: "Bestätigt. Ab dem nächsten Vorschlag gilt die Formularregel.",
+  note_confirmed: "Bestätigt. Ab dem nächsten Vorschlag gilt die Formularregel an jedem Tag.",
+  note_lowered: "Bestätigt. Die Mindestbesetzung ist gesenkt; ab dem nächsten Vorschlag gilt sie an jedem Tag.",
   note_already_confirmed: "Diese Notiz ist schon bestätigt. Nichts wurde doppelt gespeichert.",
   note_marked: "Als «nicht als Regel abbildbar» markiert. Der Plan beachtet diesen Punkt nicht.",
   note_already_marked: "Diese Notiz ist schon als «nicht als Regel abbildbar» markiert.",

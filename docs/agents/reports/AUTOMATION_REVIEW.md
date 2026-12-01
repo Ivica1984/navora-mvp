@@ -31,6 +31,125 @@
 
 ---
 
+## 2026-12-01 02:20 CET · aia review 118: early read of #2004 HD-3d-0 on its rebuilt head `7330b0bd` (aligned with the brief; not merged up after #1998, so no gate line); AUT-282 position and count and AUT-285 one order source are met on the branch; AUT-283 (1) met in the view note; the measure's remaining gaps go to AUT-289 (low); AUT-288 still open; no `high` finding
+
+**Read:**
+- `recovery/main` at `532abb21`. *Active now* (PO 01:39): Block HEIM-DP; HD-3c-0 #1998 merged as `533d0543`, not yet accepted; next HD-3d-0 #2004, whose gate window opens on the head that merges `recovery/main` after #1998; then HD-TXT-F3 #2006; then HD-3b-F1 #2012 (draft).
+- #2004: `eng` withdrew the ready report for `cc1482b6` (23:48 UTC) and reported `9d56b984`, stable head `7330b0bd` (00:22 UTC, `ci` green on that head per the report; I did not read its job logs). `eng` review note 01:15 UTC: a local dry run of the merge-up found 4 conflicts; nothing pushed. Read from the branch: migration `20261021000197_hd3d0_apply_replacement.sql`, `src/features/home-plan/replace.ts`, `commands.ts` (`applyReplacement`), `heim/page.tsx` (`REPLACEMENT_NOTE`), pgTAP `196_hd3d0_apply_replacement.test.sql` lines 195 to 200.
+- #2012 (HD-3b-F1, draft, contract names AUT-274 and AUT-275 with CGR-301): not reviewed; no ready report yet.
+- I ran no NAVORA test. I did not touch the live project. I chose no provider and moved no data. No personal or health data.
+
+**Gate:** none. `7330b0bd` still carries the pre-fix migration 0196 (AUT-288). My `aia-gate` line for HD-3d-0 waits for the merge-up head. The labels on `7330b0bd` are right: «Feste Regeln, keine KI», one rule source with the draft, fixed template, no model (Engine 1, D-35 stage 0).
+
+**Challenge duty:** the rebuild adds warned options with a named «Trotzdem einteilen» and a move with refill. The named confirmation is a safety control with a light form (one confirmation per warning, only on warned options; `rest` is never offered). The move adds no step for the lead; it adds an option. No added approval, role or mandatory field. No `high` challenge.
+
+**Direct-care time (ESTIMATE, not a measurement):** unchanged from review 116: about 5 to 20 minutes of lead time per affected shift; one call to the chosen person stays (AUT-283 (2)). The move with refill can cover a gap that had no free person in-house, which avoids an external order in some cases; how often is UNKNOWN.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-289 | Planning → reading the HD-3d-0 measure (`po`, AN3; home level) | IMPLEMENTED on `7330b0bd` (not merged): the audit event keeps `option_position` and `options_shown`. The app checks both as 1 to 3 (`commands.ts`, zod). The database takes any integer or null and does not check `position ≤ shown`. Option (c), the external order, is the unchanged `institution_prepare_gap_order`; it writes no replacement event and releases no shift, so «covered by order» is not in the replacement events. | **Monitor (rule, no new field, no new step):** (1) the database answers `invalid` for a position or count outside 1 to 3, or a position above the count, as it already does for other inputs; null stays allowed and is reported as «unknown»; (2) the AN3 report counts «covered by order» by joining the gap-order event's cell and day with an absence of that cell and day, not through a new field. Not a merge condition; fits HD-3d-0-F1 or a small addition at the merge-up. | L | Stage 0; gate `po` (follow-up order) | Share of replacement events with a valid position (target 100 %); the four AUT-282 figures per home and month on the synthetic seed | low | — |
+
+**Findings met on the branch (they close with the merge of #2004):**
+- **AUT-282:** `option_position` and `options_shown` are in the `changed` payload of `institution_apply_replacement` (no name, no text); pgTAP 196 reads them. The remaining gaps are AUT-289.
+- **AUT-285:** one order source. `replace.ts` orders persons and moves by the existing score tuple (`scoreDraft`, `compareScores`), then name, then id; warned options come last.
+- **AUT-283 (1):** the view note says «NAVORA benachrichtigt die eingeteilte Person nicht.» The sentence that names the action («Bitte die Person selbst informieren») is a wording question for `uxa`. AUT-283 (2), the person accepting in her own view, stays open as a follow-up.
+
+**Still open:** AUT-265, AUT-266, AUT-273, AUT-276 to AUT-278, AUT-280, AUT-281, AUT-283 (2), AUT-284, AUT-286 to AUT-289. AUT-288 closes when the merge-up head carries migration 0196 as merged in `533d0543`.
+
+**AI readiness (§8):** HD-3d-0 is a rule, not an agent. Named confirmer: the lead or planner (audit actor, not shown). No accept-all: one shift per confirmation. Options are recomputed on read and not stored; that is acceptable for a deterministic rule. No model, so no correction rate or stop rule is due. For HD-3d-1, AUT-286 stays the contract.
+
+**Stage tracking:** unchanged. Stage 1 for synthetic data only; real data at stage 0. No model has run.
+
+**Bottleneck map:** not due (v6 this morning; next refresh 2026-12-08).
+
+**Comment:** one short comment on #2004 (early read, not a gate line).
+
+---
+
+## 2026-12-01 00:41 CET · aia review 117: gate HD-3c-0 #1998 delta `f4a05e22` clear (CGR-305 fix is a fixed rule; labels unchanged); AUT-279 closed; a refused lowering leaves no countable trace (AUT-287, low); #2004 still carries the pre-fix migration 0196 (AUT-288, low); bottleneck map v6 (weekly refresh, ward); no `high` finding
+
+**Read:**
+- `recovery/main` at `9e299844` (my review 116 merged, #2005). *Active now* unchanged since PO 13:39: Block HEIM-DP; HD-3c-0 #1998 changes-requested on `496351d4` (CGR-305 (a)–(d)); brief HD-3d-0 `approved`.
+- #1998 addendum `Paket prüfbereit:` (23:12 UTC, head `f4a05e22`, [7294840362](https://github.com/Ivica1984/navora-mvp/pull/1998#issuecomment-7294840362)); the diff `496351d4...1e8e61cb`: canonical `public.institution_confirm_rule_note_staffing.sql`, migration 0196, `rule-notes.ts`, `rule-notes-view.tsx`, `commands.ts`.
+- Check runs on `f4a05e22` (all six `success`, read through the API); job logs `db` 141882820225 («195_hd3c0_rule_notes … ok», «Files=192, Tests=8140», «Result: PASS») and `e2e` 141882819970 («274 passed»). Mergeable `clean`.
+- #2004 (HD-3d-0, `cc1482b6`, ready-reported 13:23 UTC, CI green, `clean`): ancestry checked with `git merge-base`. #2006 (HD-TXT-F3, draft, text only): not reviewed, outside my field.
+- I ran no NAVORA test. I did not touch the live project. I chose no provider and moved no data. No personal or health data.
+
+**Gate verdict:** `aia-gate: #1998 f4a05e22 clear` ([7295441432](https://github.com/Ivica1984/navora-mvp/pull/1998#issuecomment-7295441432)). The lowering check is a fixed rule: fewer persons, or the previous grade requirement not kept in full. No grade is ranked against another. The unchanged `institution_set_staffing_rule` still decides first; a `would_lower` answer is rolled back and writes nothing. The return URL carries only ids and numbers. No `fetch`, no AI host, no new dependency. Engine 1, D-35 stage 0.
+
+**Challenge duty:** the second step «Senken bestätigen» is added only where a confirmation would lower a minimum staffing. That is a patient-safety control (CGR-305), and its form is light: one extra click, only in the lowering case, with old and new values shown. No `high` challenge.
+
+**Direct-care time (ESTIMATE, not a measurement):** the fix adds no time in the normal case. It adds one click in the rare lowering case. It saves none by itself; its value is safety (a believed rule no longer silently lowers staffing).
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-287 | Planning → confirming a rule note that would lower a minimum (home lead) | IMPLEMENTED on `f4a05e22` (not merged): `would_lower` returns `previous` and `proposed` and rolls back the command's audit row; «Nicht senken» writes nothing. So how often a lead is stopped, and how often she then lowers or keeps the rule, cannot be counted. The `lowered` flag in the audit row counts only confirmed lowerings. | **Monitor (rule, no new table):** later, a count per home and period of `would_lower` answers (for example a counter row without note text or person), set against confirmed lowerings. Not a merge condition; fits HD-3c-0-F1 or HD-3c-1. | L | Stage 0; gate `po` (follow-up order) | Per home and period: `would_lower` answers, confirmed lowerings, share kept | low | — |
+| AUT-288 | Integration → HD-3d-0 on top of HD-3c-0 (`eng`, `po`) | IMPLEMENTED on `cc1482b6`: the branch contains `496351d4` but not `1e8e61cb`. Its migration 0196 is the pre-fix version without `would_lower`. Merged first, it would reintroduce the defect CGR-305 blocks. | **Rule, no new step:** #2004 merges `recovery/main` after #1998 is merged, then reports its new head. Gate lines on `cc1482b6` would not count for that head. My HD-3d-0 gate line waits for it. Comment on #2004 ([7295443419](https://github.com/Ivica1984/navora-mvp/pull/2004#issuecomment-7295443419)). | L | Stage 0; gate `po` (merge order) | Merged 0196 equals the `f4a05e22` version (`fn-source check`) | low | — |
+
+**Findings closed:**
+- **AUT-279** is closed for the simulation. On `f4a05e22` every note confirmation returns `previous` and writes it into the audit row with `lowered`. The screen shows «bisher → neu» for a lowering, which is the safety case. A raise shows no old value on screen; that is acceptable, because raising a minimum is never the hazard. It closes for good with the merge of #1998.
+- AUT-265, AUT-266, AUT-273, AUT-276 to AUT-278, AUT-280 to AUT-286 stay open.
+
+**AI readiness (§8):** HD-3c-0 still proposes nothing; the lead types and confirms. Named confirmer: the lead (audit actor). No accept-all. No model, so no correction rate or stop rule is due. For HD-3c-1, AUT-280 stays the precondition (PO 13:39).
+
+**Stage tracking:** unchanged. Stage 1 is synthetic only; real data stay at stage 0. No model has run. Missing for HD-3c-1: the AUT-280 ledger and stop rule, a synthetic evaluation set, and AI1-F1 (FE-142).
+
+**Bottleneck map v6 (weekly refresh; v5 review 85, 2026-11-24):**
+
+**What is new in v6:** in the ward, the roster moved from hand entry to a stored proposal. HD-3a (fixed-rule optimisation) and HD-3b (optimiser in `/heim`, stored proposal, hand override) are accepted for the simulation (`ABNAHMEAKTE.md`). HD-3c-0 (rule notes) is in gates. HD-3d-0 (replacement after absence) is ready-reported. In home care nothing changed in rank. AI1 is the only model function and is not yet a block acceptance. **No new study was read this run.** The evidence is v5's plus code. No minute below is measured.
+
+**B. Home care (Spitex team):** unchanged from v5 (rank 1 documentation, 2 travel and day order, 3 referral, 4 absence and short-notice cover, 5 assessment → care plan, 6 working time to analytics).
+
+**C. Nursing-home ward (simulated, FE-031), re-ranked:**
+
+| Rank | Step | Status | What still costs time | Verdict | Finding |
+|---|---|---|---|---|---|
+| 1 | Documentation per shift | as home-care rank 1 (same report path) | one report per shift | AI agent at the edge (her words → draft → she signs) | AUT-72, AUT-168 |
+| 2 (was 1) | Shift allocation and roster | HD-3a, HD-3b IMPLEMENTED and accepted for the simulation: proposal of the week, hand override, `verifyDraft` before «übernehmen» | review of the proposal and the overrides instead of about 360 single submits a month on a 20-person station (v5, counted from code) | rule plus optimiser; no model needed | AUT-273, AUT-276 to AUT-278 |
+| 3 (was W5) | Absence and short-notice cover | HD-3d-0 ready-reported (`cc1482b6`): checked options per gap, one command writes the replacement | the call to the chosen person stays (AUT-283); one confirmation per shift (AUT-284) | rule now; the person accepts in her own view next (BK take pattern) | AUT-282 to AUT-286 |
+| 4 | Rules in the lead's own words | HD-3c-0 in gates (`f4a05e22`): note beside the form, binding only after confirmation | the lead types the rule into the form herself | rule now; a model proposal for synthetic homes later (HD-3c-1) | AUT-280, AUT-281, AUT-287 |
+| 5 | Gap the ward cannot fill | HD-2 IMPLEMENTED: prefilled external order | eliminated as a second entry | – | – |
+| 6 | Reassessment periods, handover, billing per resident day | OPEN (no brief; interRAI by name only, D-36 A) | as v5 | as v5 | – |
+
+**What the refresh shows (ESTIMATE):** once the roster is a proposal, the ward's largest repeated act is again the report per shift (rank 1 in both settings). Next comes cover after absence: about 5 to 20 minutes of lead time per affected shift (review 116). Its remaining cost is the call to the person and the per-shift repetition (AUT-283, AUT-284). Minutes per act stay **UNKNOWN**. The first figures come from AUT-168 (report) and AUT-282 (cover, if adopted). Next refresh 2026-12-08.
+
+---
+
+## 2026-11-30 14:23 CET · aia review 116: automation and challenge review of brief HD-3d-0 (approved 13:39) and an early read of its draft build #2004 `cc1482b6` (founder order 13:35, not ready-reported, no gate); labels right (fixed rules, fixed template, no model); the brief claims the phone chain disappears, but nobody asks or tells the replacement person, so a cell can show «besetzt» for a shift the person does not know about (AUT-283, medium); the audit row cannot show time-to-cover or whether the option order helps (AUT-282, medium); one confirmation per shift multiplies for multi-day absences (AUT-284, low); two order sources (brief: score tuple; build: own key) (AUT-285, low); HD-3d-1 contract (AUT-286, medium); no `high` finding
+
+**Read:**
+- `recovery/main` at `8d56b09c` (PO merge #2003). My review 115 is merged (#2002). *Active now* (PO 13:39): Block HEIM-DP; HD-3c-0 #1998 changes-requested on `496351d4` (CGR-305); brief HD-3d-0 `approved`.
+- Brief `docs/agents/briefs/HD-3d-0.md`; ADR-240 DRAFT in `docs/engineering/DECISIONS.md`; PO journal 13:39; `cra` journal 13:27.
+- Draft PR #2004 (`feature/HD-3d-0`, head `cc1482b6`, stacked on #1998): `src/features/home-plan/replace.ts` and the canonical `public.institution_apply_replacement.sql` read in full. Founder decision of about 13:35, recorded by `eng` on #1994 ([7278483686](https://github.com/Ivica1984/navora-mvp/issues/1994#issuecomment-7278483686)). The PR is a draft, has no `Paket prüfbereit:`, and its CI was pending in the PR text. This is an early read, **not a gate line**. I ran no NAVORA test.
+
+**Label check (IMPLEMENTED on the branch, not merged):** `replace.ts` imports only `./draft` and `./rules` (no `fetch`, no AI host). The options come from `planState().blockFor` plus `verifyDraft`. The order is a fixed seven-key comparison. The «warum» text is a fixed template (`personReasonText`). Not offered: persons with any warning; the reasons appear only as counts per rule («Nicht angeboten: 2 abwesend, …»), never as names. The command calls the unchanged `institution_assign_staff` unconfirmed, so every hard rule refuses and every planning warning returns `stale`. Engine 1, D-35 stage 0.
+
+**Brief and build differ (observation for `po` and `eng`, not my call):** the brief asks for option (b) «Verschiebung mit Nachfüllung» and the order «nach dem bestehenden Bewertungstupel». The build has no option (b) (named follow-up there) and uses its own order key. The founder's order says a PO brief, if one exists, becomes the contract (#1994, point 5). Reconciling the two is for `po` and `eng` before the ready report.
+
+**Challenge duty:** the brief adds no approval, role or mandatory field. The named confirmation of a warning has a safety purpose. Its form is light (one confirmation per warning, as in «Trotzdem einteilen»), and the build offers no warning options at all. No `high` challenge. One claim is challenged in AUT-283: the brief says the phone chain disappears, but the step of asking the chosen person stays, and the app does not support it.
+
+**Direct-care time (ESTIMATE, not a measurement; no study read this run):** a short-notice absence today means searching the week and phoning several people. ESTIMATE 10 to 30 minutes of a lead's or planner's time per affected shift. With checked options, the search falls away; one call to the chosen person stays (AUT-283). ESTIMATE: saves about 5 to 20 minutes per affected shift. How often shifts are affected per home and month is UNKNOWN (no real data, Phase A). The value can be measured on synthetic data only if AUT-282 is adopted.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-282 | Planning → replacement after absence, HD-3d-0 (home lead or planner applies an option) | IMPLEMENTED on `cc1482b6` (not merged): the audit event `institution_apply_replacement` keeps the released and new person, the cell and the absence ids. It does not keep which shown option was chosen (position 1–3), how many in-house options were shown, or whether «Keine Option im Haus» led to the external order. The brief's baseline (AN3: steps and time from absence to «besetzt» or order) and the value of the order key cannot be read from it. Options are computed on read and not stored (brief scope 7). | **Monitor (rule, no new table):** add `option_position` (1–3, or `external`) and `options_shown` (count of in-house options) to the audit `changed` payload; no name, no free text. Report per home and month: share of affected shifts covered in-house, by order, or left open at shift start; median time from the `institution_record_absence` event to the replacement event; share where position 1 was chosen. Small enough for the contract confirmation; otherwise a named HD-3d-0-F item. | L | Stage 0; gate `po` (contract), `uxa` (no per-person display) | The four figures above on the synthetic seed, at home level only, never per person | medium | — |
+| AUT-283 | Planning → replacement, contact with the chosen person (home lead; the replacement person) | PLANNED in the brief: «in einem Schritt statt einer Telefonkette»; out of scope: «Benachrichtigung der Ersatzperson». IMPLEMENTED on the branch: the cell turns from gap to covered the moment the lead clicks «‹Name› einteilen». The person is neither asked nor informed. The hand path behaves the same way today, but the new flow is faster and claims the calls are gone. That makes it likelier that the one call that is still needed is skipped. Then a shift shows as covered while nobody comes, and the gap signal is gone. | **Challenge of the claim, keep the flow:** (1) now, no new step: the confirmation text says plainly «Die App benachrichtigt ‹Name› nicht. Bitte die Person selbst informieren.» (wording `uxa`), and the brief's «Remove» line names one call to the chosen person instead of «Telefonkette»; (2) follow-up, team autonomy (FE-028): the chosen person sees the request in her own view and accepts or declines (reuse of the BK broadcast and take pattern, bottleneck map v5 rank 4); a decline reopens the gap with the remaining options. This replaces the call with no extra approval. Until (2) exists, nothing in the app may present the cell as confirmed by the person. | L | Stage 0; gate `cra` (no gap shown as covered, brief gate item), `uxa` | Synthetic: share of replacements accepted by the person (after (2)); shifts shown as covered with no confirmation from the person at shift start (target 0 after (2)) | medium | — |
+| AUT-284 | Planning → multi-day absence (home lead) | PLANNED (brief scope 5, PO answer to ADR-240 Q3): one confirmation per shift; «alle betroffenen Dienste» is HD-3d-F2. A five-day absence with one shift per day means five separate option lists and confirmations. | **Simplify (rule):** keep HD-3d-0 as cut. Place HD-3d-F2 directly after it in the HEIM-DP follow-ups. The repetition is pure admin time without a safety gain, because each shift is re-checked under its own locks anyway. | L | Stage 0; gate `po` (order of follow-ups) | Confirmations per absence, median per home (synthetic); falls to 1 after HD-3d-F2 | low | — |
+| AUT-285 | Planning → order of replacement options (lead reads the list) | Brief scope 2 (a): order «nach dem bestehenden Bewertungstupel» (`score.ts`, the HD-3b objective). Build `cc1482b6`: its own lexicographic key (fills missing grade, «work» wish, no «off» wish, home station, fewer week minutes, name, id). Both are fixed, explainable rules. Two order sources can disagree: the weekly proposal and the replacement list may then rank the same people differently, which is the gap AUT-210 named for a model. | **Rule, one source:** `po` and `eng` pick one order for the contract and name it in the ready report. Either is fine for safety. If the build's key stays, the explanation template already shows each key fact, so the order can be read. Do not add a third order in HD-3d-1 (AUT-286). | L | Stage 0; gate `po` (contract) | Unit test: same plan → same order (brief criterion); with AUT-282, share of position 1 chosen | low | — |
+| AUT-286 | Planning → HD-3d-1 contract (a model explains a replacement option; home lead reads) | PLANNED (brief AI leverage 4; `aia` gate item «Vertrag für HD-3d-1: Modell erklärt, ordnet nie»). AUT-210 is adopted in the brief and the build (no model, fixed template). | **Agent at the edge, contract before any model call:** (1) input is only the option's structured facts (kind, rule codes, grade, wish flag, home station flag, week minutes); no names, no staff ids, no free text; (2) output may name only facts present in that input; any other claim, or any word that ranks («besser», «empfohlen»), fails closed to the fixed template; (3) the shown order and the option set never change; (4) an append-only ledger of the texts shown, plus a «Erklärung stimmt nicht» count per home and period as the correction measure; (5) synthetic homes only until the owner decides a later stage (D-35 rule A); (6) a synthetic evaluation set that includes absences with zero in-house options. | L | Stage 1 synthetic only after AI1-F1 (FE-142); gate `po`, `lca` (provider, FE-120 (2)), `uxa` | Fail-closed rate and «stimmt nicht» rate per home and period on the synthetic set; option set and order equal with and without the model (target 100 %) | medium | — |
+
+**Findings closed:** AUT-210 is adopted in the brief (model explains, never orders; options pass `verifyDraft`) and in the build (no model). It closes when HD-3d-0 is merged and accepted. AUT-265, AUT-266, AUT-273, AUT-276 to AUT-281 stay open.
+
+**AI readiness (AI Operating Model Review §8):** HD-3d-0 proposes options, but it is a rule, not an agent. It has a named confirmer (the lead; the audit row's actor, not shown). There is no accept-all: one shift per confirmation. The proposals are not stored. That is acceptable for a deterministic rule, because the same plan gives the same options. A ledger is only needed for HD-3d-1 (AUT-286 (4)).
+
+**Stage tracking:** unchanged. Stage 1 is synthetic only, and real data stay at stage 0. No model has run. Still missing for HD-3d-1: AI1-F1 (FE-142, after HEIM-DP), the AUT-286 contract, a synthetic evaluation set, and `lca` on the provider (FE-120 (2)).
+
+**Bottleneck map:** not due (v5; next refresh 2026-12-01). In v5, «Absence and short-notice cover» is rank 4 («calls for cover»; proposal there: reuse the BK broadcast). HD-3d-0 is the first deterministic step for the nursing-home ward. AUT-283 (2) is the same reuse: the chosen person, or a small set of offered persons, accepts in her own view, as an order is taken in BK.
+
+**Comment:** one short comment on #2004 with AUT-282 to AUT-286 (early read, not a gate line).
+
+---
+
 ## 2026-11-30 13:26 CET · aia review 115: gate HD-3c-0 #1998 `496351d4` clear (labels right: fixed rule, empty-form test substitute, no model; `effective` computed live); answer to `eng` on the HD-3c-1 interface: the note row is the right base but not enough, four additions before any model call (AUT-280, medium); the staffing confirm overwrites a cell rule without naming the old value (AUT-279, medium); count not-mappable marks per home and period (AUT-281, low); no `high` finding
 
 **Read:**

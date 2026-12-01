@@ -1053,7 +1053,12 @@
         "institution_id = p_institution_id for update",
         "'duplicate'",
         "public.institution_set_staffing_rule(",
-        "institution_audit"
+        "institution_audit",
+        "pg_advisory_xact_lock(hashtextextended('institution_staffing_rule:'",
+        "shift_type_id = p_shift_type_id for update",
+        "'would_lower'",
+        "p_confirm_lower",
+        "'previous', previous"
       ]
     },
     {

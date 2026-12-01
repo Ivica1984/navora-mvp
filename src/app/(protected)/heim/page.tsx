@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { zurichToday } from "@/features/orders/queries";
 import { getDraftPlan, getDraftProposal, getDraftRunRefusals, getMyInstitutions, newApplyId, getOrderChoices, getPlan, getRuleNotes, previewGapOrder } from "@/features/home-plan/queries";
-import type { RuleNote } from "@/features/home-plan/rule-notes";
+import { parseLowerRequest, type LowerRequest, type RuleNote } from "@/features/home-plan/rule-notes";
 import { CLASS_HELD_TEXT, describeStored, handChangeText, handChoices, openPlaces } from "@/features/home-plan/proposal";
 import { DRAFT_MARK, WORKING_TIME_LAW_MARK, buildDraft, gapReasonText, unmetWishReasonText, type DraftResult } from "@/features/home-plan/draft";
 import { absentPerson, blockedText, personReasonText, replacementOptions, warningText } from "@/features/home-plan/replace";
@@ -195,7 +195,7 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
         <StaffView plan={plan} back={viewBack} person={person} personHref={(id) => href({ person: id })}
           prev={href({ datum: addDays(from, -1) })} next={href({ datum: addDays(to, 1) })} />
       ) : (
-        <SettingsView plan={plan} back={viewBack} notes={notes} noteKey={newApplyId()} />
+        <SettingsView plan={plan} back={viewBack} notes={notes} noteKey={newApplyId()} lower={parseLowerRequest((k) => one(sp[k]))} />
       )}
     </main>
   );
@@ -775,7 +775,9 @@ function PersonPanel({ plan, staff, back, planner, prev, next }: {
   );
 }
 
-function SettingsView({ plan, back, notes, noteKey }: { plan: Plan; back: string; notes: RuleNote[] | null; noteKey: string }) {
+function SettingsView({ plan, back, notes, noteKey, lower }: {
+  plan: Plan; back: string; notes: RuleNote[] | null; noteKey: string; lower: LowerRequest | null;
+}) {
   const cells = indexCells(plan.cells);
   return (
     <section aria-label="Einstellungen" className="grid gap-4 lg:grid-cols-2">
@@ -830,7 +832,7 @@ function SettingsView({ plan, back, notes, noteKey }: { plan: Plan; back: string
         <p className="text-xs text-secondary">Gleiches Kürzel überschreibt die Dienstart. Endet ein Dienst vor seinem Beginn, endet er am Folgetag.</p>
         <SplitShiftForm plan={plan} back={back} />
       </div>
-      <RuleNotesPanel plan={plan} notes={notes} back={back} newKey={noteKey} />
+      <RuleNotesPanel plan={plan} notes={notes} back={back} newKey={noteKey} lower={lower} />
       <div className="grid content-start gap-3 rounded-lg border border-stone-300 bg-white p-3 lg:col-span-2">
         <h2 className="text-lg font-bold">Mindestbesetzung (Ihre Vorgabe)</h2>
         <p className="text-xs text-secondary">

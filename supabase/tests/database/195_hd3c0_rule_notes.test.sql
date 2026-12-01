@@ -6,6 +6,9 @@
 --     the note stays draft; ok writes exactly one rule, the note is confirmed with the snapshot, audit row; a second
 --     confirmation of the same note (other values, new call) answers duplicate and changes nothing;
 --   * effective is live: a later change in the plain form makes it false and names the current rule;
+--   * CGR-305: a confirmation that lowers the cell (fewer persons, or the previous grade requirement not kept in full)
+--     answers would_lower with previous and proposed values and writes nothing; only p_confirm_lower = true lowers, and
+--     the audit row carries previous; invalid values are refused by the existing check first;
 --   * not_mappable: draft -> not_mappable, duplicate, not_draft for a confirmed note; a not_mappable note cannot be
 --     confirmed; it stays in the list;
 --   * confirm as wish: adds one entry and keeps the person's other wishes; invalid weekday and a work/off conflict are
@@ -19,7 +22,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(82);
+select plan(103);
 
 create function pg_temp.act_as(uid text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
@@ -211,6 +214,77 @@ select is((select jsonb_build_object('effective', e -> 'effective', 'current', e
   where (e ->> 'id')::uuid = pg_temp.id('n1')),
   jsonb_build_object('effective', false, 'current', jsonb_build_object('required_total', 3, 'required_grade', null, 'required_grade_count', 0)),
   'after a later change the note is no longer effective and names the current rule');
+
+-- 5b. CGR-305: a confirmation never lowers a rule without a second, explicit confirmation ------------------------------
+create function pg_temp.conf_lower(p_user text, p_note uuid, p_total int, p_grade text, p_count int, p_flag boolean) returns jsonb
+language sql as $$
+  select pg_temp.cmd(p_user, format('select public.institution_confirm_rule_note_staffing(%L, %L, %L, %L, %s, %L, %s, %L)',
+    pg_temp.inst(), p_note, pg_temp.id('st'), pg_temp.id('f'), p_total, p_grade, p_count, p_flag))
+$$;
+create function pg_temp.rule_now() returns text language sql as $$
+  select concat_ws('|', required_total, coalesce(required_grade, '-'), required_grade_count) from public.institution_staffing_rules
+  where station_id = pg_temp.id('st') and shift_type_id = pg_temp.id('f')
+$$;
+create function pg_temp.set_audits() returns int language sql as $$
+  select count(*)::int from public.institution_audit_events
+  where institution_id = pg_temp.inst() and command = 'institution_set_staffing_rule' and entity_id = pg_temp.id('st')
+$$;
+select is(pg_temp.cmd(pg_temp.lead(), format('select public.institution_set_staffing_rule(%L, %L, %L, 4, %L, 1)',
+  pg_temp.inst(), pg_temp.id('st'), pg_temp.id('f'), 'nurse_hf_fh')) ->> 'result', 'ok', 'CGR-305: the cell is at 4, one of them HF');
+insert into ids values ('k5', gen_random_uuid()), ('k6', gen_random_uuid());
+insert into ids select 'n5', (pg_temp.cmd(pg_temp.lead(), format('select public.institution_add_rule_note(%L, %L, %L, %L, %L)',
+  pg_temp.inst(), 'HD3c0 Am Wochenende zwei, davon eine HF', pg_temp.id('st'), pg_temp.id('f'), pg_temp.id('k5'))) ->> 'note_id')::uuid;
+insert into snap values ('audits_before_lower', to_jsonb(pg_temp.set_audits()));
+select is(pg_temp.conf_lower(pg_temp.lead(), pg_temp.id('n5'), 2, 'nurse_hf_fh', 1, false),
+  jsonb_build_object('result', 'would_lower',
+    'previous', jsonb_build_object('required_total', 4, 'required_grade', 'nurse_hf_fh', 'required_grade_count', 1),
+    'proposed', jsonb_build_object('required_total', 2, 'required_grade', 'nurse_hf_fh', 'required_grade_count', 1)),
+  'CGR-305 (c): confirm 2 without the flag answers would_lower with previous and proposed values');
+select is(pg_temp.rule_now(), '4|nurse_hf_fh|1', 'CGR-305 (c): the rule is still 4');
+select is((select status from public.institution_rule_notes where id = pg_temp.id('n5')), 'draft', 'would_lower leaves the note draft');
+select is(pg_temp.set_audits(), (select (v #>> '{}')::int from snap where k = 'audits_before_lower'),
+  'would_lower wrote no audit row of the existing command (rolled back)');
+select is((select count(*)::int from public.institution_audit_events
+           where entity_id = pg_temp.id('n5') and command = 'institution_confirm_rule_note_staffing'), 0, 'would_lower wrote no confirm audit row');
+select is(pg_temp.conf(pg_temp.lead(), pg_temp.id('n5'), 2, 'nurse_hf_fh', 1) ->> 'result', 'would_lower',
+  'the old call without the new argument is also refused (default false)');
+select is(pg_temp.conf_lower(pg_temp.lead(), pg_temp.id('n5'), 4, 'fage_efz', 1, false) ->> 'result', 'would_lower',
+  'another grade instead of the required HF counts as lowering');
+select is(pg_temp.conf_lower(pg_temp.lead(), pg_temp.id('n5'), 4, null, 0, false) ->> 'result', 'would_lower',
+  'dropping the grade requirement counts as lowering');
+select is(pg_temp.conf_lower(pg_temp.lead(), pg_temp.id('n5'), 2, 'nurse_hf_fh', 3, false) -> 'problems' ->> 0, 'input_not_valid',
+  'invalid and lower: the existing check answers first, not would_lower');
+select is(pg_temp.conf_lower(pg_temp.u('01')::text, pg_temp.id('n5'), 2, 'nurse_hf_fh', 1, true) ->> 'result', 'rejected',
+  'a planner cannot lower with the flag');
+select is(pg_temp.conf_lower(pg_temp.u('03')::text, pg_temp.id('n5'), 2, 'nurse_hf_fh', 1, true) ->> 'result', 'rejected',
+  'a lead of another home cannot lower with the flag');
+select is(pg_temp.rule_now(), '4|nurse_hf_fh|1', 'after every refusal the rule is still 4');
+select is(pg_temp.conf_lower(pg_temp.lead(), pg_temp.id('n5'), 2, 'nurse_hf_fh', 1, true),
+  jsonb_build_object('result', 'ok', 'note_id', pg_temp.id('n5'), 'lowered', true,
+    'previous', jsonb_build_object('required_total', 4, 'required_grade', 'nurse_hf_fh', 'required_grade_count', 1),
+    'values', jsonb_build_object('station_id', pg_temp.id('st'), 'shift_type_id', pg_temp.id('f'), 'required_total', 2,
+                                 'required_grade', 'nurse_hf_fh', 'required_grade_count', 1)),
+  'CGR-305 (c): with the flag the lead lowers explicitly; the answer names previous and new values');
+select is(pg_temp.rule_now(), '2|nurse_hf_fh|1', 'the rule is now 2');
+select is((select changed -> 'previous' from public.institution_audit_events
+           where entity_id = pg_temp.id('n5') and command = 'institution_confirm_rule_note_staffing'),
+  jsonb_build_object('required_total', 4, 'required_grade', 'nurse_hf_fh', 'required_grade_count', 1),
+  'CGR-305 (c): the audit row carries previous');
+select is((select changed -> 'lowered' from public.institution_audit_events
+           where entity_id = pg_temp.id('n5') and command = 'institution_confirm_rule_note_staffing'), 'true'::jsonb,
+  'the audit row says the rule was lowered');
+insert into ids select 'n6', (pg_temp.cmd(pg_temp.lead(), format('select public.institution_add_rule_note(%L, %L, %L, %L, %L)',
+  pg_temp.inst(), 'HD3c0 Frueh zwei mit HF wie bisher', pg_temp.id('st'), pg_temp.id('f'), pg_temp.id('k6'))) ->> 'note_id')::uuid;
+select is(pg_temp.conf(pg_temp.lead(), pg_temp.id('n6'), 2, 'nurse_hf_fh', 1) - 'note_id' - 'values',
+  jsonb_build_object('result', 'ok', 'lowered', false,
+    'previous', jsonb_build_object('required_total', 2, 'required_grade', 'nurse_hf_fh', 'required_grade_count', 1)),
+  'the same values (staging smoke path 14) confirm without the flag');
+select is((select count(*)::int from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+           where s.nspname = 'public' and p.proname = 'institution_confirm_rule_note_staffing'), 1,
+  'exactly one version of the confirm command (the 7-argument one is gone)');
+select is(pg_temp.conf_lower(pg_temp.lead(), pg_temp.id('n5'), 1, null, 0, true) ->> 'result', 'duplicate',
+  'a confirmed note with the flag still answers duplicate and lowers nothing');
+select is(pg_temp.rule_now(), '2|nurse_hf_fh|1', 'duplicate with the flag changed nothing');
 
 -- 6. confirm as wish ---------------------------------------------------------------------------------------------------
 select is(pg_temp.cmd(pg_temp.lead(), format('select public.institution_set_staff_wishes(%L, %L)', pg_temp.id('x'),

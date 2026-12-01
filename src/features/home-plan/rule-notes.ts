@@ -3,7 +3,7 @@
 // decided by the database (`effective`, computed against the snapshot at read time). Nothing here reads the note text
 // for planning: the planner, the draft, verifyDraft and «übernehmen» read only the structured tables.
 // Fixed, checkable rules; text → form = test substitute (empty form, no parser); no AI.
-import { GRADE_LABEL, gradeLabel, type Plan } from "./rules";
+import { GRADE_LABEL, gradeLabel, withMessage, type Plan } from "./rules";
 
 export const NOTE_MAX = 500;
 export const NOTE_STATUSES = ["draft", "confirmed", "not_mappable"] as const;
@@ -93,6 +93,11 @@ export const NOTE_TEXT = {
   notMappable: "nicht als Regel abbildbar",
   onlyForm: "Wirksam für den Plan ist nur die bestätigte Formularregel. Der Text bleibt daneben als Quelle.",
   deleteKeepsRule: "Löschen entfernt nur die Notiz. Eine bestätigte Regel bleibt, wie sie ist.",
+  // CGR-305 (a): a staffing rule has no weekday or date; the form says so before and after the confirmation.
+  everyDay: "Eine Mindestbesetzung gilt an jedem Tag (Montag bis Sonntag). Der Plan beachtet nur diese Felder, nichts anderes aus dem Text, auch keine Wochentage oder Daten.",
+  onlyFields: "Der Plan beachtet nur diese Werte, nichts anderes aus dem Text.",
+  lowerTitle: "Das senkt die Mindestbesetzung an jedem Tag.",
+  lowerStays: "Nichts ist gespeichert. Die Notiz bleibt Entwurf, bis Sie das Senken bestätigen.",
 } as const;
 
 type Names = Pick<Plan, "stations" | "shift_types" | "staff">;
@@ -119,7 +124,9 @@ export function confirmedText(p: Names, n: RuleNote): { effective: boolean; text
   const v = n.confirmed_values;
   if (n.target === "staffing_rule" && v && "required_total" in v) {
     const where = `${stationName(p, v.station_id)} · ${shiftName(p, v.shift_type_id)}`;
-    if (n.effective) return { effective: true, text: `Wirksam als Mindestbesetzung: ${where}: ${ruleText(v)}.` };
+    if (n.effective) {
+      return { effective: true, text: `Wirksam als Mindestbesetzung an jedem Tag: ${where}: ${ruleText(v)}. ${NOTE_TEXT.onlyFields}` };
+    }
     const now = n.current_rule ? `Aktuell gilt: ${ruleText(n.current_rule)}.` : "Aktuell gilt keine Vorgabe.";
     return { effective: false, text: `Nicht mehr wie bestätigt wirksam (${where}: bestätigt ${ruleText(v)}). ${now}` };
   }
@@ -135,3 +142,42 @@ export function confirmedText(p: Names, n: RuleNote): { effective: boolean; text
 
 /** The grade options of the form (the database refuses every other value). */
 export const NOTE_GRADES = Object.keys(GRADE_LABEL);
+
+// --- CGR-305 (b): a confirmation that would lower the cell's minimum comes back as `would_lower` and writes nothing. The
+// URL then carries only the note id and the entered values (no name, no text); the page shows «bisher → neu» with the
+// current rule read from the plan at render time, and a second button sends `confirmLower`. The database decides again.
+export type LowerRequest = { note: string; station: string; shift: string; total: number; grade: string | null; count: number };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SMALL = /^(?:[0-9]|[1-4][0-9]|50)$/;
+
+/** The return path after `would_lower`: message code plus the request (whole numbers 0-50, known grade or «-»). */
+export function withLowerRequest(back: string, r: LowerRequest): string {
+  const extra = new URLSearchParams({
+    senken: r.note, senken_station: r.station, senken_dienst: r.shift,
+    senken_wert: `${r.total}.${r.grade ?? "-"}.${r.count}`,
+  });
+  return `${withMessage(back, "note_would_lower")}&${extra.toString()}`;
+}
+
+/** Reads the request back from the URL; anything malformed gives null (no box, nothing preset). */
+export function parseLowerRequest(get: (k: string) => string | undefined): LowerRequest | null {
+  if (get("meldung") !== "note_would_lower") return null;
+  const note = get("senken"), station = get("senken_station"), shift = get("senken_dienst");
+  const parts = (get("senken_wert") ?? "").split(".");
+  if (!note || !station || !shift || !UUID.test(note) || !UUID.test(station) || !UUID.test(shift) || parts.length !== 3) return null;
+  const [t, g, c] = parts;
+  if (!SMALL.test(t) || !SMALL.test(c) || (g !== "-" && !(g in GRADE_LABEL))) return null;
+  return { note, station, shift, total: Number(t), grade: g === "-" ? null : g, count: Number(c) };
+}
+
+type RuleValues = { required_total: number | null; required_grade: string | null; required_grade_count: number };
+
+/** «Station · Dienst: bisher … → neu …», with the rule the plan holds now (or «keine Vorgabe»). */
+export function lowerText(p: Names, r: LowerRequest, current: RuleValues | null): string {
+  const before = current && current.required_total !== null
+    ? ruleText({ required_total: current.required_total, required_grade: current.required_grade, required_grade_count: current.required_grade_count })
+    : "keine Vorgabe";
+  const after = ruleText({ required_total: r.total, required_grade: r.grade, required_grade_count: r.count });
+  return `${stationName(p, r.station)} · ${shiftName(p, r.shift)}: bisher ${before} → neu ${after}.`;
+}

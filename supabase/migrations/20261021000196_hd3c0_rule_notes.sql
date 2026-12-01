@@ -123,8 +123,14 @@ grant execute on function public.institution_add_rule_note(p_institution_id uuid
 grant execute on function public.institution_add_rule_note(p_institution_id uuid, p_body text, p_station_id uuid, p_shift_type_id uuid, p_idempotency_key uuid) to service_role;
 comment on function public.institution_add_rule_note(p_institution_id uuid, p_body text, p_station_id uuid, p_shift_type_id uuid, p_idempotency_key uuid) is 'HD-3c-0 (ADR-239): records a rule of the home in its own words as a draft note (lead or planner; 1-500 characters; optional station and shift type of this home; idempotent on the key per home). The note never acts on the planner.';
 
--- public.institution_confirm_rule_note_staffing(p_institution_id uuid, p_note_id uuid, p_station_id uuid, p_shift_type_id uuid, p_required_total integer, p_required_grade text, p_required_grade_count integer)
-CREATE OR REPLACE FUNCTION public.institution_confirm_rule_note_staffing(p_institution_id uuid, p_note_id uuid, p_station_id uuid, p_shift_type_id uuid, p_required_total integer, p_required_grade text, p_required_grade_count integer)
+-- public.institution_confirm_rule_note_staffing(p_institution_id uuid, p_note_id uuid, p_station_id uuid, p_shift_type_id uuid, p_required_total integer, p_required_grade text, p_required_grade_count integer, p_confirm_lower boolean)
+-- CGR-305 (cra review of 496351d4, PO merge conditions 2026-11-30 13:39): a staffing rule has no weekday, so a confirmed
+-- note can lower the minimum of a cell for every day. The command now names what it replaces and refuses to lower
+-- without a second, explicit confirmation (p_confirm_lower). The 7-argument version of this unmerged migration is
+-- dropped first, so re-applying this file never leaves two overloads.
+drop function if exists public.institution_confirm_rule_note_staffing(uuid, uuid, uuid, uuid, integer, text, integer);
+
+CREATE OR REPLACE FUNCTION public.institution_confirm_rule_note_staffing(p_institution_id uuid, p_note_id uuid, p_station_id uuid, p_shift_type_id uuid, p_required_total integer, p_required_grade text, p_required_grade_count integer, p_confirm_lower boolean DEFAULT false)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -132,9 +138,12 @@ CREATE OR REPLACE FUNCTION public.institution_confirm_rule_note_staffing(p_insti
 AS $function$
 declare
   n public.institution_rule_notes;
+  prev public.institution_staffing_rules;
   r public.institution_staffing_rules;
   res jsonb;
   snap jsonb;
+  previous jsonb;  -- null when the cell had no rule
+  lowers boolean := false;
 begin
   perform private.assert_access_open();  -- LEAVE1-3
   -- Only the lead sets a staffing rule (institution_set_staffing_rule refuses a planner as well).
@@ -154,13 +163,40 @@ begin
   if n.status <> 'draft' then
     return jsonb_build_object('result', 'not_draft');
   end if;
-  -- The existing command does every check and the write; a value outside its fields or ranges is refused, never
-  -- approximated, and the note then stays draft.
-  res := public.institution_set_staffing_rule(p_institution_id, p_station_id, p_shift_type_id, p_required_total,
-                                              p_required_grade, p_required_grade_count);
-  if res ->> 'result' is distinct from 'ok' then
-    return res;
+  -- CGR-305: the value this confirmation replaces, read under locks so it cannot change before the write. The advisory
+  -- lock serialises two note confirmations of one cell that has no row yet; the row lock serialises against the plain
+  -- form (institution_set_staffing_rule takes the same row in its upsert). Lock order: note row, cell key, rule row.
+  perform pg_advisory_xact_lock(hashtextextended('institution_staffing_rule:' || coalesce(p_station_id::text, '') || ':'
+                                                 || coalesce(p_shift_type_id::text, ''), 0));
+  select * into prev from public.institution_staffing_rules
+    where institution_id = p_institution_id and station_id = p_station_id and shift_type_id = p_shift_type_id for update;
+  if prev.station_id is not null then
+    previous := jsonb_build_object('required_total', prev.required_total, 'required_grade', prev.required_grade,
+                                   'required_grade_count', prev.required_grade_count);
+    -- Lower: fewer persons, or the previous grade requirement is not kept in full (fewer of that grade, another grade
+    -- or none). No grade is ranked against another here: any change of a required grade counts as lowering it.
+    lowers := coalesce(p_required_total < prev.required_total, false)
+              or (prev.required_grade_count > 0
+                  and (p_required_grade is distinct from prev.required_grade
+                       or coalesce(p_required_grade_count, 0) < prev.required_grade_count));
   end if;
+  -- The existing command does every check and the write; a value outside its fields or ranges is refused, never
+  -- approximated, and the note then stays draft. A lowering without p_confirm_lower is rolled back (rule row and the
+  -- command's audit row), so the existing checks still decide first and nothing is written.
+  begin
+    res := public.institution_set_staffing_rule(p_institution_id, p_station_id, p_shift_type_id, p_required_total,
+                                                p_required_grade, p_required_grade_count);
+    if res ->> 'result' is distinct from 'ok' then
+      return res;
+    end if;
+    if lowers and not coalesce(p_confirm_lower, false) then
+      raise exception using errcode = 'NVL05', message = 'would_lower';
+    end if;
+  exception when sqlstate 'NVL05' then
+    return jsonb_build_object('result', 'would_lower', 'previous', previous,
+      'proposed', jsonb_build_object('required_total', p_required_total, 'required_grade', p_required_grade,
+                                     'required_grade_count', coalesce(p_required_grade_count, 0)));
+  end;
   -- The snapshot is the row as the database holds it now (not the request values).
   select * into r from public.institution_staffing_rules where station_id = p_station_id and shift_type_id = p_shift_type_id;
   snap := jsonb_build_object('station_id', r.station_id, 'shift_type_id', r.shift_type_id,
@@ -172,14 +208,14 @@ begin
     where id = n.id;
   perform private.institution_audit(p_institution_id, 'institution_confirm_rule_note_staffing', 'institution_rule_notes',
     n.id, jsonb_build_object('status', jsonb_build_object('old', n.status, 'new', 'confirmed'),
-                             'target', 'staffing_rule', 'values', snap));
-  return jsonb_build_object('result', 'ok', 'note_id', n.id);
+                             'target', 'staffing_rule', 'values', snap, 'previous', previous, 'lowered', lowers));
+  return jsonb_build_object('result', 'ok', 'note_id', n.id, 'previous', previous, 'values', snap, 'lowered', lowers);
 end $function$;
 
-revoke all on function public.institution_confirm_rule_note_staffing(p_institution_id uuid, p_note_id uuid, p_station_id uuid, p_shift_type_id uuid, p_required_total integer, p_required_grade text, p_required_grade_count integer) from public, anon, authenticated, service_role;
-grant execute on function public.institution_confirm_rule_note_staffing(p_institution_id uuid, p_note_id uuid, p_station_id uuid, p_shift_type_id uuid, p_required_total integer, p_required_grade text, p_required_grade_count integer) to authenticated;
-grant execute on function public.institution_confirm_rule_note_staffing(p_institution_id uuid, p_note_id uuid, p_station_id uuid, p_shift_type_id uuid, p_required_total integer, p_required_grade text, p_required_grade_count integer) to service_role;
-comment on function public.institution_confirm_rule_note_staffing(p_institution_id uuid, p_note_id uuid, p_station_id uuid, p_shift_type_id uuid, p_required_total integer, p_required_grade text, p_required_grade_count integer) is 'HD-3c-0 (ADR-239): confirms a draft note as a staffing rule (lead). Calls the unchanged institution_set_staffing_rule; only on its ok the note becomes confirmed with a snapshot of the written row, in the same transaction. A confirmed note answers duplicate; any refusal of the existing checks is passed back and the note stays draft.';
+revoke all on function public.institution_confirm_rule_note_staffing(p_institution_id uuid, p_note_id uuid, p_station_id uuid, p_shift_type_id uuid, p_required_total integer, p_required_grade text, p_required_grade_count integer, p_confirm_lower boolean) from public, anon, authenticated, service_role;
+grant execute on function public.institution_confirm_rule_note_staffing(p_institution_id uuid, p_note_id uuid, p_station_id uuid, p_shift_type_id uuid, p_required_total integer, p_required_grade text, p_required_grade_count integer, p_confirm_lower boolean) to authenticated;
+grant execute on function public.institution_confirm_rule_note_staffing(p_institution_id uuid, p_note_id uuid, p_station_id uuid, p_shift_type_id uuid, p_required_total integer, p_required_grade text, p_required_grade_count integer, p_confirm_lower boolean) to service_role;
+comment on function public.institution_confirm_rule_note_staffing(p_institution_id uuid, p_note_id uuid, p_station_id uuid, p_shift_type_id uuid, p_required_total integer, p_required_grade text, p_required_grade_count integer, p_confirm_lower boolean) is 'HD-3c-0 (ADR-239, CGR-305): confirms a draft note as a staffing rule (lead). The rule applies on every day. Calls the unchanged institution_set_staffing_rule; only on its ok the note becomes confirmed with a snapshot of the written row, in the same transaction. If the new values are lower than the current rule (fewer persons, or the previous grade requirement not kept in full), it answers would_lower with previous and proposed values and writes nothing, unless p_confirm_lower is true; the audit row carries previous. A confirmed note answers duplicate; any refusal of the existing checks is passed back and the note stays draft.';
 
 -- public.institution_confirm_rule_note_wish(p_institution_id uuid, p_note_id uuid, p_staff_id uuid, p_weekday integer, p_kind text, p_shift_type_id uuid)
 CREATE OR REPLACE FUNCTION public.institution_confirm_rule_note_wish(p_institution_id uuid, p_note_id uuid, p_staff_id uuid, p_weekday integer, p_kind text, p_shift_type_id uuid)

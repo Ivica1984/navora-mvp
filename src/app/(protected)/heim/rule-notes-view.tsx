@@ -6,7 +6,8 @@ import {
   confirmRuleNoteStaffing, confirmRuleNoteWish, addRuleNote, deleteRuleNote, markRuleNoteNotMappable,
 } from "@/features/home-plan/commands";
 import {
-  NOTE_MAX, NOTE_TEXT, WEEKDAYS, confirmedNotes, confirmedText, drafts, notMappable, noteScope, type RuleNote,
+  NOTE_MAX, NOTE_TEXT, WEEKDAYS, confirmedNotes, confirmedText, drafts, lowerText, notMappable, noteScope,
+  type LowerRequest, type RuleNote,
 } from "@/features/home-plan/rule-notes";
 import { GRADE_CHOICES, type Plan } from "@/features/home-plan/rules";
 
@@ -46,7 +47,9 @@ export function NotConsideredList({ plan, notes }: { plan: Plan; notes: RuleNote
 }
 
 /** Settings (lead): write a note, confirm it in the existing form, mark it not mappable, or delete it. */
-export function RuleNotesPanel({ plan, notes, back, newKey }: { plan: Plan; notes: RuleNote[] | null; back: string; newKey: string }) {
+export function RuleNotesPanel({ plan, notes, back, newKey, lower = null }: {
+  plan: Plan; notes: RuleNote[] | null; back: string; newKey: string; lower?: LowerRequest | null;
+}) {
   const inst = plan.institution.id;
   return (
     <div id="heim-rule-notes" className="grid content-start gap-3 rounded-lg border border-stone-300 bg-white p-3 lg:col-span-2" data-testid="heim-rule-notes">
@@ -81,7 +84,7 @@ export function RuleNotesPanel({ plan, notes, back, newKey }: { plan: Plan; note
       ) : (
         <>
           <NoteGroup plan={plan} title="Entwurf: noch nicht wirksam" items={drafts(notes)} empty="Keine Entwürfe.">
-            {(n) => <DraftNote plan={plan} n={n} back={back} />}
+            {(n) => <DraftNote plan={plan} n={n} back={back} lower={lower?.note === n.id ? lower : null} />}
           </NoteGroup>
           <NoteGroup plan={plan} title="Bestätigt" items={confirmedNotes(notes)} empty="Keine bestätigten Notizen.">
             {(n) => {
@@ -127,12 +130,39 @@ function NoteGroup({ plan, title, items, empty, children }: {
   );
 }
 
-function DraftNote({ plan, n, back }: { plan: Plan; n: RuleNote; back: string }) {
+/**
+ * CGR-305 (b): the answer `would_lower` comes back here, beside its note: «bisher → neu» with the rule the plan holds now,
+ * and one button that sends the same values with `confirmLower`. «Nicht senken» only leaves; nothing was written.
+ */
+function LowerBox({ plan, n, back, r }: { plan: Plan; n: RuleNote; back: string; r: LowerRequest }) {
+  const cell = plan.cells.find((c) => c.station_id === r.station && c.shift_type_id === r.shift) ?? null;
+  return (
+    <div role="alert" className="grid gap-2 rounded-md border border-amber-500 bg-amber-50 p-2 text-sm text-amber-950" data-testid="heim-note-lower">
+      <p className="font-bold">{NOTE_TEXT.lowerTitle}</p>
+      <p className="break-words" data-testid="heim-note-lower-values">{lowerText(plan, r, cell)}</p>
+      <p className="text-xs">{NOTE_TEXT.lowerStays}</p>
+      <div className="flex flex-wrap gap-2">
+        <form action={confirmRuleNoteStaffing}>
+          <Hidden values={{
+            institution: plan.institution.id, note: n.id, back, station: r.station, shift: r.shift, total: String(r.total),
+            gradeCount: String(r.count), grade: r.grade ?? "", confirmLower: "1",
+          }} />
+          <button type="submit" className={btnPrimary} data-testid="heim-note-confirm-lower">Senken bestätigen</button>
+        </form>
+        <a href={`${back}#heim-rule-notes`} className={`${btn} inline-flex items-center`} data-testid="heim-note-lower-cancel">Nicht senken</a>
+      </div>
+    </div>
+  );
+}
+
+function DraftNote({ plan, n, back, lower }: { plan: Plan; n: RuleNote; back: string; lower: LowerRequest | null }) {
   const inst = plan.institution.id;
   const ids = { institution: inst, note: n.id, back };
   return (
     <>
       <p className="text-xs font-semibold">{NOTE_TEXT.noAi}</p>
+      {lower ? <LowerBox plan={plan} n={n} back={back} r={lower} /> : null}
+      <p className="text-xs text-secondary" data-testid="heim-note-every-day">{NOTE_TEXT.everyDay}</p>
       <form action={confirmRuleNoteStaffing} className="flex flex-wrap items-end gap-2" data-testid="heim-note-staffing-form">
         <Hidden values={ids} />
         <label className="grid gap-1 text-sm">Station

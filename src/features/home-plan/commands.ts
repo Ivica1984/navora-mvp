@@ -16,6 +16,7 @@ import {
   expectedLimits, expectedMonthTarget, expectedShiftClass, expectedStaffPlanning, expectedThreshold, parseWhole, readLimitsForm,
   readMonthTargetForm, readShiftClassForm, readStaffPlanningForm, readThresholdForm,
 } from "./planning-inputs";
+import { withLowerRequest } from "./rule-notes";
 import { validateSplitShift } from "./split";
 import { ABSENCE_KINDS, HOME_PLAN_PATH, isPlanningRule, parseRules, safeReturnPath, sameOrderChoice, carriesApplyRun, withAffected, withApplyRun, withDraftCounts, withHandChanges, withMessage, withProposal, withWarning, withoutProposal } from "./rules";
 
@@ -24,7 +25,7 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const time = z.string().regex(/^\d{2}:\d{2}$/);
 const grade = z.enum(["ags_eba", "fage_efz", "nurse_hf_fh"]);
 
-type Result = { result?: string; problems?: string[] };
+type Result = { result?: string; problems?: string[]; lowered?: boolean };
 
 // HD-PEN-HAND-F1-F1 (CGR-293 (b), AUT-251): the three forms the warning box links to (Pensum, Monatssoll, Wochensoll)
 // keep a pending hand assignment (`warnung`) after every result, so a refused value never drops it silently.
@@ -568,15 +569,20 @@ const NOTE_PROBLEM: Record<string, string> = {
   key_missing: "note_key_missing", input_not_valid: "note_rule_not_valid", not_draft: "note_not_draft", not_found: "note_not_found",
 };
 
-async function runNote(op: string, args: Record<string, unknown>, done: string, again: string, back: string): Promise<never> {
+async function runNote(
+  op: string, args: Record<string, unknown>, done: string, again: string, back: string,
+  answer?: (r: Result) => string | null,
+): Promise<never> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.rpc(op as never, args as never);
   let code = done;
+  let target: string | null = null;
   if (error) {
     logEvent("warn", "command.failed", { op, ...errorFields(error) });
     code = "failed";
   } else {
     const r = (data ?? {}) as Result;
+    target = answer?.(r) ?? null;
     if (r.result === "duplicate") code = again;
     else if (r.result === "rejected") code = "rejected";
     else if (r.result !== "ok") {
@@ -585,7 +591,7 @@ async function runNote(op: string, args: Record<string, unknown>, done: string, 
     }
   }
   revalidatePath(HOME_PLAN_PATH);
-  redirect(`${withMessage(back, code)}#heim-rule-notes`);
+  redirect(target ?? `${withMessage(back, code)}#heim-rule-notes`);
 }
 
 export async function addRuleNote(form: FormData) {
@@ -614,10 +620,18 @@ export async function confirmRuleNoteStaffing(form: FormData) {
     institution: str(form, "institution"), note: str(form, "note"), station: str(form, "station"), shift: str(form, "shift"),
     grade: str(form, "grade"),
   }, back);
+  // CGR-305: only the button of the «bisher → neu» box sends confirmLower; the database still decides whether it lowers.
+  const confirmLower = str(form, "confirmLower") === "1";
   await runNote("institution_confirm_rule_note_staffing", {
     p_institution_id: v.institution, p_note_id: v.note, p_station_id: v.station, p_shift_type_id: v.shift,
-    p_required_total: total, p_required_grade: v.grade, p_required_grade_count: count,
-  }, "note_confirmed", "note_already_confirmed", back);
+    p_required_total: total, p_required_grade: v.grade, p_required_grade_count: count, p_confirm_lower: confirmLower,
+  }, "note_confirmed", "note_already_confirmed", back, (r) => {
+    if (r.result === "would_lower") {
+      return `${withLowerRequest(back, { note: v.note, station: v.station, shift: v.shift, total, grade: v.grade, count })}#heim-rule-notes`;
+    }
+    if (r.result === "ok" && r.lowered === true) return `${withMessage(back, "note_lowered")}#heim-rule-notes`;
+    return null;
+  });
 }
 
 export async function confirmRuleNoteWish(form: FormData) {
