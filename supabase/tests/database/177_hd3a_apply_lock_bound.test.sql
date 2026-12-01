@@ -50,9 +50,16 @@ create function pg_temp.lead() returns text language sql as $$ select '00000000-
 create function pg_temp.inst() returns uuid language sql as $$ select '00000000-0000-4000-a000-0000000004c1'::uuid $$;
 create function pg_temp.d(n int) returns date language sql as $$ select (private.at_zurich(private.now()))::date + 120 + n $$;
 -- Exclusive advisory locks on one 64-bit key held by this backend (pg_advisory_xact_lock(bigint) → objsubid 1).
+-- HD-3c-0-S1 (migration 0200): institution_set_staffing_rule now also takes a staffing-rule key per cell
+-- ('institution_staffing_rule:<station>:<shift>', CGR-308 (a)); the fixture's rule writes hold those keys until the test
+-- transaction ends. They are another key namespace, so they are left out here: this counts the plan-cell (gap) locks only.
 create function pg_temp.n_cell_locks() returns int language sql as $$
-  select count(*)::int from pg_locks where locktype = 'advisory' and pid = pg_backend_pid() and objsubid = 1
-    and mode = 'ExclusiveLock' and granted
+  select count(*)::int from pg_locks l where l.locktype = 'advisory' and l.pid = pg_backend_pid() and l.objsubid = 1
+    and l.mode = 'ExclusiveLock' and l.granted
+    and not exists (
+      select 1 from public.institution_staffing_rules r,
+        lateral (select hashtextextended('institution_staffing_rule:' || r.station_id::text || ':' || r.shift_type_id::text, 0) as k) h
+      where l.classid::bigint = ((h.k >> 32) & 4294967295) and l.objid::bigint = (h.k & 4294967295))
 $$;
 create function pg_temp.src(fn text) returns text language sql as $$
   select prosrc from pg_proc p join pg_namespace n on n.oid = p.pronamespace
