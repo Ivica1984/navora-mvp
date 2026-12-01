@@ -551,6 +551,21 @@ Was die Protokolle zeigen:
 - **Vor realen Personen offen:** wie bei HD-PEN-HAND (CR-263; G-COACH, §4).
 - **Folge:** HD-3d-0 (#2004, Brief freigegeben; Gate-Fenster nach dem Merge-up auf `recovery/main`).
 
+### HD-3d-0 Ersatz nach Abwesenheit im Heimplan, bis drei geprüfte Optionen, ein Befehl (Teilabnahme im Block HEIM-DP, FE-142)
+
+- **Status:** **für die Simulation teilabgenommen** (Gate «Simulation, synthetische Daten»; keine Freigabe für reale Personen und Daten). Entscheid geplanter PO-Lauf 2026-12-01 09:39 auf dem benannten integrierten Commit **`e58e2afb`** (enthält den Merge-Commit `b784c541` von #2004; Abstammung vom PO mit git geprüft). Kriterien: `docs/agents/briefs/HD-3d-0.md` (freigegeben 2026-11-30 13:39).
+- **Umfang:** Fällt eine eingeteilte Person aus, zeigt `/heim` auf ihrem Dienst «Ersatz suchen» mit höchstens drei geprüften Optionen (freie Person, Wechsel im Haus; eine Option mit Warnung nur nach allen ohne Warnung, nicht vorausgewählt, mit namentlicher Bestätigung; `rest`-Warnung nie); ein Befehl (Migration 0197 `hd3d0_apply_replacement`) teilt den Ersatz ein, gibt den Dienst der abwesenden Person frei und schreibt eine Audit-Zeile; gleicher zweiter Aufruf `already_applied`, veralteter Stand `stale`.
+- **Nachweis (vom PO gelesen, nicht selbst ausgeführt):**
+  - Gates auf `e531edfa`: `uxa-gate` clear (7300013252), `cra-gate` clear (7300015808), `aia-gate` clear (7303920084); Merge-Protokoll [7304362397](https://github.com/Ivica1984/navora-mvp/pull/2004#issuecomment-7304362397).
+  - `ci` 46600437449 auf `b784c541`: `app` «Tests 2317 passed», `db` «Files=193, Tests=8230» PASS, `e2e` «279 passed», `ui-screenshots`, `staging`, `codeql` `success`. Migration 0197 auf `navora-staging` durch den `staging`-Job 142486674367 (Lauf 46600516874 auf `e58e2afb`): «Applying migration 20261021000197_hd3d0_apply_replacement.sql…».
+  - **Auf Staging ausgeführt:** `staging-smoke` 46600437011 Job 142480176490 auf `b784c541`, gegen Render mit `e58e2afb`: «15 passed», inkl. **Pfad 15** (Ersatz nach Abwesenheit). Staging-Bericht `eng` [7305003498](https://github.com/Ivica1984/navora-mvp/pull/2004#issuecomment-7305003498): Render-Deploy `dep-dc77kj919sls73dimi70` live mit `e58e2afb`, Datenbank bis `20261021000197` (`staging-version` 46600516914 «app and database match»).
+  - `ci-repeat` 46603136487 auf **`e58e2afb`** (Branch `repeat/hd3d0-accept-e58e2af`, vom PO um 09:00 gepusht): 22/22 `success`; Fenster-Urteil Job 142497978173 «Inside the e2e acceptance window: start 2026-12-01 09:00, end 2026-12-01 09:18». Alle 20 Versuchs-Rohprotokolle vom PO heruntergeladen: `db` ×10 «Files=193, Tests=8230», «Result: PASS»; die Zeilen «17 failed» / «44 failed» sind die erwarteten Rot-Vorher-Fixtures in «ok»-Zeilen; `e2e` ×10 «279 passed», keine failed-, skipped- oder flaky-Zeile.
+- **Abgenommen:** Fällt jemand aus, sucht die Heimleitung nicht mehr selbst: sie sieht wenige geprüfte Optionen mit Begründung und bestätigt eine mit einem Klick; keine harte Regel wird je angeboten.
+- **KI-Ehrlichkeit:** Optionen, Reihenfolge und Prüfung **feste, prüfbare Regel**; fester Text; kein Testersatz; kein KI-Modell. D-35 Regel A unverändert.
+- **Bekannte Grenzen:** HD-3d-0-F1 (OPEN; CGR-310, CGR-311, AUT-290: der Wechsel, der die fehlende Fachstufe herstellt, darf nie durch die Optionsgrenze wegfallen; vor realen Bewohnenden), HD-3d-0-F2 (OPEN; UXR-358, UXR-360, UXR-362 bis UXR-364), AUT-289; HD-3d-F1 (Anrechnung des Abwesenheitstags), HD-3d-F5 (`rest`-Warnung, `lca`, UNKNOWN).
+- **Vor realen Personen offen:** wie bei HD-PEN-HAND (CR-263; G-COACH, §4) und HD-3d-0-F1.
+- **Folge:** HD-TXT-F3 (#2006; Gate-Fenster geöffnet 09:39 auf `26a9c9e7`).
+
 ## 3. Offene Testfälle und was vor einer Abnahme zu beheben ist
 
 | Block | Offen | Vor der Abnahme zu tun |
@@ -611,3 +626,4 @@ Was die Protokolle zeigen:
 - 2026-11-30 09:39 (`po`): Blockakte HD-3b (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `c5b64bd5`, `ci-repeat` 46383828946 22/22 im Fenster, Datenbank 20261021000195; auf Staging ausgeführt (Pfad 13, `staging-smoke` 13/13 auf `9a8de28e`)).
 - 2026-11-30 12:39 (`po`): Blockakte FIELD-ERR-F2 (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `629585c5`, `ci-repeat` 46411490194 22/22 im Fenster, Datenbank 20261021000195; auf Staging als Regression ausgeführt (`staging-smoke` 13/13 auf `865173b5`); Abbruch nur in CI auslösbar).
 - 2026-12-01 02:39 (`po`): Blockakte HD-3c-0 (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `532abb21`, `ci-repeat` 46555220619 22/22 im Fenster, Datenbank 20261021000196; auf Staging ausgeführt (Pfad 14, `staging-smoke` 14/14 gegen `8f95e210`)).
+- 2026-12-01 09:39 (`po`): Blockakte HD-3d-0 (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `e58e2afb`, `ci-repeat` 46603136487 20/20).
