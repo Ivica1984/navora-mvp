@@ -3,7 +3,7 @@ import { minutesBack, zurichDay } from "../e2e/support/durchgang-time";
 import { TAKE_HEADING } from "@/features/field/heading";
 import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, weekStart } from "@/features/home-plan/rules";
-import { assertBelowRowCap, busyFromOrderLines, freeDayOffset, mondaysOverlapping, monthCellCodes, orderDaysFromLines, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, stagingTarget, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
+import { assertBelowRowCap, type HandChange, path18HandChange, busyFromOrderLines, freeDayOffset, mondaysOverlapping, monthCellCodes, orderDaysFromLines, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, stagingTarget, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
 // `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
@@ -1217,12 +1217,18 @@ test("path 17: the home lowers a minimum staffing in the form, is asked first, l
 //   Negative (migration 0199 on staging): month proposal A open in one tab, a newer week proposal B inside the month in a
 //   second tab; «übernehmen» of A with one row changed by hand is refused («nicht übernommen … nichts eingeteilt»), the
 //   app lands on B, and the month grid still shows no shift.
-//   Positive: a new month proposal C (newer than B), one row changed by hand to another person the rules allow there,
-//   «übernehmen» → back in the month view, «1 Zeile von Hand geändert.», the month grid shows every taken-over shift,
-//   among them the changed row with its new person and not with the proposed one.
+//   Positive: a new month proposal C (newer than B), one row changed by hand, «übernehmen» → back in the month view,
+//   «1 Zeile von Hand geändert.», the month grid shows every taken-over shift and not the proposed person on the changed
+//   row. The hand change (PO decision variant (a), #2057 comment 7323236565, `path18HandChange`): another person the
+//   rules allow there if any row offers one (then that row stands in the grid with the new person); only otherwise row 0
+//   set to «— Dienst entfernen —» (then that row is not in the grid). The run log names which case ran.
 //   Reset: every shift the take-over saved is removed with the existing «entfernen» of the week view (as paths 7, 8, 13);
 //   a removal that does not happen fails the path. Then the month grid shows no shift at all, else the path is red.
-// What stays on staging by design (as paths 7, 13, 16): the three stored proposals A, B, C and their audit lines.
+// What stays on staging by design (as paths 7, 13, 16): the three stored proposals A, B, C and their audit lines. The app
+// has no path that deletes a stored proposal (table `institution_draft_proposals`, no grant to `authenticated`, written
+// only by its security definer commands), and a stored proposal shows no shift in the month grid, so it never blocks the
+// setup loop (it counts only shifts in the grid, at most PATH18_MAX_MONTHS months). Older stored proposals of earlier
+// runs are older than A, B, C, so the 0199 supersede rule never refuses C because of them.
 const monthCells = async (page: Page, from: string, to: string) => {
   const grid = page.getByTestId("heim-month");
   await expect(grid).toBeVisible();
@@ -1290,23 +1296,19 @@ test("path 18: the home changes one row of a month proposal by hand, takes it ov
     }
     return out;
   };
-  // One row by hand: the first row whose select offers another person (its day opened first if closed).
-  const changeOneRow = async (): Promise<{ index: number; to: string }> => {
-    const rows = draft.getByTestId("heim-draft-row");
-    const n = await rows.count();
-    for (let i = 0; i < n; i++) {
-      const select = rows.nth(i).getByTestId("heim-draft-row-select");
-      const options = await select.locator("option").evaluateAll((os) => os.map((o) => ({ value: (o as HTMLOptionElement).value, text: o.textContent ?? "" })));
-      // A person who has the grade the shift still needs first (no «ohne Stufe» mark after «·»), else any other person.
-      const others = options.slice(1).filter((o) => o.value !== "");
-      const other = others.find((o) => !o.text.includes("·")) ?? others[0];
-      if (!other) continue;
-      const day = rows.nth(i).locator("xpath=ancestor::details[1]");
-      if (!(await day.evaluate((d) => (d as HTMLDetailsElement).open))) await day.getByTestId("heim-draft-day-summary").click();
-      await select.selectOption(other.value);
-      return { index: i, to: other.text.replace(/\s*·.*$/, "").replace(/\s*\([^)]*\)\s*$/, "").trim() };
-    }
-    throw new Error("staging-smoke path 18: no row of the month proposal offers another person");
+  // One row by hand (PO decision variant (a), #2057 comment 7323236565): another person on the first row that offers
+  // one; only if no row offers one (the staging data of run 46721240050), row 0 is set to «— Dienst entfernen —», the
+  // same hand change as path 13's fallback. The run log names which case ran (one line, synthetic home only).
+  const changeOneRow = async (label: string): Promise<HandChange> => {
+    const selects = draft.getByTestId("heim-draft-row-select");
+    const options = await selects.evaluateAll((ss) => ss.map((s) => [...(s as HTMLSelectElement).options].map((o) => ({ value: o.value, text: o.textContent ?? "" }))));
+    const change = path18HandChange(options);
+    const row = draft.getByTestId("heim-draft-row").nth(change.index);
+    const day = row.locator("xpath=ancestor::details[1]");
+    if (!(await day.evaluate((d) => (d as HTMLDetailsElement).open))) await day.getByTestId("heim-draft-day-summary").click();
+    await row.getByTestId("heim-draft-row-select").selectOption(change.kind === "person" ? change.value : "");
+    console.log(`staging-smoke path 18 (${label}): hand change = ${change.kind === "person" ? "person changed on row " + change.index : "row 0 removed (no row offers another person)"}`);
+    return change;
   };
 
   // Negative: the older month proposal A, still open in this tab, is refused after a newer week proposal B in another tab.
@@ -1317,7 +1319,7 @@ test("path 18: the home changes one row of a month proposal by hand, takes it ov
   const b = await propose(other, `/heim?ansicht=woche&datum=${weekStart(addDays(from, 10))}`, "woche");
   await other.close();
   expect(b).not.toBe(a);
-  await changeOneRow();
+  await changeOneRow("proposal A");
   await submitAndWait(page, draft.getByTestId("heim-draft-apply-top"));
   await expect(page.getByTestId("heim-message")).toHaveText(messageText("proposal_superseded")!.text);
   await expect(page).toHaveURL(new RegExp(`vorschlag=${b}`));
@@ -1329,7 +1331,7 @@ test("path 18: the home changes one row of a month proposal by hand, takes it ov
   expect(c).not.toBe(b);
   await expect(draft.getByTestId("heim-draft-mark")).toContainText("Vorschlag laut App");
   const shown = await read();
-  const changed = await changeOneRow();
+  const changed = await changeOneRow("proposal C");
   await submitAndWait(page, draft.getByTestId("heim-draft-apply-top"));
   await expect(page).toHaveURL(/ansicht=monat/);
   await expect(page).not.toHaveURL(/vorschlag=/);
@@ -1338,12 +1340,20 @@ test("path 18: the home changes one row of a month proposal by hand, takes it ov
   await expect(page.getByTestId("heim-hand-changes")).toHaveText(/^1 Zeile von Hand geändert\./);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   const applied = Number(/: (\d+) Dienste? eingeteilt/.exec((await message.textContent()) ?? "")![1]);
-  const expected = shown.map((r, i) => (i === changed.index ? { ...r, person: changed.to } : r));
   const cells = await monthCells(page, from, to);
   const has = (r: Row) => (cells.get(r.person)?.get(r.date) ?? []).includes(r.shift);
-  // The changed row stands in the grid with its new person, and the proposed person does not hold that shift there.
-  expect(has(expected[changed.index]), `staging-smoke path 18: the changed row (${expected[changed.index].date} ${expected[changed.index].shift}) is not in the month grid`).toBe(true);
-  expect(has(shown[changed.index]), "staging-smoke path 18: the proposed person still holds the changed row").toBe(false);
+  const at = shown[changed.index];
+  // The proposed person does not hold the changed row in either case.
+  expect(has(at), `staging-smoke path 18: the proposed person still holds the changed row (${at.date} ${at.shift})`).toBe(false);
+  let expected: Row[];
+  if (changed.kind === "person") {
+    // The changed row stands in the grid with its new person.
+    expected = shown.map((r, i) => (i === changed.index ? { ...r, person: changed.to } : r));
+    expect(has(expected[changed.index]), `staging-smoke path 18: the changed row (${at.date} ${at.shift}) is not in the month grid with ${changed.to}`).toBe(true);
+  } else {
+    // The removed row is not taken over: every other row is expected, this one is not.
+    expected = shown.filter((_, i) => i !== changed.index);
+  }
   // Every applied shift is in the grid; a refused one (database re-check, «teilweise») is not, so the counts agree.
   const saved = expected.filter(has);
   expect(saved.length, "staging-smoke path 18: the month grid shows as many taken-over shifts as the message names").toBe(applied);
