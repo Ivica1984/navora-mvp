@@ -1303,6 +1303,44 @@ isOneToOne: false
       referencedColumns: ["id","institution_id"]
     }
                   ]
+                },"institution_rule_notes": {
+                  Row: {
+                    "body": string,"confirmed_values": Json | null,"create_key": string,"created_at": string,"created_by": string | null,"decided_at": string | null,"decided_by": string | null,"id": string,"institution_id": string,"shift_type_id": string | null,"station_id": string | null,"status": string,"target": string | null,"wish_staff_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"confirmed_values"?: Json | null,"create_key": string,"created_at"?: string,"created_by"?: string | null,"decided_at"?: string | null,"decided_by"?: string | null,"id"?: string,"institution_id": string,"shift_type_id"?: string | null,"station_id"?: string | null,"status"?: string,"target"?: string | null,"wish_staff_id"?: string | null
+                  }
+                  Update: {
+                    "body"?: string,"confirmed_values"?: Json | null,"create_key"?: string,"created_at"?: string,"created_by"?: string | null,"decided_at"?: string | null,"decided_by"?: string | null,"id"?: string,"institution_id"?: string,"shift_type_id"?: string | null,"station_id"?: string | null,"status"?: string,"target"?: string | null,"wish_staff_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "institution_rule_notes_institution_id_fkey"
+      columns: ["institution_id"]
+isOneToOne: false
+      referencedRelation: "institutions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "institution_rule_notes_shift_type_id_institution_id_fkey"
+      columns: ["shift_type_id","institution_id"]
+isOneToOne: false
+      referencedRelation: "institution_shift_types"
+      referencedColumns: ["id","institution_id"]
+    },{
+      foreignKeyName: "institution_rule_notes_station_id_institution_id_fkey"
+      columns: ["station_id","institution_id"]
+isOneToOne: false
+      referencedRelation: "institution_stations"
+      referencedColumns: ["id","institution_id"]
+    },{
+      foreignKeyName: "institution_rule_notes_wish_staff_id_institution_id_fkey"
+      columns: ["wish_staff_id","institution_id"]
+isOneToOne: false
+      referencedRelation: "institution_staff"
+      referencedColumns: ["id","institution_id"]
+    }
+                  ]
                 },"institution_shift_types": {
                   Row: {
                     "block1_ends_at": string | null,"block2_starts_at": string | null,"code": string,"ends_at": string,"id": string,"institution_id": string,"label": string,"shift_class": string | null,"sort": number,"starts_at": string
@@ -3590,6 +3628,9 @@ isOneToOne: false
 "handle_exception":
 { Args: { "p_idempotency_key": string,"p_key": string,"p_kind": string,"p_text": string }; Returns: string
                            },
+"institution_add_rule_note":
+{ Args: { "p_body": string,"p_idempotency_key": string,"p_institution_id": string,"p_shift_type_id": string,"p_station_id": string }; Returns: Json
+                           },
 "institution_add_staff":
 { Args: { "p_display_name": string,"p_grade": string,"p_home_station_id": string,"p_institution_id": string }; Returns: Json
                            },
@@ -3605,6 +3646,15 @@ isOneToOne: false
 "institution_assign_staff":
 { Args: { "p_confirm_rules"?: (string)[],"p_institution_id": string,"p_shift_type_id": string,"p_staff_id": string,"p_station_id": string,"p_work_date": string }; Returns: Json
                            },
+"institution_confirm_rule_note_staffing":
+{ Args: { "p_confirm_lower"?: boolean,"p_institution_id": string,"p_note_id": string,"p_required_grade": string,"p_required_grade_count": number,"p_required_total": number,"p_shift_type_id": string,"p_station_id": string }; Returns: Json
+                           },
+"institution_confirm_rule_note_wish":
+{ Args: { "p_institution_id": string,"p_kind": string,"p_note_id": string,"p_shift_type_id": string,"p_staff_id": string,"p_weekday": number }; Returns: Json
+                           },
+"institution_delete_rule_note":
+{ Args: { "p_institution_id": string,"p_note_id": string }; Returns: Json
+                           },
 "institution_discard_gap_order":
 { Args: { "p_gap_order_id": string }; Returns: Json
                            },
@@ -3616,6 +3666,9 @@ isOneToOne: false
                            },
 "institution_load_example":
 { Args: { "p_institution_id": string,"p_week_start": string }; Returns: Json
+                           },
+"institution_mark_rule_note_not_mappable":
+{ Args: { "p_institution_id": string,"p_note_id": string }; Returns: Json
                            },
 "institution_plan":
 { Args: { "p_from": string,"p_institution_id": string,"p_to": string }; Returns: Json
@@ -3634,6 +3687,9 @@ isOneToOne: false
                            },
 "institution_remove_absence":
 { Args: { "p_absence_id": string }; Returns: Json
+                           },
+"institution_rule_notes":
+{ Args: { "p_institution_id": string }; Returns: Json
                            },
 "institution_send_gap_order":
 { Args: { "p_activity_tags": (string)[],"p_gap_order_id": string,"p_grade": string,"p_idempotency_key": string,"p_postcode": string,"p_radius_km": number,"p_required_tags": (string)[] }; Returns: Json

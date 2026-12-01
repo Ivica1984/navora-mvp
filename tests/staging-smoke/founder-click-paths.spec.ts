@@ -947,3 +947,73 @@ test("path 13: the home changes one row of a stored proposal by hand, takes it o
     await expect(chip).toHaveCount(0);
   }
 });
+
+// Path 14 (HD-3c-0, brief docs/agents/briefs/HD-3c-0.md; ADR-239): the home writes a rule in its own words, confirms it in
+// the existing form, marks a second note «nicht als Regel abbildbar», reads it in the week view's list «Der Plan beachtet
+// diese Punkte nicht.» and deletes both notes. The confirmation re-writes a cell rule with exactly the values it already
+// has, so the staffing of Testheim Rhein does not change. Named limit: the existing command clears the cell's example
+// mark (`example = false`, values unchanged); the path prefers a cell that has no example mark, so at most one cell of
+// staging ever loses it. Only what a person sees is asserted; no row of the run stays.
+test("path 14: the home writes a rule in its own words, confirms it in the form, marks one not mappable, deletes both (390 px)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const mark = `Smoke ${process.env.GITHUB_RUN_ID ?? Date.now()}`;
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await page.getByTestId("heim-load-example").click();
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+  await page.goto("/heim?ansicht=einstellungen");
+  // A cell that has a rule, without the example mark if there is one.
+  const ruled = page.locator('[data-testid="heim-rule-form"][data-rule="yes"]');
+  const plain = ruled.and(page.locator('[data-example="no"]'));
+  const cell = (await plain.count()) > 0 ? plain.first() : ruled.first();
+  await expect(cell).toBeVisible();
+  const st = (await cell.getAttribute("data-station-id")) ?? "";
+  const sh = (await cell.getAttribute("data-shift-id")) ?? "";
+  const total = await cell.locator('input[name="total"]').inputValue();
+  const count = await cell.locator('input[name="gradeCount"]').inputValue();
+  const grade = await cell.locator('select[name="grade"]').inputValue();
+
+  const add = async (text: string) => {
+    const form = page.getByTestId("heim-note-add");
+    await form.getByTestId("heim-note-text").fill(text);
+    await submitAndWait(page, form.getByTestId("heim-note-save"));
+    await expect(page.getByTestId("heim-message")).toHaveText(messageText("note_added")?.text ?? "");
+    return page.getByTestId("heim-note").filter({ hasText: text });
+  };
+  const ruleNote = await add(`${mark} Regel wie im Formular`);
+  await expect(ruleNote).toHaveAttribute("data-status", "draft");
+  await expect(ruleNote).toContainText("Keine KI. Formular selbst ausfüllen.");
+  const f = ruleNote.getByTestId("heim-note-staffing-form");
+  await f.getByTestId("heim-note-station").selectOption(st);
+  await f.getByTestId("heim-note-shift").selectOption(sh);
+  await f.getByTestId("heim-note-total").fill(total);
+  await f.getByTestId("heim-note-grade-count").fill(count);
+  await f.getByTestId("heim-note-grade").selectOption(grade);
+  await submitAndWait(page, f.getByTestId("heim-note-confirm-staffing"));
+  await expect(page.getByTestId("heim-message")).toHaveText(messageText("note_confirmed")?.text ?? "");
+  const confirmed = page.getByTestId("heim-note").filter({ hasText: `${mark} Regel wie im Formular` });
+  await expect(confirmed).toHaveAttribute("data-status", "confirmed");
+  await expect(confirmed.getByTestId("heim-note-state")).toHaveAttribute("data-effective", "yes");
+  // The cell rule is unchanged.
+  const after = page.locator(`[data-testid="heim-rule-form"][data-station-id="${st}"][data-shift-id="${sh}"]`);
+  await expect(after.locator('input[name="total"]')).toHaveValue(total);
+
+  const other = await add(`${mark} nicht abbildbar`);
+  await submitAndWait(page, other.getByTestId("heim-note-mark"));
+  await expect(page.getByTestId("heim-message")).toHaveText(messageText("note_marked")?.text ?? "");
+  await page.goto("/heim?ansicht=woche");
+  const list = page.getByTestId("heim-not-considered");
+  await expect(list).toContainText("Der Plan beachtet diese Punkte nicht.");
+  await expect(list.getByTestId("heim-not-considered-item").filter({ hasText: `${mark} nicht abbildbar` })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  await page.goto("/heim?ansicht=einstellungen");
+  for (const t of [`${mark} Regel wie im Formular`, `${mark} nicht abbildbar`]) {
+    await submitAndWait(page, page.getByTestId("heim-note").filter({ hasText: t }).getByTestId("heim-note-delete"));
+    await expect(page.getByTestId("heim-message")).toHaveText(messageText("note_deleted")?.text ?? "");
+    await expect(page.getByTestId("heim-note").filter({ hasText: t })).toHaveCount(0);
+  }
+});
