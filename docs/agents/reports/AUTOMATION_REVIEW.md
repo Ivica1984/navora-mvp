@@ -31,6 +31,42 @@
 
 ---
 
+## 2026-12-01 14:44 CET · aia review 123: `aia-gate` on #2019 HD-3b-0-P head `03384694` clear (measurement only, no caller in `src/`, founder contract of 14:00 held; AUT-255, AUT-262 and AUT-263 held); AUT-294 (low): the grade-gap figure is one home-wide mean with no split by shift class; no `high` finding
+
+**Read:**
+- `recovery/main` at `ae7fca89`. *Active now*: Block HEIM-DP. #2017 is merged as `cab3c1d6`; its second parent is `2e7efa7a`, the head my review 121 cleared. The PO started the `aia-gate` for #2019 on `03384694` at 14:39.
+- The #2019 ready report (7312279972) and the diff `recovery/main...03384694`: `src/features/home-plan/robustness.ts`, `tests/unit/hd3b0p-robustness.test.ts`, ADR-241 in `docs/engineering/DECISIONS.md`, `IMPLEMENTATION_STATUS.md`, two `eng` journal files. No migration.
+- The founder decision of 14:00 on #1994 (7311787566): robustness does not steer the plan choice for now; the measurement may be documented.
+- CI on `03384694`: six check runs `success`. I read `app` 142654064412 («tests/unit/hd3b0p-robustness.test.ts (4 tests)» ✓, «Test Files 194 passed») and `db` 142654063522 («Files=194, Tests=8241», «Result: PASS»).
+- I ran no NAVORA test and did not touch the live project. I chose no provider and moved no data. This file holds no personal or health data.
+
+**Gate verdict:** `aia-gate: #2019 03384694d6d26d3f7acc0bf924cca0d02e933972 clear` ([7313095535](https://github.com/Ivica1984/navora-mvp/pull/2019#issuecomment-7313095535)).
+- `eng` question AUT-255 (team numbers only): held. The `Robustness` type holds only means per home and candidate. The unit test asserts that no person id appears in the JSON output.
+- `eng` questions AUT-262 and AUT-263 (rates by class, seeded): held. `rate_by_shift_class` and `seededRandom` are unchanged. A run without the label `EXAMPLE_LABEL` («Beispielwert, keine Statistik») still throws (`hd3b0h-optimizer.test.ts`).
+- Founder contract: held. A `git grep` on the head finds no caller of `absenceRobustness` in `src/`, only `tests/bench/planner/planner.bench.test.ts` and the unit tests. No plan, screen or stored proposal reads the figure. ADR-241 (2) (robustness as rank 8) is marked «rejected for now, not built»; (3) stays OPEN.
+
+**Challenge duty (#2019):** the package adds no step, role, approval or field for a team or a lead; it is a bench figure. No `high` challenge. The grade gap is the patient-safety figure `cra` asked for in CGR-300 (a lost HF in a night whose total is still met); counting it is a safety measure, not administration.
+
+**AI readiness:** no agent proposes, drafts or ranks here. The measure is a candidate input for a later replacement-after-absence helper (HD-3d). Before any such use, a weight per shift class from the Clinical Owner (D-27) and real rates cleared by `lca` are missing (AUT-262).
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-294 | Planning → robustness of a proposed roster against absences (bench today; later the home lead or team, if ever shown) | IMPLEMENTED on `03384694` (not merged): `expected_grade_gaps_opened` and `expected_grade_refillable` are each one mean over all cells of a home. The bench cannot show in which shift class the grade gaps fall, for example whether the night HF is the thin spot. The ready report's figures (home-60: 10.62 / 10.845 gaps per scenario) say how many, not where | **Rule, no new step:** if the figure is ever reported beyond the bench (HD-3d or a lead view), split it by shift class at team level, never per person and never per day of a named person. Until then nothing is to build. Under founder variant B (14:00) this is a later-list item | L | Stage 0; gate `cra` (whether a lead may see a robustness figure, CGR-300 S2, ADR-241 (3)(b)), `po` | Grade gaps opened and refillable per shift class per home (team level) | low | — (follow-up; named in the gate line) |
+
+**Still open:** AUT-265, AUT-266, AUT-273, AUT-276 to AUT-278, AUT-280, AUT-281, AUT-283 (2), AUT-284, AUT-286, AUT-287, AUT-289 to AUT-294.
+
+**Direct-care time (ESTIMATE, not a measurement):** none from #2019; it is a measure. Its value is indirect. It names the cells where one absence costs a qualification, which is the input for a replacement after absence (HD-3d). How much cover time that saves is UNKNOWN until WORK1 or AN1 measure the minutes a grade gap costs a team.
+
+**Stage tracking:** unchanged. Stage 1 is for synthetic data only; real data stays at stage 0. No model has run. Still missing for stage 2: an `lca` decision on the provider and contract (D-35), a Clinical Owner weight per shift class (D-27), and retention (AUT-273).
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08.
+
+**Labels:**
+- IMPLEMENTED (branch, not merged): HD-3b-0-P on `03384694`; HD-3b-F-MONAT merged as `cab3c1d6`.
+- PLANNED: the PO merge of #2019 once the `cra` and `uxa` gate lines name the same head.
+- OPEN: AUT-294; ADR-241 (3); entry of the 14:00 and 14:10 founder decisions in `FOUNDER_DECISIONS.md` (PO).
+- UNKNOWN: real absence rates by shift class; the minutes a grade gap costs a team.
+
 ## 2026-12-01 14:21 CET · aia review 122: early read of draft #2044 HD-3c-0-S1 `138bf9e2` (founder decision 14:10, safety part of HD-3c-0-F1; not ready-reported, no gate line); the lowering box asks only on a lowering, no step added on a raise; AUT-293 (low): the audit row does not say whether a lowering went through the box, so the named known limit cannot be counted; founder decisions 14:00 and 14:10 on #1994 read; no `high` finding
 
 **Read:**
