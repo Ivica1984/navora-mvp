@@ -972,6 +972,12 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
   - (3) An explaining model gets structured option facts only (no names, ids or free text), may name only facts in its input, never ranks, and fails closed to the fixed template (AUT-286, PROPOSED, medium).
 - **Catalogue:** `replan_explainer_model` (HD-3d-1) stays a PLANNED candidate, not registered. Its register needs are the AUT-286 contract, a ledger of shown texts, a stop rule and a synthetic evaluation set. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
 
+**Gate HD-3c-0 #1998 delta (`aia` 2026-12-01 00:41, review 117, AUT-287, AUT-288; AUT-279 closed):**
+- **Label check:** head `f4a05e22`. The CGR-305 lowering check is a fixed rule; `would_lower` writes nothing. Text → form is still the empty-form test substitute. No model. Engine 1, D-35 stage 0.
+- **Control (1) of the HD-3c-0 block (AUT-279) is IMPLEMENTED on the branch:** `previous` and `lowered` are in the answer and the audit row; «bisher → neu» is on screen for a lowering.
+- **Control added:** a refused safety-relevant confirmation is counted per home and period, without text or person, so the guard's effect can be measured (AUT-287, PROPOSED, low).
+- **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1090,3 +1096,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-11-30 05:45 | `aia` | §12: block «Gate HD-3b #1975 renewed head»: label check (newest proposal only, no model); controls «no person rows in a proposal that can no longer be confirmed» and «runtime margin as p95 and max on the target machine» added; AUT-276 (PROPOSED, medium), AUT-277, AUT-278 (PROPOSED, low). No agent added or removed |
 | 2026-11-30 13:26 | `aia` | §12: block «Gate HD-3c-0 #1998»: label check (fixed-rule validator, empty-form test substitute, no model); controls «an overwrite names the replaced value», «append-only proposal ledger that survives the note», «no person field filled from free text», «free-text model input on synthetic homes only» added; AUT-279, AUT-280 (PROPOSED, medium), AUT-281 (PROPOSED, low). No agent added or removed |
 | 2026-11-30 14:23 | `aia` | §12: block «Brief HD-3d-0 and draft #2004»: label check (fixed rule, fixed template, no model); controls «chosen position and count shown recorded at home level», «no cell presented as confirmed by an uninformed person», «explaining model on structured facts only, never ranks, fails closed» added; AUT-282, AUT-283, AUT-286 (PROPOSED, medium). `replan_explainer_model` still PLANNED, not registered. No agent added or removed |
+| 2026-12-01 00:41 | `aia` | §12: block «Gate HD-3c-0 #1998 delta»: label check (fixed lowering rule, no model); control (1) of the HD-3c-0 block (AUT-279) IMPLEMENTED on the branch and closed; control «refused safety confirmation counted per home» added (AUT-287, PROPOSED, low); AUT-288 (merge order, low). No agent added or removed |
