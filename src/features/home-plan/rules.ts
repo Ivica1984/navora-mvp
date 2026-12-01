@@ -749,7 +749,9 @@ const DONE_TEXT: Record<string, string> = {
   station_added: "Station hinzugefügt.",
   shift_saved: "Dienstart gespeichert.",
   rule_saved: "Vorgabe gespeichert.",
-  rule_lowered: "Vorgabe gespeichert. Die Mindestbesetzung ist gesenkt; ab dem nächsten Vorschlag gilt sie an jedem Tag.",
+  // HEIM-DP-R R3 (UXR-369): the rule is read live by the plan (institution_plan joins it without a date) and no rule
+  // write touches an assignment (pgTAP 202), so the texts say «ab sofort … auch an schon geplanten Tagen» and what stays.
+  rule_lowered: "Vorgabe gespeichert. Die Mindestbesetzung ist gesenkt und gilt ab sofort an jedem Tag, auch an schon geplanten Tagen. Bereits eingeteilte Dienste bleiben, wie sie sind.",
   example: "Beispieldaten geladen (synthetisch).",
   order_prepared: "Auftrag vorbereitet, noch nicht gesendet. Bitte prüfen und senden.",
   order_sent: "Auftrag gesendet: Angebot an alle passenden Teams gleichzeitig.",
@@ -764,8 +766,11 @@ const DONE_TEXT: Record<string, string> = {
   threshold_saved: "Abweichungsschwelle gespeichert.",
   note_added: "Notiz gespeichert (Entwurf). Sie wirkt erst, wenn Sie sie als Regel bestätigen.",
   note_already_added: "Diese Notiz ist schon gespeichert. Nichts wurde doppelt gespeichert.",
-  note_confirmed: "Bestätigt. Ab dem nächsten Vorschlag gilt die Formularregel an jedem Tag.",
-  note_lowered: "Bestätigt. Die Mindestbesetzung ist gesenkt; ab dem nächsten Vorschlag gilt sie an jedem Tag.",
+  note_confirmed: "Bestätigt. Die Mindestbesetzung gilt ab sofort an jedem Tag, auch an schon geplanten Tagen. Bereits eingeteilte Dienste bleiben, wie sie sind; bitte offene Plätze im Plan prüfen.",
+  // R3: a confirmed wish is read only by the proposal and shown in the replacement search (replace.ts), never by the
+  // plan cells, so «ab dem nächsten Vorschlag» is true for it.
+  note_wish_confirmed: "Bestätigt. Der Wunsch wird ab dem nächsten Vorschlag beachtet und bei der Ersatzsuche angezeigt. Bereits eingeteilte Dienste bleiben, wie sie sind.",
+  note_lowered: "Bestätigt. Die Mindestbesetzung ist gesenkt und gilt ab sofort an jedem Tag, auch an schon geplanten Tagen. Bereits eingeteilte Dienste bleiben, wie sie sind.",
   note_already_confirmed: "Diese Notiz ist schon bestätigt. Nichts wurde doppelt gespeichert.",
   note_marked: "Als «nicht als Regel abbildbar» markiert. Der Plan beachtet diesen Punkt nicht.",
   note_already_marked: "Diese Notiz ist schon als «nicht als Regel abbildbar» markiert.",

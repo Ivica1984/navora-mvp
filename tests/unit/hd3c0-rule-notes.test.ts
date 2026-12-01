@@ -83,7 +83,7 @@ describe("HD-3c-0 wording", () => {
     expect(NOTE_TEXT.notConsidered).toBe("Der Plan beachtet diese Punkte nicht.");
   });
   it("every note result code has a message; refusals are errors that say the note stays as it was", () => {
-    for (const c of ["note_added", "note_already_added", "note_confirmed", "note_already_confirmed", "note_marked", "note_already_marked", "note_deleted"]) {
+    for (const c of ["note_added", "note_already_added", "note_confirmed", "note_wish_confirmed", "note_already_confirmed", "note_marked", "note_already_marked", "note_deleted"]) {
       expect(messageText(c)?.kind, c).toBe("ok");
     }
     for (const c of ["note_text_not_valid", "note_key_missing", "note_rule_not_valid", "note_not_draft", "note_not_found",
@@ -130,7 +130,7 @@ describe("CGR-305: every day, and no silent lowering", () => {
   it("(b) the two new codes: would_lower is an error that says nothing was confirmed; lowered is ok", () => {
     expect(messageText("note_would_lower")).toEqual({ kind: "error", text: expect.stringMatching(/^Nichts wurde bestätigt: .*an jedem Tag/) });
     expect(messageText("note_lowered")?.kind).toBe("ok");
-    expect(messageText("note_confirmed")?.text).toMatch(/an jedem Tag\.$/);
+    expect(messageText("note_confirmed")?.text).toMatch(/ab sofort an jedem Tag/);  // R3 (UXR-369)
   });
 });
 

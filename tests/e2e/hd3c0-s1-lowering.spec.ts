@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
+import { messageText } from "@/features/home-plan/rules";
 
 // HD-3c-0-S1 (founder decision 2026-12-01 ca. 14:10, #1994 7311856050; `cra` CGR-308 (b), CGR-309; migration 0200):
 //   * the plain «Mindestbesetzung» form asks before it lowers («bisher → neu», nothing written), «Nicht senken» leaves;
@@ -108,7 +109,7 @@ test("HD-3c-0-S1: the plain form asks before it lowers, refuses a stale confirma
 
   // Confirmed with the value shown now: lowered, audited with previous 6.
   await page.getByTestId("heim-rule-confirm-lower").click();
-  await expect(page.getByTestId("heim-message")).toHaveText("Vorgabe gespeichert. Die Mindestbesetzung ist gesenkt; ab dem nächsten Vorschlag gilt sie an jedem Tag.");
+  await expect(page.getByTestId("heim-message")).toHaveText(messageText("rule_lowered")!.text);
   expect(ruleOf(st, sh)).toBe("2|nurse_hf_fh|1|f");
   expect(psql(`select concat_ws('|', changed -> 'previous' ->> 'required_total', changed ->> 'lowered') from public.institution_audit_events
                where command = 'institution_set_staffing_rule' and institution_id = '${INST}' and entity_id = '${st}' order by id desc limit 1`)).toBe("6|true");
@@ -149,7 +150,7 @@ test("HD-3c-0-S1: a note's «Senken bestätigen» after the cell changed writes 
   await expect(note()).toHaveAttribute("data-status", "draft");
   await expect(note().getByTestId("heim-note-lower-values")).toContainText("bisher 6 Personen, davon mindestens 1 HF → neu 2 Personen");
   await note().getByTestId("heim-note-confirm-lower").click();
-  await expect(page.getByTestId("heim-message")).toHaveText("Bestätigt. Die Mindestbesetzung ist gesenkt; ab dem nächsten Vorschlag gilt sie an jedem Tag.");
+  await expect(page.getByTestId("heim-message")).toHaveText(messageText("note_lowered")!.text);
   expect(ruleOf(st, sh)).toBe("2|nurse_hf_fh|1|f");
   await noSideScroll(page);
 });
