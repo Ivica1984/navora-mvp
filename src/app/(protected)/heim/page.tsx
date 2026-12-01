@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { zurichToday } from "@/features/orders/queries";
 import { getDraftPlan, getDraftProposal, getDraftRunRefusals, getMyInstitutions, newApplyId, getOrderChoices, getPlan, getRuleNotes, previewGapOrder } from "@/features/home-plan/queries";
-import { parseLowerRequest, type LowerRequest, type RuleNote } from "@/features/home-plan/rule-notes";
+import { parseLowerRequest, parseRuleLowerRequest, shownRuleValue, type LowerRequest, type RuleLowerRequest, type RuleNote } from "@/features/home-plan/rule-notes";
 import { CLASS_HELD_TEXT, WITHOUT_GRADE_MARK, describeStored, gradeDeltaText, handChangeParts, handChoices, openPlaces, placeGradeNeeds, proposedAtText, rowGradeNeeds, withoutGrade } from "@/features/home-plan/proposal";
 import { DRAFT_MARK, WORKING_TIME_LAW_MARK, buildDraft, gapReasonText, unmetWishReasonText, type DraftResult } from "@/features/home-plan/draft";
 import { absentPerson, blockedText, personReasonText, replacementOptions, warningText } from "@/features/home-plan/replace";
@@ -26,7 +26,7 @@ import {
 } from "@/features/home-plan/rules";
 import { PAGE_LABEL } from "@/lib/auth/nav";
 import { MonthTargetChoice } from "./month-target-choice";
-import { NotConsideredList, RuleNotesPanel } from "./rule-notes-view";
+import { NotConsideredList, RuleLowerBox, RuleNotesPanel } from "./rule-notes-view";
 
 // HD-1 / HD-2 (founder 2026-11-20; Blueprint §5.4 P4): the home plans its own staff. Week, month, plan per staff member
 // and the home's own settings. Every status comes from `institution_plan` (one source); every write is a database
@@ -221,7 +221,8 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
         <StaffView plan={plan} back={viewBack} person={person} personHref={(id) => href({ person: id })}
           prev={href({ datum: addDays(from, -1) })} next={href({ datum: addDays(to, 1) })} />
       ) : (
-        <SettingsView plan={plan} back={viewBack} notes={notes} noteKey={newApplyId()} lower={parseLowerRequest((k) => one(sp[k]))} />
+        <SettingsView plan={plan} back={viewBack} notes={notes} noteKey={newApplyId()} lower={parseLowerRequest((k) => one(sp[k]))}
+          ruleLower={parseRuleLowerRequest((k) => one(sp[k]))} />
       )}
     </main>
   );
@@ -801,8 +802,10 @@ function PersonPanel({ plan, staff, back, planner, prev, next }: {
   );
 }
 
-function SettingsView({ plan, back, notes, noteKey, lower }: {
+function SettingsView({ plan, back, notes, noteKey, lower, ruleLower }: {
   plan: Plan; back: string; notes: RuleNote[] | null; noteKey: string; lower: LowerRequest | null;
+  /** HD-3c-0-S1 (CGR-309): the «bisher → neu» box of the plain form after would_lower or stale. */
+  ruleLower: RuleLowerRequest | null;
 }) {
   const cells = indexCells(plan.cells);
   return (
@@ -869,11 +872,15 @@ function SettingsView({ plan, back, notes, noteKey, lower }: {
           {plan.stations.flatMap((s) =>
             plan.shift_types.map((t) => {
               const c = cells.get(`${plan.from}|${s.id}|${t.id}`);
-              return (
+              const asking = ruleLower && ruleLower.station === s.id && ruleLower.shift === t.id ? ruleLower : null;
+              return [
+                asking ? <div key={`lower-${s.id}-${t.id}`} className="md:col-span-2"><RuleLowerBox plan={plan} back={back} r={asking} /></div> : null,
                 <form key={`${s.id}-${t.id}`} action={setStaffingRule} className="flex flex-wrap items-end gap-2 rounded-md border border-stone-200 p-2"
                   data-testid="heim-rule-form" data-station={s.name} data-shift={t.code} data-station-id={s.id} data-shift-id={t.id}
                   data-rule={c && c.required_total !== null ? "yes" : "no"} data-example={c?.example ? "yes" : "no"}>
-                  <Hidden values={{ institution: plan.institution.id, station: s.id, shift: t.id, back }} />
+                  {/* HD-3c-0-S1 (CGR-308 (b), CGR-309): the value this form shows; a lowering then asks first. */}
+                  <Hidden values={{ institution: plan.institution.id, station: s.id, shift: t.id, back,
+                    prev: shownRuleValue(c && c.required_total !== null ? { required_total: c.required_total, required_grade: c.required_grade, required_grade_count: c.required_grade_count } : null) }} />
                   <p className="w-full text-sm font-semibold">{s.name} · {t.label} <span className="font-normal text-secondary">({c ? requirementText(c) : "keine Vorgabe"}{c?.example ? `, ${EXAMPLE_NOTE}` : ""})</span></p>
                   <label className="grid gap-1 text-sm">Personen
                     <input type="number" name="total" min={0} max={50} required defaultValue={c?.required_total ?? ""} className={`${input} w-20`} />
@@ -888,8 +895,8 @@ function SettingsView({ plan, back, notes, noteKey, lower }: {
                     </select>
                   </label>
                   <button type="submit" className={btn}>Speichern</button>
-                </form>
-              );
+                </form>,
+              ];
             }),
           )}
         </div>

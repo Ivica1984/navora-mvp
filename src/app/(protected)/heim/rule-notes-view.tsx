@@ -3,11 +3,11 @@
 // The form starts empty (no AI, no parser); only a station and shift type the Heimleitung chose for the note herself are
 // preselected. «wirksam» is shown only when the database says the current rule equals what was confirmed.
 import {
-  confirmRuleNoteStaffing, confirmRuleNoteWish, addRuleNote, deleteRuleNote, markRuleNoteNotMappable,
+  confirmRuleNoteStaffing, confirmRuleNoteWish, addRuleNote, deleteRuleNote, markRuleNoteNotMappable, setStaffingRule,
 } from "@/features/home-plan/commands";
 import {
-  NOTE_MAX, NOTE_TEXT, WEEKDAYS, confirmedNotes, confirmedText, drafts, lowerText, notMappable, noteScope,
-  type LowerRequest, type RuleNote,
+  NOTE_MAX, NOTE_TEXT, WEEKDAYS, confirmedNotes, confirmedText, drafts, lowerText, notMappable, noteScope, shownRuleValue,
+  type LowerRequest, type RuleLowerRequest, type RuleNote,
 } from "@/features/home-plan/rule-notes";
 import { GRADE_CHOICES, type Plan } from "@/features/home-plan/rules";
 
@@ -146,10 +146,38 @@ function LowerBox({ plan, n, back, r }: { plan: Plan; n: RuleNote; back: string;
           <Hidden values={{
             institution: plan.institution.id, note: n.id, back, station: r.station, shift: r.shift, total: String(r.total),
             gradeCount: String(r.count), grade: r.grade ?? "", confirmLower: "1",
+            // HD-3c-0-S1 (CGR-308 (b)): the «bisher» this box shows; the database lowers only that rule.
+            prev: shownRuleValue(cell),
           }} />
           <button type="submit" className={btnPrimary} data-testid="heim-note-confirm-lower">Senken bestätigen</button>
         </form>
         <a href={`${back}#heim-rule-notes`} className={`${btn} inline-flex items-center`} data-testid="heim-note-lower-cancel">Nicht senken</a>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * HD-3c-0-S1 (CGR-309, CGR-308 (b)): the plain staffing-rule form asks before it lowers. Same «bisher → neu» box as for a
+ * note; the button sends the same values with `confirmLower` and the «bisher» it shows (`prev`), so a rule changed in
+ * between is refused (stale) and the box is shown again with the current value.
+ */
+export function RuleLowerBox({ plan, back, r }: { plan: Plan; back: string; r: RuleLowerRequest }) {
+  const cell = plan.cells.find((c) => c.station_id === r.station && c.shift_type_id === r.shift) ?? null;
+  return (
+    <div role="alert" id="heim-rule-lower" className="grid gap-2 rounded-md border border-amber-500 bg-amber-50 p-2 text-sm text-amber-950" data-testid="heim-rule-lower">
+      <p className="font-bold">{NOTE_TEXT.lowerTitle}</p>
+      <p className="break-words" data-testid="heim-rule-lower-values">{lowerText(plan, r, cell)}</p>
+      <p className="text-xs">{NOTE_TEXT.ruleLowerStays}</p>
+      <div className="flex flex-wrap gap-2">
+        <form action={setStaffingRule}>
+          <Hidden values={{
+            institution: plan.institution.id, back, station: r.station, shift: r.shift, total: String(r.total),
+            gradeCount: String(r.count), grade: r.grade ?? "", confirmLower: "1", prev: shownRuleValue(cell),
+          }} />
+          <button type="submit" className={btnPrimary} data-testid="heim-rule-confirm-lower">Senken bestätigen</button>
+        </form>
+        <a href={back} className={`${btn} inline-flex items-center`} data-testid="heim-rule-lower-cancel">Nicht senken</a>
       </div>
     </div>
   );

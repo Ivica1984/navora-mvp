@@ -98,6 +98,8 @@ export const NOTE_TEXT = {
   onlyFields: "Der Plan beachtet nur diese Werte, nichts anderes aus dem Text.",
   lowerTitle: "Das senkt die Mindestbesetzung an jedem Tag.",
   lowerStays: "Nichts ist gespeichert. Die Notiz bleibt Entwurf, bis Sie das Senken bestätigen.",
+  // HD-3c-0-S1 (CGR-309): the same box for the plain staffing-rule form.
+  ruleLowerStays: "Nichts ist gespeichert, bis Sie das Senken bestätigen.",
 } as const;
 
 type Names = Pick<Plan, "stations" | "shift_types" | "staff">;
@@ -151,18 +153,55 @@ export type LowerRequest = { note: string; station: string; shift: string; total
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SMALL = /^(?:[0-9]|[1-4][0-9]|50)$/;
 
-/** The return path after `would_lower`: message code plus the request (whole numbers 0-50, known grade or «-»). */
-export function withLowerRequest(back: string, r: LowerRequest): string {
+/** The return path after `would_lower` (or `stale`): message code plus the request (whole numbers 0-50, known grade or «-»). */
+export function withLowerRequest(back: string, r: LowerRequest, code: "note_would_lower" | "note_lower_stale" = "note_would_lower"): string {
   const extra = new URLSearchParams({
     senken: r.note, senken_station: r.station, senken_dienst: r.shift,
     senken_wert: `${r.total}.${r.grade ?? "-"}.${r.count}`,
   });
-  return `${withMessage(back, "note_would_lower")}&${extra.toString()}`;
+  return `${withMessage(back, code)}&${extra.toString()}`;
+}
+
+// HD-3c-0-S1 (CGR-309): the plain staffing-rule form asks before it lowers, with the same «bisher → neu» box.
+export type RuleLowerRequest = Omit<LowerRequest, "note">;
+export function withRuleLowerRequest(back: string, r: RuleLowerRequest, code: "rule_would_lower" | "rule_lower_stale"): string {
+  const extra = new URLSearchParams({
+    regel_station: r.station, regel_dienst: r.shift, regel_wert: `${r.total}.${r.grade ?? "-"}.${r.count}`,
+  });
+  return `${withMessage(back, code)}&${extra.toString()}`;
+}
+export function parseRuleLowerRequest(get: (k: string) => string | undefined): RuleLowerRequest | null {
+  if (get("meldung") !== "rule_would_lower" && get("meldung") !== "rule_lower_stale") return null;
+  const station = get("regel_station"), shift = get("regel_dienst");
+  const parts = (get("regel_wert") ?? "").split(".");
+  if (!station || !shift || !UUID.test(station) || !UUID.test(shift) || parts.length !== 3) return null;
+  const [t, g, c] = parts;
+  if (!SMALL.test(t) || !SMALL.test(c) || (g !== "-" && !(g in GRADE_LABEL))) return null;
+  return { station, shift, total: Number(t), grade: g === "-" ? null : g, count: Number(c) };
+}
+
+/**
+ * HD-3c-0-S1 (CGR-308 (b)): the value a box or form showed, as the database compares it (`p_expected_previous`);
+ * null when the cell had no rule. Sent as one hidden field and read back fail-closed.
+ */
+export function shownRuleValue(cell: RuleValues | null): string {
+  return cell && cell.required_total !== null
+    ? `${cell.required_total}.${cell.required_grade ?? "-"}.${cell.required_grade_count}`
+    : "none";
+}
+export function parseShownRule(v: string | null): { ok: true; value: RuleValues | null } | { ok: false } {
+  if (v === "none") return { ok: true, value: null };
+  const parts = (v ?? "").split(".");
+  if (parts.length !== 3) return { ok: false };
+  const [t, g, c] = parts;
+  if (!SMALL.test(t) || !SMALL.test(c) || (g !== "-" && !(g in GRADE_LABEL))) return { ok: false };
+  return { ok: true, value: { required_total: Number(t), required_grade: g === "-" ? null : g, required_grade_count: Number(c) } };
 }
 
 /** Reads the request back from the URL; anything malformed gives null (no box, nothing preset). */
 export function parseLowerRequest(get: (k: string) => string | undefined): LowerRequest | null {
-  if (get("meldung") !== "note_would_lower") return null;
+  // HD-3c-0-S1: also after `stale` (the box is shown again with the rule the plan holds now).
+  if (get("meldung") !== "note_would_lower" && get("meldung") !== "note_lower_stale") return null;
   const note = get("senken"), station = get("senken_station"), shift = get("senken_dienst");
   const parts = (get("senken_wert") ?? "").split(".");
   if (!note || !station || !shift || !UUID.test(note) || !UUID.test(station) || !UUID.test(shift) || parts.length !== 3) return null;
@@ -174,7 +213,7 @@ export function parseLowerRequest(get: (k: string) => string | undefined): Lower
 type RuleValues = { required_total: number | null; required_grade: string | null; required_grade_count: number };
 
 /** «Station · Dienst: bisher … → neu …», with the rule the plan holds now (or «keine Vorgabe»). */
-export function lowerText(p: Names, r: LowerRequest, current: RuleValues | null): string {
+export function lowerText(p: Names, r: Omit<LowerRequest, "note">, current: RuleValues | null): string {
   const before = current && current.required_total !== null
     ? ruleText({ required_total: current.required_total, required_grade: current.required_grade, required_grade_count: current.required_grade_count })
     : "keine Vorgabe";

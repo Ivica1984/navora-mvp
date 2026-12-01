@@ -22,7 +22,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(103);
+select plan(105);
 
 create function pg_temp.act_as(uid text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
@@ -216,10 +216,12 @@ select is((select jsonb_build_object('effective', e -> 'effective', 'current', e
   'after a later change the note is no longer effective and names the current rule');
 
 -- 5b. CGR-305: a confirmation never lowers a rule without a second, explicit confirmation ------------------------------
-create function pg_temp.conf_lower(p_user text, p_note uuid, p_total int, p_grade text, p_count int, p_flag boolean) returns jsonb
+-- HD-3c-0-S1 (migration 0200): «Senken bestätigen» also sends the value the box showed (p_expected_previous).
+create function pg_temp.conf_lower(p_user text, p_note uuid, p_total int, p_grade text, p_count int, p_flag boolean,
+                                   p_expected jsonb default null) returns jsonb
 language sql as $$
-  select pg_temp.cmd(p_user, format('select public.institution_confirm_rule_note_staffing(%L, %L, %L, %L, %s, %L, %s, %L)',
-    pg_temp.inst(), p_note, pg_temp.id('st'), pg_temp.id('f'), p_total, p_grade, p_count, p_flag))
+  select pg_temp.cmd(p_user, format('select public.institution_confirm_rule_note_staffing(%L, %L, %L, %L, %s, %L, %s, %L, %L::jsonb)',
+    pg_temp.inst(), p_note, pg_temp.id('st'), pg_temp.id('f'), p_total, p_grade, p_count, p_flag, p_expected))
 $$;
 create function pg_temp.rule_now() returns text language sql as $$
   select concat_ws('|', required_total, coalesce(required_grade, '-'), required_grade_count) from public.institution_staffing_rules
@@ -259,7 +261,12 @@ select is(pg_temp.conf_lower(pg_temp.u('01')::text, pg_temp.id('n5'), 2, 'nurse_
 select is(pg_temp.conf_lower(pg_temp.u('03')::text, pg_temp.id('n5'), 2, 'nurse_hf_fh', 1, true) ->> 'result', 'rejected',
   'a lead of another home cannot lower with the flag');
 select is(pg_temp.rule_now(), '4|nurse_hf_fh|1', 'after every refusal the rule is still 4');
-select is(pg_temp.conf_lower(pg_temp.lead(), pg_temp.id('n5'), 2, 'nurse_hf_fh', 1, true),
+-- HD-3c-0-S1 (CGR-308 (b)): the flag alone no longer lowers; the value the box showed must come with it.
+select is(pg_temp.conf_lower(pg_temp.lead(), pg_temp.id('n5'), 2, 'nurse_hf_fh', 1, true) ->> 'result', 'stale',
+  'HD-3c-0-S1: the flag without the value the box showed is refused as stale (fail closed)');
+select is(pg_temp.rule_now(), '4|nurse_hf_fh|1', 'and nothing was written');
+select is(pg_temp.conf_lower(pg_temp.lead(), pg_temp.id('n5'), 2, 'nurse_hf_fh', 1, true,
+            jsonb_build_object('required_total', 4, 'required_grade', 'nurse_hf_fh', 'required_grade_count', 1)),
   jsonb_build_object('result', 'ok', 'note_id', pg_temp.id('n5'), 'lowered', true,
     'previous', jsonb_build_object('required_total', 4, 'required_grade', 'nurse_hf_fh', 'required_grade_count', 1),
     'values', jsonb_build_object('station_id', pg_temp.id('st'), 'shift_type_id', pg_temp.id('f'), 'required_total', 2,
