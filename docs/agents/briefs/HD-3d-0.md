@@ -108,6 +108,22 @@ Keine neue Merge-Bedingung. `cra-gate` und `uxa-gate` nennen `e531edfa` `clear`;
 - **HD-3d-0-F2** (`uxa`-Befunde): UXR-358 (fehlende Fachstufe und «Im Haus kann niemand …» vor der Liste), UXR-360 (Hinweis kürzer, «Welche Regeln?»), UXR-362 (`replaced` sagt, dass NAVORA die Person nicht benachrichtigt hat; Wortlaut mit `cra`, zusammen mit AUT-283), UXR-363 (eine Bezeichnung je Regel), UXR-364 (beide Namen im Wechsel-Knopf oder `aria-label`).
 - **AUT-289** (`aia`, low) bleibt benannter Folgepunkt.
 
+## PO amendment 2026-12-01 08:39 (`aia-gate` clear; merge; AUT-290)
+
+Keine neue Merge-Bedingung. `aia-gate: #2004 e531edfa clear` ([7303920084](https://github.com/Ivica1984/navora-mvp/pull/2004#issuecomment-7303920084)); alle drei Gates des Fensters nennen `e531edfa` `clear`. PR #2004 gemergt als `b784c541` (PO_MERGE_PROCESS §4, [Merge-Protokoll](https://github.com/Ivica1984/navora-mvp/pull/2004#issuecomment-7304362397)). Noch nicht abgenommen: Abnahme nach Staging-Bericht von `eng` und `ci-repeat` 10/10 (FE-105 (4)).
+
+- **AUT-290** (`aia`, low) kommt zu **HD-3d-0-F1**, zusammen mit CGR-311: dieselbe Sache (die Begrenzung auf `room` Optionen kann den Wechsel, der die fehlende Fachstufe herstellt, verdrängen). Der PO-Entscheid von 05:39 gilt unverändert. Der Vorschlag von `aia` (ein führender Ordnungsschlüssel «stellt die fehlende Fachstufe her» in der einen Ordnungsquelle, Unit-Test, Kennzahl «externe Aufträge trotz möglichem Wechsel im Haus = 0» auf dem synthetischen Seed) ist Eingabe für `eng` (HOW).
+- AUT-282, AUT-285, AUT-283 (1) und AUT-288 schliessen mit dem Merge (Lesung `aia` 119).
+
+## Abnahme (offen)
+
+| Kriterium | Ergebnis | Nachweis |
+|---|---|---|
+| `ci` grün auf dem Merge-Commit `b784c541` | erfüllt | Lauf 46600437449: `app` «Tests 2317 passed», `db` «Files=193, Tests=8230» PASS, `e2e` «279 passed», `ui-screenshots`, `staging`, `codeql` success (Rohlogs vom PO gelesen; PO hat keine Tests lokal ausgeführt) |
+| Migration 0197 auf `navora-staging` | erfüllt | Lauf 46600516874 (`e58e2afb`), Job 142486674367 «Applying migration 20261021000197_hd3d0_apply_replacement.sql…» |
+| Staging-Bericht `eng` (App-Commit Render, DB-Version, `staging-smoke` Pfad 15) | offen | angefragt [7304774787](https://github.com/Ivica1984/navora-mvp/pull/2004#issuecomment-7304774787) |
+| `ci-repeat` 10/10 (`db`, `e2e`) | läuft | `repeat/hd3d0-accept-e58e2af`, Lauf 46603136487 |
+
 ## Gates (ein Fenster, FE-097)
 
 `cra` (Ersatz verletzt nie eine harte Regel; Warnungsbedingungen aus Q4; keine Lücke wird als besetzt dargestellt; Nacht- und geteilter Dienst), `uxa` (Einstieg, Optionsliste je Platz, «Keine Option im Haus», namentliche Warnbestätigung, 390/1440 px), `aia` (Kennzeichnung feste Regel, keine KI-Anfrage, Vertrag für HD-3d-1: Modell erklärt, ordnet nie). `lca` nicht für die Simulation (keine `rest`-Option, keine Anrechnungsregel); HD-3d-F1 und HD-3d-F5 vor echten Daten.
