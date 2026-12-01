@@ -4,9 +4,10 @@ import { getDraftPlan, getDraftProposal, getDraftRunRefusals, getMyInstitutions,
 import { parseLowerRequest, type LowerRequest, type RuleNote } from "@/features/home-plan/rule-notes";
 import { CLASS_HELD_TEXT, WITHOUT_GRADE_MARK, dayCounts, describeStored, gradeDeltaText, handChangeParts, handChoices, openPlaces, placeGradeNeeds, proposedAtText, rowGradeNeeds, withoutGrade } from "@/features/home-plan/proposal";
 import { DRAFT_MARK, WORKING_TIME_LAW_MARK, buildDraft, gapReasonText, unmetWishReasonText, type DraftResult } from "@/features/home-plan/draft";
+import { absentPerson, blockedText, personReasonText, replacementOptions, warningText } from "@/features/home-plan/replace";
 import { draftInputFromPlan, draftPeriodRange, periodOf, sortGaps, sortRows, type DraftPeriod } from "@/features/home-plan/draft-screen";
 import {
-  addStaff, addStation, applyProposal, assignStaff, proposePlan, checkGapOrder, discardGapOrder, loadExample, withdrawGapOrder, prepareGapOrder, recordAbsence, removeAbsence, sendGapOrder,
+  addStaff, addStation, applyProposal, applyReplacement, assignStaff, proposePlan, checkGapOrder, discardGapOrder, loadExample, withdrawGapOrder, prepareGapOrder, recordAbsence, removeAbsence, sendGapOrder,
   setMonthlyTarget, setMonthlyTargetThreshold, setPlanningLimits, setShiftClass, setShiftType, setSplitShiftType, setStaffActive,
   setStaffPlanning, setStaffingRule, setWorkDaysPerWeek, unassignStaff,
 } from "@/features/home-plan/commands";
@@ -34,6 +35,7 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
   const sp = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const asked: PlanView = one(sp.ansicht) === "auftrag" ? "auftrag" : one(sp.ansicht) === "vorschlag" ? "vorschlag"
+    : one(sp.ansicht) === "ersatz" ? "ersatz"
     : (PLAN_VIEWS.find((v) => v.key === one(sp.ansicht))?.key ?? "woche");
   const period: DraftPeriod = one(sp.bereich) === "monat" ? "monat" : "woche";
   const today = zurichToday();
@@ -64,7 +66,8 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
   const inst = institutions[0];
   // Settings are the lead's, a draft is the lead's and the planner's (the database refuses the others anyway); nobody
   // else is shown the forms.
-  const view: PlanView = (asked === "einstellungen" && !canSettle(inst.role)) || (asked === "vorschlag" && !canPlan(inst.role)) ? "woche" : asked;
+  const view: PlanView = (asked === "einstellungen" && !canSettle(inst.role))
+    || ((asked === "vorschlag" || asked === "ersatz") && !canPlan(inst.role)) ? "woche" : asked;
   const { from, to } = rangeFor(view, date);
   const plan = await getPlan(inst.id, from, to);
   // HD-3c-0: the home's notes (lead and planner). Read for the screen only; the planner never reads them.
@@ -187,7 +190,8 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
         <EmptyHome plan={plan} back={back} weekStartDate={rangeFor("woche", today).from} settingsHref={href({ ansicht: "einstellungen" })} />
       ) : view === "woche" ? (
         <WeekView plan={plan} back={back} prev={href({ datum: addDays(from, -7) })} next={href({ datum: addDays(from, 7) })}
-          today={today} todayHref={href({ datum: today })} proposeBack={href({ ansicht: "vorschlag", bereich: "woche" })} />
+          today={today} todayHref={href({ datum: today })} proposeBack={href({ ansicht: "vorschlag", bereich: "woche" })}
+          replaceHref={(d, id) => href({ ansicht: "ersatz", datum: d, zuweisung: id })} />
       ) : view === "monat" ? (
         <MonthView plan={plan} prev={href({ datum: addDays(from, -1) })} next={href({ datum: addDays(to, 1) })}
           personHref={(id) => href({ ansicht: "personal", person: id })} proposeBack={href({ ansicht: "vorschlag", bereich: "monat" })} />
@@ -198,6 +202,9 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
           back={href({ ansicht: period, bereich: undefined, vorschlag: undefined })}
           limitsHref={canSettle(inst.role) ? `${href({ ansicht: "einstellungen", bereich: undefined, vorschlag: undefined })}#heim-limits` : null}
           personHref={(id) => `${href({ ansicht: "personal", bereich: undefined, vorschlag: undefined, person: id })}#heim-staff-planning`} />
+      ) : view === "ersatz" ? (
+        <ReplacementView plan={plan} date={date} assignmentId={one(sp.zuweisung)}
+          weekBack={href({ ansicht: "woche", zuweisung: undefined })} />
       ) : view === "auftrag" ? (
         <OrderReview plan={plan} back={back} draft={one(sp.entwurf)} weekHref={href({ ansicht: "woche", entwurf: undefined })}
           values={{
@@ -385,8 +392,10 @@ function statusClass(c: PlanCell): string {
   return "border-stone-200 bg-stone-50";
 }
 
-function WeekView({ plan, back, prev, next, today, todayHref, proposeBack }: {
+function WeekView({ plan, back, prev, next, today, todayHref, proposeBack, replaceHref }: {
   plan: Plan; back: string; prev: string; next: string; today: string; todayHref: string;
+  /** HD-3d-0: the replacement view of one shift of an absent person. */
+  replaceHref: (date: string, assignmentId: string) => string;
   /** HD-3b: where «Plan vorschlagen» (a POST) returns when no proposal can be computed (the week's proposal view). */
   proposeBack: string;
 }) {
@@ -451,6 +460,13 @@ function WeekView({ plan, back, prev, next, today, todayHref, proposeBack }: {
                                 </span>
                               )}
                             </span>
+                            {planner && a.absent && (
+                              <Link href={replaceHref(d, a.assignment_id)}
+                                className="inline-grid min-h-11 place-items-center px-2 text-xs font-semibold underline"
+                                data-testid="heim-find-replacement" aria-label={`Ersatz für ${a.display_name} suchen`}>
+                                Ersatz suchen
+                              </Link>
+                            )}
                             {planner && (
                               <form action={unassignStaff}>
                                 <Hidden values={{ assignment: a.assignment_id, back }} />
@@ -886,6 +902,126 @@ const toneClass: Record<string, string> = {
 };
 
 // HD-2: the external order of a cell in the words of brief HD.md §3; the database decides the state (one source).
+// HD-3d-0 (founder decision 2026-11-30; ADR-240): the replacement of one shift of an absent person. Fixed rules, no AI:
+// only persons who may take the shift without a warning are offered, at most three options with the external order.
+// The database checks everything again on «einteilen» (institution_apply_replacement).
+async function ReplacementView({ plan, date, assignmentId, weekBack }: {
+  plan: Plan; date: string; assignmentId: string | undefined; weekBack: string;
+}) {
+  const cell = assignmentId ? plan.cells.find((c) => c.date === date && c.assigned.some((a) => a.assignment_id === assignmentId)) : undefined;
+  const station = cell ? plan.stations.find((s) => s.id === cell.station_id) : undefined;
+  const type = cell ? plan.shift_types.find((t) => t.id === cell.shift_type_id) : undefined;
+  const person = cell && assignmentId ? absentPerson(cell, assignmentId) : null;
+  const backLink = <Link href={weekBack} className={`${btn} grid w-fit place-items-center`} data-testid="heim-replacement-back">Zurück zur Woche</Link>;
+  if (!cell || !station || !type || !person || !assignmentId) {
+    return (
+      <section aria-label="Ersatz" className="grid gap-3" data-testid="heim-replacement">
+        <h2 className="text-lg font-bold">Ersatz suchen</h2>
+        <p role="status" data-testid="heim-replacement-none">
+          Dieser Dienst hat keine abwesende Person (mehr). Vielleicht wurde er schon ersetzt oder die Abwesenheit entfernt.
+        </p>
+        {backLink}
+      </section>
+    );
+  }
+  const draftPlan = await getDraftPlan(plan.institution.id, date, date);
+  const input = draftPlan ? draftInputFromPlan(draftPlan, date, date) : null;
+  const fresh = input?.cells.find((c) => c.date === cell.date && c.station_id === cell.station_id && c.shift_type_id === cell.shift_type_id) ?? cell;
+  const options = replacementOptions(input, fresh, assignmentId, canPrepareOrder(plan, fresh));
+  return (
+    <section aria-label="Ersatz" className="grid max-w-2xl gap-3" data-testid="heim-replacement">
+      <h2 className="text-lg font-bold" data-testid="heim-replacement-head">
+        Ersatz für {person.display_name} · {type.label} {shiftTimesText(type)} · {station.name} · {dayLabel(date)}
+      </h2>
+      <p className="text-sm text-secondary">{REPLACEMENT_NOTE}</p>
+      {fresh.order ? (
+        <p role="status" data-testid="heim-replacement-has-order">
+          Für diesen Dienst läuft ein externer Auftrag. Intern ersetzen geht erst, wenn Sie den Auftrag zurückziehen.
+        </p>
+      ) : options.result === "not_absent" ? (
+        <p role="status" data-testid="heim-replacement-none">Die Person ist in diesem Dienst nicht mehr abwesend. Es gibt nichts zu ersetzen.</p>
+      ) : options.result === "no_input" ? (
+        <p role="alert" data-testid="heim-replacement-no-input">
+          Optionen können nicht berechnet werden: Planungsgrenzen oder Sollstunden pro Woche des Heims fehlen, oder der Plan
+          konnte nicht vollständig gelesen werden. Nichts wurde geändert.
+        </p>
+      ) : (
+        <>
+          <ol className="grid gap-2" data-testid="heim-replacement-options">
+            {options.options.map((o, i) => {
+              const shown = String(options.options.length + (options.external ? 1 : 0));
+              const base = { assignment: assignmentId, absences: options.absence_ids.join(","), position: String(i + 1), shown, back: weekBack };
+              if (o.kind === "move") {
+                const fromStation = plan.stations.find((s) => s.id === o.from_station_id)?.name ?? "";
+                const fromType = plan.shift_types.find((t) => t.id === o.from_shift_type_id);
+                return (
+                  <li key={`${o.from_assignment_id}|${o.refill.staff_id}`} className="grid gap-1 rounded-lg border border-stone-300 bg-white p-2"
+                    data-testid="heim-replacement-option" data-kind="move">
+                    <p className="font-semibold">Option {i + 1}: {o.mover.display_name} wechselt hierher, {o.refill.display_name} übernimmt ihren Dienst</p>
+                    <p className="text-sm text-secondary" data-testid="heim-replacement-reason">
+                      {o.mover.display_name} verlässt {fromType?.label ?? ""} {fromStation}: {personReasonText(o.mover)}. {o.refill.display_name}: {personReasonText(o.refill)}.
+                    </p>
+                    <form action={applyReplacement}>
+                      <Hidden values={{ ...base, staff: o.mover.staff_id, from: o.from_assignment_id, refill: o.refill.staff_id }} />
+                      <button type="submit" className={`${btn} w-full sm:w-fit`} data-testid="heim-replacement-apply">
+                        Wechsel einteilen
+                      </button>
+                    </form>
+                  </li>
+                );
+              }
+              const warn = warningText(o.warnings);
+              return (
+                <li key={o.staff_id} className={`grid gap-1 rounded-lg border p-2 ${warn ? "border-amber-400 bg-amber-50" : "border-stone-300 bg-white"}`}
+                  data-testid="heim-replacement-option" data-kind="person" data-warning={warn ? "yes" : "no"}>
+                  <p className="font-semibold">Option {i + 1}: {o.display_name}</p>
+                  <p className="text-sm text-secondary" data-testid="heim-replacement-reason">{personReasonText(o)}</p>
+                  {warn && <p className="text-sm font-semibold text-amber-950" data-testid="heim-replacement-warning">{warn}</p>}
+                  <form action={applyReplacement}>
+                    <Hidden values={{ ...base, staff: o.staff_id, ...(warn ? { confirm: o.warnings.join(",") } : {}) }} />
+                    <button type="submit" className={`${btn} w-full sm:w-fit`} data-testid="heim-replacement-apply">
+                      {warn ? `Trotzdem einteilen: ${o.display_name}` : `${o.display_name} einteilen`}
+                    </button>
+                  </form>
+                </li>
+              );
+            })}
+            {options.external && (
+              <li className="grid gap-1 rounded-lg border border-stone-300 bg-white p-2" data-testid="heim-replacement-external">
+                <p className="font-semibold">Option {options.options.length + 1}: externer Auftrag</p>
+                <p className="text-sm text-secondary">
+                  Ein Team ausserhalb des Heims übernimmt den Dienst. Der Dienst von {person.display_name} bleibt im Plan, bis Sie ihn entfernen.
+                </p>
+                <form action={prepareGapOrder}>
+                  <Hidden values={{ institution: plan.institution.id, station: cell.station_id, shift: cell.shift_type_id, date, back: weekBack }} />
+                  <button type="submit" className={`${btn} w-full sm:w-fit`} data-testid="heim-replacement-order">Externen Auftrag vorbereiten</button>
+                </form>
+              </li>
+            )}
+          </ol>
+          {options.options.length === 0 && (
+            <p role="status" data-testid="heim-replacement-nobody">
+              Keine Option im Haus: niemand kann diesen Dienst nach den Regeln des Heims übernehmen.
+            </p>
+          )}
+          {options.missing_grade && (
+            <p className="text-sm" data-testid="heim-replacement-grade">Es fehlt {gradeLabel(options.missing_grade)} in diesem Dienst.</p>
+          )}
+          {blockedText(options.blocked) && <p className="text-sm text-secondary" data-testid="heim-replacement-blocked">{blockedText(options.blocked)}</p>}
+        </>
+      )}
+      {backLink}
+    </section>
+  );
+}
+
+const REPLACEMENT_NOTE =
+  "Feste Regeln, keine KI. Angeboten wird, wer den Dienst nach den Regeln des Heims übernehmen kann (Schichtmodell, Ruhezeit, " +
+  "Tage in Folge, Pensum oder Monatssoll; Arbeitszeitgesetz nicht abschliessend geprüft); Optionen mit Warnung stehen zuletzt, " +
+  "eine zu kurze Ruhezeit wird nie angeboten. " +
+  "Beim Einteilen prüft NAVORA alles noch einmal und gibt den Dienst der abwesenden Person frei. Eine Warnung bestätigen " +
+  "Sie mit «Trotzdem einteilen». NAVORA benachrichtigt die eingeteilte Person nicht.";
+
 function OrderBlock({ order, reviewHref, planner, withdraw, back }: {
   order: CellOrder; reviewHref: string; planner: boolean; withdraw: boolean; back: string;
 }) {

@@ -79,7 +79,7 @@ export async function proposeDayPlan(input: unknown): Promise<ProposeResult> {
     return { ok: true, lines: Number(r.lines ?? 0), notFound: Number(r.not_found ?? 0), heldByTake: heldCount(r.held_by_take) };
   }
   if (r.result === "nothing_open") {
-    return { ok: false, error: dayPlanRefusalText("nothing_open"), reason: "nothing_open", heldByTake: heldCount(r.held_by_take) };
+    return { ok: false, error: dayPlanRefusalText("nothing_open", p.data.date), reason: "nothing_open", heldByTake: heldCount(r.held_by_take) };
   }
   if (r.result === "refused") {
     const reason = typeof r.reason === "string" ? r.reason : "";

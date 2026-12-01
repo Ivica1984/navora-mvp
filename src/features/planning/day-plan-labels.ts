@@ -52,8 +52,16 @@ export function lineNotFoundText(code: string): string {
   return DAY_PLAN_NOT_FOUND[code] ?? "kein Vorschlag";
 }
 
-/** The text for a refused `propose_day_plan` call. */
-export function dayPlanRefusalText(reason: string): string {
+/**
+ * The text for a refused `propose_day_plan` call. HD-TXT-F3 (UXR-329 (b)): `nothing_open` names the asked day
+ * («Am 07.12.2026 ist kein Einsatz offen.»), so it is never read as the day the page shows; without a valid ISO date
+ * the old wording stays.
+ */
+export function dayPlanRefusalText(reason: string, date?: string): string {
+  if (reason === "nothing_open" && date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    const [y, m, d] = date.split("-");
+    return `Am ${d}.${m}.${y} ist kein Einsatz offen.`;
+  }
   return REFUSALS[reason] ?? UNAVAILABLE;
 }
 
@@ -66,7 +74,9 @@ export function heldByTakeLine(count: number): string | null {
   if (!Number.isInteger(count) || count < 1) return null;
   return count === 1
     ? "1 Einsatz gehört zu einer laufenden Übernahme und bleibt bei der übernehmenden Person."
-    : `${count} Einsätze gehören zu einer laufenden Übernahme und bleiben bei der übernehmenden Person.`;
+    // HD-TXT-F3 (CGR-296 (a)): the count is per team and day and may hold visits of several takes and persons, so the
+    // plural names each visit with its own take and person («je», «jeweils»): true for one take and for several.
+    : `${count} Einsätze gehören je zu einer laufenden Übernahme und bleiben jeweils bei der Person, die ihn übernommen hat.`;
 }
 
 /** PLAN3-9: the confirm button names its count; there is no bulk label without one. */
