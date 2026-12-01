@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/auth/session";
 import { errorFields, logEvent } from "@/lib/log";
 import { readDraftPlan, type DraftPlan } from "./draft-screen";
 import { parseStoredProposal, type StoredProposal } from "./proposal";
+import { parseRuleNotes, type RuleNote } from "./rule-notes";
 import { withKnownRules, type InstitutionRole, type Plan, type RunRefusal } from "./rules";
 
 export type MyInstitution = { id: string; display_name: string; kind: string; role: InstitutionRole; simulation: boolean };
@@ -112,4 +113,19 @@ export async function getDraftProposal(institutionId: string, proposalId: string
 /** One apply id per shown draft (`institution_apply_draft`: the same id again is answered «already_applied»). */
 export function newApplyId(): string {
   return randomUUID();
+}
+
+/**
+ * HD-3c-0 (migration 0196): the rule notes of the home (lead or planner; the database checks it). Null when the read
+ * fails: the page then says so instead of showing an empty list (an empty «nicht abbildbar» list would claim the plan
+ * ignores nothing).
+ */
+export async function getRuleNotes(institutionId: string): Promise<RuleNote[] | null> {
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.rpc("institution_rule_notes" as never, { p_institution_id: institutionId } as never);
+  if (error) {
+    logEvent("warn", "query.failed", { op: "institution_rule_notes", ...errorFields(error) });
+    return null;
+  }
+  return parseRuleNotes(data);
 }

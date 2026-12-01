@@ -696,6 +696,22 @@ const PROBLEM_TEXT: Record<string, string> = {
   threshold_choice_missing: "Abweichungsschwelle: bitte «Wert» oder «keine Schwelle» wählen. Nichts wurde gespeichert.",
   threshold_conflict: "Abweichungsschwelle: «keine Schwelle» gewählt und eine Zahl eingegeben. Bitte eines davon. Nichts wurde gespeichert.",
   threshold_not_valid: "Abweichungsschwelle: mehr als 0 und höchstens 744 Stunden, höchstens zwei Nachkommastellen. Nichts wurde gespeichert.",
+  // HD-3c-0 (migration 0196): rule notes. Every refusal leaves the note as it was.
+  note_text_not_valid: "Bitte die Regel in eigenen Worten eingeben (1 bis 500 Zeichen). Nichts wurde gespeichert.",
+  note_key_missing: "Die Notiz liess sich nicht zuordnen. Bitte die Seite neu laden. Nichts wurde gespeichert.",
+  note_rule_not_valid:
+    "Diese Werte passen nicht in die Mindestbesetzung (Personen 0 bis 50; «davon mindestens» nur mit Stufe und höchstens so viele wie Personen). Nichts wurde bestätigt; die Notiz bleibt Entwurf.",
+  note_not_draft: "Diese Notiz ist nicht mehr Entwurf. Nichts wurde geändert.",
+  note_not_found: "Diese Notiz gibt es nicht mehr. Nichts wurde geändert.",
+  station_not_found: "Diese Station gibt es im Heim nicht. Nichts wurde gespeichert.",
+  shift_type_not_found: "Diese Dienstart gibt es im Heim nicht. Nichts wurde gespeichert.",
+  staff_not_found: "Diese Person gibt es im Heim nicht. Nichts wurde bestätigt; die Notiz bleibt Entwurf.",
+  wishes_not_valid: "Dieser Wunsch passt nicht ins Formular (Wochentag, «arbeiten» mit Dienstart oder «frei»). Nichts wurde bestätigt; die Notiz bleibt Entwurf.",
+  wish_duplicate: "Dieser Wunsch ist doppelt. Nichts wurde bestätigt; die Notiz bleibt Entwurf.",
+  wish_conflict: "Für diesen Wochentag gibt es schon den gegenteiligen Wunsch (arbeiten oder frei). Nichts wurde bestätigt; die Notiz bleibt Entwurf.",
+  // CGR-305: a confirmation that would lower the cell's minimum (for every day) needs a second, explicit confirmation.
+  note_would_lower:
+    "Nichts wurde bestätigt: Diese Werte senken die Mindestbesetzung an jedem Tag. Bitte bei der Notiz «bisher → neu» prüfen und ausdrücklich bestätigen.",
   failed: "Das hat nicht geklappt. Bitte erneut versuchen.",
 };
 
@@ -722,6 +738,14 @@ const DONE_TEXT: Record<string, string> = {
   monthly_target_saved: "Monatssoll gespeichert. Für diesen Monat gilt es statt des Wochenbudgets.",
   monthly_target_removed: "Monatssoll entfernt. Für diesen Monat gilt wieder das Wochenbudget (Pensum × Wochensoll).",
   threshold_saved: "Abweichungsschwelle gespeichert.",
+  note_added: "Notiz gespeichert (Entwurf). Sie wirkt erst, wenn Sie sie als Regel bestätigen.",
+  note_already_added: "Diese Notiz ist schon gespeichert. Nichts wurde doppelt gespeichert.",
+  note_confirmed: "Bestätigt. Ab dem nächsten Vorschlag gilt die Formularregel an jedem Tag.",
+  note_lowered: "Bestätigt. Die Mindestbesetzung ist gesenkt; ab dem nächsten Vorschlag gilt sie an jedem Tag.",
+  note_already_confirmed: "Diese Notiz ist schon bestätigt. Nichts wurde doppelt gespeichert.",
+  note_marked: "Als «nicht als Regel abbildbar» markiert. Der Plan beachtet diesen Punkt nicht.",
+  note_already_marked: "Diese Notiz ist schon als «nicht als Regel abbildbar» markiert.",
+  note_deleted: "Notiz gelöscht. Eine bestätigte Regel bleibt, wie sie ist.",
 };
 
 /** HD-3a slice 4: the answer of «Entwurf übernehmen», with the counts the database returned (no state). */

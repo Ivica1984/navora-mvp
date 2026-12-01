@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { zurichToday } from "@/features/orders/queries";
-import { getDraftPlan, getDraftProposal, getDraftRunRefusals, getMyInstitutions, newApplyId, getOrderChoices, getPlan, previewGapOrder } from "@/features/home-plan/queries";
+import { getDraftPlan, getDraftProposal, getDraftRunRefusals, getMyInstitutions, newApplyId, getOrderChoices, getPlan, getRuleNotes, previewGapOrder } from "@/features/home-plan/queries";
+import { parseLowerRequest, type LowerRequest, type RuleNote } from "@/features/home-plan/rule-notes";
 import { CLASS_HELD_TEXT, WITHOUT_GRADE_MARK, describeStored, gradeDeltaText, handChangeParts, handChoices, openPlaces, placeGradeNeeds, proposedAtText, rowGradeNeeds, withoutGrade } from "@/features/home-plan/proposal";
 import { DRAFT_MARK, WORKING_TIME_LAW_MARK, buildDraft, gapReasonText, unmetWishReasonText, type DraftResult } from "@/features/home-plan/draft";
 import { draftInputFromPlan, draftPeriodRange, rowsFormValue, sortGaps, sortRows, timedDraft, type DraftPeriod } from "@/features/home-plan/draft-screen";
@@ -24,6 +25,7 @@ import {
 } from "@/features/home-plan/rules";
 import { PAGE_LABEL } from "@/lib/auth/nav";
 import { MonthTargetChoice } from "./month-target-choice";
+import { NotConsideredList, RuleNotesPanel } from "./rule-notes-view";
 
 // HD-1 / HD-2 (founder 2026-11-20; Blueprint §5.4 P4): the home plans its own staff. Week, month, plan per staff member
 // and the home's own settings. Every status comes from `institution_plan` (one source); every write is a database
@@ -65,6 +67,8 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
   const view: PlanView = (asked === "einstellungen" && !canSettle(inst.role)) || (asked === "vorschlag" && !canPlan(inst.role)) ? "woche" : asked;
   const { from, to } = rangeFor(view, date);
   const plan = await getPlan(inst.id, from, to);
+  // HD-3c-0: the home's notes (lead and planner). Read for the screen only; the planner never reads them.
+  const notes: RuleNote[] | null = plan && canPlan(inst.role) ? await getRuleNotes(inst.id) : null;
   // HD-3a-F1 R-7-2: after a partial take-over (or its retry), the persons refused for a missing Pensum, read back from the run record.
   const run = APPLY_RUN_CODES.includes(one(sp.meldung) ?? "") ? parseApplyRun(one(sp.lauf)) : null;
   const refusals = run && canPlan(inst.role) ? await getDraftRunRefusals(inst.id, run) : null;
@@ -173,6 +177,9 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
           personHref={(id, d) => `${href({ ansicht: "personal", bereich: undefined, person: id, datum: d })}#heim-staff-planning`}
           limitsHref={`${href({ ansicht: "einstellungen", bereich: undefined })}#heim-limits`} />
       )}
+      {plan && canPlan(inst.role) && (view === "woche" || view === "monat" || view === "vorschlag") && (
+        <NotConsideredList plan={plan} notes={notes} />
+      )}
 
       {!plan ? (
         <p role="alert">Der Plan konnte nicht geladen werden.</p>
@@ -207,7 +214,7 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
         <StaffView plan={plan} back={viewBack} person={person} personHref={(id) => href({ person: id })}
           prev={href({ datum: addDays(from, -1) })} next={href({ datum: addDays(to, 1) })} />
       ) : (
-        <SettingsView plan={plan} back={viewBack} />
+        <SettingsView plan={plan} back={viewBack} notes={notes} noteKey={newApplyId()} lower={parseLowerRequest((k) => one(sp[k]))} />
       )}
     </main>
   );
@@ -778,7 +785,9 @@ function PersonPanel({ plan, staff, back, planner, prev, next }: {
   );
 }
 
-function SettingsView({ plan, back }: { plan: Plan; back: string }) {
+function SettingsView({ plan, back, notes, noteKey, lower }: {
+  plan: Plan; back: string; notes: RuleNote[] | null; noteKey: string; lower: LowerRequest | null;
+}) {
   const cells = indexCells(plan.cells);
   return (
     <section aria-label="Einstellungen" className="grid gap-4 lg:grid-cols-2">
@@ -833,6 +842,7 @@ function SettingsView({ plan, back }: { plan: Plan; back: string }) {
         <p className="text-xs text-secondary">Gleiches Kürzel überschreibt die Dienstart. Endet ein Dienst vor seinem Beginn, endet er am Folgetag.</p>
         <SplitShiftForm plan={plan} back={back} />
       </div>
+      <RuleNotesPanel plan={plan} notes={notes} back={back} newKey={noteKey} lower={lower} />
       <div className="grid content-start gap-3 rounded-lg border border-stone-300 bg-white p-3 lg:col-span-2">
         <h2 className="text-lg font-bold">Mindestbesetzung (Ihre Vorgabe)</h2>
         <p className="text-xs text-secondary">
@@ -845,7 +855,8 @@ function SettingsView({ plan, back }: { plan: Plan; back: string }) {
               const c = cells.get(`${plan.from}|${s.id}|${t.id}`);
               return (
                 <form key={`${s.id}-${t.id}`} action={setStaffingRule} className="flex flex-wrap items-end gap-2 rounded-md border border-stone-200 p-2"
-                  data-testid="heim-rule-form" data-station={s.name} data-shift={t.code}>
+                  data-testid="heim-rule-form" data-station={s.name} data-shift={t.code} data-station-id={s.id} data-shift-id={t.id}
+                  data-rule={c && c.required_total !== null ? "yes" : "no"} data-example={c?.example ? "yes" : "no"}>
                   <Hidden values={{ institution: plan.institution.id, station: s.id, shift: t.id, back }} />
                   <p className="w-full text-sm font-semibold">{s.name} · {t.label} <span className="font-normal text-secondary">({c ? requirementText(c) : "keine Vorgabe"}{c?.example ? `, ${EXAMPLE_NOTE}` : ""})</span></p>
                   <label className="grid gap-1 text-sm">Personen
