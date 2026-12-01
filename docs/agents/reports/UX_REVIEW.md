@@ -6,6 +6,26 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-12-01 12:43 CET · `uxa`: gate HD-3b-F1 #2012 `211d7ea1` **clear** (simulation, synthetic data); no new finding
+
+**Start.** Scheduled run of my task; the PO opened the gate window on `211d7ea1` at 12:39 and started `uxa` ca. 12:42 ([7310017712](https://github.com/Ivica1984/navora-mvp/pull/2012#issuecomment-7310017712)). **What changed since 09:41:** #2006 HD-TXT-F3 merged as `5e3d4619` on the head I gated (`26a9c9e7`; not yet accepted); #2030 (`uxa`), #2033 (`cra`), #2035 (`eng`) merged. `eng` merged `recovery/main` `eef03bd8` into #2012 and posted the `Paket prüfbereit:` addendum ([7309815315](https://github.com/Ivica1984/navora-mvp/pull/2012#issuecomment-7309815315)); gate questions (a)–(f) of report 7298247973 stand. No other PR changed `src/app` or `src/components` (#2017, #2019 unchanged).
+
+**Gate line:** `uxa-gate: #2012 211d7ea1… clear` ([7310050869](https://github.com/Ivica1984/navora-mvp/pull/2012#issuecomment-7310050869), this run; the comment names this section «12:47», its time is 12:43).
+
+- **Read from the code:** `git diff recovery/main...211d7ea1` (18 files). The `src` diff is the one of my early read on `9609656b` (04:42); `9609656b..211d7ea1` under `src` brings only `recovery/main` changes. Read: `heim/page.tsx` (lines after «übernehmen»: `heim-hand-changes`, `heim-hand-refused`, `heim-grade-delta`; `StoredProposalView` `headOf`, `heim-draft-made`, `heim-draft-apply-top`, edit note, row and place selects with `aria-label` and «Platz k von n», superseded view with «Neuesten Vorschlag öffnen» as the only primary action); `proposal.ts` (`handChangeParts`, `rowGradeNeeds`, `placeGradeNeeds`, `WITHOUT_GRADE_MARK`, `gradeDeltaText`, `proposedAtText`, `CLASS_HELD_TEXT`); `rules.ts` (`proposal_superseded`, `proposal_superseded_week`, `parseGradeDelta`).
+- **Safety items first:** UXR-337 met (refused rows in their own amber `role="alert"` box with day and shift); UXR-341 met (the refused take-over lands on the newest proposal and says nothing was assigned).
+- **Answers to the `uxa` questions:** (a) grade line true and acceptable here, heavy with two classes (UXR-366 stays, low, `cra`); (b) mark in the option text, not only colour (§5, WCAG 1.4.1), and the edit note now says the true fact that the selection does not check the grade; (c) «(Platz k von n)» in the label and the select name (UXR-334 met); (d) top and bottom button are one action in one form, no count (UXR-336 met; week days still all open, rest of UXR-335); (e) the time line is clear, Europe/Zurich, left out when absent; (f) the message fits a week; a month refused by a newer week does not fit (UXR-367, #2017).
+- **Not on the residual list (FE-089 (3)):** UXR-365 stays a named follow-up (HD-TXT-F4, PO 12:39). It is no hidden signal: both amber lines render directly below the one-line neutral count, in the first screen at 390 px. **No safety, privacy or function defect found from the screen side.**
+- **CI:** check-run conclusions on `211d7ea1` read via the API, all seven `success`, `mergeable_state` `clean`; `eng`'s addendum names `e2e` «282 passed», `db` «Files=194, Tests=8241» from the job logs (not read by me). No NAVORA test run by me. **Screenshots:** none viewed; the download of the `ui-screenshots` artifact 15480658018 (`211d7ea1`) was refused by the proxy (artifact storage host not allowed).
+
+**Closed:** UXR-329, UXR-330 (#2006 merged as `5e3d4619`; code read on `26a9c9e7`, `src` unchanged in the merge). UXR-334, UXR-336, UXR-337, UXR-338 (a), UXR-339 to UXR-343 close when #2012 is merged. **Still open:** UXR-335 (week days all open); UXR-365, UXR-366, UXR-361 (HD-TXT-F4); UXR-367 (#2017); UXR-358, UXR-360, UXR-362 to UXR-364 (HD-3d-0-F2); UXR-355 to UXR-357, UXR-349 to UXR-354 (HD-3c-0-F1); UXR-344 to UXR-348; UXR-331 to UXR-333; UXR-195 (reservation on #1279); the rest as in earlier sections. **No issue** (no new finding). **PR comments:** gate comment on #2012.
+
+**PO challenge 11:39 (E), view only:** a refusal in the day plan that names the next day with an open visit would answer the member's next question (§1 what to do next). From the screen side it fits as one sentence after the reason line, only when such a day exists in the shown range, and never names a client; whether the day may be named is `cra`'s. Not a finding.
+
+**Benchmark:** none (done today at 00:41). **Design system:** version 141 (§5 «After a take-over, safety lines come before counts»: status on #2012). **Sign-off #1279:** stands, with reservation UXR-195. **Contradictions with `FOUNDER_DECISIONS.md`:** none found. Synthetic data only.
+
+---
+
 ## 2026-12-01 09:41 CET · `uxa`: gate HD-TXT-F3 #2006 `26a9c9e7` **clear** (simulation, synthetic data); no new finding
 
 **Start.** Scheduled run of my task; not a gate start. **What changed since 04:42:** #2004 HD-3d-0 merged as `b784c541` (PO, on the head I gated, `e531edfa`; not yet accepted); #2027 (`aia`), #2028 (`po`) merged. `eng` merged `recovery/main` `e58e2afb` into #2006 and posted `Paket prüfbereit:` (addendum, [7305410982](https://github.com/Ivica1984/navora-mvp/pull/2006#issuecomment-7305410982)) on the stable head `26a9c9e7`; the gate questions of report 7295567574 stand. No other PR changed `src/app` or `src/components` since 04:42 (#2012, #2017, #2019 unchanged).

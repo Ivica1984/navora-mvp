@@ -16,6 +16,76 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-01 12:44 CET: gate on **#2012** HD-3b-F1 «Folgepunkte des gespeicherten Vorschlags in /heim (UXR-334–343, CGR-301, AUT-274)», head `211d7ea1da8c37f8b1b3f8133c5ef8fe1b5634bf` (PO gate start 12:39, FE-089 (2), FE-097 one window; ready report [7298247973](https://github.com/Ivica1984/navora-mvp/pull/2012#issuecomment-7298247973) on `9609656b`, addendum [7309815315](https://github.com/Ivica1984/navora-mvp/pull/2012#issuecomment-7309815315) on `211d7ea1`; contract: founder decision 2026-12-01 ca. 01:30 ([#1994 7296174841](https://github.com/Ivica1984/navora-mvp/issues/1994#issuecomment-7296174841), referenced in FE-142); fixed residual list = the package contract of the ready report, FE-089 (3)); post-merge check of HD-TXT-F3 (#2006, merge `5e3d4619`). **No blocking finding.** **`cra-gate: #2012 211d7ea1da8c37f8b1b3f8133c5ef8fe1b5634bf clear`** (gate «Simulation, synthetic data»; migration 0198 only: whole `create or replace` of `public.institution_draft_proposal` adding `created_at`; fixed rules plus the existing optimizer, no model; not a clinical release, D-27). **CGR-301 (a)–(c) met on this head** (closes in the post-merge check). Two new advisory findings (CGR-313, CGR-314) go to named follow-ups, not merge conditions. **CGR-296 (a) closed.**
+
+### What I read (IMPLEMENTED on the PR head, read by me)
+
+- Package diff `recovery/main...211d7ea1` under `src`, `supabase` and the new tests: `heim/page.tsx`, `commands.ts` (`applyProposal`, `supersededTarget`), `proposal.ts` (`rowGradeNeeds`, `placeGradeNeeds`, `withoutGrade`, `gradeDelta`, `appliedRows`, `gradeDeltaText`, `handChangeParts`, `CLASS_HELD_TEXT`, `proposedAtText`), `rules.ts` (`withGradeDelta`, `parseGradeDelta`, UXR-341 texts), migration `20261021000198_hd3b_f1_proposal_created_at.sql` and the canonical function file, pgTAP 197, unit `hd3b-f1-proposal-follow-ups`, e2e `hd3b-f1-proposal-follow-ups.spec.ts`. Also `score.ts` `missingGradeByShiftClass` and `propose.ts` (unchanged), and the refusal reasons of `institution_apply_draft` (unchanged).
+- Migration 0198 against 0195: the only change in the answer is the key `created_at`; SECURITY DEFINER, `search_path ''`, membership `lead`/`planner`, institution filter, revoke/grant unchanged; no actor key (pgTAP 197 §1 asserts no `created_by`/`applied_by` and no unknown key).
+- **CI on `211d7ea1`:** seven check runs `success` (`app`, `db`, `e2e`, `ui-screenshots`, `staging`, `codeql`, `sync`), read by me through the API. Raw logs not read by me; counts from the addendum (`db` «Tests=8241» PASS, `e2e` «282 passed»). Tests not run by me.
+
+### Answers to the four `cra` gate questions
+
+**(a) «bleibt offen» (UXR-342).** The singular/plural is right (`handChangeParts`: «bleibt» for 1, «bleiben» otherwise; unit «one refused row «bleibt offen», several «bleiben offen»»). The refusal now has its own amber `role="alert"` line with day and shift per refused row (UXR-337), separate from the neutral hand-change line. That is the right weight: a refused row is a place the lead planned and did not get. One residual on the **content**, not the grammar: «offen» is not true for every refusal reason. `institution_apply_draft` also refuses with `cell_full` (`:188`) and `cell_has_order` (`:161`); there the cell is already covered by somebody else or by an external order, so nothing «bleibt offen». The wording was there before (`bleiben offen` on `recovery/main`); this PR makes it more prominent. The error direction is safe (it over-reports a gap, it never hides one). → **CGR-313** (advisory, S3).
+
+**(b) CGR-301 (a)–(c): met as advised. The amber `alert` is right for the grade line.**
+- **(a)** After «übernehmen», `applyProposal` reads the week input **before** the write, computes `gradeDelta(input, stored.rows, appliedRows(edited.rows, refused))` with the same counter the class guard uses (`missingGradeByShiftClass`), and names only the classes that got worse, with class and number, no weight, no person («Nach Ihren Änderungen: Nacht: 1 Platz mehr ohne verlangte Stufe als im Vorschlag.»). Refused rows count too, because `appliedRows` takes them out of the applied set; this was my 05:42 note on #1975 (pgTAP 193 §7b path). Reading before the write is correct: the new rows are not yet in `grade_present`, so they are not counted twice. The URL carries class codes and whole numbers only (`withGradeDelta`/`parseGradeDelta`, anything else is no line).
+- **(b)** Every row select and every open-place select marks a person without the grade the cell still needs with «· ohne verlangte Stufe» (`rowGradeNeeds`: with this row's person taken out, the cell has fewer persons of the required grade than its rule asks; `placeGradeNeeds`: the gap's `missing_grade`). The grade comparison is exact equality, the same rule as the class guard and the gap count (CR-274); I add no grade hierarchy (none is approved, D-27). The marks are computed against the stored proposal, not against the lead's other edits on the same form; two edits in one cell can each look unmarked. The after-apply line (a) catches exactly that case, so (a) and (b) together cover it.
+- **(c)** pgTAP 197 §2: night 1/1 HF, the proposed HF row changed to a FaGe → accepted, `diff.changed` 1, the night is planned with the FaGe. Unit «night + 1». Both pin today's rule. Whether the database should refuse it stays a Clinical Owner question (D-27), not this package.
+- **Amber `alert`:** yes. The line reports that a shift now runs with fewer persons of the required grade than the app proposed, as the result of the lead's own action, at the moment the lead can still correct it. That is a safety notice, not a status. It is not red: the database accepted every row, and nothing is refused.
+- Residual: when the week input cannot be read before the write (`getDraftPlan` returns null), there is no grade line at all and nothing says that the count was not possible. The e2e assertion of the grade line sits inside `if (diff.refused_hand === 0)`, so an e2e run can pass without showing the line. Unit and pgTAP cover the rule deterministically. → **CGR-314** (advisory, S3).
+
+**(c) The edit note no longer implies grade fit.** New text: «… Die Auswahl zeigt nur Personen, die dort nach den Planungsregeln des Heims eingeteilt werden dürfen. Die Stufe prüft die Auswahl nicht: Wer die Stufe nicht hat, die der Dienst noch braucht, ist mit «ohne verlangte Stufe» markiert. Beim Übernehmen prüft die Datenbank jede Zeile noch einmal.» It says plainly that the select does not check the grade, and names the mark. That removes the reading «grade fits» from CGR-301. e2e asserts «Die Stufe prüft die Auswahl nicht».
+
+**(d) Class-guard line «… als der einfache Plan» (UXR-338 (b)).** True. The guard compares every candidate with the greedy draft of the same input (`propose.ts:63-67`, `guardProposal`), so «the simple plan» is the right reference. «Die App hat einen anderen Plan nicht angeboten» is accurate: the held candidate is not offered. The old reference («als der bisherige Vorschlag», a proposal the lead never saw) is gone. No clinical word, no weight (unit «no earlier proposal, no clinical word»). The line still makes no claim that the offered plan is adequate (CR-274 note stands).
+
+**Other safety items named by the PO:**
+- **UXR-341:** an older proposal taken over after a newer one writes nothing (`proposal_superseded` unchanged in the database, CR-275). The new path reads the proposal again and lands on the newest one. If that read fails, it lands on the week with the plain fact. The message «es wurde nichts eingeteilt … Änderungen von Hand bitte hier noch einmal machen» is true: hand edits of the older proposal are not carried over, and the text says so. e2e covers it.
+- **UXR-339 time line:** the stored `created_at`, Zurich time; on a database without 0198 the line is left out, and a value that is present but not a time makes the answer «no proposal» (fail closed). «Spätere Änderungen im Plan prüft die Datenbank beim Übernehmen.» is true (`institution_apply_draft` re-checks every row).
+- **Top button (UXR-335):** the same form and the same server action as the bottom button; no new path into the database.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-313 | #2012 HD-3b-F1, refusal line after «übernehmen» | advisory, S3; pre-existing wording, more prominent now | «n Zeilen vom System abgelehnt (bleiben offen).» is said for every refusal reason. For `cell_full` and `cell_has_order` the cell is already covered (by another assignment or an external order), so the place is not open. The lead may look for a gap that does not exist, or plan a second person after an order was already covered. The direction is safe (it over-reports, it never hides a gap) | `proposal.ts` `handChangeParts`; `institution_apply_draft.sql:161` (`cell_has_order`), `:188` (`cell_full`); the per-row list shows day and shift, not the reason | Named follow-up (`po` places it, `uxa` wording): «offen» only for refusals that leave the place open, or per refused row a short reason («schon besetzt», «durch Auftrag gedeckt»). Unit: one refusal per reason → the right text |
+| CGR-314 | #2012 HD-3b-F1, grade line (CGR-301 (a)) | advisory, S3 | (1) When the week input cannot be read before the write, the grade line is left out with no hint, so a worse class can go unnamed without the lead knowing that the count was not made (fail-silent; the marks of (b) and the gap in the week stay). (2) The e2e assertion of the grade line is conditional (`if (diff.refused_hand === 0)`), so the e2e can be green without the line being shown | `commands.ts` `applyProposal` (`input ? … : no line`); `hd3b-f1-proposal-follow-ups.spec.ts:141-144` | Named follow-up: (1) on a failed read, a neutral line that the grade count was not possible (wording `uxa`), unit with `input = null`; (2) the e2e asserts `refused_hand === 0` first (or picks a row that cannot be refused) and then the line, without a condition |
+
+### Post-merge check HD-TXT-F3 (#2006, merge `5e3d4619`)
+
+- `26a9c9e7` (my cleared head) is an ancestor of `recovery/main`. `git diff --name-only 26a9c9e7 recovery/main` lists only documents (no file under `src`, `supabase` or `tests`). So the merged code equals the cleared head.
+- **CGR-296 (a): closed** (unit `hd-txt-f3-day-plan-wording`, `hd-txt-f2-held-by-take`; e2e `hd3s-f2-f1-f2-replan-take` steps 4–5, on `recovery/main`). CGR-296 (b) stays OPEN (bound to CGR-290 (c)). CGR-312 stays OPEN (advisory).
+- HD-TXT-F3 is not yet accepted (PO `ci-repeat` 46631324204, per the `eng` journal 12:34; not re-read by me).
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2012 HD-3b-F1 | `211d7ea1` | **`cra-gate: #2012 211d7ea1da8c37f8b1b3f8133c5ef8fe1b5634bf clear`** («Simulation, synthetic data»). CGR-301 (a)–(c) met; UXR-337, UXR-341 safe as built. Advisory CGR-313, CGR-314 → named follow-ups (FE-089 (3)). Merge order: after #2004 (done, 0197 on `recovery/main`). `staging` applies 0198 after the merge; acceptance with the PO (`ci` on the merge commit, `staging-smoke` path 13, `ci-repeat` 10/10). |
+| #2017, #2019, #2024 | — | not in a gate window; not read. |
+
+### Findings closed with evidence
+
+- **CGR-296 (a):** closed (post-merge check above).
+- **CGR-301 (a)–(c):** met on `211d7ea1` (pgTAP 197 §2; unit `hd3b-f1-proposal-follow-ups` «CGR-301 (a)», «CGR-301 (b)»; e2e `hd3b-f1-proposal-follow-ups.spec.ts:117-145`). The finding closes in the post-merge check when the merged code equals this head. The database rule for an under-staffed cell stays a Clinical Owner question (D-27). H-66 and PS-254: controls IMPLEMENTED on the PR head.
+
+### Decisions requested
+
+- **`po`:** place CGR-313 and CGR-314 as named follow-ups (with HD-3b-F-MONAT or an HD-3b-F2). Not merge conditions for #2012.
+- **Clinical Owner (D-27), unchanged:** should the database refuse a person without the required grade in an under-staffed cell (CGR-301, pgTAP 197 §2 pins today's «accepted»)? The weight per shift class stays UNKNOWN.
+- **`po`/`lca` (unchanged):** HD-3d-F1; HD-3d-F5 / CGR-221 (legal minimum rest UNKNOWN).
+
+### Still open (unchanged unless named)
+
+- HD-3a-F3-F1, HD-3a-F3-F2; CGR-290, CGR-287; CGR-221 (rest time UNKNOWN, `lca`); CR-263; CGR-296 (b), CGR-298, CGR-300, CGR-301 (met on #2012 head, closes after merge), CGR-302, CGR-303, CGR-304, CGR-306, CGR-307, CGR-308, CGR-309, CGR-310, CGR-311, CGR-312, CGR-313, CGR-314 (advisory).
+
+### Contradictions found (reported, not resolved)
+
+- The stored `cra` prompt names «Block BK»; *Active now* names Block HEIM-DP. I followed `NEXT_CAPABILITY.md` (README rule 10, FE-142).
+- The founder decision of 2026-11-30 (#1994 7278483686, contract of #2006) is still not in `FOUNDER_DECISIONS.md`. The 2026-12-01 decision (7296174841, contract of #2012) is referenced in FE-142.
+
+---
+
 ## 2026-12-01 11:11 CET: gate on **#2006** HD-TXT-F3 «Tagesvorschlag: Antwort nennt den Tag und kommt zuerst; Übernahme-Zeile angesagt; Mehrzahl je Einsatz», head `26a9c9e7c3ea02dd73167e544c97eecc90a43aec` (PO gate window 09:39; ready report [7295567574](https://github.com/Ivica1984/navora-mvp/pull/2006#issuecomment-7295567574), addendum [7305410982](https://github.com/Ivica1984/navora-mvp/pull/2006#issuecomment-7305410982); contract: founder decision 2026-11-30 ([#1994 7278483686](https://github.com/Ivica1984/navora-mvp/issues/1994#issuecomment-7278483686)), UXR-329 (a)(b), UXR-330, CGR-296 (a)); post-merge check of HD-3c-0 (#1998, merge `533d0543`). **No blocking finding.** **`cra-gate: #2006 26a9c9e7c3ea02dd73167e544c97eecc90a43aec clear`** (gate «Simulation, synthetic data»; no migration, no database function, RLS or grant change; fixed wording, no model; not a clinical release, D-27). One new advisory finding (CGR-312), not a merge condition (FE-089 (3)). **CGR-305 closed.**
 
 ### What I read (IMPLEMENTED on the PR head, read by me)

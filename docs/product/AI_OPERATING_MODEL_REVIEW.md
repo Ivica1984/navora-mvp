@@ -989,6 +989,12 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control added:** a list cap never removes the only option that restores a missing grade; the order is one key sequence in one source (AUT-290, PROPOSED, low; with `cra` CGR-311 and the PO order decision 05:39).
 - **Catalogue:** unchanged. `replan_explainer_model` (HD-3d-1) stays a PLANNED candidate; it may explain the order, never change it. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
 
+**Gate HD-3b-F1 #2012 (`aia` 2026-12-01 12:42, review 120, AUT-291; AUT-274 met, AUT-275 line met; `aia-gate` clear on `211d7ea1`):**
+- **Label check:** head `211d7ea1`. «Vorschlag laut App, gespeichert.» is unchanged. The code has fixed rules plus the existing optimizer and no model, `fetch` to an AI host or new dependency. Engine 1, D-35 stage 0.
+- **Controls met (IMPLEMENTED on the branch; they close with the merge):** no actor key, and no key outside the fixed list, in the proposal read-back (AUT-274, pgTAP 197). A hand change that takes out a required grade is shown as a count per shift class, with no weight, no person and no dialog (AUT-275 line; CGR-301 (a)(b)).
+- **Control added:** a monitor line that cannot be computed says so instead of disappearing (AUT-291, PROPOSED, low).
+- **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1110,3 +1116,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-01 00:41 | `aia` | §12: block «Gate HD-3c-0 #1998 delta»: label check (fixed lowering rule, no model); control (1) of the HD-3c-0 block (AUT-279) IMPLEMENTED on the branch and closed; control «refused safety confirmation counted per home» added (AUT-287, PROPOSED, low); AUT-288 (merge order, low). No agent added or removed |
 | 2026-12-01 02:20 | `aia` | §12: block «Early read HD-3d-0 #2004 rebuilt head»: label check (fixed rules, score-tuple order, no model); AUT-282 and AUT-285 met on the branch, AUT-283 (1) met in part; control «measure input range-checked where written» added (AUT-289, PROPOSED, low). No agent added or removed |
 | 2026-12-01 08:19 | `aia` | §12: block «Gate HD-3d-0 #2004 merge-up head»: label check (no HD-3d-0 code change, no model); AUT-288 closed; control «a list cap never removes the only grade-restoring option» added (AUT-290, PROPOSED, low). No agent added or removed |
+| 2026-12-01 12:42 | `aia` | §12: block «Gate HD-3b-F1 #2012»: label check (fixed rules plus optimizer, no model); AUT-274 and AUT-275 (line) met on the branch; control «a monitor line that cannot be computed says so» added (AUT-291, PROPOSED, low). No agent added or removed |

@@ -38,8 +38,7 @@ async function readRows(page: Page): Promise<Shown[]> {
   for (const day of await draft.getByTestId("heim-draft-day").all()) {
     const date = (await day.getAttribute("data-date")) as string;
     for (const r of await day.getByTestId("heim-draft-row").all()) {
-      const text = (await r.textContent()) ?? "";
-      const person = text.split(" · ").at(-1)!.replace(/\s*\([^)]*\)\s*$/, "").trim();
+      const person = (await r.getAttribute("data-person")) as string;
       out.push({ date, station: (await r.getAttribute("data-station")) as string, shift: (await r.getAttribute("data-shift")) as string, person });
     }
   }
@@ -74,7 +73,7 @@ for (const [width, days] of [[390, 196], [1440, 224]] as const) {
     const draft = page.getByTestId("heim-draft");
     await expect(draft).toHaveAttribute("data-proposal", proposalId);
     await expect(draft.getByTestId("heim-draft-mark")).toContainText("Vorschlag laut App");
-    await expect(draft.getByTestId("heim-draft-summary")).toHaveText(/^\d+ Dienste? vorgeschlagen · \d+ (Lücke bleibt|Lücken bleiben) · berechnet in \d+ ms$/);
+    await expect(draft.getByTestId("heim-draft-summary")).toHaveText(/^\d+ Dienste? vorgeschlagen · \d+ (Lücke bleibt|Lücken bleiben)$/);
     // The database recorded it before the page showed it.
     expect(psql(`select count(*) from public.institution_draft_proposals where id = '${proposalId}' and institution_id = '${INST}'`)).toBe("1");
 

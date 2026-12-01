@@ -39,7 +39,7 @@ test("HD-3a: «Plan vorschlagen» in the week shows new shifts and gaps, «über
   const draft = page.getByTestId("heim-draft");
   await expect(draft.getByTestId("heim-draft-mark")).toContainText("Optimierung (feste Regeln)");
   await expect(draft.getByTestId("heim-draft-mark")).toContainText("Arbeitszeitgesetz nicht abschliessend geprüft");
-  await expect(draft.getByTestId("heim-draft-summary")).toHaveText(/^\d+ Dienste? vorgeschlagen · \d+ (Lücke bleibt|Lücken bleiben) · berechnet in \d+ ms$/);
+  await expect(draft.getByTestId("heim-draft-summary")).toHaveText(/^\d+ Dienste? vorgeschlagen · \d+ (Lücke bleibt|Lücken bleiben)$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
   // What is shown is what is sent: read every shown row (day, station, shift, person) before «übernehmen».
@@ -50,13 +50,13 @@ test("HD-3a: «Plan vorschlagen» in the week shows new shifts and gaps, «über
   for (const day of await draft.getByTestId("heim-draft-day").all()) {
     const date = (await day.getAttribute("data-date")) as string;
     for (const r of await day.getByTestId("heim-draft-row").all()) {
-      const text = (await r.textContent()) ?? "";
-      const person = text.split(" · ").at(-1)!.replace(/\s*\([^)]*\)\s*$/, "").trim();
+      const person = (await r.getAttribute("data-person")) as string;
       shown.push({ date, station: (await r.getAttribute("data-station")) as string, shift: (await r.getAttribute("data-shift")) as string, person });
     }
   }
   expect(shown.length).toBe(n);
-  await expect(draft.getByTestId("heim-draft-apply")).toHaveText(`Vorschlag übernehmen (${n} ${n === 1 ? "Dienst" : "Dienste"})`);
+  // HD-3b-F1 UXR-336: no count on the button (the edits could make it false).
+  await expect(draft.getByTestId("heim-draft-apply")).toHaveText("Vorschlag übernehmen");
 
   await draft.getByTestId("heim-draft-apply").click();
   await expect(page).toHaveURL(/ansicht=woche/);

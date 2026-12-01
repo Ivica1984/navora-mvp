@@ -59,8 +59,7 @@ async function openDraft(page: Page, monday: string): Promise<Shown[]> {
   for (const day of await draft.getByTestId("heim-draft-day").all()) {
     const date = (await day.getAttribute("data-date")) as string;
     for (const r of await day.getByTestId("heim-draft-row").all()) {
-      const text = (await r.textContent()) ?? "";
-      const person = text.split(" · ").at(-1)!.replace(/\s*\([^)]*\)\s*$/, "").trim();
+      const person = (await r.getAttribute("data-person")) as string;
       shown.push({ date, station: (await r.getAttribute("data-station")) as string, shift: (await r.getAttribute("data-shift")) as string, person });
     }
   }

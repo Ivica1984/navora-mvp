@@ -163,8 +163,7 @@ test("HD-3s T-1: «Plan vorschlagen» plans the split shift, «übernehmen» sav
   for (const day of await draft.getByTestId("heim-draft-day").all()) {
     const date = (await day.getAttribute("data-date")) as string;
     for (const r of await day.locator(`[data-testid="heim-draft-row"][data-shift="${CODE}"]`).all()) {
-      const text = (await r.textContent()) ?? "";
-      shown.push({ date, station: (await r.getAttribute("data-station")) as string, person: text.split(" · ").at(-1)!.replace(/\s*\([^)]*\)\s*$/, "").trim() });
+      shown.push({ date, station: (await r.getAttribute("data-station")) as string, person: (await r.getAttribute("data-person")) as string });
     }
   }
   const n = await draft.getByTestId("heim-draft-row").count();

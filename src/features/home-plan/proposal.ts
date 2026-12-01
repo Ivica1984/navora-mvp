@@ -12,6 +12,7 @@
 // Fixed, checkable rules plus mathematical optimization; no AI. Synthetic data only.
 import { buildDraft, describeDraft, planState, rowOrder, type DraftGap, type DraftInput, type DraftResult, type DraftRow } from "./draft";
 import { proposeDraft, type ProposeOutcome, type ProposeReason, type ProposeSolver } from "./propose";
+import { missingGradeByShiftClass } from "./score";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -47,6 +48,8 @@ export type StoredProposal = {
   compute_ms: number;
   /** A newer proposal of the same home and week (review 7267669143 (3)): this one can no longer be taken over. */
   newer_proposal_id: string | null;
+  /** HD-3b-F1 (UXR-339): when the proposal was made (migration 0198); null from a database without 0198. */
+  created_at: string | null;
   rows: DraftRow[];
 };
 
@@ -89,10 +92,14 @@ export function parseStoredProposal(data: unknown): StoredProposal | null {
   if (!whole(r.compute_ms)) return null;
   // Present on every answer of migration 0195: null, or the id of the newer proposal (anything else is no proposal).
   if (!(r.newer_proposal_id === null || (typeof r.newer_proposal_id === "string" && UUID.test(r.newer_proposal_id)))) return null;
+  // HD-3b-F1 (migration 0198): absent on a database before 0198 (null: the screen then names no time); present, it must
+  // be a time, or the answer is no proposal (fail closed).
+  if (r.created_at !== undefined && (typeof r.created_at !== "string" || Number.isNaN(Date.parse(r.created_at)))) return null;
   return {
     id: r.proposal_id, from: r.from, to: r.to, solver: r.solver as ProposeSolver, reason: r.reason as ProposeReason,
     class_held: r.class_held, applied: r.applied, diff: r.diff == null ? null : diffCounts(r.diff), compute_ms: r.compute_ms,
     newer_proposal_id: r.newer_proposal_id as string | null,
+    created_at: typeof r.created_at === "string" ? r.created_at : null,
     rows: (r.rows as DraftRow[]).map((x) => ({ date: x.date, station_id: x.station_id, shift_type_id: x.shift_type_id, staff_id: x.staff_id })),
   };
 }
@@ -204,21 +211,119 @@ export function editedRows(stored: ReadonlyArray<DraftRow>, field: (name: string
 /** Rows changed by hand (changed + removed + added), the number the screen names after «übernehmen». */
 export const handChanged = (d: DiffCounts): number => d.changed + d.removed + d.added;
 
-/** One line for the screen after «übernehmen» (counts only; «von Hand geändert» never mixed with database refusals). */
-export function handChangeText(d: DiffCounts): string {
+/**
+ * The lines for the screen after «übernehmen» (counts only). UXR-337: the hand changes stay a neutral line; refusals by
+ * the database are their own line (`refused`, null without a refusal), because a refused row is a place that is now open
+ * and needs the lead next. UXR-342: «bleibt offen» for one row.
+ */
+export function handChangeParts(d: DiffCounts): { hand: string; refused: string | null } {
   const n = handChanged(d);
   const rows = (k: number) => `${k} ${k === 1 ? "Zeile" : "Zeilen"}`;
   const hand = n === 0 ? "Keine Zeile von Hand geändert." : `${rows(n)} von Hand geändert.`;
-  const refused = d.refused_unchanged + d.refused_hand;
-  return refused === 0 ? hand : `${hand} ${rows(refused)} vom System abgelehnt (bleiben offen).`;
+  const k = d.refused_unchanged + d.refused_hand;
+  const refused = k === 0 ? null : `${rows(k)} vom System abgelehnt (${k === 1 ? "bleibt" : "bleiben"} offen).`;
+  return { hand, refused };
+}
+
+/** Both parts as one line (log and older callers). */
+export function handChangeText(d: DiffCounts): string {
+  const p = handChangeParts(d);
+  return p.refused === null ? p.hand : `${p.hand} ${p.refused}`;
 }
 
 /** The one line when the class guard kept back a plan (scope (5)): no class weight, no clinical label. */
+// UXR-338 (b): the reference is the simple plan of the same input, not an earlier proposal the lead has never seen.
 export const CLASS_HELD_TEXT =
-  "Ein rechnerisch besserer Plan wurde zurückgehalten: Er hätte in einer Schichtklasse (Früh, Spät, Nacht oder geteilt) "
-  + "mehr Plätze ohne die verlangte Stufe offen gelassen als der bisherige Vorschlag.";
+  "Die App hat einen anderen Plan nicht angeboten: Er hätte in einer Schichtklasse (Früh, Spät, Nacht oder geteilt) "
+  + "mehr Plätze ohne die verlangte Stufe offen gelassen als der einfache Plan.";
 
 /** The stored proposal described as the screen shows it (gaps and wishes of exactly the stored rows). */
 export function describeStored(input: DraftInput, stored: StoredProposal): DraftResult {
   return describeDraft(input, stored.rows);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// HD-3b-F1 CGR-301 / AUT-275: a hand change can take the required grade out of a cell that still needs it. The database
+// accepts that today when the total is not met (pgTAP 197 §3; whether it should refuse is a Clinical Owner question,
+// D-27). The screen therefore (b) marks, in each select, the persons without the grade the cell still needs, and (a)
+// after «übernehmen» names per shift class how many more places are without the required grade than in the proposal.
+// Counts only, no weight between classes, no person in the line. Fixed, checkable rule; no AI.
+
+const CLASS_ORDER = ["early", "late", "night", "split", "none"] as const;
+const CLASS_NAME: Record<string, string> = { early: "Früh", late: "Spät", night: "Nacht", split: "Geteilt", none: "Ohne Klasse" };
+
+/**
+ * For each row (index): the grade its cell still needs from this row, or null. «Still needs» = with this row's person
+ * taken out, the cell has fewer persons of the required grade than its rule asks (the other rows of the proposal,
+ * the stored assignments of that grade and a covered external order of that grade count).
+ */
+export function rowGradeNeeds(input: DraftInput, rows: ReadonlyArray<DraftRow>): Array<string | null> {
+  const cell = new Map(input.cells.map((c) => [cellKey(c), c]));
+  const grade = new Map(input.staff.map((p) => [p.id, p.grade]));
+  return rows.map((r, i) => {
+    const c = cell.get(cellKey(r));
+    if (!c || c.required_total === null || !c.required_grade) return null;
+    const ext = c.order?.cover_state === "covered" && c.order?.grade === c.required_grade ? 1 : 0;
+    const others = rows.filter((x, j) => j !== i && cellKey(x) === cellKey(r) && grade.get(x.staff_id) === c.required_grade).length;
+    return c.required_grade_count - c.grade_present - ext - others > 0 ? c.required_grade : null;
+  });
+}
+
+/** For each open place (key): the grade its cell still needs, or null (the gap counts of the described proposal). */
+export function placeGradeNeeds(gaps: ReadonlyArray<DraftGap>, places: ReadonlyArray<OpenPlace>): Map<string, string | null> {
+  const needs = new Map<string, string | null>();
+  for (const g of gaps) if (g.kind === "unfilled") needs.set(cellKey(g), g.missing_grade > 0 ? g.grade : null);
+  return new Map(places.map((p) => [p.key, p.grade ?? needs.get(cellKey(p)) ?? null]));
+}
+
+/** The mark of an option whose person lacks the grade the cell still needs (wording: `uxa`, `cra` in the gate). */
+export const WITHOUT_GRADE_MARK = "ohne verlangte Stufe";
+export function withoutGrade(need: string | null, personGrade: string | null | undefined): boolean {
+  return need !== null && personGrade !== need;
+}
+
+/**
+ * CGR-301 (a): per shift class, how many more places are without the required grade in the applied rows than in the
+ * stored proposal (only classes that got worse; empty when none). `applied` = the sent rows the database did not refuse.
+ */
+export function gradeDelta(input: DraftInput, proposed: ReadonlyArray<DraftRow>, applied: ReadonlyArray<DraftRow>): Record<string, number> {
+  const before = missingGradeByShiftClass(input, proposed);
+  const after = missingGradeByShiftClass(input, applied);
+  const out: Record<string, number> = {};
+  for (const k of CLASS_ORDER) {
+    const d = (after[k] ?? 0) - (before[k] ?? 0);
+    if (d > 0) out[k] = d;
+  }
+  return out;
+}
+
+/** The sent rows minus the rows the database refused (same four keys, case-insensitive ids). */
+export function appliedRows(sent: ReadonlyArray<DraftRow>, refused: unknown): DraftRow[] {
+  const key = (r: { date?: unknown; station_id?: unknown; shift_type_id?: unknown; staff_id?: unknown }) =>
+    `${String(r.date)}|${String(r.station_id).toLowerCase()}|${String(r.shift_type_id).toLowerCase()}|${String(r.staff_id).toLowerCase()}`;
+  const out = new Set(Array.isArray(refused) ? refused.filter((x) => typeof x === "object" && x !== null).map((x) => key(x as Record<string, unknown>)) : []);
+  return sent.filter((r) => !out.has(key(r)));
+}
+
+/** The line of CGR-301 (a), e.g. «Nacht: 1 Platz mehr ohne verlangte Stufe als im Vorschlag.»; null when no class got worse. */
+export function gradeDeltaText(delta: Readonly<Record<string, number>>): string | null {
+  const parts = CLASS_ORDER.filter((k) => (delta[k] ?? 0) > 0)
+    .map((k) => `${CLASS_NAME[k]}: ${delta[k]} ${delta[k] === 1 ? "Platz" : "Plätze"} mehr`);
+  if (parts.length === 0) return null;
+  return `Nach Ihren Änderungen: ${parts.join(", ")} ohne verlangte Stufe als im Vorschlag.`;
+}
+
+/**
+ * UXR-339: «Vorgeschlagen am Di 1.12., 01:40» (Europe/Zurich) from the stored `created_at`; null when the time is absent
+ * or not readable (the line is then left out, never guessed).
+ */
+export function proposedAtText(iso: string | null): string | null {
+  if (iso === null) return null;
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return null;
+  const parts = new Intl.DateTimeFormat("de-CH", {
+    timeZone: "Europe/Zurich", weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(t));
+  const v = (k: string) => parts.find((p) => p.type === k)?.value ?? "";
+  return `Vorgeschlagen am ${v("weekday").replace(/\.$/, "")} ${v("day")}.${v("month")}., ${v("hour")}:${v("minute")}`;
 }
