@@ -95,3 +95,20 @@ FE-142, FE-089, FE-097, FE-138 (6); `briefs/HD.md` (Paketfolge, feste Grundsätz
 2. Bestätigen in einem Datenbankbefehl, der die bestehende Funktion aufruft, oder zwei Schritte mit Verknüpfung? `eng` wählt; Bedingung: keine Regel ohne Notiz-Verknüpfung und keine `bestätigt`-Notiz ohne Regel.
 3. Kann der Staging-Pfad die Notizen wieder entfernen, ohne Audit-Zeilen zu verletzen? Sonst benannte Grenze.
 4. HD-3d: der PO übernimmt den Schnitt «Rechenwerk rechnet 2–3 Optionen jetzt, Modelltext später» als Richtung; der Brief HD-3d-0 folgt, sobald HD-3c-0 `Paket prüfbereit:` meldet (FE-138 (6)).
+
+## PO-Abnahme 2026-12-01 02:39 (geplanter PO-Lauf 02:39, Signal FE-105 (1) (d))
+
+Vom PO gelesen, keine Tests lokal ausgeführt. Gate: «Simulation, synthetische Daten». Integrierter Commit `532abb21` (enthält den Merge-Commit `533d0543` von #1998; Abstammung vom PO mit git geprüft).
+
+| Kriterium | Ergebnis | Nachweis |
+|---|---|---|
+| Text + Formular + Bestätigung → genau eine Regel, Notiz `bestätigt`, Audit-Zeile (pgTAP) | erfüllt | `db` «Files=192, Tests=8140», «Result: PASS» in `ci` 46547341422 auf `533d0543` und ×10 in `ci-repeat` 46555220619; Gate `cra` clear auf `f4a05e22` |
+| Zweiter Bestätigungsversuch → `duplicate`, keine zweite Zeile (pgTAP) | erfüllt | `db`-Job wie oben (Test laut Bereitbericht; vom PO nicht einzeln gelesen) |
+| Werte ausserhalb der Prüfungen abgelehnt, Notiz bleibt `entwurf` (pgTAP, Unit) | erfüllt | `app` «Tests 2306 passed» auf `f4a05e22`; `db` wie oben |
+| `entwurf`/`nicht_abbildbar` ändern den Planvorschlag nicht | erfüllt | Test im `app`-Job laut Bereitbericht (vom PO nicht einzeln gelesen); Gate `aia` clear |
+| `nicht_abbildbar` sichtbar auf `/heim` mit Hinweis (e2e 390/1440 px) | erfüllt | `e2e` «274 passed» ×10 in `ci-repeat`; auf Staging Pfad 14 (`founder-click-paths.spec.ts:957`) in `staging-smoke` 46547341413 «14 passed»; Gate `uxa` clear |
+| Negativ: Pflege, anderes Heim, Team, Kunde ohne Zugriff (RLS) | erfüllt | pgTAP RLS im `db`-Job; Gate `cra` clear |
+| Negativ: keine KI-Anfrage, kein neues Netzwerkpaket | erfüllt | Gate `aia` clear; `app`-Job (audit) grün |
+| CI grün, `staging`-Job wendet Migration an, `ci-repeat` 10/10 | erfüllt | `staging`-Job 142307467976 «Applying migration 20261021000196_hd3c0_rule_notes.sql»; `staging-version` «app and database match (migration 20261021000196)» (`eng` 7297278515); `ci-repeat` 22/22, Fenster 02:40–02:56 (Job 142335119782) |
+
+PO-Status: **accepted** (`ABNAHMEAKTE.md`). Folgepunkt HD-3c-0-F1 bleibt OPEN (keine Abnahmebedingung).
