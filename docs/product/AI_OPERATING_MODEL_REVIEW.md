@@ -1005,6 +1005,12 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control added:** the audit row of a staffing-rule write says whether the lowering went through the box, so a one-step lowering on the direct path is countable; a future HD-3c-1 draft may lower only through the box (AUT-293, PROPOSED, low; stage-1 precondition for HD-3c-1 with AUT-280).
 - **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
 
+**Gate HD-3b-0-P #2019 (`aia` 2026-12-01 14:44, review 123, AUT-294; `aia-gate` clear on `03384694`):**
+- **Label check:** a fixed, checkable rule plus a seeded measure with example rates (test substitute, «Beispielwert, keine Statistik»). No model, no `fetch` to an AI host, no new dependency. D-35 stage 0.
+- **Founder contract:** robustness steers no plan. `absenceRobustness` has no caller in `src/`; only the bench and the unit tests use it. ADR-241 (2) is not built.
+- **Control added:** if a robustness figure is ever reported beyond the bench, it is split by shift class at team level only, never per person (AUT-294, PROPOSED, low; extends AUT-262).
+- **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1129,3 +1135,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-01 12:42 | `aia` | §12: block «Gate HD-3b-F1 #2012»: label check (fixed rules plus optimizer, no model); AUT-274 and AUT-275 (line) met on the branch; control «a monitor line that cannot be computed says so» added (AUT-291, PROPOSED, low). No agent added or removed |
 | 2026-12-01 13:53 | `aia` | §12: block «Gate HD-3b-F-MONAT #2017»: label check (fixed rules plus optimizer, stored once, no model); control «a replacement by the same lead is counted before a notice or lock is built» added (AUT-292, PROPOSED, low). No agent added or removed |
 | 2026-12-01 14:21 | `aia` | §12: block «Early read HD-3c-0-S1 #2044 draft»: label check (fixed rules, no model); control «the audit says whether a lowering went through the box; an HD-3c-1 draft lowers only through the box» added (AUT-293, PROPOSED, low). No agent added or removed |
+| 2026-12-01 14:44 | `aia` | §12: block «Gate HD-3b-0-P #2019»: label check (seeded measure with example rates, no model, no caller in `src/`); control «a robustness figure beyond the bench is split by shift class, team level only» added (AUT-294, PROPOSED, low). No agent added or removed |
