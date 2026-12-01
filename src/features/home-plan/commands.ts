@@ -9,14 +9,14 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { errorFields, logEvent } from "@/lib/log";
 import { applyOutcome, draftInputFromPlan, draftPeriodRange } from "./draft-screen";
-import { computeProposal, diffCounts, editedRows, parseStoredProposal, proposedCode, recordArgs } from "./proposal";
+import { appliedRows, computeProposal, diffCounts, editedRows, gradeDelta, parseStoredProposal, proposedCode, recordArgs } from "./proposal";
 import { getDraftPlan, newApplyId } from "./queries";
 import {
   expectedLimits, expectedMonthTarget, expectedShiftClass, expectedStaffPlanning, expectedThreshold, parseWhole, readLimitsForm,
   readMonthTargetForm, readShiftClassForm, readStaffPlanningForm, readThresholdForm,
 } from "./planning-inputs";
 import { validateSplitShift } from "./split";
-import { ABSENCE_KINDS, HOME_PLAN_PATH, isPlanningRule, parseRules, safeReturnPath, sameOrderChoice, carriesApplyRun, withAffected, withApplyRun, withDraftCounts, withHandChanges, withMessage, withProposal, withWarning, withoutProposal } from "./rules";
+import { ABSENCE_KINDS, HOME_PLAN_PATH, isPlanningRule, parseRules, safeReturnPath, sameOrderChoice, carriesApplyRun, withAffected, withApplyRun, withDraftCounts, withGradeDelta, withHandChanges, withMessage, withProposal, withWarning, withoutProposal } from "./rules";
 
 const uuid = z.uuid();
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -416,6 +416,11 @@ export async function applyProposal(form: FormData) {
   if (!stored) redirect(withMessage(back, "proposal_not_found"));
   const edited = editedRows(stored.rows, (k) => raw(form, k));
   if (!edited.ok) redirect(withMessage(back, edited.error));
+  // HD-3b-F1 CGR-301 (a): the input of the week, read before the write, to count the places without the required grade in
+  // the proposal and in the applied rows (a monitor line, no decision: the database stays the judge of every row). When
+  // the input cannot be read, there is no line (never a guessed count).
+  const plan = await getDraftPlan(v.institution, stored.from, stored.to);
+  const input = plan ? draftInputFromPlan(plan, stored.from, stored.to) : null;
   const { data, error } = await supabase.rpc("institution_apply_proposal", {
     p_institution_id: v.institution, p_proposal_id: stored.id, p_rows: edited.rows,
   });
@@ -427,12 +432,31 @@ export async function applyProposal(form: FormData) {
     const o = applyOutcome(data);
     const d = diffCounts((data as { diff?: unknown } | null)?.diff);
     logEvent("info", "draft.applied", { op: "institution_apply_proposal", code: o.code, count: o.applied });
-    target = withDraftCounts(withMessage(withoutProposal(back), o.code), o.applied, o.refused);
-    if (d) target = withHandChanges(target, d);
-    if (carriesApplyRun(o.code, o.refused)) target = withApplyRun(target, stored.id);
+    if (o.code === "proposal_superseded") {
+      // UXR-341 option (a): land on the newest proposal of the week, the step the message names; read it again now,
+      // because it may be newer than the one the read before the write knew.
+      target = await supersededTarget(supabase, v.institution, stored.id, stored.from, back);
+    } else {
+      target = withDraftCounts(withMessage(withoutProposal(back), o.code), o.applied, o.refused);
+      if (d) target = withHandChanges(target, d);
+      if (carriesApplyRun(o.code, o.refused)) target = withApplyRun(target, stored.id);
+      if (input && (o.code === "draft_applied" || o.code === "draft_applied_partly")) {
+        target = withGradeDelta(target, gradeDelta(input, stored.rows, appliedRows(edited.rows, (data as { refused?: unknown } | null)?.refused)));
+      }
+    }
   }
   revalidatePath(HOME_PLAN_PATH);
   redirect(target);
+}
+
+/** UXR-341: after `proposal_superseded`, the newest proposal of the week with the message; else the week with the plain fact. */
+async function supersededTarget(
+  supabase: Awaited<ReturnType<typeof requireUser>>["supabase"], institution: string, proposal: string, from: string, back: string,
+): Promise<string> {
+  const again = await supabase.rpc("institution_draft_proposal", { p_institution_id: institution, p_proposal_id: proposal });
+  const newer = again.error ? null : parseStoredProposal(again.data)?.newer_proposal_id ?? null;
+  if (again.error) logEvent("warn", "query.failed", { op: "institution_draft_proposal", ...errorFields(again.error) });
+  return newer ? withMessage(withProposal(back, from, newer), "proposal_superseded") : withMessage(withoutProposal(back), "proposal_superseded_week");
 }
 
 /** PostgREST «function not found» (PGRST202) or Postgres «undefined function» (42883): the database lacks 0195. */

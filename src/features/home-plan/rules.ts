@@ -615,7 +615,10 @@ const PROBLEM_TEXT: Record<string, string> = {
   proposal_id_used: "Dieser Vorschlag gehört zu einem anderen Heim. Es wurde nichts gespeichert. Bitte neu vorschlagen.",
   outside_period: "Der Vorschlag passte nicht zur gewählten Woche. Es wurde nichts gespeichert. Bitte neu vorschlagen.",
   outside_proposal: "Eine Änderung lag ausserhalb der Woche des Vorschlags. Es wurde nichts übernommen.",
-  proposal_superseded: "Für diese Woche gibt es einen neueren Vorschlag. Dieser hier wurde nicht übernommen; es wurde nichts eingeteilt. Bitte den neuesten Vorschlag öffnen.",
+  // HD-3b-F1 UXR-341: the refused take-over lands on the newest proposal (option (a)), so the text names that step as done;
+  // only when the newest one cannot be read does the week view say the plain fact (no step the screen does not offer).
+  proposal_superseded: "Ihr Vorschlag wurde nicht übernommen, weil es für diese Woche einen neueren gibt; es wurde nichts eingeteilt. Hier ist der neueste Vorschlag. Änderungen von Hand bitte hier noch einmal machen.",
+  proposal_superseded_week: "Für diese Woche gibt es einen neueren Vorschlag. Ihr Vorschlag wurde nicht übernommen; es wurde nichts eingeteilt.",
   nothing_to_apply: "Alle Zeilen wurden entfernt. Es gibt nichts zu übernehmen.",
   // HD-3a-F1 R-6-1 (migration 0186): without the home's weekly target the database cannot check the weekly hours (R-h).
   weekly_target_missing:
@@ -841,6 +844,29 @@ export function withHandChanges(path: string, d: { changed: number; removed: num
   const w = (k: number) => String(Math.max(0, Math.trunc(k)));
   url.searchParams.set("hand", `${w(d.kept)}.${w(d.changed)}.${w(d.removed)}.${w(d.added)}.${w(d.refused_unchanged)}.${w(d.refused_hand)}`);
   return `${url.pathname}${url.search}`;
+}
+/**
+ * HD-3b-F1 CGR-301 (a): the shift classes with more places without the required grade than in the proposal, as
+ * `stufe=early:1.night:2` (class codes and whole numbers only; no person).
+ */
+const GRADE_DELTA_CLASSES = ["early", "late", "night", "split", "none"];
+export function withGradeDelta(path: string, delta: Readonly<Record<string, number>>): string {
+  const url = new URL(path, "http://x");
+  const parts = GRADE_DELTA_CLASSES.filter((k) => Number.isInteger(delta[k]) && delta[k] > 0).map((k) => `${k}:${Math.min(delta[k], 9999)}`);
+  if (parts.length > 0) url.searchParams.set("stufe", parts.join("."));
+  else url.searchParams.delete("stufe");
+  return `${url.pathname}${url.search}`;
+}
+/** The classes of `stufe`, or null (anything unexpected is no line, never a guess). */
+export function parseGradeDelta(v: string | undefined): Record<string, number> | null {
+  if (typeof v !== "string" || !/^[a-z]{4,5}:\d{1,4}(\.[a-z]{4,5}:\d{1,4}){0,4}$/.test(v)) return null;
+  const out: Record<string, number> = {};
+  for (const part of v.split(".")) {
+    const [k, n] = part.split(":");
+    if (!GRADE_DELTA_CLASSES.includes(k) || k in out || Number(n) <= 0) return null;
+    out[k] = Number(n);
+  }
+  return out;
 }
 /** The counts of `hand` (six whole numbers), or null. */
 export function parseHandChanges(v: string | undefined): { kept: number; changed: number; removed: number; added: number; refused_unchanged: number; refused_hand: number } | null {
