@@ -2,7 +2,7 @@ import Link from "next/link";
 import { zurichToday } from "@/features/orders/queries";
 import { getDraftPlan, getDraftProposal, getDraftRunRefusals, getMyInstitutions, newApplyId, getOrderChoices, getPlan, getRuleNotes, previewGapOrder } from "@/features/home-plan/queries";
 import { parseLowerRequest, parseRuleLowerRequest, shownRuleValue, type LowerRequest, type RuleLowerRequest, type RuleNote } from "@/features/home-plan/rule-notes";
-import { CLASS_HELD_TEXT, WITHOUT_GRADE_MARK, dayCounts, describeStored, gradeDeltaText, handChangeParts, handChoices, openPlaces, placeGradeNeeds, proposedAtText, rowGradeNeeds, withoutGrade } from "@/features/home-plan/proposal";
+import { CLASS_HELD_TEXT, GRADE_UNCHECKED_TEXT, WITHOUT_GRADE_MARK, dayCounts, describeStored, gradeDeltaText, handChangeParts, handChoices, openPlaces, placeGradeNeeds, proposedAtText, refusedRowReason, rowGradeNeeds, withoutGrade } from "@/features/home-plan/proposal";
 import { DRAFT_MARK, WORKING_TIME_LAW_MARK, buildDraft, gapReasonText, unmetWishReasonText, type DraftResult } from "@/features/home-plan/draft";
 import { absentPerson, blockedText, personReasonText, replacementOptions, warningText } from "@/features/home-plan/replace";
 import { draftInputFromPlan, draftPeriodRange, periodOf, sortGaps, sortRows, type DraftPeriod } from "@/features/home-plan/draft-screen";
@@ -20,7 +20,7 @@ import { SHIFT_MODELS, shiftMinutes } from "@/features/home-plan/draft";
 import {
   ABSENCE_KINDS, APPLY_RUN_CODES, EXAMPLE_NOTE, GRADE_CHOICES, HOME_PLAN_PATH, PLAN_VIEWS, WORKING_TIME_NOTE, absenceKindLabel, addDays, assignableStaff, canPlan, canPrepareOrder,
   canSettle, canWithdrawOrder, cellOfDraft, cellStatusText, orderLine, orderSendSummary, ordersPerDay, tagList, dayLabel, daysBetween, gapsPerDay, gradeLabel, indexCells, isIsoDate, isWeekend, messageText, weekTitle, withProposal,
-  hoursUnknownCount, hoursUnknownCountText, hoursUnknownFirstNote, hoursUnknownNext, hoursUnknownSteps, showsWorkingTimeNote, hoursStillMissingText, warningReturnState, weekGapsText, WARNING_RETURN_TEXT, type WarningReturnState, withoutPensumAndTarget, monthCode, monthLabel, monthPeople, monthTargetOf, parseApplyRun, parseCount, parseGradeDelta, parseHandChanges, parseProposalId, pensumMissingPersons, pensumMissingText, parseWarning, personPlan, plannedHours, rangeFor, requirementText, ruleText, ruleWarning, weekdayShort, type Plan, type PlanCell,
+  hoursUnknownCount, hoursUnknownCountText, hoursUnknownFirstNote, hoursUnknownNext, hoursUnknownSteps, showsWorkingTimeNote, hoursStillMissingText, warningReturnState, weekGapsText, WARNING_RETURN_TEXT, type WarningReturnState, withoutPensumAndTarget, monthCode, monthLabel, monthPeople, periodTitle, monthTargetOf, parseApplyRun, parseCount, parseGradeDelta, GRADE_UNCHECKED, parseHandChanges, parseProposalId, pensumMissingPersons, pensumMissingText, parseWarning, personPlan, plannedHours, rangeFor, requirementText, ruleText, ruleWarning, weekdayShort, type Plan, type PlanCell,
   type PendingWarning, type MonthTarget,
   type PlanView, type CellOrder,
 } from "@/features/home-plan/rules";
@@ -43,12 +43,15 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
   const person = one(sp.person);
   const message = messageText(one(sp.meldung), {
     applied: parseCount(one(sp.uebernommen)), refused: parseCount(one(sp.abgelehnt)), affected: parseCount(one(sp.betroffen)),
+    // HD-TXT-F4 (UXR-367): the period of the proposal this page shows (the newest one after a refused take-over).
+    periodTitle: periodTitle(period, draftPeriodRange(period, date).from, today),
   });
   // HD-3b scope (4): after «übernehmen» of a stored proposal, the difference counts the database returned (no person).
   const hand = parseHandChanges(one(sp.hand));
-  const handParts = hand ? handChangeParts(hand) : null;
   // HD-3b-F1 CGR-301 (a): shift classes with more places without the required grade than in the proposal (counts only).
-  const gradeDelta = gradeDeltaText(parseGradeDelta(one(sp.stufe)) ?? {});
+  // HD-TXT-F4 (CGR-314 (1), AUT-291): «nicht geprüft» when the input could not be read before the write.
+  const gradeUnchecked = one(sp.stufe) === GRADE_UNCHECKED;
+  const gradeDelta = gradeUnchecked ? null : gradeDeltaText(parseGradeDelta(one(sp.stufe)) ?? {});
   const pending = parseWarning(one(sp.warnung));
   // HD-PEN-HAND-F1 UXR-318: back from a save reached through the warning box (Pensum, Monatssoll, Wochensoll).
   // HD-PEN-HAND-F1-F1 (CGR-293 (b), AUT-251): also back from «Monatssoll entfernen» or a refused value of those forms.
@@ -75,6 +78,8 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
   // HD-3a-F1 R-7-2: after a partial take-over (or its retry), the persons refused for a missing Pensum, read back from the run record.
   const run = APPLY_RUN_CODES.includes(one(sp.meldung) ?? "") ? parseApplyRun(one(sp.lauf)) : null;
   const refusals = run && canPlan(inst.role) ? await getDraftRunRefusals(inst.id, run) : null;
+  // HD-TXT-F4 (CGR-313): with the reasons of the refused rows, «offen» only for the ones that leave the place open.
+  const handParts = hand ? handChangeParts(hand, refusals ? refusals.map((r) => r.reason) : null) : null;
   const noPensumRefused = refusals && plan ? pensumMissingPersons(refusals, plan.staff) : [];
   const href = (q: Record<string, string | undefined>) => {
     const params = new URLSearchParams();
@@ -126,11 +131,6 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
           {message.text}
         </p>
       )}
-      {handParts && (
-        <p role="status" data-testid="heim-hand-changes" className="rounded-lg border border-stone-300 bg-white p-2 text-sm">
-          {handParts.hand}
-        </p>
-      )}
       {/* UXR-337: a refused row is a place that is now open; its own line, with the day and shift of each refused row. */}
       {handParts?.refused && (
         <div role="alert" data-testid="heim-hand-refused" className="grid gap-1 rounded-lg border border-amber-400 bg-amber-50 p-2 text-sm text-amber-950">
@@ -141,7 +141,7 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
                 const t = plan.shift_types.find((x) => x.id === r.shift_type_id);
                 return (
                   <li key={`${r.staff_id}-${r.date}-${r.shift_type_id}`} data-testid="heim-hand-refused-row" data-date={r.date}>
-                    {dayLabel(r.date)} · {t ? t.label : "Dienst"}
+                    {dayLabel(r.date)} · {t ? t.label : "Dienst"}: {refusedRowReason(r.reason)}
                   </li>
                 );
               })}
@@ -152,6 +152,17 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
       {gradeDelta && (
         <p role="alert" data-testid="heim-grade-delta" className="rounded-lg border border-amber-400 bg-amber-50 p-2 text-sm text-amber-950">
           {gradeDelta}
+        </p>
+      )}
+      {gradeUnchecked && handParts && (
+        <p role="status" data-testid="heim-grade-unchecked" className="rounded-lg border border-stone-300 bg-white p-2 text-sm">
+          {GRADE_UNCHECKED_TEXT}
+        </p>
+      )}
+      {/* HD-TXT-F4 (UXR-365): the neutral count after the two amber safety lines (refused rows, grade delta). */}
+      {handParts && (
+        <p role="status" data-testid="heim-hand-changes" className="rounded-lg border border-stone-300 bg-white p-2 text-sm">
+          {handParts.hand}
         </p>
       )}
       {noPensumRefused.length > 0 && (
@@ -1309,13 +1320,16 @@ async function StoredProposalView({ institutionId, period, date, today, proposal
       <section aria-label="Planvorschlag" className="grid gap-3" data-testid="heim-draft">
         {headOf(false, made)}
         <p role="status" data-testid="heim-draft-superseded">
-          Es gibt einen neueren Vorschlag für diesen Zeitraum oder einen Teil davon. Dieser hier kann nicht mehr übernommen werden.
+          Es gibt einen neueren Vorschlag für diesen Zeitraum oder einen Teil davon.
+          {/* HD-TXT-F4 (UXR-368): the period of the newer proposal, when its read-back names one. */}
+          {newer && newerPeriod ? ` Der neuere Vorschlag gilt für ${periodTitle(newerPeriod, newer.from, zurichToday())}.` : ""}
+          {" "}Dieser hier kann nicht mehr übernommen werden.
         </p>
         {/* UXR-340: the next step is the only primary action; a new proposal would replace the newer one too. */}
         <div className="flex flex-wrap gap-2">
           {newer && newerPeriod && (
             <Link href={withProposal(self, newer.from, newer.id, newerPeriod)} className={`${btnPrimary} grid place-items-center`}
-              data-testid="heim-draft-newest">Neuesten Vorschlag öffnen</Link>
+              data-testid="heim-draft-newest">Neuesten Vorschlag öffnen ({periodTitle(newerPeriod, newer.from, zurichToday())})</Link>
           )}
           <ProposeButton institutionId={institutionId} date={from} back={self} secondary period={period} />
           {cancel}

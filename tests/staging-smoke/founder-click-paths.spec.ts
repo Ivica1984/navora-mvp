@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { minutesBack, zurichDay } from "../e2e/support/durchgang-time";
 import { TAKE_HEADING } from "@/features/field/heading";
 import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
-import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, weekStart } from "@/features/home-plan/rules";
+import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { assertBelowRowCap, busyFromOrderLines, freeDayOffset, mondaysOverlapping, monthCellCodes, orderDaysFromLines, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, type Role } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
@@ -1271,7 +1271,10 @@ test("path 18: the home changes one row of a month proposal by hand, takes it ov
   expect(b).not.toBe(a);
   await changeOneRow();
   await submitAndWait(page, draft.getByTestId("heim-draft-apply-top"));
-  await expect(page.getByTestId("heim-message")).toHaveText(messageText("proposal_superseded")!.text);
+  // HD-TXT-F4 (UXR-367): the newest proposal B is a week, so the message names that week and that nothing was saved.
+  const bWeek = weekStart(addDays(from, 10));
+  await expect(page.getByTestId("heim-message")).toHaveText(
+    messageText("proposal_superseded_other", { applied: 0, refused: 0, periodTitle: periodTitle("woche", bWeek, zurichDay(Date.now(), 0)) })!.text);
   await expect(page).toHaveURL(new RegExp(`vorschlag=${b}`));
   await page.goto(`/heim?ansicht=monat&datum=${from}`);
   expect(shiftsShown(await monthCells(page, from, to)), "staging-smoke path 18: the refused take-over wrote a shift").toBe(0);

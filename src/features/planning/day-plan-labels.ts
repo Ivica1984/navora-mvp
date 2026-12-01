@@ -70,13 +70,18 @@ export function dayPlanRefusalText(reason: string, date?: string): string {
  * status line when the request left out visits of a take. Only the number: no person, take, order, client or time.
  * Null for 0 (no line).
  */
-export function heldByTakeLine(count: number): string | null {
+export function heldByTakeLine(count: number, otherDay?: string | null): string | null {
   if (!Number.isInteger(count) || count < 1) return null;
-  return count === 1
+  const line = count === 1
     ? "1 Einsatz gehört zu einer laufenden Übernahme und bleibt bei der übernehmenden Person."
     // HD-TXT-F3 (CGR-296 (a)): the count is per team and day and may hold visits of several takes and persons, so the
-    // plural names each visit with its own take and person («je», «jeweils»): true for one take and for several.
-    : `${count} Einsätze gehören je zu einer laufenden Übernahme und bleiben jeweils bei der Person, die ihn übernommen hat.`;
+    // plural names each visit with its own take and person. HD-TXT-F4 (UXR-361): two sentences, so the singular «ihn»
+    // has its own singular subject («Jeder»).
+    : `${count} Einsätze gehören je zu einer laufenden Übernahme. Jeder bleibt bei der Person, die ihn übernommen hat.`;
+  // HD-TXT-F4 (CGR-312): after a refusal the count belongs to the ASKED day, which may not be the day the page shows;
+  // then the line names that day in the same form as the refusal («Am 07.12.2026 ist kein Einsatz offen.»).
+  const m = otherDay ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(otherDay) : null;
+  return m ? `Am ${m[3]}.${m[2]}.${m[1]}: ${line}` : line;
 }
 
 /** PLAN3-9: the confirm button names its count; there is no bulk label without one. */

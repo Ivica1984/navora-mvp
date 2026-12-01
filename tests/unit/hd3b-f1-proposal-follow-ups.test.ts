@@ -70,7 +70,7 @@ describe("CGR-301 (a): more places without the required grade than in the propos
   it("the HF of the night changed to a FaGe by hand: night + 1 (pgTAP 197 §2 shows the database accepts it today)", () => {
     const d = gradeDelta(night, [row(HF)], [row(FAGE)]);
     expect(d).toEqual({ night: 1 });
-    expect(gradeDeltaText(d)).toBe("Nach Ihren Änderungen: Nacht: 1 Platz mehr ohne verlangte Stufe als im Vorschlag.");
+    expect(gradeDeltaText(d)).toBe("Nach Ihren Änderungen sind mehr Plätze ohne verlangte Stufe als im Vorschlag: Nacht 1. Die Dienste sind in der Woche markiert.");  // HD-TXT-F4 UXR-366
   });
   it("no class worse: no line", () => {
     expect(gradeDelta(night, [row(HF)], [row(HF)])).toEqual({});
