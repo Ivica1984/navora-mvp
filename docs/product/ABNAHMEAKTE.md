@@ -566,6 +566,21 @@ Was die Protokolle zeigen:
 - **Vor realen Personen offen:** wie bei HD-PEN-HAND (CR-263; G-COACH, §4) und HD-3d-0-F1.
 - **Folge:** HD-TXT-F3 (#2006; Gate-Fenster geöffnet 09:39 auf `26a9c9e7`).
 
+### HD-TXT-F3 Tagesvorschlag: Antwort mit Datum zuerst, Übernahme-Zeile angesagt, Mehrzahl, fester Wortlaut (Teilabnahme im Block HEIM-DP, UXR-329, UXR-330, CGR-296 (a), FE-142)
+
+- **Status:** **für die Simulation teilabgenommen, auf Staging als Regression ausgeführt** (Gate «Simulation, synthetische Daten»; keine Freigabe für reale Personen und Daten). Entscheid geplanter PO-Lauf 2026-12-01 12:39 auf dem benannten integrierten Commit **`eef03bd8`** (enthält den Merge-Commit `5e3d4619` von #2006; Abstammung vom PO mit git geprüft). Vertrag: Founder-Entscheid 2026-11-30 ca. 13:35 über `eng` ([#1994 7278483686](https://github.com/Ivica1984/navora-mvp/issues/1994#issuecomment-7278483686)), Umfang = die benannten Folgepunkte UXR-329 (a)(b), UXR-330, CGR-296 (a); kein eigener Brief, Nachweistabelle in `docs/agents/briefs/HD-TXT-F2.md` §Folgepaket HD-TXT-F3. Teilabnahme des Pakets, nicht die Registerabnahme HEIM-DP «KI-gestützt».
+- **Umfang:** keine Migration. `/team/tagesplan`, «Tag vorschlagen»: ist am angefragten Tag nichts offen, sagt die Antwort den Tag («Am TT.MM.JJJJ ist kein Einsatz offen.») und steht vor ihrer Begründung (Übernahme-Zeile); die Übernahme-Zeile steht in einer immer vorhandenen `role="status"`-Region; bei Übernahmen mehrerer Personen stimmt die Mehrzahl. Nur die Zahl, kein Name (CGR-137).
+- **Nachweis (vom PO gelesen, nicht selbst ausgeführt):**
+  - Gates auf dem Endstand `26a9c9e7` von #2006: `uxa-gate` clear ([7305686423](https://github.com/Ivica1984/navora-mvp/pull/2006#issuecomment-7305686423)), `cra-gate` clear ([7307907645](https://github.com/Ivica1984/navora-mvp/pull/2006#issuecomment-7307907645)); `aia` las die Einordnung (fester Text). Merge-Protokoll [7308546102](https://github.com/Ivica1984/navora-mvp/pull/2006#issuecomment-7308546102).
+  - `ci` 46628994398 auf `5e3d4619`: `db` «Files=193, Tests=8230» PASS, `e2e` «279 passed», `app`, `ui-screenshots` `success`; `staging`-Job 142585722009 «Remote database is up to date.» (keine Migration).
+  - **Auf Staging (Regression):** `staging-smoke` 46628994312 Job 142578395987 auf `5e3d4619` gegen Render `eef03bd8`: «15 passed». Staging-Bericht `eng` [7309311480](https://github.com/Ivica1984/navora-mvp/pull/2006#issuecomment-7309311480): Render-Deploy `dep-dc7a8ife7lcs73f6um10` live mit `eef03bd8`; Datenbank `20261021000197` (`staging-version` 46629058817 «app and database match»). Der neue Ablauf selbst nur in CI e2e (STG-PH-1).
+  - `ci-repeat` 46631324204 auf **`eef03bd8`** (Branch `repeat/hdtxtf3-accept-eef03bd`, vom PO gepusht): 22/22 `success`; Fenster-Urteil Job 142596376919 «Inside the e2e acceptance window: start 2026-12-01 11:55, end 2026-12-01 12:12». Alle 20 Versuchs-Rohprotokolle vom PO heruntergeladen: `db` ×10 «Files=193, Tests=8230», «Result: PASS»; die Zeilen «17 failed» / «44 failed» sind die erwarteten Rot-Vorher-Fixtures in «ok»-Zeilen; `e2e` ×10 «279 passed», keine failed-, skipped- oder flaky-Zeile.
+- **Abgenommen:** Ein Teammitglied liest im Tagesvorschlag sofort, für welchen Tag die Antwort gilt, und die Begründung steht darunter; die Übernahme-Zeile ist für Screenreader angelegt.
+- **KI-Ehrlichkeit:** **fester Wortlaut und feste Reihenfolge**. Kein KI-Modell und kein Testersatz. D-35 Regel A unverändert.
+- **Bekannte Grenzen:** Ansage durch einen echten Screenreader UNKNOWN (kein AT-Lauf); neuer Ablauf nicht auf Staging (STG-PH-1). Folgepunkt HD-TXT-F4 (OPEN; CGR-312, UXR-361, dazu UXR-365 aus HD-3b-F1).
+- **Vor realen Personen offen:** wie bei HD-PEN-HAND (CR-263; G-COACH, §4).
+- **Folge:** HD-3b-F1 (#2012; Gate-Fenster geöffnet 12:39 auf `211d7ea1`).
+
 ## 3. Offene Testfälle und was vor einer Abnahme zu beheben ist
 
 | Block | Offen | Vor der Abnahme zu tun |
@@ -627,3 +642,4 @@ Was die Protokolle zeigen:
 - 2026-11-30 12:39 (`po`): Blockakte FIELD-ERR-F2 (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `629585c5`, `ci-repeat` 46411490194 22/22 im Fenster, Datenbank 20261021000195; auf Staging als Regression ausgeführt (`staging-smoke` 13/13 auf `865173b5`); Abbruch nur in CI auslösbar).
 - 2026-12-01 02:39 (`po`): Blockakte HD-3c-0 (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `532abb21`, `ci-repeat` 46555220619 22/22 im Fenster, Datenbank 20261021000196; auf Staging ausgeführt (Pfad 14, `staging-smoke` 14/14 gegen `8f95e210`)).
 - 2026-12-01 09:39 (`po`): Blockakte HD-3d-0 (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `e58e2afb`, `ci-repeat` 46603136487 20/20).
+- 2026-12-01 12:39 (`po`): Blockakte HD-TXT-F3 (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `eef03bd8`, `ci-repeat` 46631324204 22/22 im Fenster, Datenbank 20261021000197; auf Staging als Regression ausgeführt (`staging-smoke` 15/15 gegen `eef03bd8`); neuer Ablauf nur in CI, STG-PH-1).
