@@ -11,6 +11,7 @@ import { errorFields, logEvent } from "@/lib/log";
 import { applyOutcome, draftInputFromPlan, draftPeriodRange } from "./draft-screen";
 import { computeProposal, diffCounts, editedRows, parseStoredProposal, proposedCode, recordArgs } from "./proposal";
 import { getDraftPlan, newApplyId } from "./queries";
+import { replacementOutcome } from "./replace";
 import {
   expectedLimits, expectedMonthTarget, expectedShiftClass, expectedStaffPlanning, expectedThreshold, parseWhole, readLimitsForm,
   readMonthTargetForm, readShiftClassForm, readStaffPlanningForm, readThresholdForm,
@@ -115,6 +116,39 @@ export async function removeAbsence(form: FormData) {
   const back = safeReturnPath(form.get("back"));
   const id = parse(uuid, str(form, "absence"), back);
   await run("institution_remove_absence", { p_absence_id: id }, "absence_removed", back);
+}
+
+// HD-3d-0: «Ersatz einteilen». The database checks everything again under its locks (person, shift type, home, plan
+// cell, absence) and writes the replacement and the release of the absent person's shift in one transaction; a rule
+// that appeared since the options were shown, a removed absence or a second click answer with a message, never with a
+// second row. The answer returns to the week of the shift.
+export async function applyReplacement(form: FormData) {
+  const back = safeReturnPath(form.get("back"));
+  const list = (k: string) => (str(form, k) ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  const v = parse(z.object({
+    assignment: uuid, staff: uuid, absences: z.array(uuid).min(1).max(10),
+    confirm: z.array(z.enum(["consecutive", "pensum_full", "month_target_full"])).max(3),
+    from: uuid.nullable(), refill: uuid.nullable(),
+    position: z.number().int().min(1).max(3).nullable(), shown: z.number().int().min(1).max(3).nullable(),
+  }), {
+    assignment: str(form, "assignment"), staff: str(form, "staff"), absences: list("absences"), confirm: list("confirm"),
+    from: str(form, "from"), refill: str(form, "refill"),
+    position: str(form, "position") ? Number(str(form, "position")) : null, shown: str(form, "shown") ? Number(str(form, "shown")) : null,
+  }, back);
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.rpc("institution_apply_replacement", {
+    p_assignment_id: v.assignment, p_staff_id: v.staff, p_absence_ids: v.absences,
+    ...(v.confirm.length > 0 ? { p_confirm_rules: v.confirm } : {}),
+    ...(v.from ? { p_move_from: v.from } : {}), ...(v.refill ? { p_refill_staff_id: v.refill } : {}),
+    ...(v.position ? { p_option_position: v.position } : {}), ...(v.shown ? { p_options_shown: v.shown } : {}),
+  });
+  let code: string;
+  if (error) {
+    logEvent("warn", "command.failed", { op: "institution_apply_replacement", ...errorFields(error) });
+    code = "failed";
+  } else code = replacementOutcome(data);
+  revalidatePath(HOME_PLAN_PATH);
+  redirect(withMessage(back, code));
 }
 
 export async function addStaff(form: FormData) {
