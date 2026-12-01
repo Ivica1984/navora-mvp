@@ -115,14 +115,23 @@ Keine neue Merge-Bedingung. `aia-gate: #2004 e531edfa clear` ([7303920084](https
 - **AUT-290** (`aia`, low) kommt zu **HD-3d-0-F1**, zusammen mit CGR-311: dieselbe Sache (die Begrenzung auf `room` Optionen kann den Wechsel, der die fehlende Fachstufe herstellt, verdrängen). Der PO-Entscheid von 05:39 gilt unverändert. Der Vorschlag von `aia` (ein führender Ordnungsschlüssel «stellt die fehlende Fachstufe her» in der einen Ordnungsquelle, Unit-Test, Kennzahl «externe Aufträge trotz möglichem Wechsel im Haus = 0» auf dem synthetischen Seed) ist Eingabe für `eng` (HOW).
 - AUT-282, AUT-285, AUT-283 (1) und AUT-288 schliessen mit dem Merge (Lesung `aia` 119).
 
-## Abnahme (offen)
+## Abnahme (PO 2026-12-01 09:39: für die Simulation abgenommen auf `e58e2afb`)
+
+PO-Status `accepted`, Gate «Simulation, synthetische Daten». Alle Nachweise vom PO aus Rohprotokollen und Kommentaren gelesen; der PO hat keine Tests lokal ausgeführt.
 
 | Kriterium | Ergebnis | Nachweis |
 |---|---|---|
-| `ci` grün auf dem Merge-Commit `b784c541` | erfüllt | Lauf 46600437449: `app` «Tests 2317 passed», `db` «Files=193, Tests=8230» PASS, `e2e` «279 passed», `ui-screenshots`, `staging`, `codeql` success (Rohlogs vom PO gelesen; PO hat keine Tests lokal ausgeführt) |
+| Kriterien 1–6 (Anwenden, `already_applied`, `stale` bei Wettlauf und geänderter Abwesenheit, `rejected`/`warning`, Nachtdienst und geteilter Dienst) | erfüllt | pgTAP in `db` (Files=193, Tests=8230, PASS) auf `b784c541` und ×10 in `ci-repeat` 46603136487; Gate `cra` clear 7300015808 |
+| Warnungsreihenfolge, `rest` nie, namentliche Bestätigung; keine harte Regel als Option; Determinismus | erfüllt | Unit (`app` 2317) und e2e (279 passed) auf `b784c541`; e2e ×10 in `ci-repeat`; Gates `uxa` 7300013252, `cra` 7300015808 |
+| «Keine Option im Haus» sichtbar, (c) erreichbar, 390/1440 px | erfüllt | e2e und `ui-screenshots` auf `b784c541`; `uxa` clear |
+| Negativ: Rollen, fremdes Heim, `anon`, Zugangsende; Katalogtest | erfüllt | pgTAP in `db` ×11 (ci + 10 Wiederholungen) |
+| Negativ: keine KI-Anfrage, kein neues Netzwerkpaket | erfüllt | `aia-gate` clear 7303920084 (Review 119); `app`-Job |
+| `ci` grün auf dem Merge-Commit `b784c541` | erfüllt | Lauf 46600437449: `app`, `db`, `e2e`, `ui-screenshots`, `staging`, `codeql` success |
 | Migration 0197 auf `navora-staging` | erfüllt | Lauf 46600516874 (`e58e2afb`), Job 142486674367 «Applying migration 20261021000197_hd3d0_apply_replacement.sql…» |
-| Staging-Bericht `eng` (App-Commit Render, DB-Version, `staging-smoke` Pfad 15) | offen | angefragt [7304774787](https://github.com/Ivica1984/navora-mvp/pull/2004#issuecomment-7304774787) |
-| `ci-repeat` 10/10 (`db`, `e2e`) | läuft | `repeat/hd3d0-accept-e58e2af`, Lauf 46603136487 |
+| Staging-Bericht `eng` (App-Commit Render, DB-Version, `staging-smoke` Pfad 15) | erfüllt | [7305003498](https://github.com/Ivica1984/navora-mvp/pull/2004#issuecomment-7305003498): Render live `e58e2afb`, DB `20261021000197`; `staging-smoke` 46600437011 «15 passed» inkl. Pfad 15 |
+| `ci-repeat` 10/10 (`db`, `e2e`) | erfüllt | Lauf 46603136487 auf `e58e2afb`, 22/22 success, im Fenster 09:00–09:18; 20 Rohprotokolle gelesen (`db` «Files=193, Tests=8230» PASS ×10; `e2e` «279 passed» ×10; kein Skip, kein Flaky) |
+
+Offen bleiben die benannten Folgepunkte HD-3d-0-F1, HD-3d-0-F2, AUT-289 (keine Abnahmebedingung, FE-089 (3)).
 
 ## Gates (ein Fenster, FE-097)
 
