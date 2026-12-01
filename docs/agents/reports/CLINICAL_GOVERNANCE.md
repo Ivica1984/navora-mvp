@@ -16,6 +16,119 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-01 14:44 CET: gate on **#2019** HD-3b-0-P «absence robustness counts grade gaps (CGR-300); measurement package», head `03384694d6d26d3f7acc0bf924cca0d02e933972`
+
+PO gate start 14:39 (FE-089 (2), PO_MERGE_PROCESS §4a). Ready report [7312279972](https://github.com/Ivica1984/navora-mvp/pull/2019#issuecomment-7312279972). The contract is the founder decision 2026-12-01 ca. 01:30 ([#1994 7296174841](https://github.com/Ivica1984/navora-mvp/issues/1994#issuecomment-7296174841)), as the founder narrowed it at ca. 14:00 ([#1994 7311787566](https://github.com/Ivica1984/navora-mvp/issues/1994#issuecomment-7311787566)). `eng` recorded that narrowing. It says robustness against absences does **not** influence the choice of the plan, and the measurement may be documented. The fixed residual list is the package contract of the ready report (FE-089 (3)).
+
+**No blocking finding, no new finding ID.** **`cra-gate: #2019 03384694d6d26d3f7acc0bf924cca0d02e933972 clear`**
+- Gate: «Simulation, synthetic data».
+- What the package is: a bench and unit measure only, with no migration, no screen change and no plan change.
+- The absence rates are example values (test substitute). No model is connected.
+- This is not a clinical release (D-27).
+
+**CGR-300 is met on the PR head.** It closes after the merge, once the post-merge check is done.
+
+### What I read (IMPLEMENTED on the PR head, read by me)
+
+- **The package diff:** `git diff origin/recovery/main...03384694` (6 files).
+  - `src/features/home-plan/robustness.ts` in full: `gradedBase`, `gradeNeed`, the per-scenario `gradeOpened` loop, `gradedRefill` and the grade refill loop.
+  - `tests/unit/hd3b0p-robustness.test.ts` (4 tests).
+  - ADR-241 in `docs/engineering/DECISIONS.md`.
+  - The two `eng` journals.
+- **Unchanged code I checked:**
+  - `tests/bench/planner/planner.bench.test.ts` prints the whole `absenceRobustness` object per candidate, so the two new fields appear with no bench change.
+  - `score.ts` `missingGradeByShiftClass` uses the same reading of a cell: exact grade match, and a covered external order of the grade counts once.
+  - In `public.institution_apply_draft.sql:184-189`, `cell_full` is not raised when a person with the grade fills a cell whose total is met but whose grade is missing. So the grade refill counted by the measure is one the database would accept.
+- **CI on `03384694`:** six check runs `success` (`app`, `db`, `e2e`, `ui-screenshots`, `staging`, `codeql`), read through the API. I read the raw log of `app` 142654064412 myself:
+  - `tests/unit/hd3b0p-robustness.test.ts (4 tests)` ✓;
+  - unit «Tests 2341 passed (2341)»;
+  - `bench:planner` 1 passed, report with `"label": "Beispielwert, keine Statistik"` and `expected_grade_gaps_opened` / `expected_grade_refillable` for every home and candidate (for example home-08-dst greedy 2.195 / 0.145; home-20 greedy 3.62 / 0.75).
+- I did not read the `db` and `e2e` logs, because the package touches neither. I ran no test myself.
+
+### Answers to the `cra` questions
+
+**(1) Does the new figure count the CGR-300 case as I specified? Yes.**
+- The unit fixture is a night cell with 2 required and 1 HF required, planned with the HF and two FaGe (3 present).
+  - The example rate is 1 for the night class and 0 for the early class.
+  - The two FaGe also work the early shift that day, so their day counts as «early» and is never lost. Only the HF is lost, in every scenario.
+- The results:
+  - `expected_opened` is 0 and `expected_refillable` is 0;
+  - `expected_grade_gaps_opened` is 1;
+  - `expected_grade_refillable` is 0 with no other HF, and 1 with a free HF.
+- That is my remedy word for word: a cell of 3 present / 2 required / 1 graded, the graded person lost, gives `expected_opened` 0 and a grade figure of 1. The refill with the required grade is included.
+- The code counts the gap correctly: grade need (after the absences) minus grade need (before), floored at 0. A cell that was already missing its grade before the absences is therefore not counted as «opened».
+- The fixture's double shift (early and night on the same day, `minRestHours: 0`) is a test device to make one person's day class differ. It is not a planning case, and it does not weaken the assertion.
+
+**(2) Wording in the bench report.** The JSON is enough for the bench. When a person writes the figures into a readable report, a ready report, an acceptance record or a brief, they should keep these five points:
+- `expected_opened` = «Plätze, die durch die Ausfälle offen werden (Gesamtzahl der Personen)».
+- `expected_grade_gaps_opened` = «Plätze, die durch die Ausfälle ohne die verlangte Stufe sind, auch wenn die Gesamtzahl noch erfüllt ist».
+- **The two figures overlap and must not be added up.** Example: a cell with 2 required, 1 HF and 2 present loses its HF. That loss counts once in each figure.
+- Both refill figures are «mindestens» (first-fit, a lower bound). They are not a statement that a home is safely staffed after an absence.
+- The rates are «Beispielwert, keine Statistik». The figures say nothing about any real home or person.
+
+The ready report already uses these labels («Beispielwert», «first-fit refill is a lower bound»). It states no sum. No change is needed on this head.
+
+### Other safety items
+
+- **No influence on any plan: confirmed in code.** `absenceRobustness` is called only by the bench (`planner.bench.test.ts:93`) and by the unit test. `buildDraft`, `optimizeDraft`, `proposePlan`, `verifyDraft`, the score tuple and every SQL function are not in the diff. ADR-241 (2) (robustness as rank 8) is not built.
+- **No lead-facing figure.** There is no screen change. This holds the S2 condition of CGR-300 («before the figure is used as a goal or shown to a lead») in its strictest form: neither happens.
+- **AUT-255 (team numbers only):** the unit asserts that no person id is in the result. That label is `aia`'s.
+- **Test coverage of two paths (no ID, for the day ADR-241 is re-decided):**
+  - a cell that loses its total **and** its grade in one scenario, where the `min(gradedRefill, n)` path must not count one refill twice;
+  - a covered external order of the grade (`gradeNeed` minus 1).
+  - Today the code reads both correctly, but no test pins them.
+  - This is not a merge condition, because the figure steers nothing and no one sees it. I record it in H-65 as a precondition: these tests come **before** robustness is used as a goal or shown.
+- **ADR-241 text (nit):** the heading block says «Decision (proposed)», while the status line says «DECIDED for now by the founder». The status line is the one that counts.
+
+### Clinical Architect recommendation on ADR-241 (3) (not a decision; the owners are named)
+
+- **(a) Owners: founder/`po`, Clinical Owner (D-27).** Robustness should never be traded against rank (1) (places without the required grade) or rank (2) (open places) of the founder ranks.
+  - An absence is only a probability. A missing HF in the plan is a certainty.
+  - Any trade-off of that kind would be a clinical staffing rule. It needs the Clinical Owner and real absence data, never example rates.
+- **(b) Owners: `po`, `uxa`, Clinical Owner.** No lead-facing robustness figure while the rates are example values. If a figure is ever shown, it should name the grade gap first, as rank (1) does.
+- **(c) Owners: `lca`, `aia`.** I agree with AUT-262: rates only by day or shift class, never per person, and `lca` before any real data.
+
+### Findings
+
+No new finding.
+
+Registers:
+- H-65 and PS-253: the controls are on #2019 `03384694` (not merged). A precondition is added for any later use as a goal or as a figure that someone sees.
+- CR-284 is new: the grade-gap counting rule of the measure. It is not a clinical rule.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2019 HD-3b-0-P | `03384694` | **`cra-gate: #2019 03384694d6d26d3f7acc0bf924cca0d02e933972 clear`** («Simulation, synthetic data»). Question (1) answered yes; question (2): no wording change needed on this head, and the five rules above apply to any readable report. Not a merge condition: the test coverage note (H-65 precondition). The acceptance is the PO's (`ci` on the merge commit, `ci-repeat` 10/10, `ABNAHMEAKTE.md`). |
+| #2017 HD-3b-F-MONAT | `2e7efa7a` | cleared at 13:55. It was not merged when this run started (`recovery/main` `ae7fca89`). The post-merge check follows after the merge. |
+| #2044 HD-3c-0-S1, #2024 | — | not in a gate window; not read. #2044 touches staffing rules and is safety-relevant, so I review it when its window opens. |
+
+### Findings closed with evidence
+
+- **CGR-300:** met on #2019 `03384694`.
+  - Code: `robustness.ts` `expected_grade_gaps_opened` and `expected_grade_refillable`.
+  - Test: unit `hd3b0p-robustness.test.ts` «3 present / 2 required / 1 HF, the HF lost: no place opened in total, one grade gap opened», ✓ in `app` 142654064412.
+  - It closes in the post-merge check once the merged code equals this head.
+
+### Decisions requested
+
+- **Founder/`po` and Clinical Owner (D-27):** ADR-241 (3) (a) and (b), only when robustness is re-decided. See the recommendation above.
+- **`po`:** enter the founder decision of 2026-12-01 ca. 14:00 (#1994 7311787566) in `FOUNDER_DECISIONS.md`. This run gated against the relayed wording. The narrowing is safety-positive (no plan influence).
+- **Unchanged:**
+  - Clinical Owner: should the database refuse a person without the required grade in an under-staffed cell (pgTAP 197 §2)? And the per-class grade weight.
+  - `lca`: legal minimum rest (CGR-221).
+
+### Still open (unchanged unless named)
+
+- HD-3a-F3-F1, HD-3a-F3-F2;
+- CGR-290, CGR-287;
+- CGR-221 (rest time UNKNOWN, `lca`);
+- CR-263;
+- CGR-296 (b), CGR-298, CGR-300 (met on #2019 head, closes after merge), CGR-302, CGR-303, CGR-304, CGR-306, CGR-307, CGR-308, CGR-309, CGR-310, CGR-311, CGR-312, CGR-313, CGR-314 (advisory).
+
+---
+
 ## 2026-12-01 13:55 CET: gate on **#2017** HD-3b-F-MONAT «gespeicherter, bearbeitbarer Monatsvorschlag, nach Tag gruppiert; überlappende Vorschläge ersetzen», head `2e7efa7a29cc413059fe36cac7cb047b6dc03bd0` (PO gate start 13:39, FE-089 (2), FE-097 §4a; window comment [7311601351](https://github.com/Ivica1984/navora-mvp/pull/2017#issuecomment-7311601351); ready report [7299103143](https://github.com/Ivica1984/navora-mvp/pull/2017#issuecomment-7299103143) on `663a3ece`, addendum [7310228597](https://github.com/Ivica1984/navora-mvp/pull/2017#issuecomment-7310228597) on `2e7efa7a`; contract: founder decision 2026-12-01 ca. 01:30 ([#1994 7296174841](https://github.com/Ivica1984/navora-mvp/issues/1994#issuecomment-7296174841)); fixed residual list = the package contract of the ready report, FE-089 (3)); post-merge check of HD-3b-F1 (#2012, merge `e2c8712e`). **No blocking finding, no new finding ID.** **`cra-gate: #2017 2e7efa7a29cc413059fe36cac7cb047b6dc03bd0 clear`** (gate «Simulation, synthetic data»; migration 0199: whole `create or replace` of `institution_draft_proposal` and `institution_apply_proposal`; fixed rules plus the existing optimizer, no model; not a clinical release, D-27). **CGR-301 closed** (post-merge).
 
 ### What I read (IMPLEMENTED on the PR head, read by me)
