@@ -16,6 +16,62 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-01 13:55 CET: gate on **#2017** HD-3b-F-MONAT «gespeicherter, bearbeitbarer Monatsvorschlag, nach Tag gruppiert; überlappende Vorschläge ersetzen», head `2e7efa7a29cc413059fe36cac7cb047b6dc03bd0` (PO gate start 13:39, FE-089 (2), FE-097 §4a; window comment [7311601351](https://github.com/Ivica1984/navora-mvp/pull/2017#issuecomment-7311601351); ready report [7299103143](https://github.com/Ivica1984/navora-mvp/pull/2017#issuecomment-7299103143) on `663a3ece`, addendum [7310228597](https://github.com/Ivica1984/navora-mvp/pull/2017#issuecomment-7310228597) on `2e7efa7a`; contract: founder decision 2026-12-01 ca. 01:30 ([#1994 7296174841](https://github.com/Ivica1984/navora-mvp/issues/1994#issuecomment-7296174841)); fixed residual list = the package contract of the ready report, FE-089 (3)); post-merge check of HD-3b-F1 (#2012, merge `e2c8712e`). **No blocking finding, no new finding ID.** **`cra-gate: #2017 2e7efa7a29cc413059fe36cac7cb047b6dc03bd0 clear`** (gate «Simulation, synthetic data»; migration 0199: whole `create or replace` of `institution_draft_proposal` and `institution_apply_proposal`; fixed rules plus the existing optimizer, no model; not a clinical release, D-27). **CGR-301 closed** (post-merge).
+
+### What I read (IMPLEMENTED on the PR head, read by me)
+
+- `git diff origin/recovery/main...2e7efa7a` (18 files): migration `20261021000199_hd3b_f_monat_overlapping_supersede.sql` in full, the two canonical function files, pgTAP 198 (16 assertions) and the diffs of 193 §7c and 197; `heim/page.tsx` (`ProposeButton` with `period`, `StoredProposalView` for week and month, the day groups, the superseded branch; the HD-3a `DraftProposal` path removed), `commands.ts` (`proposePlan` with `period`, `applyDraft` removed, `supersededTarget`), `draft-screen.ts` `periodOf`, `proposal.ts` (`newer_from` parse, `dayCounts`), `rules.ts` (`PROBLEM_TEXT`, `withProposal`, `withoutProposal`); unit and e2e `hd3b-f-monat`.
+- Unchanged and checked: `institution_apply_draft` (not in the diff), `openPlaces` (grade-only gaps are gaps), `applyProposal` reads the plan for `stored.from`/`stored.to` (so the CGR-301 grade line counts the month).
+- **CI on `2e7efa7a`:** seven check runs `success` (`app`, `db`, `e2e`, `ui-screenshots`, `staging`, `codeql`, `sync`), read through the API. Raw logs read by me for `db` 142608327216 («Files=195, Tests=8257», «Result: PASS»; 193, 197, 198 `ok`; 0199 applied) and `e2e` 142608326779 («284 passed»; both `hd3b-f-monat.spec.ts` tests ✓). I ran no test myself.
+
+### Answers to the two `cra` questions
+
+**(a) Does «a newer overlapping proposal replaces» answer my nit (2026-11-30, equal-period comparison)? Yes.** The reference is now the newest proposal of the same home whose period overlaps, with inclusive days, in both the read-back and the take-over (`n.period_from <= v.period_to and n.period_to >= v.period_from and n.seq > v.seq`, institution filter kept). pgTAP 198 covers week inside month (the month is refused, nothing written, no run, no audit), month around week (the week is refused), adjacent periods (month ends day 99, week starts day 100: no replacement, so the boundary is tested), and another home's overlapping proposal (no replacement). 193 §7c keeps a disjoint case. The direction is fail-closed: an older proposal is refused whole, never partly applied. Two observations, no finding:
+- A chain (week, then the month around it, then another week of that month) links the first week to the month, which itself shows as replaced and links on. That is correct: each view names only a newer proposal, and nothing older can be applied.
+- The lead's hand edits of the refused older proposal are not carried over. The database writes nothing on that refusal, and the text says «es wurde nichts eingeteilt», which is true. UXR-367 («Änderungen von Hand bitte hier noch einmal machen» when the newest proposal is a week and the edits were on other weeks) is a text defect, not a safety, privacy or function defect in the agreed flow. I agree with the PO's placement in HD-TXT-F4.
+
+**(b) No hard rule changed: confirmed.** `institution_apply_draft`, the function that judges every row (absence, overlap, grade, rest, weekly hours, LEAVE1), is not in the diff. Migration 0199 changes only the superseded condition and adds `newer_from`. SECURITY DEFINER, `search_path ''`, membership `lead`/`planner`, `assert_access_open`, the proposal row lock order, the institution filter, revoke/grant (`authenticated`, `service_role` only) and the audit are unchanged (pgTAP 157, 193, 197, 198). The read-back has no actor key (197 key list now includes only `newer_from`). Removing `applyDraft` is a safety gain: rows can no longer come from the form. Every take-over now reads its rows from the stored proposal.
+
+**Other safety items:**
+- **Closed day groups in the month (UXR (a) is `uxa`'s).** Days start open when they have any gap, and `openPlaces`/`gaps` include grade-only gaps (`missing_grade`). So a day where the proposal leaves a place without the required grade is open. A closed day holds only rows the proposal filled. The summary names counts in words («3 Dienste · 1 Lücke»). Nothing safety-relevant is hidden behind a closed group.
+- **Grade line (CGR-301 (a)) for a month:** `applyProposal` reads the plan for the stored proposal's own period, so the line counts the month. CGR-314 (fail-silent on a failed read) applies to the month as it does to the week, and stays a named follow-up.
+- **Wrong-period links fail closed:** `periodOf` returns null for a period the app never stores, and the screen then offers no link. `parseStoredProposal` treats a malformed `newer_from` as «no proposal».
+
+**Nits (no ID, for HD-TXT-F4 or `uxa`):** `PROBLEM_TEXT.outside_proposal` still says «ausserhalb der Woche des Vorschlags» for a month proposal (`rules.ts:617`). This is a text issue only, because the database refuses the rows either way. `newer_from` is returned and parsed but not used, since the screen re-reads the newer proposal. That is harmless.
+
+### Post-merge check HD-3b-F1 (#2012, merge `e2c8712e`)
+
+- `211d7ea1` (my cleared head) is an ancestor of `recovery/main` `b3a3384b`. `git diff --name-only 211d7ea1 origin/recovery/main -- src supabase tests` is empty, so the merged code equals the cleared head.
+- **CGR-301: closed** (pgTAP 197 §2; unit `hd3b-f1-proposal-follow-ups` «CGR-301 (a)», «CGR-301 (b)»; e2e `hd3b-f1-proposal-follow-ups.spec.ts:117-145`; all on `recovery/main`). The Clinical Owner question stays open (should the database refuse a person without the required grade in an under-staffed cell? D-27). H-66 is now `mitigated-in-code` and PS-254 is mitigated in code (simulation). CGR-313 and CGR-314 stay OPEN (advisory, named follow-ups).
+- HD-3b-F1 acceptance (`ci-repeat` 10/10, `ABNAHMEAKTE.md`) is the PO's. I did not read it.
+
+### Findings
+
+No new finding. Registers: CR-283 new (overlap reference rule); CR-275 note; CR-282, H-66 and PS-254 updated after the #2012 merge.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2017 HD-3b-F-MONAT | `2e7efa7a` | **`cra-gate: #2017 2e7efa7a29cc413059fe36cac7cb047b6dc03bd0 clear`** («Simulation, synthetic data»). Questions (a) and (b) answered yes. UXR-367 is not a safety defect, so it goes to HD-3b-F-MONAT's named follow-up in HD-TXT-F4 (FE-089 (3)). `staging` applies 0199 after the merge. Acceptance stays with the PO (`ci` on the merge commit, `staging-smoke` path 16, `ci-repeat` 10/10). The month runtime on Render is UNKNOWN until observed (ready report limit 4). |
+| #2012 HD-3b-F1 | merged `e2c8712e` | post-merge check done: the merged code equals the cleared head. |
+| #2019, #2024 | — | not in a gate window; not read. |
+
+### Findings closed with evidence
+
+- **CGR-301:** closed (post-merge check above).
+
+### Decisions requested
+
+- **Clinical Owner (D-27), unchanged:** should the database refuse a person without the required grade in an under-staffed cell (pgTAP 197 §2 pins today's «accepted»)? The weight per shift class stays UNKNOWN.
+- **`po`/`lca` (unchanged):** HD-3d-F1; HD-3d-F5 / CGR-221 (legal minimum rest UNKNOWN).
+
+### Still open (unchanged unless named)
+
+- HD-3a-F3-F1, HD-3a-F3-F2; CGR-290, CGR-287; CGR-221 (rest time UNKNOWN, `lca`); CR-263; CGR-296 (b), CGR-298, CGR-300, CGR-302, CGR-303, CGR-304, CGR-306, CGR-307, CGR-308, CGR-309, CGR-310, CGR-311, CGR-312, CGR-313, CGR-314 (advisory).
+
+---
+
 ## 2026-12-01 12:44 CET: gate on **#2012** HD-3b-F1 «Folgepunkte des gespeicherten Vorschlags in /heim (UXR-334–343, CGR-301, AUT-274)», head `211d7ea1da8c37f8b1b3f8133c5ef8fe1b5634bf` (PO gate start 12:39, FE-089 (2), FE-097 one window; ready report [7298247973](https://github.com/Ivica1984/navora-mvp/pull/2012#issuecomment-7298247973) on `9609656b`, addendum [7309815315](https://github.com/Ivica1984/navora-mvp/pull/2012#issuecomment-7309815315) on `211d7ea1`; contract: founder decision 2026-12-01 ca. 01:30 ([#1994 7296174841](https://github.com/Ivica1984/navora-mvp/issues/1994#issuecomment-7296174841), referenced in FE-142); fixed residual list = the package contract of the ready report, FE-089 (3)); post-merge check of HD-TXT-F3 (#2006, merge `5e3d4619`). **No blocking finding.** **`cra-gate: #2012 211d7ea1da8c37f8b1b3f8133c5ef8fe1b5634bf clear`** (gate «Simulation, synthetic data»; migration 0198 only: whole `create or replace` of `public.institution_draft_proposal` adding `created_at`; fixed rules plus the existing optimizer, no model; not a clinical release, D-27). **CGR-301 (a)–(c) met on this head** (closes in the post-merge check). Two new advisory findings (CGR-313, CGR-314) go to named follow-ups, not merge conditions. **CGR-296 (a) closed.**
 
 ### What I read (IMPLEMENTED on the PR head, read by me)
