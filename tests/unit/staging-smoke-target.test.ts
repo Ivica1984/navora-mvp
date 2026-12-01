@@ -4,10 +4,16 @@ import {
   assertBelowRowCap,
   busyFromOrderLines,
   freeDayOffset,
+  mondaysOverlapping,
+  monthCellCodes,
   orderDaysFromLines,
   path5GapDay,
   path5StartDay,
+  path18FirstDayOffset,
+  PATH18_FIRST_DAY,
+  PATH18_MAX_MONTHS,
   SMOKE_EMAILS,
+  SMOKE_HORIZON_DAYS,
   smokeAccounts,
   smokeDayOffsets,
   smokePath3Slot,
@@ -239,3 +245,51 @@ describe("path5StartDay (STG-SMK-P5, staging-smoke 46268848386 job 141369030192 
 function zurich(nowMs: number, offset: number): string {
   return new Date(nowMs + offset * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Zurich" });
 }
+
+// HD-3b-F-MONAT-STG path 18 (brief HEIM-DP-R R1): reading the month grid, choosing its months, the weeks of the reset.
+describe("monthCellCodes", () => {
+  it.each([
+    ["", []],
+    ["  ", []],
+    ["F", ["F"]],
+    ["(F)", ["F"]],
+    ["F!", ["F"]],
+    ["(F)!", ["F"]],
+    ["F/N", ["F", "N"]],
+    ["GS/(N)!", ["GS", "N"]],
+    ["A", []],
+    ["A (F)", ["F"]],
+    ["A (F/S!)", ["F", "S"]],
+  ])("reads %j as %j", (text, codes) => {
+    expect(monthCellCodes(text)).toEqual(codes);
+  });
+});
+
+describe("path18FirstDayOffset", () => {
+  it("starts at 1700 days and moves on by 31 days per run number, past path 16 (1300 + 7 × 29 + 8 × 7 days)", () => {
+    expect(path18FirstDayOffset(40)).toBe(PATH18_FIRST_DAY);
+    expect(path18FirstDayOffset(41)).toBe(1731);
+    expect(path18FirstDayOffset(69)).toBe(1700 + 31 * 29);
+    expect(PATH18_FIRST_DAY).toBeGreaterThan(1300 + 7 * 29 + 31);
+    // The last month it can reach stays inside the smoke horizon.
+    expect(path18FirstDayOffset(69) + 31 * PATH18_MAX_MONTHS).toBeLessThan(SMOKE_HORIZON_DAYS);
+  });
+  it.each([39, 40.5, Number.NaN])("refuses %s", (d) => {
+    expect(() => path18FirstDayOffset(d)).toThrow(RangeError);
+  });
+});
+
+describe("mondaysOverlapping", () => {
+  it("names every week that touches the month, also the partial first and last week", () => {
+    // February 2031: Saturday 1st to Friday 28th.
+    expect(mondaysOverlapping("2031-02-01", "2031-02-28")).toEqual(["2031-01-27", "2031-02-03", "2031-02-10", "2031-02-17", "2031-02-24"]);
+    // September 2031 starts on a Monday and ends on a Tuesday.
+    expect(mondaysOverlapping("2031-09-01", "2031-09-30")).toEqual(["2031-09-01", "2031-09-08", "2031-09-15", "2031-09-22", "2031-09-29"]);
+    // A month starting on a Sunday (June 2031) begins with the week before.
+    expect(mondaysOverlapping("2031-06-01", "2031-06-30")[0]).toBe("2031-05-26");
+    expect(mondaysOverlapping("2031-06-01", "2031-06-01")).toEqual(["2031-05-26"]);
+  });
+  it.each([["2031-02-28", "2031-02-01"], ["2031-2-1", "2031-02-28"]])("refuses %s .. %s", (from, to) => {
+    expect(() => mondaysOverlapping(from, to)).toThrow(RangeError);
+  });
+});

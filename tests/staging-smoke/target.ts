@@ -231,3 +231,47 @@ export function path5StartDay(nowMs: number, from: number, usedDays: ReadonlySet
 
 /** Path 5 tries at most this many weeks in a row before it fails (never skips): a sanity stop, not a window. */
 export const PATH5_MAX_WEEKS = 26;
+
+/**
+ * HD-3b-F-MONAT-STG path 18 (brief HEIM-DP-R R1): the shift codes one cell of the month grid shows (`monthCode` in
+ * src/features/home-plan/rules.ts): «F», «(F)» (assigned, does not count), «F!» (rule warning), «F/N», «A» (absent),
+ * «A (F)». An empty cell has none. Read from what the home lead sees, never from the database.
+ */
+export function monthCellCodes(text: string): string[] {
+  const t = text.trim();
+  const inner = /^A(?:\s*\((.*)\))?$/.exec(t);
+  const codes = inner ? (inner[1] ?? "") : t;
+  if (codes === "") return [];
+  return codes.split("/").map((c) => c.trim().replace(/!$/, "").replace(/^\((.*)\)$/, "$1")).filter((c) => c !== "");
+}
+
+/** Path 18: months of its own, 1700 days and more ahead (path 16 uses 1300 to about 1510), one month per run number. */
+export const PATH18_FIRST_DAY = 1700;
+/** Path 18 moves on by one month while the chosen month already shows a shift (a failed earlier reset), at most this often. */
+export const PATH18_MAX_MONTHS = 6;
+
+export function path18FirstDayOffset(dayOffset: number): number {
+  if (!Number.isInteger(dayOffset) || dayOffset < 40) throw new RangeError("path18FirstDayOffset: a smokeDayOffsets day (40 or more)");
+  return PATH18_FIRST_DAY + 31 * (dayOffset - 40);
+}
+
+/** Path 18: the Mondays of every week that has at least one day in `from`..`to` (ISO dates, `from` <= `to`). */
+export function mondaysOverlapping(from: string, to: string): string[] {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) {
+    throw new RangeError("mondaysOverlapping: two ISO dates, from <= to");
+  }
+  const out: string[] = [];
+  for (let d = isoMonday(from); d <= to; d = isoAddDays(d, 7)) out.push(d);
+  return out;
+}
+
+function isoAddDays(date: string, n: number): string {
+  const t = new Date(`${date}T12:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().slice(0, 10);
+}
+
+function isoMonday(date: string): string {
+  const wd = new Date(`${date}T12:00:00Z`).getUTCDay(); // 0 = Sunday
+  return isoAddDays(date, wd === 0 ? -6 : 1 - wd);
+}
