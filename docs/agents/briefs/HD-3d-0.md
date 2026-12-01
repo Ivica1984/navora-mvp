@@ -100,6 +100,14 @@ Jedes Sprachmodell (HD-3d-1); Optionen mit `rest`-Warnung; mehrere Plätze in ei
 - **HD-3d-F4:** `institution_assign_staff` nimmt die Zellsperre (ADR-240 Kontext 3; fällt sicher aus, kostet einen unnötigen Auftrag).
 - **HD-3d-F5** (OPEN, `lca`): darf eine `rest`-Warnung je als Ersatzoption bestätigt werden (CGR-221).
 
+## PO amendment 2026-12-01 05:39 (gate findings on `e531edfa` → named follow-ups, FE-089 (3))
+
+Keine neue Merge-Bedingung. `cra-gate` und `uxa-gate` nennen `e531edfa` `clear`; `aia-gate` steht aus. Die Befunde aus dem Fenster werden Folgepunkte:
+
+- **HD-3d-0-F1** (`cra`-Befunde, vor echten Bewohnenden): CGR-310 (S3): Unit- und pgTAP-Fall für den Ersatz eines geteilten Dienstes, und ein Fall, in dem die eigene Teilungspause der Ersatzperson den Dienst überlappt (`staff_overlap`, nichts geschrieben). CGR-311 (S2): **PO-Entscheid zur Reihenfolge (Produktentscheid, keine klinische Regel):** die Begrenzung der Optionen schneidet nie einen Wechsel ab, der die fehlende Fachstufe herstellt; Test wie von `cra` vorgeschlagen (HF fehlt, zwei freie FaGe, ein HF-Wechsel, externer Auftrag an → der Wechsel wird gezeigt). Der genaue Platz des Wechsels in der Liste bleibt `eng` (HOW), `cra` prüft.
+- **HD-3d-0-F2** (`uxa`-Befunde): UXR-358 (fehlende Fachstufe und «Im Haus kann niemand …» vor der Liste), UXR-360 (Hinweis kürzer, «Welche Regeln?»), UXR-362 (`replaced` sagt, dass NAVORA die Person nicht benachrichtigt hat; Wortlaut mit `cra`, zusammen mit AUT-283), UXR-363 (eine Bezeichnung je Regel), UXR-364 (beide Namen im Wechsel-Knopf oder `aria-label`).
+- **AUT-289** (`aia`, low) bleibt benannter Folgepunkt.
+
 ## Gates (ein Fenster, FE-097)
 
 `cra` (Ersatz verletzt nie eine harte Regel; Warnungsbedingungen aus Q4; keine Lücke wird als besetzt dargestellt; Nacht- und geteilter Dienst), `uxa` (Einstieg, Optionsliste je Platz, «Keine Option im Haus», namentliche Warnbestätigung, 390/1440 px), `aia` (Kennzeichnung feste Regel, keine KI-Anfrage, Vertrag für HD-3d-1: Modell erklärt, ordnet nie). `lca` nicht für die Simulation (keine `rest`-Option, keine Anrechnungsregel); HD-3d-F1 und HD-3d-F5 vor echten Daten.
