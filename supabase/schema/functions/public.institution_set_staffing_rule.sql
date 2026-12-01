@@ -12,10 +12,9 @@ declare
   prev public.institution_staffing_rules;
   previous jsonb;  -- null when the cell had no rule
   lowers boolean := false;
-  -- HD-3c-0-S1 (CGR-309): the form path sends what it showed (p_expected_previous) and, only from the «bisher → neu»
-  -- box, p_confirm_lower. A call with neither (the note confirmation's inner call, older callers) keeps the one-step
-  -- write; every path is audited with previous and lowered.
-  form_path boolean := p_confirm_lower is not null or p_expected_previous is not null;
+  -- HEIM-DP-R R2 (CGR-315, founder FE-143/FE-144): no path is exempt. The form sends what it showed
+  -- (p_expected_previous) and, only from the «bisher → neu» box, p_confirm_lower; the note confirmation passes its own
+  -- two values through; a direct call with neither cannot lower. Every path is audited with previous and lowered.
 begin
   perform private.assert_access_open();  -- LEAVE1-3
   if p_institution_id is null or not private.is_institution_member(p_institution_id, array['lead']) then
@@ -47,10 +46,10 @@ begin
                   and (p_required_grade is distinct from prev.required_grade
                        or coalesce(p_required_grade_count, 0) < prev.required_grade_count));
   end if;
-  -- HD-3c-0-S1 (CGR-309, CGR-308 (b)): on the form path a lowering is written only with the explicit confirmation AND
-  -- only when the rule is still the one the box showed; otherwise nothing is written and the answer names the current
-  -- value, so the screen can ask again with the true «bisher».
-  if form_path and lowers then
+  -- HD-3c-0-S1 (CGR-309, CGR-308 (b)), R2 (CGR-315): on every path a lowering is written only with the explicit
+  -- confirmation AND only when the rule is still the one the caller saw; otherwise nothing is written (no rule row, no
+  -- audit row) and the answer names the current value, so the screen can ask again with the true «bisher».
+  if lowers then
     if not coalesce(p_confirm_lower, false) then
       return jsonb_build_object('result', 'would_lower', 'previous', previous,
         'proposed', jsonb_build_object('required_total', p_required_total, 'required_grade', p_required_grade,
