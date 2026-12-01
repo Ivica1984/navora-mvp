@@ -275,3 +275,15 @@ function isoMonday(date: string): string {
   const wd = new Date(`${date}T12:00:00Z`).getUTCDay(); // 0 = Sunday
   return isoAddDays(date, wd === 0 ? -6 : 1 - wd);
 }
+
+/**
+ * HEIM-DP-R R6 (founder 2026-12-01 ca. 21:40, live to `eng`, «Ja, messen und bis 60 s warten»): the longest the smoke
+ * waits for the complete answer of one server action. Measured on `navora-staging` (Render plan free, CPU limit 0.15):
+ * a month proposal needs 6.1–7.4 s of solver time alone (app log `draft.proposed`, 2026-12-01 19:12–19:32 UTC), plus
+ * the database write and the page it renders; the former fixed 20 s on the next screen was shorter than that answer.
+ * A budget, not a retry: one click, one answer, its duration in the log; no assertion is relaxed.
+ */
+export const ACTION_BUDGET_MS = 60_000;
+
+/** R6: how long after a click a POST must have started to count as a server action (else the click was a link). */
+export const ACTION_START_GRACE_MS = 3_000;
