@@ -536,6 +536,21 @@ Was die Protokolle zeigen:
 - **Vor realen Personen offen:** wie bei HD-PEN-HAND (CR-263; G-COACH, §4).
 - **Folge:** HD-3c-0 (Brief `docs/agents/briefs/HD-3c-0.md`, freigegeben 11:39; im Bau, #1998).
 
+### HD-3c-0 Heimregel in eigenen Worten, bindend erst als bestätigte Formularregel (Teilabnahme im Block HEIM-DP, FE-142)
+
+- **Status:** **für die Simulation teilabgenommen** (Gate «Simulation, synthetische Daten»; keine Freigabe für reale Personen und Daten). Entscheid geplanter PO-Lauf 2026-12-01 02:39 auf dem benannten integrierten Commit **`532abb21`** (enthält den Merge-Commit `533d0543` von #1998; Abstammung vom PO mit git geprüft). Kriterien: `docs/agents/briefs/HD-3c-0.md` (freigegeben 2026-11-30 11:39).
+- **Umfang:** Die Heimleitung speichert in `/heim` eine Regel in eigenen Worten als Notiz (Migration 0196 `hd3c0_rule_notes`); wirksam wird sie erst, wenn die Person selbst das bestehende Formular ausfüllt und als Mindestbesetzung oder Wunsch bestätigt; Senken einer Mindestbesetzung verlangt einen zweiten, ausdrücklichen Schritt; nicht abbildbare Notizen stehen in der Wochenansicht unter «Der Plan beachtet diese Punkte nicht.». Text → Formular ist ein leerer Testersatz (keine KI).
+- **Nachweis (vom PO gelesen, nicht selbst ausgeführt):**
+  - Gates auf `f4a05e22`: `aia-gate` clear (7295441432), `uxa-gate` clear (7295485390), `cra-gate` clear (7295511939); Merge-Protokoll [7296632359](https://github.com/Ivica1984/navora-mvp/pull/1998#issuecomment-7296632359).
+  - `ci` 46547341422 auf `533d0543`: `app`, `db` («Files=192, Tests=8140», PASS), `e2e` («273 passed», 1 erwarteter Skip nahe Mitternacht, ADR-113), `ui-screenshots`, `staging` `success`. Migration 0196 auf `navora-staging` durch den `staging`-Job 142307467976 (Lauf 46547407182 auf `b9d8123b`): «Applying migration 20261021000196_hd3c0_rule_notes.sql».
+  - **Auf Staging ausgeführt:** `staging-smoke` 46547341413 Job 142301591138 auf `533d0543`, gegen Render mit `8f95e210`: «14 passed», inkl. **Pfad 14** (`founder-click-paths.spec.ts:957`, dieser Ablauf); vom PO im Rohprotokoll gelesen. Staging-Bericht `eng` [7297278515](https://github.com/Ivica1984/navora-mvp/pull/1998#issuecomment-7297278515): Render-Deploy `dep-dc71fsovdoic73aua980` live mit `8f95e210`, Datenbank bis `20261021000196` (`staging-version` Job 142301760946 «app and database match»).
+  - `ci-repeat` 46555220619 auf **`532abb21`** (Branch `repeat/hd3c0-accept-532abb2`, vom PO um 02:40 gepusht): 22/22 `success`; Fenster-Urteil Job 142335119782 «Inside the e2e acceptance window: start 2026-12-01 02:40, end 2026-12-01 02:56». Alle 22 Rohprotokolle vom PO heruntergeladen: `db` ×10 «Files=192, Tests=8140», «Result: PASS», keine nicht eingerückte «not ok»-Zeile; die Zeilen «17 failed» / «44 failed» sind die erwarteten Rot-Vorher-Fixtures, äusserer Test «ok»; `e2e` ×10 «274 passed», keine ✘-, failed-, skipped- oder flaky-Zeile.
+- **Abgenommen:** Eine Heimleitung kann eine Regel so aufschreiben, wie sie sie denkt; der Plan folgt nur dem, was sie selbst im Formular bestätigt hat, und zeigt offen, was er nicht beachtet. Eine Mindestbesetzung sinkt nie nebenbei.
+- **KI-Ehrlichkeit:** Prüfung und Senken-Schritt **feste, prüfbare Regel**; Text → Formular **Testersatz** (leeres Formular); kein KI-Modell. D-35 Regel A unverändert.
+- **Bekannte Grenzen:** HD-3c-0-F1 (OPEN): Wettlauf bei leerer Zelle im einfachen Formular, Senken über das einfache Formular ohne zweiten Schritt (CGR-308 (a)–(c), CGR-309, UXR-349, UXR-355 bis UXR-357, AUT-287); HD-3c-1 (Text → Formular durch ein angeschlossenes Modell) nicht gebaut; Aufbewahrung der Notizen AUT-273 (`lca`, UNKNOWN).
+- **Vor realen Personen offen:** wie bei HD-PEN-HAND (CR-263; G-COACH, §4).
+- **Folge:** HD-3d-0 (#2004, Brief freigegeben; Gate-Fenster nach dem Merge-up auf `recovery/main`).
+
 ## 3. Offene Testfälle und was vor einer Abnahme zu beheben ist
 
 | Block | Offen | Vor der Abnahme zu tun |
@@ -595,3 +610,4 @@ Was die Protokolle zeigen:
 - 2026-11-30 02:39 (`po`): Blockakten FIELD-ERR-F1, HD-3b-0 und HD-3b-0-H (Teilabnahmen im Block HEIM-DP, für die Simulation abgenommen auf `17ee41cc`, `ci-repeat` 46336236588 22/22 im Fenster, Datenbank 20261021000194; FIELD-ERR-F1 auf Staging ausgeführt (Pfad 9), HD-3b-0 und HD-3b-0-H Messpakete ohne Klickpfad).
 - 2026-11-30 09:39 (`po`): Blockakte HD-3b (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `c5b64bd5`, `ci-repeat` 46383828946 22/22 im Fenster, Datenbank 20261021000195; auf Staging ausgeführt (Pfad 13, `staging-smoke` 13/13 auf `9a8de28e`)).
 - 2026-11-30 12:39 (`po`): Blockakte FIELD-ERR-F2 (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `629585c5`, `ci-repeat` 46411490194 22/22 im Fenster, Datenbank 20261021000195; auf Staging als Regression ausgeführt (`staging-smoke` 13/13 auf `865173b5`); Abbruch nur in CI auslösbar).
+- 2026-12-01 02:39 (`po`): Blockakte HD-3c-0 (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `532abb21`, `ci-repeat` 46555220619 22/22 im Fenster, Datenbank 20261021000196; auf Staging ausgeführt (Pfad 14, `staging-smoke` 14/14 gegen `8f95e210`)).

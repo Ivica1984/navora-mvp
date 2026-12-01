@@ -11,10 +11,12 @@ import { errorFields, logEvent } from "@/lib/log";
 import { applyOutcome, draftInputFromPlan, draftPeriodRange } from "./draft-screen";
 import { computeProposal, diffCounts, editedRows, parseStoredProposal, proposedCode, recordArgs } from "./proposal";
 import { getDraftPlan, newApplyId } from "./queries";
+import { replacementOutcome } from "./replace";
 import {
   expectedLimits, expectedMonthTarget, expectedShiftClass, expectedStaffPlanning, expectedThreshold, parseWhole, readLimitsForm,
   readMonthTargetForm, readShiftClassForm, readStaffPlanningForm, readThresholdForm,
 } from "./planning-inputs";
+import { withLowerRequest } from "./rule-notes";
 import { validateSplitShift } from "./split";
 import { ABSENCE_KINDS, HOME_PLAN_PATH, isPlanningRule, parseRules, safeReturnPath, sameOrderChoice, carriesApplyRun, withAffected, withApplyRun, withDraftCounts, withHandChanges, withMessage, withProposal, withWarning, withoutProposal } from "./rules";
 
@@ -23,7 +25,7 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const time = z.string().regex(/^\d{2}:\d{2}$/);
 const grade = z.enum(["ags_eba", "fage_efz", "nurse_hf_fh"]);
 
-type Result = { result?: string; problems?: string[] };
+type Result = { result?: string; problems?: string[]; lowered?: boolean };
 
 // HD-PEN-HAND-F1-F1 (CGR-293 (b), AUT-251): the three forms the warning box links to (Pensum, Monatssoll, Wochensoll)
 // keep a pending hand assignment (`warnung`) after every result, so a refused value never drops it silently.
@@ -114,6 +116,39 @@ export async function removeAbsence(form: FormData) {
   const back = safeReturnPath(form.get("back"));
   const id = parse(uuid, str(form, "absence"), back);
   await run("institution_remove_absence", { p_absence_id: id }, "absence_removed", back);
+}
+
+// HD-3d-0: «Ersatz einteilen». The database checks everything again under its locks (person, shift type, home, plan
+// cell, absence) and writes the replacement and the release of the absent person's shift in one transaction; a rule
+// that appeared since the options were shown, a removed absence or a second click answer with a message, never with a
+// second row. The answer returns to the week of the shift.
+export async function applyReplacement(form: FormData) {
+  const back = safeReturnPath(form.get("back"));
+  const list = (k: string) => (str(form, k) ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  const v = parse(z.object({
+    assignment: uuid, staff: uuid, absences: z.array(uuid).min(1).max(10),
+    confirm: z.array(z.enum(["consecutive", "pensum_full", "month_target_full"])).max(3),
+    from: uuid.nullable(), refill: uuid.nullable(),
+    position: z.number().int().min(1).max(3).nullable(), shown: z.number().int().min(1).max(3).nullable(),
+  }), {
+    assignment: str(form, "assignment"), staff: str(form, "staff"), absences: list("absences"), confirm: list("confirm"),
+    from: str(form, "from"), refill: str(form, "refill"),
+    position: str(form, "position") ? Number(str(form, "position")) : null, shown: str(form, "shown") ? Number(str(form, "shown")) : null,
+  }, back);
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.rpc("institution_apply_replacement", {
+    p_assignment_id: v.assignment, p_staff_id: v.staff, p_absence_ids: v.absences,
+    ...(v.confirm.length > 0 ? { p_confirm_rules: v.confirm } : {}),
+    ...(v.from ? { p_move_from: v.from } : {}), ...(v.refill ? { p_refill_staff_id: v.refill } : {}),
+    ...(v.position ? { p_option_position: v.position } : {}), ...(v.shown ? { p_options_shown: v.shown } : {}),
+  });
+  let code: string;
+  if (error) {
+    logEvent("warn", "command.failed", { op: "institution_apply_replacement", ...errorFields(error) });
+    code = "failed";
+  } else code = replacementOutcome(data);
+  revalidatePath(HOME_PLAN_PATH);
+  redirect(withMessage(back, code));
 }
 
 export async function addStaff(form: FormData) {
@@ -525,4 +560,103 @@ export async function setMonthlyTargetThreshold(form: FormData) {
   await run("institution_set_monthly_target_threshold", {
     p_institution_id: v.institution, p_hours: read.value, p_expected: expected,
   }, "threshold_saved", back);
+}
+
+// --- HD-3c-0 (migration 0196, ADR-239): a rule in the home's own words beside the existing form. The note never acts;
+// «bestätigen» goes through one database command that calls the unchanged staffing rule or wish command and marks the
+// note confirmed only on its ok. No AI, no parser: the form beside the text starts empty.
+const NOTE_PROBLEM: Record<string, string> = {
+  key_missing: "note_key_missing", input_not_valid: "note_rule_not_valid", not_draft: "note_not_draft", not_found: "note_not_found",
+};
+
+async function runNote(
+  op: string, args: Record<string, unknown>, done: string, again: string, back: string,
+  answer?: (r: Result) => string | null,
+): Promise<never> {
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.rpc(op as never, args as never);
+  let code = done;
+  let target: string | null = null;
+  if (error) {
+    logEvent("warn", "command.failed", { op, ...errorFields(error) });
+    code = "failed";
+  } else {
+    const r = (data ?? {}) as Result;
+    target = answer?.(r) ?? null;
+    if (r.result === "duplicate") code = again;
+    else if (r.result === "rejected") code = "rejected";
+    else if (r.result !== "ok") {
+      const p = r.result === "invalid" ? (r.problems?.[0] ?? "failed") : (r.result ?? "failed");
+      code = NOTE_PROBLEM[p] ?? p;
+    }
+  }
+  revalidatePath(HOME_PLAN_PATH);
+  redirect(target ?? `${withMessage(back, code)}#heim-rule-notes`);
+}
+
+export async function addRuleNote(form: FormData) {
+  const back = safeReturnPath(form.get("back"));
+  const text = raw(form, "text") ?? "";
+  if (text.trim().length < 1 || text.trim().length > 500) redirect(`${withMessage(back, "note_text_not_valid")}#heim-rule-notes`);
+  const v = parse(z.object({ institution: uuid, key: uuid, station: uuid.nullable(), shift: uuid.nullable() }), {
+    institution: str(form, "institution"), key: str(form, "key"), station: str(form, "station"), shift: str(form, "shift"),
+  }, back);
+  await runNote("institution_add_rule_note", {
+    p_institution_id: v.institution, p_body: text, p_station_id: v.station, p_shift_type_id: v.shift, p_idempotency_key: v.key,
+  }, "note_added", "note_already_added", back);
+}
+
+export async function confirmRuleNoteStaffing(form: FormData) {
+  const back = safeReturnPath(form.get("back"));
+  // The values are passed as entered; the database's existing checks decide (out of range is refused, never approximated).
+  const whole = (k: string) => {
+    const s = str(form, k);
+    return s !== null && /^\d{1,3}$/.test(s) ? Number(s) : s === null ? null : Number.NaN;
+  };
+  const total = whole("total");
+  const count = whole("gradeCount") ?? 0;
+  if (total === null || Number.isNaN(total) || Number.isNaN(count)) redirect(`${withMessage(back, "note_rule_not_valid")}#heim-rule-notes`);
+  const v = parse(z.object({ institution: uuid, note: uuid, station: uuid, shift: uuid, grade: grade.nullable() }), {
+    institution: str(form, "institution"), note: str(form, "note"), station: str(form, "station"), shift: str(form, "shift"),
+    grade: str(form, "grade"),
+  }, back);
+  // CGR-305: only the button of the «bisher → neu» box sends confirmLower; the database still decides whether it lowers.
+  const confirmLower = str(form, "confirmLower") === "1";
+  await runNote("institution_confirm_rule_note_staffing", {
+    p_institution_id: v.institution, p_note_id: v.note, p_station_id: v.station, p_shift_type_id: v.shift,
+    p_required_total: total, p_required_grade: v.grade, p_required_grade_count: count, p_confirm_lower: confirmLower,
+  }, "note_confirmed", "note_already_confirmed", back, (r) => {
+    if (r.result === "would_lower") {
+      return `${withLowerRequest(back, { note: v.note, station: v.station, shift: v.shift, total, grade: v.grade, count })}#heim-rule-notes`;
+    }
+    if (r.result === "ok" && r.lowered === true) return `${withMessage(back, "note_lowered")}#heim-rule-notes`;
+    return null;
+  });
+}
+
+export async function confirmRuleNoteWish(form: FormData) {
+  const back = safeReturnPath(form.get("back"));
+  const v = parse(z.object({
+    institution: uuid, note: uuid, staff: uuid, weekday: z.coerce.number().int(), kind: z.enum(["work", "off"]), shift: uuid.nullable(),
+  }), {
+    institution: str(form, "institution"), note: str(form, "note"), staff: str(form, "staff"), weekday: str(form, "weekday"),
+    kind: str(form, "kind"), shift: str(form, "shift"),
+  }, back);
+  await runNote("institution_confirm_rule_note_wish", {
+    p_institution_id: v.institution, p_note_id: v.note, p_staff_id: v.staff, p_weekday: v.weekday, p_kind: v.kind,
+    p_shift_type_id: v.kind === "work" ? v.shift : null,
+  }, "note_confirmed", "note_already_confirmed", back);
+}
+
+export async function markRuleNoteNotMappable(form: FormData) {
+  const back = safeReturnPath(form.get("back"));
+  const v = parse(z.object({ institution: uuid, note: uuid }), { institution: str(form, "institution"), note: str(form, "note") }, back);
+  await runNote("institution_mark_rule_note_not_mappable", { p_institution_id: v.institution, p_note_id: v.note },
+    "note_marked", "note_already_marked", back);
+}
+
+export async function deleteRuleNote(form: FormData) {
+  const back = safeReturnPath(form.get("back"));
+  const v = parse(z.object({ institution: uuid, note: uuid }), { institution: str(form, "institution"), note: str(form, "note") }, back);
+  await runNote("institution_delete_rule_note", { p_institution_id: v.institution, p_note_id: v.note }, "note_deleted", "note_deleted", back);
 }

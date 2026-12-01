@@ -1028,6 +1028,105 @@
         "dl.proposal_id = pid and dl.visit_id = x.id",
         "'held_by_take', hb"
       ]
+    },
+    {
+      "name": "public.institution_add_rule_note",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "assert_access_open",
+        "is_institution_member(p_institution_id, array['lead', 'planner'])",
+        "institution_audit",
+        "on conflict (institution_id, create_key) do nothing",
+        "note_text_not_valid",
+        "s.institution_id = p_institution_id",
+        "t.institution_id = p_institution_id"
+      ]
+    },
+    {
+      "name": "public.institution_confirm_rule_note_staffing",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "assert_access_open",
+        "is_institution_member(p_institution_id, array['lead'])",
+        "institution_id = p_institution_id for update",
+        "'duplicate'",
+        "public.institution_set_staffing_rule(",
+        "institution_audit",
+        "pg_advisory_xact_lock(hashtextextended('institution_staffing_rule:'",
+        "shift_type_id = p_shift_type_id for update",
+        "'would_lower'",
+        "p_confirm_lower",
+        "'previous', previous"
+      ]
+    },
+    {
+      "name": "public.institution_confirm_rule_note_wish",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "assert_access_open",
+        "is_institution_member(p_institution_id, array['lead', 'planner'])",
+        "institution_id = p_institution_id for update",
+        "'duplicate'",
+        "public.institution_set_staff_wishes(",
+        "institution_audit"
+      ]
+    },
+    {
+      "name": "public.institution_mark_rule_note_not_mappable",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "assert_access_open",
+        "is_institution_member(p_institution_id, array['lead', 'planner'])",
+        "institution_id = p_institution_id for update",
+        "institution_audit"
+      ]
+    },
+    {
+      "name": "public.institution_delete_rule_note",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "assert_access_open",
+        "is_institution_member(p_institution_id, array['lead', 'planner'])",
+        "institution_id = p_institution_id for update",
+        "institution_audit"
+      ]
+    },
+    {
+      "name": "public.institution_rule_notes",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "is_institution_member(p_institution_id, array['lead', 'planner'])",
+        "n.institution_id = p_institution_id",
+        "when n.status <> 'confirmed' then false"
+      ]
+    },
+    {
+      "name": "public.institution_apply_replacement",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "perform private.assert_access_open();",
+        "is_institution_member(a.institution_id, array['lead', 'planner'])",
+        "for update",
+        "private.institution_cell_lock(a.station_id, a.shift_type_id, a.work_date)",
+        "for share",
+        "public.institution_assign_staff(a.institution_id, a.station_id, a.shift_type_id, a.work_date, r.id,",
+        "'rest_not_offered'",
+        "'absence_changed'",
+        "'refill_grade'",
+        "exception when sqlstate 'NVR01'",
+        "'planning_rule'",
+        "'cell_has_order'",
+        "'not_absent'",
+        "already_applied",
+        "institution_audit"
+      ]
     }
   ]
 }
