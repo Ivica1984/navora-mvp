@@ -3,7 +3,7 @@ import { minutesBack, zurichDay } from "../e2e/support/durchgang-time";
 import { TAKE_HEADING } from "@/features/field/heading";
 import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, weekStart } from "@/features/home-plan/rules";
-import { assertBelowRowCap, busyFromOrderLines, freeDayOffset, orderDaysFromLines, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, type Role } from "./target";
+import { assertBelowRowCap, busyFromOrderLines, freeDayOffset, mondaysOverlapping, monthCellCodes, orderDaysFromLines, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, type Role } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
 // `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
@@ -1159,4 +1159,163 @@ test("path 17: the home lowers a minimum staffing in the form, is asked first, l
   await expect(page.getByTestId("heim-rule-lower")).toHaveCount(0);
   const after = page.locator(`[data-testid="heim-rule-form"][data-station-id="${st}"][data-shift-id="${sh}"]`);
   await expect(after.locator('input[name="total"]')).toHaveValue(String(before.total));
+});
+
+// HD-3b-F-MONAT-STG path 18 (brief docs/agents/briefs/HEIM-DP-R.md R1, FE-144 (1); setup, expected result and reset
+// documented before the first staging write in PR «R1 HD-3b-F-MONAT-STG»). Synthetic data only: the demo home account
+// «kunde» and its example home Testheim Rhein (the same as paths 7, 13, 16); a month of its own 1700 days and more
+// ahead (path 16 uses 1300 to about 1510 days), one month per run number, moved on by one month while the chosen month
+// already shows a shift (only a failed earlier reset can leave one; at most PATH18_MAX_MONTHS).
+//   Negative (migration 0199 on staging): month proposal A open in one tab, a newer week proposal B inside the month in a
+//   second tab; «übernehmen» of A with one row changed by hand is refused («nicht übernommen … nichts eingeteilt»), the
+//   app lands on B, and the month grid still shows no shift.
+//   Positive: a new month proposal C (newer than B), one row changed by hand to another person the rules allow there,
+//   «übernehmen» → back in the month view, «1 Zeile von Hand geändert.», the month grid shows every taken-over shift,
+//   among them the changed row with its new person and not with the proposed one.
+//   Reset: every shift the take-over saved is removed with the existing «entfernen» of the week view (as paths 7, 8, 13);
+//   a removal that does not happen fails the path. Then the month grid shows no shift at all, else the path is red.
+// What stays on staging by design (as paths 7, 13, 16): the three stored proposals A, B, C and their audit lines.
+const monthCells = async (page: Page, from: string, to: string) => {
+  const grid = page.getByTestId("heim-month");
+  await expect(grid).toBeVisible();
+  const days = daysOfMonth(from, to);
+  const out = new Map<string, Map<string, string[]>>(); // person -> date -> codes
+  for (const row of await grid.getByTestId("heim-month-row").all()) {
+    const person = ((await row.locator("th a").textContent()) ?? "").trim();
+    const cells = await row.locator("td").allTextContents();
+    // One cell per day, then «Std.»: a grid of another month or a changed layout fails here, never silently.
+    expect(cells.length, "staging-smoke path 18: the month grid has one cell per day and «Std.»").toBe(days.length + 1);
+    const byDay = new Map<string, string[]>();
+    days.forEach((d, i) => byDay.set(d, monthCellCodes(cells[i])));
+    out.set(person, byDay);
+  }
+  return out;
+};
+const daysOfMonth = (from: string, to: string) => {
+  const out: string[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  return out;
+};
+const shiftsShown = (cells: Map<string, Map<string, string[]>>) =>
+  [...cells.values()].reduce((n, byDay) => n + [...byDay.values()].reduce((m, codes) => m + codes.length, 0), 0);
+
+test("path 18: the home changes one row of a month proposal by hand, takes it over, an older overlapping one is refused, then the month is reset (390 px)", async ({ page }) => {
+  test.setTimeout(900_000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await page.getByTestId("heim-load-example").click();
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+  await fillMissingPlanningInputs(page);
+
+  // Setup: a month in which the grid shows no shift.
+  let from = monthStart(zurichDay(Date.now(), path18FirstDayOffset(offsets.day)));
+  let to = "";
+  for (let tries = 0; ; tries++) {
+    to = addDays(monthStart(addDays(from, 31)), -1);
+    await page.goto(`/heim?ansicht=monat&datum=${from}`);
+    if (shiftsShown(await monthCells(page, from, to)) === 0) break;
+    expect(tries, `staging-smoke path 18: ${PATH18_MAX_MONTHS} months in a row already show shifts (earlier reset failed)`).toBeLessThan(PATH18_MAX_MONTHS - 1);
+    from = addDays(to, 1);
+  }
+  const draft = page.getByTestId("heim-draft");
+  const propose = async (p: Page, url: string, period: "monat" | "woche") => {
+    await p.goto(url);
+    await p.getByTestId("heim-draft-start").click();
+    await expect(p).toHaveURL(new RegExp(`bereich=${period}`));
+    await expect(p).toHaveURL(/vorschlag=[0-9a-f-]{36}/);
+    await expect(p.getByTestId("heim-draft").getByTestId("heim-draft-summary")).toHaveText(/^\d+ Dienste? vorgeschlagen · /);
+    return /vorschlag=([0-9a-f-]{36})/.exec(p.url())![1];
+  };
+  type Row = { date: string; station: string; shift: string; person: string };
+  const read = async (): Promise<Row[]> => {
+    const out: Row[] = [];
+    for (const day of await draft.getByTestId("heim-draft-day").all()) {
+      const date = (await day.getAttribute("data-date")) as string;
+      for (const r of await day.getByTestId("heim-draft-row").all()) {
+        out.push({ date, station: (await r.getAttribute("data-station")) as string, shift: (await r.getAttribute("data-shift")) as string,
+                   person: (await r.getAttribute("data-person")) as string });
+      }
+    }
+    return out;
+  };
+  // One row by hand: the first row whose select offers another person (its day opened first if closed).
+  const changeOneRow = async (): Promise<{ index: number; to: string }> => {
+    const rows = draft.getByTestId("heim-draft-row");
+    const n = await rows.count();
+    for (let i = 0; i < n; i++) {
+      const select = rows.nth(i).getByTestId("heim-draft-row-select");
+      const options = await select.locator("option").evaluateAll((os) => os.map((o) => ({ value: (o as HTMLOptionElement).value, text: o.textContent ?? "" })));
+      // A person who has the grade the shift still needs first (no «ohne Stufe» mark after «·»), else any other person.
+      const others = options.slice(1).filter((o) => o.value !== "");
+      const other = others.find((o) => !o.text.includes("·")) ?? others[0];
+      if (!other) continue;
+      const day = rows.nth(i).locator("xpath=ancestor::details[1]");
+      if (!(await day.evaluate((d) => (d as HTMLDetailsElement).open))) await day.getByTestId("heim-draft-day-summary").click();
+      await select.selectOption(other.value);
+      return { index: i, to: other.text.replace(/\s*·.*$/, "").replace(/\s*\([^)]*\)\s*$/, "").trim() };
+    }
+    throw new Error("staging-smoke path 18: no row of the month proposal offers another person");
+  };
+
+  // Negative: the older month proposal A, still open in this tab, is refused after a newer week proposal B in another tab.
+  const a = await propose(page, `/heim?ansicht=monat&datum=${from}`, "monat");
+  expect((await read()).length, "staging-smoke path 18: the month proposal has rows").toBeGreaterThan(0);
+  const other = await page.context().newPage();
+  await other.setViewportSize({ width: 390, height: 900 });
+  const b = await propose(other, `/heim?ansicht=woche&datum=${weekStart(addDays(from, 10))}`, "woche");
+  await other.close();
+  expect(b).not.toBe(a);
+  await changeOneRow();
+  await submitAndWait(page, draft.getByTestId("heim-draft-apply-top"));
+  await expect(page.getByTestId("heim-message")).toHaveText(messageText("proposal_superseded")!.text);
+  await expect(page).toHaveURL(new RegExp(`vorschlag=${b}`));
+  await page.goto(`/heim?ansicht=monat&datum=${from}`);
+  expect(shiftsShown(await monthCells(page, from, to)), "staging-smoke path 18: the refused take-over wrote a shift").toBe(0);
+
+  // Positive: a newer month proposal C, one row by hand, «übernehmen».
+  const c = await propose(page, `/heim?ansicht=monat&datum=${from}`, "monat");
+  expect(c).not.toBe(b);
+  await expect(draft.getByTestId("heim-draft-mark")).toContainText("Vorschlag laut App");
+  const shown = await read();
+  const changed = await changeOneRow();
+  await submitAndWait(page, draft.getByTestId("heim-draft-apply-top"));
+  await expect(page).toHaveURL(/ansicht=monat/);
+  await expect(page).not.toHaveURL(/vorschlag=/);
+  const message = page.getByTestId("heim-message");
+  await expect(message).toHaveText(/^Vorschlag (teilweise )?übernommen: \d+ Dienste? eingeteilt/);
+  await expect(page.getByTestId("heim-hand-changes")).toHaveText(/^1 Zeile von Hand geändert\./);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  const applied = Number(/: (\d+) Dienste? eingeteilt/.exec((await message.textContent()) ?? "")![1]);
+  const expected = shown.map((r, i) => (i === changed.index ? { ...r, person: changed.to } : r));
+  const cells = await monthCells(page, from, to);
+  const has = (r: Row) => (cells.get(r.person)?.get(r.date) ?? []).includes(r.shift);
+  // The changed row stands in the grid with its new person, and the proposed person does not hold that shift there.
+  expect(has(expected[changed.index]), `staging-smoke path 18: the changed row (${expected[changed.index].date} ${expected[changed.index].shift}) is not in the month grid`).toBe(true);
+  expect(has(shown[changed.index]), "staging-smoke path 18: the proposed person still holds the changed row").toBe(false);
+  // Every applied shift is in the grid; a refused one (database re-check, «teilweise») is not, so the counts agree.
+  const saved = expected.filter(has);
+  expect(saved.length, "staging-smoke path 18: the month grid shows as many taken-over shifts as the message names").toBe(applied);
+  expect(shiftsShown(cells), "staging-smoke path 18: the month grid shows a shift the take-over did not save").toBe(applied);
+
+  // Reset: remove every saved shift in the week views of the month; a removal that does not happen fails the path.
+  const cellOf = (s: Row) =>
+    page.locator(`[data-testid="heim-day"][data-date="${s.date}"] [data-testid="heim-cell"][data-station="${s.station}"][data-shift="${s.shift}"]`);
+  for (const monday of mondaysOverlapping(from, to)) {
+    const inWeek = saved.filter((s) => s.date >= monday && s.date <= addDays(monday, 6));
+    if (inWeek.length === 0) continue;
+    await page.goto(`/heim?ansicht=woche&datum=${monday}`);
+    for (const s of inWeek) {
+      const chip = cellOf(s).getByTestId("heim-assigned").filter({ hasText: s.person });
+      await expect(chip, `staging-smoke path 18 reset: ${s.date} ${s.station} ${s.shift} not found`).toHaveCount(1);
+      await submitAndWait(page, chip.getByRole("button", { name: `${s.person} entfernen` }));
+      await expect(page.getByTestId("heim-message")).toHaveText("Aus dem Dienst entfernt.");
+      await expect(chip).toHaveCount(0);
+    }
+  }
+  await page.goto(`/heim?ansicht=monat&datum=${from}`);
+  expect(shiftsShown(await monthCells(page, from, to)), "staging-smoke path 18 reset: the month still shows shifts").toBe(0);
 });
