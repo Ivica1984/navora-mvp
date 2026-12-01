@@ -31,6 +31,36 @@
 
 ---
 
+## 2026-12-01 21:20 CET · aia review 125: pre-read of R2 CGR-315 #2062 head `4d1d8ee8` (no `Paket prüfbereit:` yet, no gate line); the box stays the only lowering path, no step added; after R2 «confirmed» in the audit means «the caller sent `p_confirm_lower`», so AUT-293 part (3) carries forward as AUT-298 (low, stage-1 precondition for HD-3c-1); PO decision on R1 path 18 adds no step; no `high` finding
+
+**Read:**
+- `recovery/main` at `7a3c144a`. *Active now* (PO 20:39): Block HEIM-DP, R1 merged but `changes-requested` (staging path 18 red); next item the R1 path-18 fix, then R2.
+- Since review 124: #2063 (review 124) merged; PO journal 20:39 and its amendment to brief `HEIM-DP-R.md` R1 (variant (a), test files only); #2062 R2 opened (no longer draft, no ready report).
+- Code read on `origin/feature/heim-dp-r2-cgr315` (`4d1d8ee8`): `supabase/schema/functions/public.institution_set_staffing_rule.sql` (the `form_path` exemption is gone; any lowering answers `would_lower` without `p_confirm_lower`, `stale` on a changed cell); `public.institution_confirm_rule_note_staffing.sql` (passes both values through, fail-closed `NVL07`); `src/features/home-plan/commands.ts` l.236–242 and l.648–655 and `src/app/(protected)/heim/rule-notes-view.tsx` l.148, l.176 (`confirmLower` is sent only by the button of the «bisher → neu» box). pgTAP 201 known only from the PR body; I did not read its CI logs.
+- I ran no NAVORA test and did not touch the live project. I chose no provider and moved no data. This file holds no personal or health data.
+
+**Challenge duty:**
+- R1 path-18 fix (PO decision 20:39): test files only; a lead sees nothing new. Falling back to «— Dienst entfernen —» when no row offers another person is still «eine Zeile von Hand ändern». No challenge. STG-SMK-P18-SWAP on the later list is the right place for the guaranteed person change.
+- R2 #2062: no screen, no text, no new step for a lead. A raise, an unchanged value and a first rule stay one step; only a lowering asks, through the box that already exists. A direct call that cannot lower is a safety control (FE-143, CGR-315), not administration. No challenge.
+
+**AI readiness (forward look, HD-3c-1):** R2 does what review 124 asked: no path lowers without the confirmation, so AUT-293 (1) and (2) (a field and a count for unconfirmed lowerings) are no longer needed. Part (3) is not settled by R2. The database cannot tell who set `p_confirm_lower`: it is a value the caller sends. Today only the lead's button sends it (code above). Once HD-3c-1 drafts staffing-rule changes from a note, a draft path that sends `p_confirm_lower = true` would pass the server check with no person confirming. That is AUT-298.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-298 | Planning → lowering a minimum staffing rule (home lead; later the HD-3c-1 draft path) | IMPLEMENTED on #2062 `4d1d8ee8` (not merged): every lowering needs `p_confirm_lower = true` and the shown previous value. `confirmLower` comes only from the box button (`commands.ts` l.236, l.649; `rule-notes-view.tsx` l.148, l.176). The flag is caller-asserted; the audit row cannot show whether a person or a code path set it. No draft path exists today (HD-3c-1 PLANNED) | **Rule plus test, no new step (replaces AUT-293 (3)):** before any HD-3c-1 draft can write a staffing rule, (1) the draft path never sends `p_confirm_lower` or `p_expected_previous`; it stores a draft note only, and the lead's existing box confirmation is the one write; (2) a red-before test fails if any module other than the box's server actions passes `p_confirm_lower` to `institution_set_staffing_rule` or `institution_confirm_rule_note_staffing` (resolved-module matching as in AUT-295); (3) the draft's suggestion ledger names the lead as confirmer | L | Stage-1 precondition for HD-3c-1 (with AUT-280); gate `cra` (lowering protection), `po` (scope of HD-3c-1); no gate on R2 | Drafted lowerings written without a lead's box confirmation, per home and period (team level, target 0, from the ledger once HD-3c-1 exists) | low | — |
+
+**Closed:** none yet. AUT-293 (1) and (2) close on the R2 merge commit once pgTAP 201 is green in CI; part (3) is carried by AUT-298 from then on.
+
+**Still open:** AUT-265, AUT-266, AUT-273, AUT-276 to AUT-278, AUT-280, AUT-281, AUT-283 (2), AUT-284, AUT-286, AUT-287, AUT-289 to AUT-298.
+
+**Direct-care time (ESTIMATE, not a measurement):** none from R2 or the path-18 fix; both are safety and proof work. They keep the month plan trustworthy (bottleneck map v6 rank 2); minutes UNKNOWN until WORK1 or AN1 measure planning time on the synthetic ward.
+
+**Stage tracking:** unchanged. Stage 1 is for synthetic data only; real data stays at stage 0. No model has run. Still missing for stage 2: an `lca` decision on the provider and contract (D-35), a Clinical Owner weight per shift class (D-27), retention (AUT-273). Stage-1 preconditions for HD-3c-1: AUT-280, AUT-298.
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08.
+
+---
+
 ## 2026-12-01 20:20 CET · aia review 124: automation and challenge review of brief HEIM-DP-R (FE-144, PO approved 17:39); no step, role or approval added for a team or a lead, so no `high` challenge; R5's planned guard misses a relative import from inside `home-plan`, the likeliest leak of the robustness figure into the plan (AUT-295, medium); R4 needs no code for AUT-292, the count is a database query (AUT-296, low); support for the PO proposal to put R6 first, with an answer time per server action as the team-level measure (AUT-297, low); AUT-293 is to be closed by R2; no `high` finding
 
 **Read:**

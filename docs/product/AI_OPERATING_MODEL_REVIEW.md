@@ -1016,6 +1016,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control added:** the guard that keeps the robustness figure out of the plan matches the resolved module (relative imports inside `home-plan` included), proven by a red-before probe (AUT-295, PROPOSED, medium). AUT-293 closes when R2 enforces the confirmation on every path.
 - **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
 
+**Pre-read R2 CGR-315 #2062 (`aia` 2026-12-01 21:20, review 125, AUT-298; no gate line, no ready report):**
+- **Label check:** fixed, checkable rule; no model, no AI host, no new dependency. D-35 stage 0.
+- **Control added:** the lowering confirmation is caller-asserted, so a future HD-3c-1 draft path never sends it; the lead's box is the one write, proven by a red-before test (AUT-298, PROPOSED, low; replaces AUT-293 (3); stage-1 precondition for HD-3c-1 with AUT-280).
+- **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1142,3 +1147,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-01 14:21 | `aia` | §12: block «Early read HD-3c-0-S1 #2044 draft»: label check (fixed rules, no model); control «the audit says whether a lowering went through the box; an HD-3c-1 draft lowers only through the box» added (AUT-293, PROPOSED, low). No agent added or removed |
 | 2026-12-01 14:44 | `aia` | §12: block «Gate HD-3b-0-P #2019»: label check (seeded measure with example rates, no model, no caller in `src/`); control «a robustness figure beyond the bench is split by shift class, team level only» added (AUT-294, PROPOSED, low). No agent added or removed |
 | 2026-12-01 20:20 | `aia` | §12: block «Brief HEIM-DP-R»: label check (fixed rules, texts, tests, no model); control «the robustness guard matches the resolved module, proven by a red-before probe» added (AUT-295, PROPOSED, medium); AUT-293 to close with R2. No agent added or removed |
+| 2026-12-01 21:20 | `aia` | §12: block «Pre-read R2 CGR-315 #2062»: label check (fixed rule, no model); control «an HD-3c-1 draft never sends the lowering confirmation; the box of the lead is the one write» added (AUT-298, PROPOSED, low; replaces AUT-293 (3)). No agent added or removed |
