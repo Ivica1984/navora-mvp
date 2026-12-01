@@ -594,7 +594,22 @@ Was die Protokolle zeigen:
 - **KI-Ehrlichkeit:** **feste, prüfbare Regeln plus der gespeicherte mathematische Vorschlag** («Vorschlag laut App»). Kein KI-Modell und kein Testersatz. D-35 Regel A unverändert.
 - **Bekannte Grenzen:** Handänderung und «übernehmen» eines Monats nur in CI e2e (`hd3b-f-monat.spec.ts`), auf Staging nicht ausgelöst, weil es einen Monat Zuweisungen schreiben würde; roter Pfad 9 im Lauf 46648677315 Ursache UNKNOWN (STG-SMK-P9-DIAG, spätere Liste). Folgepunkte HD-TXT-F4 (u. a. UXR-365, UXR-367).
 - **Vor realen Personen offen:** wie bei HD-PEN-HAND (CR-263; G-COACH, §4).
-- **Folge:** HD-3b-0-P (`8135531f`) und HD-3c-0-S1 (`eb6d1377`) gemergt, Abnahme nach einem `ci-repeat` auf einem Commit, der beide enthält.
+- **Folge:** HD-3b-0-P (`8135531f`) auf `846458a5` abgenommen (unten); HD-3c-0-S1 (`eb6d1377`) gemergt, Abnahme nach einem `ci-repeat` auf einem Commit, der ihn enthält. **Nachtrag 2026-12-01 17:39 (FE-144 (1)):** Der Founder verlangt vor dem Abschluss von HEIM-DP den Staging-Nachweis für Handänderung und «übernehmen» des Monats (Paket R1 im Brief `HEIM-DP-R.md`); die Teilabnahme oben bleibt, die bekannte Grenze wird mit R1 geschlossen.
+
+### HD-3b-0-P Robustheit bei Abwesenheit als reine Messung, zählt Lücken nach Stufe (Teilabnahme im Block HEIM-DP, CGR-300, FE-143 (1))
+
+- **Status:** **für die Simulation teilabgenommen** (Gate «Simulation, synthetische Daten»; keine Freigabe für reale Personen und Daten). Entscheid geplanter PO-Lauf 2026-12-01 17:39 auf dem benannten integrierten Commit **`846458a5`** (`recovery/main` nach #2019; enthält den Merge-Commit `8135531f`; Abstammung vom PO mit git geprüft). Messpaket ohne Bildschirm und ohne Migration; steuert keinen Plan (FE-143 (1)).
+- **Umfang:** `robustness.ts` zählt bei simulierter Abwesenheit offene Plätze nach Qualifikationsstufe (CGR-300); ADR-241 als Entwurf, (2) «Robustheit als Ziel» vom Founder für jetzt abgelehnt, (3) offen.
+- **Nachweis (vom PO gelesen, nicht selbst ausgeführt):**
+  - Gates auf `03384694`: `aia-gate` clear ([7313095535](https://github.com/Ivica1984/navora-mvp/pull/2019#issuecomment-7313095535)), `cra-gate` clear ([7313163550](https://github.com/Ivica1984/navora-mvp/pull/2019#issuecomment-7313163550)); kein `uxa`-Gate nötig (kein Bildschirm). Merge-Protokoll [7314676360](https://github.com/Ivica1984/navora-mvp/pull/2019#issuecomment-7314676360).
+  - `ci` (push) 46672905146 auf `846458a5`: alle Jobs `success`. Der `ci`-Lauf 46672918566 (Ereignis `pull_request` über #3) war in `ui-screenshots` rot im Schritt der Playwright-Installation (apt, drei Versuche, kein Test gelaufen = nicht verifizierend).
+  - **Auf Staging:** `eng`-Berichte [7316076141](https://github.com/Ivica1984/navora-mvp/pull/2019#issuecomment-7316076141) und [7316163126](https://github.com/Ivica1984/navora-mvp/pull/2019#issuecomment-7316163126) (zwei Sitzungen, gleicher Inhalt): nichts Neues auf dem Bildschirm, reine Messung; keine Migration.
+  - `ci-repeat` [46675043636](https://github.com/Ivica1984/navora-mvp/actions/runs/46675043636) auf **`846458a5`** (Branch `repeat/hd3b-f1-monat-0p-accept-846458a`), gestartet von `eng`: Versuch 1 `e2e repeat 6` rot vor jedem Test («Docker could not bind 54322», ADR-174, nicht verifizierend); Versuch 2 (Neustart der fehlgeschlagenen Jobs durch `eng`) alle Jobs `success`; Fenster-Urteil Job 142766315218 «Inside the e2e acceptance window: start 2026-12-01 16:06, end 2026-12-01 16:42». Alle 20 Rohprotokolle von Versuch 2 vom PO heruntergeladen: `db` ×10 «Files=195, Tests=8257», «Result: PASS»; `e2e` ×10 «284 passed»; die Zeilen «attempt 1 failed, retrying» in `e2e repeat 3` und `10` betreffen nur die Browser-Installation, nicht Tests; keine failed-, skipped- oder flaky-Testzeile.
+- **Abgenommen:** Die Messung zeigt für einen Vorschlag, wie viele Plätze nach Stufe bei einer Abwesenheit offen blieben; sie ändert keinen Vorschlag und keinen Plan.
+- **KI-Ehrlichkeit:** Messung mit Beispielraten (Testersatz), kein KI-Modell, steuert nichts. D-35 Regel A unverändert.
+- **Bekannte Grenzen:** Schutztest gegen Nutzung in `src/` deckt nur `src/app` (HD-3b-0-P-G, jetzt Paket R5 nach FE-144). Kein Klickpfad.
+- **Vor realen Personen offen:** wie bei HD-PEN-HAND (CR-263; G-COACH, §4); H-65-Vorbedingungen (`cra` auf #2019).
+
 
 ## 3. Offene Testfälle und was vor einer Abnahme zu beheben ist
 
@@ -659,3 +674,4 @@ Was die Protokolle zeigen:
 - 2026-12-01 09:39 (`po`): Blockakte HD-3d-0 (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `e58e2afb`, `ci-repeat` 46603136487 20/20).
 - 2026-12-01 12:39 (`po`): Blockakte HD-TXT-F3 (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `eef03bd8`, `ci-repeat` 46631324204 22/22 im Fenster, Datenbank 20261021000197; auf Staging als Regression ausgeführt (`staging-smoke` 15/15 gegen `eef03bd8`); neuer Ablauf nur in CI, STG-PH-1).
 - 2026-12-01 16:39 (`po`): Blockakte HD-3b-F1 und HD-3b-F-MONAT (Teilabnahmen im Block HEIM-DP, für die Simulation abgenommen auf `2da8909a`, `ci-repeat` 46667352122 22/22 im Fenster nach Neustart eines nicht verifizierenden Jobs (Playwright-Installation), Datenbank 20261021000199; auf Staging ausgeführt (Pfade 13 und 16); Monatsübernahme nur in CI).
+- 2026-12-01 17:39 (`po`): Blockakte HD-3b-0-P (Teilabnahme im Block HEIM-DP, für die Simulation abgenommen auf `846458a5`, `ci-repeat` 46675043636 im Fenster nach Neustart eines nicht verifizierenden Jobs (Docker-Port), keine Migration, kein Klickpfad); Nachtrag FE-144 (1) bei HD-3b-F-MONAT.
