@@ -1000,6 +1000,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control added:** a proposal that replaces another one of the same lead is counted per home and period, with no actor, before any notice or lock is built (AUT-292, PROPOSED, low; it widens AUT-278).
 - **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
 
+**Early read HD-3c-0-S1 #2044 draft (`aia` 2026-12-01 14:21, review 122, AUT-293; no gate line, not ready-reported):**
+- **Label check:** head `138bf9e2`. Fixed rules only (lowering box, `stale` check, per-cell key); no model, no `fetch` to an AI host, no new dependency. D-35 stage 0.
+- **Control added:** the audit row of a staffing-rule write says whether the lowering went through the box, so a one-step lowering on the direct path is countable; a future HD-3c-1 draft may lower only through the box (AUT-293, PROPOSED, low; stage-1 precondition for HD-3c-1 with AUT-280).
+- **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1123,3 +1128,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-01 08:19 | `aia` | §12: block «Gate HD-3d-0 #2004 merge-up head»: label check (no HD-3d-0 code change, no model); AUT-288 closed; control «a list cap never removes the only grade-restoring option» added (AUT-290, PROPOSED, low). No agent added or removed |
 | 2026-12-01 12:42 | `aia` | §12: block «Gate HD-3b-F1 #2012»: label check (fixed rules plus optimizer, no model); AUT-274 and AUT-275 (line) met on the branch; control «a monitor line that cannot be computed says so» added (AUT-291, PROPOSED, low). No agent added or removed |
 | 2026-12-01 13:53 | `aia` | §12: block «Gate HD-3b-F-MONAT #2017»: label check (fixed rules plus optimizer, stored once, no model); control «a replacement by the same lead is counted before a notice or lock is built» added (AUT-292, PROPOSED, low). No agent added or removed |
+| 2026-12-01 14:21 | `aia` | §12: block «Early read HD-3c-0-S1 #2044 draft»: label check (fixed rules, no model); control «the audit says whether a lowering went through the box; an HD-3c-1 draft lowers only through the box» added (AUT-293, PROPOSED, low). No agent added or removed |

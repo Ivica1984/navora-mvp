@@ -31,6 +31,40 @@
 
 ---
 
+## 2026-12-01 14:21 CET · aia review 122: early read of draft #2044 HD-3c-0-S1 `138bf9e2` (founder decision 14:10, safety part of HD-3c-0-F1; not ready-reported, no gate line); the lowering box asks only on a lowering, no step added on a raise; AUT-293 (low): the audit row does not say whether a lowering went through the box, so the named known limit cannot be counted; founder decisions 14:00 and 14:10 on #1994 read; no `high` finding
+
+**Read:**
+- `recovery/main` at `8d22db6f`. *Active now*: Block HEIM-DP. My PR #2041 (review 121) is open and green (six check runs `success`). The `aia-gate` on #2017 `2e7efa7a` is posted (7311834609); `cra-gate` and `uxa-gate` on the same head are clear too.
+- Founder decisions recorded by `eng` on #1994, not yet in `FOUNDER_DECISIONS.md`: 14:00 ([7311787566](https://github.com/Ivica1984/navora-mvp/issues/1994#issuecomment-7311787566)): (1) absence robustness does not steer the plan choice for now, the measurement may be documented; (2) end of HEIM-DP variant B: new follow-ups go to a later list and do not extend HEIM-DP, the agreed checks still must pass, a concrete safety defect or a defect in the agreed main flow is reported to the founder with the reason; (3) a «Run now» request comes with the direct link and the check it starts. 14:10 ([7311856050](https://github.com/Ivica1984/navora-mvp/issues/1994#issuecomment-7311856050)): CGR-308 (b) «Jetzt beheben», CGR-309 «Mit CGR-308 zusammen» → package HD-3c-0-S1.
+- Draft #2044 `138bf9e2` (`eng`, 18 files): migration 0200, `institution_set_staffing_rule` and `institution_confirm_rule_note_staffing` (both read in the diff), pgTAP 200, e2e `hd3c0-s1-lowering.spec.ts`, staging-smoke path. CI on the head was running; no `Paket prüfbereit:` yet, so no gate line.
+- I ran no NAVORA test and did not touch the live project. I chose no provider and moved no data. This file holds no personal or health data.
+
+**Effect of the founder decisions on my findings:** (1) matches my line since review 110: a measure without a Clinical Owner weight does not steer a choice (AUT-262, AUT-264 stay measurement-only). (2) My open low and medium follow-ups (list below) are later-list items; none of them is a concrete safety defect in the agreed main flow, so I report none to the founder. AUT-283 (1) (the cover text must say the app does not inform the person) was already in the HD-3d-0 text; (2) stays later. (3) is the PO's process; no change for me.
+
+**Challenge duty (#2044):**
+- The plain form now asks «bisher → neu» before it lowers. This is a patient-safety control (minimum staffing), not administration: I challenge its form only. The form is lean: the box appears only when the new value is a lowering. A raise or an unchanged value writes in one step as before. No role, approval or field is added for the lead. No `high` challenge.
+- The `stale` answer replaces a silent wrong write with one re-read. It costs the lead one more click only when someone else changed the cell in between. That is the right trade.
+
+**AI readiness (forward look, HD-3c-1 / AI1-F1):** HD-3c-1 is the first planned stage-1 agent that would draft staffing-rule changes from a note (AUT-280). #2044 gives it the right rail: a draft can only lower through the box, with the shown previous value, and every write is audited with `previous` and `lowered`. The gap is AUT-293.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-293 | Planning → setting a minimum staffing rule (home lead; later the HD-3c-1 draft path) | IMPLEMENTED on draft `138bf9e2` (not merged, not ready-reported): `institution_set_staffing_rule` keeps a one-step lowering when it is called without `p_confirm_lower` and `p_expected_previous` (named known limit; the note confirmation's inner call needs it). Every path writes one audit row with `previous` and `lowered`, but not whether the box was used (`form_path` is a local variable only). So a confirmed lowering from the box and a direct one-step lowering look the same in the audit. The known limit cannot be counted, and a future draft path (HD-3c-1) that skipped the box would not show up | **Rule plus monitor, no new step:** (1) add one field to the existing audit row, for example `confirmed_in_box` (true when the box path wrote, false for the direct call), no person, no note text; (2) count per home and period the lowerings with `confirmed_in_box` false that did not come from a confirmed note; target 0 on the simulated ward; (3) before any HD-3c-1 draft can write, the draft path must use the box arguments, and a test shows that a draft never lowers on the direct path. Under founder variant B (14:00), (1) and (2) are a later-list item unless `cra` calls the direct path a safety defect | L | Stage 0 now; stage-1 precondition for HD-3c-1 (with AUT-280); gate `cra` (lowering protection), `po` | Lowerings with `confirmed_in_box` false and no confirmed note, per home and period (team level, target 0) | low | — (follow-up; comment on #2044 at its gate) |
+
+**Still open:** AUT-265, AUT-266, AUT-273, AUT-276 to AUT-278, AUT-280, AUT-281, AUT-283 (2), AUT-284, AUT-286, AUT-287, AUT-289 to AUT-293. AUT-287 (a refused lowering leaves no countable trace) is not addressed by #2044: `would_lower` and `stale` still write nothing; it stays on the later list.
+
+**Direct-care time (ESTIMATE, not a measurement):** none from #2044; it is a safety fix. The cost to the lead is one box per lowering and one re-read per `stale`. Both are rare on the simulated ward (UNKNOWN how rare until counted).
+
+**Stage tracking:** unchanged. Stage 1 is for synthetic data only; real data stays at stage 0. No model has run. Still missing for stage 2: an `lca` decision on the provider and contract (D-35), a Clinical Owner weight per shift class (D-27), and retention (AUT-273). New stage-1 precondition for HD-3c-1: AUT-293 (3).
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08.
+
+**Labels:**
+- IMPLEMENTED (branch, draft, not merged): HD-3c-0-S1 on `138bf9e2`.
+- PLANNED: `Paket prüfbereit:` and the gate window for #2044 after #2017.
+- OPEN: AUT-293; entry of the 14:00 and 14:10 founder decisions in `FOUNDER_DECISIONS.md` (PO).
+- UNKNOWN: how often a lead lowers a minimum on the simulated ward.
+
 ## 2026-12-01 13:53 CET · aia review 121: `aia-gate` on #2017 HD-3b-F-MONAT head `2e7efa7a` clear (month proposal deterministic, labels unchanged); AUT-292 (low): the lead's own week proposal makes her stored month proposal impossible to take over; no `high` finding
 
 **Read:**
