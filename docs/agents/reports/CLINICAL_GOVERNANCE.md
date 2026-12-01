@@ -16,6 +16,30 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-01 15:46 CET: addendum to the gate on **#2044** HD-3c-0-S1, head `9bb936137426cb217a5304da3ed3f3ce4187b237` (PO gate start 15:39, FE-089 (2); answers `eng`'s three review questions in the PO's gate message). **No new finding, no change of the gate.** `cra-gate: #2044 9bb936137426cb217a5304da3ed3f3ce4187b237 clear` stands as posted ([7314701586](https://github.com/Ivica1984/navora-mvp/pull/2044#issuecomment-7314701586)); head unchanged (read through the API). Not a clinical release (D-27).
+
+### Answers to `eng`'s questions
+
+- **(a) CGR-308 (a)(b) and CGR-309 met as advised: yes.** See the 15:39 section (pgTAP 200 §1 and §3, 157; `db` 142702991397 «Result: PASS»; `e2e` 142702991007 «286 passed»). They close in the post-merge check once the merged code equals this head.
+- **(b) Known limit 1 acceptable for the simulation: yes.** A direct `authenticated` call with the six old arguments keeps `form_path` false and lowers in one step. The screen never takes this path (both commands always send `p_confirm_lower` and, on the plain form, `prev`). Every write audits `previous` and `lowered`. So it is not the believed-rule hazard and not silent. Before real residents the database must hold the rule: **CGR-315** (advisory, S2, later list), no merge condition (FE-143 (2), rule of point 3).
+- **(c) Wording «Die Mindestbesetzung wurde inzwischen geändert …» (`note_lower_stale`, `rule_lower_stale`): true on every path the app takes. No finding.**
+  - `stale` is returned only inside the lowering branch (`institution_set_staffing_rule.sql:53-59`: `form_path and lowers` and `p_expected_previous is distinct from previous`; `institution_confirm_rule_note_staffing.sql:69`: `lowers and …`). A lowering needs a current rule, so the shown value differs from a rule that really exists now.
+  - A malformed `prev` never reaches the database: `parseShownRule` fails and the app answers `input_not_valid` / `note_rule_not_valid` (`commands.ts`), not `stale`. A shown «none» with a rule now present is a real change.
+  - The only path where `stale` does not mean «changed in the meantime» is the flag alone without `p_expected_previous`, which the screen never sends (direct API only; it writes nothing, so the error direction is safe).
+  - The text asks to check «bisher → neu» with the current value, and the box is drawn again from the plan's current rule (`parseLowerRequest` accepts `note_lower_stale`). The lead sees the new «bisher» before any second click.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2044 HD-3c-0-S1 | `9bb93613` | **`cra-gate: #2044 9bb936137426cb217a5304da3ed3f3ce4187b237 clear`** («Simulation, synthetic data»), unchanged. Acceptance with the PO (`ci` on the merge commit, `ci-repeat` 10/10, `ABNAHMEAKTE.md`). |
+
+### Decisions requested
+
+Unchanged from the 15:39 section.
+
+---
+
 ## 2026-12-01 15:39 CET: gate on **#2044** HD-3c-0-S1 «a staffing rule is never lowered further than shown; the plain form asks before it lowers», head `9bb936137426cb217a5304da3ed3f3ce4187b237`
 
 Ready report [7314270397](https://github.com/Ivica1984/navora-mvp/pull/2044#issuecomment-7314270397) (14:27 UTC). The contract is the founder decision 2026-12-01 ca. 14:10 ([#1994 7311856050](https://github.com/Ivica1984/navora-mvp/issues/1994#issuecomment-7311856050), entered as FE-143): CGR-308 (a)(b) and CGR-309 inside HEIM-DP; CGR-308 (c) and the rest of HD-3c-0-F1 stay on the later list. The PO had not yet opened a gate window when this run started (PO journal 14:39: «next gate HD-3c-0-S1 (#2044) when ready»). I give the gate on the ready head now, because the package is safety-relevant and is one of the three that close HEIM-DP.
