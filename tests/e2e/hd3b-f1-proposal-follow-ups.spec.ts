@@ -95,10 +95,13 @@ test("HD-3b-F1: names per select, primary action first, time of the proposal, gr
       names.push(name);
     }
   }
-  expect(new Set(names).size).toBe(names.length);
   for (const s of await draft.getByTestId("heim-draft-place-select").all()) {
-    expect((await s.getAttribute("aria-label")) ?? "").toMatch(/^Person eintragen für (Mo|Di|Mi|Do|Fr|Sa|So) \d/);
+    const name = (await s.getAttribute("aria-label")) ?? "";
+    expect(name).toMatch(/^Person eintragen für (Mo|Di|Mi|Do|Fr|Sa|So) \d/);
+    names.push(name);
   }
+  // Two places of one cell are told apart by «Platz k von n» (rows and open places of the cell together).
+  expect(new Set(names).size).toBe(names.length);
   await expect(draft.getByTestId("heim-draft-edit-note")).toContainText("Die Stufe prüft die Auswahl nicht");
   await noSideScroll(page);
 

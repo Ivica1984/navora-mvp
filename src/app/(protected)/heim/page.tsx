@@ -1343,6 +1343,13 @@ async function StoredProposalView({ institutionId, date, today, proposalId, self
   const days = daysBetween(from, to).filter((d) => shownRows.some((r) => r.date === d) || gaps.some((g) => g.date === d));
   const unmet = described.wishes.unmet;
   const n = stored.rows.length;
+  // UXR-334: several places of one cell get «Platz k von n» (rows first, then open places), so every select has its own name.
+  const cellOf = (c: { date: string; station_id: string; shift_type_id: string }) => `${c.date}|${c.station_id}|${c.shift_type_id}`;
+  const slotOf = new Map<string, string>();
+  for (const key of new Set([...shownRows.map(cellOf), ...places.map(cellOf)])) {
+    const own = [...shownRows.filter((r) => cellOf(r) === key).map((r) => `r:${r.staff_id}`), ...places.filter((p) => cellOf(p) === key).map((p) => `p:${p.key}`)];
+    own.forEach((id, k) => slotOf.set(`${key}|${id}`, own.length > 1 ? ` (Platz ${k + 1} von ${own.length})` : ""));
+  }
   const canApply = n > 0 || places.some((p) => (choices.places.get(p.key) ?? []).length > 0);
   const select = "min-h-11 w-full min-w-0 rounded-lg border border-stone-400 bg-white px-2 text-sm";
   return (
@@ -1380,7 +1387,7 @@ async function StoredProposalView({ institutionId, date, today, proposalId, self
               {shownRows.filter((r) => r.date === d).map((r) => {
                 const i = indexOf.get(`${r.date}|${r.station_id}|${r.shift_type_id}|${r.staff_id}`)!;
                 const options = choices.rows[i] ?? [r.staff_id];
-                const where = `${station.get(r.station_id)?.name ?? ""} · ${shiftText(r.shift_type_id)}`;
+                const where = `${station.get(r.station_id)?.name ?? ""} · ${shiftText(r.shift_type_id)}${slotOf.get(`${cellOf(r)}|r:${r.staff_id}`) ?? ""}`;
                 // UXR-335: one item per row (the select is the row); UXR-334: its name says day, station and shift.
                 return (
                   <li key={`row-${i}`} data-testid="heim-draft-row" className="pb-1"
@@ -1414,7 +1421,7 @@ async function StoredProposalView({ institutionId, date, today, proposalId, self
                         <label className="grid gap-1 text-xs text-secondary">
                           Person eintragen
                           <select name={`p${k}`} defaultValue="" className={select} data-testid="heim-draft-place-select"
-                            aria-label={`Person eintragen für ${dayLabel(d)} · ${station.get(p.station_id)?.name ?? ""} · ${shiftText(p.shift_type_id)}`}>
+                            aria-label={`Person eintragen für ${dayLabel(d)} · ${station.get(p.station_id)?.name ?? ""} · ${shiftText(p.shift_type_id)}${slotOf.get(`${cellOf(p)}|p:${p.key}`) ?? ""}`}>
                             <option value="">— offen lassen —</option>
                             {options.map((id) => <option key={id} value={id}>{optionText(id, placeNeeds.get(p.key) ?? null)}</option>)}
                           </select>
