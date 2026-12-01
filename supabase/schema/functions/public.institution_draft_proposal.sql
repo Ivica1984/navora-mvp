@@ -29,10 +29,16 @@ begin
     -- created_by and applied_by stay out of the read-back (AUT-270, AUT-274; pgTAP 197 locks this in).
     'created_at', v.created_at,
     -- HD-3b review 7267669143 (3): a newer proposal of the same home and period replaces this one for «übernehmen».
+    -- HD-3b-F-MONAT (migration 0199): also a newer proposal whose period overlaps (week inside month, month around week),
+    -- as in institution_apply_proposal; its period travels along so the screen can link to it.
     'newer_proposal_id', (select n.id from public.institution_draft_proposals n
-                           where n.institution_id = p_institution_id and n.period_from = v.period_from
-                             and n.period_to = v.period_to and n.seq > v.seq
+                           where n.institution_id = p_institution_id and n.period_from <= v.period_to
+                             and n.period_to >= v.period_from and n.seq > v.seq
                            order by n.seq desc limit 1),
+    'newer_from', (select n.period_from from public.institution_draft_proposals n
+                    where n.institution_id = p_institution_id and n.period_from <= v.period_to
+                      and n.period_to >= v.period_from and n.seq > v.seq
+                    order by n.seq desc limit 1),
     'rows', coalesce((select jsonb_agg(jsonb_build_object('date', x ->> 'date', 'station_id', x ->> 'station_id',
                                                          'shift_type_id', x ->> 'shift_type_id', 'staff_id', x ->> 'staff_id')
                                        order by x ->> 'date', x ->> 'station_id', x ->> 'shift_type_id', x ->> 'staff_id')

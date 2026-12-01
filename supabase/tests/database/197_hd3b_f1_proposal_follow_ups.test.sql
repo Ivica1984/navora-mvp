@@ -123,7 +123,7 @@ select ok(not (pg_temp.read(pg_temp.lead(), 'p1') ? 'created_by') and not (pg_te
           'AUT-274: no actor key in the read-back (who proposed or applied stays out)');
 select is((select count(*)::int from jsonb_object_keys(pg_temp.read(pg_temp.lead(), 'p1')) k
            where k not in ('result', 'proposal_id', 'from', 'to', 'solver', 'reason', 'class_held', 'class_missing', 'applied',
-                           'diff', 'compute_ms', 'created_at', 'newer_proposal_id', 'rows')), 0,
+                           'diff', 'compute_ms', 'created_at', 'newer_proposal_id', 'newer_from', 'rows')), 0,
           'no other key than the known ones');
 select is(pg_temp.read(pg_temp.u('02')::text, 'p1') ->> 'result', 'rejected', 'a viewer still cannot read it');
 select is(pg_temp.read(pg_temp.u('01')::text, 'p1', pg_temp.u('11')) ->> 'result', 'not_found',

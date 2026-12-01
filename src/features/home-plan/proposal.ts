@@ -50,6 +50,8 @@ export type StoredProposal = {
   newer_proposal_id: string | null;
   /** HD-3b-F1 (UXR-339): when the proposal was made (migration 0198); null from a database without 0198. */
   created_at: string | null;
+  /** HD-3b-F-MONAT (migration 0199): first day of the newer, overlapping proposal; null when none or before 0199. */
+  newer_from: string | null;
   rows: DraftRow[];
 };
 
@@ -95,11 +97,14 @@ export function parseStoredProposal(data: unknown): StoredProposal | null {
   // HD-3b-F1 (migration 0198): absent on a database before 0198 (null: the screen then names no time); present, it must
   // be a time, or the answer is no proposal (fail closed).
   if (r.created_at !== undefined && (typeof r.created_at !== "string" || Number.isNaN(Date.parse(r.created_at)))) return null;
+  // HD-3b-F-MONAT (migration 0199): absent before 0199; present, null or an ISO date (anything else: no proposal).
+  if (r.newer_from !== undefined && !(r.newer_from === null || (typeof r.newer_from === "string" && DATE.test(r.newer_from)))) return null;
   return {
     id: r.proposal_id, from: r.from, to: r.to, solver: r.solver as ProposeSolver, reason: r.reason as ProposeReason,
     class_held: r.class_held, applied: r.applied, diff: r.diff == null ? null : diffCounts(r.diff), compute_ms: r.compute_ms,
     newer_proposal_id: r.newer_proposal_id as string | null,
     created_at: typeof r.created_at === "string" ? r.created_at : null,
+    newer_from: typeof r.newer_from === "string" ? r.newer_from : null,
     rows: (r.rows as DraftRow[]).map((x) => ({ date: x.date, station_id: x.station_id, shift_type_id: x.shift_type_id, staff_id: x.staff_id })),
   };
 }
@@ -326,4 +331,12 @@ export function proposedAtText(iso: string | null): string | null {
   }).formatToParts(new Date(t));
   const v = (k: string) => parts.find((p) => p.type === k)?.value ?? "";
   return `Vorgeschlagen am ${v("weekday").replace(/\.$/, "")} ${v("day")}.${v("month")}., ${v("hour")}:${v("minute")}`;
+}
+
+/** HD-3b-F-MONAT: the counts of one day in the day group («3 Dienste · 1 Lücke»; a zero part is left out). */
+export function dayCounts(rows: number, gaps: number): string {
+  const parts: string[] = [];
+  if (rows > 0) parts.push(`${rows} ${rows === 1 ? "Dienst" : "Dienste"}`);
+  if (gaps > 0) parts.push(`${gaps} ${gaps === 1 ? "Lücke" : "Lücken"}`);
+  return parts.length > 0 ? parts.join(" · ") : "nichts vorzuschlagen";
 }

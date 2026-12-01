@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { errorFields, logEvent } from "@/lib/log";
-import { applyOutcome, draftInputFromPlan, draftPeriodRange } from "./draft-screen";
+import { applyOutcome, draftInputFromPlan, draftPeriodRange, periodOf } from "./draft-screen";
 import { appliedRows, computeProposal, diffCounts, editedRows, gradeDelta, parseStoredProposal, proposedCode, recordArgs } from "./proposal";
 import { getDraftPlan, newApplyId } from "./queries";
 import {
@@ -334,40 +334,8 @@ export async function withdrawGapOrder(form: FormData) {
   redirect(withMessage(back, code));
 }
 
-// HD-3a slice 4: «Entwurf übernehmen». The form carries exactly the rows the screen showed (T-1) and one apply id per
-// shown draft (a double click or a retry is answered «already_applied», nothing is written twice). The database checks
-// every row again under its locks and refuses what no longer fits (partial take-over); refused rows stay gaps.
-const draftRow = z.strictObject({ date, station_id: uuid, shift_type_id: uuid, staff_id: uuid });
-
-export async function applyDraft(form: FormData) {
-  const back = safeReturnPath(form.get("back"));
-  let rows: unknown = null;
-  try {
-    rows = JSON.parse(str(form, "rows") ?? "null");
-  } catch {
-    rows = null;
-  }
-  const v = parse(z.object({ institution: uuid, apply: uuid, rows: z.array(draftRow).min(1).max(2000) }), {
-    institution: str(form, "institution"), apply: str(form, "apply"), rows,
-  }, back);
-  const { supabase } = await requireUser();
-  const { data, error } = await supabase.rpc("institution_apply_draft", {
-    p_institution_id: v.institution, p_apply_id: v.apply, p_rows: v.rows,
-  });
-  let target: string;
-  if (error) {
-    logEvent("warn", "command.failed", { op: "institution_apply_draft", ...errorFields(error) });
-    target = withMessage(back, "failed");
-  } else {
-    const o = applyOutcome(data);
-    logEvent("info", "draft.applied", { op: "institution_apply_draft", code: o.code, count: o.applied });
-    target = withDraftCounts(withMessage(back, o.code), o.applied, o.refused);
-    // HD-3a-F1 R-7-2: only the apply id goes into the URL; the page reads the refused rows back (never a name here).
-    if (carriesApplyRun(o.code, o.refused)) target = withApplyRun(target, v.apply);
-  }
-  revalidatePath(HOME_PLAN_PATH);
-  redirect(target);
-}
+// HD-3b-F-MONAT: the HD-3a «Entwurf übernehmen» action (rows sent from the form) is removed: week and month proposals are
+// stored and taken over with `applyProposal`, which reads the rows from the database, never from the form.
 
 // HD-3b (brief docs/agents/briefs/HD-3b.md scope (1), (8)): «Plan vorschlagen» for a week is a POST. The proposal is
 // computed once here (greedy, then the optimizer with the class guard against greedy), recorded by the database and
@@ -376,7 +344,9 @@ export async function applyDraft(form: FormData) {
 export async function proposePlan(form: FormData) {
   const back = safeReturnPath(form.get("back"));
   const v = parse(z.object({ institution: uuid, date }), { institution: str(form, "institution"), date: str(form, "date") }, back);
-  const { from, to } = draftPeriodRange("woche", v.date);
+  // HD-3b-F-MONAT: the month proposal is stored like the week proposal (one period field; anything else is a week).
+  const period = str(form, "period") === "monat" ? "monat" : "woche";
+  const { from, to } = draftPeriodRange(period, v.date);
   const plan = await getDraftPlan(v.institution, from, to);
   const input = plan ? draftInputFromPlan(plan, from, to) : null;
   const computed = input ? computeProposal(input) : null;
@@ -398,7 +368,7 @@ export async function proposePlan(form: FormData) {
   logEvent("info", "draft.proposed", {
     op: "institution_record_draft_proposal", code: proposedCode(computed.outcome), durationMs: computed.ms, count: computed.outcome.rows.length,
   });
-  redirect(withProposal(back, v.date, id));
+  redirect(withProposal(back, from, id, period));
 }
 
 // HD-3b scope (2), (4): «übernehmen» of a stored proposal with hand changes. The rows come from the STORED proposal (read
@@ -436,7 +406,7 @@ export async function applyProposal(form: FormData) {
     if (o.code === "proposal_superseded") {
       // UXR-341 option (a): land on the newest proposal of the week, the step the message names; read it again now,
       // because it may be newer than the one the read before the write knew.
-      target = await supersededTarget(supabase, v.institution, stored.id, stored.from, back);
+      target = await supersededTarget(supabase, v.institution, stored.id, back);
     } else {
       target = withDraftCounts(withMessage(withoutProposal(back), o.code), o.applied, o.refused);
       if (d) target = withHandChanges(target, d);
@@ -452,12 +422,19 @@ export async function applyProposal(form: FormData) {
 
 /** UXR-341: after `proposal_superseded`, the newest proposal of the week with the message; else the week with the plain fact. */
 async function supersededTarget(
-  supabase: Awaited<ReturnType<typeof requireUser>>["supabase"], institution: string, proposal: string, from: string, back: string,
+  supabase: Awaited<ReturnType<typeof requireUser>>["supabase"], institution: string, proposal: string, back: string,
 ): Promise<string> {
   const again = await supabase.rpc("institution_draft_proposal", { p_institution_id: institution, p_proposal_id: proposal });
-  const newer = again.error ? null : parseStoredProposal(again.data)?.newer_proposal_id ?? null;
+  const read = again.error ? null : parseStoredProposal(again.data);
   if (again.error) logEvent("warn", "query.failed", { op: "institution_draft_proposal", ...errorFields(again.error) });
-  return newer ? withMessage(withProposal(back, from, newer), "proposal_superseded") : withMessage(withoutProposal(back), "proposal_superseded_week");
+  const newer = read?.newer_proposal_id ?? null;
+  // HD-3b-F-MONAT: the newer proposal may be of the other period (migration 0199 returns its first day); its own
+  // read-back decides the period, so the link opens the right view. Unknown period: the facts-only fallback.
+  const newerRead = newer ? await supabase.rpc("institution_draft_proposal", { p_institution_id: institution, p_proposal_id: newer }) : null;
+  const n = newerRead && !newerRead.error ? parseStoredProposal(newerRead.data) : null;
+  const period = n ? periodOf(n.from, n.to) : null;
+  return n && period ? withMessage(withProposal(back, n.from, n.id, period), "proposal_superseded")
+    : withMessage(withoutProposal(back), "proposal_superseded_week");
 }
 
 /** PostgREST «function not found» (PGRST202) or Postgres «undefined function» (42883): the database lacks 0195. */

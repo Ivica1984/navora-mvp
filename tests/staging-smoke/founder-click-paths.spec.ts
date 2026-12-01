@@ -1022,3 +1022,41 @@ test("path 14: the home writes a rule in its own words, confirms it in the form,
     await expect(page.getByTestId("heim-note").filter({ hasText: t })).toHaveCount(0);
   }
 });
+
+// HD-3b-F-MONAT path 16: the home proposes a whole month from the month view; the proposal is stored (reload shows the
+// same rows), grouped by day (days with a gap open), and the home goes back without taking it over (no assignment is
+// written on staging; one stored proposal row stays, as in paths 7 and 13).
+test("path 16: the home proposes a month, sees it stored and grouped by day, goes back without taking it over (390 px)", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  const month = monthStart(zurichDay(Date.now(), 1300 + 7 * (offsets.day - 40)));
+
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await page.getByTestId("heim-load-example").click();
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+  await fillMissingPlanningInputs(page);
+
+  await page.goto(`/heim?ansicht=monat&datum=${month}`);
+  await page.getByTestId("heim-draft-start").click();
+  await expect(page).toHaveURL(/bereich=monat/);
+  await expect(page).toHaveURL(/vorschlag=[0-9a-f-]{36}/);
+  const draft = page.getByTestId("heim-draft");
+  await expect(draft.getByTestId("heim-draft-summary")).toHaveText(/^\d+ Dienste? vorgeschlagen · /);
+  await expect(draft.getByTestId("heim-draft-mark")).toContainText("Vorschlag laut App");
+  const days = draft.getByTestId("heim-draft-day");
+  expect(await days.count()).toBeGreaterThan(0);
+  for (const day of await days.all()) {
+    const hasGap = (await day.getByTestId("heim-draft-gap").count()) > 0;
+    expect(await day.evaluate((d) => (d as HTMLDetailsElement).open)).toBe(hasGap);
+  }
+  const before = await draft.getByTestId("heim-draft-row").evaluateAll((rs) => rs.map((r) => `${r.getAttribute("data-station")}|${r.getAttribute("data-shift")}|${r.getAttribute("data-person")}`));
+  await page.reload();
+  expect(await draft.getByTestId("heim-draft-row").evaluateAll((rs) => rs.map((r) => `${r.getAttribute("data-station")}|${r.getAttribute("data-shift")}|${r.getAttribute("data-person")}`))).toEqual(before);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await draft.getByTestId("heim-draft-cancel").click();
+  await expect(page).toHaveURL(/ansicht=monat/);
+});

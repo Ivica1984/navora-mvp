@@ -49,7 +49,7 @@ describe("parseStoredProposal (fail closed)", () => {
   it("reads a valid proposal", () => {
     expect(parseStoredProposal(ok)).toEqual({
       id: ID, from: "2026-12-07", to: "2026-12-13", solver: "optimizer", reason: "improved", class_held: true, applied: false, diff: null,
-      compute_ms: 120, newer_proposal_id: null, created_at: null, rows: [row(P1)],
+      compute_ms: 120, newer_proposal_id: null, created_at: null, newer_from: null, rows: [row(P1)],
     });
   });
   it("reads the id of a newer proposal of the same week (review 7267669143 (3))", () => {
