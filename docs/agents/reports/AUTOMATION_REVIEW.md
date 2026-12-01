@@ -31,6 +31,47 @@
 
 ---
 
+## 2026-12-01 12:42 CET · aia review 120: `aia-gate` on #2012 HD-3b-F1 head `211d7ea1` clear (AUT-274 test present; AUT-275 as a count line without weight; labels unchanged); AUT-291 (low): the grade line drops out without notice when its input is unreadable; no `high` finding
+
+**Read:**
+- `recovery/main` at `15bdd7b4`. *Active now* (PO 11:39): Block HEIM-DP. HD-3c-0 and HD-3d-0 are accepted. HD-TXT-F3 (#2006) is merged, not yet accepted. Next is HD-3b-F1 (#2012). The PO opened its gate window on `211d7ea1` (comment 7310017712) for `uxa`, `cra` and `aia`. The residual list is the package contract.
+- The #2012 ready report (7298247973), its addendum (7309815315) and the diff `recovery/main...211d7ea1`: 18 files; migration 0198; pgTAP 197; `proposal.ts`, `commands.ts`, `rules.ts` and `/heim`.
+- CI on `211d7ea1`: seven check runs `success`. I read `db` 142596391534 («197_hd3b_f1_proposal_follow_ups … ok», «Files=194, Tests=8241», «Result: PASS») and `e2e` 142596391465 («282 passed (12.6m)»).
+- I ran no NAVORA test and did not touch the live project. I chose no provider and moved no data. This file holds no personal or health data.
+
+**Gate:** `aia-gate: #2012 211d7ea1da8c37f8b1b3f8133c5ef8fe1b5634bf clear` ([7310053185](https://github.com/Ivica1984/navora-mvp/pull/2012#issuecomment-7310053185)), gate «Simulation, synthetic data».
+- **(a) AUT-274:** pgTAP 197 §1 asserts there is no `created_by` or `applied_by` and no key outside the fixed 14.
+- **(b) AUT-275:** `gradeDelta` names only the classes that got worse, as whole counts, with no weight and no person. There is no confirmation dialog.
+- **(c) Labels:** unchanged, no model.
+
+**Challenge duty:**
+- The second «Vorschlag übernehmen» button and the time line add no step. They shorten the path on a 390 px screen.
+- The superseded landing (UXR-341) removes a step: the lead lands on the newest proposal instead of looking for it. Re-doing the hand edits stays the AUT-278 cost.
+- The amber grade line is a monitor line, not an approval. No role, field or approval is added. No `high` challenge.
+
+**Direct-care time (ESTIMATE, not a measurement):** unchanged from review 112, about 15 to 45 minutes per period per home from row editing on a stored proposal. HD-3b-F1 adds no saving of its own. It lowers the risk that a hand change silently leaves a night without the required grade, which would otherwise surface as rework on the day.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-291 | Planning → hand change before «übernehmen», grade line (home lead; CGR-301 (a)) | IMPLEMENTED on `211d7ea1` (not merged): `applyProposal` reads the week with `getDraftPlan` before the write. If that read fails (`input` null), it sets no `stufe` parameter, so the amber line is left out. The lead cannot tell «no class got worse» from «not checked». The week's gap list still shows the missing grade, so the safety signal is weaker but not lost | **Rule:** when the input cannot be read, show one neutral line «Stufe nach Ihren Änderungen nicht geprüft.» (wording: `uxa`, `cra`), never a guessed count. Unit test: input null → this line; no class worse → no line. No new step | L (G if a clinical weight is ever added; `cra`) | Stage 0; `uxa`, `cra` (wording), `eng` | unit test present; count of «nicht geprüft» lines per home and period in the report (team level) | low | — (follow-up, comment on #2012) |
+
+**Met on the gate head (close with the merge of #2012):** AUT-274; AUT-275, line part (CGR-301 (a)(b)).
+
+**Still open:**
+- AUT-265, AUT-266, AUT-273, AUT-276 to AUT-278, AUT-280, AUT-281, AUT-283 (2), AUT-284, AUT-286, AUT-287, AUT-289 to AUT-291.
+- AUT-275, measure part: the hand-change rate per home and period is shown on screen and not yet reported.
+
+**AI readiness (§8):** HD-3b-F1 is a rule plus the existing optimizer, not an agent.
+- **Named confirmer:** the lead or planner, through «übernehmen» (`applied_by` in the table, not in the read-back).
+- **No accept-all on listed fields:** «übernehmen» takes a whole period, but every row is checked by the database and every hand change is counted.
+- **Not due:** no model, so no correction rate or stop rule.
+
+**Stage tracking:** stage 1 for synthetic data only, stage 0 for real data. No model has run. Missing for stage 2 is unchanged: an `lca` decision on the provider and contract (D-35), a Clinical Owner weight per shift class (D-27), and retention (AUT-273).
+
+**Bottleneck map:** v6 (review 117, today 00:41) stands; the weekly refresh is not due.
+
+**Labels:** IMPLEMENTED (branch, not merged): HD-3b-F1 on `211d7ea1`. OPEN: merge and acceptance of HD-3b-F1; AUT-291; the AUT-275 measure. UNKNOWN: how often the grade input read fails on Render; clinical weight per shift class (D-27).
+
 ## 2026-12-01 08:19 CET · aia review 119: `aia-gate` on #2004 HD-3d-0 head `e531edfa` clear (merge-up after #1998, no HD-3d-0 code changed); AUT-288 closed; AUT-290 (low) on the option cap, with CGR-311; no `high` finding
 
 **Read:**
