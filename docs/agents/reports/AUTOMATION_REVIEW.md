@@ -31,6 +31,51 @@
 
 ---
 
+## 2026-12-01 13:53 CET · aia review 121: `aia-gate` on #2017 HD-3b-F-MONAT head `2e7efa7a` clear (month proposal deterministic, labels unchanged); AUT-292 (low): the lead's own week proposal makes her stored month proposal impossible to take over; no `high` finding
+
+**Read:**
+- `recovery/main` at `b3a3384b`. *Active now*: Block HEIM-DP. HD-TXT-F3 is accepted (PO 12:39). HD-3b-F1 #2012 is merged (`e2c8712e`). The PO opened the gate window for HD-3b-F-MONAT #2017 on `2e7efa7a` at 13:39 (comment on #2017) for `uxa`, `cra` and `aia`. The residual list is the package contract. UXR-367 is a named follow-up in HD-TXT-F4.
+- The #2017 ready report (7299103143), its addendum (7310228597), the `eng` note (7311586036) and the diff `recovery/main...2e7efa7a`: 18 files; migration 0199; pgTAP 198; `commands.ts`, `draft-screen.ts`, `proposal.ts`, `rules.ts`, `/heim`; `propose.ts` (`PROPOSE_OPTIONS`) for the limits.
+- CI on `2e7efa7a`: seven check runs `success`. I read `db` 142608327216 («198_hd3b_f_monat_overlapping_supersede … ok», «Files=195, Tests=8257», «Result: PASS») and `e2e` 142608326779 (both `hd3b-f-monat.spec.ts` tests ✓, «284 passed (9.1m)»).
+- `cra-gate` is clear (12:49 UTC).
+- I ran no NAVORA test and did not touch the live project. I chose no provider and moved no data. This file holds no personal or health data.
+
+**Gate:** `aia-gate: #2017 2e7efa7a29cc413059fe36cac7cb047b6dc03bd0 clear` ([7311834609](https://github.com/Ivica1984/navora-mvp/pull/2017#issuecomment-7311834609)), gate «Simulation, synthetic data».
+- **(a) Determinism:** the month goes through the same `computeProposal` → `proposeDraft` as the week. It uses `PROPOSE_OPTIONS`: work limits, with the 8 s clock only as the safety net. There is no randomness and no seed. The rows are stored once and read back. The limits were sized on `home-60` with 30 days, so a month is the input the limits were set for. UNKNOWN: Render runtime and `reason` `time_limit` for a month, until staging path 16 shows them (AUT-266 class).
+- **(b) Labels:** unchanged. The month view uses the same head («Vorschlag laut App, gespeichert.»), `NoPensumBlock`, the wish count and `CLASS_HELD_TEXT`. The audit provenance stays `optimizer_rules`. No model, no AI host, no new dependency.
+
+**Challenge duty:**
+- The month proposal removes a step: the lead no longer goes through four or five week proposals for one month. The days without a gap start closed, so she reviews only the gap days.
+- The removed HD-3a path (`applyDraft`, rows sent from the form) leaves one take-over path. That path reads the rows from the database. This cuts complexity and adds no step.
+- The overlap rule adds no approval, role or field. Its cost is AUT-292. No `high` challenge.
+
+**Direct-care time (ESTIMATE, not a measurement):** review 112 estimated about 15 to 45 minutes per period per home from row editing on a stored proposal. The month proposal moves that saving from per week to per month. For a month, this is one proposal, one review pass over the gap days and one take-over, instead of four or five of each. The size of the gain is not measured. Measure: the proposal and take-over count per home and month on the simulated ward (team level), from `draft.proposed` and `draft.applied`.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-292 | Planning → month proposal, then a week proposal inside it (home lead; AUT-278 widened) | IMPLEMENTED on `2e7efa7a` (not merged): migration 0199 treats any newer proposal with an overlapping period as superseding. A lead who stores a month proposal, edits rows, then opens «Plan vorschlagen» for one week of it can no longer take over the month. Her hand edits on the month are lost (they live in the form until «übernehmen»). Until now (AUT-278) only a second lead caused this; now the same lead does. Proposing the month again on unchanged facts gives the same rows (deterministic optimizer), so the cost is the hand edits only | **Monitor:** count `proposal_superseded` per home and month from the existing `draft.applied` log line (`code`). Team level, no actor. Add a notice before a week proposal replaces an open month proposal only if the count is not 0 on the simulated ward. No lock and no new step now. The wording stays with UXR-367 / HD-TXT-F4 (`uxa`) | L | Stage 0; `po`, `uxa` (wording) | `proposal_superseded` count per home and month in the HEIM-DP report | low | — (follow-up, comment on #2017) |
+
+**Met on the gate head:** the determinism and label questions of the ready report (a), (b). No earlier AUT finding closes with #2017.
+
+**Still open:**
+- AUT-265, AUT-266, AUT-273, AUT-276 to AUT-278, AUT-280, AUT-281, AUT-283 (2), AUT-284, AUT-286, AUT-287, AUT-289 to AUT-292.
+- AUT-275, measure part, unchanged. AUT-274 and AUT-275 (line) close with the merge of #2012 (`e2c8712e`): pgTAP 197 and the grade line are on `recovery/main`.
+
+**AI readiness (§8):** HD-3b-F-MONAT is a rule plus the existing optimizer, not an agent.
+- **Named confirmer:** the lead or planner, through «übernehmen».
+- **No accept-all on listed fields:** «übernehmen» takes a whole month, but the database checks every row and every hand change is counted (`diff`, audit).
+- **Not due:** no model, so no correction rate or stop rule.
+
+**Stage tracking:** unchanged. Stage 1 is for synthetic data only; real data stays at stage 0. No model has run. Still missing for stage 2: an `lca` decision on the provider and contract (D-35), a Clinical Owner weight per shift class (D-27), and retention (AUT-273).
+
+**Bottleneck map:** v6 (review 117, today 00:41) stands. The weekly refresh is not due. Rank 2 (shift allocation and roster) now covers the month too, once #2017 is merged.
+
+**Labels:**
+- IMPLEMENTED (branch, not merged): HD-3b-F-MONAT on `2e7efa7a`.
+- IMPLEMENTED (merged): HD-3b-F1 (`e2c8712e`).
+- OPEN: merge and acceptance of HD-3b-F-MONAT; AUT-292.
+- UNKNOWN: month runtime on Render; how often a lead proposes a week inside an open month.
+
 ## 2026-12-01 12:42 CET · aia review 120: `aia-gate` on #2012 HD-3b-F1 head `211d7ea1` clear (AUT-274 test present; AUT-275 as a count line without weight; labels unchanged); AUT-291 (low): the grade line drops out without notice when its input is unreadable; no `high` finding
 
 **Read:**
