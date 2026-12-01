@@ -469,7 +469,7 @@ test("path 7: the home asks for a plan, takes it over, prepares an order for a r
   for (const day of await draft.getByTestId("heim-draft-day").all()) {
     const date = (await day.getAttribute("data-date")) as string;
     for (const r of await day.getByTestId("heim-draft-row").all()) {
-      const person = ((await r.textContent()) ?? "").split(" · ").at(-1)!.replace(/\s*\([^)]*\)\s*$/, "").trim();
+      const person = (await r.getAttribute("data-person")) as string;
       shown.push({ date, station: (await r.getAttribute("data-station")) as string, shift: (await r.getAttribute("data-shift")) as string, person });
     }
   }
@@ -575,7 +575,7 @@ test("path 8: the home plans a split shift (two blocks), takes it over, the week
   for (const day of await draft.getByTestId("heim-draft-day").all()) {
     const date = (await day.getAttribute("data-date")) as string;
     for (const r of await day.getByTestId("heim-draft-row").all()) {
-      const person = ((await r.textContent()) ?? "").split(" · ").at(-1)!.replace(/\s*\([^)]*\)\s*$/, "").trim();
+      const person = (await r.getAttribute("data-person")) as string;
       shown.push({ date, station: (await r.getAttribute("data-station")) as string, shift: (await r.getAttribute("data-shift")) as string, person });
     }
   }
@@ -907,12 +907,17 @@ test("path 13: the home changes one row of a stored proposal by hand, takes it o
     week = addDays(week, 7);
   }
   await expect(draft.getByTestId("heim-draft-mark")).toContainText("Vorschlag laut App");
+  // HD-3b-F1 (UXR-339, UXR-335, UXR-334): the time of the proposal, the primary action before the list, and a select
+  // name with the day.
+  await expect(draft.getByTestId("heim-draft-made")).toHaveText(/^Vorgeschlagen am (Mo|Di|Mi|Do|Fr|Sa|So) \d{1,2}\.\d{1,2}\., \d{2}:\d{2}\. /);
+  await expect(draft.getByTestId("heim-draft-apply-top")).toBeVisible();
+  await expect(draft.getByTestId("heim-draft-row-select").first()).toHaveAttribute("aria-label", /^Person für (Mo|Di|Mi|Do|Fr|Sa|So) \d/);
   const read = async () => {
     const out: Array<{ date: string; station: string; shift: string; person: string }> = [];
     for (const day of await draft.getByTestId("heim-draft-day").all()) {
       const date = (await day.getAttribute("data-date")) as string;
       for (const r of await day.getByTestId("heim-draft-row").all()) {
-        const person = ((await r.textContent()) ?? "").split(" · ").at(-1)!.replace(/\s*\([^)]*\)\s*$/, "").trim();
+        const person = (await r.getAttribute("data-person")) as string;
         out.push({ date, station: (await r.getAttribute("data-station")) as string, shift: (await r.getAttribute("data-shift")) as string, person });
       }
     }

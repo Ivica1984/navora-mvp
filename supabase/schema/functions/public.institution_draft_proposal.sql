@@ -25,6 +25,9 @@ begin
   return jsonb_build_object('result', 'ok', 'proposal_id', v.id, 'from', v.period_from, 'to', v.period_to,
     'solver', v.solver, 'reason', v.reason, 'class_held', v.class_held, 'class_missing', v.class_missing,
     'applied', v.applied_at is not null, 'diff', v.diff, 'compute_ms', v.compute_ms,
+    -- HD-3b-F1 (UXR-339): when the proposal was made, so the screen can say on which facts it was built. A time only:
+    -- created_by and applied_by stay out of the read-back (AUT-270, AUT-274; pgTAP 197 locks this in).
+    'created_at', v.created_at,
     -- HD-3b review 7267669143 (3): a newer proposal of the same home and period replaces this one for «übernehmen».
     'newer_proposal_id', (select n.id from public.institution_draft_proposals n
                            where n.institution_id = p_institution_id and n.period_from = v.period_from

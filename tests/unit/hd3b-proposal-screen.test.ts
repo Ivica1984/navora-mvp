@@ -49,7 +49,7 @@ describe("parseStoredProposal (fail closed)", () => {
   it("reads a valid proposal", () => {
     expect(parseStoredProposal(ok)).toEqual({
       id: ID, from: "2026-12-07", to: "2026-12-13", solver: "optimizer", reason: "improved", class_held: true, applied: false, diff: null,
-      compute_ms: 120, newer_proposal_id: null, rows: [row(P1)],
+      compute_ms: 120, newer_proposal_id: null, created_at: null, rows: [row(P1)],
     });
   });
   it("reads the id of a newer proposal of the same week (review 7267669143 (3))", () => {
@@ -138,8 +138,9 @@ describe("texts (counts only)", () => {
       .toBe("3 Zeilen von Hand geändert. 2 Zeilen vom System abgelehnt (bleiben offen).");
   });
   it("a stale proposal taken over unchanged: the refused row is no hand change (review 7267669143 (1), pgTAP 193 §7b)", () => {
+    // HD-3b-F1 UXR-342: one refused row «bleibt offen» (`cra` confirms the word «offen» in the gate).
     expect(handChangeText({ kept: 2, changed: 0, removed: 0, added: 0, refused_unchanged: 1, refused_hand: 0 }))
-      .toBe("Keine Zeile von Hand geändert. 1 Zeile vom System abgelehnt (bleiben offen).");
+      .toBe("Keine Zeile von Hand geändert. 1 Zeile vom System abgelehnt (bleibt offen).");
   });
   it("the class guard line carries no clinical label and no weight", () => {
     expect(CLASS_HELD_TEXT).not.toMatch(/HF-kritisch|kritisch|Gewicht|gefährlich|Risiko/i);
