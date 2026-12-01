@@ -40,8 +40,10 @@ begin
   -- tab, the browser history, a second lead) is refused before anything is written, so the change log never compares
   -- with an outdated reference. A retry of an applied proposal still answers already_applied above. The order is the
   -- insert sequence, not the clock (two proposals of one transaction keep their order).
+  -- HD-3b-F-MONAT (migration 0199): a newer proposal whose period OVERLAPS this one replaces it too (a week proposal
+  -- inside the month, or a month proposal around the week), not only one with the same period; the newer facts win.
   if exists (select 1 from public.institution_draft_proposals n
-             where n.institution_id = p_institution_id and n.period_from = v.period_from and n.period_to = v.period_to
+             where n.institution_id = p_institution_id and n.period_from <= v.period_to and n.period_to >= v.period_from
                and n.seq > v.seq) then
     return jsonb_build_object('result', 'invalid', 'problems', jsonb_build_array('proposal_superseded'));
   end if;

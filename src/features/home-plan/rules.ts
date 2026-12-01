@@ -617,8 +617,9 @@ const PROBLEM_TEXT: Record<string, string> = {
   outside_proposal: "Eine Änderung lag ausserhalb der Woche des Vorschlags. Es wurde nichts übernommen.",
   // HD-3b-F1 UXR-341: the refused take-over lands on the newest proposal (option (a)), so the text names that step as done;
   // only when the newest one cannot be read does the week view say the plain fact (no step the screen does not offer).
-  proposal_superseded: "Ihr Vorschlag wurde nicht übernommen, weil es für diese Woche einen neueren gibt; es wurde nichts eingeteilt. Hier ist der neueste Vorschlag. Änderungen von Hand bitte hier noch einmal machen.",
-  proposal_superseded_week: "Für diese Woche gibt es einen neueren Vorschlag. Ihr Vorschlag wurde nicht übernommen; es wurde nichts eingeteilt.",
+  // HD-3b-F-MONAT: the newer proposal may be a week inside the month or a month around the week (migration 0199).
+  proposal_superseded: "Ihr Vorschlag wurde nicht übernommen, weil es einen neueren Vorschlag für diesen Zeitraum oder einen Teil davon gibt; es wurde nichts eingeteilt. Hier ist der neueste Vorschlag. Änderungen von Hand bitte hier noch einmal machen.",
+  proposal_superseded_week: "Es gibt einen neueren Vorschlag für diesen Zeitraum oder einen Teil davon. Ihr Vorschlag wurde nicht übernommen; es wurde nichts eingeteilt.",
   nothing_to_apply: "Alle Zeilen wurden entfernt. Es gibt nichts zu übernehmen.",
   // HD-3a-F1 R-6-1 (migration 0186): without the home's weekly target the database cannot check the weekly hours (R-h).
   weekly_target_missing:
@@ -857,10 +858,10 @@ export function parseApplyRun(v: string | undefined): string | null {
  * HD-3b: the stored proposal of a week travels in the URL only as its id (`vorschlag`), never as rows or names; the page
  * reads it back from the database (`institution_draft_proposal`).
  */
-export function withProposal(path: string, date: string, proposalId: string): string {
+export function withProposal(path: string, date: string, proposalId: string, period: "woche" | "monat" = "woche"): string {
   const url = new URL(path, "http://x");
   url.searchParams.set("ansicht", "vorschlag");
-  url.searchParams.set("bereich", "woche");
+  url.searchParams.set("bereich", period === "monat" ? "monat" : "woche");
   if (/^\d{4}-\d{2}-\d{2}$/.test(date)) url.searchParams.set("datum", date);
   if (UUID_RE.test(proposalId)) url.searchParams.set("vorschlag", proposalId);
   url.searchParams.delete("meldung");
@@ -870,7 +871,8 @@ export function withProposal(path: string, date: string, proposalId: string): st
 export function withoutProposal(path: string): string {
   const url = new URL(path, "http://x");
   url.searchParams.delete("vorschlag");
-  if (url.searchParams.get("ansicht") === "vorschlag") url.searchParams.set("ansicht", "woche");
+  // HD-3b-F-MONAT: a month proposal returns to the month plan, a week proposal to the week plan.
+  if (url.searchParams.get("ansicht") === "vorschlag") url.searchParams.set("ansicht", url.searchParams.get("bereich") === "monat" ? "monat" : "woche");
   url.searchParams.delete("bereich");
   return `${url.pathname}${url.search}`;
 }
