@@ -10,6 +10,7 @@ import {
   path5GapDay,
   path5StartDay,
   path18FirstDayOffset,
+  path18HandChange,
   PATH18_FIRST_DAY,
   PATH18_MAX_MONTHS,
   SMOKE_EMAILS,
@@ -291,5 +292,31 @@ describe("mondaysOverlapping", () => {
   });
   it.each([["2031-02-28", "2031-02-01"], ["2031-2-1", "2031-02-28"]])("refuses %s .. %s", (from, to) => {
     expect(() => mondaysOverlapping(from, to)).toThrow(RangeError);
+  });
+});
+
+describe("path18HandChange (PO decision variant (a))", () => {
+  const me = { value: "p-me", text: "Anna Muster (80 %)" };
+  const remove = { value: "", text: "— Dienst entfernen —" };
+  it("changes the person on the first row that offers another one, a person with the needed grade first", () => {
+    const rows = [
+      [me, remove],
+      [me, { value: "p-x", text: "Xenia Test (60 %) · ohne Stufe" }, { value: "p-y", text: "Yves Test (100 %)" }, remove],
+      [me, { value: "p-z", text: "Zora Test" }, remove],
+    ];
+    expect(path18HandChange(rows)).toEqual({ kind: "person", index: 1, value: "p-y", to: "Yves Test" });
+  });
+  it("takes a person without the needed grade when no other is offered on that row", () => {
+    expect(path18HandChange([[me, { value: "p-x", text: "Xenia Test (60 %) · ohne Stufe" }, remove]]))
+      .toEqual({ kind: "person", index: 0, value: "p-x", to: "Xenia Test" });
+  });
+  it("removes row 0 by hand only when no row offers another person (the staging case of run 46721240050)", () => {
+    expect(path18HandChange([[me, remove], [me, remove], [me]])).toEqual({ kind: "removed", index: 0 });
+  });
+  it("never picks the removal option or the proposed person as the other person", () => {
+    expect(path18HandChange([[me, remove, { value: "", text: "leer" }]])).toEqual({ kind: "removed", index: 0 });
+  });
+  it("refuses a proposal without rows", () => {
+    expect(() => path18HandChange([])).toThrow(RangeError);
   });
 });
