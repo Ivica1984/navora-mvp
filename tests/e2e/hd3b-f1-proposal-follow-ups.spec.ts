@@ -52,8 +52,18 @@ const MADE = /^Vorgeschlagen am (Mo|Di|Mi|Do|Fr|Sa|So) \d{1,2}\.\d{1,2}\., \d{2}
 
 const usedMondays = new Set<string>();
 const absences: string[] = [];
+// The example home is planned so tightly that almost nobody is free for another row (the selects mostly offer the row's
+// own person). For CGR-301 the test adds one free synthetic FaGe AFTER «Plan vorschlagen», so the stored proposal does
+// not use her and every select may offer her; removed again at the end.
+const FREE = "Zora Frei HD-3b-F1";
+const removeFree = () => {
+  psql(`delete from public.institution_assignments a using public.institution_staff s
+        where s.id = a.staff_id and s.institution_id = '${INST}' and s.display_name = '${FREE}'`);
+  psql(`delete from public.institution_staff where institution_id = '${INST}' and display_name = '${FREE}'`);
+};
 test.describe.configure({ mode: "serial" });
 test.afterAll(() => {
+  removeFree();
   for (const id of absences) psql(`delete from public.institution_absences where id = '${id}'`);
   for (const monday of usedMondays) {
     psql(`delete from public.institution_assignments a using public.institution_staff s
@@ -105,7 +115,11 @@ test("HD-3b-F1: names per select, primary action first, time of the proposal, gr
   await expect(draft.getByTestId("heim-draft-edit-note")).toContainText("Die Stufe prüft die Auswahl nicht");
   await noSideScroll(page);
 
-  // CGR-301 (b): the example home asks for one HF per cell; a row holding that HF offers others marked «ohne verlangte Stufe».
+  // CGR-301 (b): the example home asks for one HF per cell. With a free FaGe added after the proposal, a row holding the
+  // cell's only HF offers her marked «ohne verlangte Stufe».
+  psql(`insert into public.institution_staff (institution_id, display_name, grade, pensum_pct, shift_model)
+        values ('${INST}', '${FREE}', 'fage_efz', 100, 'any')`);
+  await page.reload();
   let marked: { index: number; value: string } | null = null;
   for (let i = 0; i < n && !marked; i++) {
     const opts = await selects.nth(i).locator("option").evaluateAll((os) => os.map((o) => ({ value: (o as HTMLOptionElement).value, text: o.textContent ?? "" })));
@@ -113,7 +127,7 @@ test("HD-3b-F1: names per select, primary action first, time of the proposal, gr
     const isMarked = (t: string) => t.endsWith(" · ohne verlangte Stufe");
     // A row whose own person has the grade the cell needs (her own option is not marked), and another, marked person.
     const own = opts.find((o) => o.value === current);
-    const m = opts.find((o) => o.value !== "" && o.value !== current && isMarked(o.text));
+    const m = opts.find((o) => o.value !== current && o.text.startsWith(`${FREE} (`) && isMarked(o.text));
     if (own && !isMarked(own.text) && m) marked = { index: i, value: m.value };
   }
   expect(marked, "no row offers a person marked «ohne verlangte Stufe»").not.toBeNull();
@@ -129,6 +143,7 @@ test("HD-3b-F1: names per select, primary action first, time of the proposal, gr
     await expect(page.getByTestId("heim-grade-delta")).toHaveText(/^Nach Ihren Änderungen: .+: 1 Platz mehr ohne verlangte Stufe als im Vorschlag\.$/);
   }
   await noSideScroll(page);
+  removeFree();
 
   // UXR-343 on the applied view.
   await page.goto(`/heim?ansicht=vorschlag&bereich=woche&datum=${monday}&vorschlag=${proposalId}`);
