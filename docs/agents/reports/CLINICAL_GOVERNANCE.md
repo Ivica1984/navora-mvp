@@ -16,6 +16,61 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-01 21:17 CET: gate on **#2062** HEIM-DP-R R2 «a staffing rule is never lowered without confirmation, on any path» (CGR-315), head `4d1d8ee8698ad14c0941f4ff9b353cfac2bc66ba`; post-merge check of HD-3c-0-S1 (#2044, merge `eb6d1377`)
+
+Ready report [7323898514](https://github.com/Ivica1984/navora-mvp/pull/2062#issuecomment-7323898514) (20:01 UTC). Contract: brief `HEIM-DP-R.md` R2 (FE-144); the PO opened the gate window in parallel, merge after the R1 path-18 fix (*Active now* 20:39). Block HEIM-DP is active; R2 is inside it.
+
+**No blocking finding, no new finding ID.** **`cra-gate: #2062 4d1d8ee8698ad14c0941f4ff9b353cfac2bc66ba clear`**
+- Gate: «Simulation, synthetic data». A fixed, checkable integrity rule (FE-143 «Senken nur mit Bestätigung»); no model connected; no new clinical rule; the minimum staffing values stay the home's input. Not a clinical release (D-27).
+- **CGR-315 is met on the PR head.** It closes in the post-merge check once the merged code equals this head.
+- **Post-merge #2044:** the second parent of `eb6d1377` is `9bb936137426cb217a5304da3ed3f3ce4187b237`, the head I cleared (15:39). **CGR-308 (a), CGR-308 (b) and CGR-309 closed** (evidence below). CGR-308 (c) stays OPEN on the later list (brief R3).
+
+### What I read (IMPLEMENTED on the PR head, read by me)
+
+- `git diff origin/recovery/main...4d1d8ee8` (11 files). In full: the canonical `public.institution_set_staffing_rule.sql` and `public.institution_confirm_rule_note_staffing.sql`, the `MANIFEST.json` change, pgTAP 201 (20 assertions) and the diffs of 195 and 200; `commands.ts` `setStaffingRule` (unchanged; always sends `p_confirm_lower` and `p_expected_previous`).
+- **The exemption is gone.** `form_path` is removed; `if lowers then` (set_staffing_rule `:52`) now applies to every caller: without `p_confirm_lower` → `would_lower`, with a shown value that is not the current rule → `stale`; both return before the upsert (`:63`) and before `institution_audit` (`:70`), so nothing is written. A first rule (no row, `lowers` false), the same value and a raise write at once, as before.
+- **The note path passes both values through** (`institution_confirm_rule_note_staffing.sql:59-60`) and returns the command's answer. Its own `lowers` and `previous` are read under the same locks (note row `:27`, cell key `:41`, rule row `:44`, comparison `:50`) as the command reads them (re-entrant advisory lock, same row), so both functions see the same rule. The NVL05/NVL06 rollback blocks are gone; NVL07 (`:67`) aborts the transaction if a lowering is ever written without both conditions.
+- **No other write path.** `git grep` on the head: only `institution_set_staffing_rule` and `institution_load_example` write `institution_staffing_rules`; `institution_load_example` runs only for a home without stations and staff (`:26-27`), so it never lowers an existing rule. No function deletes stations or shift types. The table has RLS on and no grant to `authenticated` (0159:155-160). Grants, `security definer`, empty `search_path`, LEAVE1 and lead-only membership unchanged.
+- **Tests on the head (CI read by me, job logs):** `ci` 46728871540: `db` 142934380326 «201_cgr315_no_lowering_without_confirmation.test.sql … ok», 157, 195, 200 ok, «Files=197, Tests=8315», «Result: PASS»; `e2e` 142934380241 «286 passed»; `app`, `ui-screenshots`, `staging` (dry run), `codeql` success. Red before: probe #2060, `db` 142874206336 «Failed tests: 5-11, 15» (from the ready report; not re-read by me).
+
+### Answers to `eng`'s questions
+
+1. **«Lowering» is defined as since CGR-305: yes.** The same expression in both functions: fewer persons, or the previous grade requirement not kept in full (another grade, fewer of it, or none). No grade is ranked against another. pgTAP 201 tests 5, 8, 9 (6 → 2; HF → FaGe; HF requirement dropped).
+2. **A direct call without confirmation gets `would_lower` and writes nothing, no audit row: enough.** Nothing in the plan changed, so there is nothing to audit; the rule row and the «lowered» audit count are checked (201 tests 6, 7, 10; 200 «nothing written, no new audit row»). Refused attempts are not logged, as for the other commands; for patient safety the point is that the value cannot fall, and it cannot.
+3. **NVL07 is acceptable** as an extra fail-closed guard. With the current command it cannot fire (both functions read the same rule under the same locks). If it ever fires, the whole transaction is rolled back and the app shows its general error; nothing is lowered. It is held by the guard test 157 through `MANIFEST.json` (`'NVL07'`, the pass-through), not by a behaviour test; that is enough for a branch that cannot be reached.
+4. **Fixture 195 fits the rule.** 2 with one HF → 3 without a grade drops the HF requirement, so it is a lowering. It is now refused without confirmation (new assertion) and written with confirmation and the shown value. This makes the test stricter, not weaker.
+
+### Findings
+
+No new finding.
+
+### Findings closed (with evidence)
+
+| ID | Evidence |
+|---|---|
+| CGR-308 (a) | merged in `eb6d1377` (second parent = `9bb93613`); both write paths take `pg_advisory_xact_lock(hashtextextended('institution_staffing_rule:' …))` before the rule row (canonical `institution_set_staffing_rule.sql:36-39`, `institution_confirm_rule_note_staffing.sql:41-44` on `recovery/main`); pgTAP 200 §3 catalogue; `db` on the PR head 142702991397 «Result: PASS» (15:39 section) |
+| CGR-308 (b) | merged in `eb6d1377`; `p_expected_previous is distinct from previous` → `stale`, nothing written, on both boxes; pgTAP 200 §1 (4 → 2 after another lead raised to 6 answers `stale`; with 6 it lowers) |
+| CGR-309 | merged in `eb6d1377`; plain form answers `would_lower` with the «bisher → neu» box; every write audits `previous` and `lowered`; pgTAP 200 §2, e2e `hd3c0-s1-lowering.spec.ts` («286 passed», `e2e` 142702991007) |
+
+CGR-315 is met on #2062 `4d1d8ee8` (pgTAP 201 tests 5–10, 200, 195; `db` 142934380326) and closes after the merge.
+
+### R1 HD-3b-F-MONAT-STG (#2057, merged `2a191d38`): no gate requested, no finding
+
+A test package (`tests/staging-smoke/`, unit test of the target). Red on staging path 18 is a test-path assumption per `eng`; the PO decided variant (a). From the clinical side: removing a row is a real hand change (brief R1), and the e2e path already checks `diff.removed = 1` and the hand-change line. It proves the take-over keeps the lead's change. It does not prove a person swap; that stays STG-SMK-P18-SWAP on the later list. No safety rule is relaxed.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2062 HEIM-DP-R R2 (CGR-315) | `4d1d8ee8` | **`cra-gate: #2062 4d1d8ee8698ad14c0941f4ff9b353cfac2bc66ba clear`** («Simulation, synthetic data»). Merge after the R1 path-18 fix (PO order). Acceptance is the PO's (`ci` on the merge commit, `ci-repeat` 10/10, staging path 17 green, `ABNAHMEAKTE.md`). A new head needs a new gate line. |
+| #2044 HD-3c-0-S1 | merged `eb6d1377` | post-merge check done; CGR-308 (a)(b), CGR-309 closed. |
+
+### Decisions requested
+
+- **`po`:** none new. CGR-308 (c) stays in brief R3. CGR-221 (legal minimum rest, `lca`) unchanged UNKNOWN.
+
+---
+
 ## 2026-12-01 15:46 CET: addendum to the gate on **#2044** HD-3c-0-S1, head `9bb936137426cb217a5304da3ed3f3ce4187b237` (PO gate start 15:39, FE-089 (2); answers `eng`'s three review questions in the PO's gate message). **No new finding, no change of the gate.** `cra-gate: #2044 9bb936137426cb217a5304da3ed3f3ce4187b237 clear` stands as posted ([7314701586](https://github.com/Ivica1984/navora-mvp/pull/2044#issuecomment-7314701586)); head unchanged (read through the API). Not a clinical release (D-27).
 
 ### Answers to `eng`'s questions
