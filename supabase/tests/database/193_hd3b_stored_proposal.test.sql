@@ -314,8 +314,9 @@ select is(pg_temp.app(pg_temp.lead(), 'p9', jsonb_build_array(pg_temp.dr('y', 'f
           'a retry of the applied proposal still answers already_applied, even with a newer one');
 select is(pg_temp.app(pg_temp.lead(), 'p8', jsonb_build_array(pg_temp.dr('y', 'f', 50))) -> 'problems', '["proposal_superseded"]'::jsonb,
           'the oldest stays refused');
-select is(pg_temp.rec(pg_temp.lead(), 'pb', 50, 55, '[]'::jsonb) ->> 'result', 'ok', 'a proposal of another period');
-select is(pg_temp.read(pg_temp.lead(), 'pa') -> 'newer_proposal_id', 'null'::jsonb, 'does not replace one of a different period');
+-- HD-3b-F-MONAT (migration 0199): an OVERLAPPING newer proposal replaces too (pgTAP 198); a disjoint one does not.
+select is(pg_temp.rec(pg_temp.lead(), 'pb', 57, 63, '[]'::jsonb) ->> 'result', 'ok', 'a proposal of a disjoint period');
+select is(pg_temp.read(pg_temp.lead(), 'pa') -> 'newer_proposal_id', 'null'::jsonb, 'does not replace one of a disjoint period');
 
 -- 7d. Defense in depth (review 7267669143 (2)): the run of an applied proposal is read for this home only. Forged state as
 -- the test owner (not reachable through the commands): an applied proposal whose id names a run of another home.

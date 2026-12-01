@@ -33,6 +33,18 @@ export function draftPeriodRange(period: DraftPeriod, date: string): { from: str
   return { from: monthStart(date), to: monthEnd(date) };
 }
 
+/**
+ * HD-3b-F-MONAT: the period of a stored proposal from its days: «woche» when it is exactly the Monday-to-Sunday week of
+ * its first day, «monat» when it is exactly that calendar month, else null (a period this app never stores; fail closed).
+ */
+export function periodOf(from: string, to: string): DraftPeriod | null {
+  const w = draftPeriodRange("woche", from);
+  if (w.from === from && w.to === to) return "woche";
+  const m = draftPeriodRange("monat", from);
+  if (m.from === from && m.to === to) return "monat";
+  return null;
+}
+
 /** `institution_plan` reads at most 42 days per call (`p_to - p_from <= 41`). */
 export const PLAN_READ_MAX_DAYS = 42;
 
