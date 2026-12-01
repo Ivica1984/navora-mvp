@@ -1,3 +1,5 @@
+import { absenceRobustness } from "./robustness";
+void absenceRobustness; // R5 PROBE (never merged)
 // HD-3b scope (5) and (8) (brief docs/agents/briefs/HD-3b.md, founder FE-141 (2), CGR-299 (2), AUT-266, AUT-269):
 // the one function that chooses the proposal `/heim` stores. It runs the optimizer with the class limit of the greedy
 // draft (the plan `/heim` showed before HD-3b) and then checks the result once more, independently, by counting the rows:
