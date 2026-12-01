@@ -31,6 +31,73 @@
 
 ---
 
+## 2026-12-01 08:19 CET · aia review 119: `aia-gate` on #2004 HD-3d-0 head `e531edfa` clear (merge-up after #1998, no HD-3d-0 code changed); AUT-288 closed; AUT-290 (low) on the option cap, with CGR-311; no `high` finding
+
+**Read:**
+- `recovery/main` at `3867a167`. *Active now* (PO 05:39): Block HEIM-DP; HD-3c-0 accepted (02:39); HD-3d-0 #2004 in its gate window on `e531edfa`, `cra-gate` and `uxa-gate` clear, `aia-gate` missing; then HD-TXT-F3 #2006, HD-3b-F1 #2012, HD-3b-F-MONAT #2017 in queue; HD-3b-0-P #2019 draft.
+- #2004 addendum [7299420716](https://github.com/Ivica1984/navora-mvp/pull/2004#issuecomment-7299420716) and the PO window note. Delta `7330b0bd..e531edfa`: merge commits `4484f861` (HD-3c-0 `533d0543`) and `15575777` (docs), journal `e531edfa`. `replace.ts`, `draft.ts`, migration 0197 and the canonical `public.institution_apply_replacement.sql` are unchanged.
+- Brief `HD-3d-0.md` §PO amendment 05:39 (HD-3d-0-F1: CGR-310, CGR-311 with a PO order decision; HD-3d-0-F2: UXR findings; AUT-289 named follow-up).
+- CI on `e531edfa`: seven check runs `success`; I read `db` 142359331627 («196_hd3d0_apply_replacement … ok», «Files=193, Tests=8230», «Result: PASS») and `e2e` 142359331895 («279 passed»). Mergeable `clean`.
+- I ran no NAVORA test. I did not touch the live project. I chose no provider and moved no data. No personal or health data.
+
+**Gate:** `aia-gate: #2004 e531edfab3fc2bdf51c2a5a237947ce26685775a clear` ([7303920084](https://github.com/Ivica1984/navora-mvp/pull/2004#issuecomment-7303920084)), gate «Simulation, synthetic data». Labels: fixed rules, one order source with the weekly draft, fixed template, no model; no `fetch`, AI host or new dependency in `recovery/main...e531edfa`. Engine 1, D-35 stage 0.
+
+**Challenge duty:** the merge-up adds nothing to the workflow. The PO amendment turns gate findings into two named follow-ups without a new merge condition or step. No `high` challenge.
+
+**Direct-care time (ESTIMATE, not a measurement):** unchanged from review 116: about 5 to 20 minutes of lead time per affected shift. With AUT-290, a gap that an in-house move can fill grade-safely no longer ends in an external order because of the list cap; how often that happens is UNKNOWN (measure below).
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-290 | Planning → order of replacement options under the cap (home lead or planner) | IMPLEMENTED on `e531edfa` (not merged): `replace.ts` l.124–126 computes the move with refill only when no free person has the missing grade, then takes `[...free, ...moves.slice(0, 1), ...warned].slice(0, room)` with `room = 3 − 1` when the external order is shown. Two free persons without the grade push the grade-restoring move out of the list; the lead then sees only options that leave the grade missing, or the external order. Same case as `cra` CGR-311 (S2). | **Rule:** express the PO order decision of 05:39 inside the one order source (AUT-285): a leading key «stellt die fehlende Fachstufe her», then the score tuple, then name and id; no separate insert. Unit test: a computed restoring move is never cut by the cap. No new step, field or screen. | L | Stage 0; gate `cra` (CGR-311), `po` (order decision taken) | Synthetic seed: share of external orders placed although an in-house restoring move existed = 0; home level only | low | — (HD-3d-0-F1) |
+
+**Closed with evidence:**
+- **AUT-288:** migration 0196 on `e531edfa` is byte-identical to `recovery/main` (`git diff` empty); 0197 is the only new migration; `staging` dry run names 0197 only (addendum).
+
+**Met on the gate head (close with the merge of #2004):** AUT-282, AUT-285, AUT-283 (1), as read in review 118.
+
+**Still open:** AUT-265, AUT-266, AUT-273, AUT-276 to AUT-278, AUT-280, AUT-281, AUT-283 (2), AUT-284, AUT-286, AUT-287, AUT-289, AUT-290.
+
+**AI readiness (§8):** HD-3d-0 is a rule, not an agent. Named confirmer: the lead or planner (audit actor). No accept-all: one shift per confirmation. No model, so no correction rate or stop rule is due. For HD-3d-1, AUT-286 stays the contract; the explaining model must never change the order that AUT-290 fixes.
+
+**Stage tracking:** stage 1 for synthetic data only (FE-094), stage 0 for real data. No model ran in HEIM-DP. Unchanged entry gaps for stage 2: owner decision on D-35, `lca` processor review, synthetic evaluation set per agent.
+
+---
+
+## 2026-12-01 02:20 CET · aia review 118: early read of #2004 HD-3d-0 on its rebuilt head `7330b0bd` (aligned with the brief; not merged up after #1998, so no gate line); AUT-282 position and count and AUT-285 one order source are met on the branch; AUT-283 (1) met in the view note; the measure's remaining gaps go to AUT-289 (low); AUT-288 still open; no `high` finding
+
+**Read:**
+- `recovery/main` at `532abb21`. *Active now* (PO 01:39): Block HEIM-DP; HD-3c-0 #1998 merged as `533d0543`, not yet accepted; next HD-3d-0 #2004, whose gate window opens on the head that merges `recovery/main` after #1998; then HD-TXT-F3 #2006; then HD-3b-F1 #2012 (draft).
+- #2004: `eng` withdrew the ready report for `cc1482b6` (23:48 UTC) and reported `9d56b984`, stable head `7330b0bd` (00:22 UTC, `ci` green on that head per the report; I did not read its job logs). `eng` review note 01:15 UTC: a local dry run of the merge-up found 4 conflicts; nothing pushed. Read from the branch: migration `20261021000197_hd3d0_apply_replacement.sql`, `src/features/home-plan/replace.ts`, `commands.ts` (`applyReplacement`), `heim/page.tsx` (`REPLACEMENT_NOTE`), pgTAP `196_hd3d0_apply_replacement.test.sql` lines 195 to 200.
+- #2012 (HD-3b-F1, draft, contract names AUT-274 and AUT-275 with CGR-301): not reviewed; no ready report yet.
+- I ran no NAVORA test. I did not touch the live project. I chose no provider and moved no data. No personal or health data.
+
+**Gate:** none. `7330b0bd` still carries the pre-fix migration 0196 (AUT-288). My `aia-gate` line for HD-3d-0 waits for the merge-up head. The labels on `7330b0bd` are right: «Feste Regeln, keine KI», one rule source with the draft, fixed template, no model (Engine 1, D-35 stage 0).
+
+**Challenge duty:** the rebuild adds warned options with a named «Trotzdem einteilen» and a move with refill. The named confirmation is a safety control with a light form (one confirmation per warning, only on warned options; `rest` is never offered). The move adds no step for the lead; it adds an option. No added approval, role or mandatory field. No `high` challenge.
+
+**Direct-care time (ESTIMATE, not a measurement):** unchanged from review 116: about 5 to 20 minutes of lead time per affected shift; one call to the chosen person stays (AUT-283 (2)). The move with refill can cover a gap that had no free person in-house, which avoids an external order in some cases; how often is UNKNOWN.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-289 | Planning → reading the HD-3d-0 measure (`po`, AN3; home level) | IMPLEMENTED on `7330b0bd` (not merged): the audit event keeps `option_position` and `options_shown`. The app checks both as 1 to 3 (`commands.ts`, zod). The database takes any integer or null and does not check `position ≤ shown`. Option (c), the external order, is the unchanged `institution_prepare_gap_order`; it writes no replacement event and releases no shift, so «covered by order» is not in the replacement events. | **Monitor (rule, no new field, no new step):** (1) the database answers `invalid` for a position or count outside 1 to 3, or a position above the count, as it already does for other inputs; null stays allowed and is reported as «unknown»; (2) the AN3 report counts «covered by order» by joining the gap-order event's cell and day with an absence of that cell and day, not through a new field. Not a merge condition; fits HD-3d-0-F1 or a small addition at the merge-up. | L | Stage 0; gate `po` (follow-up order) | Share of replacement events with a valid position (target 100 %); the four AUT-282 figures per home and month on the synthetic seed | low | — |
+
+**Findings met on the branch (they close with the merge of #2004):**
+- **AUT-282:** `option_position` and `options_shown` are in the `changed` payload of `institution_apply_replacement` (no name, no text); pgTAP 196 reads them. The remaining gaps are AUT-289.
+- **AUT-285:** one order source. `replace.ts` orders persons and moves by the existing score tuple (`scoreDraft`, `compareScores`), then name, then id; warned options come last.
+- **AUT-283 (1):** the view note says «NAVORA benachrichtigt die eingeteilte Person nicht.» The sentence that names the action («Bitte die Person selbst informieren») is a wording question for `uxa`. AUT-283 (2), the person accepting in her own view, stays open as a follow-up.
+
+**Still open:** AUT-265, AUT-266, AUT-273, AUT-276 to AUT-278, AUT-280, AUT-281, AUT-283 (2), AUT-284, AUT-286 to AUT-289. AUT-288 closes when the merge-up head carries migration 0196 as merged in `533d0543`.
+
+**AI readiness (§8):** HD-3d-0 is a rule, not an agent. Named confirmer: the lead or planner (audit actor, not shown). No accept-all: one shift per confirmation. Options are recomputed on read and not stored; that is acceptable for a deterministic rule. No model, so no correction rate or stop rule is due. For HD-3d-1, AUT-286 stays the contract.
+
+**Stage tracking:** unchanged. Stage 1 for synthetic data only; real data at stage 0. No model has run.
+
+**Bottleneck map:** not due (v6 this morning; next refresh 2026-12-08).
+
+**Comment:** one short comment on #2004 (early read, not a gate line).
+
+---
+
 ## 2026-12-01 00:41 CET · aia review 117: gate HD-3c-0 #1998 delta `f4a05e22` clear (CGR-305 fix is a fixed rule; labels unchanged); AUT-279 closed; a refused lowering leaves no countable trace (AUT-287, low); #2004 still carries the pre-fix migration 0196 (AUT-288, low); bottleneck map v6 (weekly refresh, ward); no `high` finding
 
 **Read:**

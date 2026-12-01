@@ -77,7 +77,7 @@ describe("PLAN3-6 / PLAN3-10 refusals", () => {
     const all = [
       ...Object.values(DAY_PLAN_REASONS),
       ...Object.values(DAY_PLAN_NOT_FOUND),
-      ...["agent_off", "team_off", "date_out_of_range", "nothing_open"].map(dayPlanRefusalText),
+      ...["agent_off", "team_off", "date_out_of_range", "nothing_open"].map((r) => dayPlanRefusalText(r)), dayPlanRefusalText("nothing_open", "2026-12-07"),
     ].join(" ");
     expect(all).not.toMatch(/sofort|dringend|überlastet|zu viel|Frist|Maximum/i);
   });

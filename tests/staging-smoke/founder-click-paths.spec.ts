@@ -1017,3 +1017,66 @@ test("path 14: the home writes a rule in its own words, confirms it in the form,
     await expect(page.getByTestId("heim-note").filter({ hasText: t })).toHaveCount(0);
   }
 });
+
+// Path 15 (HD-3d-0, founder decision 2026-11-30, #1994 7278483686; ADR-240): the home records an absence, opens «Ersatz
+// suchen» on the absent shift, picks the first checked option and the week shows the replacement instead of the absent
+// person. Rhein 1 Spät in weeks of its own (offset 1200 days plus the run number; no other path plans there). Clean up:
+// the absence and the replacement's shift are removed again, so staging keeps no plan row of the run (the audit events
+// stay, append-only, as in every path).
+test("path 15: the home records an absence, picks a checked replacement, the week shows it, then removes both (390 px)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  let day = addDays(weekStart(zurichDay(Date.now(), 1200 + 7 * (offsets.day - 40))), 2);
+  const cellOf = () => page.locator(`[data-testid="heim-day"][data-date="${day}"] [data-testid="heim-cell"][data-station="Rhein 1"][data-shift="S"]`);
+
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await page.getByTestId("heim-load-example").click();
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+  // A failed earlier run may have left a row in this cell: move on by one week (at most 8), as path 4.
+  for (let tries = 0; ; tries++) {
+    await page.goto(`/heim?ansicht=woche&datum=${day}`);
+    await expect(cellOf()).toBeVisible();
+    if ((await cellOf().getByTestId("heim-assigned").count()) === 0) break;
+    expect(tries, "staging-smoke path 15: Rhein 1 Spät is not empty in 8 weeks in a row").toBeLessThan(8);
+    day = addDays(day, 7);
+  }
+  await cellOf().getByTestId("heim-assign-select").selectOption({ label: "Eva Fiktiv (HF)" });
+  await submitAndWait(page, cellOf().getByTestId("heim-assign"));
+  await expect(page.getByTestId("heim-message")).toHaveText("Eingeteilt.");
+
+  await page.goto(`/heim?ansicht=personal&datum=${day}`);
+  await page.getByTestId("heim-staff-link").filter({ hasText: "Eva Fiktiv" }).click();
+  const absence = page.getByTestId("heim-absence-form");
+  await absence.getByLabel("Abwesend von").fill(day);
+  await absence.getByLabel("bis").fill(day);
+  await submitAndWait(page, absence.getByRole("button", { name: "Abwesenheit erfassen" }));
+  await expect(page.getByTestId("heim-message")).toHaveText("Abwesenheit erfasst. Betroffene Dienste zeigen jetzt die Lücke.");
+
+  await page.goto(`/heim?ansicht=woche&datum=${day}`);
+  await cellOf().getByTestId("heim-assigned").filter({ hasText: "Eva Fiktiv" }).getByTestId("heim-find-replacement").click();
+  const view = page.getByTestId("heim-replacement");
+  await expect(view.getByTestId("heim-replacement-head")).toContainText("Ersatz für Eva Fiktiv · Spät");
+  await expect(view).toContainText("Feste Regeln, keine KI.");
+  const first = view.getByTestId("heim-replacement-option").first();
+  await expect(first.getByTestId("heim-replacement-reason")).toContainText("Std. in dieser Woche geplant");
+  const name = ((await first.locator("p").first().textContent()) ?? "").replace(/^Option 1: /, "").trim();
+  expect(name, "staging-smoke path 15: no in-house option").not.toBe("");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await submitAndWait(page, first.getByTestId("heim-replacement-apply"));
+  await expect(page.getByTestId("heim-message")).toHaveText(messageText("replaced")?.text ?? "");
+  await expect(cellOf().getByTestId("heim-assigned").filter({ hasText: "Eva Fiktiv" })).toHaveCount(0);
+  await expect(cellOf().getByTestId("heim-assigned").filter({ hasText: name })).toHaveCount(1);
+
+  // Clean up: the replacement's shift and Eva's absence of this run's day.
+  await submitAndWait(page, cellOf().getByTestId("heim-assigned").filter({ hasText: name }).getByRole("button", { name: /entfernen/ }));
+  await expect(page.getByTestId("heim-message")).toHaveText("Aus dem Dienst entfernt.");
+  await expect(cellOf().getByTestId("heim-assigned")).toHaveCount(0);
+  await page.goto(`/heim?ansicht=personal&datum=${day}`);
+  await page.getByTestId("heim-staff-link").filter({ hasText: "Eva Fiktiv" }).click();
+  await submitAndWait(page, page.getByTestId("heim-absences").locator("li").filter({ hasText: `Abwesend ${dayLabel(day)}` }).first()
+    .getByRole("button", { name: "entfernen" }));
+  await expect(page.getByTestId("heim-message")).toHaveText("Abwesenheit entfernt.");
+});
