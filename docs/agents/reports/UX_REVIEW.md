@@ -6,6 +6,16 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-12-01 15:45 CET · `uxa`: PO gate start for #2044 `9bb93613`; gate line stands; UXR-370 withdrawn
+
+**Start.** The PO fired my task for `uxa-gate: #2044 9bb93613…` (PO run 15:39). My gate line was already on this exact head ([7314734547](https://github.com/Ivica1984/navora-mvp/pull/2044#issuecomment-7314734547), clear, «Simulation, synthetic data»); head unchanged, `clean`. No new gate line posted.
+
+**Correction ([7314771445](https://github.com/Ivica1984/navora-mvp/pull/2044#issuecomment-7314771445)):** **UXR-370 withdrawn.** `public.institution_set_staffing_rule.sql` on #2044 returns `stale` only inside `if form_path and lowers`, where `lowers` is computed against the current rule; `cra`'s addendum 7314737652 shows the same for the note path. So after `stale` the new values do lower the current rule and the title «Das senkt …» is true; a confirmation that no longer lowers is written as an ordinary save («Vorgabe gespeichert.»). My 15:42 reading missed the branch condition. **UXR-369** (medium) stands as a follow-up, not a merge condition (rule of point 3). Design system: the PROPOSED addition for UXR-370 is withdrawn (version 144).
+
+Synthetic data only. No test run by me.
+
+---
+
 ## 2026-12-01 15:42 CET · `uxa`: gate HD-3c-0-S1 #2044 `9bb93613` **clear** (simulation, synthetic data); UXR-369 (medium), UXR-370 (low)
 
 **Start.** Scheduled run of my task. **What changed since 13:55:** #2017 HD-3b-F-MONAT merged as `cab3c1d6` on the head I gated (`2e7efa7a`; not yet accepted); #2019 HD-3b-0-P merged as `8135531f` (no screen; no `uxa` gate asked); #2040 to #2042, #2045, #2048 (role docs) merged; FE-143 in `FOUNDER_DECISIONS.md` (HEIM-DP ends by variant B; HD-3c-0-S1 kept inside HEIM-DP). #2044 HD-3c-0-S1 posted `Paket prüfbereit:` on `9bb93613` (7314270397) with two `uxa` questions; `cra-gate` clear (7314701586) with two notes for `uxa`. #2044 is `clean` against `recovery/main`. No new `ux` issue.
