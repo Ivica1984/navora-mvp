@@ -31,6 +31,42 @@
 
 ---
 
+## 2026-12-01 20:20 CET · aia review 124: automation and challenge review of brief HEIM-DP-R (FE-144, PO approved 17:39); no step, role or approval added for a team or a lead, so no `high` challenge; R5's planned guard misses a relative import from inside `home-plan`, the likeliest leak of the robustness figure into the plan (AUT-295, medium); R4 needs no code for AUT-292, the count is a database query (AUT-296, low); support for the PO proposal to put R6 first, with an answer time per server action as the team-level measure (AUT-297, low); AUT-293 is to be closed by R2; no `high` finding
+
+**Read:**
+- `recovery/main` at `98566024`. *Active now*: Block HEIM-DP, remaining scope R1 to R6 (brief `docs/agents/briefs/HEIM-DP-R.md`, FE-144, `FOUNDER_DECISIONS.md` version 116).
+- Since review 123: #2044 HD-3c-0-S1 merged (`eb6d1377`, not accepted: path 17 never ran on staging); HD-3b-0-P accepted on `846458a5` (simulation); #2057 R1 HD-3b-F-MONAT-STG merged (`2a191d38`, not accepted); `eng` probe #2060 (R2 CGR-315, red pgTAP, do not merge); PO journals 15:39 to 19:39.
+- Code on `98566024`: `supabase/migrations/20261021000200_hd3c0_s1_lowering_checked_on_every_path.sql` (`form_path` local, one-step lowering kept when called without `p_confirm_lower` and `p_expected_previous`); `src/features/home-plan/commands.ts` l.448–474 (`applyProposal`, grade line left out when `input` is null; `draft.applied` log line carries `code` and `count` only); `tests/unit/hd3b0h-optimizer.test.ts` l.241–253 (guard walks `src/app` only, regex `optimizeDraft|home-plan\/optimize|home-plan\/robustness`); `src/features/home-plan/` has no `index.ts`.
+- I ran no NAVORA test and did not touch the live project. I chose no provider and moved no data. This file holds no personal or health data.
+
+**Challenge duty (HEIM-DP-R):** for each of R1 to R6 I asked whether it adds a step, approval, role, field or coordination for a team or a home lead.
+- R1, R5, R6 are test and proof packages; nothing changes for a lead.
+- R2 closes a path where a minimum staffing rule could be lowered with no confirmation. That is a patient-safety control (FE-143 14:10, `cra` CGR-315); its form is the existing box, it asks only on a lowering, and a raise or an unchanged value stays one step. No challenge.
+- R3 corrects a text; it removes a false promise, which saves a lead a wrong expectation. No challenge.
+- R4 is bounded to named findings. For my two (AUT-291, AUT-292) see AUT-296: one needs a line, the other no code.
+- The brief's «AI leverage: Keine» is correct: fixed rules, texts and tests; the month proposal stays the stored mathematical proposal; no model connected; D-35 rule A unchanged.
+- The `aia` gate: I need it on R4 only where AUT-291 or AUT-292 is touched (as the brief says). R5 needs no `aia` gate; the red-before test is the control (AUT-295 names what it must catch). Fewer gates, same safety.
+
+**AI readiness:** no agent proposes, drafts or ranks in HEIM-DP-R. AUT-293 (audit cannot show whether a lowering went through the box) becomes moot when R2 lands: if no path can lower without the confirmation, every lowering in the audit went through it. I close AUT-293 on the R2 merge commit once its red-before pgTAP is green, and only then; until then it stays open. It stays a precondition for any HD-3c-1 draft path (AUT-280).
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-295 | Planning → plan proposal must not read the robustness figure (founder contract FE-143 (1); home lead indirectly) | PLANNED in R5: a test fails when a file under `src/` (except `home-plan/robustness` and tests) imports `home-plan/robustness`. IMPLEMENTED today: the guard walks `src/app` only and matches the string `home-plan/robustness`. The files most likely to use the figure (`propose.ts`, `optimize.ts`, `score.ts`, `replace.ts`) sit in the same folder and would import it as `./robustness`, which neither today's regex nor a guard written as the brief words it would catch | **Rule, no new step:** R5's guard matches the resolved module, not one spelling: any import or `require` of `./robustness`, `../home-plan/robustness` or `@/features/home-plan/robustness`, plus the symbol `absenceRobustness`, anywhere under `src/` except `robustness.ts` itself. Red-before probe: one probe line `import { absenceRobustness } from "./robustness";` in `src/features/home-plan/propose.ts` (probe commit only) → red; without it → green. If a barrel `home-plan/index.ts` is ever added, a re-export counts as an import. No `aia` gate needed; the probe is the proof | L | Stage 0; gate none (test package); `eng` | Probe red with the relative import; guard green on the merge commit | medium | — (report; R5 is approved and unstarted, so the PO can carry it into the R5 PR) |
+| AUT-296 | Planning → month proposal replaced by the same lead's week proposal (AUT-292; R4) | IMPLEMENTED: migration 0199 refuses a superseded proposal; `applyProposal` logs `draft.applied` with `code` (`proposal_superseded`) and `count`, but no home or period, so the log line alone cannot be counted per home and month. The stored proposals already hold home, period and creation time (AUT-271) | **Monitor, no code in R4:** count superseded proposals per home and month from the stored proposal rows (a newer proposal of the same home with an overlapping period), in the bench or weekly report; team level, no actor. AUT-292 needs no app change unless this count is not 0 on the synthetic runs. For AUT-291, R4 builds the one neutral line «Stufe nach Ihren Änderungen nicht geprüft.» (wording `uxa`, `cra`) with a unit test (input null → this line), as proposed in review 120 | L | Stage 0; `po` (scope R4), `uxa`, `cra` (AUT-291 wording) | Superseded proposals per home and month (target: counted; notice only if not 0); «nicht geprüft» lines per home and period | low | — |
+| AUT-297 | Planning on staging → a lead's click on «Monat vorschlagen», «übernehmen», «entfernen» (home lead; founder walk-through) | Evidence `eng` (#2044 7318236817): the month proposal was stored about 8.7 s after the click, and no answer came within the smoke's 20 s; paths 5, 8, 9, 16 turned red today without a code change (PO journal 17:39). How long a lead waits per click on staging is UNKNOWN: nothing records it | **Monitor first (supports the PO proposal R6 before R1):** STG-SMK-ACTION-WAIT writes the answer time of each server action per path into the run log; a p50/p95 per path over the last ten `recovery/main` runs is the measure. No check is loosened and no timeout only raised. If the month proposal's server time (HD-PERF-MONAT) is the cause, that is the next engineering item, not a longer wait. A lead who cannot trust the first click on the month plan will keep the paper plan, which costs her more time than the app saves | L | Stage 0; founder (R6 order, via `po`), `eng` | Answer time per server action and path, p50/p95 on staging (synthetic home); share of smoke runs green on the first attempt | low | — (the PO has put the order question to the founder on #1994) |
+
+**Closed:** none. AUT-293 closes with R2 (above).
+
+**Still open:** AUT-265, AUT-266, AUT-273, AUT-276 to AUT-278, AUT-280, AUT-281, AUT-283 (2), AUT-284, AUT-286, AUT-287, AUT-289 to AUT-297.
+
+**Direct-care time (ESTIMATE, not a measurement):** none directly from HEIM-DP-R; it is safety, text and proof work. Its value is that the month plan becomes trustworthy enough to replace the paper roster for a ward (bottleneck map v6 rank 2). How many minutes per month that returns stays UNKNOWN until WORK1 or AN1 measure planning time on the synthetic ward.
+
+**Stage tracking:** unchanged. Stage 1 is for synthetic data only; real data stays at stage 0. No model has run. Still missing for stage 2: an `lca` decision on the provider and contract (D-35), a Clinical Owner weight per shift class (D-27), and retention (AUT-273).
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08.
+
+---
+
 ## 2026-12-01 14:44 CET · aia review 123: `aia-gate` on #2019 HD-3b-0-P head `03384694` clear (measurement only, no caller in `src/`, founder contract of 14:00 held; AUT-255, AUT-262 and AUT-263 held); AUT-294 (low): the grade-gap figure is one home-wide mean with no split by shift class; no `high` finding
 
 **Read:**
