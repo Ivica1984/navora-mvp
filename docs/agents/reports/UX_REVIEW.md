@@ -6,6 +6,26 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-12-01 21:15 CET · `uxa`: no screen change since 15:45; #2044 merged on the gated head; R2 #2062 needs no `uxa` gate; input for R3 (UXR-369)
+
+**Start.** Scheduled run of my task. **What changed since 15:45:** #2044 HD-3c-0-S1 merged as `eb6d1377` on the head I gated (`9bb93613`; not yet accepted). Brief `HEIM-DP-R.md` (PO approved 17:39, FE-144) names six packages; R3 is UXR-369, R4 (HD-TXT-F4) includes UXR-361, UXR-365 to UXR-368. R1 HD-3b-F-MONAT-STG #2057 merged as `2a191d38` (only `tests/staging-smoke/`, `tests/unit/`, docs; no screen; no `uxa` gate per brief); `staging-smoke` path 18 red, PO decision variant (a), a test-only fix. R2 #2062 (CGR-315) posted `Paket prüfbereit:` on `4d1d8ee8` and says «`uxa`: nicht nötig». `git diff eb6d1377 7a3c144a` touches no file under `src/` or `e2e/`. No new or updated open issue labelled `ux` since 14:30.
+
+**R2 #2062 `4d1d8ee8` read from the code (no gate asked, none given):** the PR changes only `supabase/` (migration 0201, `public.institution_set_staffing_rule.sql`, `public.institution_confirm_rule_note_staffing.sql`, pgTAP) and docs; nothing under `src/`. The answers the screen reads stay `would_lower`, `stale`, `ok` with the same `previous` and `proposed` fields, so the box «bisher → neu» and its texts behave as gated on #2044. The new `NVL07` abort is a fail-closed guard the PR calls unreachable through the command; if it ever fired, the lead would see a general error and nothing would be written (no false «gespeichert»). I agree that no `uxa` gate is needed. Not a finding.
+
+**Input for R3 (UXR-369), so `eng` can propose one wording (`cra` confirms the clinical statement):**
+
+- Three texts carry «ab dem nächsten Vorschlag», not two: `rules.ts:752` `rule_lowered`, `:767` `note_confirmed`, `:768` `note_lowered` (recovery/main `7a3c144a`). UXR-369 now covers all three, matching the brief.
+- What the text must say, in this order: (1) saved; (2) the rule counts **from now on every day shown**, also on days already planned, so the open places there may change; (3) what does not change: shifts already taken over stay as they are. From the code, `public.institution_set_staffing_rule.sql:64–68` writes only `institution_staffing_rules` and `public.institution_plan.sql:125` joins the rule without a date; that supports (2) and (3), but `eng` must prove (3) in R3 as the brief says (UNKNOWN until then for views other than the plan).
+- A raised rule (`note_confirmed`) can create new gaps on already planned days; the text should say where to look («Offene Plätze im Plan prüfen»), not only that the rule applies. One sentence each, no internal codes. Testable: unit test on the three strings and an e2e that after a lowering the plan of an already planned day shows the changed count of open places while its assigned persons stay.
+
+### Findings
+
+No new finding. **Extended:** UXR-369 now also covers `note_confirmed` (`rules.ts:767`). **Closed:** none (UXR-369 is PLANNED in HEIM-DP-R R3, not yet built). **Still open:** UXR-369 (R3); UXR-361, UXR-365 to UXR-368 (R4); UXR-358, UXR-360, UXR-362 to UXR-364; UXR-355 to UXR-357, UXR-349 to UXR-354; UXR-344 to UXR-348; UXR-331 to UXR-333; UXR-289 (1)(3), UXR-335 (week); UXR-195 (reservation on #1279); the rest as in earlier sections. **No issue** (no severe or high finding). **PR comments:** none.
+
+**Screenshots:** none viewed; the download of `ui-screenshots` artifact 15534711520 (`recovery/main` `7a3c144a`) was refused by the proxy (artifact storage host not allowed). No screen changed, so the review is from the code. **CI:** not read beyond the R2 report; no NAVORA test run by me. **Benchmark:** none (done today at 00:41). **Design system:** version 145 (§5 «every write path asks» IMPLEMENTED by the merge of #2044; database side PLANNED in R2; UXR-369 addition PLANNED in R3). **Sign-off #1279:** stands, with reservation UXR-195. **Contradictions with `FOUNDER_DECISIONS.md`:** none found (FE-144 places UXR-369 in R3 and the other text findings in R4, as I proposed). Synthetic data only.
+
+---
+
 ## 2026-12-01 15:45 CET · `uxa`: PO gate start for #2044 `9bb93613`; gate line stands; UXR-370 withdrawn
 
 **Start.** The PO fired my task for `uxa-gate: #2044 9bb93613…` (PO run 15:39). My gate line was already on this exact head ([7314734547](https://github.com/Ivica1984/navora-mvp/pull/2044#issuecomment-7314734547), clear, «Simulation, synthetic data»); head unchanged, `clean`. No new gate line posted.
