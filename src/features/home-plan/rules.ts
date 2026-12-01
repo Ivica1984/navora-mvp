@@ -4,7 +4,7 @@
 
 export const HOME_PLAN_PATH = "/heim";
 
-export type PlanView = "woche" | "monat" | "personal" | "einstellungen" | "auftrag" | "vorschlag";
+export type PlanView = "woche" | "monat" | "personal" | "einstellungen" | "auftrag" | "vorschlag" | "ersatz";
 export const PLAN_VIEWS: ReadonlyArray<{ key: PlanView; label: string }> = [
   { key: "woche", label: "Woche" },
   { key: "monat", label: "Monat" },
@@ -269,7 +269,7 @@ export function daysBetween(from: string, to: string): string[] {
 
 /** The date range a view reads (the month is at most 31 days; the database refuses more than 42). */
 export function rangeFor(view: PlanView, date: string): { from: string; to: string } {
-  if (view === "woche" || view === "einstellungen" || view === "auftrag" || view === "vorschlag") {
+  if (view === "woche" || view === "einstellungen" || view === "auftrag" || view === "vorschlag" || view === "ersatz") {
     const from = weekStart(date);
     return { from, to: addDays(from, 6) };
   }
@@ -709,6 +709,20 @@ const PROBLEM_TEXT: Record<string, string> = {
   wishes_not_valid: "Dieser Wunsch passt nicht ins Formular (Wochentag, «arbeiten» mit Dienstart oder «frei»). Nichts wurde bestätigt; die Notiz bleibt Entwurf.",
   wish_duplicate: "Dieser Wunsch ist doppelt. Nichts wurde bestätigt; die Notiz bleibt Entwurf.",
   wish_conflict: "Für diesen Wochentag gibt es schon den gegenteiligen Wunsch (arbeiten oder frei). Nichts wurde bestätigt; die Notiz bleibt Entwurf.",
+  // HD-3d-0: the answers of «Ersatz einteilen» (institution_apply_replacement); nothing is saved in any of them.
+  replacement_already_replaced: "Dieser Dienst wurde inzwischen schon ersetzt. Nichts wurde geändert.",
+  replacement_rule_changed:
+    "Seit dem Anzeigen der Optionen gilt für diese Person eine Regelwarnung. Nichts wurde gespeichert; bitte die Optionen neu ansehen.",
+  replacement_not_absent: "Die Person ist in diesem Dienst nicht mehr abwesend. Nichts wurde geändert.",
+  replacement_stale: "Der Plan hat sich seit dem Anzeigen geändert. Nichts wurde gespeichert; bitte die Optionen neu ansehen.",
+  replacement_has_order:
+    "Für diesen Dienst läuft ein externer Auftrag. Nichts wurde geändert; ziehen Sie den Auftrag zuerst zurück, wenn Sie intern ersetzen wollen.",
+  same_person: "Die abwesende Person kann sich nicht selbst ersetzen. Nichts wurde geändert.",
+  replacement_rest:
+    "Diese Person hätte zu wenig Ruhezeit. Als Ersatz wird das nicht angeboten (gesetzliche Mindestruhezeit nicht geprüft). Nichts wurde gespeichert.",
+  confirm_not_valid: "Diese Warnung kann hier nicht bestätigt werden. Nichts wurde gespeichert.",
+  move_not_valid: "Dieser Wechsel ist unvollständig. Nichts wurde gespeichert; bitte die Optionen neu ansehen.",
+  absence_ids_missing: "Die Abwesenheit fehlt in der Anfrage. Nichts wurde gespeichert; bitte die Optionen neu ansehen.",
   // CGR-305: a confirmation that would lower the cell's minimum (for every day) needs a second, explicit confirmation.
   note_would_lower:
     "Nichts wurde bestätigt: Diese Werte senken die Mindestbesetzung an jedem Tag. Bitte bei der Notiz «bisher → neu» prüfen und ausdrücklich bestätigen.",
@@ -721,6 +735,7 @@ const DONE_TEXT: Record<string, string> = {
   unassigned: "Aus dem Dienst entfernt.",
   absence: "Abwesenheit erfasst. Betroffene Dienste zeigen jetzt die Lücke.",
   absence_removed: "Abwesenheit entfernt.",
+  replaced: "Ersatz eingeteilt. Der Dienst der abwesenden Person ist freigegeben.",
   staff_added: "Person hinzugefügt.",
   staff_changed: "Gespeichert.",
   station_added: "Station hinzugefügt.",

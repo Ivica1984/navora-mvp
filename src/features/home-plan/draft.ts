@@ -252,33 +252,72 @@ const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 function blockFor(p: PlanPerson, date: string, t: DraftShiftType, input: DraftInput, absent: Map<string, Absence[]>): BlockReason | null {
   const { limits } = input;
+  const hard = hardBlock(p, date, t, absent);
+  if (hard) return hard;
+  if (!rested(p, date, t, limits)) return "rest";
+  if (runLength(p, date) > limits.maxConsecutiveDays) return "consecutive";
+  return hoursRule(p, date, t, limits);
+}
+
+// The parts of `blockFor`, in its order. HD-3d-0 (`planningRulesFor`) reads the same parts without the early return, so
+// the replacement options and the draft share one rule source.
+function hardBlock(p: PlanPerson, date: string, t: DraftShiftType, absent: Map<string, Absence[]>): BlockReason | null {
   const target = p.targets.get(monthOf(date));
   if (p.pensum_pct === null && !target) return "pensum_missing";
   if (!modelAllows(p.shift_model, t.shift_class)) return "shift_model";
   const days = shiftDays(date, t.starts_at, t.ends_at);
   if ((absent.get(p.id) ?? []).some((a) => a.starts_on <= days.last && a.ends_on >= days.first)) return "absent";
   const span = shiftSpan(date, t.starts_at, t.ends_at);
+  for (const s of p.shifts) if (s.span.start < span.end && span.start < s.span.end) return "busy";
+  return null;
+}
+
+function rested(p: PlanPerson, date: string, t: DraftShiftType, limits: DraftLimits): boolean {
+  const span = shiftSpan(date, t.starts_at, t.ends_at);
   const rest = limits.minRestHours * 60 * MIN;
-  let rested = true;
   for (const s of p.shifts) {
-    if (s.span.start < span.end && span.start < s.span.end) return "busy";
     const gap = s.span.end <= span.start ? span.start - s.span.end : s.span.start - span.end;
-    if (gap < rest) rested = false;
+    if (gap < rest) return false;
   }
-  if (!rested) return "rest";
-  // A second shift on a day already worked does not lengthen the run.
+  return true;
+}
+
+/** Working days in a row through `date` (a second shift on a day already worked does not lengthen the run). */
+function runLength(p: PlanPerson, date: string): number {
   let run = 1;
   for (let d = addDays(date, -1); p.dates.has(d); d = addDays(d, -1)) run++;
   for (let d = addDays(date, 1); p.dates.has(d); d = addDays(d, 1)) run++;
-  if (run > limits.maxConsecutiveDays) return "consecutive";
+  return run;
+}
+
+function hoursRule(p: PlanPerson, date: string, t: DraftShiftType, limits: DraftLimits): "month_target_full" | "pensum_full" | null {
+  const target = p.targets.get(monthOf(date));
   const minutes = shiftMinutes(date, t);
   if (target) return target.stored + target.proposed + minutes > target.target ? "month_target_full" : null;
   const ws = weekStart(date);
   let used = 0;
   for (const s of p.shifts) if (s.week === ws) used += s.minutes;
   const cap = Math.floor(((p.pensum_pct ?? 0) * (limits.fullTimeMinutesPerWeek ?? 0)) / 100);
-  if (used + minutes > cap) return "pensum_full";
-  return null;
+  return used + minutes > cap ? "pensum_full" : null;
+}
+
+/** HD-3d-0: the planning rules a shift breaks for a person, in the database's order (`private.institution_rule_breaches`). */
+export type PlanningBreach = "rest" | "consecutive" | "month_target_full" | "pensum_full";
+
+/**
+ * HD-3d-0: the reading of `blockFor` for one replacement, without its early return: the hard block (never offered), or
+ * every planning rule the shift breaks (the database answers them as warnings). Same parts, same order as `blockFor`.
+ */
+export function planningRulesFor(st: PlanState, p: PlanPerson, date: string, t: DraftShiftType):
+  { hard: BlockReason | null; rules: PlanningBreach[] } {
+  const hard = hardBlock(p, date, t, st.absent);
+  if (hard) return { hard, rules: [] };
+  const rules: PlanningBreach[] = [];
+  if (!rested(p, date, t, st.input.limits)) rules.push("rest");
+  if (runLength(p, date) > st.input.limits.maxConsecutiveDays) rules.push("consecutive");
+  const h = hoursRule(p, date, t, st.input.limits);
+  if (h) rules.push(h);
+  return { hard: null, rules };
 }
 
 function emptyBlocked(): Record<BlockReason, number> {

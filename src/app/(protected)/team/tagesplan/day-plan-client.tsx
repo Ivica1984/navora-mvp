@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { pickerMemberLabel } from "@/features/team/member-label";
 import { confirmSuggestion, confirmSuggestions } from "@/features/ai/commands";
 import {
@@ -197,6 +197,13 @@ function AskForm({ teamId, date, bounds }: { teamId: string; date: string | null
   const held = useHeldByTake(teamId, date);
   const initial = date ?? addOneDay(bounds.min);
   const heldLine = heldByTakeLine(held.count);
+  // HD-TXT-F3 (UXR-330): after «Tag vorschlagen» the page remounts this form with the line already known; the line is
+  // put into the (already mounted, empty) live region one tick later, so it is a change a screen reader announces.
+  const [shownLine, setShownLine] = useState<string | null>(null);
+  useEffect(() => {
+    const t = setTimeout(() => setShownLine(heldLine), 0);
+    return () => clearTimeout(t);
+  }, [heldLine]);
   return (
     <form
       aria-label="Tag vorschlagen"
@@ -239,16 +246,21 @@ function AskForm({ teamId, date, bounds }: { teamId: string; date: string | null
           </Link>
         )}
       </div>
-      {heldLine && (
-        <p role="status" data-testid="day-plan-held-by-take" className="rounded border border-stone-300 bg-stone-50 p-2 text-stone-800">
-          {heldLine}
-        </p>
-      )}
+      {/* HD-TXT-F3 (UXR-329 (a)): the answer first (the refusal), then its reason (the take line). */}
       {error && (
         <p role="alert" data-testid="day-plan-error" className="rounded border border-rose-300 bg-white p-2 font-semibold text-rose-800">
           {error}
         </p>
       )}
+      {/* HD-TXT-F3 (UXR-330): the live region exists before the request (empty), so a screen reader announces the line
+          when it is put into it; the line itself is rendered only when there is one. */}
+      <div role="status" aria-live="polite" data-testid="day-plan-status">
+        {shownLine && (
+          <p data-testid="day-plan-held-by-take" className="rounded border border-stone-300 bg-stone-50 p-2 text-stone-800">
+            {shownLine}
+          </p>
+        )}
+      </div>
     </form>
   );
 }
