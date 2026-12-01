@@ -295,6 +295,22 @@ describe("mondaysOverlapping", () => {
   });
 });
 
+describe("R6: every click of the staging smoke waits for the server answer it causes", () => {
+  it("has no bare .click() except sign-in, links and <details> summaries", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("tests/staging-smoke/founder-click-paths.spec.ts", "utf8");
+    const bare = src.split("\n").filter((l) => /\.click\(\)/.test(l))
+      .filter((l) => !/Anmelden|heim-staff-link|heim-draft-day-summary|Zeiten ansehen und korrigieren|await button\.click\(\)|await target\.click\(\)/.test(l));
+    expect(bare).toEqual([]);
+  });
+
+  it("waits at most 60 s for one answer and 3 s for an action to start (founder 2026-12-01)", async () => {
+    const t = await import("../staging-smoke/target");
+    expect(t.ACTION_BUDGET_MS).toBe(60_000);
+    expect(t.ACTION_START_GRACE_MS).toBe(3_000);
+  });
+});
+
 describe("path18HandChange (PO decision variant (a))", () => {
   const me = { value: "p-me", text: "Anna Muster (80 %)" };
   const remove = { value: "", text: "— Dienst entfernen —" };
