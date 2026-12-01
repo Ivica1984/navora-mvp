@@ -37,12 +37,32 @@ describe("CGR-312: after a refusal the take line counts the ASKED day and names 
   });
 });
 
+describe("CGR-317: an external order (prepared or sent) never reads or counts as covered", () => {
+  const two = { ...d0, refused_unchanged: 1, refused_hand: 1 };
+  it("[\"cell_has_order\"] → no «gedeckt» in the summary or the row, and the row counts as open", () => {
+    const one = handChangeParts({ ...d0, refused_hand: 1 }, ["cell_has_order"]).refused;
+    expect(one).toBe("1 Zeile vom System abgelehnt (bleibt offen).");
+    expect(one).not.toMatch(/gedeckt/i);
+    expect(refusedRowReason("cell_has_order")).not.toMatch(/gedeckt/i);
+  });
+  it("[\"cell_full\",\"cell_has_order\"] → the order row is not in a covered count", () => {
+    const line = handChangeParts(two, ["cell_full", "cell_has_order"]).refused;
+    expect(line).toBe("2 Zeilen vom System abgelehnt, davon 1 offen.");
+    expect(line).not.toMatch(/gedeckt|besetzt/i);
+  });
+  it("the summary never says «gedeckt» for any reason mix (cell_full reads «schon besetzt»)", () => {
+    const reasons = ["cell_full", "cell_has_order", "planning_rule", "not_found"];
+    for (const a of reasons) for (const b of reasons) expect(handChangeParts(two, [a, b]).refused).not.toMatch(/gedeckt/i);
+    for (const r of reasons) expect(refusedRowReason(r)).not.toMatch(/gedeckt/i);
+  });
+});
+
 describe("CGR-313: «offen» only for refusals that leave the place open", () => {
   const two = { ...d0, refused_unchanged: 1, refused_hand: 1 };
   it("with the reasons known", () => {
     expect(handChangeParts(two, ["planning_rule", "rest_too_short"]).refused).toBe("2 Zeilen vom System abgelehnt (bleiben offen).");
-    expect(handChangeParts(two, ["cell_full", "cell_has_order"]).refused).toBe("2 Zeilen vom System abgelehnt (Plätze sind schon gedeckt).");
-    expect(handChangeParts({ ...d0, refused_hand: 1 }, ["cell_full"]).refused).toBe("1 Zeile vom System abgelehnt (Platz ist schon gedeckt).");
+    expect(handChangeParts(two, ["cell_full", "cell_full"]).refused).toBe("2 Zeilen vom System abgelehnt (Plätze sind schon besetzt).");
+    expect(handChangeParts({ ...d0, refused_hand: 1 }, ["cell_full"]).refused).toBe("1 Zeile vom System abgelehnt (Platz ist schon besetzt).");
     expect(handChangeParts(two, ["cell_full", "planning_rule"]).refused).toBe("2 Zeilen vom System abgelehnt, davon 1 offen.");
   });
   it("without the reasons (or a count that does not match) the former, over-reporting wording stays", () => {
@@ -51,7 +71,7 @@ describe("CGR-313: «offen» only for refusals that leave the place open", () =>
   });
   it("each refused row names its reason", () => {
     expect(refusedRowReason("cell_full")).toBe("schon besetzt");
-    expect(refusedRowReason("cell_has_order")).toBe("durch Auftrag gedeckt");
+    expect(refusedRowReason("cell_has_order")).toBe("externer Auftrag vorbereitet oder versandt, siehe Woche");
     for (const r of ["planning_rule", "pensum_missing", "not_found", "no_staffing_rule", "anything"]) expect(refusedRowReason(r)).toBe("bleibt offen");
     const page = read("src/app/(protected)/heim/page.tsx");
     expect(page).toMatch(/\{refusedRowReason\(r\.reason\)\}/);
