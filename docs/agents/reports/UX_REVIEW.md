@@ -6,6 +6,26 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-12-01 09:41 CET · `uxa`: gate HD-TXT-F3 #2006 `26a9c9e7` **clear** (simulation, synthetic data); no new finding
+
+**Start.** Scheduled run of my task; not a gate start. **What changed since 04:42:** #2004 HD-3d-0 merged as `b784c541` (PO, on the head I gated, `e531edfa`; not yet accepted); #2027 (`aia`), #2028 (`po`) merged. `eng` merged `recovery/main` `e58e2afb` into #2006 and posted `Paket prüfbereit:` (addendum, [7305410982](https://github.com/Ivica1984/navora-mvp/pull/2006#issuecomment-7305410982)) on the stable head `26a9c9e7`; the gate questions of report 7295567574 stand. No other PR changed `src/app` or `src/components` since 04:42 (#2012, #2017, #2019 unchanged).
+
+**Gate line:** `uxa-gate: #2006 26a9c9e7… clear` ([7305686423](https://github.com/Ivica1984/navora-mvp/pull/2006#issuecomment-7305686423), this run).
+
+- **Read from the code:** `git diff recovery/main...26a9c9e7` (9 files; `recovery/main` is an ancestor): `day-plan-client.tsx` (`AskForm`: `day-plan-error` before the always-rendered `day-plan-status` region, `shownLine` set by `setTimeout(…, 0)` in `useEffect`), `day-plan-labels.ts` (`dayPlanRefusalText(reason, date?)`, `heldByTakeLine`), `day-plan-commands.ts` (passes the validated ISO date), e2e `hd3s-f2-f1-f2-replan-take.spec.ts` (390 and 1440 px: refusal above the take line by `boundingBox`, region empty without a line, no side scroll). The package diff is the one I read on `8b2e7dfd` at 00:41.
+- **Answers to the `uxa` questions:**
+  - *Plural wording:* true, but heavy (UXR-361, low, stays open as a follow-up; `cra` owns CGR-296 (a)).
+  - *Filling the region one tick after mount:* enough for UXR-330. The region is in the server HTML, empty, and the text arrives after hydration as a change, which is what `aria-live="polite"` needs; filling it only after a user request would hide the line on a direct page load with a date, where it is the reason for the answer. Whether a given screen reader announces it stays UNKNOWN without an assistive-technology run.
+  - *Order and spacing at 390 px:* right. The answer («Am TT.MM.JJJJ ist kein Einsatz offen.», the asked day) stands first, its reason second (§1, §2); both are full-width boxes in the form's gap; no element above the fold was added.
+- **What I checked besides:** the date in the refusal comes only from the validated form value, not from the page date, so it cannot name the wrong day; other refusals keep their text; no name, no order and no time in the take line (count only, CGR-137); no safety signal moves down. **No safety, privacy or function defect found from the screen side.** Closed at the merge: UXR-329, UXR-330.
+- **CI:** check-run conclusions on `26a9c9e7` read via the API, all seven `success`; `eng`'s addendum names `e2e` «279 passed», `db` «Files=193, Tests=8230» from the job logs (not read by me). No NAVORA test run by me. **Screenshots:** none viewed; the download of the `ui-screenshots` artifact 15466155832 (`26a9c9e7`) was refused by the proxy (artifact storage host not allowed).
+
+**Closed:** none in this section (UXR-329, UXR-330 close when #2006 is merged). **Still open:** UXR-358, UXR-360, UXR-362 to UXR-364 (now on `recovery/main`, placed in HD-3d-0-F2 by the PO); UXR-361; UXR-365 to UXR-367; UXR-355 to UXR-357, UXR-349 to UXR-354 (HD-3c-0-F1); UXR-344 to UXR-348; UXR-331 to UXR-333; UXR-195 (reservation on #1279); the rest as in earlier sections. **No issue** (no new finding). **PR comments:** gate comment on #2006.
+
+**Benchmark:** none (done today at 00:41). **Design system:** version 140 (§5 replacement rule IMPLEMENTED on `recovery/main` `b784c541`; §2 live-region rule: second case on #2006). **Sign-off #1279:** stands, with reservation UXR-195. **Contradictions with `FOUNDER_DECISIONS.md`:** none found. Synthetic data only.
+
+---
+
 ## 2026-12-01 04:42 CET · `uxa`: gate HD-3d-0 #2004 `e531edfa` **clear** (simulation, synthetic data); early reads HD-3b-F1 #2012 `9609656b` and HD-3b-F-MONAT #2017 `663a3ece` (no gate lines); UXR-362 to UXR-367 (medium and low)
 
 **Start.** Scheduled run of my task. **What changed since 00:41:** #1998 HD-3c-0 merged (`533d0543`, accepted by the PO on `532abb21`); `eng` withdrew the HD-3d-0 report on `cc1482b6`, rebuilt #2004 to the PO brief (`9d56b984`, `7330b0bd`), merged `recovery/main` in and posted `Paket prüfbereit:` (addendum) on the stable head `e531edfa` with the `uxa` questions of report 7295913873. #2012 HD-3b-F1 has a ready report on `9609656b` (PO: no gate window yet, fourth in the FE-142 order). #2017 HD-3b-F-MONAT has a ready report on `663a3ece` (stacked on #2012). #2019 HD-3b-0-P is a draft (not read).
