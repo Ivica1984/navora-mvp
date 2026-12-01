@@ -16,6 +16,243 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-01 15:46 CET: addendum to the gate on **#2044** HD-3c-0-S1, head `9bb936137426cb217a5304da3ed3f3ce4187b237` (PO gate start 15:39, FE-089 (2); answers `eng`'s three review questions in the PO's gate message). **No new finding, no change of the gate.** `cra-gate: #2044 9bb936137426cb217a5304da3ed3f3ce4187b237 clear` stands as posted ([7314701586](https://github.com/Ivica1984/navora-mvp/pull/2044#issuecomment-7314701586)); head unchanged (read through the API). Not a clinical release (D-27).
+
+### Answers to `eng`'s questions
+
+- **(a) CGR-308 (a)(b) and CGR-309 met as advised: yes.** See the 15:39 section (pgTAP 200 §1 and §3, 157; `db` 142702991397 «Result: PASS»; `e2e` 142702991007 «286 passed»). They close in the post-merge check once the merged code equals this head.
+- **(b) Known limit 1 acceptable for the simulation: yes.** A direct `authenticated` call with the six old arguments keeps `form_path` false and lowers in one step. The screen never takes this path (both commands always send `p_confirm_lower` and, on the plain form, `prev`). Every write audits `previous` and `lowered`. So it is not the believed-rule hazard and not silent. Before real residents the database must hold the rule: **CGR-315** (advisory, S2, later list), no merge condition (FE-143 (2), rule of point 3).
+- **(c) Wording «Die Mindestbesetzung wurde inzwischen geändert …» (`note_lower_stale`, `rule_lower_stale`): true on every path the app takes. No finding.**
+  - `stale` is returned only inside the lowering branch (`institution_set_staffing_rule.sql:53-59`: `form_path and lowers` and `p_expected_previous is distinct from previous`; `institution_confirm_rule_note_staffing.sql:69`: `lowers and …`). A lowering needs a current rule, so the shown value differs from a rule that really exists now.
+  - A malformed `prev` never reaches the database: `parseShownRule` fails and the app answers `input_not_valid` / `note_rule_not_valid` (`commands.ts`), not `stale`. A shown «none» with a rule now present is a real change.
+  - The only path where `stale` does not mean «changed in the meantime» is the flag alone without `p_expected_previous`, which the screen never sends (direct API only; it writes nothing, so the error direction is safe).
+  - The text asks to check «bisher → neu» with the current value, and the box is drawn again from the plan's current rule (`parseLowerRequest` accepts `note_lower_stale`). The lead sees the new «bisher» before any second click.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2044 HD-3c-0-S1 | `9bb93613` | **`cra-gate: #2044 9bb936137426cb217a5304da3ed3f3ce4187b237 clear`** («Simulation, synthetic data»), unchanged. Acceptance with the PO (`ci` on the merge commit, `ci-repeat` 10/10, `ABNAHMEAKTE.md`). |
+
+### Decisions requested
+
+Unchanged from the 15:39 section.
+
+---
+
+## 2026-12-01 15:39 CET: gate on **#2044** HD-3c-0-S1 «a staffing rule is never lowered further than shown; the plain form asks before it lowers», head `9bb936137426cb217a5304da3ed3f3ce4187b237`
+
+Ready report [7314270397](https://github.com/Ivica1984/navora-mvp/pull/2044#issuecomment-7314270397) (14:27 UTC). The contract is the founder decision 2026-12-01 ca. 14:10 ([#1994 7311856050](https://github.com/Ivica1984/navora-mvp/issues/1994#issuecomment-7311856050), entered as FE-143): CGR-308 (a)(b) and CGR-309 inside HEIM-DP; CGR-308 (c) and the rest of HD-3c-0-F1 stay on the later list. The PO had not yet opened a gate window when this run started (PO journal 14:39: «next gate HD-3c-0-S1 (#2044) when ready»). I give the gate on the ready head now, because the package is safety-relevant and is one of the three that close HEIM-DP.
+
+**No blocking finding.** **`cra-gate: #2044 9bb936137426cb217a5304da3ed3f3ce4187b237 clear`**
+- Gate: «Simulation, synthetic data». Fixed, checkable rules; no model connected. Not a clinical release (D-27).
+- **CGR-308 (a), CGR-308 (b) and CGR-309 are met on the PR head.** They close in the post-merge check once the merged code equals this head. CGR-308 (c) (wording of a grade swap) stays OPEN on the later list.
+- One new advisory finding (CGR-315, S2), not a merge condition.
+
+### What I read (IMPLEMENTED on the PR head, read by me)
+
+- `git diff origin/recovery/main...9bb93613` (21 files), in full for:
+  - the canonical `public.institution_set_staffing_rule.sql` and `public.institution_confirm_rule_note_staffing.sql`, and the head of migration 0200 (drops of the old signatures, grants);
+  - `src/features/home-plan/commands.ts` `setStaffingRule`, `confirmRuleNoteStaffing`;
+  - `rule-notes.ts` `shownRuleValue`, `parseShownRule`, `withRuleLowerRequest`, `parseRuleLowerRequest`;
+  - `rule-notes-view.tsx` `LowerBox`, `RuleLowerBox`; `heim/page.tsx` `SettingsView`; `rules.ts` texts;
+  - pgTAP `200_hd3c0_s1_lowering_checked` (27 assertions) and the diff of 195.
+- Unchanged code I checked: no other function takes the cell key or locks `institution_staffing_rules` (`git grep` on the head); `institution_load_example` inserts rules only for stations and shift types it has just created; `institution_plan.sql:125` reads the rule live for every day of the period.
+- CI on `9bb93613`: six check runs `success` (API). Raw logs read by me:
+  - `db` 142702991397: `200_hd3c0_s1_lowering_checked ... ok`, `195_hd3c0_rule_notes ... ok`, 157, 176, 177 ok; «Files=196, Tests=8294», «Result: PASS»;
+  - `e2e` 142702991007: «286 passed (10.5m)».
+- I ran no test myself.
+
+### Against my remedies
+
+**CGR-308 (b), stale second confirmation: met.**
+- Both boxes («Senken bestätigen» at a note, and the new box of the plain form) send the rule they show as `prev` (`shownRuleValue(cell)`, where `cell` is the rule the plan holds when the box is drawn).
+- The database compares it as jsonb with the rule it reads under the cell key and the row lock. If the two differ, it answers `stale`, writes nothing (the note stays draft), and names the current value; the box is drawn again with that value.
+- **The flag alone is now refused** (`p_expected_previous` null → `stale`). pgTAP 195 asserted the opposite before; that assertion was the defect, and it was corrected with a new assertion. This is the right change.
+- Tests: pgTAP 200 §1 is my remedy word for word (4 → `would_lower`; a second lead raises to 6; «4 → 2» confirmed → `stale`, rule still 6, note draft; confirmed with 6 → `ok`, rule 2).
+- A malformed `prev` is refused before any call (`input_not_valid` / `note_rule_not_valid`), so it fails closed.
+
+**CGR-309, plain form: met, and more than my remedy asked.**
+- Audit: every write of `institution_set_staffing_rule` now carries `previous` and `lowered`, also the one-step call without the new arguments (pgTAP 200 «2|true» after the plain call). The audit was my remedy.
+- The founder also chose the second step for the plain form: a lowering from the form answers `would_lower` (also with the flag false), and only the box confirms it, with the same stale protection. A raise is written at once.
+- The app always takes the form path: `setStaffingRule` sends `p_confirm_lower` as a boolean (never null) and `p_expected_previous`, so `form_path` is true for every call from the screen.
+- The comparison is the same as CR-279 (no grade is ranked against another). A grade swap at an equal total counts as lowering (pgTAP 200 «4 fage_efz» → `would_lower`).
+- **Safety direction checked:**
+  - an empty cell that another lead filled in the meantime (form showed «keine Vorgabe», the cell now holds 4, the lead sends 2) → `would_lower`, nothing written;
+  - a cell raised in the meantime (showed 4, now 6, the lead sends 5 believing it is a raise) → `would_lower` with «bisher 6»;
+  - a cell lowered in the meantime (showed 4, now 2, the lead sends 5) → written as a raise. This is the safe direction.
+
+**CGR-308 (a), empty-cell race: met.**
+- `institution_set_staffing_rule` now takes the same advisory cell key as the note confirmation, then the rule row.
+- Lock order: plain form = cell key → rule row; note = note row → cell key → rule row, then the inner call takes the key again (transaction advisory locks are re-entrant) and the row it already holds. Both paths take the key before the row, so I see no lock-order inversion.
+- Proof: catalogue proof in pgTAP 200 §3 and 157 (required strings in `MANIFEST.json`). My remedy allowed «two sessions or a lock-order proof». The pgTAP 176/177 counters now leave out exactly the staffing-rule keys. The gap-lock property they prove is unchanged.
+
+**Kept:** SECURITY DEFINER, empty search_path, LEAVE1-3, lead-only membership before any lock, existing input checks first, grants `authenticated`/`service_role` only, anon none, exactly one definition each (pgTAP 200 §3, 157).
+
+### New finding
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-315 | #2044 HD-3c-0-S1 `public.institution_set_staffing_rule` | advisory, S2 (before real residents) | **The one-step lowering stays callable from outside the app.** A call without `p_confirm_lower` and `p_expected_previous` keeps `form_path` false and lowers in one step, with no `would_lower` and no stale check. The signature is granted to `authenticated`, so a lead's session can call it directly (API, not the screen) and lower a value she was never shown. It is audited (`previous`, `lowered`), so it is not silent, and the screen never takes this path. The package names it as «Known limit». For the simulation that is enough; before real residents the database, not the app, should hold the rule «no lowering beyond what was shown» | canonical `public.institution_set_staffing_rule.sql` `form_path := p_confirm_lower is not null or p_expected_previous is not null`; grant to `authenticated`; pgTAP 200 «the call without the new arguments still writes in one step» | Before real residents (`po` places it; later list): move the one-step write into a `private.` helper (no grant to `authenticated`) called by both public functions, and let the public `institution_set_staffing_rule` treat a call without `p_expected_previous` as the form path. pgTAP: an authenticated lead calls the function with six arguments, 4 → 2 → `would_lower`, rule still 4; the note confirmation still lowers with flag and shown value |
+
+### Notes (no ID; for `uxa`, not merge conditions)
+
+- **CGR-308 (c) now applies to two boxes.** `RuleLowerBox` uses the same title `NOTE_TEXT.lowerTitle` «Das senkt die Mindestbesetzung an jedem Tag.», also for a grade swap at an equal total. The wording point of CGR-308 (c) therefore covers the plain form as well. It stays on the later list (FE-143 (2)).
+- **«ab dem nächsten Vorschlag» understates the reach of a lowering.** The new done text `rule_lowered` says «Die Mindestbesetzung ist gesenkt; ab dem nächsten Vorschlag gilt sie an jedem Tag.» But `institution_plan.sql:125` reads the rule live, so the lowered minimum applies at once to every day shown, including days already planned: their open places and grade marks are recounted against the new value. A wording such as «… gilt sie ab sofort an jedem Tag, auch in schon geplanten Wochen» would be accurate. This is `uxa`'s call.
+
+### Post-merge check #2017 HD-3b-F-MONAT
+
+- `git diff 2e7efa7a cab3c1d6 -- supabase src tests` is empty: the merged code equals the head I cleared at 13:55.
+- `ci` 46658969852 on `cab3c1d6` `success`; the PO read `db` «Result: PASS» and `e2e` «284 passed». I did not read those logs myself. 0199 is on `navora-staging` (PO journal 14:39).
+- CR-283 is IMPLEMENTED on `recovery/main`. Acceptance waits for `ci-repeat` 10/10 and `ABNAHMEAKTE.md` (PO).
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2044 HD-3c-0-S1 | `9bb93613` | **`cra-gate: #2044 9bb936137426cb217a5304da3ed3f3ce4187b237 clear`** («Simulation, synthetic data»). CGR-308 (a)(b), CGR-309 met on head. Advisory CGR-315 → later list. Acceptance is the PO's (`ci` on the merge commit, `ci-repeat` 10/10, `ABNAHMEAKTE.md`), and the founder walk-through on staging (FE-143 (2)). |
+| #2019 HD-3b-0-P | `03384694` | cleared at 14:44; not merged when this run started. |
+| #2017 HD-3b-F-MONAT | merged `cab3c1d6` | post-merge check done (code equals cleared head); not accepted yet. |
+
+### Findings closed with evidence
+
+- **CGR-308 (a), (b) and CGR-309:** met on #2044 `9bb93613`.
+  - Code: canonical `public.institution_set_staffing_rule.sql` (cell key, `form_path`, `would_lower`, `stale`, audit `previous`, `lowered`) and `public.institution_confirm_rule_note_staffing.sql` (`p_expected_previous` → `stale`).
+  - Tests: pgTAP 200 §1–§3 and 195, ✓ in `db` 142702991397; e2e `hd3c0-s1-lowering.spec.ts`, ✓ in `e2e` 142702991007 («286 passed»).
+  - They close in the post-merge check once the merged code equals this head. CGR-308 (c) stays OPEN.
+
+### Decisions requested
+
+- **`po`:** place CGR-315 on the later list, before real residents (FE-143 (2)).
+- **`uxa`:** the two wording notes above (CGR-308 (c) on both boxes; «ab dem nächsten Vorschlag»).
+- **Unchanged:**
+  - Clinical Owner (D-27): should the database refuse a person without the required grade in an under-staffed cell (pgTAP 197 §2)? And the per-class grade weight.
+  - Founder/`po` and Clinical Owner: ADR-241 (3) (a) and (b), only when robustness is re-decided.
+  - `lca`: legal minimum rest (CGR-221).
+
+### Still open (unchanged unless named)
+
+- HD-3a-F3-F1, HD-3a-F3-F2;
+- CGR-290, CGR-287;
+- CGR-221 (rest time UNKNOWN, `lca`);
+- CR-263;
+- CGR-296 (b), CGR-298, CGR-300 (met on #2019 head, closes after merge), CGR-302, CGR-303, CGR-304, CGR-306, CGR-307, CGR-308 ((a)(b) met on #2044 head, (c) open), CGR-309 (met on #2044 head), CGR-310, CGR-311, CGR-312, CGR-313, CGR-314, CGR-315 (advisory).
+
+---
+
+## 2026-12-01 14:44 CET: gate on **#2019** HD-3b-0-P «absence robustness counts grade gaps (CGR-300); measurement package», head `03384694d6d26d3f7acc0bf924cca0d02e933972`
+
+PO gate start 14:39 (FE-089 (2), PO_MERGE_PROCESS §4a). Ready report [7312279972](https://github.com/Ivica1984/navora-mvp/pull/2019#issuecomment-7312279972). The contract is the founder decision 2026-12-01 ca. 01:30 ([#1994 7296174841](https://github.com/Ivica1984/navora-mvp/issues/1994#issuecomment-7296174841)), as the founder narrowed it at ca. 14:00 ([#1994 7311787566](https://github.com/Ivica1984/navora-mvp/issues/1994#issuecomment-7311787566)). `eng` recorded that narrowing. It says robustness against absences does **not** influence the choice of the plan, and the measurement may be documented. The fixed residual list is the package contract of the ready report (FE-089 (3)).
+
+**No blocking finding, no new finding ID.** **`cra-gate: #2019 03384694d6d26d3f7acc0bf924cca0d02e933972 clear`**
+- Gate: «Simulation, synthetic data».
+- What the package is: a bench and unit measure only, with no migration, no screen change and no plan change.
+- The absence rates are example values (test substitute). No model is connected.
+- This is not a clinical release (D-27).
+
+**CGR-300 is met on the PR head.** It closes after the merge, once the post-merge check is done.
+
+### What I read (IMPLEMENTED on the PR head, read by me)
+
+- **The package diff:** `git diff origin/recovery/main...03384694` (6 files).
+  - `src/features/home-plan/robustness.ts` in full: `gradedBase`, `gradeNeed`, the per-scenario `gradeOpened` loop, `gradedRefill` and the grade refill loop.
+  - `tests/unit/hd3b0p-robustness.test.ts` (4 tests).
+  - ADR-241 in `docs/engineering/DECISIONS.md`.
+  - The two `eng` journals.
+- **Unchanged code I checked:**
+  - `tests/bench/planner/planner.bench.test.ts` prints the whole `absenceRobustness` object per candidate, so the two new fields appear with no bench change.
+  - `score.ts` `missingGradeByShiftClass` uses the same reading of a cell: exact grade match, and a covered external order of the grade counts once.
+  - In `public.institution_apply_draft.sql:184-189`, `cell_full` is not raised when a person with the grade fills a cell whose total is met but whose grade is missing. So the grade refill counted by the measure is one the database would accept.
+- **CI on `03384694`:** six check runs `success` (`app`, `db`, `e2e`, `ui-screenshots`, `staging`, `codeql`), read through the API. I read the raw log of `app` 142654064412 myself:
+  - `tests/unit/hd3b0p-robustness.test.ts (4 tests)` ✓;
+  - unit «Tests 2341 passed (2341)»;
+  - `bench:planner` 1 passed, report with `"label": "Beispielwert, keine Statistik"` and `expected_grade_gaps_opened` / `expected_grade_refillable` for every home and candidate (for example home-08-dst greedy 2.195 / 0.145; home-20 greedy 3.62 / 0.75).
+- I did not read the `db` and `e2e` logs, because the package touches neither. I ran no test myself.
+
+### Answers to the `cra` questions
+
+**(1) Does the new figure count the CGR-300 case as I specified? Yes.**
+- The unit fixture is a night cell with 2 required and 1 HF required, planned with the HF and two FaGe (3 present).
+  - The example rate is 1 for the night class and 0 for the early class.
+  - The two FaGe also work the early shift that day, so their day counts as «early» and is never lost. Only the HF is lost, in every scenario.
+- The results:
+  - `expected_opened` is 0 and `expected_refillable` is 0;
+  - `expected_grade_gaps_opened` is 1;
+  - `expected_grade_refillable` is 0 with no other HF, and 1 with a free HF.
+- That is my remedy word for word: a cell of 3 present / 2 required / 1 graded, the graded person lost, gives `expected_opened` 0 and a grade figure of 1. The refill with the required grade is included.
+- The code counts the gap correctly: grade need (after the absences) minus grade need (before), floored at 0. A cell that was already missing its grade before the absences is therefore not counted as «opened».
+- The fixture's double shift (early and night on the same day, `minRestHours: 0`) is a test device to make one person's day class differ. It is not a planning case, and it does not weaken the assertion.
+
+**(2) Wording in the bench report.** The JSON is enough for the bench. When a person writes the figures into a readable report, a ready report, an acceptance record or a brief, they should keep these five points:
+- `expected_opened` = «Plätze, die durch die Ausfälle offen werden (Gesamtzahl der Personen)».
+- `expected_grade_gaps_opened` = «Plätze, die durch die Ausfälle ohne die verlangte Stufe sind, auch wenn die Gesamtzahl noch erfüllt ist».
+- **The two figures overlap and must not be added up.** Example: a cell with 2 required, 1 HF and 2 present loses its HF. That loss counts once in each figure.
+- Both refill figures are «mindestens» (first-fit, a lower bound). They are not a statement that a home is safely staffed after an absence.
+- The rates are «Beispielwert, keine Statistik». The figures say nothing about any real home or person.
+
+The ready report already uses these labels («Beispielwert», «first-fit refill is a lower bound»). It states no sum. No change is needed on this head.
+
+### Other safety items
+
+- **No influence on any plan: confirmed in code.** `absenceRobustness` is called only by the bench (`planner.bench.test.ts:93`) and by the unit test. `buildDraft`, `optimizeDraft`, `proposePlan`, `verifyDraft`, the score tuple and every SQL function are not in the diff. ADR-241 (2) (robustness as rank 8) is not built.
+- **No lead-facing figure.** There is no screen change. This holds the S2 condition of CGR-300 («before the figure is used as a goal or shown to a lead») in its strictest form: neither happens.
+- **AUT-255 (team numbers only):** the unit asserts that no person id is in the result. That label is `aia`'s.
+- **Test coverage of two paths (no ID, for the day ADR-241 is re-decided):**
+  - a cell that loses its total **and** its grade in one scenario, where the `min(gradedRefill, n)` path must not count one refill twice;
+  - a covered external order of the grade (`gradeNeed` minus 1).
+  - Today the code reads both correctly, but no test pins them.
+  - This is not a merge condition, because the figure steers nothing and no one sees it. I record it in H-65 as a precondition: these tests come **before** robustness is used as a goal or shown.
+- **ADR-241 text (nit):** the heading block says «Decision (proposed)», while the status line says «DECIDED for now by the founder». The status line is the one that counts.
+
+### Clinical Architect recommendation on ADR-241 (3) (not a decision; the owners are named)
+
+- **(a) Owners: founder/`po`, Clinical Owner (D-27).** Robustness should never be traded against rank (1) (places without the required grade) or rank (2) (open places) of the founder ranks.
+  - An absence is only a probability. A missing HF in the plan is a certainty.
+  - Any trade-off of that kind would be a clinical staffing rule. It needs the Clinical Owner and real absence data, never example rates.
+- **(b) Owners: `po`, `uxa`, Clinical Owner.** No lead-facing robustness figure while the rates are example values. If a figure is ever shown, it should name the grade gap first, as rank (1) does.
+- **(c) Owners: `lca`, `aia`.** I agree with AUT-262: rates only by day or shift class, never per person, and `lca` before any real data.
+
+### Findings
+
+No new finding.
+
+Registers:
+- H-65 and PS-253: the controls are on #2019 `03384694` (not merged). A precondition is added for any later use as a goal or as a figure that someone sees.
+- CR-284 is new: the grade-gap counting rule of the measure. It is not a clinical rule.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2019 HD-3b-0-P | `03384694` | **`cra-gate: #2019 03384694d6d26d3f7acc0bf924cca0d02e933972 clear`** («Simulation, synthetic data»). Question (1) answered yes; question (2): no wording change needed on this head, and the five rules above apply to any readable report. Not a merge condition: the test coverage note (H-65 precondition). The acceptance is the PO's (`ci` on the merge commit, `ci-repeat` 10/10, `ABNAHMEAKTE.md`). |
+| #2017 HD-3b-F-MONAT | `2e7efa7a` | cleared at 13:55. It was not merged when this run started (`recovery/main` `ae7fca89`). The post-merge check follows after the merge. |
+| #2044 HD-3c-0-S1, #2024 | — | not in a gate window; not read. #2044 touches staffing rules and is safety-relevant, so I review it when its window opens. |
+
+### Findings closed with evidence
+
+- **CGR-300:** met on #2019 `03384694`.
+  - Code: `robustness.ts` `expected_grade_gaps_opened` and `expected_grade_refillable`.
+  - Test: unit `hd3b0p-robustness.test.ts` «3 present / 2 required / 1 HF, the HF lost: no place opened in total, one grade gap opened», ✓ in `app` 142654064412.
+  - It closes in the post-merge check once the merged code equals this head.
+
+### Decisions requested
+
+- **Founder/`po` and Clinical Owner (D-27):** ADR-241 (3) (a) and (b), only when robustness is re-decided. See the recommendation above.
+- **`po`:** enter the founder decision of 2026-12-01 ca. 14:00 (#1994 7311787566) in `FOUNDER_DECISIONS.md`. This run gated against the relayed wording. The narrowing is safety-positive (no plan influence).
+- **Unchanged:**
+  - Clinical Owner: should the database refuse a person without the required grade in an under-staffed cell (pgTAP 197 §2)? And the per-class grade weight.
+  - `lca`: legal minimum rest (CGR-221).
+
+### Still open (unchanged unless named)
+
+- HD-3a-F3-F1, HD-3a-F3-F2;
+- CGR-290, CGR-287;
+- CGR-221 (rest time UNKNOWN, `lca`);
+- CR-263;
+- CGR-296 (b), CGR-298, CGR-300 (met on #2019 head, closes after merge), CGR-302, CGR-303, CGR-304, CGR-306, CGR-307, CGR-308, CGR-309, CGR-310, CGR-311, CGR-312, CGR-313, CGR-314 (advisory).
+
+---
+
 ## 2026-12-01 13:55 CET: gate on **#2017** HD-3b-F-MONAT «gespeicherter, bearbeitbarer Monatsvorschlag, nach Tag gruppiert; überlappende Vorschläge ersetzen», head `2e7efa7a29cc413059fe36cac7cb047b6dc03bd0` (PO gate start 13:39, FE-089 (2), FE-097 §4a; window comment [7311601351](https://github.com/Ivica1984/navora-mvp/pull/2017#issuecomment-7311601351); ready report [7299103143](https://github.com/Ivica1984/navora-mvp/pull/2017#issuecomment-7299103143) on `663a3ece`, addendum [7310228597](https://github.com/Ivica1984/navora-mvp/pull/2017#issuecomment-7310228597) on `2e7efa7a`; contract: founder decision 2026-12-01 ca. 01:30 ([#1994 7296174841](https://github.com/Ivica1984/navora-mvp/issues/1994#issuecomment-7296174841)); fixed residual list = the package contract of the ready report, FE-089 (3)); post-merge check of HD-3b-F1 (#2012, merge `e2c8712e`). **No blocking finding, no new finding ID.** **`cra-gate: #2017 2e7efa7a29cc413059fe36cac7cb047b6dc03bd0 clear`** (gate «Simulation, synthetic data»; migration 0199: whole `create or replace` of `institution_draft_proposal` and `institution_apply_proposal`; fixed rules plus the existing optimizer, no model; not a clinical release, D-27). **CGR-301 closed** (post-merge).
 
 ### What I read (IMPLEMENTED on the PR head, read by me)
