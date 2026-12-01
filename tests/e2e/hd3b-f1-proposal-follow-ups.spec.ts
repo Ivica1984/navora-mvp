@@ -109,8 +109,12 @@ test("HD-3b-F1: names per select, primary action first, time of the proposal, gr
   let marked: { index: number; value: string } | null = null;
   for (let i = 0; i < n && !marked; i++) {
     const opts = await selects.nth(i).locator("option").evaluateAll((os) => os.map((o) => ({ value: (o as HTMLOptionElement).value, text: o.textContent ?? "" })));
-    const m = opts.find((o) => o.value !== "" && o.text.endsWith(" · ohne verlangte Stufe"));
-    if (m) marked = { index: i, value: m.value };
+    const current = await selects.nth(i).inputValue();
+    const isMarked = (t: string) => t.endsWith(" · ohne verlangte Stufe");
+    // A row whose own person has the grade the cell needs (her own option is not marked), and another, marked person.
+    const own = opts.find((o) => o.value === current);
+    const m = opts.find((o) => o.value !== "" && o.value !== current && isMarked(o.text));
+    if (own && !isMarked(own.text) && m) marked = { index: i, value: m.value };
   }
   expect(marked, "no row offers a person marked «ohne verlangte Stufe»").not.toBeNull();
   await selects.nth(marked!.index).selectOption(marked!.value);
