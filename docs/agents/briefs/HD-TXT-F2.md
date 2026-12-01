@@ -111,3 +111,21 @@ Das Team liest den Tagesvorschlag richtig, ohne nachzuzählen: weniger Verwaltun
 | Gates `cra`, `uxa` | clear | 7256032117, 7256029283 auf `5700230c` |
 
 **Grenzen:** erster `staging-smoke` nach dem Merge (46268848386) rot in Pfad 5 (Staging-Daten im Suchfenster erschöpft), behoben durch STG-SMK-P5 (#1943). Render-Deploy-ID nur nach `eng`. KI-Ehrlichkeit: feste, prüfbare Regel; kein Testersatz; kein Modell.
+
+## Folgepaket HD-TXT-F3: PO acceptance (2026-12-01 12:39, geplanter PO-Lauf 12:39, Signal FE-105 (1) (d))
+
+HD-TXT-F3 (#2006) hat keinen eigenen Brief: Vertrag ist der Founder-Entscheid 2026-11-30 ca. 13:35 über `eng` ([#1994 7278483686](https://github.com/Ivica1984/navora-mvp/issues/1994#issuecomment-7278483686)), Umfang = die benannten Folgepunkte dieses Briefs UXR-329 (a)(b), UXR-330 und CGR-296 (a); Nachweis-Zuordnung im Bereitbericht [7295567574](https://github.com/Ivica1984/navora-mvp/pull/2006#issuecomment-7295567574).
+
+**Entscheid:** für die Simulation teilabgenommen (Gate «Simulation, synthetische Daten») auf dem integrierten Commit **`eef03bd8`** (enthält Merge-Commit `5e3d4619` von #2006). Der PO hat keine Tests lokal ausgeführt; Nachweise aus Rohprotokollen über die API (alle 20 `db`/`e2e`-Protokolle von `ci-repeat` 46631324204 heruntergeladen und durchsucht). Akte: `docs/product/ABNAHMEAKTE.md` §2 HD-TXT-F3.
+
+| Kriterium | Ergebnis | Nachweis |
+|---|---|---|
+| UXR-329 (a): Antwort vor der Übernahme-Zeile | erfüllt (nur CI) | Unit `hd-txt-f3-day-plan-wording`; e2e `hd3s-f2-f1-f2-replan-take` Schritt 5 (390/1440 px); `e2e` ×10 «279 passed»; `uxa-gate` 7305686423 |
+| UXR-329 (b): Antwort nennt den angefragten Tag, andere Ablehnungen unverändert | erfüllt | Unit; e2e Schritte 4 und 5; `cra-gate` 7307907645 (Wortlaut in jedem `nothing_open`-Fall wahr) |
+| UXR-330: Übernahme-Zeile in immer vorhandener `role="status"`-Region | erfüllt im Code und Test; Ansage UNKNOWN | Unit (Region nicht bedingt); e2e (Region leer ohne Zeile); kein AT-Lauf |
+| CGR-296 (a): Mehrzahl wahr, nur die Zahl (CGR-137) | erfüllt | Unit (3 Einsätze); `cra-gate` 7307907645 |
+| Regression (Tagesplan-, Übernahme-, Heim-Tests) | erfüllt | `ci-repeat` 46631324204 22/22; `db` ×10 «Files=193, Tests=8230» PASS |
+| `ci` grün auf dem Merge, keine Migration, `staging-smoke` grün, `ci-repeat` 10/10 | erfüllt | `ci` 46628994398 auf `5e3d4619`; `staging`-Job 142585722009 «Remote database is up to date.»; `staging-smoke` 46628994312 «15 passed» gegen Render `eef03bd8`; Fenster 11:55–12:12 |
+| Gates `uxa`, `cra` | clear | 7305686423, 7307907645 auf `26a9c9e7` |
+
+**Grenzen:** neuer Ablauf nur in CI (STG-PH-1); Screenreader-Ansage UNKNOWN. Folgepunkt HD-TXT-F4 (CGR-312, UXR-361, UXR-365). KI-Ehrlichkeit: fester Wortlaut; kein Testersatz; kein Modell.
