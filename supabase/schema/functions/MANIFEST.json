@@ -563,7 +563,13 @@
         "SET search_path TO ''",
         "is_institution_member",
         "institution_audit",
-        "assert_access_open"
+        "assert_access_open",
+        "pg_advisory_xact_lock(hashtextextended('institution_staffing_rule:'",
+        "shift_type_id = p_shift_type_id for update",
+        "'would_lower'",
+        "'stale'",
+        "p_expected_previous is distinct from previous",
+        "'previous', previous, 'lowered', lowers"
       ]
     },
     {
@@ -1058,7 +1064,9 @@
         "shift_type_id = p_shift_type_id for update",
         "'would_lower'",
         "p_confirm_lower",
-        "'previous', previous"
+        "'previous', previous",
+        "'stale'",
+        "p_expected_previous is distinct from previous"
       ]
     },
     {

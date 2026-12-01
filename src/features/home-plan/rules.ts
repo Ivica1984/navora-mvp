@@ -727,6 +727,13 @@ const PROBLEM_TEXT: Record<string, string> = {
   // CGR-305: a confirmation that would lower the cell's minimum (for every day) needs a second, explicit confirmation.
   note_would_lower:
     "Nichts wurde bestätigt: Diese Werte senken die Mindestbesetzung an jedem Tag. Bitte bei der Notiz «bisher → neu» prüfen und ausdrücklich bestätigen.",
+  // HD-3c-0-S1 (CGR-308 (b), CGR-309): the rule changed after the box was shown; nothing written, the box shows the new «bisher».
+  note_lower_stale:
+    "Nichts wurde bestätigt: Die Mindestbesetzung wurde inzwischen geändert. Bitte «bisher → neu» mit dem aktuellen Wert noch einmal prüfen.",
+  rule_would_lower:
+    "Nichts wurde gespeichert: Diese Werte senken die Mindestbesetzung an jedem Tag. Bitte «bisher → neu» prüfen und ausdrücklich bestätigen.",
+  rule_lower_stale:
+    "Nichts wurde gespeichert: Die Mindestbesetzung wurde inzwischen geändert. Bitte «bisher → neu» mit dem aktuellen Wert noch einmal prüfen.",
   failed: "Das hat nicht geklappt. Bitte erneut versuchen.",
 };
 
@@ -742,6 +749,7 @@ const DONE_TEXT: Record<string, string> = {
   station_added: "Station hinzugefügt.",
   shift_saved: "Dienstart gespeichert.",
   rule_saved: "Vorgabe gespeichert.",
+  rule_lowered: "Vorgabe gespeichert. Die Mindestbesetzung ist gesenkt; ab dem nächsten Vorschlag gilt sie an jedem Tag.",
   example: "Beispieldaten geladen (synthetisch).",
   order_prepared: "Auftrag vorbereitet, noch nicht gesendet. Bitte prüfen und senden.",
   order_sent: "Auftrag gesendet: Angebot an alle passenden Teams gleichzeitig.",

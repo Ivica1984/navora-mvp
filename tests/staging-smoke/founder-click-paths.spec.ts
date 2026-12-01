@@ -1123,3 +1123,40 @@ test("path 16: the home proposes a month, sees it stored and grouped by day, goe
   await draft.getByTestId("heim-draft-cancel").click();
   await expect(page).toHaveURL(/ansicht=monat/);
 });
+
+// HD-3c-0-S1 path 17 (CGR-309): the plain «Mindestbesetzung» form asks before it lowers. The home enters one person less
+// in a cell that has a rule, sees «bisher → neu» with nothing saved, and leaves with «Nicht senken». Nothing is written
+// on staging (the cell keeps its rule).
+test("path 17: the home lowers a minimum staffing in the form, is asked first, leaves without saving (390 px)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await page.getByTestId("heim-load-example").click();
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+  await page.goto("/heim?ansicht=einstellungen");
+  // A cell with a rule of at least one person more than its grade count (one less stays a valid rule).
+  let form: Locator | null = null;
+  let before = { total: 0, count: 0 };
+  for (const f of await page.locator('[data-testid="heim-rule-form"][data-rule="yes"]').all()) {
+    const total = Number(await f.locator('input[name="total"]').inputValue());
+    const count = Number(await f.locator('input[name="gradeCount"]').inputValue());
+    if (total >= 1 && count <= total - 1) { form = f; before = { total, count }; break; }
+  }
+  expect(form, "staging-smoke path 17: no rule cell that can be lowered by one").not.toBeNull();
+  const st = (await form!.getAttribute("data-station-id")) as string;
+  const sh = (await form!.getAttribute("data-shift-id")) as string;
+  await form!.locator('input[name="total"]').fill(String(before.total - 1));
+  await submitAndWait(page, form!.getByRole("button", { name: "Speichern" }));
+  await expect(page.getByTestId("heim-message")).toHaveText(/^Nichts wurde gespeichert: Diese Werte senken die Mindestbesetzung an jedem Tag\./);
+  const box = page.getByTestId("heim-rule-lower");
+  await expect(box.getByTestId("heim-rule-lower-values")).toContainText(`bisher ${before.total} `);
+  await expect(box.getByTestId("heim-rule-lower-values")).toContainText(`→ neu ${before.total - 1} `);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await box.getByTestId("heim-rule-lower-cancel").click();
+  await expect(page.getByTestId("heim-rule-lower")).toHaveCount(0);
+  const after = page.locator(`[data-testid="heim-rule-form"][data-station-id="${st}"][data-shift-id="${sh}"]`);
+  await expect(after.locator('input[name="total"]')).toHaveValue(String(before.total));
+});

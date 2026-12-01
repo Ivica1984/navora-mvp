@@ -16,7 +16,7 @@ import {
   expectedLimits, expectedMonthTarget, expectedShiftClass, expectedStaffPlanning, expectedThreshold, parseWhole, readLimitsForm,
   readMonthTargetForm, readShiftClassForm, readStaffPlanningForm, readThresholdForm,
 } from "./planning-inputs";
-import { withLowerRequest } from "./rule-notes";
+import { parseShownRule, withLowerRequest, withRuleLowerRequest } from "./rule-notes";
 import { validateSplitShift } from "./split";
 import { ABSENCE_KINDS, HOME_PLAN_PATH, isPlanningRule, parseRules, safeReturnPath, sameOrderChoice, carriesApplyRun, withAffected, withApplyRun, withDraftCounts, withGradeDelta, withHandChanges, withMessage, withProposal, withWarning, withoutProposal } from "./rules";
 
@@ -229,10 +229,34 @@ export async function setStaffingRule(form: FormData) {
     institution: str(form, "institution"), station: str(form, "station"), shift: str(form, "shift"),
     total: str(form, "total"), grade: str(form, "grade"), gradeCount: str(form, "gradeCount") ?? "0",
   }, back);
-  await run("institution_set_staffing_rule", {
-    p_institution_id: v.institution, p_station_id: v.station, p_shift_type_id: v.shift, p_required_total: v.total,
-    p_required_grade: v.gradeCount > 0 ? v.grade : null, p_required_grade_count: v.grade ? v.gradeCount : 0,
-  }, "rule_saved", back);
+  // HD-3c-0-S1 (CGR-309, CGR-308 (b)): the form sends the value it showed and, only from the «bisher → neu» box, the
+  // confirmation. The database answers would_lower or stale for a lowering and writes nothing; it stays the judge.
+  const shown = parseShownRule(str(form, "prev"));
+  if (!shown.ok) redirect(withMessage(back, "input_not_valid"));
+  const confirmLower = str(form, "confirmLower") === "1";
+  const required = { total: v.total, grade: v.gradeCount > 0 ? v.grade : null, count: v.grade ? v.gradeCount : 0 };
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.rpc("institution_set_staffing_rule", {
+    p_institution_id: v.institution, p_station_id: v.station, p_shift_type_id: v.shift, p_required_total: required.total,
+    p_required_grade: required.grade, p_required_grade_count: required.count,
+    p_confirm_lower: confirmLower, p_expected_previous: shown.value,
+  } as never);
+  let target: string;
+  if (error) {
+    logEvent("warn", "command.failed", { op: "institution_set_staffing_rule", ...errorFields(error) });
+    target = withMessage(back, "failed");
+  } else {
+    const r = (data ?? {}) as Result;
+    if (r.result === "would_lower" || r.result === "stale") {
+      target = `${withRuleLowerRequest(back, { station: v.station, shift: v.shift, ...required }, r.result === "stale" ? "rule_lower_stale" : "rule_would_lower")}#heim-rule-lower`;
+    } else if (r.result === "ok") {
+      target = withMessage(back, r.lowered === true ? "rule_lowered" : "rule_saved");
+    } else {
+      target = withMessage(back, r.result === "rejected" ? "rejected" : (r.problems?.[0] ?? "failed"));
+    }
+  }
+  revalidatePath(HOME_PLAN_PATH);
+  redirect(target);
 }
 
 export async function loadExample(form: FormData) {
@@ -623,12 +647,17 @@ export async function confirmRuleNoteStaffing(form: FormData) {
   }, back);
   // CGR-305: only the button of the «bisher → neu» box sends confirmLower; the database still decides whether it lowers.
   const confirmLower = str(form, "confirmLower") === "1";
+  // HD-3c-0-S1 (CGR-308 (b)): the box sends the value it showed; the database lowers only that rule (else stale).
+  const shown = confirmLower ? parseShownRule(str(form, "prev")) : { ok: true as const, value: null };
+  if (!shown.ok) redirect(`${withMessage(back, "note_rule_not_valid")}#heim-rule-notes`);
   await runNote("institution_confirm_rule_note_staffing", {
     p_institution_id: v.institution, p_note_id: v.note, p_station_id: v.station, p_shift_type_id: v.shift,
     p_required_total: total, p_required_grade: v.grade, p_required_grade_count: count, p_confirm_lower: confirmLower,
+    p_expected_previous: shown.value,
   }, "note_confirmed", "note_already_confirmed", back, (r) => {
-    if (r.result === "would_lower") {
-      return `${withLowerRequest(back, { note: v.note, station: v.station, shift: v.shift, total, grade: v.grade, count })}#heim-rule-notes`;
+    if (r.result === "would_lower" || r.result === "stale") {
+      const req = { note: v.note, station: v.station, shift: v.shift, total, grade: v.grade, count };
+      return `${withLowerRequest(back, req, r.result === "stale" ? "note_lower_stale" : "note_would_lower")}#heim-rule-notes`;
     }
     if (r.result === "ok" && r.lowered === true) return `${withMessage(back, "note_lowered")}#heim-rule-notes`;
     return null;
