@@ -4,8 +4,9 @@
 --   * CGR-308 (b): «Senken bestätigen» for «4 -> 2» after another lead raised the cell to 6 writes nothing (stale, the
 --     answer names 6); with the value 6 it lowers;
 --   * CGR-309: the form path (p_expected_previous given) answers would_lower without the confirmation, stale when the
---     rule changed, and lowers only with both; a raise is written at once; every path audits previous and lowered,
---     also the call without the new arguments (the note confirmation's inner call);
+--     rule changed, and lowers only with both; a raise is written at once; every path audits previous and lowered;
+--     HEIM-DP-R R2 (CGR-315, migration 0201): the call without the new arguments no longer lowers in one step (it
+--     answered ok here until 0201; now would_lower, nothing written; full coverage in pgTAP 201);
 --   * CGR-308 (a): both write paths take the same advisory cell key (catalogue proof, two sessions cannot run in one
 --     pgTAP transaction); exactly one definition of each function, anon cannot execute either.
 -- Synthetic data only; rolled back.
@@ -115,10 +116,13 @@ select is(pg_temp.form(2, 'nurse_hf_fh', 1, true, pg_temp.rule(4)),
   jsonb_build_object('result', 'ok', 'previous', pg_temp.rule(4), 'lowered', true),
   'confirmed with the value shown: the form lowers 4 -> 2');
 select is(pg_temp.last_audit(), '4|true', 'CGR-309: its audit row carries previous 4 and lowered true');
-select is(pg_temp.plain(1, 'nurse_hf_fh', 1) ->> 'result', 'ok', 'the call without the new arguments still writes in one step');
-select is(pg_temp.last_audit(), '2|true', 'and is now audited with previous 2 and lowered true (no lowering without a trace)');
+select is(pg_temp.plain(1, 'nurse_hf_fh', 1),
+  jsonb_build_object('result', 'would_lower', 'previous', pg_temp.rule(2), 'proposed', pg_temp.rule(1)),
+  'R2 CGR-315: the call without the new arguments no longer lowers in one step (would_lower)');
+select is(pg_temp.rule_now() || ' / ' || pg_temp.last_audit(), '2|nurse_hf_fh|1 / 4|true',
+  'R2 CGR-315: nothing written, no new audit row (the last one is still the confirmed 4 -> 2)');
 select is(pg_temp.cmd('00000000-0000-4000-a000-000000000902', format('select public.institution_set_staffing_rule(%L, %L, %L, 3, %L, 1, true, %L::jsonb)',
-  pg_temp.inst(), pg_temp.id('st'), pg_temp.id('f'), 'nurse_hf_fh', pg_temp.rule(1))) ->> 'result', 'rejected',
+  pg_temp.inst(), pg_temp.id('st'), pg_temp.id('f'), 'nurse_hf_fh', pg_temp.rule(2))) ->> 'result', 'rejected',
   'a person who is not the lead of this home is still rejected on the form path');
 
 -- 3. CGR-308 (a) and the catalogue ----------------------------------------------------------------------------------------

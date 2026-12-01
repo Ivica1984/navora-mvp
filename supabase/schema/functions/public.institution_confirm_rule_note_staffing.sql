@@ -53,32 +53,19 @@ begin
                        or coalesce(p_required_grade_count, 0) < prev.required_grade_count));
   end if;
   -- The existing command does every check and the write; a value outside its fields or ranges is refused, never
-  -- approximated, and the note then stays draft. A lowering without p_confirm_lower is rolled back (rule row and the
-  -- command's audit row), so the existing checks still decide first and nothing is written.
-  begin
-    res := public.institution_set_staffing_rule(p_institution_id, p_station_id, p_shift_type_id, p_required_total,
-                                                p_required_grade, p_required_grade_count);
-    if res ->> 'result' is distinct from 'ok' then
-      return res;
-    end if;
-    if lowers and not coalesce(p_confirm_lower, false) then
-      raise exception using errcode = 'NVL05', message = 'would_lower';
-    end if;
-    -- HD-3c-0-S1 (CGR-308 (b)): «Senken bestätigen» lowers only the rule the box showed. When the cell changed after the
-    -- box (or the call names no previous value), nothing is written and the answer names the current value.
-    if lowers and p_expected_previous is distinct from previous then
-      raise exception using errcode = 'NVL06', message = 'stale';
-    end if;
-  exception
-    when sqlstate 'NVL05' then
-      return jsonb_build_object('result', 'would_lower', 'previous', previous,
-        'proposed', jsonb_build_object('required_total', p_required_total, 'required_grade', p_required_grade,
-                                       'required_grade_count', coalesce(p_required_grade_count, 0)));
-    when sqlstate 'NVL06' then
-      return jsonb_build_object('result', 'stale', 'previous', previous,
-        'proposed', jsonb_build_object('required_total', p_required_total, 'required_grade', p_required_grade,
-                                       'required_grade_count', coalesce(p_required_grade_count, 0)));
-  end;
+  -- approximated, and the note then stays draft. HEIM-DP-R R2 (CGR-315): the confirmation and the value the box showed
+  -- are passed through, so the command itself answers would_lower (no p_confirm_lower) or stale (the cell changed after
+  -- the box, or no previous value named; CGR-308 (b)) and writes nothing; its existing checks still decide first.
+  res := public.institution_set_staffing_rule(p_institution_id, p_station_id, p_shift_type_id, p_required_total,
+                                              p_required_grade, p_required_grade_count, p_confirm_lower, p_expected_previous);
+  if res ->> 'result' is distinct from 'ok' then
+    return res;
+  end if;
+  -- Fail closed: a lowering the command wrote without both conditions aborts the whole transaction (cannot happen with
+  -- the command above; guards against a later change of it).
+  if lowers and not (coalesce(p_confirm_lower, false) and p_expected_previous is not distinct from previous) then
+    raise exception using errcode = 'NVL07', message = 'lowering_without_confirmation';
+  end if;
   -- The snapshot is the row as the database holds it now (not the request values).
   select * into r from public.institution_staffing_rules where station_id = p_station_id and shift_type_id = p_shift_type_id;
   snap := jsonb_build_object('station_id', r.station_id, 'shift_type_id', r.shift_type_id,
@@ -97,4 +84,4 @@ end $function$;
 revoke all on function public.institution_confirm_rule_note_staffing(p_institution_id uuid, p_note_id uuid, p_station_id uuid, p_shift_type_id uuid, p_required_total integer, p_required_grade text, p_required_grade_count integer, p_confirm_lower boolean, p_expected_previous jsonb) from public, anon, authenticated, service_role;
 grant execute on function public.institution_confirm_rule_note_staffing(p_institution_id uuid, p_note_id uuid, p_station_id uuid, p_shift_type_id uuid, p_required_total integer, p_required_grade text, p_required_grade_count integer, p_confirm_lower boolean, p_expected_previous jsonb) to authenticated;
 grant execute on function public.institution_confirm_rule_note_staffing(p_institution_id uuid, p_note_id uuid, p_station_id uuid, p_shift_type_id uuid, p_required_total integer, p_required_grade text, p_required_grade_count integer, p_confirm_lower boolean, p_expected_previous jsonb) to service_role;
-comment on function public.institution_confirm_rule_note_staffing(p_institution_id uuid, p_note_id uuid, p_station_id uuid, p_shift_type_id uuid, p_required_total integer, p_required_grade text, p_required_grade_count integer, p_confirm_lower boolean, p_expected_previous jsonb) is 'HD-3c-0 (ADR-239, CGR-305): confirms a draft note as a staffing rule (lead). The rule applies on every day. Calls institution_set_staffing_rule (inner call without the form arguments, so it writes in one step under the same locks); only on its ok the note becomes confirmed with a snapshot of the written row, in the same transaction. If the new values are lower than the current rule (fewer persons, or the previous grade requirement not kept in full), it answers would_lower with previous and proposed values and writes nothing, unless p_confirm_lower is true and p_expected_previous equals the current rule (else stale, nothing written; HD-3c-0-S1, CGR-308 (b)); the audit row carries previous. A confirmed note answers duplicate; any refusal of the existing checks is passed back and the note stays draft.';
+comment on function public.institution_confirm_rule_note_staffing(p_institution_id uuid, p_note_id uuid, p_station_id uuid, p_shift_type_id uuid, p_required_total integer, p_required_grade text, p_required_grade_count integer, p_confirm_lower boolean, p_expected_previous jsonb) is 'HD-3c-0 (ADR-239, CGR-305): confirms a draft note as a staffing rule (lead). The rule applies on every day. Calls institution_set_staffing_rule with p_confirm_lower and p_expected_previous passed through (HEIM-DP-R R2, CGR-315: no path lowers without them), under the same locks; only on its ok the note becomes confirmed with a snapshot of the written row, in the same transaction. If the new values are lower than the current rule (fewer persons, or the previous grade requirement not kept in full), it answers would_lower with previous and proposed values and writes nothing, unless p_confirm_lower is true and p_expected_previous equals the current rule (else stale, nothing written; HD-3c-0-S1, CGR-308 (b)); the audit row carries previous. A confirmed note answers duplicate; any refusal of the existing checks is passed back and the note stays draft.';

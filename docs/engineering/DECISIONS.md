@@ -5118,3 +5118,17 @@ Status: **PLANNED**. Preparation per WORKING MODE 7 while HD-3b-0-H (#1966) wait
 **Way back.** Part (1): two more fields in a measure; remove them. Part (2), if built: drop rank 8; the tuple of HD-3b-0 returns.
 
 **FE-096 questions (short).** Steps that disappear: none yet (measure only). Mobile: none. Operation: the figure shows on the synthetic bench which homes would lose a qualification after one absence and whether someone could step in, the input for HD-3d (replacement after absence). Distinction: a plan that is not only staffed today but has a refill for tomorrow's absence, without any per-person absence profile.
+
+### ADR-242 — HEIM-DP-R R2 (CGR-315): «Senken nur mit Bestätigung» is enforced inside `institution_set_staffing_rule` for every caller; the note confirmation passes its two values through (PROPOSED, `eng` 2026-12-01 20:15, scheduled run, branch `feature/heim-dp-r2-cgr315`; brief `briefs/HEIM-DP-R.md` R2; red probe #2060)
+
+**Context.** Migration 0200 (HD-3c-0-S1) made the form and the note confirmation ask before lowering, but `institution_set_staffing_rule` exempted a call with neither `p_confirm_lower` nor `p_expected_previous` (`form_path` false) and lowered in one step, only audited. Any `authenticated` lead could send that call to PostgREST; the note confirmation itself used the exemption for its inner call and rolled an unconfirmed lowering back (NVL05/NVL06). Founder FE-143/FE-144: a log entry is not enough.
+
+**Decision.** (1) The exemption is removed: any lowering (fewer persons, or the previous grade requirement not kept in full) needs `p_confirm_lower = true` and `p_expected_previous` equal to the current rule, else `would_lower` / `stale` and nothing is written (no rule row, no audit row). A first rule, the same value and a raise are written at once, as before. (2) `institution_confirm_rule_note_staffing` passes both values to that command and returns its answer; the NVL05/NVL06 rollback blocks go; a fail-closed invariant (NVL07) aborts the transaction should the command ever write an unconfirmed lowering. Both functions re-created whole from `supabase/schema/functions/` (STAB-1, TESTS 6), signatures, `security definer`, empty `search_path`, LEAVE1, lead-only membership, locks (cell key, rule row), audit and grants unchanged; RLS untouched.
+
+**Rejected.** A session flag (`set_config`) as «inner call» marker: any caller can set it, so it is bypassable. A separate private writer function: a second write path to keep in sync, no benefit over passing the arguments through. A trigger on `institution_staffing_rules`: it cannot know what the caller saw (`p_expected_previous`), so it could not answer `stale`.
+
+**Callers.** The app (`src/features/home-plan/commands.ts`) always sends both values, so no app change and no order constraint between migration and app. Test fixtures that lowered with six arguments: pgTAP 195 (2 with one HF → 3 without grade) now sends the confirmation; pgTAP 200 asserted the old one-step lowering and now asserts `would_lower`.
+
+**Way back.** Re-create both functions from their files at the 0200 state (new migration, no history rewrite).
+
+**FE-096 questions (short).** Steps that disappear: none for the lead (the screen already asked). Double input: none. Mobile: none. Operation: one rule path less to reason about; the protection is a server rule, not a screen rule. Distinction: a minimum staffing value can only fall with a recorded, explicit human confirmation of what was shown.
