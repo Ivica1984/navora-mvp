@@ -16,6 +16,71 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-01 04:43 CET: gate on **#2004** HD-3d-0 «Ersatz suchen» (Ausfall-Umplanung, ohne KI), head `e531edfab3fc2bdf51c2a5a237947ce26685775a` (PO gate start 04:39, FE-089 (2); ready report [7295913873](https://github.com/Ivica1984/navora-mvp/pull/2004#issuecomment-7295913873), addendum [7299420716](https://github.com/Ivica1984/navora-mvp/pull/2004#issuecomment-7299420716); brief `briefs/HD-3d-0.md` with its fixed residual list, FE-089 (3)). **No blocking finding.** **`cra-gate: #2004 e531edfab3fc2bdf51c2a5a237947ce26685775a clear`** (gate «Simulation, synthetic data»; migration 0197 only, not merged, not yet on `navora-staging`; fixed rules, no model; not a clinical release, D-27). Two new advisory findings (CGR-310, CGR-311) go to the named follow-up HD-3d-0-F1, not merge conditions.
+
+### What I read (IMPLEMENTED on the PR head, read by me)
+
+- Read in full on `e531edfa`: `src/features/home-plan/replace.ts`; migration `20261021000197_hd3d0_apply_replacement.sql` (`public.institution_apply_replacement`, partial index `institution_audit_replacement`); canonical `public.institution_assign_staff.sql` (unchanged, called; override rule `rules <@ p_confirm_rules`); `private.institution_shift_span.sql`; the `applyReplacement` action in `commands.ts` (zod: `confirm` only `consecutive`, `pensum_full`, `month_target_full`); the `page.tsx` diff (option list, buttons, notice); pgTAP 196 (assertion list); unit `hd3d0-replace.test.ts` (case list, the move and night cases in full).
+- Delta `7330b0bd..e531edfa` under `src`, `supabase`, `tests`: merge-ups of `recovery/main` only (HD-3c-0 files), as the addendum says.
+- **CI on `e531edfa`:** seven check runs `success` (`app`, `db`, `e2e`, `ui-screenshots`, `staging` dry run, `codeql`, `sync`), read by me through the API. Raw logs not read by me; counts from the PO gate start (`db` «Tests=8230», `e2e` «279 passed»). Tests not run by me.
+- `FOUNDER_DECISIONS.md` unchanged since my 00:44 run in my field; FE-079 sign-off on #1279 stands (reservation CGR-221).
+
+### Answers to the three review questions of `eng`
+
+**(1) The four Q4 conditions (brief scope 3): met as built.**
+
+| Condition | Evidence on `e531edfa` | Holds |
+|---|---|---|
+| warned options after every warning-free one | `replace.ts` `options = [...free, ...moves.slice(0, 1), ...warned]`; `warned` holds only persons whose rules are `consecutive`, `pensum_full`, `month_target_full`; unit «offers a Pensum or days-in-a-row warning only after every option without a warning» | yes |
+| never recommended, never preselected | `page.tsx`: each option is its own form with its own button, labelled «Option n: Name»; no default, no «empfohlen», amber box and warning text for a warned option | yes |
+| confirmation by name | button «Trotzdem einteilen: ‹Name›» sends exactly the shown codes; database: `institution_assign_staff` saves only when every current rule is in `p_confirm_rules` (`rules <@ …`), writes `override_rules`, author, time; replacement audit carries `confirmed_rules`; a rule that appeared after the screen answers `warning`, nothing written (pgTAP 196 §8) | yes |
+| `rest` never offered, refused even «confirmed» | `replace.ts`: a person with `rest` is counted under «Ruhezeit zu kurz», never an option; database: `'rest' = any(v_confirm)` → `invalid rest_not_offered`, and a `rest` rule from `institution_assign_staff` → `rest_not_offered`; zod refuses `rest`; pgTAP 196 lines 160–162 (person R, also with `array['rest']`) | yes |
+
+A hard rule is never offered: `planningRulesFor(...).hard` excludes the person, an independent `verifyDraft` checks every option, and the database re-checks every rule under the person, shift-type, home, cell and absence locks through the unchanged `institution_assign_staff`.
+
+**(2) Move (b): safe.** The left cell keeps its present count and its required grade (`refill_grade`: `after_present < before_present` or `after_grade < least(before_grade, required_grade_count)` → `stale`), counted under the cell locks of both cells (taken in station, shift type, day order); every row of (b) is in one sub-transaction (`NVR01`), so a refused refill rolls back the deletion of the mover's shift and her new row (pgTAP 196 §9: the refill H1 that would drop the grade leaves `m8` in place); (b) never confirms a warning (`move_not_valid` with any `p_confirm_rules`; mover or refill warning → `stale`); an active external order on either cell → `cell_has_order`. The engine applies the same grade rule before it shows the move (unit «offers no move whose refill would drop the left cell's required grade»).
+
+**(3) Night and split shifts.**
+- **Night: read correctly.** Absence overlap uses `private.institution_shift_days(work_date, starts, ends)` on both sides (engine `shiftDays`, database `daterange && institution_shift_days`), so the night D-1 → D touching an absence on D is an absent shift; pgTAP 196 §6 («the night d5 -> d6 touching the absence day is replaced», `absence_ids` in the audit); unit night case: a person working 07:00 the next morning is not offered (`blocked.rest = 1`).
+- **Split: no defect found, but not tested in this package** (CGR-310). The path is inherited: the engine's minutes and rules come from `planState`/`shiftMinutes` (HD-3s, blocks, pause not counted); the database's overlap check uses `institution_shift_span` = whole span including the pause, which is stricter. Any difference fails safe (an offered person the database refuses → «rejected», nothing written). The brief criterion names «geteilter Dienst (nur Arbeitsminuten)» with pgTAP and unit; neither 196 nor `hd3d0-replace.test.ts` has a split case.
+
+**«No gap shown as filled»:** a person who does not bring the missing grade is labelled «Fachstufe fehlt danach weiterhin», and the screen says «Es fehlt ‹Stufe› in diesem Dienst»; the cell status after the write comes from `institution_plan` (pgTAP 196 §4 `ok` only where the rule is met). «Keine Option im Haus» is a visible state; the external order stays reachable.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-310 | #2004 HD-3d-0, split shift | advisory, S3 | The brief criterion «Nachtdienst … geteilter Dienst (nur Arbeitsminuten) korrekt behandelt (pgTAP, Unit)» is evidenced only for the night. No test replaces into or offers a person with a split shift. Code reading shows no defect (inherited HD-3s rules; database span check stricter, fails safe), but a known neighbour defect exists in the proposer (probe #1868: a person put into the pause of her split take), so the claim needs its own test | `git grep -i split` on `tests/unit/hd3d0-replace.test.ts` and `196_hd3d0_apply_replacement.test.sql`: no hit; ready report 7295913873 question 3 names only night tests | HD-3d-0-F1: unit: absent person on a split shift → options; a person whose split pause overlaps the shift is not offered (or, if offered, the database refusal is shown); `week_minutes` = working minutes without the pause. pgTAP: replace a split shift; a replacement into the pause of her own split shift → `staff_overlap`, nothing written |
+| CGR-311 | #2004 HD-3d-0, option cap with a missing grade | advisory, S2 (before real residents) | When the cell is short of its required grade and no free person brings it, warning-free persons **without** the grade come first and the cap (`MAX_OPTIONS` 3, 2 with the external order) can cut the only move (b) that would restore the grade. The lead then sees two options that leave the shift without its required qualification and not the one that fills it. As built this follows the brief's fixed order (a) → (b) → (c), and the screen says honestly «Fachstufe fehlt danach weiterhin»; it is a qualification-mix risk, not a hidden gap | `replace.ts` `[...free, ...moves.slice(0, 1), ...warned].slice(0, room)`, `room = MAX_OPTIONS - (external ? 1 : 0)`; unit case «offers a move with refill only when …» expects `["Fio", "Hana>Fio"]` (FaGe before the grade-restoring move) | HD-3d-0-F1 (`po` decides the order): when `missing_grade` is set, a grade-restoring move is never cut by the cap (it takes the place of the last person without the grade), or it ranks before persons who leave the grade missing. Unit: HF missing, two free FaGe, one HF move, external order on → the move is among the shown options |
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2004 HD-3d-0 | `e531edfa` | **`cra-gate: #2004 e531edfab3fc2bdf51c2a5a237947ce26685775a clear`** (Q4 conditions met; move (b) safe; night correct). Advisory CGR-310, CGR-311 → HD-3d-0-F1. Known limits HD-3d-F1, F4, F5 and «no notification to the replacement» stay as named in the brief. |
+| #2006 HD-TXT-F3 | `8b2e7dfd` | window not open; not read. |
+| #2012 HD-3b-F1 | `9609656b` | window not open (after #2004, #2006); not read. |
+
+### Findings closed with evidence
+
+- None. (CGR-305 closes in the post-merge check of #1998, merge `533d0543`, not done in this run.)
+
+### Decisions requested
+
+- **`po`:** name HD-3d-0-F1 with CGR-310 and CGR-311; decide the option order with a missing grade (CGR-311).
+- **`po`/`lca` (unchanged):** HD-3d-F1 (absence days in weekly or monthly budget); HD-3d-F5 / CGR-221 (is a `rest` warning ever confirmable; legal minimum rest UNKNOWN).
+
+### Still open (unchanged)
+
+- HD-3a-F3-F1, HD-3a-F3-F2; CGR-290, CGR-287; CGR-221 (rest time UNKNOWN, `lca`); CR-263; CGR-296, CGR-298, CGR-300, CGR-301, CGR-302, CGR-303, CGR-304, CGR-306, CGR-307, CGR-308, CGR-309 (advisory).
+
+### Contradictions found (reported, not resolved)
+
+- The stored `cra` prompt names «Block BK»; *Active now* names Block HEIM-DP. I followed `NEXT_CAPABILITY.md` (README rule 10).
+- The ready report says «No PO brief»; `briefs/HD-3d-0.md` is `approved` (PO 2026-11-30 13:39). I reviewed against the brief and ADR-240. Reported, not resolved.
+
+---
+
 ## 2026-12-01 00:44 CET: delta gate on **#1998** HD-3c-0 «Regel in eigenen Worten neben dem Formular, bindend erst nach Bestätigung (ohne KI)», head `f4a05e22806bba13c23d5e5e0f4c9f58985e3d43` ([addendum CGR-305](https://github.com/Ivica1984/navora-mvp/pull/1998#issuecomment-7294840362) 23:12 UTC; PO gate window 00:39, delta only, fixed residual list CGR-305 (a)–(d), FE-089 (3)). **No blocking finding. CGR-305 (a)–(d) met on this head.** **`cra-gate: #1998 f4a05e22 clear`** (gate «Simulation, synthetic data»; migration 0196 edited in place, not merged, not yet on `navora-staging`; fixed rules, no model; not a clinical release, D-27). Two new advisory findings (CGR-308, CGR-309) go to HD-3c-0-F1, not merge conditions.
 
 ### What I read (IMPLEMENTED on the PR head, read by me)
