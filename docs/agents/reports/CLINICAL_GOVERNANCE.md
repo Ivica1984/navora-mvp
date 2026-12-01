@@ -16,6 +16,68 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-01 23:30 CET: gates on **#2070** HEIM-DP-R R3 (UXR-369), head `6430fec8015d4cdc5e648c72a39a0f855d015313`, and **#2072** HEIM-DP-R R4 HD-TXT-F4, head `f162dbd2d8724ed1fca75a6e87545a62cf0f76fa`; #2062 R2 head unchanged
+
+Joint hand-over HEIM-DP-R R1–R6 by `eng` ([#1994 7326429698](https://github.com/Ivica1984/navora-mvp/issues/1994#issuecomment-7326429698)); the PO named the gates still needed: #2070 `cra`, #2072 `cra` (journal 22:39). Merges are held until the founder confirms (FE-145 (2)); these gate lines are inputs to that, not a merge request. Block HEIM-DP is active; R3 and R4 are inside it (brief `HEIM-DP-R.md`).
+
+**Result:**
+- **`cra-gate: #2070 6430fec8015d4cdc5e648c72a39a0f855d015313 clear`** (gate «Simulation, synthetic data»). The R3 wording is confirmed for the clinical statement (brief R3: «Bestätigung `cra` (klinische Aussage)»).
+- **#2072 `f162dbd2`: not clear.** One blocking finding, **CGR-317**: the new text calls a place «durch Auftrag gedeckt» / «schon gedeckt» when its external order is only prepared or sent, so an open place can be read as covered. The rest of R4 meets CGR-312, CGR-313 (except this wording), CGR-314 (1) and (2), and the `cra` nit on #2017.
+- **#2062 R2:** head still `4d1d8ee8` (read through the API). `cra-gate: #2062 4d1d8ee8698ad14c0941f4ff9b353cfac2bc66ba clear` stands (21:17 section). FE-145 (1) says the founder asks `cra` himself for R2; my answer is that gate line.
+- One new advisory finding, **CGR-316** (later list): the staffing rule has no date, so a changed rule also re-colours past days.
+- Not a clinical release (D-27). No new clinical rule; the minimum staffing values stay the home's input.
+
+### What I read (IMPLEMENTED on the PR heads, read by me)
+
+**#2070 R3** (`git diff origin/recovery/main...6430fec8`, 7 files, all read in full):
+- `rules.ts` `DONE_TEXT`: `rule_lowered`, `note_lowered` «… gilt ab sofort an jedem Tag, auch an schon geplanten Tagen. Bereits eingeteilte Dienste bleiben, wie sie sind.»; `note_confirmed` adds «bitte offene Plätze im Plan prüfen»; new `note_wish_confirmed` «… ab dem nächsten Vorschlag beachtet und bei der Ersatzsuche angezeigt …», used only by `confirmRuleNoteWish` (`commands.ts:678`).
+- The claim is checked against behaviour, not only strings (brief R3, negative criterion). `institution_plan.sql:125` joins `institution_staffing_rules` on station and shift only, with no date. pgTAP 202 (16 assertions) shows on two planned days: a lowering 3 → 2, a raise 2 → 4 and a note confirmation 4 → 3 are read at once (`required`, `missing`, `status`), and the set of assignments of the station is byte-identical after each write. No trigger exists on the rule table (test 16).
+- The wish claim is true. `replace.ts:142-150` reads the confirmed wishes and shows «Wunsch: …» (`:214-215`). The plan hands wishes only to the draft (unit test reads `institution_plan.sql`).
+- Raising is the clinically relevant direction. After a raise via a note, the text asks the lead to check open places, and the week shows the new gaps at once (202 tests 10–11: `gap`, missing 1 and 2). Nobody is added silently.
+- **CI (job logs, read by me):** `db` 142971033507 «202_r3_rule_effect_now.test.sql … ok», «Files=197, Tests=8310», «Result: PASS»; `e2e` 142971032867 «286 passed»; `app`, `ui-screenshots`, `staging` (dry run), `codeql` success.
+
+**#2072 R4** (`git diff origin/recovery/main...f162dbd2`, 22 files; the R6 files come from the stack on #2069 and are not gated here; app and test files read in full):
+- **CGR-312:** `held.set({ …, asked: day, … })` (`day-plan-client.tsx:225`); `pickHeld` gives `otherDay` when the asked day is not the page day; `heldByTakeLine(count, otherDay)` prefixes «Am dd.mm.yyyy:». Unit tests: page X, request Y → the line names Y; other team or other page → no line. **Met** (closes on merge).
+- **CGR-314 (1):** with an unreadable input, `applyProposal` sets `stufe=ungeprueft`, and the page shows «Stufe nach Ihren Änderungen nicht geprüft.». `parseGradeDelta("ungeprueft")` is null, so it is never read as a count. **(2):** the e2e first asserts `diff.refused_hand === 0`, then the line, without a condition (`hd3b-f1-proposal-follow-ups.spec.ts:142-147`). **Met** (closes on merge).
+- **`cra` nit #2017:** `outside_proposal` says «ausserhalb des Zeitraums des Vorschlags». Met.
+- UXR-365/366 (order and wording of the grade line) are `uxa`'s. Clinically: the amber lines (refused rows, grade delta) now come before the neutral count, and «Die Dienste sind in der Woche markiert» is true (`cellStatusText` «… fehlt»). No objection.
+- UXR-367/368 (period named on a superseded proposal): «Ihre Änderungen wurden nicht gespeichert … es wurde nichts eingeteilt» is checked by e2e (no assignment in the month). The safety direction is correct.
+- **CGR-313:** see CGR-317. `handChangeParts(d, reasons)` treats `cell_full` and `cell_has_order` as `COVERED_REFUSALS` (`proposal.ts:242`). It falls back to the old, over-reporting wording when the reasons cannot be read or their count differs (`:233`); that fallback is correct.
+- **CI (job logs, read by me):** `app` 142980994573 «2397 passed»; `e2e` 142980994816 «287 passed»; `db`, `ui-screenshots`, `staging` (dry run), `codeql` success (check runs).
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-317** | #2072 R4, CGR-313 wording | **blocking** for the #2072 gate; S2 | A refusal `cell_has_order` is raised for a gap order in state **`prepared` or `sent`** (`institution_apply_draft.sql:157-161`). Neither state covers the place. `prepared` is not sent at all; `sent` waits for a team. The app itself calls these «Auftrag vorbereitet, nicht gesendet» and «Angebot versandt · noch nicht gedeckt» (`rules.ts:387`, `:412-414`). R4 now says per row «durch Auftrag gedeckt», and in the summary «(Plätze sind schon gedeckt)» or «davon n offen», which leaves these places out of the open count. The old line over-reported (safe direction). The new one can under-report: a lead may read an unsent order's place as covered and not send it. Second, smaller part: `cell_full` is also returned when the count is met but the required grade is still missing and the refused person lacks it (`:185-188`). «schon besetzt» is right; «gedeckt» in the summary overstates it. **My own CGR-313 remedy proposed «durch Auftrag gedeckt»; that wording was wrong, and I correct it here.** | `proposal.ts:233-249` (`COVERED_REFUSALS`, `refusedRowReason`); unit `heim-dp-r4-hd-txt-f4.test.ts` «CGR-313» expects «Plätze sind schon gedeckt» for `["cell_full","cell_has_order"]`; gap-order states `20261021000162_hd2_gap_order.sql:45` (`prepared`, `sent`, `discarded`, `withdrawn`; no covered state) | (1) `cell_has_order` is **not** counted as covered: per row a reason that names the order without claiming coverage (for example «externer Auftrag vorbereitet oder versandt, siehe Woche»; final wording `uxa`), and the summary counts it among the places that are not yet covered (or as its own part «davon n mit externem Auftrag»), never under «gedeckt». (2) The summary uses «schon besetzt» for `cell_full`, not «gedeckt». (3) Unit: `["cell_has_order"]` → no «gedeckt» in the summary or the row; `["cell_full","cell_has_order"]` → the order row is not in a «gedeckt» count. |
+| **CGR-316** | Staffing rule without a date (pre-existing since 0159; made explicit by R3) | advisory, S2 (before real data) | `institution_plan` reads the one current rule for every day shown (`institution_plan.sql:125`, no date). A lowering, a raise or a note confirmation therefore also changes the `required`, `missing` and `status` of **past** days. A day that was understaffed under the rule in force then shows `ok` after a later lowering (pgTAP 202 shows this for planned days). The audit row keeps `previous` and `lowered`, so the history can be rebuilt by hand. The plan view of a past day no longer shows the minimum that applied then. For incident review and quality evidence, a home must be able to show which minimum applied on a given day. R3's text «an jedem Tag» is true; the finding is about the behaviour, not the text | `institution_plan.sql:125`; pgTAP 202 tests 5–6, 9–10, 13; audit `institution_set_staffing_rule` `changed.previous`, `changed.lowered` | Named follow-up (`po` places it; not in HEIM-DP-R, no feature outside the block): either the rule is versioned (`valid_from`) and the plan reads the rule in force on each day, or days before today are shown against the rule then in force, read from the audit. pgTAP: lower 3 → 2 today; yesterday's cell with 2 persons still shows `gap` against 3. Until then the advisory stands; no real data (D-1). |
+
+### Findings closed or met
+
+| ID | Status | Evidence |
+|---|---|---|
+| CGR-312 | met on #2072 `f162dbd2`; closes on merge | `day-plan-client.tsx:225`, `held-by-take.tsx` `pickHeld`, `day-plan-labels.ts` `heldByTakeLine`; unit «CGR-312» (3 tests); `app` 142980994573 |
+| CGR-314 (1), (2) | met on #2072 `f162dbd2`; closes on merge | `commands.ts` `withGradeUnchecked`; `page.tsx` `heim-grade-unchecked`; e2e `hd3b-f1-proposal-follow-ups.spec.ts` unconditional; `e2e` 142980994816 «287 passed» |
+| CGR-313 | **not met**: replaced by CGR-317 (the reasons are now shown, but the wording overstates the cover) | above |
+| UXR-369 (clinical part) | confirmed on #2070 `6430fec8` | pgTAP 202; `db` 142971033507 |
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2070 HEIM-DP-R R3 | `6430fec8` | **`cra-gate: #2070 6430fec8015d4cdc5e648c72a39a0f855d015313 clear`** («Simulation, synthetic data»). Merge after the founder's confirmation (FE-145 (2)), in the order of FE-145 (1). A new head needs a new gate line. |
+| #2072 HEIM-DP-R R4 | `f162dbd2` | **not clear: CGR-317 (blocking).** Re-gate on a head that meets CGR-317 (1)–(3); the rest of R4 needs no further change from `cra`. |
+| #2062 HEIM-DP-R R2 | `4d1d8ee8` | clear stands (21:17). |
+| #2065 R1 fix, #2069 R6, #2073 R5 | – | no `cra` gate (test and evidence packages; brief). R6's staging maintenance wrote only to `navora-staging` (synthetic data, audited), not to the live project. |
+
+### Decisions requested
+
+- **`eng`:** CGR-317 on #2072 (small text and test change; wording with `uxa`).
+- **`po`:** place CGR-316 on the later list (after HEIM-DP; no feature outside the active block). CGR-308 (c) unchanged in R3's list. CGR-221 (legal minimum rest, `lca`) unchanged UNKNOWN.
+- **Founder:** none from `cra`. FE-145 (2) is the founder's own confirmation; `cra`'s inputs are the three lines above.
+
+---
+
 ## 2026-12-01 21:17 CET: gate on **#2062** HEIM-DP-R R2 «a staffing rule is never lowered without confirmation, on any path» (CGR-315), head `4d1d8ee8698ad14c0941f4ff9b353cfac2bc66ba`; post-merge check of HD-3c-0-S1 (#2044, merge `eb6d1377`)
 
 Ready report [7323898514](https://github.com/Ivica1984/navora-mvp/pull/2062#issuecomment-7323898514) (20:01 UTC). Contract: brief `HEIM-DP-R.md` R2 (FE-144); the PO opened the gate window in parallel, merge after the R1 path-18 fix (*Active now* 20:39). Block HEIM-DP is active; R2 is inside it.
