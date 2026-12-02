@@ -96,7 +96,8 @@ for (const width of [390, 1440]) {
     await c.getByTestId("heim-assign-select").selectOption({ label: "Anna Muster (HF)" });
     await c.getByTestId("heim-assign").click();
     await expect(page.getByTestId("heim-message")).toHaveText("Eingeteilt.");
-    await expect(cell(page, wed, "Rhein 2", "F").getByTestId("heim-assigned")).toContainText("Anna Muster");
+    // Other home-plan tests may hold rows in the same cell; only her row is counted.
+    await expect(cell(page, wed, "Rhein 2", "F").getByTestId("heim-assigned").filter({ hasText: "Anna Muster" })).toHaveCount(1);
     await noSidewaysScroll(page);
     // Her staff list is Rhein 2 only; a person of Rhein 1 is not there.
     await page.goto(`/heim?ansicht=personal&datum=${wed}`);
@@ -113,7 +114,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByTestId("heim-scope")).toHaveText("Mitarbeitende · Station Rhein 2");
     await page.goto(`/heim?ansicht=woche&datum=${wed}`);
     await onlyRhein2(page);
-    await expect(cell(page, wed, "Rhein 2", "F").getByTestId("heim-assigned")).toContainText("Anna Muster");
+    await expect(cell(page, wed, "Rhein 2", "F").getByTestId("heim-assigned").filter({ hasText: "Anna Muster" })).toHaveCount(1);
     await expect(page.getByTestId("heim-assign")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /entfernen/ })).toHaveCount(0);
     await page.goto(`/heim?ansicht=personal&datum=${wed}`);
