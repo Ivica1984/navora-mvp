@@ -3,6 +3,7 @@ import { minutesBack, zurichDay } from "../e2e/support/durchgang-time";
 import { TAKE_HEADING } from "@/features/field/heading";
 import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, weekStart } from "@/features/home-plan/rules";
+import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { assertBelowRowCap, bodySettleBudget, settleBody, type HandChange, path18HandChange, busyFromOrderLines, freeDayOffset, mondaysOverlapping, monthCellCodes, orderDaysFromLines, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, stagingTarget, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
@@ -723,8 +724,12 @@ test("path 9: the home orders a split gap as one order, the nurse takes it, /fie
     .toContainText(`${BOTH} (8 Std. 30 Min.)`);
   await takeAsHerself(page, when);
   await page.goto(`/field?datum=${day}`);
-  const block1 = page.getByRole("article", { name: /07:00 – 11:30/ });
-  const block2 = page.getByRole("article", { name: /16:00 – 20:00/ });
+  // R6 fix (staging-smoke 46780992723): a take of an earlier run on the same day, ended when the R6 maintenance withdrew
+  // its order, still shows as «Nicht mehr deine Schicht» by design; only this run's active cards are counted (one each).
+  const activeCard = (name: RegExp) => page.getByRole("article", { name })
+    .filter({ hasNot: page.getByTestId("visit-status").filter({ hasText: TAKE_ENDED_STATUS }) });
+  const block1 = activeCard(/07:00 – 11:30/);
+  const block2 = activeCard(/16:00 – 20:00/);
   await expect(block1).toHaveCount(1);
   await expect(block2).toHaveCount(1);
   await expect(block1.getByTestId("take-blocks")).toHaveText(`Teil 1 von 2 · Geteilter Dienst ${BOTH}`);

@@ -354,7 +354,8 @@ describe("settleBody / bodySettleBudget (R6 fix, staging-smoke 46772397903 job 1
   });
   it("the body budget is at most BODY_SETTLE_MS and never runs past ACTION_BUDGET_MS", () => {
     expect(bodySettleBudget(585)).toBe(BODY_SETTLE_MS);
-    expect(bodySettleBudget(ACTION_BUDGET_MS - 2_000)).toBe(2_000);
+    expect(bodySettleBudget(ACTION_BUDGET_MS - 1_000)).toBe(1_000);
+    expect(BODY_SETTLE_MS).toBe(2_000);
     expect(bodySettleBudget(ACTION_BUDGET_MS + 5_000)).toBe(0);
     expect(BODY_SETTLE_MS).toBeLessThan(ACTION_BUDGET_MS);
   });
@@ -363,5 +364,17 @@ describe("settleBody / bodySettleBudget (R6 fix, staging-smoke 46772397903 job 1
     const spec = readFileSync("tests/staging-smoke/founder-click-paths.spec.ts", "utf8");
     expect(spec).not.toMatch(/await\s+res\.finished\(\)/);
     expect(spec).toMatch(/settleBody\(res\.finished\(\), bodySettleBudget\(headerMs\)\)/);
+  });
+});
+
+describe("staging-smoke path 9 counts only active take cards (R6 fix, staging-smoke 46780992723)", () => {
+  it("an ended take of an earlier run on the same day is not counted; each block still needs exactly one card", async () => {
+    const { readFileSync } = await import("node:fs");
+    const spec = readFileSync("tests/staging-smoke/founder-click-paths.spec.ts", "utf8");
+    const path9 = spec.slice(spec.indexOf('test("path 9:'), spec.indexOf("// HD-3a-F3 path 11"));
+    expect(path9).toMatch(/filter\(\{ hasNot: page\.getByTestId\("visit-status"\)\.filter\(\{ hasText: TAKE_ENDED_STATUS \}\) \}\)/);
+    expect(path9).toMatch(/const block1 = activeCard\(\/07:00 – 11:30\/\);/);
+    expect(path9).toMatch(/await expect\(block1\)\.toHaveCount\(1\);/);
+    expect(path9).toMatch(/await expect\(block2\)\.toHaveCount\(1\);/);
   });
 });
