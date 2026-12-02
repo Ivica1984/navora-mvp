@@ -22,7 +22,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(105);
+select plan(106);
 
 create function pg_temp.act_as(uid text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
@@ -207,8 +207,15 @@ select is(pg_temp.cmd(pg_temp.lead(), format('select public.institution_mark_rul
 select is((select e -> 'effective' from jsonb_array_elements(pg_temp.cmd(pg_temp.lead(),
   format('select public.institution_rule_notes(%L)', pg_temp.inst())) -> 'notes') e where (e ->> 'id')::uuid = pg_temp.id('n1')),
   'true'::jsonb, 'confirmed note is effective');
+-- HEIM-DP-R R2 (CGR-315, migration 0201): 2 with one HF -> 3 without a grade drops the HF requirement, i.e. lowers; the
+-- plain form sends the confirmation and the value it showed (as the app does), a call without them would be refused.
 select is(pg_temp.cmd(pg_temp.lead(), format('select public.institution_set_staffing_rule(%L, %L, %L, 3, null, 0)',
-  pg_temp.inst(), pg_temp.id('st'), pg_temp.id('f'))) ->> 'result', 'ok', 'another change in the plain form');
+  pg_temp.inst(), pg_temp.id('st'), pg_temp.id('f'))) ->> 'result', 'would_lower',
+  'R2 CGR-315: dropping the HF requirement without the confirmation is refused');
+select is(pg_temp.cmd(pg_temp.lead(), format('select public.institution_set_staffing_rule(%L, %L, %L, 3, null, 0, true, %L::jsonb)',
+  pg_temp.inst(), pg_temp.id('st'), pg_temp.id('f'),
+  jsonb_build_object('required_total', 2, 'required_grade', 'nurse_hf_fh', 'required_grade_count', 1))) ->> 'result', 'ok',
+  'another change in the plain form (confirmed, with the value shown)');
 select is((select jsonb_build_object('effective', e -> 'effective', 'current', e -> 'current_rule')
   from jsonb_array_elements(pg_temp.cmd(pg_temp.lead(), format('select public.institution_rule_notes(%L)', pg_temp.inst())) -> 'notes') e
   where (e ->> 'id')::uuid = pg_temp.id('n1')),
@@ -245,7 +252,7 @@ select is(pg_temp.conf_lower(pg_temp.lead(), pg_temp.id('n5'), 2, 'nurse_hf_fh',
 select is(pg_temp.rule_now(), '4|nurse_hf_fh|1', 'CGR-305 (c): the rule is still 4');
 select is((select status from public.institution_rule_notes where id = pg_temp.id('n5')), 'draft', 'would_lower leaves the note draft');
 select is(pg_temp.set_audits(), (select (v #>> '{}')::int from snap where k = 'audits_before_lower'),
-  'would_lower wrote no audit row of the existing command (rolled back)');
+  'would_lower wrote no audit row of the existing command (nothing written)');
 select is((select count(*)::int from public.institution_audit_events
            where entity_id = pg_temp.id('n5') and command = 'institution_confirm_rule_note_staffing'), 0, 'would_lower wrote no confirm audit row');
 select is(pg_temp.conf(pg_temp.lead(), pg_temp.id('n5'), 2, 'nurse_hf_fh', 1) ->> 'result', 'would_lower',
