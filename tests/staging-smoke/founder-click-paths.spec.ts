@@ -3,7 +3,7 @@ import { minutesBack, zurichDay } from "../e2e/support/durchgang-time";
 import { TAKE_HEADING } from "@/features/field/heading";
 import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, weekStart } from "@/features/home-plan/rules";
-import { assertBelowRowCap, type HandChange, path18HandChange, busyFromOrderLines, freeDayOffset, mondaysOverlapping, monthCellCodes, orderDaysFromLines, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, stagingTarget, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
+import { assertBelowRowCap, bodySettleBudget, settleBody, type HandChange, path18HandChange, busyFromOrderLines, freeDayOffset, mondaysOverlapping, monthCellCodes, orderDaysFromLines, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, stagingTarget, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
 // `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
@@ -83,10 +83,13 @@ async function finishAction(answered: Promise<Response>, started: number, label:
     actionLog.push({ label, ms, status: 0 });
     throw new Error(`staging-smoke: ${label}: keine Antwort des Servers nach ${ms} ms (Budget ${ACTION_BUDGET_MS} ms)`);
   }
-  await res.finished();
+  // R6 fix: the body's end is awaited only within bodySettleBudget (see settleBody); the step's own assertions decide.
+  const headerMs = Date.now() - started;
+  const body = await settleBody(res.finished(), bodySettleBudget(headerMs));
   const ms = Date.now() - started;
   actionLog.push({ label, ms, status: res.status() });
-  console.log(`[smoke-action] ${test.info().title.slice(0, 7)} ${label}: HTTP ${res.status()} nach ${ms} ms`);
+  console.log(`[smoke-action] ${test.info().title.slice(0, 7)} ${label}: HTTP ${res.status()} nach ${ms} ms`
+    + (body === "open" ? ` (Kopf nach ${headerMs} ms, Inhalt nach ${ms - headerMs} ms nicht abgeschlossen; weiter mit der Prüfung)` : ""));
   if (res.status() >= 500) throw new Error(`staging-smoke: ${label}: Server antwortete HTTP ${res.status()} nach ${ms} ms`);
 }
 
