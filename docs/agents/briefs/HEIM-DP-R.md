@@ -84,3 +84,21 @@ FE-089, FE-105, FE-142, FE-143, FE-144; Brief HD-3c-0, HD-3b; `ABNAHMEAKTE.md` H
 1. R1: Wie lässt sich der Monat auf Staging sicher und vollständig zurücksetzen, ohne andere Smoke-Pfade zu stören (gleiches Beispielheim)?
 2. R2: An welcher Stelle (Funktion, Rechte, Trigger) wird «kein Senken ohne Bestätigung» für jeden Aufrufer durchgesetzt, und wer ruft die alte Signatur heute noch auf?
 3. R3: Bleiben schon übernommene Dienste nach dem Senken unverändert? (Bestimmt den Wortlaut.)
+
+## PO-Abnahme 2026-12-02 09:39 (geplanter PO-Lauf, Signal (d): `ci-repeat` 10/10 von `eng` auf [#2073](https://github.com/Ivica1984/navora-mvp/pull/2073), 08:33 UTC)
+
+**PO-Status: `accepted`** für die Simulation auf dem benannten integrierten Commit `6a93445e` (Gate «Simulation, synthetische Daten»). Der Abschluss von HEIM-DP verlangt zusätzlich den Founder-Rundgang ([`HEIM-DP_RUNDGANG.md`](../../product/HEIM-DP_RUNDGANG.md)). Der PO hat keine Tests lokal ausgeführt; alle Belege sind Check-Runs, Rohprotokolle und git. Einzelheiten: `docs/product/ABNAHMEAKTE.md` §2 «HEIM-DP-R».
+
+| Kriterium | Ergebnis | Beleg |
+|---|---|---|
+| R1 Monatsübernahme auf Staging (positiv, negativ 0199, Rücksetzen) | erfüllt | #2057 → `2a191d38`, R1-Fix #2065 → `36c3e06c`; `staging-smoke` Pfad 18 grün (46818888367 auf `578e2695` nach erlaubtem Neustart bei Render-Wechsel; 46826615323 Versuch 2 auf `5da9971c`) |
+| R2 CGR-315 kein Senken ohne Bestätigung auf jedem Weg | erfüllt (CI; im Browser nicht ausführbar) | #2062 → `578e2695`, Migration 0201 auf `navora-staging` (`staging-version` 46835901700 «match 20261021000201»); pgTAP 201 in jedem `db`-Lauf von `ci-repeat` 46838974122; `cra-gate` clear `4d1d8ee8` |
+| R3 UXR-369 Wortlaut entspricht dem Verhalten | erfüllt | #2070 → `6a699b47`; `cra`, `uxa` clear `6430fec8`; Text «gilt ab sofort an jedem Tag» in `src/features/home-plan/rules.ts`; Pfad 17 grün |
+| R4 HD-TXT-F4 benannte Befunde | erfüllt | #2072 → `4016b215`; `cra`, `uxa`, `aia` clear `a2a89687`; Pfad 18 zeigt den R4-Text |
+| R5 Schutztest `home-plan/robustness` | erfüllt | #2073 → `5da9971c`; `tests/unit/heim-dp-r5-robustness-guard.test.ts`; `aia` Review 126/128 AUT-295 erfüllt |
+| R6 roter Pfad nennt die Ursache | erfüllt | #2069 → `b27d2f58`, #2089, #2092; Smoke-Protokolle nennen die Ursache (z. B. `57014` bei 46826615323 Versuch 1) |
+| `ci` grün auf den Merge-Commits | erfüllt | Merge- und Post-Merge-Einträge 2026-12-01 23:39 bis 2026-12-02 08:39; `ci` 46835901568 auf `6a93445e` `success` |
+| `ci-repeat` 10/10 auf einem Commit mit R1–R6 | erfüllt | 46838974122 auf `6a93445e`, 22/22, Fenster 09:11–09:29; `db` ×10 «Files=198, Tests=8331 … PASS», `e2e` ×10 «287 passed», 0 skipped/flaky |
+| `staging-smoke` über alle Pfade auf einem benannten Commit | erfüllt | 46818888367 auf `578e2695` (einziger Neustart nach bewiesenem Render-Wechsel); Laufzeitcode bis `6a93445e` unverändert (git) |
+| Rundgang-Anleitung `po` mit `eng` | erfüllt | `docs/product/HEIM-DP_RUNDGANG.md` (aus `eng`-Entwurf #2107) |
+| Persönliche Prüfung des Founders | **OPEN** | Rückmeldung auf #1994 |
