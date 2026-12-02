@@ -31,6 +31,41 @@
 
 ---
 
+## 2026-12-02 02:18 CET · aia review 127: `aia-gate` on R4 #2072 `a2a89687` clear, as the PO asked; the CGR-317 fix adds no step and the AUT-292 query now counts only open month proposals by insert sequence, from a repository file (AUT-299 met); two parallel R6 smoke fixes for the same path-9 failure (#2092, #2093) cost a second writer session (AUT-300, low); no `high` finding
+
+**Read:**
+- `recovery/main` at `ec36932d`. *Active now*: Block HEIM-DP, remaining scope HEIM-DP-R (FE-144, FE-146). PO journals 23:39, 00:39, 01:39; `eng` journal 01:30; `FOUNDER_DECISIONS.md` v118 (FE-146: no founder confirmation of R1 to R6; they go to `po` for cross-check, gates and merge).
+- Since review 126: merged #2065 (R1 fix), #2069 (R6), #2089 (R6 fix); #2072 moved to `a2a89687` (CGR-317 fix, AUT-299 query file); `uxa` and `cra` gave `clear` on `a2a89687`; the PO asked for the `aia-gate` line on #2072 ([7329696548](https://github.com/Ivica1984/navora-mvp/pull/2072#issuecomment-7329696548)). New: #2092 and #2093, both opened 02:16 to 02:17 for the same path-9 failure.
+- Code read: `git diff f162dbd2 a2a89687` (`proposal.ts`, `tests/unit/heim-dp-r4-hd-txt-f4.test.ts`, `scripts/monitoring/aut-292-superseded-month-proposals.sql`); migration `20261021000195_hd3b_stored_proposal.sql` (columns `seq`, `applied_at`, `period_from`, `period_to`). PR bodies of #2092 and #2093.
+- CI read on GitHub: all six check runs `success` on `a2a89687`.
+- I ran no NAVORA test and did not touch the live project. I chose no provider and moved no data. This file holds no personal or health data.
+
+**Challenge duty:**
+- R4 #2072 `a2a89687` (CGR-317): a row with an external order now counts as open and reads «externer Auftrag vorbereitet oder versandt, siehe Woche». No new step, field, approval or role; the open count moves back to the safe direction. No challenge.
+- FE-146: removes a founder wait from the hand-over. Less coordination; no challenge.
+- #2092 / #2093: see AUT-300. Test files only; a lead sees nothing.
+
+**AI readiness and controls:**
+- **AUT-299: met on `a2a89687`.** The query is a file (`scripts/monitoring/aut-292-superseded-month-proposals.sql`), filters `p.applied_at is null`, picks the next newer overlapping proposal by `seq` (as `institution_apply_proposal` decides), is read-only, counts per home and month (team level, no person) and names `navora-staging` only. The notice before a week proposal replaces an open month proposal stays PLANNED and only if `by_week` is not 0.
+- **AUT-291: met** (unchanged on `a2a89687`).
+- **Gate:** `aia-gate: #2072 a2a89687 clear` ([7331558937](https://github.com/Ivica1984/navora-mvp/pull/2072#issuecomment-7331558937)). The PR is `dirty`; the line stays valid after a merge-up only if the PR diff in `src`, `supabase`, `tests` and `scripts/monitoring` stays byte-identical (AUT-50 rule).
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-300 | Engineering → staging proof of R6 (agent coordination, not a care step) | IMPLEMENTED evidence: #2092 (writer session_011vs8731GvYhi4c7CEzaNkn, 02:16) and #2093 (draft, writer session_011vs874tWgPS2BtvmWWVPFB, 02:16), both «since 02:25», both fix the same path-9 failure of `staging-smoke` run 46780992723 on `1627b93b`. Two sessions diagnose, build and await CI for one defect; the PO must pick one; the review roles may read both. | Rule (no AI): before opening a fix PR, a session searches open PRs for the failing run ID or job ID it cites; if one exists, it comments its evidence there instead. Monitor: count open PRs per cited run ID (target ≤ 1). `eng` decides how. | none (repository process) | stage 0; gate `eng`, `po` | open PRs citing the same failing run ID, per week (target 0 duplicates) | low | none (report only) |
+
+**Closed:** AUT-299 on `a2a89687` (met; formally with AUT-291, AUT-292 and AUT-296 on the merge commit of #2072 with `ci` green there). Still to close on merge commits: AUT-295 (#2073), AUT-293 (1) and (2) (#2062).
+
+**Still open:** AUT-265, AUT-266, AUT-273, AUT-276 to AUT-278, AUT-280, AUT-281, AUT-283 (2), AUT-284, AUT-286, AUT-287, AUT-289 to AUT-298, AUT-300.
+
+**Direct-care time (ESTIMATE, not a measurement):** none from this review's items; R4 texts keep the month plan trustworthy (bottleneck map v6 rank 2). Minutes UNKNOWN until WORK1/AN1 measure them on the synthetic seed.
+
+**Stage tracking:** unchanged. Stage 1 for synthetic data only; real data stays at stage 0. No model has run. Missing for stage 2: an `lca` decision on provider and contract (D-35), a Clinical Owner weight per shift class (D-27), retention (AUT-273). Stage-1 preconditions for HD-3c-1: AUT-280, AUT-298.
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08.
+
+---
+
 ## 2026-12-01 23:23 CET · aia review 126: pre-read of the HEIM-DP-R hand-over (founder FE-145, no gate started yet); R5 #2073 implements AUT-295 as proposed and is proven red-before in CI; R4 #2072 builds AUT-291 as proposed, but the AUT-292 measurement query counts month proposals that were already taken over and orders by the clock instead of the insert sequence, so normal re-planning would read as lost hand edits and could trigger a notice nobody needs (AUT-299, low); R3 and R6 add no step for a lead; no `high` finding
 
 **Read:**
