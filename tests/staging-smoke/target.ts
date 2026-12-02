@@ -255,6 +255,29 @@ export function path18FirstDayOffset(dayOffset: number): number {
   return PATH18_FIRST_DAY + 31 * (dayOffset - 40);
 }
 
+/** One option of a row's person select in the stored proposal: its value (a person id, "" = «— Dienst entfernen —»). */
+export type HandOption = { value: string; text: string };
+/** The hand change path 18 makes: another person on row `index` (`to` is the name the lead sees), else removal of row 0. */
+export type HandChange = { kind: "person"; index: number; value: string; to: string } | { kind: "removed"; index: number };
+
+/**
+ * HD-3b-F-MONAT-STG path 18 fix (PO decision variant (a), #2057 comment 7323236565): the one row path 18 changes by hand.
+ * The first option of a row is the proposed person (`handChoices` in src/features/home-plan/proposal.ts puts it first),
+ * "" is «— Dienst entfernen —». (1) If a row offers another person, the first such row gets that person (one with the
+ * grade the shift still needs first, i.e. without «·» after the name; else any other person). (2) Only if no row offers
+ * one, row 0 is removed by hand (always allowed, the same hand change as path 13's fallback). No rows: throws (the path
+ * asserts the proposal has rows before). Test code only.
+ */
+export function path18HandChange(rows: ReadonlyArray<ReadonlyArray<HandOption>>): HandChange {
+  if (rows.length === 0) throw new RangeError("path18HandChange: the proposal has no row");
+  for (let i = 0; i < rows.length; i++) {
+    const others = rows[i].slice(1).filter((o) => o.value !== "");
+    const other = others.find((o) => !o.text.includes("·")) ?? others[0];
+    if (other) return { kind: "person", index: i, value: other.value, to: other.text.replace(/\s*·.*$/, "").replace(/\s*\([^)]*\)\s*$/, "").trim() };
+  }
+  return { kind: "removed", index: 0 };
+}
+
 /** Path 18: the Mondays of every week that has at least one day in `from`..`to` (ISO dates, `from` <= `to`). */
 export function mondaysOverlapping(from: string, to: string): string[] {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) {
@@ -275,3 +298,15 @@ function isoMonday(date: string): string {
   const wd = new Date(`${date}T12:00:00Z`).getUTCDay(); // 0 = Sunday
   return isoAddDays(date, wd === 0 ? -6 : 1 - wd);
 }
+
+/**
+ * HEIM-DP-R R6 (founder 2026-12-01 ca. 21:40, live to `eng`, «Ja, messen und bis 60 s warten»): the longest the smoke
+ * waits for the complete answer of one server action. Measured on `navora-staging` (Render plan free, CPU limit 0.15):
+ * a month proposal needs 6.1–7.4 s of solver time alone (app log `draft.proposed`, 2026-12-01 19:12–19:32 UTC), plus
+ * the database write and the page it renders; the former fixed 20 s on the next screen was shorter than that answer.
+ * A budget, not a retry: one click, one answer, its duration in the log; no assertion is relaxed.
+ */
+export const ACTION_BUDGET_MS = 60_000;
+
+/** R6: how long after a click a POST must have started to count as a server action (else the click was a link). */
+export const ACTION_START_GRACE_MS = 3_000;
