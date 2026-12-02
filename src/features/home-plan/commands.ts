@@ -18,7 +18,7 @@ import {
 } from "./planning-inputs";
 import { parseShownRule, withLowerRequest, withRuleLowerRequest } from "./rule-notes";
 import { validateSplitShift } from "./split";
-import { ABSENCE_KINDS, HOME_PLAN_PATH, isPlanningRule, parseRules, safeReturnPath, sameOrderChoice, carriesApplyRun, withAffected, withApplyRun, withDraftCounts, withGradeDelta, withGradeUnchecked, withHandChanges, withMessage, withProposal, withWarning, withoutProposal } from "./rules";
+import { ABSENCE_KINDS, HOME_PLAN_PATH, STATION_ROLES, isPlanningRule, parseRules, safeReturnPath, sameOrderChoice, carriesApplyRun, withAffected, withApplyRun, withDraftCounts, withGradeDelta, withGradeUnchecked, withHandChanges, withMessage, withProposal, withWarning, withoutProposal } from "./rules";
 
 const uuid = z.uuid();
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -695,4 +695,25 @@ export async function deleteRuleNote(form: FormData) {
   const back = safeReturnPath(form.get("back"));
   const v = parse(z.object({ institution: uuid, note: uuid }), { institution: str(form, "institution"), note: str(form, "note") }, back);
   await runNote("institution_delete_rule_note", { p_institution_id: v.institution, p_note_id: v.note }, "note_deleted", "note_deleted", back);
+}
+
+// HEIM-ACL (founder 2026-12-02): the home lead gives a station lead or a staff member access to one station, by the
+// e-mail of an account made by hand (FE-067), and withdraws it. The database checks the lead, the station and the
+// account again; the screen only words its answer.
+export async function grantAccess(form: FormData) {
+  const back = safeReturnPath(form.get("back"));
+  const v = parse(z.object({
+    institution: uuid, email: z.string().trim().min(3).max(254), role: z.enum(STATION_ROLES), station: uuid,
+  }), {
+    institution: str(form, "institution"), email: str(form, "email"), role: str(form, "role"), station: str(form, "station"),
+  }, back);
+  await run("institution_grant_access", {
+    p_institution_id: v.institution, p_email: v.email, p_role: v.role, p_station_id: v.station,
+  }, "access_granted", back);
+}
+
+export async function revokeAccess(form: FormData) {
+  const back = safeReturnPath(form.get("back"));
+  const v = parse(z.object({ institution: uuid, user: uuid }), { institution: str(form, "institution"), user: str(form, "user") }, back);
+  await run("institution_revoke_access", { p_institution_id: v.institution, p_user_id: v.user }, "access_revoked", back);
 }

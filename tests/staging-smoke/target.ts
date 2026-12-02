@@ -344,3 +344,27 @@ export async function settleBody(finished: Promise<unknown>, budgetMs: number): 
     if (timer !== undefined) clearTimeout(timer);
   }
 }
+
+/**
+ * HEIM-ACL path 19 (founder decision 2026-12-02): the two station accounts the founder makes by hand on staging
+ * (FE-067; e-mail confirmed, own password). Their passwords come only from these two repository secrets. Like
+ * `smokeAccounts` it never skips: a missing secret fails path 19 and names only the variable names.
+ */
+export const STATION_SMOKE_EMAILS = Object.freeze({
+  stationLead: "stationsleitung.test@navora.test",
+  staff: "mitarbeit.test@navora.test",
+});
+const STATION_PASSWORD_VARS = Object.freeze({
+  stationLead: "STAGING_SMOKE_PW_STATIONSLEITUNG",
+  staff: "STAGING_SMOKE_PW_MITARBEIT",
+});
+export type StationSmokeRole = keyof typeof STATION_SMOKE_EMAILS;
+
+export function stationSmokeAccounts(env: Env): Record<StationSmokeRole, { email: string; password: string }> {
+  const roles = Object.keys(STATION_PASSWORD_VARS) as StationSmokeRole[];
+  const missing = roles.filter((r) => !(env[STATION_PASSWORD_VARS[r]] ?? "").trim()).map((r) => STATION_PASSWORD_VARS[r]);
+  if (missing.length) throw new Error(`staging-smoke: missing secrets ${missing.join(", ")}`);
+  const out = {} as Record<StationSmokeRole, { email: string; password: string }>;
+  for (const r of roles) out[r] = { email: STATION_SMOKE_EMAILS[r], password: (env[STATION_PASSWORD_VARS[r]] as string).trim() };
+  return out;
+}

@@ -4,7 +4,7 @@ import { TAKE_HEADING } from "@/features/field/heading";
 import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
-import { assertBelowRowCap, bodySettleBudget, settleBody, type HandChange, path18HandChange, busyFromOrderLines, freeDayOffset, mondaysOverlapping, monthCellCodes, orderDaysFromLines, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, stagingTarget, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
+import { assertBelowRowCap, bodySettleBudget, settleBody, type HandChange, path18HandChange, busyFromOrderLines, freeDayOffset, mondaysOverlapping, monthCellCodes, orderDaysFromLines, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, stagingTarget, stationSmokeAccounts, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
 // `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
@@ -1387,4 +1387,76 @@ test("path 18: the home changes one row of a month proposal by hand, takes it ov
   }
   await page.goto(`/heim?ansicht=monat&datum=${from}`);
   expect(shiftsShown(await monthCells(page, from, to)), "staging-smoke path 18 reset: the month still shows shifts").toBe(0);
+});
+
+// HEIM-ACL path 19 (founder decision 2026-12-02, #1994 7350679433): «die Stationsleitung soll nur ihre eigene Station
+// sehen dürfen, mit Passwort einloggen; das gleiche gilt für die Mitarbeitenden und die Heimleitung». The home lead
+// gives the two station accounts (made by hand by the founder, FE-067) access to «Rhein 2»; each signs in with her own
+// password and sees only Rhein 2; the staff member has no form; the lead withdraws both and the staff member sees no
+// home any more. Nothing is planned on staging (read only, except the two accesses, which end withdrawn).
+test("path 19: the lead gives station accesses, station lead and staff see only Rhein 2, the lead withdraws them (390 px)", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  const station = stationSmokeAccounts(process.env);
+  const signInAs = async (who: { email: string; password: string }) => {
+    await page.context().clearCookies();
+    await page.goto("/login");
+    await page.getByLabel("E-Mail").fill(who.email);
+    await page.getByLabel("Passwort").fill(who.password);
+    await page.getByRole("button", { name: "Anmelden" }).click();
+    await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+  };
+  const accessRow = (email: string) => page.getByTestId("heim-access-member").filter({ hasText: email });
+  const grant = async (email: string, role: string) => {
+    await page.goto("/heim?ansicht=einstellungen");
+    const form = page.getByTestId("heim-access-form");
+    await form.getByTestId("heim-access-email").fill(email);
+    await form.getByTestId("heim-access-role").selectOption({ label: role });
+    await form.getByTestId("heim-access-station").selectOption({ label: "Rhein 2" });
+    await submitAndWait(page, form.getByTestId("heim-access-grant"), "grant");
+    await expect(page.getByTestId("heim-message")).toHaveText(messageText("access_granted")!.text);
+    await expect(accessRow(email)).toContainText(`${role} · Station Rhein 2`);
+  };
+  const revoke = async (email: string) => {
+    await page.goto("/heim?ansicht=einstellungen");
+    if ((await accessRow(email).count()) === 0) return;
+    await submitAndWait(page, accessRow(email).getByTestId("heim-access-revoke"), "revoke");
+    await expect(page.getByTestId("heim-message")).toHaveText(messageText("access_revoked")!.text);
+    await expect(accessRow(email)).toHaveCount(0);
+  };
+  const onlyRhein2 = async () => {
+    await expect(page.locator('[data-testid="heim-cell"]').first()).toBeVisible();
+    await expect(page.locator('[data-testid="heim-cell"]:not([data-station="Rhein 2"])')).toHaveCount(0);
+  };
+
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await clickAndSettle(page, page.getByTestId("heim-load-example"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+  await expect(page.getByTestId("heim-scope")).toHaveText("Heimleitung · alle Stationen");
+  await grant(station.stationLead.email, "Stationsleitung");
+  await grant(station.staff.email, "Mitarbeitende");
+
+  await signInAs(station.stationLead);
+  await expect(page).toHaveURL(/\/heim/);
+  await expect(page.getByTestId("heim-scope")).toHaveText("Stationsleitung · Station Rhein 2");
+  await onlyRhein2();
+  await expect(page.getByRole("link", { name: "Einstellungen" })).toHaveCount(0);
+
+  await signInAs(station.staff);
+  await expect(page).toHaveURL(/\/heim/);
+  await expect(page.getByTestId("heim-scope")).toHaveText("Mitarbeitende · Station Rhein 2");
+  await onlyRhein2();
+  await expect(page.getByTestId("heim-assign")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  await signIn(page, "kunde");
+  await revoke(station.staff.email);
+  await revoke(station.stationLead.email);
+  await signInAs(station.staff);
+  await page.goto("/heim");
+  await expect(page.getByTestId("heim-no-institution")).toBeVisible();
 });

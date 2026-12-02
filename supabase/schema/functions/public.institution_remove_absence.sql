@@ -13,7 +13,11 @@ declare
 begin
   perform private.assert_access_open();  -- LEAVE1-3
   select * into a from public.institution_absences where id = p_absence_id for update;
-  if a.id is null or not private.is_institution_member(a.institution_id, array['lead', 'planner']) then
+  -- HEIM-ACL: a station lead removes absences only of people of her own station.
+  if a.id is null or not private.is_institution_member(a.institution_id, array['lead', 'planner', 'station_lead'])
+     or (not private.is_institution_member(a.institution_id, array['lead', 'planner'])
+         and not private.institution_can_edit_station(
+               a.institution_id, (select p.home_station_id from public.institution_staff p where p.id = a.staff_id))) then
     return jsonb_build_object('result', 'rejected');
   end if;
   delete from public.institution_absences where id = a.id;

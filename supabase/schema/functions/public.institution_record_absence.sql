@@ -13,7 +13,9 @@ declare
   new_id uuid;
 begin
   perform private.assert_access_open();  -- LEAVE1-3
-  if p_institution_id is null or not private.is_institution_member(p_institution_id, array['lead', 'planner']) then
+  -- HEIM-ACL: a station lead records absences only for people of her own station (checked after the lock below).
+  if p_institution_id is null
+     or not private.is_institution_member(p_institution_id, array['lead', 'planner', 'station_lead']) then
     return jsonb_build_object('result', 'rejected');
   end if;
   -- HD-3a (FE-119, FE-120): only the four neutral types; never a sickness type, never a reason (no health data).
@@ -23,6 +25,10 @@ begin
   select * into p from public.institution_staff where id = p_staff_id and institution_id = p_institution_id for update;
   if p.id is null then
     return jsonb_build_object('result', 'invalid', 'problems', jsonb_build_array('not_found'));
+  end if;
+  if not private.is_institution_member(p_institution_id, array['lead', 'planner'])
+     and not private.institution_can_edit_station(p_institution_id, p.home_station_id) then
+    return jsonb_build_object('result', 'rejected');
   end if;
   if p_starts_on is null or p_ends_on is null or p_ends_on < p_starts_on or p_ends_on - p_starts_on > 366 then
     return jsonb_build_object('result', 'invalid', 'problems', jsonb_build_array('dates_not_valid'));

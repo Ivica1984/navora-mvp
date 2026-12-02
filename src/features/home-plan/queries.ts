@@ -8,7 +8,7 @@ import { errorFields, logEvent } from "@/lib/log";
 import { readDraftPlan, type DraftPlan } from "./draft-screen";
 import { parseStoredProposal, type StoredProposal } from "./proposal";
 import { parseRuleNotes, type RuleNote } from "./rule-notes";
-import { withKnownRules, type InstitutionRole, type Plan, type RunRefusal } from "./rules";
+import { withKnownRules, type AccessMember, type InstitutionRole, type Plan, type RunRefusal } from "./rules";
 
 export type MyInstitution = { id: string; display_name: string; kind: string; role: InstitutionRole; simulation: boolean };
 
@@ -128,4 +128,16 @@ export async function getRuleNotes(institutionId: string): Promise<RuleNote[] | 
     return null;
   }
   return parseRuleNotes(data);
+}
+
+/** HEIM-ACL: the station accesses of the home (lead only; the database refuses everybody else). */
+export async function getAccessList(institutionId: string): Promise<AccessMember[] | null> {
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.rpc("institution_access_list" as never, { p_institution_id: institutionId } as never);
+  if (error) {
+    logEvent("warn", "query.failed", { op: "institution_access_list", ...errorFields(error) });
+    return null;
+  }
+  const r = (data ?? {}) as { result?: string; members?: AccessMember[] };
+  return r.result === "ok" ? (r.members ?? []) : null;
 }

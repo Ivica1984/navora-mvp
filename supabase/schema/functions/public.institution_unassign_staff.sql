@@ -13,7 +13,9 @@ declare
 begin
   perform private.assert_access_open();  -- LEAVE1-3
   select * into a from public.institution_assignments where id = p_assignment_id for update;
-  if a.id is null or not private.is_institution_member(a.institution_id, array['lead', 'planner']) then
+  -- HEIM-ACL: the lead and the planner everywhere, a station lead only in her own station.
+  if a.id is null or not private.is_institution_member(a.institution_id, array['lead', 'planner', 'station_lead'])
+     or not private.institution_can_edit_station(a.institution_id, a.station_id) then
     return jsonb_build_object('result', 'rejected');
   end if;
   delete from public.institution_assignments where id = a.id;
