@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 import { zurichDay } from "./support/durchgang-time";
-import { addDays, dayLabel, monthLabel, weekStart } from "@/features/home-plan/rules";
+import { addDays, dayLabel, messageText, monthLabel, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { draftPeriodRange } from "@/features/home-plan/draft-screen";
 
 // HD-3b-F-MONAT (founder decision 2026-12-01 ca. 01:30, #1994 7296174841): the Heimleitung proposes a whole MONTH from the
@@ -126,13 +126,45 @@ test("HD-3b-F-MONAT: a newer week proposal inside the month replaces the month p
   const weekId = /vorschlag=([0-9a-f-]{36})/.exec(page.url())![1];
 
   await page.goto(`/heim?ansicht=vorschlag&bereich=monat&datum=${month.from}&vorschlag=${monthId}`);
-  await expect(page.getByTestId("heim-draft-superseded")).toHaveText(
-    "Es gibt einen neueren Vorschlag für diesen Zeitraum oder einen Teil davon. Dieser hier kann nicht mehr übernommen werden.");
+  // HD-TXT-F4 (UXR-368): the replaced month view names the week of the newer proposal, in the text and in the link.
+  await expect(page.getByTestId("heim-draft-superseded")).toHaveText(/^Es gibt einen neueren Vorschlag für diesen Zeitraum oder einen Teil davon\. Der neuere Vorschlag gilt für KW \d+(\/\d{4})?\. Dieser hier kann nicht mehr übernommen werden\.$/);
+  await expect(page.getByTestId("heim-draft-newest")).toHaveText(/^Neuesten Vorschlag öffnen \(KW \d+(\/\d{4})?\)$/);
   await expect(page.getByTestId("heim-draft-apply")).toHaveCount(0);
   await page.getByTestId("heim-draft-newest").click();
   await expect(page).toHaveURL(new RegExp(`vorschlag=${weekId}`));
   await expect(page).toHaveURL(/bereich=woche/);
   await expect(page.getByTestId("heim-draft")).toHaveAttribute("data-proposal", weekId);
   expect(psql(`select count(*) from public.institution_draft_runs where id in ('${monthId}', '${weekId}')`)).toBe("0");
+  await noSideScroll(page);
+});
+
+// HD-TXT-F4 (UXR-367): «übernehmen» of a month proposal after a newer WEEK proposal inside it lands on that week; the
+// hand changes cannot be made again there, so the message names the week and says they were not saved.
+test("HD-TXT-F4: a refused month take-over names the newer week and says the hand changes were not saved (390 px)", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const month = draftPeriodRange("monat", addDays(zurichDay(), 450));
+  usedMonths.push(month);
+  await signIn(page);
+  await proposeMonth(page, month.from);
+  const draft = page.getByTestId("heim-draft");
+  const monday = weekStart(addDays(month.from, 10));
+  const other = await page.context().newPage();
+  await other.setViewportSize({ width: 390, height: 844 });
+  await other.goto(`/heim?ansicht=woche&datum=${monday}`);
+  await other.getByTestId("heim-draft-start").click();
+  await expect(other).toHaveURL(/vorschlag=[0-9a-f-]{36}/);
+  const weekId = /vorschlag=([0-9a-f-]{36})/.exec(other.url())![1];
+  await other.close();
+
+  await draft.getByTestId("heim-draft-apply-top").click();
+  await expect(page).toHaveURL(new RegExp(`vorschlag=${weekId}`));
+  const message = page.getByTestId("heim-message");
+  await expect(message).toHaveAttribute("role", "alert");
+  await expect(message).toHaveText(messageText("proposal_superseded_other", { applied: 0, refused: 0, periodTitle: periodTitle("woche", monday, zurichDay()) })!.text);
+  await expect(message).toContainText("Ihre Änderungen wurden nicht gespeichert.");
+  await expect(message).not.toContainText("hier noch einmal");
+  expect(psql(`select count(*) from public.institution_assignments a join public.institution_staff s on s.id = a.staff_id
+               where s.institution_id = '${INST}' and a.work_date between '${month.from}' and '${month.to}'`)).toBe("0");
   await noSideScroll(page);
 });

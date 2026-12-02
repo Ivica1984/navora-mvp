@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  ACTION_BUDGET_MS,
+  BODY_SETTLE_MS,
+  bodySettleBudget,
+  settleBody,
   API_ROW_CAP,
   assertBelowRowCap,
   busyFromOrderLines,
@@ -295,6 +299,22 @@ describe("mondaysOverlapping", () => {
   });
 });
 
+describe("R6: every click of the staging smoke waits for the server answer it causes", () => {
+  it("has no bare .click() except sign-in, links and <details> summaries", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("tests/staging-smoke/founder-click-paths.spec.ts", "utf8");
+    const bare = src.split("\n").filter((l) => /\.click\(\)/.test(l))
+      .filter((l) => !/Anmelden|heim-staff-link|heim-draft-day-summary|Zeiten ansehen und korrigieren|await button\.click\(\)|await target\.click\(\)/.test(l));
+    expect(bare).toEqual([]);
+  });
+
+  it("waits at most 60 s for one answer and 3 s for an action to start (founder 2026-12-01)", async () => {
+    const t = await import("../staging-smoke/target");
+    expect(t.ACTION_BUDGET_MS).toBe(60_000);
+    expect(t.ACTION_START_GRACE_MS).toBe(3_000);
+  });
+});
+
 describe("path18HandChange (PO decision variant (a))", () => {
   const me = { value: "p-me", text: "Anna Muster (80 %)" };
   const remove = { value: "", text: "— Dienst entfernen —" };
@@ -318,5 +338,43 @@ describe("path18HandChange (PO decision variant (a))", () => {
   });
   it("refuses a proposal without rows", () => {
     expect(() => path18HandChange([])).toThrow(RangeError);
+  });
+});
+
+describe("settleBody / bodySettleBudget (R6 fix, staging-smoke 46772397903 job 143091631933)", () => {
+  it("a body that never settles does not hold the step longer than its budget (the path-1 hang)", async () => {
+    const never = new Promise<never>(() => {});
+    const t0 = Date.now();
+    await expect(settleBody(never, 50)).resolves.toBe("open");
+    expect(Date.now() - t0).toBeLessThan(1_000);
+  });
+  it("a settled body is «complete», also when finished() rejects (the status line is already known)", async () => {
+    await expect(settleBody(Promise.resolve(null), 1_000)).resolves.toBe("complete");
+    await expect(settleBody(Promise.reject(new Error("aborted")), 1_000)).resolves.toBe("complete");
+  });
+  it("the body budget is at most BODY_SETTLE_MS and never runs past ACTION_BUDGET_MS", () => {
+    expect(bodySettleBudget(585)).toBe(BODY_SETTLE_MS);
+    expect(bodySettleBudget(ACTION_BUDGET_MS - 1_000)).toBe(1_000);
+    expect(BODY_SETTLE_MS).toBe(2_000);
+    expect(bodySettleBudget(ACTION_BUDGET_MS + 5_000)).toBe(0);
+    expect(BODY_SETTLE_MS).toBeLessThan(ACTION_BUDGET_MS);
+  });
+  it("the smoke awaits res.finished() only through settleBody (no unbounded wait)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const spec = readFileSync("tests/staging-smoke/founder-click-paths.spec.ts", "utf8");
+    expect(spec).not.toMatch(/await\s+res\.finished\(\)/);
+    expect(spec).toMatch(/settleBody\(res\.finished\(\), bodySettleBudget\(headerMs\)\)/);
+  });
+});
+
+describe("staging-smoke path 9 counts only active take cards (R6 fix, staging-smoke 46780992723)", () => {
+  it("an ended take of an earlier run on the same day is not counted; each block still needs exactly one card", async () => {
+    const { readFileSync } = await import("node:fs");
+    const spec = readFileSync("tests/staging-smoke/founder-click-paths.spec.ts", "utf8");
+    const path9 = spec.slice(spec.indexOf('test("path 9:'), spec.indexOf("// HD-3a-F3 path 11"));
+    expect(path9).toMatch(/filter\(\{ hasNot: page\.getByTestId\("visit-status"\)\.filter\(\{ hasText: TAKE_ENDED_STATUS \}\) \}\)/);
+    expect(path9).toMatch(/const block1 = activeCard\(\/07:00 – 11:30\/\);/);
+    expect(path9).toMatch(/await expect\(block1\)\.toHaveCount\(1\);/);
+    expect(path9).toMatch(/await expect\(block2\)\.toHaveCount\(1\);/);
   });
 });

@@ -18,7 +18,7 @@ import {
 } from "./planning-inputs";
 import { parseShownRule, withLowerRequest, withRuleLowerRequest } from "./rule-notes";
 import { validateSplitShift } from "./split";
-import { ABSENCE_KINDS, HOME_PLAN_PATH, isPlanningRule, parseRules, safeReturnPath, sameOrderChoice, carriesApplyRun, withAffected, withApplyRun, withDraftCounts, withGradeDelta, withHandChanges, withMessage, withProposal, withWarning, withoutProposal } from "./rules";
+import { ABSENCE_KINDS, HOME_PLAN_PATH, isPlanningRule, parseRules, safeReturnPath, sameOrderChoice, carriesApplyRun, withAffected, withApplyRun, withDraftCounts, withGradeDelta, withGradeUnchecked, withHandChanges, withMessage, withProposal, withWarning, withoutProposal } from "./rules";
 
 const uuid = z.uuid();
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -447,7 +447,7 @@ export async function applyProposal(form: FormData) {
   if (!edited.ok) redirect(withMessage(back, edited.error));
   // HD-3b-F1 CGR-301 (a): the input of the week, read before the write, to count the places without the required grade in
   // the proposal and in the applied rows (a monitor line, no decision: the database stays the judge of every row). When
-  // the input cannot be read, there is no line (never a guessed count).
+  // the input cannot be read, there is no count (never a guessed one); HD-TXT-F4 (CGR-314 (1)) a neutral line says so.
   const plan = await getDraftPlan(v.institution, stored.from, stored.to);
   const input = plan ? draftInputFromPlan(plan, stored.from, stored.to) : null;
   const { data, error } = await supabase.rpc("institution_apply_proposal", {
@@ -469,8 +469,11 @@ export async function applyProposal(form: FormData) {
       target = withDraftCounts(withMessage(withoutProposal(back), o.code), o.applied, o.refused);
       if (d) target = withHandChanges(target, d);
       if (carriesApplyRun(o.code, o.refused)) target = withApplyRun(target, stored.id);
-      if (input && (o.code === "draft_applied" || o.code === "draft_applied_partly")) {
-        target = withGradeDelta(target, gradeDelta(input, stored.rows, appliedRows(edited.rows, (data as { refused?: unknown } | null)?.refused)));
+      if (o.code === "draft_applied" || o.code === "draft_applied_partly") {
+        // HD-TXT-F4 (CGR-314 (1), AUT-291): without the input there is no count, but a neutral line says so (never silent).
+        target = input
+          ? withGradeDelta(target, gradeDelta(input, stored.rows, appliedRows(edited.rows, (data as { refused?: unknown } | null)?.refused)))
+          : withGradeUnchecked(target);
       }
     }
   }
@@ -491,7 +494,10 @@ async function supersededTarget(
   const newerRead = newer ? await supabase.rpc("institution_draft_proposal", { p_institution_id: institution, p_proposal_id: newer }) : null;
   const n = newerRead && !newerRead.error ? parseStoredProposal(newerRead.data) : null;
   const period = n ? periodOf(n.from, n.to) : null;
-  return n && period ? withMessage(withProposal(back, n.from, n.id, period), "proposal_superseded")
+  // HD-TXT-F4 (UXR-367): when the newest proposal is of another period than the refused one, the message names it.
+  const refusedPeriod = read ? periodOf(read.from, read.to) : null;
+  const code = refusedPeriod !== null && period !== null && refusedPeriod !== period ? "proposal_superseded_other" : "proposal_superseded";
+  return n && period ? withMessage(withProposal(back, n.from, n.id, period), code)
     : withMessage(withoutProposal(back), "proposal_superseded_week");
 }
 
@@ -675,7 +681,7 @@ export async function confirmRuleNoteWish(form: FormData) {
   await runNote("institution_confirm_rule_note_wish", {
     p_institution_id: v.institution, p_note_id: v.note, p_staff_id: v.staff, p_weekday: v.weekday, p_kind: v.kind,
     p_shift_type_id: v.kind === "work" ? v.shift : null,
-  }, "note_confirmed", "note_already_confirmed", back);
+  }, "note_wish_confirmed", "note_already_confirmed", back);  // R3: a wish acts in the proposal, not in the plan cells
 }
 
 export async function markRuleNoteNotMappable(form: FormData) {

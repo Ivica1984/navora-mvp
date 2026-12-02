@@ -147,7 +147,7 @@ for (const [width, offset] of [[1440, 8], [390, 9]] as const) {
     // HD-TXT-F3 (UXR-330, CGR-296 (a)): the line sits in the always-rendered live region; plural per visit.
     await expect(page.getByTestId("day-plan-status")).toHaveAttribute("role", "status");
     await expect(page.getByTestId("day-plan-status").getByTestId("day-plan-held-by-take")).toHaveCount(1);
-    await expect(held).toHaveText("2 Einsätze gehören je zu einer laufenden Übernahme und bleiben jeweils bei der Person, die ihn übernommen hat.");
+    await expect(held).toHaveText("2 Einsätze gehören je zu einer laufenden Übernahme. Jeder bleibt bei der Person, die ihn übernommen hat.");
     await noSideScroll(page);
 
     // 3. What is proposed confirms; no refusal; the take and its block visits stay hers.
@@ -189,7 +189,7 @@ for (const [width, offset] of [[1440, 8], [390, 9]] as const) {
     const refusal = page.getByTestId("day-plan-error");
     await expect(refusal).toHaveText(`Am ${de(day)} ist kein Einsatz offen.`);
     const heldAgain = page.getByTestId("day-plan-held-by-take");
-    await expect(heldAgain).toHaveText("2 Einsätze gehören je zu einer laufenden Übernahme und bleiben jeweils bei der Person, die ihn übernommen hat.");
+    await expect(heldAgain).toHaveText("2 Einsätze gehören je zu einer laufenden Übernahme. Jeder bleibt bei der Person, die ihn übernommen hat.");
     const a = await refusal.boundingBox();
     const b = await heldAgain.boundingBox();
     expect(a && b && a.y + a.height <= b.y, "the refusal is above the take line").toBe(true);

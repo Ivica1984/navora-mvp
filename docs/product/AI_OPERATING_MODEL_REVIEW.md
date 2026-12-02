@@ -1027,6 +1027,17 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control added:** the count of replaced month proposals counts only open (not taken over) proposals, orders by the insert sequence as the database does, and lives in a repository file (AUT-299, PROPOSED, low; corrects the AUT-292 query).
 - **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
 
+**Gate R4 #2072 `a2a89687` (`aia` 2026-12-02 02:18, review 127):**
+- Label check: fixed rules, texts, a read-only SQL file and tests; no model, no provider, no data moved (D-35 rule A).
+- **Control met:** the replaced-month count counts only open proposals, orders by `seq` and lives in `scripts/monitoring/aut-292-superseded-month-proposals.sql` (AUT-299, IMPLEMENTED on the PR head, not merged).
+- `aia-gate` clear on `a2a89687`; valid after a merge-up only with a byte-identical PR diff (AUT-50).
+
+**HEIM-DP-R merged R1 to R6 (`aia` 2026-12-02 08:18, review 128):**
+- Label check: R2 is a fixed database rule (no lowering without the shown confirmation, on every path), R5 a test guard; no model, no provider, no data moved (D-35 rule A).
+- **Controls met on merge commits:** AUT-291 and AUT-292/AUT-296/AUT-299 on `4016b215`, AUT-295 on `5da9971c`; AUT-293 superseded by migration 0201 (AUT-298 stays open as the HD-3c-1 precondition).
+- **Control proposed:** the founder walk-through and a later ward-lead onboarding are generated from the tested smoke paths, never kept by hand (AUT-303, PROPOSED, low).
+- **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1155,3 +1166,5 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-01 20:20 | `aia` | §12: block «Brief HEIM-DP-R»: label check (fixed rules, texts, tests, no model); control «the robustness guard matches the resolved module, proven by a red-before probe» added (AUT-295, PROPOSED, medium); AUT-293 to close with R2. No agent added or removed |
 | 2026-12-01 21:20 | `aia` | §12: block «Pre-read R2 CGR-315 #2062»: label check (fixed rule, no model); control «an HD-3c-1 draft never sends the lowering confirmation; the box of the lead is the one write» added (AUT-298, PROPOSED, low; replaces AUT-293 (3)). No agent added or removed |
 | 2026-12-01 23:23 | `aia` | §12: block «Pre-read HEIM-DP-R hand-over R3 to R6»: label check (fixed rules, texts, tests, no model); AUT-295 and AUT-291 met on #2073 and #2072; control «the replaced-month count counts open proposals by insert sequence, from a repository file» added (AUT-299, PROPOSED, low). No agent added or removed |
+| 2026-12-02 02:18 | `aia` | §12: block «Gate R4 #2072 `a2a89687`»: AUT-299 control met on the PR head; `aia-gate` clear. No agent added or removed |
+| 2026-12-02 08:18 | `aia` | §12: block «HEIM-DP-R merged R1 to R6»: AUT-291, AUT-292, AUT-295, AUT-296, AUT-299 met on merge commits; AUT-293 superseded by migration 0201; control «walk-through and onboarding generated from the tested smoke paths» proposed (AUT-303, low). No agent added or removed |

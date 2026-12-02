@@ -1062,11 +1062,11 @@
         "institution_audit",
         "pg_advisory_xact_lock(hashtextextended('institution_staffing_rule:'",
         "shift_type_id = p_shift_type_id for update",
-        "'would_lower'",
         "p_confirm_lower",
         "'previous', previous",
-        "'stale'",
-        "p_expected_previous is distinct from previous"
+        "p_required_grade_count, p_confirm_lower, p_expected_previous)",
+        "p_expected_previous is not distinct from previous",
+        "'NVL07'"
       ]
     },
     {

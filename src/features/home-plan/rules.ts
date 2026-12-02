@@ -340,6 +340,25 @@ export function monthLabel(date: string): string {
   return `${MONTH[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}`;
 }
 
+/**
+ * HD-TXT-F4 (UXR-367, UXR-368): the short name of a proposal's period: «KW 50» (with «/2027» for another ISO year, as
+ * weekTitle) or «Dezember 2026». `from` is the period's first day.
+ */
+export function periodTitle(period: "woche" | "monat", from: string, today: string): string {
+  if (period === "monat") return monthLabel(from);
+  const year = isoWeekYear(from);
+  return year === isoWeekYear(today) ? `KW ${isoWeek(from)}` : `KW ${isoWeek(from)}/${year}`;
+}
+
+/**
+ * HD-TXT-F4 (UXR-367): a refused take-over that lands on a newest proposal of ANOTHER period (a week inside the month,
+ * a month around the week): the lead's hand changes cannot be made again there, so the text names that period and says
+ * they were not saved (no «hier noch einmal machen»). Same period: `proposal_superseded` as before.
+ */
+export function supersededOtherText(title: string): string {
+  return `Ihr Vorschlag wurde nicht übernommen, weil es einen neueren Vorschlag für diesen Zeitraum oder einen Teil davon gibt; es wurde nichts eingeteilt. Der neueste Vorschlag gilt für ${title}. Ihre Änderungen wurden nicht gespeichert.`;
+}
+
 export function isWeekend(date: string): boolean {
   const day = new Date(`${date}T00:00:00Z`).getUTCDay();
   return day === 0 || day === 6;
@@ -614,7 +633,7 @@ const PROBLEM_TEXT: Record<string, string> = {
   class_missing_not_valid: "Der Vorschlag war nicht lesbar. Es wurde nichts gespeichert. Bitte neu vorschlagen.",
   proposal_id_used: "Dieser Vorschlag gehört zu einem anderen Heim. Es wurde nichts gespeichert. Bitte neu vorschlagen.",
   outside_period: "Der Vorschlag passte nicht zur gewählten Woche. Es wurde nichts gespeichert. Bitte neu vorschlagen.",
-  outside_proposal: "Eine Änderung lag ausserhalb der Woche des Vorschlags. Es wurde nichts übernommen.",
+  outside_proposal: "Eine Änderung lag ausserhalb des Zeitraums des Vorschlags. Es wurde nichts übernommen.",  // HD-TXT-F4 (cra #2017): week or month
   // HD-3b-F1 UXR-341: the refused take-over lands on the newest proposal (option (a)), so the text names that step as done;
   // only when the newest one cannot be read does the week view say the plain fact (no step the screen does not offer).
   // HD-3b-F-MONAT: the newer proposal may be a week inside the month or a month around the week (migration 0199).
@@ -749,7 +768,9 @@ const DONE_TEXT: Record<string, string> = {
   station_added: "Station hinzugefügt.",
   shift_saved: "Dienstart gespeichert.",
   rule_saved: "Vorgabe gespeichert.",
-  rule_lowered: "Vorgabe gespeichert. Die Mindestbesetzung ist gesenkt; ab dem nächsten Vorschlag gilt sie an jedem Tag.",
+  // HEIM-DP-R R3 (UXR-369): the rule is read live by the plan (institution_plan joins it without a date) and no rule
+  // write touches an assignment (pgTAP 202), so the texts say «ab sofort … auch an schon geplanten Tagen» and what stays.
+  rule_lowered: "Vorgabe gespeichert. Die Mindestbesetzung ist gesenkt und gilt ab sofort an jedem Tag, auch an schon geplanten Tagen. Bereits eingeteilte Dienste bleiben, wie sie sind.",
   example: "Beispieldaten geladen (synthetisch).",
   order_prepared: "Auftrag vorbereitet, noch nicht gesendet. Bitte prüfen und senden.",
   order_sent: "Auftrag gesendet: Angebot an alle passenden Teams gleichzeitig.",
@@ -764,8 +785,11 @@ const DONE_TEXT: Record<string, string> = {
   threshold_saved: "Abweichungsschwelle gespeichert.",
   note_added: "Notiz gespeichert (Entwurf). Sie wirkt erst, wenn Sie sie als Regel bestätigen.",
   note_already_added: "Diese Notiz ist schon gespeichert. Nichts wurde doppelt gespeichert.",
-  note_confirmed: "Bestätigt. Ab dem nächsten Vorschlag gilt die Formularregel an jedem Tag.",
-  note_lowered: "Bestätigt. Die Mindestbesetzung ist gesenkt; ab dem nächsten Vorschlag gilt sie an jedem Tag.",
+  note_confirmed: "Bestätigt. Die Mindestbesetzung gilt ab sofort an jedem Tag, auch an schon geplanten Tagen. Bereits eingeteilte Dienste bleiben, wie sie sind; bitte offene Plätze im Plan prüfen.",
+  // R3: a confirmed wish is read only by the proposal and shown in the replacement search (replace.ts), never by the
+  // plan cells, so «ab dem nächsten Vorschlag» is true for it.
+  note_wish_confirmed: "Bestätigt. Der Wunsch wird ab dem nächsten Vorschlag beachtet und bei der Ersatzsuche angezeigt. Bereits eingeteilte Dienste bleiben, wie sie sind.",
+  note_lowered: "Bestätigt. Die Mindestbesetzung ist gesenkt und gilt ab sofort an jedem Tag, auch an schon geplanten Tagen. Bereits eingeteilte Dienste bleiben, wie sie sind.",
   note_already_confirmed: "Diese Notiz ist schon bestätigt. Nichts wurde doppelt gespeichert.",
   note_marked: "Als «nicht als Regel abbildbar» markiert. Der Plan beachtet diesen Punkt nicht.",
   note_already_marked: "Diese Notiz ist schon als «nicht als Regel abbildbar» markiert.",
@@ -801,9 +825,13 @@ function shiftClassText(affected: number): string {
 export const PROBLEM_CODES: ReadonlyArray<string> = Object.freeze(Object.keys(PROBLEM_TEXT));
 
 export function messageText(
-  code: string | undefined, counts?: { applied: number; refused: number; affected?: number },
+  code: string | undefined, counts?: { applied: number; refused: number; affected?: number; periodTitle?: string | null },
 ): { kind: "ok" | "error"; text: string } | null {
   if (!code) return null;
+  // UXR-367: the newest proposal is of another period; without its title the plain same-period text stays.
+  if (code === "proposal_superseded_other") {
+    return { kind: "error", text: counts?.periodTitle ? supersededOtherText(counts.periodTitle) : PROBLEM_TEXT.proposal_superseded };
+  }
   if (code === "shift_class_saved") return { kind: "ok", text: shiftClassText(counts?.affected ?? 0) };
   const draft = draftText(code, counts?.applied ?? 0, counts?.refused ?? 0);
   if (draft) return { kind: "ok", text: draft };
@@ -904,6 +932,13 @@ export function withGradeDelta(path: string, delta: Readonly<Record<string, numb
   const parts = GRADE_DELTA_CLASSES.filter((k) => Number.isInteger(delta[k]) && delta[k] > 0).map((k) => `${k}:${Math.min(delta[k], 9999)}`);
   if (parts.length > 0) url.searchParams.set("stufe", parts.join("."));
   else url.searchParams.delete("stufe");
+  return `${url.pathname}${url.search}`;
+}
+/** HD-TXT-F4 (CGR-314 (1), AUT-291): `stufe=ungeprueft` when the grade could not be checked (input not readable). */
+export const GRADE_UNCHECKED = "ungeprueft";
+export function withGradeUnchecked(path: string): string {
+  const url = new URL(path, "http://x");
+  url.searchParams.set("stufe", GRADE_UNCHECKED);
   return `${url.pathname}${url.search}`;
 }
 /** The classes of `stufe`, or null (anything unexpected is no line, never a guess). */

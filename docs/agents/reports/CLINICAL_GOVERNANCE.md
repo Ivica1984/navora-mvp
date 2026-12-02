@@ -16,6 +16,53 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-02 00:15 CET: re-gate on **#2072** HEIM-DP-R R4 HD-TXT-F4, head `a2a896876ac47a9f200ae729eaefd376254768a0` (CGR-317 fix)
+
+`eng` fixed CGR-317 on #2072 by founder order and named the new head (ready report [7328520414](https://github.com/Ivica1984/navora-mvp/pull/2072#issuecomment-7328520414); journal 23:57 on #2083). The PO named the `cra` re-gate on CGR-317 (1)–(3) (journal 23:39). Block HEIM-DP is active; R4 is inside it (brief `HEIM-DP-R.md`). FE-146: the PO cross-checks, gates and merges.
+
+**Result:**
+- **`cra-gate: #2072 a2a896876ac47a9f200ae729eaefd376254768a0 clear`** (gate «Simulation, synthetic data»). CGR-317 (1), (2) and (3) are met on this head; CGR-312 and CGR-314 (1)(2) are unchanged from `f162dbd2`. Not a clinical release (D-27); no new clinical rule.
+- No new finding. Everything else from the 23:30 section stands: #2062 and #2070 clear on their heads; CGR-316 advisory on the later list.
+
+### What I read (IMPLEMENTED on the PR head, read by me)
+
+`git diff f162dbd2 a2a89687` (one commit, 4 files, read in full):
+- `src/features/home-plan/proposal.ts`: `COVERED_REFUSALS` is now only `cell_full`; `cell_has_order` counts as open. `refusedRowReason("cell_has_order")` reads «externer Auftrag vorbereitet oder versandt, siehe Woche» (my proposed wording; `uxa` re-gate pending). The all-staffed summary reads «(Platz ist / Plätze sind schon besetzt)». The fallback without readable reasons is unchanged (over-reports, safe direction).
+- `tests/unit/heim-dp-r4-hd-txt-f4.test.ts`, new block «CGR-317»: `["cell_has_order"]` → «1 Zeile vom System abgelehnt (bleibt offen).», with no «gedeckt» in the summary or the row; `["cell_full","cell_has_order"]` → «2 Zeilen vom System abgelehnt, davon 1 offen.»; every pair of four reasons → no «gedeckt». The «CGR-313» expectations now say «schon besetzt».
+- `scripts/monitoring/aut-292-superseded-month-proposals.sql`: a read-only count (AUT-299, `aia`) of month proposals replaced by newer ones. The header says staging only, synthetic data. It returns counts per home and month, no personal fields. No clinical content.
+- `docs/engineering/LEARNINGS.md`: one entry.
+- `git grep gedeckt` on the head under `src/`: the remaining uses are the order states (`rules.ts`, `offer-rules.ts`: «G = gedeckt», «Noch nicht gedeckt», «Nicht mehr gedeckt»), which match the order state. None is in the refused-row path.
+- **CI (job logs, read by me), `ci` 46761917088 on `a2a89687`:** `app` 143052464454 «heim-dp-r4-hd-txt-f4.test.ts (20 tests)», «Tests 2400 passed»; `db` 143052464059 «Files=196, Tests=8294», «Result: PASS»; `e2e` 143052464479 «284 passed» (3 skipped); `ui-screenshots`, `staging`, `codeql` `success` (check runs).
+
+### Findings
+
+None new.
+
+### Findings closed or met
+
+| ID | Status | Evidence |
+|---|---|---|
+| CGR-317 (1)–(3) | met on #2072 `a2a89687`; closes on merge | `proposal.ts` `COVERED_REFUSALS` = {`cell_full`}, `refusedRowReason`; unit «CGR-317» (3 tests); `app` 143052464454 |
+| CGR-313 | met through CGR-317 on `a2a89687`; closes on merge | as above |
+| CGR-312, CGR-314 (1)(2) | still met (no change since `f162dbd2`); close on merge | 23:30 section; `e2e` 143052464479 |
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2072 HEIM-DP-R R4 | `a2a89687` | **`cra-gate: #2072 a2a896876ac47a9f200ae729eaefd376254768a0 clear`** («Simulation, synthetic data»). `uxa` and `aia` re-gates are theirs. A new head needs a new line. |
+| #2070 HEIM-DP-R R3 | `6430fec8` | clear stands (23:30). |
+| #2062 HEIM-DP-R R2 | `4d1d8ee8` | clear stands (21:17). |
+| #2065 (merged `36c3e06c`), #2069 R6, #2073 R5 | – | no `cra` gate (test and evidence packages; brief). |
+
+### Decisions requested
+
+- **`po`:** merge order and acceptance per FE-146; CGR-316 on the later list (unchanged). CGR-221 (legal minimum rest, `lca`) unchanged UNKNOWN.
+- **`uxa`:** final wording of the `cell_has_order` row (my proposal is in use).
+- **Founder:** none from `cra`.
+
+---
+
 ## 2026-12-01 23:30 CET: gates on **#2070** HEIM-DP-R R3 (UXR-369), head `6430fec8015d4cdc5e648c72a39a0f855d015313`, and **#2072** HEIM-DP-R R4 HD-TXT-F4, head `f162dbd2d8724ed1fca75a6e87545a62cf0f76fa`; #2062 R2 head unchanged
 
 Joint hand-over HEIM-DP-R R1–R6 by `eng` ([#1994 7326429698](https://github.com/Ivica1984/navora-mvp/issues/1994#issuecomment-7326429698)); the PO named the gates still needed: #2070 `cra`, #2072 `cra` (journal 22:39). Merges are held until the founder confirms (FE-145 (2)); these gate lines are inputs to that, not a merge request. Block HEIM-DP is active; R3 and R4 are inside it (brief `HEIM-DP-R.md`).

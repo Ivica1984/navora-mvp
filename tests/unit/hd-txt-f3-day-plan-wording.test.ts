@@ -18,7 +18,7 @@ describe("HD-TXT-F3 wording", () => {
 
   it("words the plural per visit, true for one take and for takes of several persons (CGR-296 (a))", () => {
     const t = heldByTakeLine(3) ?? "";
-    expect(t).toBe("3 Einsätze gehören je zu einer laufenden Übernahme und bleiben jeweils bei der Person, die ihn übernommen hat.");
+    expect(t).toBe("3 Einsätze gehören je zu einer laufenden Übernahme. Jeder bleibt bei der Person, die ihn übernommen hat.");
     expect(t).not.toMatch(/bei der übernehmenden Person\./);
     // Still only the number (CGR-137): no time, no further digit.
     expect(t.replace(/^3 /, "")).not.toMatch(/\d/);

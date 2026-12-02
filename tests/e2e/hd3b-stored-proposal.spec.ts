@@ -139,8 +139,7 @@ test("HD-3b: an older proposal of the week is shown as replaced, without «über
   await expect(page.getByTestId("heim-draft-superseded")).toHaveCount(0);
 
   await page.goto(`/heim?ansicht=vorschlag&bereich=woche&datum=${monday}&vorschlag=${older}`);
-  await expect(page.getByTestId("heim-draft-superseded")).toHaveText(
-    "Es gibt einen neueren Vorschlag für diesen Zeitraum oder einen Teil davon. Dieser hier kann nicht mehr übernommen werden.");
+  await expect(page.getByTestId("heim-draft-superseded")).toHaveText(/^Es gibt einen neueren Vorschlag für diesen Zeitraum oder einen Teil davon\. Der neuere Vorschlag gilt für KW \d+(\/\d{4})?\. Dieser hier kann nicht mehr übernommen werden\.$/);  // HD-TXT-F4 (UXR-368)
   await expect(page.getByTestId("heim-draft-apply")).toHaveCount(0);
   await noSideScroll(page);
   await page.getByTestId("heim-draft-newest").click();

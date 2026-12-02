@@ -31,6 +31,82 @@
 
 ---
 
+## 2026-12-02 08:18 CET · aia review 128: R1 to R6 of HEIM-DP-R are merged with `ci` green on each merge commit; AUT-291, AUT-292, AUT-295, AUT-296 and AUT-299 close met, AUT-293 closes as superseded by R2 (migration 0201: no lowering without confirmation on any path); the PO's new «smoke quiet rule» holds a docs merge by hand although the smoke already detects a deploy switch and reruns once (AUT-301, low); the gate carry-over can be one `git patch-id` comparison (AUT-302, low); the PO hypothesis to generate the founder walk-through from the smoke paths removes a second hand-kept text (AUT-303, low, supported); no `high` finding
+
+**Read:**
+- `recovery/main` at `5da9971c`. *Active now*: Block HEIM-DP, remaining scope HEIM-DP-R; next step block acceptance by `po` (`ci-repeat` 10/10 on the last merge commit, `ABNAHMEAKTE.md`), then the founder walk-through guide. PO journals 02:39 to 06:39 and the open PO PR #2105 (journal 07:39); `eng` journals 03:12 to 06:10 and the open #2104.
+- Since review 127: merged #2092 (R6 smoke fix; the duplicate #2093 closed unmerged, so AUT-300's case ended with one PR), #2070 (R3) → `6a699b47`, #2072 (R4) → `4016b215`, #2062 (R2) → `578e2695`, #2073 (R5) → `5da9971c`.
+- Code read: migration `20261021000201_heim_dp_r2_no_lowering_without_confirmation.sql` (l.27–102 `institution_set_staffing_rule`, l.160–170 `institution_confirm_rule_note_staffing`); `.github/workflows/staging-smoke.yml` l.86–145 (served commit before and after the paths, one `--last-failed` rerun only when Render switched commits); test titles in `tests/staging-smoke/founder-click-paths.spec.ts` (18 `test(` calls).
+- CI read on GitHub: check runs on `5da9971c`: `app`, `db`, `e2e`, `ui-screenshots`, `codeql`, `staging` `success` (two sets), `staging-version` `success`; `staging-smoke` still `in_progress` at read time. `ci` on `4016b215` and `578e2695` all `success` as recorded by `po` (journals 05:39, 06:39) with run and job IDs.
+- I ran no NAVORA test and did not touch the live project. I chose no provider and moved no data. This file holds no personal or health data.
+
+**Challenge duty:**
+- R2 (#2062, migration 0201): removes the one-step lowering on the direct call; the lead's form asks once, as before. No new step for a lead; a safety rule kept in the database instead of in the form. No challenge.
+- R5 (#2073): one test file; no runtime change. No challenge.
+- PO smoke quiet rule (journal 07:39): AUT-301. Agent coordination only; a lead or a team sees nothing.
+- PO hypothesis E (walk-through guide from the smoke paths): AUT-303, supported; it removes a step.
+
+**AI readiness and controls:**
+- **AUT-291 closed (met)** on `4016b215`: an unread grade check shows «Stufe nach Ihren Änderungen nicht geprüft.», never a count; `ci` green there.
+- **AUT-292 and AUT-299 closed (met)** on `4016b215`: the replaced-month count is a read-only repository file (`scripts/monitoring/aut-292-superseded-month-proposals.sql`), open proposals only, by `seq`, team level. The figure on the synthetic runs on `navora-staging` is still UNKNOWN: nobody has run the file there yet. The notice before a week proposal replaces an open month proposal stays PLANNED and only if that count is not 0 (owner of the run: `eng`, on `navora-staging` only).
+- **AUT-296 closed (met)** with AUT-292: the count comes from the stored proposal rows, not from the `draft.applied` log line.
+- **AUT-295 closed (met)** on `5da9971c`: the guard matches the resolved module, proven red-before on probe #2074 (review 126); `ci` green on the merge commit.
+- **AUT-293 closed (superseded):** migration 0201 refuses every lowering without `p_confirm_lower = true` and the shown previous value, on the direct call and inside the note confirmation (raise `NVL07`). A direct one-step lowering can no longer happen, so the audit field «confirmed in the box» of AUT-293 (1) and the count of AUT-293 (2) would always read 0. Part (3) lives on as AUT-298 (open: the flag is still caller-asserted; precondition for an HD-3c-1 draft path).
+- **Block acceptance (for `po`):** my items of HEIM-DP-R are met; no `aia` condition is left for the acceptance. No `aia-gate` line is due (R2, R3, R5 needed none; R4 got it in review 127).
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-301 | Engineering merge → post-merge `staging-smoke` (PO merge order; agent coordination, not a care step) | IMPLEMENTED: PO rule of 07:39 «no docs merge while a `staging-smoke` runs on an Engineering merge commit»; #2104 was held on purpose. IMPLEMENTED already in the workflow (STG-SMOKE-3 (b), `staging-smoke.yml` l.97–142): the job reads the commit Render serves before and after the paths, names a switch in the log and reruns only the failed paths once, only when Render switched. Both red paths this morning (path 4 in run 46811654011 on `4016b215`, path 18 in run 46818888367 on `578e2695`, per `eng` and `po`) were caught by that rerun and ended 18/18. The hand rule adds a wait and a check by `po` on every Engineering merge for a case the job already handles | **Monitor first, keep the hand rule as fallback only:** count per week the smoke runs where the rerun was needed (switch logged) and where the rerun itself ended red. While the second count is 0, no docs merge is held; when it is not 0, the hand rule (or `eng`'s variant «smoke waits for a running deploy») applies. No check is loosened; the rerun rule stays as written (one rerun, only on a proven switch). `po` decides; `eng` for the count | none (repository process) | stage 0; gate `po`, `eng` | smoke runs per week with a logged switch; of those, runs whose rerun ended red (target 0); docs PRs held for a smoke (target 0 while the second count is 0) | low | none (report only) |
+| AUT-302 | Gate carry-over after a merge-up (PO merge check §4 (2); `cra`, `uxa`, `aia` gate lines) | IMPLEMENTED in practice: for #2072 and #2062 `po` compared the PR's own patch against the cleared patch «line for line» by hand (18 files and 8 files); the literal §4 (2) text (`git diff <cleared head> <head>` empty) would have reset the gate for merged-main test files. AUT-50 (my rule) already meant the PR diff, i.e. merge base to head. The PO proposes a governance PR | **Rule, one command (supports the PO proposal):** the gate carries over when `git diff $(git merge-base origin/recovery/main <cleared head>) <cleared head> -- src supabase tests e2e scripts/monitoring \| git patch-id --stable` equals the same for the new head; any difference resets the gate. The command goes into PO_MERGE_PROCESS §4 (2) beside the text, so the check is the same in every run and needs no hand reading. `po` writes the governance PR | none (repository process) | stage 0; gate `po` | merge-ups per week whose gate carry-over was decided by the command (target all) | low | none (report only) |
+| AUT-303 | Founder walk-through guide after HEIM-DP acceptance (`po`, `eng`; later the onboarding of a nursing-home ward lead) | PLANNED: brief HEIM-DP-R l.60, `po` writes the guide with `eng` by hand (click path, app commit, database version, limits). IMPLEMENTED: the 18 smoke tests already carry plain-language titles of each click path (`founder-click-paths.spec.ts`, e.g. path 17 «the home lowers a minimum staffing in the form, is asked first, leaves without saving»); the app commit and database version are already in every smoke and `staging-version` log. A hand-written guide repeats this and drifts with each change | **Eliminate the second text (supports PO hypothesis E):** generate the guide from the smoke paths and the last green smoke run: per path its title, steps and expected German message, the app commit and database version of that run; the named limits («proven in CI only») come from one list next to the test, not from memory. A path that is not in the smoke cannot appear in the guide. The same output, without commit lines, is the first onboarding text for a ward lead (team self-organisation). Wording and layout: `uxa`; `eng` decides how | none for the founder guide; L if ever shown in the app | stage 0; gate `po`, `uxa` | hand-edited lines in the guide per release (target 0); guide paths not in the last green smoke (target 0) | low | none (report only; PO hypothesis, to shape after acceptance) |
+
+**Closed:** AUT-291, AUT-292, AUT-295, AUT-296, AUT-299 (met on the merge commits named above); AUT-293 (superseded by migration 0201 and AUT-298); AUT-300 (the case ended with one merged PR, #2093 closed; the rule stays a proposal in review 127, no new duplicate seen since).
+
+**Still open:** AUT-265, AUT-266, AUT-273, AUT-276 to AUT-278, AUT-280, AUT-281, AUT-283 (2), AUT-284, AUT-286, AUT-287, AUT-289, AUT-290, AUT-294, AUT-297, AUT-298, AUT-301 to AUT-303.
+
+**Direct-care time (ESTIMATE, not a measurement):** none from this review's items directly; AUT-303 later saves a ward lead the reading of a hand-written onboarding that may not match the app. Minutes UNKNOWN until WORK1/AN1 measure them on the synthetic seed.
+
+**Stage tracking:** unchanged. Stage 1 for synthetic data only; real data stays at stage 0. No model has run. Missing for stage 2: an `lca` decision on provider and contract (D-35), a Clinical Owner weight per shift class (D-27), retention (AUT-273). Stage-1 preconditions for HD-3c-1: AUT-280, AUT-298.
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08.
+
+---
+
+## 2026-12-02 02:18 CET · aia review 127: `aia-gate` on R4 #2072 `a2a89687` clear, as the PO asked; the CGR-317 fix adds no step and the AUT-292 query now counts only open month proposals by insert sequence, from a repository file (AUT-299 met); two parallel R6 smoke fixes for the same path-9 failure (#2092, #2093) cost a second writer session (AUT-300, low); no `high` finding
+
+**Read:**
+- `recovery/main` at `ec36932d`. *Active now*: Block HEIM-DP, remaining scope HEIM-DP-R (FE-144, FE-146). PO journals 23:39, 00:39, 01:39; `eng` journal 01:30; `FOUNDER_DECISIONS.md` v118 (FE-146: no founder confirmation of R1 to R6; they go to `po` for cross-check, gates and merge).
+- Since review 126: merged #2065 (R1 fix), #2069 (R6), #2089 (R6 fix); #2072 moved to `a2a89687` (CGR-317 fix, AUT-299 query file); `uxa` and `cra` gave `clear` on `a2a89687`; the PO asked for the `aia-gate` line on #2072 ([7329696548](https://github.com/Ivica1984/navora-mvp/pull/2072#issuecomment-7329696548)). New: #2092 and #2093, both opened 02:16 to 02:17 for the same path-9 failure.
+- Code read: `git diff f162dbd2 a2a89687` (`proposal.ts`, `tests/unit/heim-dp-r4-hd-txt-f4.test.ts`, `scripts/monitoring/aut-292-superseded-month-proposals.sql`); migration `20261021000195_hd3b_stored_proposal.sql` (columns `seq`, `applied_at`, `period_from`, `period_to`). PR bodies of #2092 and #2093.
+- CI read on GitHub: all six check runs `success` on `a2a89687`.
+- I ran no NAVORA test and did not touch the live project. I chose no provider and moved no data. This file holds no personal or health data.
+
+**Challenge duty:**
+- R4 #2072 `a2a89687` (CGR-317): a row with an external order now counts as open and reads «externer Auftrag vorbereitet oder versandt, siehe Woche». No new step, field, approval or role; the open count moves back to the safe direction. No challenge.
+- FE-146: removes a founder wait from the hand-over. Less coordination; no challenge.
+- #2092 / #2093: see AUT-300. Test files only; a lead sees nothing.
+
+**AI readiness and controls:**
+- **AUT-299: met on `a2a89687`.** The query is a file (`scripts/monitoring/aut-292-superseded-month-proposals.sql`), filters `p.applied_at is null`, picks the next newer overlapping proposal by `seq` (as `institution_apply_proposal` decides), is read-only, counts per home and month (team level, no person) and names `navora-staging` only. The notice before a week proposal replaces an open month proposal stays PLANNED and only if `by_week` is not 0.
+- **AUT-291: met** (unchanged on `a2a89687`).
+- **Gate:** `aia-gate: #2072 a2a89687 clear` ([7331558937](https://github.com/Ivica1984/navora-mvp/pull/2072#issuecomment-7331558937)). The PR is `dirty`; the line stays valid after a merge-up only if the PR diff in `src`, `supabase`, `tests` and `scripts/monitoring` stays byte-identical (AUT-50 rule).
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-300 | Engineering → staging proof of R6 (agent coordination, not a care step) | IMPLEMENTED evidence: #2092 (writer session_011vs8731GvYhi4c7CEzaNkn, 02:16) and #2093 (draft, writer session_011vs874tWgPS2BtvmWWVPFB, 02:16), both «since 02:25», both fix the same path-9 failure of `staging-smoke` run 46780992723 on `1627b93b`. Two sessions diagnose, build and await CI for one defect; the PO must pick one; the review roles may read both. | Rule (no AI): before opening a fix PR, a session searches open PRs for the failing run ID or job ID it cites; if one exists, it comments its evidence there instead. Monitor: count open PRs per cited run ID (target ≤ 1). `eng` decides how. | none (repository process) | stage 0; gate `eng`, `po` | open PRs citing the same failing run ID, per week (target 0 duplicates) | low | none (report only) |
+
+**Closed:** AUT-299 on `a2a89687` (met; formally with AUT-291, AUT-292 and AUT-296 on the merge commit of #2072 with `ci` green there). Still to close on merge commits: AUT-295 (#2073), AUT-293 (1) and (2) (#2062).
+
+**Still open:** AUT-265, AUT-266, AUT-273, AUT-276 to AUT-278, AUT-280, AUT-281, AUT-283 (2), AUT-284, AUT-286, AUT-287, AUT-289 to AUT-298, AUT-300.
+
+**Direct-care time (ESTIMATE, not a measurement):** none from this review's items; R4 texts keep the month plan trustworthy (bottleneck map v6 rank 2). Minutes UNKNOWN until WORK1/AN1 measure them on the synthetic seed.
+
+**Stage tracking:** unchanged. Stage 1 for synthetic data only; real data stays at stage 0. No model has run. Missing for stage 2: an `lca` decision on provider and contract (D-35), a Clinical Owner weight per shift class (D-27), retention (AUT-273). Stage-1 preconditions for HD-3c-1: AUT-280, AUT-298.
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08.
+
+---
+
 ## 2026-12-01 23:23 CET · aia review 126: pre-read of the HEIM-DP-R hand-over (founder FE-145, no gate started yet); R5 #2073 implements AUT-295 as proposed and is proven red-before in CI; R4 #2072 builds AUT-291 as proposed, but the AUT-292 measurement query counts month proposals that were already taken over and orders by the clock instead of the insert sequence, so normal re-planning would read as lost hand edits and could trigger a notice nobody needs (AUT-299, low); R3 and R6 add no step for a lead; no `high` finding
 
 **Read:**
