@@ -3,8 +3,8 @@
 import { describe, expect, it } from "vitest";
 import type { Plan, PlanCell } from "@/features/home-plan/rules";
 import {
-  cellNames, chosenStation, gapCountText, parseShiftKey, personMonth, personMonthSummary, printRows, shiftKey,
-  stationDays, stationGapCount, stationPlan, todoItems,
+  cellNames, chosenStation, focusPanel, gapCountText, panelOpens, parseShiftKey, personMonth, personMonthSummary, printRows,
+  shiftBoxId, shiftKey, stationDays, stationGapCount, stationPlan, todoItems,
 } from "@/features/home-plan/views";
 
 const F = "11111111-1111-4111-8111-111111111111";
@@ -136,5 +136,41 @@ describe("HEIM-VIEWS P1 and P2", () => {
     expect(rows[2]).toMatchObject({ dateText: "03.12.", shift: "abwesend", time: "", station: "" });
     expect(rows[3]).toMatchObject({ shift: "frei", worked: false });
     expect(rows[4].weekend || rows[5].weekend).toBe(true);
+  });
+});
+
+// UXR-380 (#2124): the opened shift is brought into view on the phone only when it is actually rendered, and never when a
+// safety line at the top of the page must stay where the person reads first.
+describe("HEIM-VIEWS UXR-380 opened shift in view", () => {
+  const plan = base([cell("2026-12-02", "r2", F), ok("2026-12-02", "r1", S)]);
+  const opened = { date: "2026-12-02", shiftTypeId: F };
+
+  it("opens the panel only for a day or week view with a cell of that station, day and shift", () => {
+    expect(panelOpens(plan, "woche", "r2", opened)).toBe(true);
+    expect(panelOpens(plan, "tag", "r2", opened)).toBe(true);
+    expect(panelOpens(plan, "monat", "r2", opened)).toBe(false);
+    expect(panelOpens(plan, "uebersicht", "r2", opened)).toBe(false);
+    expect(panelOpens(plan, "personal", "r2", opened)).toBe(false);
+    expect(panelOpens(plan, "woche", null, opened)).toBe(false);
+    expect(panelOpens(plan, "woche", "r2", null)).toBe(false);
+  });
+
+  it("opens nothing for a key of another station, another day or another shift (a forged or stale key)", () => {
+    expect(panelOpens(plan, "woche", "r1", opened)).toBe(false);
+    expect(panelOpens(plan, "woche", "r2", { date: "2026-12-03", shiftTypeId: F })).toBe(false);
+    expect(panelOpens(plan, "woche", "r2", { date: "2026-12-02", shiftTypeId: S })).toBe(false);
+  });
+
+  it("never moves the page away from a safety line at the top", () => {
+    expect(focusPanel(true, false)).toBe(true);
+    expect(focusPanel(true, true)).toBe(false);
+    expect(focusPanel(false, false)).toBe(false);
+    expect(focusPanel(false, true)).toBe(false);
+  });
+
+  it("gives each shift box one id per day and shift (the anchor «Dienst schliessen» returns to)", () => {
+    expect(shiftBoxId("2026-12-02", F)).toBe(`heim-box-2026-12-02-${F}`);
+    expect(shiftBoxId("2026-12-02", F)).not.toBe(shiftBoxId("2026-12-02", S));
+    expect(shiftBoxId("2026-12-02", F)).not.toBe(shiftBoxId("2026-12-03", F));
   });
 });

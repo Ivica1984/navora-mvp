@@ -25,12 +25,13 @@ import {
   type PlanView, type CellOrder, PLAN_AREAS, STATION_PERIODS, areaOf, isStationRole, weekRangeText, type Station, type ShiftType,
 } from "@/features/home-plan/rules";
 import {
-  cellNames, chosenStation, gapCountText, parseShiftKey, personMonth, shiftKey, stationDays, stationGapCount, stationPlan,
-  todoItems, type Todo,
+  SHIFT_PANEL_ID, cellNames, chosenStation, focusPanel, gapCountText, panelOpens, parseShiftKey, personMonth, shiftBoxId, shiftKey,
+  stationDays, stationGapCount, stationPlan, todoItems, type Todo,
 } from "@/features/home-plan/views";
 import { PAGE_LABEL } from "@/lib/auth/nav";
 import { MonthTargetChoice } from "./month-target-choice";
 import { NotConsideredList, RuleLowerBox, RuleNotesPanel } from "./rule-notes-view";
+import { PanelFocus } from "./panel-focus";
 
 // HD-1 / HD-2 (founder 2026-11-20; Blueprint §5.4 P4): the home plans its own staff. Week, month, plan per staff member
 // and the home's own settings. Every status comes from `institution_plan` (one source); every write is a database
@@ -94,6 +95,12 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
   const opened = parseShiftKey(one(sp.dienst));
   const handParts = hand ? handChangeParts(hand, refusals ? refusals.map((r) => r.reason) : null) : null;
   const noPensumRefused = refusals && plan ? pensumMissingPersons(refusals, plan.staff) : [];
+  // UXR-380 (#2124): with the opened shift shown and no safety line at the top, the page brings the panel into view and
+  // shows the result line of a write inside it (on the phone the top of the page is out of view by then).
+  const panelOpen = plan ? panelOpens(plan, view, stationId, opened) : false;
+  const topSafetyLine = (pending !== null && plan !== null && canEditPlan(plan.institution.role)) || handParts !== null
+    || gradeDelta !== null || noPensumRefused.length > 0;
+  const focusOpened = focusPanel(panelOpen, topSafetyLine);
   const href = (q: Record<string, string | undefined>) => {
     const params = new URLSearchParams();
     const merged = {
@@ -149,17 +156,7 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
         })}
       </nav>
 
-      {message && (
-        <p
-          role={message.kind === "error" ? "alert" : "status"}
-          data-testid="heim-message"
-          className={`rounded-lg border p-2 text-sm ${
-            message.kind === "error" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-emerald-900/20 bg-white text-emerald-900"
-          }`}
-        >
-          {message.text}
-        </p>
-      )}
+      {message && !focusOpened && <MessageLine message={message} />}
       {/* UXR-337: a refused row is a place that is now open; its own line, with the day and shift of each refused row. */}
       {handParts?.refused && (
         <div role="alert" data-testid="heim-hand-refused" className="grid gap-1 rounded-lg border border-amber-400 bg-amber-50 p-2 text-sm text-amber-950">
@@ -236,6 +233,7 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
           replaceHref={(d, id) => href({ ansicht: "ersatz", datum: d, zuweisung: id })} />
       ) : (view === "woche" || view === "tag" || view === "monat") && stationId ? (
         <StationView plan={plan} stationId={stationId} period={view} date={date} today={today} opened={opened} back={back}
+          message={focusOpened ? message : null} focus={focusOpened}
           periodHref={(p) => href({ ansicht: p, dienst: undefined })}
           stationHref={(id) => href({ station: id, dienst: undefined })}
           shiftHref={(d, t) => href({ datum: d, dienst: t ? shiftKey(d, t) : undefined })}
@@ -279,6 +277,21 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
 }
 
 const btn = "min-h-11 rounded-lg border border-stone-400 bg-white px-3 text-sm font-semibold";
+
+// The result line of a write (one place on the page: at the top, or inside the opened shift, UXR-380).
+function MessageLine({ message }: { message: NonNullable<ReturnType<typeof messageText>> }) {
+  return (
+    <p
+      role={message.kind === "error" ? "alert" : "status"}
+      data-testid="heim-message"
+      className={`rounded-lg border p-2 text-sm ${
+        message.kind === "error" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-emerald-900/20 bg-white text-emerald-900"
+      }`}
+    >
+      {message.text}
+    </p>
+  );
+}
 
 /** HEIM-VIEWS: the station and the opened shift of one assignment (for the way back from «Ersatz suchen»). */
 function replacedShift(plan: Plan, assignmentId: string | undefined): { station?: string; dienst?: string } {
@@ -621,10 +634,11 @@ function Overview({ plan, today, prev, next, todayHref, openHref, stationHref, r
 }
 
 // HEIM-VIEWS canvas A2/A3: one station, its period switch (day, week, month) and the opened shift.
-function StationView({ plan, stationId, period, date, today, opened, back, periodHref, stationHref, shiftHref, prev, next, todayHref,
-  overviewHref, proposeBack, replaceHref, personHref }: {
+function StationView({ plan, stationId, period, date, today, opened, back, message, focus, periodHref, stationHref, shiftHref, prev, next,
+  todayHref, overviewHref, proposeBack, replaceHref, personHref }: {
   plan: Plan; stationId: string; period: "tag" | "woche" | "monat"; date: string; today: string;
   opened: { date: string; shiftTypeId: string } | null; back: string;
+  message: ReturnType<typeof messageText> | null; focus: boolean;
   periodHref: (p: "tag" | "woche" | "monat") => string; stationHref: (id: string) => string;
   shiftHref: (date: string, shiftTypeId: string | null) => string;
   prev: string; next: string; todayHref: string; overviewHref: string | null; proposeBack: string;
@@ -641,12 +655,19 @@ function StationView({ plan, stationId, period, date, today, opened, back, perio
   const openType = openCell ? plan.shift_types.find((t) => t.id === openCell.shift_type_id) ?? null : null;
   const gaps = period === "tag" ? sp.cells.filter((c) => c.date === date && c.status === "gap").length : sp.cells.filter((c) => c.status === "gap").length;
   const panel = openCell && openType ? (
-    <aside aria-label="Geöffneter Dienst" data-testid="heim-shift-panel" data-date={openCell.date}
+    <aside aria-label="Geöffneter Dienst" data-testid="heim-shift-panel" data-date={openCell.date} id={SHIFT_PANEL_ID}
       className="grid min-w-0 content-start gap-2 rounded-xl border-2 border-emerald-800 bg-white p-3 lg:sticky lg:top-4">
+      {/* UXR-380: brought into view and focused after it opens (and after a write returns to it). A new key per render. */}
+      {focus && <PanelFocus key={newApplyId()} targetId={SHIFT_PANEL_ID} headingId={`${SHIFT_PANEL_ID}-title`} />}
       <div className="flex items-start justify-between gap-2">
-        <strong className="text-base" data-testid="heim-shift-panel-title">{dayLabel(openCell.date)} · {openType.label} {shiftTimesText(openType)}</strong>
-        <Link href={shiftHref(date, null)} className={`${btn} grid place-items-center`} aria-label="Dienst schliessen" data-testid="heim-shift-close">✕</Link>
+        <strong className="text-base" data-testid="heim-shift-panel-title" id={`${SHIFT_PANEL_ID}-title`} tabIndex={-1}>
+          {dayLabel(openCell.date)} · {openType.label} {shiftTimesText(openType)}
+        </strong>
+        {/* UXR-380: closing returns to the shift's own box in the week or day (anchor), not to the top of the page. */}
+        <Link href={`${shiftHref(date, null)}#${shiftBoxId(openCell.date, openCell.shift_type_id)}`} className={`${btn} grid place-items-center`}
+          aria-label="Dienst schliessen" data-testid="heim-shift-close">✕</Link>
       </div>
+      {message && <MessageLine message={message} />}
       <p className="text-sm text-secondary">Station {station.name} · {requirementText(openCell)}</p>
       <ShiftCell plan={plan} d={openCell.date} s={station} t={openType} c={openCell} back={back} replaceHref={replaceHref} />
       {editor && <p className="text-xs text-secondary">{WORKING_TIME_NOTE}</p>}
@@ -724,7 +745,7 @@ function StationView({ plan, stationId, period, date, today, opened, back, perio
                         const sel = openCell === c;
                         return (
                           <td key={d} className={`border border-stone-200 p-0 align-top ${c.status === "gap" ? "bg-rose-50" : c.status === "ok" ? "bg-white" : "bg-stone-50"} ${sel ? "outline outline-3 -outline-offset-3 outline-emerald-800" : ""}`}>
-                            <Link href={shiftHref(d, t.id)} aria-current={sel ? "true" : undefined}
+                            <Link href={shiftHref(d, t.id)} aria-current={sel ? "true" : undefined} id={shiftBoxId(d, t.id)}
                               aria-label={`${t.label} ${dayLabel(d)} öffnen: ${cellStatusText(c)}`}
                               className="grid min-h-16 gap-1 p-2 text-left no-underline" data-testid="heim-week-cell"
                               data-date={d} data-station={station.name} data-shift={t.code} data-status={c.status}
@@ -757,7 +778,7 @@ function StationView({ plan, stationId, period, date, today, opened, back, perio
               if (!c) return null;
               const sel = openCell === c;
               return (
-                <li key={t.id} className={`grid gap-1 rounded-xl border p-3 ${c.status === "gap" ? "border-rose-300 bg-rose-50" : "border-stone-200 bg-white"} ${sel ? "outline outline-3 outline-emerald-800" : ""}`}
+                <li key={t.id} id={shiftBoxId(date, t.id)} className={`grid gap-1 rounded-xl border p-3 ${c.status === "gap" ? "border-rose-300 bg-rose-50" : "border-stone-200 bg-white"} ${sel ? "outline outline-3 outline-emerald-800" : ""}`}
                   data-testid="heim-day-shift" data-shift={t.code} data-status={c.status}>
                   <p className="flex justify-between gap-2"><strong>{t.label}</strong><span className="text-sm text-secondary">{shiftTimesText(t)}</span></p>
                   <p className={`font-bold ${c.status === "gap" ? "text-rose-800" : c.status === "ok" ? "text-emerald-800" : "text-secondary"}`}>{cellStatusText(c)}</p>

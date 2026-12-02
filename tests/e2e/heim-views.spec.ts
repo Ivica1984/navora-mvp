@@ -24,6 +24,21 @@ async function noSidewaysScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 }
 
+// UXR-380 (#2124): the opened shift is in the viewport and its heading has the focus (not only «visible» somewhere below).
+async function panelInView(page: Page) {
+  await expect(page.getByTestId("heim-shift-panel")).toBeInViewport();
+  await expect(page.getByTestId("heim-shift-panel-title")).toBeFocused();
+}
+
+// UXR-380 criterion 5: from 1440 px the panel stands beside the week table, not below it.
+async function panelBesideTable(page: Page) {
+  const table = await page.getByTestId("heim-week-table").boundingBox();
+  const panel = await page.getByTestId("heim-shift-panel").boundingBox();
+  expect(table && panel).toBeTruthy();
+  expect(panel!.x).toBeGreaterThan(table!.x + table!.width - 8);
+  expect(panel!.y).toBeLessThan(table!.y + table!.height);
+}
+
 async function ensureExample(page: Page) {
   await page.goto("/heim");
   await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
@@ -72,9 +87,22 @@ for (const width of [390, 1440]) {
     // Actions only in the opened shift: the week's boxes carry no form.
     await expect(page.getByTestId("heim-week-table").locator("form")).toHaveCount(0);
     await expect(weekCell(page, wed, "Rhein 2", "F")).toHaveAttribute("aria-current", "true");
+    await panelInView(page);
+    if (width === 1440) await panelBesideTable(page);
+    // UXR-380 criterion 4: «Dienst schliessen» clears the opened shift and returns to its box, in view.
+    await page.getByTestId("heim-shift-close").click();
+    await expect(page.getByTestId("heim-shift-panel")).toHaveCount(0);
+    expect(new URL(page.url()).searchParams.get("dienst")).toBeNull();
+    await expect(weekCell(page, wed, "Rhein 2", "F")).toBeInViewport();
+    // UXR-380 criterion 2: a box of the week opens the shift in view.
+    await weekCell(page, wed, "Rhein 2", "F").click();
+    await expect(opened).toBeVisible();
+    await panelInView(page);
     await opened.getByTestId("heim-assign-select").selectOption({ label: "Anna Muster (HF)" });
     await opened.getByTestId("heim-assign").click();
     await expect(page.getByTestId("heim-message")).toHaveText("Eingeteilt.");
+    // UXR-380 criterion 3: the result line of a write in the opened shift is inside it and in view.
+    await expect(page.getByTestId("heim-shift-panel").getByTestId("heim-message")).toBeInViewport();
     // The write returns to the same opened shift; the week's box shows the name.
     await expect(shiftCell(page, wed, "Rhein 2", "F").getByTestId("heim-assigned").filter({ hasText: "Anna Muster" })).toHaveCount(1);
     await expect(weekCell(page, wed, "Rhein 2", "F")).toContainText("Anna Muster");
@@ -88,6 +116,8 @@ for (const width of [390, 1440]) {
     await expect(early).toContainText("Anna Muster");
     await early.getByTestId("heim-day-shift-open").click();
     await expect(shiftCell(page, wed, "Rhein 2", "F")).toBeVisible();
+    // UXR-380 criterion 1: «Dienst öffnen» of the day brings the opened shift into view with the focus on its heading.
+    await panelInView(page);
     await noSidewaysScroll(page);
 
     // Back on the overview the day counts one gap less only if the shift is now staffed; here 1 of 3 is still a gap,

@@ -36,6 +36,32 @@ export function parseShiftKey(v: string | undefined): { date: string; shiftTypeI
 }
 export const shiftKey = (date: string, shiftTypeId: string): string => `${date}~${shiftTypeId}`;
 
+// --- UXR-380: the opened shift on the phone ---------------------------------------------------------------------------
+/** Id of the opened-shift panel (anchor and focus target). */
+export const SHIFT_PANEL_ID = "heim-shift-panel";
+/** Id of one shift's box in the station week or its card in the station day; «Dienst schliessen» returns there. */
+export const shiftBoxId = (date: string, shiftTypeId: string): string => `heim-box-${date}-${shiftTypeId}`;
+
+/**
+ * Whether the station view renders the opened-shift panel: a day or week view, a station, a parsed shift key and a cell
+ * of that station on that day in the plan. The same test as `StationView` uses; a forged key opens nothing.
+ */
+export function panelOpens(
+  plan: Pick<Plan, "cells">, view: string, stationId: string | null, opened: { date: string; shiftTypeId: string } | null,
+): boolean {
+  if ((view !== "tag" && view !== "woche") || !stationId || !opened) return false;
+  return plan.cells.some((c) => c.date === opened.date && c.station_id === stationId && c.shift_type_id === opened.shiftTypeId);
+}
+
+/**
+ * UXR-380: the page brings the opened shift into view and focuses its heading, unless a safety line is shown at the top
+ * of the page (the rule-warning box of a pending hand assignment, refused rows, a grade difference, a missing Pensum):
+ * those stay where the person reads first and are never scrolled away (UXR-318, UXR-337, CGR-301).
+ */
+export function focusPanel(panelOpen: boolean, topSafetyLine: boolean): boolean {
+  return panelOpen && !topSafetyLine;
+}
+
 // --- A1: «Zu erledigen» (from proposal B, founder answer 3) ----------------------------------------------------------
 export type TodoKind = "gap" | "absent" | "order";
 export type Todo = {
