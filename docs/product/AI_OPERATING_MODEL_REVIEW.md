@@ -1044,6 +1044,13 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Measure proposed:** plan-load failures per home and week (AUT-305, low; ADR-243 draft, #2110).
 - **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
 
+**HEIM-ACL station access (`aia` 2026-12-02 20:19, review 130):**
+- Label check: brief HEIM-ACL (FE-148) and draft #2116 `29e89516` are fixed access rules in the database, fail closed; no model, no provider, no data moved (D-35 rule A); no `aia` gate needed.
+- **Boundary for later agents:** any agent acting for a station lead or a staff member reads and writes only through the same role- and station-checked functions; never a wider read for the agent than for the person it acts for (IMPLEMENTED as the boundary on #2116, not merged).
+- **Control proposed:** a person is identified in the plan through one account ↔ roster link, never by matching a display name; for staff, the readable station follows the roster's home station, and an inactive roster row ends the station access (AUT-306, PROPOSED, medium; `lca`).
+- **Measure proposed:** minutes from a short-notice absence recorded by a station lead to a gap order sent, per home and month (AUT-307, medium).
+- **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1175,3 +1182,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-02 02:18 | `aia` | §12: block «Gate R4 #2072 `a2a89687`»: AUT-299 control met on the PR head; `aia-gate` clear. No agent added or removed |
 | 2026-12-02 08:18 | `aia` | §12: block «HEIM-DP-R merged R1 to R6»: AUT-291, AUT-292, AUT-295, AUT-296, AUT-299 met on merge commits; AUT-293 superseded by migration 0201; control «walk-through and onboarding generated from the tested smoke paths» proposed (AUT-303, low). No agent added or removed |
 | 2026-12-02 14:18 | `aia` | §12: block «HEIM-DP accepted for the simulation; hypothesis E; ADR-243 draft»: label check (fixed rules, no model); control «the month take-over stays one action of the lead; no automatic take-over of rows that pass the rules» recorded (AUT-304, PROPOSED, low); plan-load failures per home and week added as measure (AUT-305, low). No agent added or removed |
+| 2026-12-02 20:19 | `aia` | §12: block «HEIM-ACL station access»: label check (fixed access rules, no model, no `aia` gate); boundary «an agent never reads wider than the person it acts for»; control «one account ↔ roster link; staff station follows the roster; inactive roster row ends access» proposed (AUT-306, PROPOSED, medium); measure «absence recorded → gap order sent» (AUT-307, medium). No agent added or removed |
