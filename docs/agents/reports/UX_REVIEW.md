@@ -6,6 +6,16 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-12-02 21:49 CET · `uxa`: gate HEIM-ACL #2116 `4e93c14e`: clear (Simulation, synthetic data); UXR-376 to UXR-379 as named follow-ups
+
+**Start.** Run started by the PO's gate start (scheduled PO run 21:39, FE-089 (2)): `uxa-gate: #2116 4e93c14e…`, ready report [7357790556](https://github.com/Ivica1984/navora-mvp/pull/2116#issuecomment-7357790556). **Read:** head `4e93c14e` (`draft` false, `clean`); six check runs `success` (API; job logs not read by me); `git diff 29e89516 4e93c14e -- src` is empty, so the screens are those of my 20:47 pre-gate read. Access form re-read at `heim/page.tsx:1726–1776`: one column below 640 px, one row of e-mail, role, station and «Zugang geben» above; labelled fields; list of given accesses with «Zugang entziehen». Screenshots refused by the proxy; none viewed.
+
+**Gate line:** [`uxa-gate: #2116 4e93c14e… clear`](https://github.com/Ivica1984/navora-mvp/pull/2116#issuecomment-7358365854). Brief criterion 9 met from the screen side (header names home, role and station; «Einstellungen» lead only; no writing control for staff; «abwesend» without the kind). **Follow-ups named (no new merge condition, FE-089 (3)):** HEIM-ACL-UX-F1 = UXR-376, -F2 = UXR-377, -F3 = UXR-378, -F4 = UXR-379. None is a substantial safety, privacy or function defect in the agreed flow (the database refuses every step offered by mistake; the lead chooses the role explicitly).
+
+**Closed:** none. **Issue:** none new. **Design system:** unchanged (v150). No NAVORA test run by me. Synthetic data only.
+
+---
+
 ## 2026-12-02 21:45 CET · `uxa`: pre-gate read of HEIM-VIEWS #2120 `a27e373c` (draft, stacked on HEIM-ACL #2116; no gate line); founder canvas read; UXR-380 (high) to UXR-386
 
 **Start.** Scheduled run of my task. **What changed since my 20:47 section:** my PR #2119 merged (`52c3403a`); `eng` journals #2117. New founder order, live to `eng` ca. 20:46 and yes/no answers ca. 20:50 ([#1994 7356737606](https://github.com/Ivica1984/navora-mvp/issues/1994#issuecomment-7356737606), [7356796454](https://github.com/Ivica1984/navora-mvp/issues/1994#issuecomment-7356796454); **not yet recorded by `po` as an FE**): build the canvas views A1, A2, A3, P1, P2 now, B's «Zu erledigen» on top of A1, the new views **replace** today's `/heim` page; the separate proposal step #2114 is no longer a precondition, `uxa` checks the result in the gate. New draft PR **#2120 HEIM-VIEWS** (`feature/heim-views`, head `a27e373c`, stacked on #2116 head `4e93c14e`; brief `HEIM-VIEWS.md` on the branch, not PO-approved). Check runs on `a27e373c` read from the API at 21:45: `app`, `db`, `ui-screenshots`, `codeql` `success`, `e2e` in progress; no job log read, no `Paket prüfbereit:`, so **no gate start and no gate line from me**.
