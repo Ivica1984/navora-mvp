@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  ACTION_BUDGET_MS,
+  BODY_SETTLE_MS,
+  bodySettleBudget,
+  settleBody,
   API_ROW_CAP,
   assertBelowRowCap,
   busyFromOrderLines,
@@ -334,5 +338,30 @@ describe("path18HandChange (PO decision variant (a))", () => {
   });
   it("refuses a proposal without rows", () => {
     expect(() => path18HandChange([])).toThrow(RangeError);
+  });
+});
+
+describe("settleBody / bodySettleBudget (R6 fix, staging-smoke 46772397903 job 143091631933)", () => {
+  it("a body that never settles does not hold the step longer than its budget (the path-1 hang)", async () => {
+    const never = new Promise<never>(() => {});
+    const t0 = Date.now();
+    await expect(settleBody(never, 50)).resolves.toBe("open");
+    expect(Date.now() - t0).toBeLessThan(1_000);
+  });
+  it("a settled body is «complete», also when finished() rejects (the status line is already known)", async () => {
+    await expect(settleBody(Promise.resolve(null), 1_000)).resolves.toBe("complete");
+    await expect(settleBody(Promise.reject(new Error("aborted")), 1_000)).resolves.toBe("complete");
+  });
+  it("the body budget is at most BODY_SETTLE_MS and never runs past ACTION_BUDGET_MS", () => {
+    expect(bodySettleBudget(585)).toBe(BODY_SETTLE_MS);
+    expect(bodySettleBudget(ACTION_BUDGET_MS - 2_000)).toBe(2_000);
+    expect(bodySettleBudget(ACTION_BUDGET_MS + 5_000)).toBe(0);
+    expect(BODY_SETTLE_MS).toBeLessThan(ACTION_BUDGET_MS);
+  });
+  it("the smoke awaits res.finished() only through settleBody (no unbounded wait)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const spec = readFileSync("tests/staging-smoke/founder-click-paths.spec.ts", "utf8");
+    expect(spec).not.toMatch(/await\s+res\.finished\(\)/);
+    expect(spec).toMatch(/settleBody\(res\.finished\(\), bodySettleBudget\(headerMs\)\)/);
   });
 });

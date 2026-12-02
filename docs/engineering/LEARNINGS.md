@@ -302,3 +302,9 @@ Muster:
 - **Die verbindliche Lösungsregel ab jetzt:** Jede Abfrage in einer `security definer`-Funktion, die eine Zeile über eine ID aus einer anderen Tabelle oder vom Client liest, filtert zusätzlich nach `institution_id` / `organization_id` des Aufrufers, auch wenn eine Invariante es heute schon garantiert. Ein Review prüft jede `select … where id =` ohne Mandantenspalte.
 - **Abgesichert durch:** pgTAP 193 §7d (rot auf `d083511e`, grün mit dem Fix).
 
+
+### [2026-12-02 / staging-smoke 46772397903, job 143091631933] Gelernte Lektion: Im Smoke nie unbegrenzt auf das Ende einer Antwort warten
+- **Was war das Fehlerbild?** Das war der erste Lauf des R6-Smoke-Codes auf Staging, nach dem Merge von #2069. Pfad 1 lief in sein Test-Timeout von 180 s. Der Server hatte nach 585 ms mit HTTP 200 geantwortet, doch `await res.finished()` kehrte nie zurück. Die Pfade 2–18 liefen nicht mehr.
+- **Was war die technische Ursache?** `finishAction` wartete auf das Ende des Antwortinhalts, ohne Zeitgrenze. Verlässt die Seite die Antwort (eine Aktion leitet weiter und ersetzt das Dokument), muss Playwright dieses Ende nicht melden. Das 60-s-Budget galt nur für den Kopf der Antwort. Auf dem PR war das nicht prüfbar: Der Smoke läuft erst nach einem Merge gegen Staging.
+- **Die verbindliche Lösungsregel ab jetzt:** Jedes Warten im Smoke hat eine Grenze. Das Ende des Antwortinhalts wartet der Smoke nur noch über `settleBody` ab, höchstens `BODY_SETTLE_MS` lang und nie über `ACTION_BUDGET_MS` hinaus. Ob ein Schritt gelungen ist, entscheidet die Prüfung danach, nicht das Ende des Inhalts. Neuer Smoke-Wartecode gilt erst dann als geprüft, wenn ein `staging-smoke`-Lauf auf dem Merge-Commit grün ist.
+- **Abgesichert durch:** Unit-Tests in `tests/unit/staging-smoke-target.test.ts`. Ein Inhalt, der nie endet, ergibt nach dem Budget «open». Ein Guard verbietet `await res.finished()` im Smoke; er war auf `636fde95` rot und ist mit dem Fix grün.
