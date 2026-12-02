@@ -16,6 +16,80 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-02 21:45 CET: gate on **#2116** HEIM-ACL «station lead and staff see only their own station», head `4e93c14eac7f2edb99966e864844944949cbad63`
+
+The PO opened the gate window on #2116 (FE-089 (2), PO run 21:39, [7358186408](https://github.com/Ivica1984/navora-mvp/pull/2116#issuecomment-7358186408)); ready report [7357790556](https://github.com/Ivica1984/navora-mvp/pull/2116#issuecomment-7357790556). Brief `briefs/HEIM-ACL.md` (FE-148) is the fixed residual list (FE-089 (3)). Block HEIM-DP is active; HEIM-ACL is inside it. Gates: `cra`, `lca`, `uxa`.
+
+**Result:**
+- **`cra-gate: #2116 4e93c14eac7f2edb99966e864844944949cbad63 clear`** (gate «Simulation, synthetic data»). My field is permission safety and the planning flow (brief §Gates). The minimum staffing rule and the home-wide tools stay with the home lead. No function releases station data to `station_lead` or `staff` beyond the brief. Not a clinical release (D-27); no clinical rule.
+- Three advisory findings go to named follow-ups (CGR-318 → HEIM-ACL-F3; CGR-319 and CGR-320 → the later list before «released for real persons and data»). None is a merge condition (FE-089 (3)).
+- Post-merge note: HEIM-DP-R R2 #2062 (merged at `4db604ea`), R3 #2070 (`6430fec8`) and R4 #2072 (`c4d8bf25`) were merged on or after my gated heads. `git diff` from my gated heads (`4d1d8ee8`, `a2a89687`) to the merged heads under `src supabase tests e2e` contains only staging-smoke test files and the `field-err-f2` e2e fixture from `recovery/main` merge-ins (#2069, #2087, #2092). No product code changed, so my gate lines carry over. HEIM-DP accepted by `po` 2026-12-02 09:39 (simulation).
+
+### What I read (IMPLEMENTED on the PR head, read by me)
+
+- Migration `20261021000202_heim_acl_station_access.sql` in full:
+  - Table: roles `station_lead`, `staff`; `station_id` is required exactly for these two (check), with a composite FK to a station of the same home.
+  - `private.is_institution_member` without a role list admits only `lead`, `planner`, `viewer` (`:57`). So every older function is closed to the new roles.
+  - New helpers `private.institution_my_station` and `private.institution_can_edit_station`. The second share-locks the membership row.
+  - `institution_plan`, the four hand-edit commands and `institution_grant_access` / `_revoke_access` / `_access_list` (lead only).
+- Migration `20261021000203_heim_acl_unassign_lent_person.sql`: `institution_unassign_staff` refuses a station lead when the person's home station ≠ the assignment's station (share lock on the person).
+- Catalogue on the head:
+  - Every reader of `institution_members` / `institution_stations` / `institution_gap_orders` outside `public.institution_*` is one of: `private.*` helpers, `public.my_institutions` (own memberships only), or `private.institution_gap_order_args` (called only by `institution_preview_gap_order` and `institution_send_gap_order`, both closed to the new roles).
+  - Tables: RLS on, `revoke all` from `anon` and `authenticated` (0159:37, :50, :160), no policy. No direct table path.
+  - `src/features/home-plan/` and `/heim` use no service-role client.
+- pgTAP 203 (70 assertions) and 204 (catalogue plus matrix: 34 non-released `public.institution_*` functions × 2 roles), and e2e `heim-acl-station-access.spec.ts`.
+- `supabase/seed.sql`: the three local and CI accounts use the existing local-only seed password pattern. No staging password in the repository. `staging-smoke.yml` reads only the `secrets.STAGING_SMOKE_PW_*` references.
+- **CI (job logs, read by me), `ci` 46961126780 on `4e93c14e`:**
+  - `db` 143749150048: «203_heim_acl_station_access.test.sql … ok», «204_heim_acl_function_matrix.test.sql … ok», «Files=200, Tests=8544», «Result: PASS». The only `not ok` lines are the known intended red B0-4 reproduction.
+  - `e2e` 143749149694: «289 passed», including `heim-acl-station-access.spec.ts` at 390 and 1440 px.
+  - `app`, `ui-screenshots`, `staging` (dry run) and `codeql` 46961126815: `success` (check runs).
+
+### Answers to the review questions from `eng`
+
+1. **Does any function release more than the brief? No.**
+   - **Station lead.** She reads her station's stations, cells, staff, absences (no kind), wishes and month targets.
+     - In her cells, a lent person (criterion 6) shows name, grade, `absent` (boolean), `inactive` and the assignment. There are no rule codes and no `override_rules` (`:278-284`), no other station, and no absence kind. The `absent` flag goes slightly beyond «Name, Dienst, Tag». It is needed for safety: an absence entered on the person's home station must show as a gap on the lending station (H-71). I recommend `lca` keeps it.
+     - For her own people, month minutes and rule codes count their shifts on every station. That is within «Personal ihrer Station».
+     - Writes: only the four commands, only her station, only her people (pgTAP 203). `can_order` is false.
+   - **Staff.** She reads names, grade, `absent` and `inactive` of the people in her station's cells. She gets no Pensum, shift model, targets, wishes, rule codes, order state or absence kind (pgTAP 203). Every write refuses (pgTAP 203, 204).
+2. **Is the pgTAP 204 catalogue rule enough?**
+   - For the 39 functions on this head, yes, together with the matrix.
+   - As a proof for future functions, no. See **CGR-318** (advisory, HEIM-ACL-F3).
+3. **Is it right that a station lead cannot remove a lent person? Yes.**
+   - Lending is the home lead's cross-station staffing decision. The station lead cannot see that person's other shifts or rule breaches (`:278-284`), so she lacks the data to change the assignment safely.
+   - A short-notice absence still reaches her plan: the home-station lead or the home lead records it, and the lending cell then shows the person `absent` and the gap.
+   - The remaining gap is who records it when neither is on duty. See **CGR-319** (advisory, before real persons).
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-318 | #2116 HEIM-ACL, pgTAP 204 | advisory (S3; follow-up HEIM-ACL-F3) | The catalogue proves fail closed for today's functions, not for a future one. (a) The regex counts only `'station_lead'`, so a function that admits `array['staff']` (or `'viewer','staff'`) is not counted. (b) A function that admits through `private.institution_can_edit_station` or `institution_my_station`, or reads `institution_members` itself, is not in the catalogue. The matrix catches it only if its station argument is named in `argval`; another argument name gets NULL and refuses for that reason, not by role. (c) `refused()` accepts a NULL answer, which also comes from a function that returns early on NULL arguments before its role check. (d) The scope is the name prefix `public.institution_%`, not the body. | `204_heim_acl_function_matrix.test.sql` (catalogue regex, `argval`, `pg_temp.refused`) | pgTAP 204: (1) every public function whose body names `'staff'`, `'station_lead'`, `institution_can_edit_station`, `institution_my_station` or `institution_members` is on a named allow list (the five released ones plus grant, revoke and access list); (2) every uuid argument name of a function that reads `public.institution_*` tables is in `argval`, and the test fails on an unknown name; (3) `refused()` no longer accepts NULL for a function that returns `jsonb`; (4) the scope is the body (`public.institution_`), not the name. |
+| CGR-319 | #2116 HEIM-ACL criterion 6, planning flow | advisory (S2; before «released for real persons and data») | A lent person who does not come can be marked absent only by the home lead or her home-station lead. The station lead on duty cannot record it (pgTAP 203: absence of a person of B refused), so the lending cell keeps reading `ok` until one of them acts. In the simulation this is the agreed flow. In a real home (night, weekend) neither may be on duty, and the plan shows covered while the shift is short. | `institution_record_absence` (`0202:462-465`); `institution_unassign_staff` (`0203`); pgTAP 203 | `po` (with a named clinical owner in Phase B, D-27) names the path. Either a home-wide role on duty is named for every shift, or the station lead may mark «nicht erschienen» on a lent person in her own cell (no kind, audited, the cell becomes `gap`). pgTAP for the chosen path. |
+| CGR-320 | #2116 HEIM-ACL criterion 7 (ADR-244 deviation) | advisory (S2; before «released for real persons and data»; concurs with `lca`) | LEAVE1 does not end a home account, because a home account has no team membership. A station role ends only when the home lead withdraws it by hand. A station lead who has left keeps write access (assign, unassign, absences) on her station until then. Wrong plan entries by a person no longer working there are a staffing-integrity risk. | ready report «Criterion 7 deviation»; `institution_revoke_access` (`0202:592-616`); pgTAP 203 (withdrawal) | An end date on the home membership (or the home equivalent of LEAVE1), checked in `is_institution_member`, `institution_my_station` and `institution_can_edit_station`. pgTAP: after the end date, `institution_plan` and the four commands refuse without a revoke call. |
+
+Agreed with `eng`, no new ID: the `remove_absence` share-lock nit (review 21:10 §4) and the grant serialisation per account (ready report) belong to HEIM-ACL-F3. Both stay within one home, or need two home leads acting at the same moment. Neither is a defect in the agreed flow.
+
+### Findings closed or met
+
+None this section. The earlier open items are unchanged: CGR-316 is on the later list (PS-264), and CGR-221 is UNKNOWN (`lca`).
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2116 HEIM-ACL | `4e93c14e` | **`cra-gate: #2116 4e93c14eac7f2edb99966e864844944949cbad63 clear`** («Simulation, synthetic data»). `lca` and `uxa` gate lines are theirs to give. A new head with a change under `src`/`supabase`/`tests` needs a new line. |
+| #2120 HEIM-VIEWS | `a27e373` | not in the window; stacked on #2116. Not reviewed for a gate. |
+| #2062, #2070, #2072 | merged | the gate lines carry over (diff to the merged heads contains tests from `recovery/main` only). |
+
+### Decisions requested
+
+- **`po`:** take CGR-318 into HEIM-ACL-F3. Put CGR-319 and CGR-320 on the later list as conditions for «released for real persons and data», not for this merge.
+- **`lca`:** keep the `absent` flag of a lent person in the station lead's cell (H-71). Decide CGR-320 together with ADR-244.
+- **Founder:** none from `cra`. The open question on encrypted Actions secrets is `lca`'s and the founder's.
+
+---
+
 ## 2026-12-02 00:15 CET: re-gate on **#2072** HEIM-DP-R R4 HD-TXT-F4, head `a2a896876ac47a9f200ae729eaefd376254768a0` (CGR-317 fix)
 
 `eng` fixed CGR-317 on #2072 by founder order and named the new head (ready report [7328520414](https://github.com/Ivica1984/navora-mvp/pull/2072#issuecomment-7328520414); journal 23:57 on #2083). The PO named the `cra` re-gate on CGR-317 (1)–(3) (journal 23:39). Block HEIM-DP is active; R4 is inside it (brief `HEIM-DP-R.md`). FE-146: the PO cross-checks, gates and merges.
