@@ -14,7 +14,13 @@
 // tests a serial group did not run after a failure), read before the rerun overwrites it.
 //   node scripts/staging-smoke-verdict.mjs count   → prints N (or nothing when unreadable)
 //   node scripts/staging-smoke-verdict.mjs         → env PATHS_OUTCOME, RERUN_OUTCOME, SERVED_BEFORE, SERVED_AFTER,
-//                                                     FAILED_PATHS; exits 1 on red
+//                                                     FAILED_PATHS, PRECONDITION_MISSING, PRECONDITION_PATHS;
+//                                                     exits 1 unless green; writes state=<green|red|precondition-missing>
+//                                                     to GITHUB_OUTPUT
+// STG-SMK-PRE (PO 2026-12-02 22:39): a missing precondition (scripts/staging-smoke-preconditions.mjs: secrets of
+// accounts the founder makes by hand) is its own non-green state. The paths that need it did not run; the others
+// decide as above. State «precondition-missing» only when everything that ran is green; a red path stays «red» and
+// the message names the missing precondition too. Never green while a precondition is missing.
 import { appendFileSync, readFileSync } from "node:fs";
 
 export const LAST_RUN = "test-results/staging-smoke/.last-run.json";
@@ -42,7 +48,7 @@ const ran = (outcome) => outcome === "success" || outcome === "failure" || outco
  *   paths/rerun are GitHub step outcomes (`success`, `failure`, `cancelled`, `skipped`, or empty when not run).
  * @returns {{ green: boolean, rerun: boolean, message: string }}
  */
-export function verdict({ paths, rerun = "", before = "", after = "", failed = null }) {
+function baseVerdict({ paths, rerun = "", before = "", after = "", failed = null }) {
   const b = before || "unknown";
   const a = after || "unknown";
   const rerunRan = ran(rerun);
@@ -69,6 +75,29 @@ export function verdict({ paths, rerun = "", before = "", after = "", failed = n
   return { green: false, rerun: false, message: `red: deploy ${b} → ${a} changed, but the rerun did not run` };
 }
 
+const list = (v) => (Array.isArray(v) ? v : String(v ?? "").split(",")).map((x) => String(x).trim()).filter(Boolean);
+
+/**
+ * @param {{ paths: string, rerun?: string, before?: string, after?: string, failed?: number | string | null,
+ *           missing?: string | string[], skipped?: string | string[] }} input
+ *   missing: secret names of an unmet precondition; skipped: the path labels that therefore did not run.
+ * @returns {{ green: boolean, rerun: boolean, state: "green" | "red" | "precondition-missing", message: string }}
+ */
+export function verdict(input) {
+  const base = baseVerdict(input);
+  const missing = list(input.missing);
+  const skipped = list(input.skipped);
+  if (!missing.length) return { ...base, state: base.green ? "green" : "red" };
+  const pre = `Vorbedingung fehlt: ${skipped.length ? skipped.join(", ") : "paths with a precondition"} not run; missing secrets ${missing.join(", ")} (founder step)`;
+  if (!base.green) return { green: false, rerun: base.rerun, state: "red", message: `${base.message}; also ${pre}` };
+  return {
+    green: false,
+    rerun: base.rerun,
+    state: "precondition-missing",
+    message: `${pre}. Every path that ran: ${base.message}. Not green until the precondition exists and those paths ran.`,
+  };
+}
+
 function main(args) {
   if (args[0] === "count") {
     let n = null;
@@ -87,9 +116,18 @@ function main(args) {
     before: e.SERVED_BEFORE ?? "",
     after: e.SERVED_AFTER ?? "",
     failed: e.FAILED_PATHS === "" || e.FAILED_PATHS === undefined ? null : e.FAILED_PATHS,
+    missing: e.PRECONDITION_MISSING ?? "",
+    skipped: e.PRECONDITION_PATHS ?? "",
   });
   const level = !v.green ? "error" : v.rerun ? "warning" : "notice";
   console.log(`::${level} title=staging-smoke verdict::${v.message}`);
+  if (e.GITHUB_OUTPUT) {
+    try {
+      appendFileSync(e.GITHUB_OUTPUT, `state=${v.state}\n`);
+    } catch {
+      // the exit code below still decides the job
+    }
+  }
   if (e.GITHUB_STEP_SUMMARY) {
     try {
       appendFileSync(e.GITHUB_STEP_SUMMARY, `### staging-smoke verdict\n\n${v.message}\n`);
