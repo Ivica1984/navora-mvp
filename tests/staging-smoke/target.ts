@@ -355,7 +355,7 @@ export const STATION_SMOKE_EMAILS = Object.freeze({
   stationLeadB: "stationsleitung2.test@navora.test",
   staff: "mitarbeit.test@navora.test",
 });
-const STATION_PASSWORD_VARS = Object.freeze({
+export const STATION_PASSWORD_VARS = Object.freeze({
   stationLead: "STAGING_SMOKE_PW_STATIONSLEITUNG",
   stationLeadB: "STAGING_SMOKE_PW_STATIONSLEITUNG2",
   staff: "STAGING_SMOKE_PW_MITARBEIT",

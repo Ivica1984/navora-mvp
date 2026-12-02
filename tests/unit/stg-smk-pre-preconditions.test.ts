@@ -1,0 +1,109 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { PRECONDITIONS, grepInvert, missingPreconditions, outputLines } from "../../scripts/staging-smoke-preconditions.mjs";
+import { verdict } from "../../scripts/staging-smoke-verdict.mjs";
+import { STATION_PASSWORD_VARS } from "../staging-smoke/target";
+
+// STG-SMK-PRE (PO 2026-12-02 22:39, `eng` option (b) of #2116 7359593039): a missing precondition of a click path
+// (secrets of accounts the founder makes by hand, FE-067) is its own non-green verdict «Vorbedingung fehlt», never a
+// silent skip and never green; the paths that need it are the last ones, so leaving them out leaves no later path unrun.
+// Evidence before the fix: staging-smoke 46970055625 on 06452ceb, paths 1–18 green, path 19 red «missing secrets»,
+// the run red exactly like a regression.
+
+const root = join(__dirname, "..", "..");
+const spec = readFileSync(join(root, "tests/staging-smoke/founder-click-paths.spec.ts"), "utf8");
+const workflow = readFileSync(join(root, ".github/workflows/staging-smoke.yml"), "utf8");
+/** Titles of the top-level tests in file order (the file runs serially). */
+const titles = [...spec.matchAll(/^test\("([^"]+)"/gm)].map((m) => m[1]);
+const STATION = ["STAGING_SMOKE_PW_STATIONSLEITUNG", "STAGING_SMOKE_PW_STATIONSLEITUNG2", "STAGING_SMOKE_PW_MITARBEIT"];
+const all = Object.fromEntries(STATION.map((s) => [s, "synthetic-not-a-password"]));
+const before = "1aeb5459f0c3d2e1b4a5968778695a4b3c2d1e0f";
+const after = "de0d10f5a1b2c3d4e5f60718293a4b5c6d7e8f90";
+
+describe("the precondition table matches the click paths", () => {
+  it("names exactly the station secrets the paths read (target.ts)", () => {
+    const names = PRECONDITIONS.flatMap((p) => p.secrets);
+    expect([...names].sort()).toEqual(Object.values(STATION_PASSWORD_VARS).sort());
+  });
+  it("every named path exists exactly once in the spec", () => {
+    for (const p of PRECONDITIONS.flatMap((x) => x.paths)) {
+      expect(titles.filter((t) => t.startsWith(`${p}:`)), p).toHaveLength(1);
+    }
+  });
+  it("the paths with a precondition are the last tests of the serial file (leaving them out leaves no later path unrun)", () => {
+    const pre = PRECONDITIONS.flatMap((x) => x.paths);
+    const tail = titles.slice(-pre.length).map((t) => t.split(":")[0]);
+    expect(tail).toEqual(pre);
+  });
+});
+
+describe("missingPreconditions and the grep pattern", () => {
+  it("nothing missing → no output, every path runs", () => {
+    expect(missingPreconditions(all)).toEqual([]);
+    expect(grepInvert([])).toBe("");
+    expect(outputLines(all)).toEqual(["missing=", "paths=", "grep_invert="]);
+  });
+  it("an empty or whitespace-only secret counts as missing; only the names are reported", () => {
+    const env = { ...all, STAGING_SMOKE_PW_MITARBEIT: "  ", STAGING_SMOKE_PW_STATIONSLEITUNG2: "" };
+    const m = missingPreconditions(env);
+    expect(m).toHaveLength(1);
+    expect(m[0].missing).toEqual(["STAGING_SMOKE_PW_STATIONSLEITUNG2", "STAGING_SMOKE_PW_MITARBEIT"]);
+    expect(m[0].paths).toEqual(["path 19", "path 20", "path 21"]);
+  });
+  it("no secret value ever reaches the output lines", () => {
+    const env = { STAGING_SMOKE_PW_STATIONSLEITUNG: "synthetic-value-xyz" };
+    const out = outputLines(env).join("\n");
+    expect(out).not.toContain("synthetic-value-xyz");
+    expect(out).toContain("missing=STAGING_SMOKE_PW_STATIONSLEITUNG2,STAGING_SMOKE_PW_MITARBEIT");
+  });
+  it("the pattern leaves out exactly paths 19–21 of the real titles (not path 1 or path 2)", () => {
+    const re = new RegExp(grepInvert(missingPreconditions({})));
+    const left = titles.filter((t) => re.test(t)).map((t) => t.split(":")[0]);
+    expect(left).toEqual(["path 19", "path 20", "path 21"]);
+    expect(titles.filter((t) => !re.test(t))).toHaveLength(titles.length - 3);
+  });
+});
+
+describe("verdict with a missing precondition (own non-green state)", () => {
+  const missing = "STAGING_SMOKE_PW_STATIONSLEITUNG,STAGING_SMOKE_PW_MITARBEIT";
+  const skipped = "path 19,path 20,path 21";
+  it("everything that ran is green → «precondition-missing», not green, names paths and secret names", () => {
+    const v = verdict({ paths: "success", rerun: "", before, after: before, failed: 0, missing, skipped });
+    expect(v).toMatchObject({ green: false, state: "precondition-missing" });
+    expect(v.message).toMatch(/^Vorbedingung fehlt: path 19, path 20, path 21 not run; missing secrets STAGING_SMOKE_PW_STATIONSLEITUNG, STAGING_SMOKE_PW_MITARBEIT/);
+  });
+  it("green only after a deploy-switch rerun → still «precondition-missing»", () => {
+    const v = verdict({ paths: "failure", rerun: "success", before, after, failed: 2, missing, skipped });
+    expect(v).toMatchObject({ green: false, rerun: true, state: "precondition-missing" });
+  });
+  it("a path that ran is red → «red» (a regression is never reported as a missing precondition)", () => {
+    for (const input of [
+      { paths: "failure", rerun: "skipped", before, after: before, failed: 1 },
+      { paths: "failure", rerun: "failure", before, after, failed: 1 },
+      { paths: "", rerun: "" },
+    ]) {
+      const v = verdict({ ...input, missing, skipped });
+      expect(v).toMatchObject({ green: false, state: "red" });
+      expect(v.message).toMatch(/; also Vorbedingung fehlt/);
+    }
+  });
+  it("without a missing precondition the verdict is unchanged and carries its state", () => {
+    expect(verdict({ paths: "success", rerun: "", before, after: before, failed: 0 })).toMatchObject({ green: true, state: "green" });
+    expect(verdict({ paths: "success", rerun: "", before, after: before, failed: 0, missing: "", skipped: "" }).state).toBe("green");
+    expect(verdict({ paths: "failure", rerun: "skipped", before, after: before, failed: 1 }).state).toBe("red");
+  });
+});
+
+describe("workflow wiring (staging-smoke.yml)", () => {
+  it("the first run and the one rerun leave out the same paths, from the precondition step only", () => {
+    expect(workflow).toContain("run: node scripts/staging-smoke-preconditions.mjs >> \"$GITHUB_OUTPUT\"");
+    expect(workflow.match(/GREP_INVERT: \$\{\{ steps\.pre\.outputs\.grep_invert \}\}/g)).toHaveLength(2);
+    expect(workflow.match(/\$\{GREP_INVERT:\+--grep-invert "\$GREP_INVERT"\}/g)).toHaveLength(2);
+  });
+  it("the verdict reads the precondition and the report names its class", () => {
+    expect(workflow).toContain("PRECONDITION_MISSING: ${{ steps.pre.outputs.missing }}");
+    expect(workflow).toContain("verdict: ${{ steps.verdict.outputs.state }}");
+    expect(workflow).toContain('if [ "$VERDICT" = "precondition-missing" ]; then');
+  });
+});
