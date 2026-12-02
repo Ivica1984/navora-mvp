@@ -1,39 +1,72 @@
----
-id: HEIM-ACL
-title: Station access — station lead and staff see only their own station
-author: eng (founder order relayed; PO package contract to be added by po)
-status: draft
-updated: 2026-12-02
----
+# HEIM-ACL — Zugriff nach Rolle und Station mit eigenem Passwort-Login (Heimleitung, Stationsleitung, Mitarbeitende)
 
-# HEIM-ACL — Station access
+**Status:** PO approved 2026-12-02 16:39 (geplanter PO-Lauf, Signal (e) Founder-Entscheid, live an `eng` 2026-12-02 ca. 16:55, übermittelt auf [#1994 7350679433](https://github.com/Ivica1984/navora-mvp/issues/1994#issuecomment-7350679433); **vom PO nicht selbst gelesen**; eingetragen als **FE-148**). Block HEIM-DP (FE-142); exklusives Paket von `eng` bis es auf Staging testbar ist. Gate «Simulation, synthetische Daten». Eigentümer: `po` (WAS, WARUM, WANN); `eng` (WIE). Writer: die `eng`-Sitzung, die den PR `feature/heim-acl` eröffnet (FE-138 (4)).
 
-**Source.** Founder decision live to `eng`, 2026-12-02 ca. 16:55 Europe/Zurich, relayed on [#1994 7350679433](https://github.com/Ivica1984/navora-mvp/issues/1994#issuecomment-7350679433) (not heard by `po`; to be recorded as FE). Wording: «ja, die stationsleitung soll nur ihre eigene Station sehen dürfen mit passowort einloggen und genau das gleich gilt für die mitarbeitenenden und die heimleitung. und ich möchte das du jetzt daran arbeitest und nichts anderes machst, bis du es nicht fertig gemacht hast, damit ich es wieder testen kann. das ist eine founder decision». Card answers: home lead = every station of her home; station lead = only her station, assigns and records absences there; staff = her station's plan, read only; staging accounts = synthetic, made by hand (FE-067).
+**Bindender Rahmen (Founder, FE-148):** «ja, die stationsleitung soll nur ihre eigene Station sehen dürfen mit passowort einloggen und genau das gleich gilt für die mitarbeitenenden und die heimleitung. […] das ist eine founder decision». Fragekarte: (1) Heimleitung sieht alle Stationen ihres Heims, kein anderes Heim; (2) Mitarbeitende mit eigenem Login sehen den Plan ihrer Station, nur lesen, Abwesenheiten nur als «abwesend»; (3) Stationsleitung mit eigenem Login sieht nur ihre Station, darf dort Dienste einteilen und Abwesenheiten ihres Stationspersonals erfassen; Monatsvorschlag für das ganze Heim und Heim-Einstellungen bleiben bei der Heimleitung; (4) feste synthetische Testkonten auf Staging, Passwörter nie in GitHub, Chat oder Dokumenten.
 
 ## Problem
-Today every member of a home sees every station (roles only per home: lead, planner, viewer). A station selector on the screen would only hide data that already reached the browser.
+
+Heute gibt es Rollen nur auf Heimebene (`institution_members.role` ∈ `lead`, `planner`, `viewer`, Migration 0159). Alle 36 `public.institution_*`-Funktionen prüfen nur die Mitgliedschaft im Heim; `institution_plan(von, bis)` liefert immer das ganze Heim mit allen Abwesenheiten samt Art (Fakten von `eng`, [#1994 7350251973](https://github.com/Ivica1984/navora-mvp/issues/1994#issuecomment-7350251973) §3, IMPLEMENTED auf `c3c2d50b`; vom PO nicht im Code nachgeprüft). Eine Stationsauswahl in der Oberfläche wäre nur ein Anzeigefilter: die Daten aller Stationen kämen trotzdem in den Browser. Das widerspricht «Datenschutz vor Komfort» und dem Founder-Ziel, dass die Stationsleitung mit ihrer Station arbeitet.
 
 ## Users and journey step
-Home lead, station lead, staff member of a nursing home; the home's own roster (`/heim`, HEIM-DP).
+
+B2B-Modul 1 (Planung) im simulierten Pflegeheim, Schritt Planung: Heimleitung (`/heim`, ganzes Heim), Stationsleitung (eine Station), Mitarbeitende (Plan ihrer Station lesen). Founder als Prüfer auf `navora-staging` mit den synthetischen Testkonten.
 
 ## Outcome
-A station lead and a staff member sign in with their own password and see only their own station; the home lead sees all stations and manages who sees which station.
+
+Jede Person meldet sich mit eigenem Passwort an und bekommt aus der Datenbank nur die Daten, die ihre Rolle erlaubt. Die Stationsleitung plant ihre Station ohne Daten anderer Stationen; Mitarbeitende sehen ihren Stationsplan ohne Abwesenheitsart; die Heimleitung behält die Gesamtsicht und die heimweiten Werkzeuge. Der Founder kann das auf Staging mit jedem Konto selbst durchklicken.
 
 ## Acceptance criteria
-- [ ] The home lead gives an existing confirmed account access as «Stationsleitung» or «Mitarbeitende» of one station, changes and withdraws it; each change is audited.
-- [ ] A station lead sees only her station (stations, shifts, people, absences) and assigns, unassigns and records absences only there and only for her people.
-- [ ] A staff member sees only her station's plan and has no form to change anything; she sees no colleague Pensum, shift model, monthly target, wish or rule code.
-- [ ] Negative: a station lead cannot read or change another station, cannot propose a month, order externally, change settings or manage accesses; a planner cannot manage accesses; a home-wide role is never given or withdrawn by the access form; after withdrawal the person reads nothing.
-- [ ] The restriction is in the database (pgTAP), not only on the screen; every older function stays closed to the new roles (fail closed).
-- [ ] The header always names the role and the visible station; works at 390 px and 1440 px (e2e), and on staging (path 19).
+
+Jedes Kriterium mit automatisiertem Test auf dem Prüf-Head; «Positiv» und «Negativ» sind beide Pflicht.
+
+1. **Echte Beschränkung in der Datenbank, fail closed.** Neue Rollen (Stationsleitung, Mitarbeitende) bekommen nur, was hier ausdrücklich erlaubt ist; jede bestehende und neue Funktion, die eine Station, eine Person der Station, eine Einteilung oder eine Abwesenheit liest oder schreibt, prüft die Station serverseitig. Eine Funktion ohne ausdrückliche Freigabe für eine neue Rolle lehnt sie ab. Nachweis: pgTAP-Matrix je Funktion × Rolle (erlaubt / abgelehnt), inklusive einer Prüfung, dass keine Funktion für eine neue Rolle stillschweigend Daten zurückgibt.
+2. **Heimleitung.** Positiv: sieht und bearbeitet alle Stationen ihres Heims wie heute (keine Regression an HEIM-DP; bestehende HEIM-DP-Tests bleiben grün). Negativ: kein Lese- oder Schreibzugriff auf ein anderes Heim.
+3. **Stationsleitung.** Positiv: sieht den Plan ihrer zugewiesenen Station; teilt Dienste auf ihrer Station ein; erfasst Abwesenheiten von Personal ihrer Station. Negativ: Station B weder lesen noch ändern (direkter Funktionsaufruf mit fremder Station-ID → Ablehnung, nichts geschrieben); kein Monatsvorschlag für das Heim, keine Heim-Einstellungen (Mindestbesetzung, Stationen, Personal anlegen), keine heimweiten Lückenanfragen; kein anderes Heim.
+4. **Mitarbeitende.** Positiv: sehen den Plan ihrer Station, nur lesen. Negativ: jede schreibende Funktion lehnt ab; jede Abwesenheit erscheint nur als «abwesend» — die Art (`kind`) verlässt die Datenbank für diese Rolle nicht (Test prüft die Antwort der Funktion, nicht nur die Anzeige); keine andere Station, kein anderes Heim.
+5. **Kein Datenabfluss über die Antwort.** Für Stationsleitung und Mitarbeitende enthält die Antwort von `institution_plan` (und jeder Nachfolgefunktion) keine Zeile einer anderen Station und kein Personal, das nicht auf ihrer Station eingeteilt oder dort beheimatet ist. Nachweis: pgTAP auf die Rückgabe und ein Playwright-Test, der die Netzwerkantwort im Browser prüft.
+6. **Personen anderer Stationen (PO-Entscheid für dieses Paket, fail closed; `lca` prüft im Gate):** Ist eine Person einer anderen Stammstation auf der Station der Stationsleitung eingeteilt, sieht die Stationsleitung nur diese Einteilung auf ihrer Station (Name, Dienst, Tag), nicht die Einteilungen dieser Person auf anderen Stationen und nicht deren Abwesenheitsart. Einteilen darf die Stationsleitung nur Personal ihrer Station. Stationsübergreifendes Einteilen bleibt bei der Heimleitung (spätere Liste, HEIM-ACL-F1).
+7. **Zuordnung und Zugangsende.** Die Zuordnung Person → Rolle → Station wird nur von der Heimleitung gesetzt (oder für Staging per synthetischem Seed), ist auditiert (wer, wann, alt → neu) und endet mit dem bestehenden Zugangsende (LEAVE1): danach sieht die Person nichts mehr (pgTAP). Eine Person ohne Stationszuordnung sieht nichts (fail closed).
+8. **Login mit Passwort.** Heimleitung, Stationsleitung und Mitarbeitende melden sich mit eigenem Konto und Passwort an (bestehender Auth-Weg der App). Auf `navora-staging` gibt es feste **synthetische** Testkonten für das Testheim, mindestens: Heimleitung, Stationsleitung Station A, Stationsleitung Station B, eine Mitarbeitende Station A. Kein Passwort im Klartext in Repository, PR, Issue, Kommentar, Job-Log, Chat oder Dokument. Die Übergabe der Zugangsdaten an den Founder geht über einen Weg ausserhalb von GitHub, den `eng` im PR beschreibt (ohne die Daten selbst); verschlüsselte Actions-Secrets wie die bestehenden `STAGING_SMOKE_PW_*` gelten als zulässig für die Tests (PO-Lesart, UNKNOWN bis zur Founder-Bestätigung; siehe Offene Fragen).
+9. **Oberfläche.** Nach dem Login landet jede Rolle auf ihrer Ansicht; Kopfzeile zeigt Heim, Station (bei Stationsleitung und Mitarbeitenden) und Zeitraum. Für Mitarbeitende keine Schaltflächen, die schreiben würden. Bildschirmprüfung 390 px und 1440 px je Rolle (`ui-screenshots`). Neue Ansichten A/B/P aus FE-147 sind **nicht** Teil dieses Pakets.
+10. **Staging.** Neuer `staging-smoke`-Pfad je neuer Rolle: Login → eigene Station sichtbar → fremde Station per direktem Aufruf abgelehnt; Mitarbeitende: kein Schreiben, «abwesend» ohne Art. Migrationen erreichen `navora-staging` nur über den `staging`-Job nach dem Merge.
+11. **Abnahme.** `ci` grün auf dem Prüf-Head und dem Merge-Commit; `ci-repeat` 10/10 (`db`, `e2e`) im ADR-198-Fenster auf einem Commit, der den Merge enthält; Staging-Bericht von `eng` (Render-App-Commit, Datenbankversion, `staging-smoke`); danach `ABNAHMEAKTE.md`.
 
 ## Rules and their input class
-Access rules only (who may read and write which station): *visit/schedule fact*. No clinical content, no AI.
+
+Zugriffsregeln sind feste, prüfbare Regeln aus dem Founder-Entscheid FE-148 und dem PO-Entscheid Kriterium 6. Keine klinische Regel, keine Tarif- oder Rechtsregel. Synthetische Daten.
 
 ## AI leverage
-None: fixed, checkable permission rules. No model.
 
-## Not in this package
-The canvas views A, B and P (FE-147, UX proposal with `uxa`), the A4 print, several stations per person, invitations by e-mail (D-26).
+Keine. Kein Modell, kein Test-Ersatz (Fake) für Zugriffsentscheide. D-35 Regel A unverändert.
 
-Technical design: ADR-244 in `docs/engineering/DECISIONS.md`; PR #2116.
+## Integration (FE-136) — required for every planning package
+
+Baut auf HEIM-DP (`/heim`, `institution_plan`, Einteilungen, Abwesenheiten, Monatsvorschlag, Mindestbesetzung) auf; ändert deren Verhalten für die Heimleitung nicht. Monatsvorschlag (Optimierer) und Lückenanfragen bleiben heimweit und nur der Heimleitung zugänglich.
+
+## Gates
+
+`cra` (Sicherheit der Berechtigungen und Planungsablauf; Mindestbesetzung bleibt unverändert geschützt), `lca` (Datenschutz: Datenminimierung je Rolle, Abwesenheit nur «abwesend», Personen anderer Stationen, Testkonten), `uxa` (Login, Rollenansichten 390/1440). `aia` nicht nötig (keine KI). Gate-Start durch `po` nach `Paket prüfbereit:` auf einem stabilen Head mit allen CI-Jobs grün (FE-089 (2), PO_MERGE_PROCESS §4a), ein Fenster, alle drei Rollen.
+
+## Fixed residual list
+
+Dieser Brief ist die feste Restliste (FE-089 (3)). Befunde nach dem Gate-Fenster gehen auf benannte Folgepunkte, ausser ein belegter wesentlicher Sicherheits-, Datenschutz- oder Funktionsfehler im vereinbarten Ablauf.
+
+## Out of scope
+
+Neue Ansichten A1/A2/A3/P1/P2 und «Zu erledigen» (FE-147, UX-Vorschlag über `po` mit `uxa`); A4-Ausdruck; native App; Selbstregistrierung und Passwort-Zurücksetzen per E-Mail; stationsübergreifendes Einteilen durch die Stationsleitung (HEIM-ACL-F1); Änderung der bestehenden Rollen `planner` und `viewer` (bleiben heimweit wie heute; HEIM-ACL-F2, Founder-Frage); reale Personen und Daten.
+
+## Constraints and references
+
+FE-148, FE-147, FE-142, FE-089, FE-105; Blueprint V3.2 §5.4 (keine Spalte für den Abwesenheitsgrund), FE-119; LEAVE1; TESTS 6 (vollständiges `create or replace` aus der Quelldatei je geänderter Funktion); ADR-198 (`ci-repeat`-Fenster). Nur synthetische Daten; keine echten Supabase-Projekte ausser `navora-staging` über den `staging`-Job.
+
+## Vision check (FE-070 (7), kurz)
+
+Mehr direkte Pflegezeit: Stationsleitung plant ohne Umweg über die Heimleitung. Kontinuität: unverändert. Einkommen: neutral. Teamautonomie: gestärkt (Station plant selbst). Administration: weniger Rückfragen. Patientensicherheit: Mindestbesetzung bleibt heimweit geschützt. Skalierung: Rollenmodell ist Voraussetzung für reale Heime (Phase B). Keine neue Hierarchie: die Stationsleitung erhält Rechte nur für ihre Station; keine zentrale Disposition.
+
+## Open questions
+
+- **Founder (UNKNOWN):** Gelten verschlüsselte GitHub-Actions-Secrets als zulässiger Ort für die Testpasswörter, oder meint «nie in GitHub» auch diese? Bis zur Antwort: wie bestehend `STAGING_SMOKE_PW_*`, nie im Klartext.
+- **Founder (OPEN, HEIM-ACL-F2):** Sollen `planner` und `viewer` später ebenfalls auf Stationen beschränkt werden?
+- **`lca` im Gate:** Sieht die Mitarbeitende auch die eigene Abwesenheit nur als «abwesend»? Dieses Paket: ja (Wortlaut Founder), fail closed.
+- **`eng`:** kann eine Stationsleitung mehrere Stationen haben? Dieses Paket: genau die zugewiesene(n) Station(en) aus der Zuordnungstabelle; die Testkonten haben je eine.
