@@ -138,10 +138,13 @@ test("HD-3b-F1: names per select, primary action first, time of the proposal, gr
   const diff = JSON.parse(psql(`select diff::text from public.institution_draft_proposals where id = '${proposalId}'`)) as Record<string, number>;
   expect(diff.changed).toBe(1);
   // CGR-301 (a): accepted by the database today (pgTAP 197 §2), so the screen names the class that is now worse.
-  if (diff.refused_hand === 0) {
-    await expect(page.getByTestId("heim-grade-delta")).toHaveAttribute("role", "alert");
-    await expect(page.getByTestId("heim-grade-delta")).toHaveText(/^Nach Ihren Änderungen: .+: 1 Platz mehr ohne verlangte Stufe als im Vorschlag\.$/);
-  }
+  // HD-TXT-F4 (CGR-314 (2)): the marked person is accepted (the cell total is not met), so the line must be there.
+  expect(diff.refused_hand, "the database refused the marked person (pgTAP 197 §2 says it accepts her)").toBe(0);
+  await expect(page.getByTestId("heim-grade-delta")).toHaveAttribute("role", "alert");
+  await expect(page.getByTestId("heim-grade-delta")).toHaveText(/^Nach Ihren Änderungen sind mehr Plätze ohne verlangte Stufe als im Vorschlag: \S+ 1\. Die Dienste sind in der Woche markiert\.$/);
+  // HD-TXT-F4 (UXR-365): the amber grade line comes before the neutral count in document order.
+  const order = await page.evaluate(() => [...document.querySelectorAll('[data-testid="heim-grade-delta"], [data-testid="heim-hand-changes"]')].map((e) => e.getAttribute("data-testid")));
+  expect(order).toEqual(["heim-grade-delta", "heim-hand-changes"]);
   await noSideScroll(page);
   removeFree();
 

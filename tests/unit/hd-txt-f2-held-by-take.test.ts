@@ -27,7 +27,7 @@ const input = {
 
 describe("HD-TXT-F2 status line text", () => {
   it("uses the `uxa`/`cra` wording, with the singular for 1 (plural: HD-TXT-F3, CGR-296 (a))", () => {
-    expect(heldByTakeLine(2)).toBe("2 Einsätze gehören je zu einer laufenden Übernahme und bleiben jeweils bei der Person, die ihn übernommen hat.");
+    expect(heldByTakeLine(2)).toBe("2 Einsätze gehören je zu einer laufenden Übernahme. Jeder bleibt bei der Person, die ihn übernommen hat.");
     expect(heldByTakeLine(1)).toBe("1 Einsatz gehört zu einer laufenden Übernahme und bleibt bei der übernehmenden Person.");
   });
 

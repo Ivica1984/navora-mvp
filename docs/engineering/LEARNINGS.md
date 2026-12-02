@@ -309,6 +309,12 @@ Muster:
 - **Abgesichert durch:** pgTAP 193 §7d (rot auf `d083511e`, grün mit dem Fix).
 
 
+### [2026-12-01 / cra CGR-317 auf #2072 `f162dbd2`] Gelernte Lektion: Ein Ablehnungsgrund heisst nur dann «gedeckt», wenn die Datenbank den Platz besetzt hat
+- **Was war das Fehlerbild?** Kein roter Lauf, ein Gate-Befund (blockierend, S2): Die Zeile nach «übernehmen» nannte eine wegen `cell_has_order` abgelehnte Zeile «durch Auftrag gedeckt» und zählte sie nicht als offen («Plätze sind schon gedeckt»). Ein Lückenauftrag im Zustand `prepared` oder `sent` deckt den Platz aber nicht; die App selbst nennt ihn «Angebot versandt · noch nicht gedeckt».
+- **Was war die technische Ursache?** Die Wortwahl wurde aus der Gate-Empfehlung übernommen, ohne die Zustände nachzulesen, unter denen `institution_apply_draft` den Code setzt (`g.state in ('prepared', 'sent')`). Die alte Zeile hat zu viel als offen gemeldet (sichere Richtung); die neue konnte zu wenig melden.
+- **Die verbindliche Lösungsregel ab jetzt:** Bevor ein Text einen Datenbank-Code als «gedeckt», «erledigt» oder «besetzt» übersetzt, liest `eng` die Bedingung im Funktionsquelltext (`supabase/schema/functions/`) und prüft sie gegen die Zustände, die die App an anderer Stelle anzeigt. Ein Text, der einen offenen Platz verschwinden lässt, braucht einen Negativtest für jeden Code, der ihn nicht schliesst. Das gilt auch für eine Formulierung, die ein Gate vorgeschlagen hat.
+- **Abgesichert durch:** Unit-Tests «CGR-317» in `tests/unit/heim-dp-r4-hd-txt-f4.test.ts` (rot auf `f162dbd2`, grün mit dem Fix): Kein Grund-Mix ergibt «gedeckt», und `cell_has_order` zählt immer als offen.
+
 ### [2026-12-02 / staging-smoke 46772397903, job 143091631933] Gelernte Lektion: Im Smoke nie unbegrenzt auf das Ende einer Antwort warten
 - **Was war das Fehlerbild?** Das war der erste Lauf des R6-Smoke-Codes auf Staging, nach dem Merge von #2069. Pfad 1 lief in sein Test-Timeout von 180 s. Der Server hatte nach 585 ms mit HTTP 200 geantwortet, doch `await res.finished()` kehrte nie zurück. Die Pfade 2–18 liefen nicht mehr.
 - **Was war die technische Ursache?** `finishAction` wartete auf das Ende des Antwortinhalts, ohne Zeitgrenze. Verlässt die Seite die Antwort (eine Aktion leitet weiter und ersetzt das Dokument), muss Playwright dieses Ende nicht melden. Das 60-s-Budget galt nur für den Kopf der Antwort. Auf dem PR war das nicht prüfbar: Der Smoke läuft erst nach einem Merge gegen Staging.
