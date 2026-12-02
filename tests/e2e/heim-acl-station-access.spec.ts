@@ -89,6 +89,7 @@ for (const width of [390, 1440]) {
     await signIn(page, LEAD);
     await ensureExample(page);
     await expect(page.getByTestId("heim-scope")).toHaveText("Heimleitung · alle Stationen");
+    await expect(page.getByRole("navigation", { name: "Ansicht" }).getByRole("link", { name: "Einstellungen" })).toHaveCount(1);
     await grant(page, LEAD_A, "Stationsleitung", "Rhein 2");
     await grant(page, STAFF, "Mitarbeitende", "Rhein 2");
     await grant(page, LEAD_B, "Stationsleitung", "Rhein 1");
@@ -100,7 +101,8 @@ for (const width of [390, 1440]) {
     await signIn(page, LEAD_A);
     await expect(page).toHaveURL(/\/heim/);
     await expect(page.getByTestId("heim-scope")).toHaveText("Stationsleitung · Station Rhein 2");
-    await expect(page.getByRole("link", { name: "Einstellungen" })).toHaveCount(0);
+    // The plan's own view menu (the app shell has an account item «Einstellungen» for everyone).
+    await expect(page.getByRole("navigation", { name: "Ansicht" }).getByRole("link", { name: "Einstellungen" })).toHaveCount(0);
     await page.goto(week);
     await onlyStation(page, "Rhein 2");
     const html = await served(page, week);

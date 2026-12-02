@@ -338,3 +338,9 @@ Muster:
 - **Was war die technische Ursache?** HEIM-ACL fügt dem Seed zwei synthetische Konten hinzu (`stationsleitung.test`, `mitarbeit.test`). Test 002 zählt die Konten mit Absicht genau.
 - **Die verbindliche Lösungsregel ab jetzt:** Wer ein Seed-Konto hinzufügt, passt im selben Commit die Zahl und die Liste in `002_auth_seed` an und nennt das Konto mit seinem Zweck. Das ist kein Abschwächen des Tests: Er bleibt eine exakte Zählung.
 - **Abgesichert durch:** pgTAP 002 auf `684343a7` mit 22 Konten; im CI-Job `db` grün («Files=199, Tests=8460», Result: PASS).
+
+### [2026-12-02 / ci 46928957494, job 143632003474] Gelernte Lektion: «Einstellungen» gibt es zweimal auf jeder Seite
+- **Was war das Fehlerbild?** HEIM-ACL e2e bei 1440 px: `getByRole("link", { name: "Einstellungen" })` sollte für die Stationsleitung 0 Treffer haben und fand 1. Bei 390 px war derselbe Schritt grün.
+- **Was war die technische Ursache?** Die App-Seitenleiste (AppShell, nur auf dem Desktop sichtbar) hat für jede Person den Kontopunkt «Einstellungen». Der Test meinte die Heim-Einstellungen in der Ansichtsnavigation `/heim` (`<nav aria-label="Ansicht">`). Das Recht war richtig; die Prüfung suchte am falschen Ort.
+- **Die verbindliche Lösungsregel ab jetzt:** Eine Prüfung «dieser Link fehlt» wird immer auf ihren Bereich eingeschränkt (`getByRole("navigation", { name: "Ansicht" })`) und hat eine positive Gegenprobe mit einer Rolle, die den Link sieht.
+- **Abgesichert durch:** e2e `heim-acl-station-access.spec.ts` (Heimleitung: 1 Link in «Ansicht», Stationsleitung: 0) und Smoke-Pfad 19 auf demselben Bereich.

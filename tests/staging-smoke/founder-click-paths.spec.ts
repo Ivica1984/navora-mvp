@@ -1458,7 +1458,8 @@ test("path 19: station lead of Rhein 2 signs in, sees only Rhein 2, a forged com
   await signInAs(page, station().stationLead);
   await expect(page).toHaveURL(/\/heim/);
   await expect(page.getByTestId("heim-scope")).toHaveText("Stationsleitung · Station Rhein 2");
-  await expect(page.getByRole("link", { name: "Einstellungen" })).toHaveCount(0);
+  // The plan's own view menu (the app shell has an account item «Einstellungen» for everyone).
+  await expect(page.getByRole("navigation", { name: "Ansicht" }).getByRole("link", { name: "Einstellungen" })).toHaveCount(0);
   await page.goto(week);
   await heimAclOnly(page, "Rhein 2");
   const html = await (await page.request.get(week)).text();
