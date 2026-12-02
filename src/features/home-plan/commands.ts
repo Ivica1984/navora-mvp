@@ -675,7 +675,7 @@ export async function confirmRuleNoteWish(form: FormData) {
   await runNote("institution_confirm_rule_note_wish", {
     p_institution_id: v.institution, p_note_id: v.note, p_staff_id: v.staff, p_weekday: v.weekday, p_kind: v.kind,
     p_shift_type_id: v.kind === "work" ? v.shift : null,
-  }, "note_confirmed", "note_already_confirmed", back);
+  }, "note_wish_confirmed", "note_already_confirmed", back);  // R3: a wish acts in the proposal, not in the plan cells
 }
 
 export async function markRuleNoteNotMappable(form: FormData) {

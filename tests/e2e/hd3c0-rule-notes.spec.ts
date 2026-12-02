@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
+import { messageText } from "@/features/home-plan/rules";
 
 // HD-3c-0 (brief docs/agents/briefs/HD-3c-0.md; migration 0196; ADR-239): a rule in the home's own words beside the
 // existing form. At 390 × 900 px and 1440 × 900 px:
@@ -124,7 +125,7 @@ for (const [w, h] of [[390, 900], [1440, 900]] as const) {
     await f2.getByTestId("heim-note-grade-count").fill("1");
     await f2.getByTestId("heim-note-grade").selectOption("nurse_hf_fh");
     await f2.getByTestId("heim-note-confirm-staffing").click();
-    await expect(page.getByTestId("heim-message")).toHaveText("Bestätigt. Ab dem nächsten Vorschlag gilt die Formularregel an jedem Tag.");
+    await expect(page.getByTestId("heim-message")).toHaveText(messageText("note_confirmed")!.text);
     expect(ruleOf(st, sh)).toBe("2|nurse_hf_fh|1|f");
     const confirmed = page.getByTestId("heim-note").filter({ hasText: `${MARK} ${w} Am Wochenende` });
     await expect(confirmed).toHaveAttribute("data-status", "confirmed");
@@ -244,7 +245,7 @@ test("CGR-305: a lowering confirmation shows «bisher → neu», writes nothing,
   // Asked again, then explicitly lowered.
   await confirm();
   await fresh().getByTestId("heim-note-confirm-lower").click();
-  await expect(page.getByTestId("heim-message")).toHaveText("Bestätigt. Die Mindestbesetzung ist gesenkt; ab dem nächsten Vorschlag gilt sie an jedem Tag.");
+  await expect(page.getByTestId("heim-message")).toHaveText(messageText("note_lowered")!.text);
   expect(ruleOf(st, sh)).toBe("2|nurse_hf_fh|1|f");
   await expect(fresh()).toHaveAttribute("data-status", "confirmed");
   await expect(fresh().getByTestId("heim-note-state")).toHaveAttribute("data-effective", "yes");
