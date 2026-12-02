@@ -545,7 +545,7 @@ test("path 7: the home asks for a plan, takes it over, prepares an order for a r
   await page.goto(`/heim?ansicht=woche&datum=${week}`);
   const gapBox = page.locator('[data-testid="heim-week-cell"][data-status="gap"]:not([data-order])').first();
   await expect(gapBox).toBeVisible();
-  await gapBox.click();
+  await clickAndSettle(page, gapBox);
   await expect(page.getByTestId("heim-shift-panel")).toBeVisible();
   await clickAndSettle(page, page.getByTestId("heim-shift-panel").getByTestId("heim-prepare-order"));
   await expect(page.getByTestId("heim-message")).toHaveText("Auftrag vorbereitet, noch nicht gesendet. Bitte prüfen und senden.");
@@ -665,7 +665,7 @@ test("path 8: the home plans a split shift (two blocks), takes it over, the week
   await expect(splitRow).toContainText("Geteilt");
   await expect(splitRow).toContainText(TIMES);
   const splitBox = page.locator(`[data-testid="heim-week-cell"][data-shift="${CODE}"]`).first();
-  await splitBox.click();
+  await clickAndSettle(page, splitBox);
   await expect(page.getByTestId("heim-shift-panel").getByTestId("heim-cell-times")).toHaveText(`Geteilt ${TIMES}`);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
@@ -1291,7 +1291,7 @@ const monthCells = async (page: Page, from: string, to: string) => {
   expect(stations.length, "staging-smoke path 18: the month view offers the home's stations").toBeGreaterThan(0);
   for (const name of stations) {
     const link = page.getByRole("navigation", { name: "Station" }).getByRole("link", { name, exact: true });
-    if ((await link.getAttribute("aria-current")) !== "page") await link.click();
+    if ((await link.getAttribute("aria-current")) !== "page") await clickAndSettle(page, link);
     await expect(link).toHaveAttribute("aria-current", "page");
     const grid = page.getByTestId("heim-month");
     await expect(grid).toBeVisible();
@@ -1627,15 +1627,15 @@ test("path 22: the home lead reads the overview, opens a station, a shift and th
   await expect(card.getByTestId("heim-day-field")).toHaveCount(7);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
-  await card.getByTestId("heim-station-open").click();
+  await clickAndSettle(page, card.getByTestId("heim-station-open"));
   await expect(page.getByTestId("heim-station-view")).toHaveAttribute("data-station", "Rhein 2");
   await expect(page.getByTestId("heim-week-table").locator("form")).toHaveCount(0);
-  await weekCell(page, day, "Rhein 2", "F").click();
+  await clickAndSettle(page, weekCell(page, day, "Rhein 2", "F"));
   await expect(shiftCell(page, day, "Rhein 2", "F")).toBeVisible();
   await expect(shiftCell(page, day, "Rhein 2", "F").getByTestId("heim-cell-status")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
-  await page.getByRole("navigation", { name: "Zeitraum" }).getByRole("link", { name: "Tag" }).click();
+  await clickAndSettle(page, page.getByRole("navigation", { name: "Zeitraum" }).getByRole("link", { name: "Tag" }));
   await expect(page.getByTestId("heim-day-list")).toHaveAttribute("data-date", day);
   await expect(page.getByTestId("heim-day-shift").first()).toBeVisible();
 
@@ -1643,7 +1643,7 @@ test("path 22: the home lead reads the overview, opens a station, a shift and th
   await page.getByTestId("heim-staff-link").filter({ hasText: "Anna Muster" }).first().click();
   await expect(page.getByTestId("heim-person-days")).toBeVisible();
   await expect(page.locator(`[data-testid="heim-person-day"][data-date="${day}"]`)).toBeVisible();
-  await page.getByTestId("heim-person-print").click();
+  await clickAndSettle(page, page.getByTestId("heim-person-print"));
   await expect(page.getByTestId("heim-print-person")).toContainText("Anna Muster");
   expect(await page.getByTestId("heim-print-row").count()).toBeGreaterThanOrEqual(28);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);

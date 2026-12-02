@@ -350,3 +350,15 @@ Muster:
 - **Was war die technische Ursache?** `institution_assign_staff` prüfte Station und Stammstation der Person, `institution_unassign_staff` nur die Station der Einteilung.
 - **Die verbindliche Lösungsregel ab jetzt:** Jede Schreibregel wird für das Gegenstück (einteilen/austragen, erfassen/entfernen) gleich gebaut und gleich getestet; die Matrix eines Pakets nennt beide Richtungen je Rolle.
 - **Abgesichert durch:** pgTAP 203 (rot auf `29e89516`, grün mit Migration 0203).
+
+### [2026-12-02 / ci 46961175886, job 143749641054] Gelernte Lektion: Der Staging-Smoke hat einen Wächter gegen nackte Klicks
+- **Was war das Fehlerbild?** HEIM-VIEWS auf `47460c10`: Im Job `app` war ein Unit-Test rot: `staging-smoke-target.test.ts` «has no bare .click() except sign-in, links and <details> summaries» fand sieben neue `.click()` im Smoke (Stationswahl, Wochenfeld, Zeitraum, Drucken).
+- **Was war die technische Ursache?** Der R6-Wächter liest den Smoke-Quelltext und lässt nur wenige benannte Muster zu; jeder andere Klick muss über `clickAndSettle` laufen, damit ein ausgelöster Server-Aufruf abgewartet und protokolliert wird. Ich hatte `npm test` vor den Smoke-Änderungen laufen lassen, nicht danach.
+- **Die verbindliche Lösungsregel ab jetzt:** Im Smoke klickt jeder Schritt über `clickAndSettle` (auch ein Link); nach jeder Änderung an `tests/staging-smoke/` läuft lokal `npx vitest run tests/unit/staging-smoke-target.test.ts` vor dem Push. Geteilte Helfer aus `tests/e2e/support/` dürfen `.click()` nutzen (der Wächter liest nur die Smoke-Datei); ein Smoke-Schritt mit Schreibwirkung ruft sie nicht auf.
+- **Abgesichert durch:** derselbe Unit-Test, rot auf `47460c10`, grün mit dem Fix.
+
+### [2026-12-02 / ci 46961175886, job 143749640440] Gelernte Lektion: Eine flex-basis wird zur Mindestbreite des umgebenden Rasters
+- **Was war das Fehlerbild?** HEIM-VIEWS auf `47460c10`: 16 e2e-Tests bei 390 px rot mit «scrollWidth − innerWidth» = 126 bis 195 px, sobald die Stationswoche gezeigt wurde. Bei 1440 px war alles grün.
+- **Was war die technische Ursache?** Die Tabelle steht in einem Flex-Element mit `flex: 999 1 640px`. Chrome nimmt die flex-basis als bevorzugte Breite in die Mindestbreite (min-content) des Flex-Containers auf; der Abschnitt darum ist ein Rasterelement von `<main class="grid">` ohne `min-w-0`, also wuchs die Rasterspur über die Seite. Lokal mit dem gebauten CSS und einer nachgebauten Seite reproduziert (126 px), mit `min-w-0` auf Abschnitt und Flex-Zeile 0 px.
+- **Die verbindliche Lösungsregel ab jetzt:** Jedes Rasterelement, das ein Flex-Element mit fester flex-basis oder eine breite Tabelle enthält, bekommt `min-w-0`, und die Tabelle scrollt in ihrem eigenen Kasten (`overflow-x-auto`). Neue Ansichten werden vor dem Push bei 390 px mit dem gebauten CSS nachgemessen, wenn der Stack lokal fehlt.
+- **Abgesichert durch:** die bestehenden `noSidewaysScroll`-Prüfungen der `/heim`-e2e bei 390 px (rot auf `47460c10`).

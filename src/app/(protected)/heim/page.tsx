@@ -548,7 +548,7 @@ function Overview({ plan, today, prev, next, todayHref, openHref, stationHref, r
   const todos = todoItems(plan);
   const planner = canPlan(plan.institution.role);
   return (
-    <section aria-label="Übersicht" className="grid gap-4" data-testid="heim-overview">
+    <section aria-label="Übersicht" className="grid min-w-0 gap-4" data-testid="heim-overview">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-xl font-bold">Übersicht</h2>
         <span className="flex-1" />
@@ -653,7 +653,9 @@ function StationView({ plan, stationId, period, date, today, opened, back, perio
     </aside>
   ) : null;
   return (
-    <section aria-label={`Station ${station.name} · ${periodLabel}`} className="grid gap-3" data-testid="heim-station-view" data-station={station.name} data-period={period}>
+    // HEIM-VIEWS (e2e 46961175886, 126 px at 390 px): `min-w-0` here and on the week row; a flex item's basis (640 px)
+    // otherwise becomes the min-content of this grid item and widens the page track; the table scrolls in its own box.
+    <section aria-label={`Station ${station.name} · ${periodLabel}`} className="grid min-w-0 gap-3" data-testid="heim-station-view" data-station={station.name} data-period={period}>
       {overviewHref && (
         <p className="text-sm text-secondary"><Link href={overviewHref} className="underline">Übersicht</Link> › Station {station.name} › {periodLabel}</p>
       )}
@@ -693,7 +695,7 @@ function StationView({ plan, stationId, period, date, today, opened, back, perio
       {period === "monat" ? (
         <MonthView plan={plan} stationId={stationId} prev={prev} next={next} personHref={personHref} proposeBack={proposeBack} bare />
       ) : period === "woche" ? (
-        <div className="flex flex-wrap items-start gap-4">
+        <div className="flex min-w-0 flex-wrap items-start gap-4">
           <div className="min-w-0 flex-[999_1_640px] overflow-x-auto rounded-xl border border-stone-300 bg-white">
             <table className="w-full border-collapse text-sm" data-testid="heim-week-table">
               <thead>
@@ -748,8 +750,8 @@ function StationView({ plan, stationId, period, date, today, opened, back, perio
           )}
         </div>
       ) : (
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <ul className="grid content-start gap-2" data-testid="heim-day-list" data-date={date}>
+        <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <ul className="grid min-w-0 content-start gap-2" data-testid="heim-day-list" data-date={date}>
             {plan.shift_types.map((t) => {
               const c = cells.get(`${date}|${stationId}|${t.id}`);
               if (!c) return null;
@@ -957,8 +959,8 @@ function StaffView({ plan, back, person, personHref, prev, next, search, date, p
   const selected = plan.staff.find((s) => s.id === person) ?? null;
   const station = new Map(plan.stations.map((s) => [s.id, s.name]));
   return (
-    <section aria-label="Mitarbeitende" className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-      <div className="grid content-start gap-3">
+    <section aria-label="Mitarbeitende" className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <div className="grid min-w-0 content-start gap-3">
         <h2 className="text-lg font-bold">Mitarbeitende ({plan.staff.length})</h2>
         <form method="get" action={HOME_PLAN_PATH} className="flex min-w-0 items-end gap-2" role="search">
           <Hidden values={{ ansicht: "personal", datum: date, ...(person ? { person } : {}) }} />
@@ -1003,7 +1005,7 @@ function StaffView({ plan, back, person, personHref, prev, next, search, date, p
         )}
       </div>
 
-      <div className="grid content-start gap-3">
+      <div className="grid min-w-0 content-start gap-3">
         {!selected ? (
           <p className="text-sm">Wählen Sie eine Person, um ihren Monatsplan zu sehen.</p>
         ) : (
@@ -1029,7 +1031,7 @@ function PersonPanel({ plan, staff, back, planner, editor, staffRole, prev, next
   const worked = days.filter((d) => !d.absent && d.shifts.some((s) => s.counts)).length;
   const showEdit = editor || !staffRole;
   return (
-    <div className="grid gap-3" data-testid="heim-person">
+    <div className="grid min-w-0 gap-3" data-testid="heim-person">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-lg font-bold">{staff.display_name} <span className="text-sm font-normal text-secondary">{gradeLabel(staff.grade)}</span></h2>
         <span className="flex-1" />

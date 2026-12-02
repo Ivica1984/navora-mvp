@@ -31,7 +31,7 @@ export default async function HomePlanPrintPage({ searchParams }: PageProps<"/he
   const sum = personMonthSummary(personMonth(plan, staff.id));
   const stamp = new Intl.DateTimeFormat("de-CH", { timeZone: "Europe/Zurich", dateStyle: "short", timeStyle: "short" }).format(new Date());
   return (
-    <main className="mx-auto grid w-full max-w-[794px] gap-3 p-4 print:max-w-none print:p-0" data-testid="heim-print">
+    <main className="mx-auto grid w-full min-w-0 max-w-[794px] gap-3 p-4 print:max-w-none print:p-0" data-testid="heim-print">
       <style>{`@media print {
         @page { size: A4; margin: 12mm; }
         [data-testid="app-shell"] { display: block !important; }
@@ -43,7 +43,7 @@ export default async function HomePlanPrintPage({ searchParams }: PageProps<"/he
         <Link href={back} className="grid min-h-11 place-items-center rounded-lg border border-stone-400 bg-white px-3 text-sm font-semibold">Zurück zum Plan</Link>
         <PrintButton />
       </div>
-      <article className="grid gap-3 bg-white p-6 text-stone-950 print:p-0" aria-label="Ausdruck persönlicher Dienstplan">
+      <article className="grid min-w-0 gap-3 bg-white p-4 text-stone-950 md:p-6 print:p-0" aria-label="Ausdruck persönlicher Dienstplan">
         <header className="flex flex-wrap items-end justify-between gap-2 border-b-2 border-stone-950 pb-2">
           <div className="grid gap-0.5">
             <span className="text-base" data-testid="heim-print-home">{plan.institution.display_name}{plan.institution.simulation ? " (synthetisch)" : ""}</span>
@@ -54,6 +54,7 @@ export default async function HomePlanPrintPage({ searchParams }: PageProps<"/he
             <span className="text-base" data-testid="heim-print-summary">{sum}</span>
           </div>
         </header>
+        <div className="max-w-full overflow-x-auto print:overflow-visible">
         <table className="w-full border-collapse text-base leading-tight" data-testid="heim-print-table">
           <thead>
             <tr>
@@ -74,6 +75,7 @@ export default async function HomePlanPrintPage({ searchParams }: PageProps<"/he
             ))}
           </tbody>
         </table>
+        </div>
         <footer className="flex flex-wrap justify-between gap-2 border-t border-stone-500 pt-2 text-sm text-stone-700">
           <span data-testid="heim-print-stamp">Stand {stamp} · Änderungen nach diesem Zeitpunkt sind nicht enthalten.</span>
         </footer>
