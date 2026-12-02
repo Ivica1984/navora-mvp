@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page, type Response } from "@playwright/test";
 import { minutesBack, zurichDay } from "../e2e/support/durchgang-time";
 import { TAKE_HEADING } from "@/features/field/heading";
+import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, weekStart } from "@/features/home-plan/rules";
 import { assertBelowRowCap, bodySettleBudget, settleBody, type HandChange, path18HandChange, busyFromOrderLines, freeDayOffset, mondaysOverlapping, monthCellCodes, orderDaysFromLines, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, stagingTarget, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
@@ -723,10 +724,20 @@ test("path 9: the home orders a split gap as one order, the nurse takes it, /fie
     .toContainText(`${BOTH} (8 Std. 30 Min.)`);
   await takeAsHerself(page, when);
   await page.goto(`/field?datum=${day}`);
-  const block1 = page.getByRole("article", { name: /07:00 – 11:30/ });
-  const block2 = page.getByRole("article", { name: /16:00 – 20:00/ });
+  // STG-SMK-P9-ENDED (staging-smoke 46780992723 on 1627b93b, «07:00 – 11:30» resolved to 2 cards): the R6 maintenance
+  // (scripts/staging/r6-smoke-residue-2026-12-01.sql) withdrew older smoke orders; their take-visits stay on her day as
+  // «Nicht mehr deine Schicht» cards (BK-e1b, CGR-242 (c), by design), and the home's split gap of that day reopens, so
+  // this path can pick such a day again (a split order's /order sentence is not an ORDER_SPAN, so it is not «used»).
+  // Exactly one LIVE card per block is required; every other card of the same time must be an ended take card, so a
+  // second live take of hers on that day still turns this red. Test code only.
+  const ended = page.getByTestId("visit-status").filter({ hasText: TAKE_ENDED_STATUS });
+  const cardsAt = (time: RegExp) => page.getByRole("article", { name: time });
+  const block1 = cardsAt(/07:00 – 11:30/).filter({ hasNot: ended });
+  const block2 = cardsAt(/16:00 – 20:00/).filter({ hasNot: ended });
   await expect(block1).toHaveCount(1);
   await expect(block2).toHaveCount(1);
+  const older = await cardsAt(/07:00 – 11:30/).filter({ has: ended }).count();
+  if (older > 0) console.log(`[smoke-path9] ${day}: ${older} older ended take card(s) beside the new one`);
   await expect(block1.getByTestId("take-blocks")).toHaveText(`Teil 1 von 2 · Geteilter Dienst ${BOTH}`);
   await expect(block2.getByTestId("take-blocks")).toHaveText(`Teil 2 von 2 · Geteilter Dienst ${BOTH}`);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
