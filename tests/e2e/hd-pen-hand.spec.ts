@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { zurichDay } from "./support/durchgang-time";
 import { addDays, weekStart } from "@/features/home-plan/rules";
+import { openPersonEdit, openShift, shiftCell } from "./support/heim-views";
 
 // HD-PEN-HAND (brief docs/agents/briefs/HD-PEN-HAND.md, PO decision ENG-PH1; ADR-232; migration 0190): «Stunden nicht
 // prüfbar» on the hand path, at 390 and 1440 px.
@@ -46,8 +47,9 @@ async function noSideScroll(page: Page) {
   });
   expect(r.d, r.over.join(" | ")).toBeLessThanOrEqual(0);
 }
+// HEIM-VIEWS: the opened shift (`openShift` opens it; a write returns to it).
 function cell(page: Page, date: string, station: string, shift: string): Locator {
-  return page.locator(`[data-testid="heim-day"][data-date="${date}"] [data-testid="heim-cell"][data-station="${station}"][data-shift="${shift}"]`);
+  return shiftCell(page, date, station, shift);
 }
 
 test.describe.configure({ mode: "serial" });
@@ -82,7 +84,7 @@ for (const width of [390, 1440] as const) {
     people.push(id);
     const saved = () => psql(`select count(*) from public.institution_assignments where staff_id = '${id}'`);
 
-    await page.goto(`/heim?ansicht=woche&datum=${wed}`);
+    await openShift(page, wed, "Rhein 1", "F");
     const early = () => cell(page, wed, "Rhein 1", "F");
     const assign = async () => {
       await early().getByTestId("heim-assign-select").selectOption({ label: `${name} (FaGe)` });
@@ -116,6 +118,7 @@ for (const width of [390, 1440] as const) {
 
     // UXR-309: «kein Monatssoll» pre-selected; a typed number selects «Wert»; the first save is accepted.
     await page.goto(`/heim?ansicht=personal&datum=${wed}&person=${id}`);
+    await openPersonEdit(page);
     const box = page.getByTestId("heim-person-month-target-box");
     await expect(box.getByTestId("heim-month-target-none-choice")).toBeChecked();
     await box.getByTestId("heim-month-target-input").fill("40");

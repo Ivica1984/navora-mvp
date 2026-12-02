@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { zurichDay } from "./support/durchgang-time";
 import { WARNING_RETURN_TEXT, addDays, messageText, monthLabel, weekStart, withWarning } from "@/features/home-plan/rules";
 import { otherWeekText, otherWeekTitleStart } from "./support/week-text";
+import { openShift, shiftCell } from "./support/heim-views";
 
 // HD-PEN-HAND-F1-F1 (brief docs/agents/briefs/HD-PEN-HAND-F1-F1.md; CGR-293 (a)(b), AUT-251, UXR-321, UXR-322, PO
 // amendment (a)-(c)). No new rule: the database decides `hours_unknown` (pgTAP 188). This spec pins, at 390 px:
@@ -49,8 +50,9 @@ async function submitAndWait(page: Page, button: Locator) {
   await button.click();
   await answered;
 }
+// HEIM-VIEWS: the opened shift (`openShift` opens it; a write returns to it).
 function cell(page: Page, date: string, station: string, shift: string): Locator {
-  return page.locator(`[data-testid="heim-day"][data-date="${date}"] [data-testid="heim-cell"][data-station="${station}"][data-shift="${shift}"]`);
+  return shiftCell(page, date, station, shift);
 }
 const fontSize = (l: Locator) => l.evaluate((e) => getComputedStyle(e).fontSize);
 const problem = (code: string) => messageText(code)!.text;
@@ -94,7 +96,7 @@ test("HD-PEN-HAND-F1-F1: week named, pending assignment kept after a refused val
   const box = () => page.getByTestId("heim-rule-warning");
 
   // CGR-293 (a) and PO amendment (a): a future week is named by its KW in the gap line.
-  await page.goto(`/heim?ansicht=woche&datum=${wed}`);
+  await openShift(page, wed, "Rhein 1", "F");
   await expect(page.getByTestId("heim-week-gaps")).toContainText(`${otherWeekText(wed)}.`); // HD-PEN-HAND-F1-F2 UXR-326 (b): year when another ISO year
   await expect(page.getByTestId("heim-week-gaps")).not.toContainText("in dieser Woche");
   // HD-TXT-F1 (`uxa` UXR-328): the title names the same week as the count and gap lines, with the year when another ISO year.

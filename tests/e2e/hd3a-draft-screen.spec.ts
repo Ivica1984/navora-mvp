@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { zurichDay } from "./support/durchgang-time";
 import { addDays, weekStart } from "@/features/home-plan/rules";
+import { openShift, openStationPeriod } from "./support/heim-views";
 
 // HD-3a slice 4 (brief HD.md §5b «Planungslauf: ein Button in Woche und Monat», T-1 «übernommen = gezeigt»): the home
 // lead asks for a plan in the week, sees what is new and what stays a gap with its reason, and takes it over. The
@@ -67,7 +68,7 @@ test("HD-3a: «Plan vorschlagen» in the week shows new shifts and gaps, «über
   for (const s of shown) byCell.set(`${s.date}|${s.station}|${s.shift}|${s.person}`, 1);
   for (const key of byCell.keys()) {
     const [date, station, shift, person] = key.split("|");
-    const c = page.locator(`[data-testid="heim-day"][data-date="${date}"] [data-testid="heim-cell"][data-station="${station}"][data-shift="${shift}"]`);
+    const c = await openShift(page, date, station, shift);
     await expect(c.getByTestId("heim-assigned").filter({ hasText: person })).toHaveCount(1);
   }
 
@@ -79,7 +80,7 @@ test("HD-3a: «Plan vorschlagen» in the week shows new shifts and gaps, «über
   for (const g of await gaps.all()) await expect(g).toHaveText(/^Lücke: .+ · .+ · .+(fehlt|fehlen).*/);
 
   // The month offers the same button for the whole month.
-  await page.goto(`/heim?ansicht=monat&datum=${monday}`);
+  await openStationPeriod(page, monday, "Rhein 1", "monat");
   await page.getByTestId("heim-draft-start").click();
   await expect(page).toHaveURL(/bereich=monat/);
   await expect(page.getByTestId("heim-draft-summary")).toHaveText(/^\d+ Dienste? vorgeschlagen · /);

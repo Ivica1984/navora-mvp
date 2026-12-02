@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { zurichDay } from "./support/durchgang-time";
 import { addDays, weekStart } from "@/features/home-plan/rules";
+import { expectOverview, openShift, openStationPeriod, selectPerson, shiftCell } from "./support/heim-views";
 
 // HD-1 / HD-2 e2e (founder 2026-11-20: «das Pflegeheim muss die Wochenplanung, die Monatsplanung und den Plan für die
 // Mitarbeiter machen können»). Synthetic local-only accounts from supabase/seed.sql:
@@ -26,8 +27,9 @@ async function noSidewaysScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 }
 
+// HEIM-VIEWS: the opened shift (`openShift` opens it; a write returns to it).
 function cell(page: Page, date: string, station: string, shift: string): Locator {
-  return page.locator(`[data-testid="heim-day"][data-date="${date}"] [data-testid="heim-cell"][data-station="${station}"][data-shift="${shift}"]`);
+  return shiftCell(page, date, station, shift);
 }
 
 async function ensureExample(page: Page) {
@@ -37,7 +39,7 @@ async function ensureExample(page: Page) {
     await page.getByTestId("heim-load-example").click();
     await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
   }
-  await expect(page.locator('[data-testid="heim-day"]')).toHaveCount(7);
+  await expectOverview(page);
 }
 
 async function assign(page: Page, c: Locator, label: string) {
@@ -58,8 +60,7 @@ for (const width of [390, 1440]) {
     await ensureExample(page);
     await noSidewaysScroll(page);
 
-    await page.goto(`/heim?ansicht=woche&datum=${wed}`);
-    const c = cell(page, wed, "Rhein 2", "F");
+    const c = await openShift(page, wed, "Rhein 2", "F");
     await expect(c).toHaveAttribute("data-status", "gap");
     await expect(c.getByTestId("heim-cell-status")).toHaveText("0 von 3 · Lücke: 3 fehlt, 1 HF fehlt");
     await assign(page, c, "Anna Muster (HF)");
@@ -69,13 +70,13 @@ for (const width of [390, 1440]) {
     await expect(cell(page, wed, "Rhein 2", "F")).toHaveAttribute("data-status", "ok");
     await expect(cell(page, wed, "Rhein 2", "F").getByTestId("heim-cell-status")).toHaveText("3 von 3 · besetzt");
     // Carla is in Früh that day: the Spät list of the same day does not offer her (the database would refuse the overlap).
+    await openShift(page, wed, "Rhein 2", "S");
     await expect(cell(page, wed, "Rhein 2", "S").getByTestId("heim-assign-select").locator("option", { hasText: "Carla Test" })).toHaveCount(0);
     await noSidewaysScroll(page);
 
     // The plan of one staff member: record an absence (no reason asked).
     await page.goto(`/heim?ansicht=personal&datum=${wed}`);
-    await page.getByTestId("heim-staff-link").filter({ hasText: "Carla Test" }).click();
-    await expect(page.getByTestId("heim-person")).toContainText("Carla Test");
+    await selectPerson(page, "Carla Test");
     await expect(page.locator(`[data-testid="heim-person-day"][data-date="${wed}"]`)).toContainText("Früh 07:00–15:30 · Rhein 2");
     const absence = page.getByTestId("heim-absence-form");
     await absence.getByLabel("Abwesend von").fill(wed);
@@ -86,13 +87,13 @@ for (const width of [390, 1440]) {
     await noSidewaysScroll(page);
 
     // The week shows the gap and the person as absent.
-    await page.goto(`/heim?ansicht=woche&datum=${wed}`);
+    await openShift(page, wed, "Rhein 2", "F");
     await expect(cell(page, wed, "Rhein 2", "F")).toHaveAttribute("data-status", "gap");
     await expect(cell(page, wed, "Rhein 2", "F").getByTestId("heim-cell-status")).toHaveText("2 von 3 · Lücke: 1 fehlt");
     await expect(cell(page, wed, "Rhein 2", "F").getByTestId("heim-assigned").filter({ hasText: "Carla Test" })).toContainText("abwesend");
 
     // The month grid: Carla «A (F)» that day, and the gap count of the day is at least one.
-    await page.goto(`/heim?ansicht=monat&datum=${wed}`);
+    await openStationPeriod(page, wed, "Rhein 2", "monat");
     const row = page.getByTestId("heim-month-row").filter({ hasText: "Carla Test" });
     const col = Number(wed.slice(8)); // first column is the name
     await expect(row.locator("td").nth(col - 1)).toHaveText("A (F)");
@@ -102,10 +103,10 @@ for (const width of [390, 1440]) {
     // Remove the absence: the cell is staffed again.
     await page.goto(`/heim?ansicht=personal&datum=${wed}`);
     await page.getByTestId("heim-staff-link").filter({ hasText: "Carla Test" }).click();
+    await page.getByTestId("heim-person-edit-toggle").click();
     await page.getByTestId("heim-absences").locator("li").filter({ hasText: "Abwesend" }).first().getByRole("button", { name: "entfernen" }).click();
     await expect(page.getByTestId("heim-message")).toHaveText("Abwesenheit entfernt.");
-    await page.goto(`/heim?ansicht=woche&datum=${wed}`);
-    await expect(cell(page, wed, "Rhein 2", "F")).toHaveAttribute("data-status", "ok");
+    await expect(await openShift(page, wed, "Rhein 2", "F")).toHaveAttribute("data-status", "ok");
   });
 }
 
@@ -130,30 +131,30 @@ test("HD-1 R1: an inactive person never counts as present, in the week and in th
   // HD-PEN-HAND (0190): without Pensum (and Monatssoll) a hand assignment first warns «Stunden nicht prüfbar». This spec
   // is about inactive persons, so the new person gets a Pensum first and the assignment stays a plain one.
   await page.getByTestId("heim-staff-link").filter({ hasText: name }).click();
+  await page.getByTestId("heim-person-edit-toggle").click();
   await page.getByTestId("heim-staff-pensum-value").check();
   await page.getByTestId("heim-staff-pensum").fill("100");
   await page.getByTestId("heim-staff-planning-save").click();
   await expect(page.getByTestId("heim-message")).toHaveText("Pensum und Schichtmodell gespeichert.");
 
-  await page.goto(`/heim?ansicht=woche&datum=${wed}`);
-  await expect(cell(page, wed, "Rhein 2", "F").getByTestId("heim-cell-status")).toHaveText("0 von 3 · Lücke: 3 fehlt, 1 HF fehlt");
+  await expect((await openShift(page, wed, "Rhein 2", "F")).getByTestId("heim-cell-status")).toHaveText("0 von 3 · Lücke: 3 fehlt, 1 HF fehlt");
   await assign(page, cell(page, wed, "Rhein 2", "F"), `${name} (HF)`);
   await expect(cell(page, wed, "Rhein 2", "F").getByTestId("heim-cell-status")).toHaveText("1 von 3 · Lücke: 2 fehlt");
 
   await page.goto(`/heim?ansicht=personal&datum=${wed}`);
   await page.getByTestId("heim-staff-link").filter({ hasText: name }).click();
+  await page.getByTestId("heim-person-edit-toggle").click();
   await page.getByRole("button", { name: "Nicht mehr aktiv" }).click();
   await expect(page.getByTestId("heim-message")).toHaveText("Gespeichert.");
 
   // Week: the gap is back, the HF is missing again, she is still listed and named «nicht mehr aktiv».
-  await page.goto(`/heim?ansicht=woche&datum=${wed}`);
-  const c = cell(page, wed, "Rhein 2", "F");
+  const c = await openShift(page, wed, "Rhein 2", "F");
   await expect(c).toHaveAttribute("data-status", "gap");
   await expect(c.getByTestId("heim-cell-status")).toHaveText("0 von 3 · Lücke: 3 fehlt, 1 HF fehlt");
   await expect(c.getByTestId("heim-assigned").filter({ hasText: name }).getByTestId("heim-assigned-inactive")).toHaveText("nicht mehr aktiv");
 
   // Month: her row stays while she is assigned, the shift is in brackets, the day counts a gap.
-  await page.goto(`/heim?ansicht=monat&datum=${wed}`);
+  await openStationPeriod(page, wed, "Rhein 2", "monat");
   const row = page.getByTestId("heim-month-row").filter({ hasText: name });
   await expect(row).toContainText("nicht mehr aktiv");
   await expect(row.locator("td").nth(Number(wed.slice(8)) - 1)).toHaveText("(F)");

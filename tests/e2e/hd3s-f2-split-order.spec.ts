@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 import { zurichDay } from "./support/durchgang-time";
 import { addDays, weekStart } from "@/features/home-plan/rules";
+import { openShift, shiftCell } from "./support/heim-views";
 
 // HD-3s-F2 e2e (brief docs/agents/briefs/HD-3s-F2.md criterion «e2e 390 und 1440 px»; ADR-229; migrations 0183, 0184):
 // the home lead orders the gap of a split shift (07:00–11:30 und 16:00–20:00) as ONE external order → the team's offer
@@ -63,8 +64,8 @@ async function ensureExample(page: Page) {
     await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
   }
 }
-const splitCell = (page: Page, date: string, station: string) =>
-  page.locator(`[data-testid="heim-day"][data-date="${date}"] [data-testid="heim-cell"][data-station="${station}"][data-shift="${CODE}"]`);
+// HEIM-VIEWS: the opened split shift (`openShift` opens it).
+const splitCell = (page: Page, date: string, station: string) => shiftCell(page, date, station, CODE);
 
 test.describe.configure({ mode: "serial" });
 test.afterAll(() => cleanup());
@@ -80,7 +81,7 @@ for (const [width, days] of [[1440, 140], [390, 147]] as const) {
     await signIn(page, HOME);
     await ensureExample(page);
     const station = fixture();  // after the example: the rule needs the home's first station
-    await page.goto(week);
+    await openShift(page, thu, station, CODE);
     const cell = splitCell(page, thu, station);
     await expect(cell).toHaveAttribute("data-status", "gap");
     await expect(cell.getByTestId("heim-split-no-order")).toHaveCount(0);
@@ -103,7 +104,7 @@ for (const [width, days] of [[1440, 140], [390, 147]] as const) {
     await noSideScroll(page);
     await review.getByTestId("heim-order-send").click();
     await expect(page.getByTestId("heim-message")).toHaveText("Auftrag gesendet: Angebot an alle passenden Teams gleichzeitig.");
-    await page.goto(week);
+    await openShift(page, thu, station, CODE);
     await expect(cell.getByTestId("heim-cell-order")).toHaveAttribute("data-code", "A");
 
     // 2. Negative: a nurse sees no order button on the home's plan (every other role is refused in the database).
@@ -137,7 +138,7 @@ for (const [width, days] of [[1440, 140], [390, 147]] as const) {
     // 5. The home's week reads «Gedeckt» for the split cell (one source, as for a one-block order).
     await signIn(page, HOME);
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(week);
+    await openShift(page, thu, station, CODE);
     await expect(cell.getByTestId("heim-cell-order")).toHaveAttribute("data-code", "G");
     await noSideScroll(page);
   });

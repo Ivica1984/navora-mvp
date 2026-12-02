@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { zurichDay } from "./support/durchgang-time";
 import { addDays, monthEnd, monthStart } from "@/features/home-plan/rules";
 import { minutesAsHours } from "@/features/home-plan/planning-inputs";
+import { openPersonEdit, openStationPeriod } from "./support/heim-views";
 
 // HD-3a-F3 (brief docs/agents/briefs/HD-3a-F3.md, founder FE-135 option A, migration 0189): the monthly target.
 // - T-2 (390 and 1440 px): a negative value is refused with a visible text and nothing is stored;
@@ -72,12 +73,16 @@ for (const width of [390, 1440] as const) {
     await signIn(page, HOME);
     await ensureExample(page);
     // One active example person with a Pensum (planned by the draft today).
-    const [id, name] = psql(`select concat_ws('|', id, display_name) from public.institution_staff
-                             where institution_id = '${INST}' and active and pensum_pct is not null
-                             order by display_name, id limit 1`).split("|");
+    // HEIM-VIEWS: the month is shown per station; her home station (or the first station when she has none).
+    const [id, name, homeStation] = psql(`select concat_ws('|', s.id, s.display_name, coalesce(st.name, (select min(name) from public.institution_stations
+                             where institution_id = '${INST}'))) from public.institution_staff s
+                             left join public.institution_stations st on st.id = s.home_station_id
+                             where s.institution_id = '${INST}' and s.active and s.pensum_pct is not null
+                             order by s.display_name, s.id limit 1`).split("|");
     expect(plannedMinutes(id, month)).toBe(0);
 
     await page.goto(`/heim?ansicht=personal&datum=${month}&person=${id}`);
+    await openPersonEdit(page);
     const box = page.getByTestId("heim-person-month-target-box");
     await expect(box).toBeVisible();
     await expect(box.getByTestId("heim-month-target-none")).toContainText("kein Monatssoll: Wochenbudget gilt");
@@ -103,7 +108,7 @@ for (const width of [390, 1440] as const) {
     await noSideScroll(page);
 
     // The month proposal keeps the target; «übernehmen» saves; the panel reads the result back.
-    await page.goto(`/heim?ansicht=monat&datum=${month}`);
+    await openStationPeriod(page, month, homeStation, "monat");
     await page.getByTestId("heim-draft-start").click();
     await expect(page).toHaveURL(/ansicht=vorschlag/);
     await expect(page.getByTestId("heim-draft-summary")).toBeVisible();
@@ -113,10 +118,11 @@ for (const width of [390, 1440] as const) {
     expect(planned).toBeGreaterThan(0);
     expect(planned).toBeLessThanOrEqual(2400);
     await page.goto(`/heim?ansicht=personal&datum=${month}&person=${id}`);
+    await openPersonEdit(page);
     await expect(page.getByTestId("heim-person-month-target-box").getByTestId("heim-month-target-numbers"))
       .toHaveText(`Soll 40 h · geplant ${minutesAsHours(planned)} · Rest ${minutesAsHours(2400 - planned)}`);
     // The month view lists the same numbers for her.
-    await page.goto(`/heim?ansicht=monat&datum=${month}`);
+    await openStationPeriod(page, month, homeStation, "monat");
     const row = page.getByTestId("heim-month-target-row").filter({ hasText: name });
     await expect(row.getByTestId("heim-month-target-remaining")).toHaveText(`Rest ${minutesAsHours(2400 - planned)}`);
     await noSideScroll(page);

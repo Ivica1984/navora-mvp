@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { zurichDay } from "./support/durchgang-time";
 import { addDays, weekStart } from "@/features/home-plan/rules";
+import { openShift, openStationPeriod, shiftCell } from "./support/heim-views";
 
 // HD-3a slice 2c (FE-123 Q3, brief HD.md §5b PO amendment 19:39): a hand assignment against a planning rule is a
 // warning, not a block. The synthetic example's «Felix Demo» has the shift model `early_only`; putting him on a late
@@ -19,8 +20,9 @@ async function signIn(page: Page, email: string) {
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
 }
 
+// HEIM-VIEWS: the opened shift (`openShift` opens it; a write returns to it).
 function cell(page: Page, date: string, station: string, shift: string): Locator {
-  return page.locator(`[data-testid="heim-day"][data-date="${date}"] [data-testid="heim-cell"][data-station="${station}"][data-shift="${shift}"]`);
+  return shiftCell(page, date, station, shift);
 }
 
 test("HD-3a: a hand assignment against the shift model warns, can be cancelled, and once confirmed keeps the warning (390 px)", async ({ page }) => {
@@ -36,7 +38,7 @@ test("HD-3a: a hand assignment against the shift model warns, can be cancelled, 
     await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
   }
 
-  await page.goto(`/heim?ansicht=woche&datum=${wed}`);
+  await openShift(page, wed, "Rhein 1", "S");
   const late = () => cell(page, wed, "Rhein 1", "S");
   await late().getByTestId("heim-assign-select").selectOption({ label: "Felix Demo (FaGe)" });
   await late().getByTestId("heim-assign").click();
@@ -64,7 +66,7 @@ test("HD-3a: a hand assignment against the shift model warns, can be cancelled, 
   );
 
   // The month and his own plan read the same state.
-  await page.goto(`/heim?ansicht=monat&datum=${wed}`);
+  await openStationPeriod(page, wed, "Rhein 1", "monat");
   const row = page.getByTestId("heim-month-row").filter({ hasText: "Felix Demo" });
   await expect(row.locator("td").nth(Number(wed.slice(8)) - 1)).toHaveText("S!");
   await page.goto(`/heim?ansicht=personal&datum=${wed}`);
@@ -73,7 +75,7 @@ test("HD-3a: a hand assignment against the shift model warns, can be cancelled, 
     .toHaveText("Regel: Schichtmodell der Person passt nicht zu dieser Dienstart (von Hand bestätigt)");
 
   // Clean up.
-  await page.goto(`/heim?ansicht=woche&datum=${wed}`);
+  await openShift(page, wed, "Rhein 1", "S");
   await late().getByTestId("heim-assigned").filter({ hasText: "Felix Demo" }).getByRole("button", { name: "Felix Demo entfernen" }).click();
   await expect(page.getByTestId("heim-message")).toHaveText("Aus dem Dienst entfernt.");
 });
