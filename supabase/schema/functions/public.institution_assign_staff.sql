@@ -16,7 +16,10 @@ declare
   rules text[];
 begin
   perform private.assert_access_open();  -- LEAVE1-3
-  if p_institution_id is null or not private.is_institution_member(p_institution_id, array['lead', 'planner']) then
+  -- HEIM-ACL (founder 2026-12-02): a station lead also assigns, but only in her own station and only people of her
+  -- station (checked below, after the person is locked); a staff member and a viewer never.
+  if p_institution_id is null
+     or not private.is_institution_member(p_institution_id, array['lead', 'planner', 'station_lead']) then
     return jsonb_build_object('result', 'rejected');
   end if;
   -- Lock the person: two planners assigning the same person at the same time are serialised here.
@@ -29,6 +32,12 @@ begin
   if p.id is null or t.id is null or p_work_date is null
      or not exists (select 1 from public.institution_stations s where s.id = p_station_id and s.institution_id = p_institution_id) then
     return jsonb_build_object('result', 'invalid', 'problems', jsonb_build_array('not_found'));
+  end if;
+  -- HEIM-ACL: the station must be one she may change, and for a station lead the person must belong to that station.
+  if not private.institution_can_edit_station(p_institution_id, p_station_id)
+     or (not private.is_institution_member(p_institution_id, array['lead', 'planner'])
+         and p.home_station_id is distinct from p_station_id) then
+    return jsonb_build_object('result', 'rejected');
   end if;
   if not p.active then
     return jsonb_build_object('result', 'invalid', 'problems', jsonb_build_array('staff_inactive'));

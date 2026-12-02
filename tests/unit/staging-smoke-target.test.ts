@@ -378,3 +378,24 @@ describe("staging-smoke path 9 counts only active take cards (R6 fix, staging-sm
     expect(path9).toMatch(/await expect\(block2\)\.toHaveCount\(1\);/);
   });
 });
+
+describe("stationSmokeAccounts (HEIM-ACL paths 19–21)", () => {
+  it("returns the three station accounts with trimmed passwords", async () => {
+    const { stationSmokeAccounts } = await import("../staging-smoke/target");
+    const a = stationSmokeAccounts({ STAGING_SMOKE_PW_STATIONSLEITUNG: " s ", STAGING_SMOKE_PW_STATIONSLEITUNG2: "b", STAGING_SMOKE_PW_MITARBEIT: "m" });
+    expect(a.stationLead).toEqual({ email: "stationsleitung.test@navora.test", password: "s" });
+    expect(a.stationLeadB).toEqual({ email: "stationsleitung2.test@navora.test", password: "b" });
+    expect(a.staff).toEqual({ email: "mitarbeit.test@navora.test", password: "m" });
+  });
+
+  it("fails naming only the missing variable, never a value", async () => {
+    const { stationSmokeAccounts } = await import("../staging-smoke/target");
+    expect(() => stationSmokeAccounts({ STAGING_SMOKE_PW_STATIONSLEITUNG: "secret-value" })).toThrow(
+      "staging-smoke: missing secrets STAGING_SMOKE_PW_STATIONSLEITUNG2, STAGING_SMOKE_PW_MITARBEIT");
+    try {
+      stationSmokeAccounts({ STAGING_SMOKE_PW_STATIONSLEITUNG: "secret-value" });
+    } catch (e) {
+      expect(String(e)).not.toContain("secret-value");
+    }
+  });
+});

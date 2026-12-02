@@ -12,7 +12,9 @@ AS $function$
     select 1 from public.institution_members m
     where m.institution_id = p_institution_id
       and m.user_id = (select auth.uid())
-      and (p_roles is null or m.role = any (p_roles))
+      -- HEIM-ACL (founder 2026-12-02): without a role list only the home-wide roles count. A station lead or a staff
+      -- member passes only where a function names her role explicitly, so every older function stays closed to her.
+      and (case when p_roles is null then m.role in ('lead', 'planner', 'viewer') else m.role = any (p_roles) end)
       and not private.access_ended((select auth.uid())))  -- LEAVE1-3: a person whose access ended is nobody's member
 $function$;
 

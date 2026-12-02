@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { zurichToday } from "@/features/orders/queries";
-import { getDraftPlan, getDraftProposal, getDraftRunRefusals, getMyInstitutions, newApplyId, getOrderChoices, getPlan, getRuleNotes, previewGapOrder } from "@/features/home-plan/queries";
+import { getAccessList, getDraftPlan, getDraftProposal, getDraftRunRefusals, getMyInstitutions, newApplyId, getOrderChoices, getPlan, getRuleNotes, previewGapOrder } from "@/features/home-plan/queries";
 import { parseLowerRequest, parseRuleLowerRequest, shownRuleValue, type LowerRequest, type RuleLowerRequest, type RuleNote } from "@/features/home-plan/rule-notes";
 import { CLASS_HELD_TEXT, GRADE_UNCHECKED_TEXT, WITHOUT_GRADE_MARK, dayCounts, describeStored, gradeDeltaText, handChangeParts, handChoices, openPlaces, placeGradeNeeds, proposedAtText, refusedRowReason, rowGradeNeeds, withoutGrade } from "@/features/home-plan/proposal";
 import { DRAFT_MARK, WORKING_TIME_LAW_MARK, buildDraft, gapReasonText, unmetWishReasonText, type DraftResult } from "@/features/home-plan/draft";
 import { absentPerson, blockedText, personReasonText, replacementOptions, warningText } from "@/features/home-plan/replace";
 import { draftInputFromPlan, draftPeriodRange, periodOf, sortGaps, sortRows, type DraftPeriod } from "@/features/home-plan/draft-screen";
 import {
-  addStaff, addStation, applyProposal, applyReplacement, assignStaff, proposePlan, checkGapOrder, discardGapOrder, loadExample, withdrawGapOrder, prepareGapOrder, recordAbsence, removeAbsence, sendGapOrder,
+  addStaff, addStation, applyProposal, grantAccess, revokeAccess, applyReplacement, assignStaff, proposePlan, checkGapOrder, discardGapOrder, loadExample, withdrawGapOrder, prepareGapOrder, recordAbsence, removeAbsence, sendGapOrder,
   setMonthlyTarget, setMonthlyTargetThreshold, setPlanningLimits, setShiftClass, setShiftType, setSplitShiftType, setStaffActive,
   setStaffPlanning, setStaffingRule, setWorkDaysPerWeek, unassignStaff,
 } from "@/features/home-plan/commands";
@@ -18,7 +18,7 @@ import {
 } from "@/features/home-plan/planning-inputs";
 import { SHIFT_MODELS, shiftMinutes } from "@/features/home-plan/draft";
 import {
-  ABSENCE_KINDS, APPLY_RUN_CODES, EXAMPLE_NOTE, GRADE_CHOICES, HOME_PLAN_PATH, PLAN_VIEWS, WORKING_TIME_NOTE, absenceKindLabel, addDays, assignableStaff, canPlan, canPrepareOrder,
+  ABSENCE_KINDS, APPLY_RUN_CODES, EXAMPLE_NOTE, GRADE_CHOICES, HOME_PLAN_PATH, PLAN_VIEWS, STATION_ROLES, WORKING_TIME_NOTE, absenceKindLabel, addDays, assignableStaff, canEditPlan, canPlan, canPrepareOrder, isStaffRole, roleLabel, scopeText, type AccessMember,
   canSettle, canWithdrawOrder, cellOfDraft, cellStatusText, orderLine, orderSendSummary, ordersPerDay, tagList, dayLabel, daysBetween, gapsPerDay, gradeLabel, indexCells, isIsoDate, isWeekend, messageText, weekTitle, withProposal,
   hoursUnknownCount, hoursUnknownCountText, hoursUnknownFirstNote, hoursUnknownNext, hoursUnknownSteps, showsWorkingTimeNote, hoursStillMissingText, warningReturnState, weekGapsText, WARNING_RETURN_TEXT, type WarningReturnState, withoutPensumAndTarget, monthCode, monthLabel, monthPeople, periodTitle, monthTargetOf, parseApplyRun, parseCount, parseGradeDelta, GRADE_UNCHECKED, parseHandChanges, parseProposalId, pensumMissingPersons, pensumMissingText, parseWarning, personPlan, plannedHours, rangeFor, requirementText, ruleText, ruleWarning, weekdayShort, type Plan, type PlanCell,
   type PendingWarning, type MonthTarget,
@@ -78,6 +78,8 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
   // HD-3a-F1 R-7-2: after a partial take-over (or its retry), the persons refused for a missing Pensum, read back from the run record.
   const run = APPLY_RUN_CODES.includes(one(sp.meldung) ?? "") ? parseApplyRun(one(sp.lauf)) : null;
   const refusals = run && canPlan(inst.role) ? await getDraftRunRefusals(inst.id, run) : null;
+  // HEIM-ACL: the station accesses, read for the lead's settings only (the database refuses everybody else).
+  const access = plan && view === "einstellungen" && canSettle(inst.role) ? await getAccessList(inst.id) : null;
   // HD-TXT-F4 (CGR-313): with the reasons of the refused rows, «offen» only for the ones that leave the place open.
   const handParts = hand ? handChangeParts(hand, refusals ? refusals.map((r) => r.reason) : null) : null;
   const noPensumRefused = refusals && plan ? pensumMissingPersons(refusals, plan.staff) : [];
@@ -103,6 +105,10 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
           {inst.display_name}
           {inst.simulation ? " · Simulation, synthetische Daten" : ""}
         </p>
+        {/* HEIM-ACL (founder 2026-12-02): the header always names the role and the station this person sees. */}
+        {plan && (
+          <p className="text-base font-semibold" data-testid="heim-scope">{scopeText(plan)}</p>
+        )}
       </header>
 
       <nav aria-label="Ansicht" className="flex flex-wrap gap-2">
@@ -181,12 +187,12 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
         </ul>
       )}
 
-      {plan && pending && canPlan(plan.institution.role) && (
+      {plan && pending && canEditPlan(plan.institution.role) && (
         <RuleWarning plan={plan} pending={pending} back={boxBack} returned={returned}
           personHref={(id, d, anchor) => `${href({ ansicht: "personal", bereich: undefined, person: id, datum: d, warnung: keep })}#${anchor}`}
           limitsHref={`${href({ ansicht: "einstellungen", bereich: undefined, warnung: keep })}#heim-limits`} />
       )}
-      {plan && (view === "woche" || view === "monat") && (
+      {plan && (view === "woche" || view === "monat") && !isStaffRole(plan.institution.role) && (
         <HoursUnknownLine plan={plan} view={view} from={from} today={today}
           personHref={(id, d) => `${href({ ansicht: "personal", bereich: undefined, person: id, datum: d })}#heim-staff-planning`}
           limitsHref={`${href({ ansicht: "einstellungen", bereich: undefined })}#heim-limits`} />
@@ -229,7 +235,7 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
           prev={href({ datum: addDays(from, -1) })} next={href({ datum: addDays(to, 1) })} />
       ) : (
         <SettingsView plan={plan} back={viewBack} notes={notes} noteKey={newApplyId()} lower={parseLowerRequest((k) => one(sp[k]))}
-          ruleLower={parseRuleLowerRequest((k) => one(sp[k]))} />
+          ruleLower={parseRuleLowerRequest((k) => one(sp[k]))} access={access} />
       )}
     </main>
   );
@@ -414,6 +420,8 @@ function WeekView({ plan, back, prev, next, today, todayHref, proposeBack, repla
   const cells = indexCells(plan.cells);
   const days = daysBetween(plan.from, plan.to);
   const planner = canPlan(plan.institution.role);
+  // HEIM-ACL: a station lead assigns and unassigns in her station (the only one the plan returns to her).
+  const editor = canEditPlan(plan.institution.role);
   const gaps = plan.cells.filter((c) => c.status === "gap").length;
   return (
     <section aria-label="Wochenplan" className="grid gap-3">
@@ -429,7 +437,7 @@ function WeekView({ plan, back, prev, next, today, todayHref, proposeBack, repla
       <p className="text-sm" data-testid="heim-week-gaps">
         {weekGapsText(gaps, plan.from, today)}
       </p>
-      {planner && <p className="text-xs text-secondary">{WORKING_TIME_NOTE}</p>}
+      {editor && <p className="text-xs text-secondary">{WORKING_TIME_NOTE}</p>}
       {/* HD-PEN-HAND (CI 46127290060): `min-w-0` on day, station, cell and assign form, so a long staff name in the
           assign select never widens the nested grid tracks past the page (1 px at 1440 px with a 33-character name,
           126 px with a 53-character one in a browser repro); the select shrinks instead. */}
@@ -444,7 +452,7 @@ function WeekView({ plan, back, prev, next, today, todayHref, proposeBack, repla
                 {plan.shift_types.map((t) => {
                   const c = cells.get(`${d}|${s.id}|${t.id}`);
                   if (!c) return null;
-                  const free = planner ? assignableStaff(plan, d) : [];
+                  const free = editor ? assignableStaff(plan, d) : [];
                   return (
                     <div key={t.id} className={`grid min-w-0 gap-1 rounded-md border p-2 text-sm ${statusClass(c)}`}
                       data-testid="heim-cell" data-status={c.status} data-station={s.name} data-shift={t.code}>
@@ -479,7 +487,7 @@ function WeekView({ plan, back, prev, next, today, todayHref, proposeBack, repla
                                 Ersatz suchen
                               </Link>
                             )}
-                            {planner && (
+                            {editor && (
                               <form action={unassignStaff}>
                                 <Hidden values={{ assignment: a.assignment_id, back }} />
                                 <button type="submit" className="min-h-11 px-2 text-xs underline" aria-label={`${a.display_name} entfernen`}>
@@ -501,7 +509,7 @@ function WeekView({ plan, back, prev, next, today, todayHref, proposeBack, repla
                           <button type="submit" className={`${btn} w-full`} data-testid="heim-prepare-order">Externen Auftrag vorbereiten</button>
                         </form>
                       )}
-                      {planner && free.length > 0 && (
+                      {editor && free.length > 0 && (
                         <form action={assignStaff} className="flex min-w-0 flex-wrap gap-1">
                           <Hidden values={{ institution: plan.institution.id, station: s.id, shift: t.id, date: d, back }} />
                           <label className="sr-only" htmlFor={`a-${d}-${s.id}-${t.id}`}>Person für {t.label} {s.name} {dayLabel(d)}</label>
@@ -595,7 +603,8 @@ function MonthView({ plan, prev, next, personHref, proposeBack }: {
         </table>
       </div>
       <p className="text-xs text-secondary">Stunden = Dienstlänge laut Ihren Dienstarten, ohne Pausenabzug; Abwesenheiten zählen nicht.</p>
-      <MonthTargets plan={plan} people={people} personHref={personHref} />
+      {/* HEIM-ACL: a staff member does not see colleagues' monthly targets (the database returns none to her). */}
+      {!isStaffRole(plan.institution.role) && <MonthTargets plan={plan} people={people} personHref={personHref} />}
     </section>
   );
 }
@@ -681,6 +690,8 @@ function StaffView({ plan, back, person, personHref, prev, next }: {
   plan: Plan; back: string; person: string | undefined; personHref: (id: string) => string; prev: string; next: string;
 }) {
   const planner = canPlan(plan.institution.role);
+  const editor = canEditPlan(plan.institution.role);
+  const staffRole = isStaffRole(plan.institution.role);
   const selected = plan.staff.find((s) => s.id === person) ?? null;
   const station = new Map(plan.stations.map((s) => [s.id, s.name]));
   return (
@@ -695,7 +706,7 @@ function StaffView({ plan, back, person, personHref, prev, next }: {
               </Link>
               <span className="text-xs text-secondary">
                 {gradeLabel(s.grade)}{s.home_station_id ? ` · ${station.get(s.home_station_id) ?? ""}` : ""}{s.active ? "" : " · nicht aktiv"}
-                {withoutPensumAndTarget(plan, s.id) ? <span className="font-semibold text-amber-900" data-testid="heim-staff-no-pensum"> · ohne Pensum</span> : ""}
+                {!staffRole && withoutPensumAndTarget(plan, s.id) ? <span className="font-semibold text-amber-900" data-testid="heim-staff-no-pensum"> · ohne Pensum</span> : ""}
               </span>
             </li>
           ))}
@@ -727,15 +738,17 @@ function StaffView({ plan, back, person, personHref, prev, next }: {
         {!selected ? (
           <p className="text-sm">Wählen Sie eine Person, um ihren Monatsplan zu sehen.</p>
         ) : (
-          <PersonPanel plan={plan} staff={selected} back={back} planner={planner} prev={prev} next={next} />
+          <PersonPanel plan={plan} staff={selected} back={back} planner={planner} editor={editor} staffRole={staffRole} prev={prev} next={next} />
         )}
       </div>
     </section>
   );
 }
 
-function PersonPanel({ plan, staff, back, planner, prev, next }: {
+function PersonPanel({ plan, staff, back, planner, editor, staffRole, prev, next }: {
   plan: Plan; staff: Plan["staff"][number]; back: string; planner: boolean; prev: string; next: string;
+  /** HEIM-ACL: a station lead records and removes absences of her station's people; a staff member reads only. */
+  editor: boolean; staffRole: boolean;
 }) {
   const days = personPlan(plan, staff.id);
   const absences = plan.absences.filter((a) => a.staff_id === staff.id);
@@ -747,7 +760,7 @@ function PersonPanel({ plan, staff, back, planner, prev, next }: {
       <p className="text-sm" data-testid="heim-person-summary">
         {worked} Diensttage · {plannedHours(plan, staff.id)} Std. geplant · {days.filter((d) => d.absent).length} Tage abwesend
       </p>
-      {planner && (
+      {editor && (
         <div className="flex flex-wrap gap-2">
           <form action={recordAbsence} className="flex flex-wrap items-end gap-2 rounded-lg border border-stone-300 bg-white p-2" data-testid="heim-absence-form">
             <Hidden values={{ institution: plan.institution.id, staff: staff.id, back }} />
@@ -765,20 +778,23 @@ function PersonPanel({ plan, staff, back, planner, prev, next }: {
             <button type="submit" className={btn}>Abwesenheit erfassen</button>
             <p className="w-full text-xs text-secondary">Ohne Grund: NAVORA fragt und speichert keinen Abwesenheitsgrund, nur die Art.</p>
           </form>
-          <form action={setStaffActive}>
-            <Hidden values={{ staff: staff.id, active: staff.active ? "false" : "true", back }} />
-            <button type="submit" className={btn}>{staff.active ? "Nicht mehr aktiv" : "Wieder aktiv"}</button>
-          </form>
+          {planner && (
+            <form action={setStaffActive}>
+              <Hidden values={{ staff: staff.id, active: staff.active ? "false" : "true", back }} />
+              <button type="submit" className={btn}>{staff.active ? "Nicht mehr aktiv" : "Wieder aktiv"}</button>
+            </form>
+          )}
         </div>
       )}
-      <StaffPlanning plan={plan} staff={staff} back={back} planner={planner} />
-      <PersonMonthTarget plan={plan} staff={staff} back={back} />
+      {/* HEIM-ACL: a staff member does not see a colleague's Pensum, shift model or monthly target. */}
+      {!staffRole && <StaffPlanning plan={plan} staff={staff} back={back} planner={planner} />}
+      {!staffRole && <PersonMonthTarget plan={plan} staff={staff} back={back} />}
       {absences.length > 0 && (
         <ul className="grid gap-1 text-sm" data-testid="heim-absences">
           {absences.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-400 bg-amber-50 p-2">
               <span>Abwesend {dayLabel(a.starts_on)}{a.ends_on !== a.starts_on ? ` bis ${dayLabel(a.ends_on)}` : ""}</span>
-              {planner && (
+              {editor && (
                 <form action={removeAbsence}>
                   <Hidden values={{ absence: a.id, back }} />
                   <button type="submit" className="min-h-11 px-2 text-xs underline">entfernen</button>
@@ -809,14 +825,17 @@ function PersonPanel({ plan, staff, back, planner, prev, next }: {
   );
 }
 
-function SettingsView({ plan, back, notes, noteKey, lower, ruleLower }: {
+function SettingsView({ plan, back, notes, noteKey, lower, ruleLower, access }: {
   plan: Plan; back: string; notes: RuleNote[] | null; noteKey: string; lower: LowerRequest | null;
+  /** HEIM-ACL: the station accesses of the home (lead only); NULL when the read failed. */
+  access: AccessMember[] | null;
   /** HD-3c-0-S1 (CGR-309): the «bisher → neu» box of the plain form after would_lower or stale. */
   ruleLower: RuleLowerRequest | null;
 }) {
   const cells = indexCells(plan.cells);
   return (
     <section aria-label="Einstellungen" className="grid gap-4 lg:grid-cols-2">
+      <AccessSection plan={plan} back={back} access={access} />
       <PlanningLimits plan={plan} back={back} />
       <ThresholdForm plan={plan} back={back} />
       <div className="grid content-start gap-3 rounded-lg border border-stone-300 bg-white p-3 lg:col-span-2">
@@ -1697,5 +1716,65 @@ function ThresholdForm({ plan, back }: { plan: Plan; back: string }) {
       </div>
       <p className="text-sm" data-testid="heim-threshold-now">Jetzt: {t === null ? "keine Schwelle (jede Abweichung wird angezeigt)" : `${String(t).replace(".", ",")} h`}</p>
     </form>
+  );
+}
+
+// HEIM-ACL (founder 2026-12-02): the home lead gives a station lead or a staff member access to ONE station and
+// withdraws it. The account is made by hand (FE-067); the lead names it by its e-mail. Every check is in the database.
+function AccessSection({ plan, back, access }: { plan: Plan; back: string; access: AccessMember[] | null }) {
+  return (
+    <section id="heim-access" aria-labelledby="heim-access-title"
+      className="grid content-start gap-3 rounded-lg border border-stone-300 bg-white p-3 lg:col-span-2" data-testid="heim-access">
+      <h2 id="heim-access-title" className="text-lg font-bold">Zugänge für Stationen</h2>
+      <p className="text-sm text-secondary">
+        Eine Stationsleitung sieht nur ihre Station und teilt dort ein. Mitarbeitende sehen den Plan ihrer Station und
+        ändern nichts. Beide melden sich mit ihrem eigenen Konto und Passwort an.
+      </p>
+      {access === null ? (
+        <p role="alert" className="text-sm">Die Zugänge konnten nicht geladen werden.</p>
+      ) : access.length === 0 ? (
+        <p className="text-sm" data-testid="heim-access-none">Noch kein Zugang für eine Station.</p>
+      ) : (
+        <ul className="grid gap-1 text-sm" data-testid="heim-access-list">
+          {access.map((m) => (
+            <li key={m.user_id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-200 p-2"
+              data-testid="heim-access-member">
+              <span className="min-w-0 break-all">
+                <span className="font-semibold">{m.email}</span>
+                <span className="block text-xs text-secondary">{roleLabel(m.role)} · Station {m.station_name}</span>
+              </span>
+              <form action={revokeAccess}>
+                <Hidden values={{ institution: plan.institution.id, user: m.user_id, back }} />
+                <button type="submit" className={btn} aria-label={`Zugang von ${m.email} entziehen`} data-testid="heim-access-revoke">
+                  Zugang entziehen
+                </button>
+              </form>
+            </li>
+          ))}
+        </ul>
+      )}
+      {plan.stations.length === 0 ? (
+        <p className="text-sm">Legen Sie zuerst eine Station an.</p>
+      ) : (
+        <form action={grantAccess} className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
+          data-testid="heim-access-form">
+          <Hidden values={{ institution: plan.institution.id, back }} />
+          <label className="grid min-w-0 gap-1 text-sm">E-Mail des Kontos
+            <input type="email" name="email" required maxLength={254} autoComplete="off" className={input} data-testid="heim-access-email" />
+          </label>
+          <label className="grid min-w-0 gap-1 text-sm">Rolle
+            <select name="role" className={input} data-testid="heim-access-role">
+              {STATION_ROLES.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}
+            </select>
+          </label>
+          <label className="grid min-w-0 gap-1 text-sm">Station
+            <select name="station" className={input} data-testid="heim-access-station">
+              {plan.stations.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </label>
+          <button type="submit" className={btnPrimary} data-testid="heim-access-grant">Zugang geben</button>
+        </form>
+      )}
+    </section>
   );
 }

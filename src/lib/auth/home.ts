@@ -2,6 +2,7 @@ import "server-only";
 
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
 import { homePathFor } from "@/features/orders/rules";
+import { HOME_PLAN_PATH } from "@/features/home-plan/rules";
 import { homePathForRoles } from "./paths";
 import { requireUser } from "./session";
 import { errorFields, logEvent } from "@/lib/log";
@@ -23,7 +24,15 @@ export async function resolveHomePath(supabase: ServerClient): Promise<string> {
     logEvent("warn", "auth.client_accounts_failed", errorFields(aError));
     return homePathForRoles([]);
   }
-  return homePathFor(roles, (accounts ?? []).length > 0);
+  const isClient = (accounts ?? []).length > 0;
+  if (!isClient) {
+    // HEIM-ACL (founder 2026-12-02): a home member without a team role or client account (a station lead, a staff
+    // member, a planner) lands on her plan. The page and the database check the membership again.
+    const { data: homes, error: hError } = await supabase.rpc("my_institutions" as never);
+    if (hError) logEvent("warn", "auth.institutions_failed", errorFields(hError));
+    else if (((homes ?? []) as unknown[]).length > 0) return HOME_PLAN_PATH;
+  }
+  return homePathFor(roles, isClient);
 }
 
 export async function getHomePath(): Promise<string> {

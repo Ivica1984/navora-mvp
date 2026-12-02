@@ -1265,14 +1265,14 @@ isOneToOne: false
                   ]
                 },"institution_members": {
                   Row: {
-                    "created_at": string,"institution_id": string,"role": string,"user_id": string
+                    "created_at": string,"institution_id": string,"role": string,"station_id": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"institution_id": string,"role": string,"user_id": string
+                    "created_at"?: string,"institution_id": string,"role": string,"station_id"?: string | null,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"institution_id"?: string,"role"?: string,"user_id"?: string
+                    "created_at"?: string,"institution_id"?: string,"role"?: string,"station_id"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -1281,6 +1281,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "institutions"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "institution_members_station_fk"
+      columns: ["station_id","institution_id"]
+isOneToOne: false
+      referencedRelation: "institution_stations"
+      referencedColumns: ["id","institution_id"]
     }
                   ]
                 },"institution_monthly_targets": {
@@ -3628,6 +3634,9 @@ isOneToOne: false
 "handle_exception":
 { Args: { "p_idempotency_key": string,"p_key": string,"p_kind": string,"p_text": string }; Returns: string
                            },
+"institution_access_list":
+{ Args: { "p_institution_id": string }; Returns: Json
+                           },
 "institution_add_rule_note":
 { Args: { "p_body": string,"p_idempotency_key": string,"p_institution_id": string,"p_shift_type_id": string,"p_station_id": string }; Returns: Json
                            },
@@ -3667,6 +3676,9 @@ isOneToOne: false
 "institution_draft_run_refusals":
 { Args: { "p_apply_id": string,"p_institution_id": string }; Returns: Json
                            },
+"institution_grant_access":
+{ Args: { "p_email": string,"p_institution_id": string,"p_role": string,"p_station_id": string }; Returns: Json
+                           },
 "institution_load_example":
 { Args: { "p_institution_id": string,"p_week_start": string }; Returns: Json
                            },
@@ -3690,6 +3702,9 @@ isOneToOne: false
                            },
 "institution_remove_absence":
 { Args: { "p_absence_id": string }; Returns: Json
+                           },
+"institution_revoke_access":
+{ Args: { "p_institution_id": string,"p_user_id": string }; Returns: Json
                            },
 "institution_rule_notes":
 { Args: { "p_institution_id": string }; Returns: Json

@@ -326,3 +326,27 @@ Muster:
 - **Was war die technische Ursache?** Die R6-Wartung (Founder-Entscheid 2026-12-01) hatte einen alten Pfad-9-Auftrag für den 03.09.2029 zurückgezogen. Die Übernahme der Demo-Pflegekraft endete damit (`withdrawn`). Die Lücke war wieder frei, und Pfad 9 wählte denselben Tag erneut. `/field` zeigt die beendete Übernahme absichtlich weiter an («Nicht mehr deine Schicht»). Das ist kein App-Fehler; die Datenbank hielt genau eine aktive Übernahme (read-only geprüft).
 - **Die verbindliche Lösungsregel ab jetzt:** Ein Smoke-Pfad, der Karten einer Person zählt, zählt nur aktive Karten; eine beendete Übernahme wird ausgefiltert und nicht weggezählt. Bei jeder Wartung, die Aufträge zurückzieht, wird geprüft, welche Pfade deren Tage wieder wählen können. Die Wartezeit auf das Ende eines Antwortinhalts bleibt kurz (2 s): Vor R6 wartete der Smoke nur auf den Kopf der Antwort und war grün.
 - **Abgesichert durch:** Unit-Tests in `tests/unit/staging-smoke-target.test.ts`, beide rot auf `1627b93b` und grün mit dem Fix. Pfad 9 filtert beendete Karten und verlangt weiter genau eine Karte je Block; `BODY_SETTLE_MS` ist 2 s.
+
+### [2026-12-02 / ci 46921218894, jobs 143602896945, 143602896018] Gelernte Lektion: Eine neue Statuszeile braucht neun Zellen und einen Brief, und eine Zelle im Heimplan gehört nie nur einem Test
+- **Was war das Fehlerbild?** HEIM-ACL auf `684343a7`: Im Job `app` meldete `agents-check` «row "HEIM-ACL" has 4 cells, expected 9». Dadurch wurden drei Unit-Testdateien rot, die `agents-check` auf dem Repository laufen lassen. Im Job `e2e` fand der neue Test zwei Zeilen `heim-assigned` in der Zelle Rhein 2 / F statt einer: Anna Muster und «R1 Probe …», eine Person aus einem anderen Heimplan-Test (strict mode violation).
+- **Was war die technische Ursache?** (1) Die Zeile hatte ich als Fliesstext mit vier Zellen geschrieben. Ausserdem verlangt `agents-check` als Origin `po` oder `eng-proposal`, und für `po` einen Eintrag in `NEXT_CAPABILITY.md` oder einen Brief unter `briefs/`. (2) Die e2e-Tests der Heimplanung teilen sich die Datenbank und das Testheim. Eine Woche «fünf Wochen voraus» ist deshalb nicht exklusiv für einen Test.
+- **Die verbindliche Lösungsregel ab jetzt:** Vor dem ersten Push einer Statuszeile läuft `node scripts/agents-check.mjs`. Ein Founder-Auftrag ohne PO-Eintrag bekommt einen Brief mit Herkunft «founder order relayed» und Origin `po`. In Heimplan-e2e prüft eine Zellenaussage immer die gesuchte Person (`filter({ hasText })` mit `toHaveCount(1)`), nie die ganze Liste der Zelle.
+- **Abgesichert durch:** `agents-check` lokal grün auf `6f4f1669`; e2e `heim-acl-station-access.spec.ts` filtert auf `18f02949` nach der Person.
+
+### [2026-12-02 / db lokal, pgTAP 002] Gelernte Lektion: Neue Seed-Konten ändern die gezählte Zahl der Testkonten
+- **Was war das Fehlerbild?** Lokal war pgTAP `002_auth_seed` rot: 22 statt 20 bestätigte Testkonten und Identitäten.
+- **Was war die technische Ursache?** HEIM-ACL fügt dem Seed zwei synthetische Konten hinzu (`stationsleitung.test`, `mitarbeit.test`). Test 002 zählt die Konten mit Absicht genau.
+- **Die verbindliche Lösungsregel ab jetzt:** Wer ein Seed-Konto hinzufügt, passt im selben Commit die Zahl und die Liste in `002_auth_seed` an und nennt das Konto mit seinem Zweck. Das ist kein Abschwächen des Tests: Er bleibt eine exakte Zählung.
+- **Abgesichert durch:** pgTAP 002 auf `684343a7` mit 22 Konten; im CI-Job `db` grün («Files=199, Tests=8460», Result: PASS).
+
+### [2026-12-02 / ci 46928957494, job 143632003474] Gelernte Lektion: «Einstellungen» gibt es zweimal auf jeder Seite
+- **Was war das Fehlerbild?** HEIM-ACL e2e bei 1440 px: `getByRole("link", { name: "Einstellungen" })` sollte für die Stationsleitung 0 Treffer haben und fand 1. Bei 390 px war derselbe Schritt grün.
+- **Was war die technische Ursache?** Die App-Seitenleiste (AppShell, nur auf dem Desktop sichtbar) hat für jede Person den Kontopunkt «Einstellungen». Der Test meinte die Heim-Einstellungen in der Ansichtsnavigation `/heim` (`<nav aria-label="Ansicht">`). Das Recht war richtig; die Prüfung suchte am falschen Ort.
+- **Die verbindliche Lösungsregel ab jetzt:** Eine Prüfung «dieser Link fehlt» wird immer auf ihren Bereich eingeschränkt (`getByRole("navigation", { name: "Ansicht" })`) und hat eine positive Gegenprobe mit einer Rolle, die den Link sieht.
+- **Abgesichert durch:** e2e `heim-acl-station-access.spec.ts` (Heimleitung: 1 Link in «Ansicht», Stationsleitung: 0) und Smoke-Pfad 19 auf demselben Bereich.
+
+### [2026-12-02 / pgTAP 203 lokal, review #2116 7353049674] Gelernte Lektion: Ein Recht zum Einteilen gilt auch für das Austragen
+- **Was war das Fehlerbild?** Kein roter CI-Lauf, sondern ein Review-Befund: Stationsleitung A konnte die Einteilung einer Person von Station B entfernen, die die Heimleitung an Station A ausgeliehen hatte. pgTAP 203 hatte die Ausleihe aufgebaut, aber keine Aussage zum Austragen; die neue Aussage war lokal rot (2 von 70).
+- **Was war die technische Ursache?** `institution_assign_staff` prüfte Station und Stammstation der Person, `institution_unassign_staff` nur die Station der Einteilung.
+- **Die verbindliche Lösungsregel ab jetzt:** Jede Schreibregel wird für das Gegenstück (einteilen/austragen, erfassen/entfernen) gleich gebaut und gleich getestet; die Matrix eines Pakets nennt beide Richtungen je Rolle.
+- **Abgesichert durch:** pgTAP 203 (rot auf `29e89516`, grün mit Migration 0203).

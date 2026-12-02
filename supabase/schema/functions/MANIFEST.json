@@ -256,7 +256,8 @@
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''",
-        "access_ended"
+        "access_ended",
+        "when p_roles is null then m.role in ('lead', 'planner', 'viewer')"
       ]
     },
     {
@@ -313,7 +314,11 @@
         "institution_shift_days",
         "institution_rule_breaches",
         "institution_staff_wishes",
-        "month_targets"
+        "month_targets",
+        "institution_my_station",
+        "v_station is null or s.id = v_station",
+        "not v_staff_role",
+        "'order', case when v_staff_role then null else c.gap_order end"
       ]
     },
     {
@@ -327,7 +332,8 @@
         "institution_shift_days",
         "for share",
         "institution_rule_breaches",
-        "p_confirm_rules"
+        "p_confirm_rules",
+        "institution_can_edit_station"
       ]
     },
     {
@@ -337,7 +343,8 @@
         "SET search_path TO ''",
         "is_institution_member",
         "institution_audit",
-        "assert_access_open"
+        "assert_access_open",
+        "institution_can_edit_station"
       ]
     },
     {
@@ -348,7 +355,8 @@
         "is_institution_member",
         "institution_audit",
         "assert_access_open",
-        "kind_not_valid"
+        "kind_not_valid",
+        "institution_can_edit_station"
       ]
     },
     {
@@ -358,7 +366,8 @@
         "SET search_path TO ''",
         "is_institution_member",
         "institution_audit",
-        "assert_access_open"
+        "assert_access_open",
+        "institution_can_edit_station"
       ]
     },
     {
@@ -1134,6 +1143,58 @@
         "'not_absent'",
         "already_applied",
         "institution_audit"
+      ]
+    },
+    {
+      "name": "private.institution_my_station",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "access_ended",
+        "'station_lead', 'staff'"
+      ]
+    },
+    {
+      "name": "private.institution_can_edit_station",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "access_ended",
+        "array['lead', 'planner']",
+        "m.role = 'station_lead'",
+        "for share"
+      ]
+    },
+    {
+      "name": "public.institution_grant_access",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "assert_access_open",
+        "is_institution_member(p_institution_id, array['lead'])",
+        "institution_audit",
+        "account_not_available",
+        "has_home_role",
+        "for update"
+      ]
+    },
+    {
+      "name": "public.institution_revoke_access",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "assert_access_open",
+        "is_institution_member(p_institution_id, array['lead'])",
+        "institution_audit",
+        "for update"
+      ]
+    },
+    {
+      "name": "public.institution_access_list",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "is_institution_member(p_institution_id, array['lead'])"
       ]
     }
   ]

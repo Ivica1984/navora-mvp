@@ -10,9 +10,22 @@ CREATE OR REPLACE FUNCTION public.institution_plan(p_institution_id uuid, p_from
 AS $function$
 declare
   inst public.institutions;
+  -- HEIM-ACL (founder 2026-12-02): a station lead and a staff member read only their own station (v_station); the
+  -- home-wide roles read every station (v_station NULL). A staff member reads her station's plan only (v_staff_role):
+  -- no Pensum, shift model, monthly targets or wishes of colleagues.
+  v_station uuid;
+  v_staff_role boolean;
 begin
   -- LEAVE1-3: is_institution_member is false for a person whose access ended.
-  if p_institution_id is null or not private.is_institution_member(p_institution_id) then
+  if p_institution_id is null
+     or not (private.is_institution_member(p_institution_id)
+             or private.is_institution_member(p_institution_id, array['station_lead', 'staff'])) then
+    return jsonb_build_object('result', 'rejected');
+  end if;
+  v_station := private.institution_my_station(p_institution_id);
+  v_staff_role := private.is_institution_member(p_institution_id, array['staff']);
+  -- Fail closed: a station role without its station reads nothing (the table check makes this unreachable).
+  if v_station is null and not private.is_institution_member(p_institution_id) then
     return jsonb_build_object('result', 'rejected');
   end if;
   if p_from is null or p_to is null or p_to < p_from or p_to - p_from > 41 then
@@ -24,6 +37,7 @@ begin
     'institution', jsonb_build_object('id', inst.id, 'display_name', inst.display_name, 'simulation', inst.simulation,
       'role', (select m.role from public.institution_members m
                where m.institution_id = inst.id and m.user_id = (select auth.uid())),
+      'station_id', v_station,
       'order_postcode', inst.order_postcode,
       -- HD-3a: the home's planning inputs (FE-119, FE-123), read by the draft and the screen.
       'min_rest_hours', inst.min_rest_hours, 'max_consecutive_days', inst.max_consecutive_days,
@@ -32,11 +46,12 @@ begin
       'work_days_per_week', inst.work_days_per_week,
       -- HD-3a-F3: «Abweichungsschwelle (Stunden)» of the home; NULL = every deviation is shown (brief default).
       'monthly_target_deviation_hours', inst.monthly_target_deviation_hours,
-      'can_order', exists (select 1 from public.client_accounts ca
+      'can_order', v_station is null and exists (select 1 from public.client_accounts ca
                            where ca.institution_id = inst.id and private.is_client_member(ca.id))),
     'from', p_from, 'to', p_to,
     'stations', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name) order by s.sort, s.name)
-                          from public.institution_stations s where s.institution_id = inst.id), '[]'::jsonb),
+                          from public.institution_stations s
+                          where s.institution_id = inst.id and (v_station is null or s.id = v_station)), '[]'::jsonb),
     'shift_types', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'code', t.code, 'label', t.label,
                                      'starts_at', to_char(t.starts_at, 'HH24:MI'), 'ends_at', to_char(t.ends_at, 'HH24:MI'),
                                      'shift_class', t.shift_class,
@@ -48,12 +63,19 @@ begin
                              from public.institution_shift_types t where t.institution_id = inst.id), '[]'::jsonb),
     'staff', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'display_name', p.display_name, 'grade', p.grade,
                                'home_station_id', p.home_station_id, 'active', p.active,
-                               'pensum_pct', p.pensum_pct, 'shift_model', p.shift_model) order by p.display_name, p.id)
-                       from public.institution_staff p where p.institution_id = inst.id), '[]'::jsonb),
+                               'pensum_pct', case when v_staff_role then null else p.pensum_pct end,
+                               'shift_model', case when v_staff_role then null else p.shift_model end)
+                             order by p.display_name, p.id)
+                       from public.institution_staff p
+                       where p.institution_id = inst.id
+                         and (v_station is null or p.home_station_id = v_station)), '[]'::jsonb),
     'absences', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'staff_id', a.staff_id,
                                   'starts_on', a.starts_on, 'ends_on', a.ends_on) order by a.starts_on, a.id)
                           from public.institution_absences a
-                          where a.institution_id = inst.id and a.starts_on <= p_to and a.ends_on >= p_from), '[]'::jsonb),
+                          where a.institution_id = inst.id and a.starts_on <= p_to and a.ends_on >= p_from
+                            and (v_station is null
+                                 or exists (select 1 from public.institution_staff p
+                                            where p.id = a.staff_id and p.home_station_id = v_station))), '[]'::jsonb),
     -- HD-3a-F3 (T-1: the screen computes nothing): per person and every calendar month the range touches, the monthly
     -- target, the planned working minutes of the whole month (every stored assignment by work date, split shift
     -- without the pause, as R-m and R-h count them), the remaining minutes and the comparison value of the brief
@@ -84,12 +106,17 @@ begin
         from public.institution_staff p
         cross join generate_series(date_trunc('month', p_from::timestamp), date_trunc('month', p_to::timestamp), interval '1 month') m(m)
         left join public.institution_monthly_targets mt on mt.staff_id = p.id and mt.period_month = m.m::date
-        where p.institution_id = inst.id
+        where p.institution_id = inst.id and not v_staff_role
+          and (v_station is null or p.home_station_id = v_station)
       ) x), '[]'::jsonb),
     -- HD-3a wishes (FE-125): read like the other person data of the home; the draft uses them as an order only.
     'wishes', coalesce((select jsonb_agg(jsonb_build_object('staff_id', w.staff_id, 'weekday', w.weekday, 'kind', w.kind,
                                 'shift_type_id', w.shift_type_id) order by w.staff_id, w.weekday, w.kind, w.shift_type_id)
-                        from public.institution_staff_wishes w where w.institution_id = inst.id), '[]'::jsonb),
+                        from public.institution_staff_wishes w
+                        where w.institution_id = inst.id and not v_staff_role
+                          and (v_station is null
+                               or exists (select 1 from public.institution_staff p
+                                          where p.id = w.staff_id and p.home_station_id = v_station))), '[]'::jsonb),
     'cells', coalesce((
       select jsonb_agg(jsonb_build_object(
                'date', c.d, 'station_id', c.station_id, 'shift_type_id', c.shift_type_id,
@@ -102,7 +129,9 @@ begin
                               when c.present + c.ext >= c.required_total
                                    and c.grade_present + c.ext_grade >= c.required_grade_count then 'ok'
                               else 'gap' end,
-               'order', c.gap_order)
+               -- HEIM-ACL (review on #2116, lca minimal choice): a staff member reads who works, not the state
+               -- of the home's external orders; a station lead sees it for her own cells.
+               'order', case when v_staff_role then null else c.gap_order end)
              order by c.d, c.station_sort, c.station_name, c.shift_sort, c.shift_starts)
       from (
         select d.d::date as d, s.id as station_id, s.sort as station_sort, s.name as station_name,
@@ -128,8 +157,18 @@ begin
                                               'grade', p.grade, 'absent', ab.absent, 'inactive', not p.active,
                                               -- HD-3a Q3: the rules this shift breaks now (one reading with the
                                               -- command) and those confirmed by hand when it was saved.
-                                              'rules', to_jsonb(private.institution_rule_breaches(p.id, t.id, d.d::date, ia.id)),
-                                              'override_rules', to_jsonb(ia.override_rules))
+                                              -- HEIM-ACL: a staff member sees who works when, not the
+                                              -- planning rules (Pensum, rest) of her colleagues; a station role
+                                              -- never sees them for a person of another home station either,
+                                              -- since they count that person's shifts on other stations
+                                              -- (brief HEIM-ACL criterion 6).
+                                              'rules', case when v_staff_role
+                                                              or (v_station is not null and p.home_station_id is distinct from v_station)
+                                                         then '[]'::jsonb else
+                                                         to_jsonb(private.institution_rule_breaches(p.id, t.id, d.d::date, ia.id)) end,
+                                              'override_rules', case when v_staff_role
+                                                                       or (v_station is not null and p.home_station_id is distinct from v_station)
+                                                                  then null else to_jsonb(ia.override_rules) end)
                            order by p.display_name, p.id) as assigned,
                  -- HD-1 R1: an inactive person never counts as present (she stays listed, marked inactive).
                  count(*) filter (where p.active and not ab.absent)::int as present,
@@ -155,6 +194,7 @@ begin
             and g.state in ('prepared', 'sent')
         ) go on true
         where s.institution_id = inst.id and t.institution_id = inst.id
+          and (v_station is null or s.id = v_station)
       ) c), '[]'::jsonb));
 end $function$;
 

@@ -4,7 +4,7 @@ import { TAKE_HEADING } from "@/features/field/heading";
 import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
-import { assertBelowRowCap, bodySettleBudget, settleBody, type HandChange, path18HandChange, busyFromOrderLines, freeDayOffset, mondaysOverlapping, monthCellCodes, orderDaysFromLines, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, stagingTarget, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
+import { assertBelowRowCap, bodySettleBudget, settleBody, type HandChange, path18HandChange, busyFromOrderLines, freeDayOffset, mondaysOverlapping, monthCellCodes, orderDaysFromLines, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, stagingTarget, stationSmokeAccounts, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
 // `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
@@ -1387,4 +1387,154 @@ test("path 18: the home changes one row of a month proposal by hand, takes it ov
   }
   await page.goto(`/heim?ansicht=monat&datum=${from}`);
   expect(shiftsShown(await monthCells(page, from, to)), "staging-smoke path 18 reset: the month still shows shifts").toBe(0);
+});
+
+
+// HEIM-ACL paths 19–21 (founder decision FE-148, brief docs/agents/briefs/HEIM-ACL.md criterion 10): one path per new
+// role, with the three station accounts the founder made by hand on staging (FE-067) and their own passwords.
+//   19 station lead of Rhein 2: own login → only Rhein 2 → a forged command (assign form's station set to Rhein 1 in
+//      the browser) is refused by the database → she records a vacation for Ben Beispiel far ahead;
+//   20 staff member of Rhein 2: own login → only Rhein 2 → no form → Ben's vacation only as «abwesend», no kind;
+//   21 station lead of Rhein 1: own login → only Rhein 1; then the clean-up: Ben's absence removed, all three accesses
+//      withdrawn by the lead, and the staff member sees no home any more.
+// Paths run in this order (one worker). Each path gives the accesses it needs again (idempotent), so a red path does
+// not turn the next one red; 21 withdraws whatever is left. Writes on staging: three accesses and one absence, all
+// removed in 21.
+const station = () => stationSmokeAccounts(process.env);
+const heimAclDay = () => zurichDay(Date.now(), 1700 + 7 * (offsets.day - 40));
+
+async function signInAs(page: Page, who: { email: string; password: string }) {
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await page.getByLabel("E-Mail").fill(who.email);
+  await page.getByLabel("Passwort").fill(who.password);
+  await page.getByRole("button", { name: "Anmelden" }).click();
+  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+}
+
+async function heimAclGrant(page: Page, email: string, role: string, stationName: string) {
+  await page.goto("/heim?ansicht=einstellungen");
+  const row = page.getByTestId("heim-access-member").filter({ hasText: email });
+  if ((await row.count()) > 0 && (await row.innerText()).includes(`${role} · Station ${stationName}`)) return;
+  const form = page.getByTestId("heim-access-form");
+  await form.getByTestId("heim-access-email").fill(email);
+  await form.getByTestId("heim-access-role").selectOption({ label: role });
+  await form.getByTestId("heim-access-station").selectOption({ label: stationName });
+  await submitAndWait(page, form.getByTestId("heim-access-grant"), "grant");
+  await expect(page.getByTestId("heim-message")).toHaveText(messageText("access_granted")!.text);
+  await expect(row).toContainText(`${role} · Station ${stationName}`);
+}
+
+async function heimAclLeadSetup(page: Page) {
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await clickAndSettle(page, page.getByTestId("heim-load-example"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+  await expect(page.getByTestId("heim-scope")).toHaveText("Heimleitung · alle Stationen");
+  const s = station();
+  await heimAclGrant(page, s.stationLead.email, "Stationsleitung", "Rhein 2");
+  await heimAclGrant(page, s.staff.email, "Mitarbeitende", "Rhein 2");
+  await heimAclGrant(page, s.stationLeadB.email, "Stationsleitung", "Rhein 1");
+  const rhein1 = await page.getByTestId("heim-access-station").locator("option", { hasText: "Rhein 1" }).getAttribute("value");
+  expect(rhein1, "staging-smoke path 19: the id of Rhein 1 from the lead's form").toMatch(/^[0-9a-f-]{36}$/);
+  return rhein1 as string;
+}
+
+async function heimAclOnly(page: Page, stationName: string) {
+  await expect(page.locator('[data-testid="heim-cell"]').first()).toBeVisible();
+  await expect(page.locator(`[data-testid="heim-cell"]:not([data-station="${stationName}"])`)).toHaveCount(0);
+}
+
+test("path 19: station lead of Rhein 2 signs in, sees only Rhein 2, a forged command for Rhein 1 is refused (390 px)", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  const rhein1 = await heimAclLeadSetup(page);
+  const day = heimAclDay();
+  const week = `/heim?ansicht=woche&datum=${day}`;
+
+  await signInAs(page, station().stationLead);
+  await expect(page).toHaveURL(/\/heim/);
+  await expect(page.getByTestId("heim-scope")).toHaveText("Stationsleitung · Station Rhein 2");
+  // The plan's own view menu (the app shell has an account item «Einstellungen» for everyone).
+  await expect(page.getByRole("navigation", { name: "Ansicht" }).getByRole("link", { name: "Einstellungen" })).toHaveCount(0);
+  await page.goto(week);
+  await heimAclOnly(page, "Rhein 2");
+  const html = await (await page.request.get(week)).text();
+  expect(html, "staging-smoke path 19: the served page names Rhein 1").not.toContain("Rhein 1");
+  const forged = page.locator(`[data-testid="heim-day"][data-date="${day}"] [data-testid="heim-cell"][data-station="Rhein 2"][data-shift="F"] form`)
+    .filter({ has: page.getByTestId("heim-assign") });
+  await forged.getByTestId("heim-assign-select").selectOption({ label: "Ben Beispiel (FaGe)" });
+  await forged.locator('input[name="station"]').evaluate((el, id) => { (el as HTMLInputElement).value = id as string; }, rhein1);
+  await submitAndWait(page, forged.getByTestId("heim-assign"), "forged assign");
+  await expect(page.getByTestId("heim-message")).toHaveText(messageText("rejected")!.text);
+
+  await page.goto(`/heim?ansicht=personal&datum=${day}`);
+  await clickAndSettle(page, page.getByTestId("heim-staff-link").filter({ hasText: "Ben Beispiel" }));
+  if ((await page.locator(`[data-testid="heim-person-day"][data-date="${day}"]`).innerText()).includes("abwesend")) return;
+  const absence = page.getByTestId("heim-absence-form");
+  await absence.locator('input[name="from"]').fill(day);
+  await absence.locator('input[name="to"]').fill(day);
+  await absence.getByTestId("heim-absence-kind").selectOption({ label: "Ferien" });
+  await submitAndWait(page, absence.getByRole("button", { name: "Abwesenheit erfassen" }), "absence");
+  await expect(page.getByTestId("heim-message")).toHaveText(messageText("absence")!.text);
+});
+
+test("path 20: staff member of Rhein 2 signs in, sees only Rhein 2, changes nothing, the vacation only as «abwesend» (390 px)", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await heimAclLeadSetup(page);
+  const day = heimAclDay();
+
+  await signInAs(page, station().staff);
+  await expect(page).toHaveURL(/\/heim/);
+  await expect(page.getByTestId("heim-scope")).toHaveText("Mitarbeitende · Station Rhein 2");
+  await page.goto(`/heim?ansicht=woche&datum=${day}`);
+  await heimAclOnly(page, "Rhein 2");
+  await expect(page.getByTestId("heim-assign")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /entfernen/ })).toHaveCount(0);
+  await page.goto(`/heim?ansicht=personal&datum=${day}`);
+  await clickAndSettle(page, page.getByTestId("heim-staff-link").filter({ hasText: "Ben Beispiel" }));
+  await expect(page.locator(`[data-testid="heim-person-day"][data-date="${day}"]`)).toContainText("abwesend");
+  await expect(page.getByTestId("heim-absence-form")).toHaveCount(0);
+  expect(await (await page.request.get(page.url())).text(), "staging-smoke path 20: the kind of an absence reached the staff member").not.toContain("Ferien");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test("path 21: station lead of Rhein 1 sees only Rhein 1; clean-up: absence removed, all accesses withdrawn (390 px)", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await heimAclLeadSetup(page);
+  const day = heimAclDay();
+  const s = station();
+
+  await signInAs(page, s.stationLeadB);
+  await expect(page.getByTestId("heim-scope")).toHaveText("Stationsleitung · Station Rhein 1");
+  await page.goto(`/heim?ansicht=woche&datum=${day}`);
+  await heimAclOnly(page, "Rhein 1");
+  expect(await (await page.request.get(page.url())).text(), "staging-smoke path 21: the served page names Rhein 2").not.toContain("Rhein 2");
+
+  await signInAs(page, s.stationLead);
+  await page.goto(`/heim?ansicht=personal&datum=${day}`);
+  await clickAndSettle(page, page.getByTestId("heim-staff-link").filter({ hasText: "Ben Beispiel" }));
+  const own = page.getByTestId("heim-absences").locator("li").filter({ hasText: dayLabel(day) });
+  if ((await own.count()) > 0) {
+    await submitAndWait(page, own.getByRole("button", { name: "entfernen" }), "absence removed");
+    await expect(page.getByTestId("heim-message")).toHaveText(messageText("absence_removed")!.text);
+  }
+
+  await signIn(page, "kunde");
+  for (const who of [s.staff, s.stationLead, s.stationLeadB]) {
+    await page.goto("/heim?ansicht=einstellungen");
+    const row = page.getByTestId("heim-access-member").filter({ hasText: who.email });
+    if ((await row.count()) === 0) continue;
+    await submitAndWait(page, row.getByTestId("heim-access-revoke"), "revoke");
+    await expect(page.getByTestId("heim-message")).toHaveText(messageText("access_revoked")!.text);
+    await expect(row).toHaveCount(0);
+  }
+  await signInAs(page, s.staff);
+  await page.goto("/heim");
+  await expect(page.getByTestId("heim-no-institution")).toBeVisible();
 });

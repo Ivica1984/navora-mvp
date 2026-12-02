@@ -12,7 +12,11 @@ export const PLAN_VIEWS: ReadonlyArray<{ key: PlanView; label: string }> = [
   { key: "einstellungen", label: "Einstellungen" },
 ];
 
-export type InstitutionRole = "lead" | "planner" | "viewer";
+// HEIM-ACL (founder 2026-12-02, migration 0202): `station_lead` and `staff` are bound to one station; the database
+// returns them only that station (institution_plan) and refuses every write outside it.
+export type InstitutionRole = "lead" | "planner" | "viewer" | "station_lead" | "staff";
+export const STATION_ROLES = ["station_lead", "staff"] as const;
+export type StationRole = (typeof STATION_ROLES)[number];
 export type Station = { id: string; name: string };
 // HD-3a: `shift_class` (0172), `pensum_pct` and `shift_model` (0171) as `institution_plan` returns them; optional so an
 // older plan answer still reads.
@@ -85,6 +89,8 @@ export type Plan = {
     display_name: string;
     simulation: boolean;
     role: InstitutionRole;
+    /** HEIM-ACL: the one station of a station lead or staff member; NULL (or absent) for the home-wide roles. */
+    station_id?: string | null;
     /** HD-2: the home's postcode for its orders (set by the home), and whether this person may send orders. */
     order_postcode?: string | null;
     can_order?: boolean;
@@ -148,6 +154,36 @@ export const absenceKindLabel = (kind: AbsenceKind): string => ABSENCE_KIND_LABE
 
 export const canPlan = (role: InstitutionRole): boolean => role === "lead" || role === "planner";
 export const canSettle = (role: InstitutionRole): boolean => role === "lead";
+/**
+ * HEIM-ACL: who may assign, unassign and record absences by hand. A station lead may, in her own station only (the
+ * database checks the station again); the proposal, external orders, staff data and settings stay `canPlan`.
+ */
+export const canEditPlan = (role: InstitutionRole): boolean => canPlan(role) || role === "station_lead";
+/** HEIM-ACL: a staff member reads her station's plan without colleagues' Pensum, targets and rule codes. */
+export const isStaffRole = (role: InstitutionRole): boolean => role === "staff";
+export const isStationRole = (role: InstitutionRole): boolean => (STATION_ROLES as ReadonlyArray<string>).includes(role);
+const ROLE_LABEL: Record<InstitutionRole, string> = {
+  lead: "Heimleitung",
+  planner: "Planung",
+  viewer: "Nur lesen",
+  station_lead: "Stationsleitung",
+  staff: "Mitarbeitende",
+};
+export const roleLabel = (role: InstitutionRole): string => ROLE_LABEL[role] ?? role;
+
+/**
+ * HEIM-ACL: the header line that always names what this person sees: her role and, for a station role, her one
+ * station; the home-wide roles see «alle Stationen». NULL station for a station role cannot happen (table check); the
+ * line then names no station rather than guessing one.
+ */
+export function scopeText(plan: Pick<Plan, "institution" | "stations">): string {
+  const role = plan.institution.role;
+  if (!isStationRole(role)) return `${roleLabel(role)} · alle Stationen`;
+  const station = plan.stations.find((s) => s.id === plan.institution.station_id);
+  return station ? `${roleLabel(role)} · Station ${station.name}` : roleLabel(role);
+}
+
+export type AccessMember = { user_id: string; email: string; role: StationRole; station_id: string; station_name: string };
 
 /** Shown wherever the plan is edited: the database checks no working-time law (ArG), only absence and overlap. */
 // HD-3a Q3: rest time, days in a row, Pensum and shift model are checked on every hand assignment (warning, not a
@@ -753,6 +789,12 @@ const PROBLEM_TEXT: Record<string, string> = {
     "Nichts wurde gespeichert: Diese Werte senken die Mindestbesetzung an jedem Tag. Bitte «bisher → neu» prüfen und ausdrücklich bestätigen.",
   rule_lower_stale:
     "Nichts wurde gespeichert: Die Mindestbesetzung wurde inzwischen geändert. Bitte «bisher → neu» mit dem aktuellen Wert noch einmal prüfen.",
+  // HEIM-ACL: answers of «Zugang geben» (one neutral text for every account that cannot get access).
+  role_not_valid: "Diese Rolle kann hier nicht vergeben werden. Nichts wurde gespeichert.",
+  email_not_valid: "Bitte eine gültige E-Mail-Adresse eingeben. Nichts wurde gespeichert.",
+  account_not_available:
+    "Für diese E-Mail-Adresse kann kein Zugang vergeben werden (kein bestätigtes Konto, oder das Konto gehört schon zu einem Team oder anderen Heim). Nichts wurde gespeichert.",
+  has_home_role: "Diese Person hat schon eine Rolle für das ganze Heim. Sie wird hier nicht geändert.",
   failed: "Das hat nicht geklappt. Bitte erneut versuchen.",
 };
 
@@ -762,6 +804,8 @@ const DONE_TEXT: Record<string, string> = {
   unassigned: "Aus dem Dienst entfernt.",
   absence: "Abwesenheit erfasst. Betroffene Dienste zeigen jetzt die Lücke.",
   absence_removed: "Abwesenheit entfernt.",
+  access_granted: "Zugang gespeichert. Die Person sieht ab dem nächsten Laden nur ihre Station.",
+  access_revoked: "Zugang entzogen. Die Person sieht ab sofort nichts mehr von diesem Heim.",
   replaced: "Ersatz eingeteilt. Der Dienst der abwesenden Person ist freigegeben.",
   staff_added: "Person hinzugefügt.",
   staff_changed: "Gespeichert.",
