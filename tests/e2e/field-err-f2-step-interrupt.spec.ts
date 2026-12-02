@@ -47,20 +47,42 @@ const V = {
   cancel390: fixture(6, "21:25", "planned"),
 } as const;
 
+// The start event of a "started" fixture: 40 minutes ago, but never before the Zurich day of the visit. VIS1 (0089)
+// refuses `complete_visit` with `started_before_date` when the latest start lies on a day before `visit_date`; a CI run
+// between 00:00 and 00:40 Zurich would otherwise seed a start on the previous day (red `ci` 46763968144 and
+// 46763981823 on 269f35ca, 2026-12-02 00:04 Zurich). The product rule is right; the fixture was not.
+const STARTED_AT = `greatest(private.now() - interval '40 minutes',
+  (date_trunc('day', private.now() at time zone 'Europe/Zurich') at time zone 'Europe/Zurich'))`;
+
+/** Seconds since the start of the Zurich day, read from the database clock the commands use. */
+const secondsIntoZurichDay = () =>
+  Number(psql(`select floor(extract(epoch from (private.now() at time zone 'Europe/Zurich')
+                - date_trunc('day', private.now() at time zone 'Europe/Zurich')))`));
+
+// The corrected time is the start plus one whole minute and must not lie after now. In the first two minutes of a Zurich
+// day that is impossible, so the fixture waits until 00:02 instead of skipping a test.
+const MIN_SECONDS_INTO_DAY = 120;
+
 function seedFixtures() {
+  const wait = MIN_SECONDS_INTO_DAY - secondsIntoZurichDay();
+  if (wait > 0) execFileSync("sleep", [String(wait + 1)]);
   const statements: string[] = [];
   for (const v of Object.values(V)) {
+    // Idempotent: Playwright restarts the worker after a failed test and runs beforeAll again (workers 1, retries 0);
+    // a second insert of the same visit id would fail every later test of this file instead of only the first one.
     statements.push(
       `insert into public.care_visits (organization_id, id, created_at, case_id, team_id, visit_date, time_start, time_end,
                                        services_provided, billable, status, planned_minutes_a, responsible_user_id)
        values ('${ORG_C}', '${v.id}', private.now() - interval '1 day', '${CASE_C1}', '${TEAM_C}',
                (private.now() at time zone 'Europe/Zurich')::date, '${v.start}', '${v.end}', array['Grundpflege'], false,
-               '${v.status}', 25, '${NURSE_ID}')`,
+               '${v.status}', 25, '${NURSE_ID}')
+       on conflict (id) do nothing`,
     );
     if (v.status === "started") {
       statements.push(
         `insert into public.visit_events (organization_id, visit_id, team_id, event_type, from_status, to_status, occurred_at, actor_id, command)
-         values ('${ORG_C}', '${v.id}', '${TEAM_C}', 'started', 'planned', 'started', private.now() - interval '40 minutes', '${NURSE_ID}', 'start_visit')`,
+         select '${ORG_C}', '${v.id}', '${TEAM_C}', 'started', 'planned', 'started', ${STARTED_AT}, '${NURSE_ID}', 'start_visit'
+         where not exists (select 1 from public.visit_events where visit_id = '${v.id}' and event_type = 'started')`,
       );
     }
   }
@@ -124,6 +146,7 @@ async function noHorizontalScroll(page: Page) {
 
 test.describe("FIELD-ERR-F2: a /field step that throws claims no outcome and creates no second fact", () => {
   test.beforeAll(() => {
+    test.setTimeout(MIN_SECONDS_INTO_DAY * 1000 + 60_000);
     seedFixtures();
   });
 

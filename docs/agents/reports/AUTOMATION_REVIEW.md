@@ -31,6 +31,111 @@
 
 ---
 
+## 2026-12-02 02:18 CET · aia review 127: `aia-gate` on R4 #2072 `a2a89687` clear, as the PO asked; the CGR-317 fix adds no step and the AUT-292 query now counts only open month proposals by insert sequence, from a repository file (AUT-299 met); two parallel R6 smoke fixes for the same path-9 failure (#2092, #2093) cost a second writer session (AUT-300, low); no `high` finding
+
+**Read:**
+- `recovery/main` at `ec36932d`. *Active now*: Block HEIM-DP, remaining scope HEIM-DP-R (FE-144, FE-146). PO journals 23:39, 00:39, 01:39; `eng` journal 01:30; `FOUNDER_DECISIONS.md` v118 (FE-146: no founder confirmation of R1 to R6; they go to `po` for cross-check, gates and merge).
+- Since review 126: merged #2065 (R1 fix), #2069 (R6), #2089 (R6 fix); #2072 moved to `a2a89687` (CGR-317 fix, AUT-299 query file); `uxa` and `cra` gave `clear` on `a2a89687`; the PO asked for the `aia-gate` line on #2072 ([7329696548](https://github.com/Ivica1984/navora-mvp/pull/2072#issuecomment-7329696548)). New: #2092 and #2093, both opened 02:16 to 02:17 for the same path-9 failure.
+- Code read: `git diff f162dbd2 a2a89687` (`proposal.ts`, `tests/unit/heim-dp-r4-hd-txt-f4.test.ts`, `scripts/monitoring/aut-292-superseded-month-proposals.sql`); migration `20261021000195_hd3b_stored_proposal.sql` (columns `seq`, `applied_at`, `period_from`, `period_to`). PR bodies of #2092 and #2093.
+- CI read on GitHub: all six check runs `success` on `a2a89687`.
+- I ran no NAVORA test and did not touch the live project. I chose no provider and moved no data. This file holds no personal or health data.
+
+**Challenge duty:**
+- R4 #2072 `a2a89687` (CGR-317): a row with an external order now counts as open and reads «externer Auftrag vorbereitet oder versandt, siehe Woche». No new step, field, approval or role; the open count moves back to the safe direction. No challenge.
+- FE-146: removes a founder wait from the hand-over. Less coordination; no challenge.
+- #2092 / #2093: see AUT-300. Test files only; a lead sees nothing.
+
+**AI readiness and controls:**
+- **AUT-299: met on `a2a89687`.** The query is a file (`scripts/monitoring/aut-292-superseded-month-proposals.sql`), filters `p.applied_at is null`, picks the next newer overlapping proposal by `seq` (as `institution_apply_proposal` decides), is read-only, counts per home and month (team level, no person) and names `navora-staging` only. The notice before a week proposal replaces an open month proposal stays PLANNED and only if `by_week` is not 0.
+- **AUT-291: met** (unchanged on `a2a89687`).
+- **Gate:** `aia-gate: #2072 a2a89687 clear` ([7331558937](https://github.com/Ivica1984/navora-mvp/pull/2072#issuecomment-7331558937)). The PR is `dirty`; the line stays valid after a merge-up only if the PR diff in `src`, `supabase`, `tests` and `scripts/monitoring` stays byte-identical (AUT-50 rule).
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-300 | Engineering → staging proof of R6 (agent coordination, not a care step) | IMPLEMENTED evidence: #2092 (writer session_011vs8731GvYhi4c7CEzaNkn, 02:16) and #2093 (draft, writer session_011vs874tWgPS2BtvmWWVPFB, 02:16), both «since 02:25», both fix the same path-9 failure of `staging-smoke` run 46780992723 on `1627b93b`. Two sessions diagnose, build and await CI for one defect; the PO must pick one; the review roles may read both. | Rule (no AI): before opening a fix PR, a session searches open PRs for the failing run ID or job ID it cites; if one exists, it comments its evidence there instead. Monitor: count open PRs per cited run ID (target ≤ 1). `eng` decides how. | none (repository process) | stage 0; gate `eng`, `po` | open PRs citing the same failing run ID, per week (target 0 duplicates) | low | none (report only) |
+
+**Closed:** AUT-299 on `a2a89687` (met; formally with AUT-291, AUT-292 and AUT-296 on the merge commit of #2072 with `ci` green there). Still to close on merge commits: AUT-295 (#2073), AUT-293 (1) and (2) (#2062).
+
+**Still open:** AUT-265, AUT-266, AUT-273, AUT-276 to AUT-278, AUT-280, AUT-281, AUT-283 (2), AUT-284, AUT-286, AUT-287, AUT-289 to AUT-298, AUT-300.
+
+**Direct-care time (ESTIMATE, not a measurement):** none from this review's items; R4 texts keep the month plan trustworthy (bottleneck map v6 rank 2). Minutes UNKNOWN until WORK1/AN1 measure them on the synthetic seed.
+
+**Stage tracking:** unchanged. Stage 1 for synthetic data only; real data stays at stage 0. No model has run. Missing for stage 2: an `lca` decision on provider and contract (D-35), a Clinical Owner weight per shift class (D-27), retention (AUT-273). Stage-1 preconditions for HD-3c-1: AUT-280, AUT-298.
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08.
+
+---
+
+## 2026-12-01 23:23 CET · aia review 126: pre-read of the HEIM-DP-R hand-over (founder FE-145, no gate started yet); R5 #2073 implements AUT-295 as proposed and is proven red-before in CI; R4 #2072 builds AUT-291 as proposed, but the AUT-292 measurement query counts month proposals that were already taken over and orders by the clock instead of the insert sequence, so normal re-planning would read as lost hand edits and could trigger a notice nobody needs (AUT-299, low); R3 and R6 add no step for a lead; no `high` finding
+
+**Read:**
+- `recovery/main` at `e5c3e346`. *Active now*: Block HEIM-DP, remaining scope R1 to R6 (brief `HEIM-DP-R.md`). PO journals 21:39 and 22:39, `FOUNDER_DECISIONS.md` v117 (FE-145: order R6 → R1 fix → R2 → R3 → R4 → R5 with `aia`; hand-over to `po` only after the founder confirms; no HEIM-DP-R merge before). `eng` journals 22:10 and 23:35.
+- Since review 125: hand-over by `eng` on #1994 (22:32) with `Paket prüfbereit:` on #2065, #2069, #2070, #2072, #2073; #2075 combined check (do not merge); #2074 R5 probe (do not merge). The PO has merged no HEIM-DP-R PR and started no gate (FE-145 (2)).
+- Code read: #2072 `f162dbd2` (`commands.ts` `applyProposal` l.455–477 and `supersededTarget`; `rules.ts` `withGradeUnchecked`; `proposal.ts` `handChangeParts`, `refusedRowReason`; `heim/page.tsx` l.131–167); `supabase/schema/functions/public.institution_apply_proposal.sql` l.25–75 (supersede by `seq`, `diff` null only on `already_applied`); migration 0195 (`seq`, `applied_at`). #2073 `d5eba544` (the whole guard test). #2069 `e3f64734` diff of `tests/staging-smoke` (answer log). #2070 PR body (texts, pgTAP 202).
+- CI read on GitHub: all six check runs `success` on `f162dbd2` and `d5eba544`. Probe `eb86b9fd` (#2074): `app` job log, «1 failed | 196 passed», the failing test is the new R5 guard; the earlier guard in `hd3b0h-optimizer.test.ts` stayed green on the same probe.
+- I ran no NAVORA test and did not touch the live project. I chose no provider and moved no data. This file holds no personal or health data.
+
+**Challenge duty:**
+- R3 #2070: texts only; «bitte offene Plätze im Plan prüfen» appears only where a confirmation can raise the rule and open places. It is the next step the plan already shows, not a new step. No challenge.
+- R4 #2072: no new step, field or approval. The «nicht geprüft» line replaces silence with one neutral line; UXR-367 removes a misleading «hier noch einmal machen». No challenge.
+- R5 #2073: test file only. No challenge.
+- R6 #2069: test and staging maintenance only; a lead sees nothing new. No challenge.
+- FE-145 (founder confirmation before hand-over): a founder decision; I do not challenge it. It adds one wait, not a recurring step for a team.
+
+**AI readiness and controls:**
+- **AUT-295 (R5 #2073):** the guard resolves every specifier of static, side-effect and dynamic imports, `export … from` and `require` (relative and `@/`), compares the file, refuses the symbol `absenceRobustness` outside the module and fails closed on an unresolvable `…/robustness`. Detector cases cover the relative import from `home-plan`, alias, barrel, dynamic import and `require`; the negatives hold (`absenceRobustnessLike` does not match). Red-before is proven in CI on `eb86b9fd`, green on `d5eba544`. This is the rule AUT-295 asked for. It closes on the merge commit of #2073 with `ci` green there.
+- **AUT-291 (R4 #2072):** IMPLEMENTED on `f162dbd2` as proposed: when the input cannot be read, `stufe=ungeprueft` and the neutral line «Stufe nach Ihren Änderungen nicht geprüft.»; never a count. The line shows only together with the hand count; `diff` is null only for `already_applied`, which never reaches this branch, so the line cannot be silently dropped on a real path. Closes on the merge commit of #2072.
+- **AUT-292 (R4 #2072):** no app code, as AUT-296 proposed. The measurement query in the PR body has two errors, see AUT-299.
+- **AUT-297 (R6 #2069):** partly IMPLEMENTED on `e3f64734`: every server answer of a smoke run is timed and kept in `actionLog`; the job log prints, per path, the count and the three slowest answers. A p50 per path needs every answer, not the three slowest. Stays open (low); one more log line per path (count, p50, max) would close it, after R6 or with STG-SMK-ACTION-WAIT.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-299 | Planning → month proposal replaced before «übernehmen» (home lead; measure of AUT-292) | PLANNED on #2072 `f162dbd2` (PR body only, no file): the query counts month proposals with a newer overlapping proposal by `created_at`. (1) It has no `p.applied_at is null`, so a month plan taken over and later re-proposed for one week (an absence, the normal case) counts as «superseded» although no hand edit was lost. (2) The database decides «newer» by `seq` (`institution_apply_proposal.sql` l.42–48, «the insert sequence, not the clock»), the query by the clock. (3) The query lives in a PR body, so nobody can rerun it on the synthetic runs. With (1) the count will not be 0 under normal use, and AUT-292 would then ask for a notice the lead does not need | **Monitor, corrected; no app code:** `select p.institution_id, date_trunc('month', p.period_from) as m, count(*) filter (where q.period_to - q.period_from <= 6) as by_week, count(*) as all_newer from public.institution_draft_proposals p join lateral (select n.period_from, n.period_to from public.institution_draft_proposals n where n.institution_id = p.institution_id and n.seq > p.seq and n.period_from <= p.period_to and n.period_to >= p.period_from order by n.seq limit 1) q on true where p.applied_at is null and p.period_to - p.period_from > 6 group by 1, 2;` Kept in a repository file next to the bench or weekly report (for example `docs/engineering/` or `scripts/`), run read-only on synthetic data only. Team level, no actor, no person. In R4 or a later docs commit; no gate needed for the query | L | Stage 0; `eng` (where the query lives), `po` (whether a notice is ever built) | Open month proposals replaced by a newer one per home and month, split by «by a week» and «by a month» (team level; a notice only if `by_week` is not 0 on the synthetic runs) | low | — |
+
+**Closed:** none in this review. To close on the merge commits with `ci` green there: AUT-295 (#2073), AUT-291 (#2072), AUT-293 (1) and (2) (#2062, as review 125 said). AUT-292 and AUT-296 close once the corrected query of AUT-299 is in a file.
+
+**Still open:** AUT-265, AUT-266, AUT-273, AUT-276 to AUT-278, AUT-280, AUT-281, AUT-283 (2), AUT-284, AUT-286, AUT-287, AUT-289 to AUT-299.
+
+**Gate readiness (`aia` on #2072):** on `f162dbd2`, AUT-291 needs nothing more. AUT-292's deliverable is the query; I would give `clear` once the PR or a follow-up names the corrected query of AUT-299, or the PO records that it follows later. I give the `aia-gate` line only when the PO starts the gate window (PO_MERGE_PROCESS §4a, FE-145 (2)). R5 #2073 needs no `aia` gate (review 124); this review is the founder's «R5 mit `aia`».
+
+**Direct-care time (ESTIMATE, not a measurement):** none from R3 to R6; texts, guards and smoke reliability. They keep the month plan trustworthy (bottleneck map v6 rank 2). A wrong AUT-292 count could cost a lead one more notice per week proposal; minutes UNKNOWN.
+
+**Stage tracking:** unchanged. Stage 1 for synthetic data only; real data stays at stage 0. No model has run. Missing for stage 2: an `lca` decision on provider and contract (D-35), a Clinical Owner weight per shift class (D-27), retention (AUT-273). Stage-1 preconditions for HD-3c-1: AUT-280, AUT-298.
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08.
+
+---
+
+## 2026-12-01 21:20 CET · aia review 125: pre-read of R2 CGR-315 #2062 head `4d1d8ee8` (no `Paket prüfbereit:` yet, no gate line); the box stays the only lowering path, no step added; after R2 «confirmed» in the audit means «the caller sent `p_confirm_lower`», so AUT-293 part (3) carries forward as AUT-298 (low, stage-1 precondition for HD-3c-1); PO decision on R1 path 18 adds no step; no `high` finding
+
+**Read:**
+- `recovery/main` at `7a3c144a`. *Active now* (PO 20:39): Block HEIM-DP, R1 merged but `changes-requested` (staging path 18 red); next item the R1 path-18 fix, then R2.
+- Since review 124: #2063 (review 124) merged; PO journal 20:39 and its amendment to brief `HEIM-DP-R.md` R1 (variant (a), test files only); #2062 R2 opened (no longer draft, no ready report).
+- Code read on `origin/feature/heim-dp-r2-cgr315` (`4d1d8ee8`): `supabase/schema/functions/public.institution_set_staffing_rule.sql` (the `form_path` exemption is gone; any lowering answers `would_lower` without `p_confirm_lower`, `stale` on a changed cell); `public.institution_confirm_rule_note_staffing.sql` (passes both values through, fail-closed `NVL07`); `src/features/home-plan/commands.ts` l.236–242 and l.648–655 and `src/app/(protected)/heim/rule-notes-view.tsx` l.148, l.176 (`confirmLower` is sent only by the button of the «bisher → neu» box). pgTAP 201 known only from the PR body; I did not read its CI logs.
+- I ran no NAVORA test and did not touch the live project. I chose no provider and moved no data. This file holds no personal or health data.
+
+**Challenge duty:**
+- R1 path-18 fix (PO decision 20:39): test files only; a lead sees nothing new. Falling back to «— Dienst entfernen —» when no row offers another person is still «eine Zeile von Hand ändern». No challenge. STG-SMK-P18-SWAP on the later list is the right place for the guaranteed person change.
+- R2 #2062: no screen, no text, no new step for a lead. A raise, an unchanged value and a first rule stay one step; only a lowering asks, through the box that already exists. A direct call that cannot lower is a safety control (FE-143, CGR-315), not administration. No challenge.
+
+**AI readiness (forward look, HD-3c-1):** R2 does what review 124 asked: no path lowers without the confirmation, so AUT-293 (1) and (2) (a field and a count for unconfirmed lowerings) are no longer needed. Part (3) is not settled by R2. The database cannot tell who set `p_confirm_lower`: it is a value the caller sends. Today only the lead's button sends it (code above). Once HD-3c-1 drafts staffing-rule changes from a note, a draft path that sends `p_confirm_lower = true` would pass the server check with no person confirming. That is AUT-298.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-298 | Planning → lowering a minimum staffing rule (home lead; later the HD-3c-1 draft path) | IMPLEMENTED on #2062 `4d1d8ee8` (not merged): every lowering needs `p_confirm_lower = true` and the shown previous value. `confirmLower` comes only from the box button (`commands.ts` l.236, l.649; `rule-notes-view.tsx` l.148, l.176). The flag is caller-asserted; the audit row cannot show whether a person or a code path set it. No draft path exists today (HD-3c-1 PLANNED) | **Rule plus test, no new step (replaces AUT-293 (3)):** before any HD-3c-1 draft can write a staffing rule, (1) the draft path never sends `p_confirm_lower` or `p_expected_previous`; it stores a draft note only, and the lead's existing box confirmation is the one write; (2) a red-before test fails if any module other than the box's server actions passes `p_confirm_lower` to `institution_set_staffing_rule` or `institution_confirm_rule_note_staffing` (resolved-module matching as in AUT-295); (3) the draft's suggestion ledger names the lead as confirmer | L | Stage-1 precondition for HD-3c-1 (with AUT-280); gate `cra` (lowering protection), `po` (scope of HD-3c-1); no gate on R2 | Drafted lowerings written without a lead's box confirmation, per home and period (team level, target 0, from the ledger once HD-3c-1 exists) | low | — |
+
+**Closed:** none yet. AUT-293 (1) and (2) close on the R2 merge commit once pgTAP 201 is green in CI; part (3) is carried by AUT-298 from then on.
+
+**Still open:** AUT-265, AUT-266, AUT-273, AUT-276 to AUT-278, AUT-280, AUT-281, AUT-283 (2), AUT-284, AUT-286, AUT-287, AUT-289 to AUT-298.
+
+**Direct-care time (ESTIMATE, not a measurement):** none from R2 or the path-18 fix; both are safety and proof work. They keep the month plan trustworthy (bottleneck map v6 rank 2); minutes UNKNOWN until WORK1 or AN1 measure planning time on the synthetic ward.
+
+**Stage tracking:** unchanged. Stage 1 is for synthetic data only; real data stays at stage 0. No model has run. Still missing for stage 2: an `lca` decision on the provider and contract (D-35), a Clinical Owner weight per shift class (D-27), retention (AUT-273). Stage-1 preconditions for HD-3c-1: AUT-280, AUT-298.
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08.
+
+---
+
 ## 2026-12-01 20:20 CET · aia review 124: automation and challenge review of brief HEIM-DP-R (FE-144, PO approved 17:39); no step, role or approval added for a team or a lead, so no `high` challenge; R5's planned guard misses a relative import from inside `home-plan`, the likeliest leak of the robustness figure into the plan (AUT-295, medium); R4 needs no code for AUT-292, the count is a database query (AUT-296, low); support for the PO proposal to put R6 first, with an answer time per server action as the team-level measure (AUT-297, low); AUT-293 is to be closed by R2; no `high` finding
 
 **Read:**

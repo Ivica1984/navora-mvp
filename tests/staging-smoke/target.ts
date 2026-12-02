@@ -310,3 +310,37 @@ export const ACTION_BUDGET_MS = 60_000;
 
 /** R6: how long after a click a POST must have started to count as a server action (else the click was a link). */
 export const ACTION_START_GRACE_MS = 3_000;
+
+/**
+ * R6 fix (staging-smoke 46772397903, job 143091631933, path 1 on 636fde95): after the server's status line arrived
+ * (HTTP 200 after 585 ms), Playwright's `response.finished()` never settled and the path ran into its 180 s test
+ * timeout. The body of an answer can stay open when the page leaves it (the action redirects and the document is
+ * replaced), so its end is no proof of anything. The wait for the body is therefore bounded: at most BODY_SETTLE_MS
+ * and never past ACTION_BUDGET_MS. 2 s, not 15 s (staging-smoke 46780992723 on 1627b93b): 39 of 107 answers never
+ * closed their body, so each cost the whole bound (paths 7 and 8 took 3.3 and 3.9 min, a full run nears the 90 min job
+ * limit); the bodies that did close did so within 2.6 s; before R6 the smoke waited for the status line only, green. The status line is still required within the budget (else the path is red), and every
+ * assertion after the click still decides the step; nothing is skipped or relaxed.
+ */
+export const BODY_SETTLE_MS = 2_000;
+
+/** The time left for the body of one answer: BODY_SETTLE_MS, cut to what is left of ACTION_BUDGET_MS, never below 0. */
+export function bodySettleBudget(elapsedMs: number): number {
+  return Math.max(0, Math.min(BODY_SETTLE_MS, ACTION_BUDGET_MS - elapsedMs));
+}
+
+/**
+ * Waits for `finished` (Playwright `response.finished()`) at most `budgetMs`. «complete» when it settled (resolved or
+ * rejected: the status line is already known), «open» when the budget ran out first. Never waits longer than the budget.
+ */
+export async function settleBody(finished: Promise<unknown>, budgetMs: number): Promise<"complete" | "open"> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const open = new Promise<"open">((resolve) => {
+    timer = setTimeout(() => resolve("open"), Math.max(0, budgetMs));
+  });
+  const done = finished.then(() => "complete" as const, () => "complete" as const);
+  try {
+    return await Promise.race([done, open]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
