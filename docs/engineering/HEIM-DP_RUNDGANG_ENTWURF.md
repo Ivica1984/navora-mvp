@@ -11,7 +11,7 @@ Jeder Schritt unten ist aus dem automatischen Klickpfad `tests/staging-smoke/fou
 | App auf Render `navora-staging` | `6a93445e` (= `recovery/main`, 0 dahinter); seit `5da9971c` (R5) nur Dokumenten-Commits, kein Code unter `src/` oder `supabase/` geändert | `staging-version` 46835901700 |
 | Datenbank `navora-staging` | bis Migration `20261021000201` (R2); «app and database match» | `staging-version` 46835901700 |
 | Automatische Klickpfade | 18/18 grün (Anmeldung + Pfade 1–9, 11–18) auf `5da9971c` | `staging-smoke` 46826615323 Versuch 2, Job 143289451276 |
-| `ci-repeat` 10/10 (Abschlussbedingung) | **läuft** auf `6a93445e` (enthält R1–R6), Branch `repeat/heim-dp-accept-6a93445`, Start 09:11 CET im ADR-198-Fenster | `ci-repeat` 46838974122 — Ergebnis OPEN bis zum Ende des Laufs |
+| `ci-repeat` 10/10 (Abschlussbedingung) | **10/10 `db` und 10/10 `e2e` grün** auf `6a93445e` (enthält R1–R6), Branch `repeat/heim-dp-accept-6a93445`; im ADR-198-Fenster (09:11–09:29 CET); Rohlogs: jeder `db` «Files=198, Tests=8331 … PASS», jeder `e2e` «287 passed», keine «skipped»-Zeile | `ci-repeat` 46838974122 (Lesung `po` für die Abnahme offen) |
 | Von einer Person durchgeklickt | **nein (UNKNOWN)** — das ist dieser Rundgang | – |
 
 ## 2. Vorbereitung
@@ -86,4 +86,4 @@ Pfade 1–3 (Auftraggeber `/order` → Team `/team` → Pflegekraft `/field` →
 - **Gelegentliche Datenbank-Zeitüberschreitung auf Staging (STG-DB-57014, OPEN, spätere Liste):** zeigt die Woche oder der Monat einmal keinen Plan, Seite neu laden; Ursache UNKNOWN (Staging-Datenbank, Compute-Grösse ist deine Einstellung). Bitte melden, wenn es wiederholt passiert, mit Uhrzeit.
 - Ein Pfad 10 (Operations-Fall) existiert nicht (STG-P10, bekannte Grenze).
 - Ein garantierter Personenwechsel im Monat hängt von freien Personen im Beispielheim ab (Folgepunkt STG-SMK-P18-SWAP); ohne freie Person nutzt der Ablauf «— Dienst entfernen —» als Handänderung.
-- Abnahme: erst `ci-repeat` 10/10 (läuft), dann `po` in `ABNAHMEAKTE.md` und deine persönliche Prüfung. «Gemergt» ist nicht «abgenommen».
+- Abnahme: `ci-repeat` 10/10 liegt vor (46838974122), dann `po` in `ABNAHMEAKTE.md` und deine persönliche Prüfung. «Gemergt» ist nicht «abgenommen».
