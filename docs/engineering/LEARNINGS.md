@@ -344,3 +344,9 @@ Muster:
 - **Was war die technische Ursache?** Die App-Seitenleiste (AppShell, nur auf dem Desktop sichtbar) hat für jede Person den Kontopunkt «Einstellungen». Der Test meinte die Heim-Einstellungen in der Ansichtsnavigation `/heim` (`<nav aria-label="Ansicht">`). Das Recht war richtig; die Prüfung suchte am falschen Ort.
 - **Die verbindliche Lösungsregel ab jetzt:** Eine Prüfung «dieser Link fehlt» wird immer auf ihren Bereich eingeschränkt (`getByRole("navigation", { name: "Ansicht" })`) und hat eine positive Gegenprobe mit einer Rolle, die den Link sieht.
 - **Abgesichert durch:** e2e `heim-acl-station-access.spec.ts` (Heimleitung: 1 Link in «Ansicht», Stationsleitung: 0) und Smoke-Pfad 19 auf demselben Bereich.
+
+### [2026-12-02 / pgTAP 203 lokal, review #2116 7353049674] Gelernte Lektion: Ein Recht zum Einteilen gilt auch für das Austragen
+- **Was war das Fehlerbild?** Kein roter CI-Lauf, sondern ein Review-Befund: Stationsleitung A konnte die Einteilung einer Person von Station B entfernen, die die Heimleitung an Station A ausgeliehen hatte. pgTAP 203 hatte die Ausleihe aufgebaut, aber keine Aussage zum Austragen; die neue Aussage war lokal rot (2 von 70).
+- **Was war die technische Ursache?** `institution_assign_staff` prüfte Station und Stammstation der Person, `institution_unassign_staff` nur die Station der Einteilung.
+- **Die verbindliche Lösungsregel ab jetzt:** Jede Schreibregel wird für das Gegenstück (einteilen/austragen, erfassen/entfernen) gleich gebaut und gleich getestet; die Matrix eines Pakets nennt beide Richtungen je Rolle.
+- **Abgesichert durch:** pgTAP 203 (rot auf `29e89516`, grün mit Migration 0203).

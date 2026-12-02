@@ -14,7 +14,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(68);
+select plan(70);
 
 create function pg_temp.act_as(uid text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
@@ -214,6 +214,12 @@ select is(pg_temp.cmd(pg_temp.u('02')::text, format('select public.institution_u
   pg_temp.r('as_a1') ->> 'assignment_id')) ->> 'result', 'rejected', 'staff A never unassigns');
 select is(pg_temp.cmd(pg_temp.u('01')::text, format('select public.institution_unassign_staff(%L)',
   pg_temp.r('as_a1') ->> 'assignment_id')) ->> 'result', 'ok', 'station lead A unassigns in her station');
+-- Criterion 6: the lead lent b1 (home station B) to station A; station lead A may neither assign nor remove her there.
+select is(pg_temp.cmd(pg_temp.u('01')::text, format('select public.institution_unassign_staff(%L)',
+  pg_temp.r('lent_b1') ->> 'assignment_id')) ->> 'result', 'rejected',
+  'station lead A cannot unassign the person of station B whom the lead lent to station A');
+select ok(exists (select 1 from public.institution_assignments where id = (pg_temp.r('lent_b1') ->> 'assignment_id')::uuid),
+  'the lent assignment still exists after the refused unassign');
 select is(pg_temp.cmd(pg_temp.u('01')::text, format('select public.institution_rule_notes(%L)', pg_temp.inst())) #>> '{result}',
   'rejected', 'station lead A cannot read the rule notes (lead and planner only)');
 select is(pg_temp.cmd(pg_temp.u('01')::text, format('select public.institution_set_staffing_rule(%L, %L, %L, 2, null, 0)',

@@ -10,6 +10,7 @@ CREATE OR REPLACE FUNCTION public.institution_unassign_staff(p_assignment_id uui
 AS $function$
 declare
   a public.institution_assignments;
+  v_home uuid;
 begin
   perform private.assert_access_open();  -- LEAVE1-3
   select * into a from public.institution_assignments where id = p_assignment_id for update;
@@ -17,6 +18,16 @@ begin
   if a.id is null or not private.is_institution_member(a.institution_id, array['lead', 'planner', 'station_lead'])
      or not private.institution_can_edit_station(a.institution_id, a.station_id) then
     return jsonb_build_object('result', 'rejected');
+  end if;
+  -- HEIM-ACL criterion 6: a station lead removes only people of her own station, as in assign_staff; a person of
+  -- another home station lent to her station stays with the home lead. Share-lock the person, so a concurrent move of
+  -- her home station by the lead waits for this command (and is then seen).
+  if not private.is_institution_member(a.institution_id, array['lead', 'planner']) then
+    select s.home_station_id into v_home from public.institution_staff s
+      where s.id = a.staff_id and s.institution_id = a.institution_id for share;
+    if v_home is distinct from a.station_id then
+      return jsonb_build_object('result', 'rejected');
+    end if;
   end if;
   delete from public.institution_assignments where id = a.id;
   perform private.institution_audit(a.institution_id, 'institution_unassign_staff', 'institution_assignments', a.id,
