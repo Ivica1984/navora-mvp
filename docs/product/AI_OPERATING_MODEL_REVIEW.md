@@ -1038,6 +1038,12 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control proposed:** the founder walk-through and a later ward-lead onboarding are generated from the tested smoke paths, never kept by hand (AUT-303, PROPOSED, low).
 - **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
 
+**HEIM-DP accepted for the simulation; hypothesis E; ADR-243 draft (`aia` 2026-12-02 14:18, review 129):**
+- Label check: block HEIM-DP accepted by `po` on `6a93445e` (gate «Simulation, synthetic data»); fixed rules and mathematical optimisation, no model, no provider, no data moved (D-35 rule A).
+- **Control proposed:** the month take-over stays one action of the ward lead (the named confirmer); rows that pass the fixed rules are never taken over automatically; the database re-checks every row (IMPLEMENTED). An «exceptions-only» view may hide clean days but never confirm them (AUT-304, PROPOSED, low).
+- **Measure proposed:** plan-load failures per home and week (AUT-305, low; ADR-243 draft, #2110).
+- **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1168,3 +1174,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-01 23:23 | `aia` | §12: block «Pre-read HEIM-DP-R hand-over R3 to R6»: label check (fixed rules, texts, tests, no model); AUT-295 and AUT-291 met on #2073 and #2072; control «the replaced-month count counts open proposals by insert sequence, from a repository file» added (AUT-299, PROPOSED, low). No agent added or removed |
 | 2026-12-02 02:18 | `aia` | §12: block «Gate R4 #2072 `a2a89687`»: AUT-299 control met on the PR head; `aia-gate` clear. No agent added or removed |
 | 2026-12-02 08:18 | `aia` | §12: block «HEIM-DP-R merged R1 to R6»: AUT-291, AUT-292, AUT-295, AUT-296, AUT-299 met on merge commits; AUT-293 superseded by migration 0201; control «walk-through and onboarding generated from the tested smoke paths» proposed (AUT-303, low). No agent added or removed |
+| 2026-12-02 14:18 | `aia` | §12: block «HEIM-DP accepted for the simulation; hypothesis E; ADR-243 draft»: label check (fixed rules, no model); control «the month take-over stays one action of the lead; no automatic take-over of rows that pass the rules» recorded (AUT-304, PROPOSED, low); plan-load failures per home and week added as measure (AUT-305, low). No agent added or removed |

@@ -31,6 +31,40 @@
 
 ---
 
+## 2026-12-02 14:18 CET · aia review 129: block HEIM-DP accepted by `po` for the simulation on `6a93445e` (founder walk-through still open); the PO's hypothesis «exceptions-only review» of the month plan is already mostly built (only days with a gap start open, one «Vorschlag übernehmen», the database re-checks every row), so it needs a measure from stored rows, not a new brief (AUT-304, low); ADR-243 draft (#2110) adds no step for a lead and is the precondition for that review on a real ward month; one team-level measure added (AUT-305, low); no `high` finding
+
+**Read:**
+- `recovery/main` at `cfce2223`. *Active now* (PO 09:39): HEIM-DP-R R1–R6 `accepted`, block HEIM-DP accepted by `po` for the simulation on `6a93445e` (gate «Simulation, synthetic data», `ABNAHMEAKTE.md` §2); HEIM-DP stays active until the founder reports his walk-through on #1994 (FE-143 (2), FE-144). PO journals 08:39, 09:39; `eng` journals 08:10, 09:10; guide [`HEIM-DP_RUNDGANG.md`](../../product/HEIM-DP_RUNDGANG.md) and the `eng` draft.
+- Open PR #2110 (`eng`, docs only): `docs/engineering/STG-DB-57014_MEASUREMENT.md` with ADR-243 (DRAFT, PROPOSED).
+- Code read: `src/app/(protected)/heim/page.tsx` l.1380–1470 (stored proposal view: top «Vorschlag übernehmen», `<details open={period === "woche" || gaps.some(g => g.date === d)}>`, row selects, gap and open-place lines); `src/features/home-plan/proposal.ts` l.290–313 (`rowGradeNeeds`, `WITHOUT_GRADE_MARK`), l.367–372 (`dayCounts`); `src/features/home-plan/draft.ts` l.119–131 (`DraftGap`: `missing_total`, `missing_grade`); `scripts/monitoring/aut-292-superseded-month-proposals.sql` (`institution_draft_proposals` with `seq`, `applied_at`).
+- I ran no NAVORA test and did not touch the live project or `navora-staging`. I chose no provider and moved no data. This file holds no personal or health data.
+
+**Challenge duty:**
+- Block acceptance (PO 09:39) and the walk-through guide: no step, role or approval added for a lead or a team. No challenge.
+- PO hypothesis E «exceptions-only review»: removes reading, supported; AUT-304 narrows it to what is not yet built.
+- ADR-243 (#2110): (1) is tooling for `eng`, (2) changes no screen, (3) adds a «Neu laden» button in place of the browser reload the lead needs today after a timeout; it does not add a step. No higher timeout, no cache, no skipped rule note: no safety control relaxed. No challenge; AUT-305 adds the team-level measure.
+
+**AI readiness and controls:**
+- HEIM-DP functions stay fixed rules and mathematical optimisation; no model, no suggestion ledger needed. The month take-over stays one action of the lead (the named confirmer), and the database re-checks every row (IMPLEMENTED). AUT-304 keeps it so: «the app confirms all rows» in hypothesis E must mean the lead's one take-over, never an automatic take-over without the lead (that would be an unconfirmed plan entry).
+- AUT-303 stays open: the founder guide was written by hand from the smoke spec and `src/` (`eng` 09:10 says so), not generated; the generation stays the proposal for the later ward-lead onboarding.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-304 | Planning → month plan review and take-over (nursing-home ward lead) | PO hypothesis E (journal 09:39): «the month plan still asks the ward lead to read every row». IMPLEMENTED already (HD-3b-F-MONAT, UXR-335): in a month only the days with a gap start open; every other day is one closed line «Mo … · 4 Dienste»; one primary «Vorschlag übernehmen» on top; the database re-checks every row at take-over. A grade shortfall is a gap (`missing_grade` > 0), so it opens its day too. The draft proposes only rows that pass the fixed rules, so a closed day holds no rule note before the take-over. Not surfaced per day: unmet wishes (only a total «Wünsche: x von y erfüllt» on top). The lead's minutes per month plan: UNKNOWN (never measured) | **Measure first, no new brief for the review shape:** (1) one read-only repository query on `institution_draft_proposals`, per home and month proposal, minutes from `created_at` to `applied_at` and proposals replaced before take-over (AUT-292 already counts the latter); elapsed time is an upper bound of the lead's time, labelled so; no new event, no per-person value. (2) Only if that figure stays high: the day line names its unmet wishes («1 Wunsch offen»), so a team-relevant exception is visible without opening the day (wording `uxa`). (3) The lead stays the one confirmer; no automatic take-over of «clean» rows. `cra` only if a new exception class with clinical meaning is proposed (none here) | L | stage 0; gate `po`, `uxa` for (2) | minutes from proposal to take-over per month proposal, per home (median, upper bound); days opened beyond gap days: UNKNOWN until `uxa` says whether it is worth an event (not proposed now) | low | none (report only; PO hypothesis) |
+| AUT-305 | Planning → ward lead opens the plan (`/heim`); STG-DB-57014, ADR-243 draft (#2110) | IMPLEMENTED: on a statement timeout `/heim` shows «Der Plan konnte nicht geladen werden.» (fail-closed); measured by `eng` on `navora-staging` (synthetic): 1.8 ms per assignment at rest, ≈ 300× under a stall; estimate for a real ward month (≈ 750–900 assignments) ≈ 1.4–1.6 s per read at rest (`eng`, labelled estimate). The minute signal evaluator is the largest load (24 189 s total) and missed 2 minutes with «job startup timeout» in 30 h | **Support ADR-243 as written** (measure, then a set-based read proven equal row for row; no timeout raised, no cache, no skipped rule note). Add one team-level measure to step (1): plan-load failures per home and week from the app log (`query.failed` on the plan read), target 0. The set-based read is also the precondition for AUT-304 on a real ward month. The evaluator's missed minutes, which step (1)(b) counts, belong beside AUT-188 (open, `high`: `/operations` must show when the signal check does not run); no threshold proposed here (UNKNOWN; `eng`, `cra` decide) | L | stage 0; gate `po` (release after the HEIM-DP closure), `uxa` for «Neu laden» | plan-load failures per home per week (target 0); plan read time per month read on the 900-assignment fixture (bound from CI, never loosened) | low | none (comment on #2110) |
+
+**Closed:** none.
+
+**Still open:** AUT-265, AUT-266, AUT-273, AUT-276 to AUT-278, AUT-280, AUT-281, AUT-283 (2), AUT-284, AUT-286, AUT-287, AUT-289, AUT-290, AUT-294, AUT-297, AUT-298, AUT-301 to AUT-305.
+
+**Direct-care time (ESTIMATE, not a measurement):** AUT-304 targets the ward lead's reading of a month plan, the largest single planning read in the nursing home (rank 2 of map v6, shift allocation and roster); the reading is already reduced to gap days by the build, so the gain left is UNKNOWN until (1) measures it. AUT-305 avoids lost minutes after a failed plan load; minutes UNKNOWN.
+
+**Stage tracking:** unchanged. Stage 1 for synthetic data only; real data stays at stage 0. No model has run. Missing for stage 2: an `lca` decision on provider and contract (D-35), a Clinical Owner weight per shift class (D-27), retention (AUT-273). Stage-1 preconditions for HD-3c-1: AUT-280, AUT-298.
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08.
+
+---
+
 ## 2026-12-02 08:18 CET · aia review 128: R1 to R6 of HEIM-DP-R are merged with `ci` green on each merge commit; AUT-291, AUT-292, AUT-295, AUT-296 and AUT-299 close met, AUT-293 closes as superseded by R2 (migration 0201: no lowering without confirmation on any path); the PO's new «smoke quiet rule» holds a docs merge by hand although the smoke already detects a deploy switch and reruns once (AUT-301, low); the gate carry-over can be one `git patch-id` comparison (AUT-302, low); the PO hypothesis to generate the founder walk-through from the smoke paths removes a second hand-kept text (AUT-303, low, supported); no `high` finding
 
 **Read:**
