@@ -156,10 +156,17 @@ begin
                                               -- HD-3a Q3: the rules this shift breaks now (one reading with the
                                               -- command) and those confirmed by hand when it was saved.
                                               -- HEIM-ACL: a staff member sees who works when, not the
-                                              -- planning rules (Pensum, rest) of her colleagues.
-                                              'rules', case when v_staff_role then '[]'::jsonb else
+                                              -- planning rules (Pensum, rest) of her colleagues; a station role
+                                              -- never sees them for a person of another home station either,
+                                              -- since they count that person's shifts on other stations
+                                              -- (brief HEIM-ACL criterion 6).
+                                              'rules', case when v_staff_role
+                                                              or (v_station is not null and p.home_station_id is distinct from v_station)
+                                                         then '[]'::jsonb else
                                                          to_jsonb(private.institution_rule_breaches(p.id, t.id, d.d::date, ia.id)) end,
-                                              'override_rules', case when v_staff_role then null else to_jsonb(ia.override_rules) end)
+                                              'override_rules', case when v_staff_role
+                                                                       or (v_station is not null and p.home_station_id is distinct from v_station)
+                                                                  then null else to_jsonb(ia.override_rules) end)
                            order by p.display_name, p.id) as assigned,
                  -- HD-1 R1: an inactive person never counts as present (she stays listed, marked inactive).
                  count(*) filter (where p.active and not ab.absent)::int as present,

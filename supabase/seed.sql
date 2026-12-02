@@ -990,7 +990,8 @@ insert into public.institution_members (institution_id, user_id, role) values
 -- tests/e2e/heim-acl-station-access.spec.ts). Synthetic only, local and CI: two accounts with their own password and no
 -- membership yet. The home lead of «Testheim Rhein (synthetisch)» gives them a station access in the app (Einstellungen →
 -- Zugänge für Stationen); on staging the founder makes the same accounts by hand (FE-067), never through this seed.
---   stationsleitung.test (…a01): later station lead of «Rhein 2»;  mitarbeit.test (…a02): later staff of «Rhein 2».
+--   stationsleitung.test (…a01): later station lead of «Rhein 2»;  mitarbeit.test (…a02): later staff of «Rhein 2»;
+--   stationsleitung2.test (…a03): later station lead of «Rhein 1» (brief HEIM-ACL criterion 8: a second station lead).
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
@@ -1001,9 +1002,14 @@ insert into auth.users (
    '{"provider":"email","providers":["email"]}', '{}', private.now(), private.now(), '', '', '', ''),
   ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-a000-000000000a02', 'authenticated', 'authenticated',
    'mitarbeit.test@navora.test', extensions.crypt('navora-local-only', extensions.gen_salt('bf')), private.now(),
+   '{"provider":"email","providers":["email"]}', '{}', private.now(), private.now(), '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-a000-000000000a03', 'authenticated', 'authenticated',
+   'stationsleitung2.test@navora.test', extensions.crypt('navora-local-only', extensions.gen_salt('bf')), private.now(),
    '{"provider":"email","providers":["email"]}', '{}', private.now(), private.now(), '', '', '', '');
 insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at) values
   ('00000000-0000-4000-a000-000000000a11', '00000000-0000-4000-a000-000000000a01', '00000000-0000-4000-a000-000000000a01',
    '{"sub":"00000000-0000-4000-a000-000000000a01","email":"stationsleitung.test@navora.test","email_verified":true}', 'email', private.now(), private.now(), private.now()),
   ('00000000-0000-4000-a000-000000000a12', '00000000-0000-4000-a000-000000000a02', '00000000-0000-4000-a000-000000000a02',
-   '{"sub":"00000000-0000-4000-a000-000000000a02","email":"mitarbeit.test@navora.test","email_verified":true}', 'email', private.now(), private.now(), private.now());
+   '{"sub":"00000000-0000-4000-a000-000000000a02","email":"mitarbeit.test@navora.test","email_verified":true}', 'email', private.now(), private.now(), private.now()),
+  ('00000000-0000-4000-a000-000000000a13', '00000000-0000-4000-a000-000000000a03', '00000000-0000-4000-a000-000000000a03',
+   '{"sub":"00000000-0000-4000-a000-000000000a03","email":"stationsleitung2.test@navora.test","email_verified":true}', 'email', private.now(), private.now(), private.now());

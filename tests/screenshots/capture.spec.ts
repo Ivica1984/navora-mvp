@@ -162,3 +162,43 @@ for (const viewport of VIEWPORTS) {
     reportContrast("home", viewport.name, findings);
   });
 }
+
+// HEIM-ACL (brief docs/agents/briefs/HEIM-ACL.md criterion 9, gate `uxa`): every role of a home at 390 and 1440 — the
+// lead's «Zugänge für Stationen», the station lead's and the staff member's own station (week and staff). The lead
+// gives the two seed accounts access to «Rhein 2» on this job's own stack. Same render-error and contrast rules.
+for (const viewport of VIEWPORTS) {
+  test(`home roles: lead access settings, station lead and staff of Rhein 2 at ${viewport.name}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await signIn(page, "kundebs.test@navora.test");
+    await page.goto("/heim");
+    if (await page.getByTestId("heim-empty").isVisible()) {
+      await page.getByTestId("heim-load-example").click();
+      await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+    }
+    for (const [email, role] of [["stationsleitung.test@navora.test", "Stationsleitung"], ["mitarbeit.test@navora.test", "Mitarbeitende"]] as const) {
+      await page.goto("/heim?ansicht=einstellungen");
+      const form = page.getByTestId("heim-access-form");
+      await form.getByTestId("heim-access-email").fill(email);
+      await form.getByTestId("heim-access-role").selectOption({ label: role });
+      await form.getByTestId("heim-access-station").selectOption({ label: "Rhein 2" });
+      await form.getByTestId("heim-access-grant").click();
+      await expect(page.getByTestId("heim-access-member").filter({ hasText: email })).toBeVisible();
+    }
+    const leadFindings: ContrastFinding[] = [];
+    leadFindings.push(...(await capture(page, "/heim?ansicht=einstellungen", fileName("home", "/heim_zugaenge", viewport.name), errors)));
+    reportContrast("home-access", viewport.name, leadFindings);
+
+    const day = new Date(Date.now() + (viewport.width === 390 ? 98 : 105) * 86_400_000).toISOString().slice(0, 10);
+    for (const [email, who] of [["stationsleitung.test@navora.test", "station-lead"], ["mitarbeit.test@navora.test", "staff"]] as const) {
+      await page.context().clearCookies();
+      await signIn(page, email);
+      const findings: ContrastFinding[] = [];
+      findings.push(...(await capture(page, `/heim?ansicht=woche&datum=${day}`, fileName(who, "/heim_woche", viewport.name), errors)));
+      findings.push(...(await capture(page, `/heim?ansicht=personal&datum=${day}`, fileName(who, "/heim_personal", viewport.name), errors)));
+      reportContrast(who, viewport.name, findings);
+    }
+  });
+}

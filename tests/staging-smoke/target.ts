@@ -346,16 +346,18 @@ export async function settleBody(finished: Promise<unknown>, budgetMs: number): 
 }
 
 /**
- * HEIM-ACL path 19 (founder decision 2026-12-02): the two station accounts the founder makes by hand on staging
+ * HEIM-ACL paths 19–21 (founder decision FE-148): the three station accounts the founder makes by hand on staging
  * (FE-067; e-mail confirmed, own password). Their passwords come only from these two repository secrets. Like
- * `smokeAccounts` it never skips: a missing secret fails path 19 and names only the variable names.
+ * `smokeAccounts` it never skips: a missing secret fails the path and names only the variable names.
  */
 export const STATION_SMOKE_EMAILS = Object.freeze({
   stationLead: "stationsleitung.test@navora.test",
+  stationLeadB: "stationsleitung2.test@navora.test",
   staff: "mitarbeit.test@navora.test",
 });
 const STATION_PASSWORD_VARS = Object.freeze({
   stationLead: "STAGING_SMOKE_PW_STATIONSLEITUNG",
+  stationLeadB: "STAGING_SMOKE_PW_STATIONSLEITUNG2",
   staff: "STAGING_SMOKE_PW_MITARBEIT",
 });
 export type StationSmokeRole = keyof typeof STATION_SMOKE_EMAILS;

@@ -14,7 +14,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(59);
+select plan(67);
 
 create function pg_temp.act_as(uid text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
@@ -83,6 +83,11 @@ select pg_temp.cmd(pg_temp.lead(), format('select public.institution_set_staff_p
   pg_temp.id(k), 'any', pg_temp.exp_staff(pg_temp.id(k)))) from unnest(array['a1', 'b1']) k;
 insert into r select 'abs_b1', pg_temp.cmd(pg_temp.lead(), format('select public.institution_record_absence(%L, %L, %L, %L)',
   pg_temp.inst(), pg_temp.id('b1'), pg_temp.d(5), pg_temp.d(6)));
+-- a1 (A) is on vacation on day 12; b1 (B) is lent to station A on day 4 by the lead (criterion 6).
+select pg_temp.cmd(pg_temp.lead(), format('select public.institution_record_absence(%L, %L, %L, %L, %L)',
+  pg_temp.inst(), pg_temp.id('a1'), pg_temp.d(12), pg_temp.d(12), 'vacation'));
+insert into r select 'lent_b1', pg_temp.cmd(pg_temp.lead(), format('select public.institution_assign_staff(%L, %L, %L, %L, %L)',
+  pg_temp.inst(), pg_temp.id('SA'), pg_temp.id('f'), pg_temp.d(4), pg_temp.id('b1')));
 
 -- 1. Access --------------------------------------------------------------------------------------------------------------
 select is(pg_temp.cmd(pg_temp.lead(), format('select public.institution_grant_access(%L, %L, %L, %L)', pg_temp.inst(),
@@ -137,7 +142,17 @@ select ok(exists (select 1 from jsonb_array_elements(pg_temp.r('plan_sa') -> 'st
           and not exists (select 1 from jsonb_array_elements(pg_temp.r('plan_sa') -> 'staff') p
                           where coalesce(p ->> 'home_station_id', '') <> pg_temp.id('SA')::text),
   'station lead A sees only the people of station A');
-select is(jsonb_array_length(pg_temp.r('plan_sa') -> 'absences'), 0, 'station lead A does not see the absence of a person of B');
+select ok(exists (select 1 from jsonb_array_elements(pg_temp.r('plan_sa') -> 'absences') a where a ->> 'staff_id' = pg_temp.id('a1')::text)
+          and not exists (select 1 from jsonb_array_elements(pg_temp.r('plan_sa') -> 'absences') a where a ->> 'staff_id' = pg_temp.id('b1')::text),
+  'station lead A sees her person''s absence, not the absence of a person of B');
+select is(pg_temp.r('lent_b1') ->> 'result', 'ok', 'the lead lends b1 of station B to station A (setup)');
+select is((select jsonb_agg(jsonb_build_object('rules', x -> 'rules', 'override', x -> 'override_rules'))
+           from jsonb_array_elements(pg_temp.r('plan_sa') -> 'cells') c, jsonb_array_elements(c -> 'assigned') x
+           where x ->> 'staff_id' = pg_temp.id('b1')::text),
+  jsonb_build_array(jsonb_build_object('rules', '[]'::jsonb, 'override', 'null'::jsonb)),
+  'station lead A sees the lent person of B once, on her station only, without rule codes that count her other shifts');
+select ok(not exists (select 1 from jsonb_array_elements(pg_temp.r('plan_sa') -> 'staff') p where p ->> 'id' = pg_temp.id('b1')::text),
+  'the lent person of B is not in station lead A''s staff list');
 select is(pg_temp.r('plan_sa') #>> '{institution,role}', 'station_lead', 'the plan names her role');
 select is(pg_temp.r('plan_sa') #>> '{institution,station_id}', pg_temp.id('SA')::text, 'the plan names her station');
 select is(pg_temp.r('plan_sa') #>> '{institution,can_order}', 'false', 'a station role never orders externally');
@@ -147,6 +162,9 @@ select is((select count(*)::int from jsonb_array_elements(pg_temp.r('plan_ma') -
            where p ->> 'pensum_pct' is not null or p ->> 'shift_model' is not null), 0, 'staff A sees no Pensum or shift model');
 select is(jsonb_array_length(pg_temp.r('plan_ma') -> 'month_targets') + jsonb_array_length(pg_temp.r('plan_ma') -> 'wishes'), 0,
   'staff A sees no monthly targets and no wishes');
+select ok(jsonb_array_length(pg_temp.r('plan_ma') -> 'absences') >= 1
+          and not exists (select 1 from jsonb_array_elements(pg_temp.r('plan_ma') -> 'absences') a where a ? 'kind'),
+  'staff A sees an absence only as absent: its kind (vacation) never leaves the database');
 select is((select jsonb_agg(s ->> 'id') from jsonb_array_elements(pg_temp.r('plan_sb') -> 'stations') s),
   jsonb_build_array(pg_temp.id('SB')), 'station lead B sees only station B');
 select ok(exists (select 1 from jsonb_array_elements(pg_temp.r('plan_sb') -> 'absences') a where a ->> 'staff_id' = pg_temp.id('b1')::text),
@@ -219,6 +237,18 @@ select is(pg_temp.cmd(pg_temp.u('03')::text, format('select public.institution_r
 select is((select count(*)::int from public.institution_audit_events e
            where e.institution_id = pg_temp.inst() and e.command in ('institution_grant_access', 'institution_revoke_access')
              and e.actor_id = pg_temp.lead()::uuid), 4, 'three grants and one withdrawal are audited with the lead as actor');
+-- Access end of a home account (brief criterion 7): LEAVE1 events need a team membership (foreign key on
+-- member_access_events), which a home account never has (trigger institution_member_not_org_member). Her access ends
+-- when the lead withdraws it; then she reads nothing and every command is refused.
+select is(pg_temp.cmd(pg_temp.lead(), format('select public.institution_revoke_access(%L, %L)', pg_temp.inst(), pg_temp.u('03')))
+  ->> 'result', 'ok', 'the lead ends the access of station lead B');
+select is(pg_temp.cmd(pg_temp.u('03')::text, format('select public.institution_plan(%L, %L, %L)', pg_temp.inst(), pg_temp.d(0), pg_temp.d(1)))
+  ->> 'result', 'rejected', 'after her access end station lead B reads nothing');
+select is(pg_temp.cmd(pg_temp.u('03')::text, format('select public.institution_assign_staff(%L, %L, %L, %L, %L)',
+  pg_temp.inst(), pg_temp.id('SB'), pg_temp.id('f'), pg_temp.d(7), pg_temp.id('b1'))) ->> 'result', 'rejected',
+  'after her access end station lead B changes nothing');
+select is(pg_temp.cmd(pg_temp.u('03')::text, 'select count(*) from public.my_institutions()')::int, 0,
+  'after her access end she is listed in no home');
 select ok(not has_function_privilege('anon', 'public.institution_grant_access(uuid, text, text, uuid)', 'execute')
           and not has_function_privilege('anon', 'public.institution_revoke_access(uuid, uuid)', 'execute')
           and not has_function_privilege('anon', 'public.institution_access_list(uuid)', 'execute'),
