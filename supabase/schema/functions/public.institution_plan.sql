@@ -129,7 +129,9 @@ begin
                               when c.present + c.ext >= c.required_total
                                    and c.grade_present + c.ext_grade >= c.required_grade_count then 'ok'
                               else 'gap' end,
-               'order', c.gap_order)
+               -- HEIM-ACL (review on #2116, lca minimal choice): a staff member reads who works, not the state
+               -- of the home's external orders; a station lead sees it for her own cells.
+               'order', case when v_staff_role then null else c.gap_order end)
              order by c.d, c.station_sort, c.station_name, c.shift_sort, c.shift_starts)
       from (
         select d.d::date as d, s.id as station_id, s.sort as station_sort, s.name as station_name,

@@ -317,7 +317,8 @@
         "month_targets",
         "institution_my_station",
         "v_station is null or s.id = v_station",
-        "not v_staff_role"
+        "not v_staff_role",
+        "'order', case when v_staff_role then null else c.gap_order end"
       ]
     },
     {

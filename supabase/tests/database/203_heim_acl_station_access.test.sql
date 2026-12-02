@@ -14,7 +14,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(67);
+select plan(68);
 
 create function pg_temp.act_as(uid text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
@@ -165,6 +165,8 @@ select is(jsonb_array_length(pg_temp.r('plan_ma') -> 'month_targets') + jsonb_ar
 select ok(jsonb_array_length(pg_temp.r('plan_ma') -> 'absences') >= 1
           and not exists (select 1 from jsonb_array_elements(pg_temp.r('plan_ma') -> 'absences') a where a ? 'kind'),
   'staff A sees an absence only as absent: its kind (vacation) never leaves the database');
+select is((select count(*)::int from jsonb_array_elements(pg_temp.r('plan_ma') -> 'cells') c where jsonb_typeof(c -> 'order') <> 'null'), 0,
+  'staff A gets no external order state in any cell (the definition guard in MANIFEST keeps the rule)');
 select is((select jsonb_agg(s ->> 'id') from jsonb_array_elements(pg_temp.r('plan_sb') -> 'stations') s),
   jsonb_build_array(pg_temp.id('SB')), 'station lead B sees only station B');
 select ok(exists (select 1 from jsonb_array_elements(pg_temp.r('plan_sb') -> 'absences') a where a ->> 'staff_id' = pg_temp.id('b1')::text),
