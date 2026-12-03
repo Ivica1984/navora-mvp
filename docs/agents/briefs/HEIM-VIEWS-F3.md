@@ -91,3 +91,19 @@ Open for the acceptance (no new condition, §5, FE-150 (7)(b)(d)): `ci` green on
 Named follow-ups after the window, no slot, not conditions (FE-089 (3), §4a (4)): UXR-391, UXR-392 (a gap day hides an open breach in the A1 field), UXR-393 (panel and box use different state words), AUT-312 (screen-reader text of ✓ lacks «keine Regel offen»), CGR-324 (b).
 
 AI label: fixed view logic and texts; no model; no test substitute; synthetic data only; D-35 rule A unchanged. PO did not run tests locally.
+
+## PO status 2026-12-03 21:39 (scheduled PO run; signal (d): post-merge of #2167, `eng` staging report [7391596688](https://github.com/Ivica1984/navora-mvp/pull/2167#issuecomment-7391596688))
+
+**Merged, not yet accepted** (unchanged). Evidence since 20:39, read by `po` (PO did not run tests locally):
+
+| Criterion (§5, FE-150 (7)(b)(d)) | Result | Evidence |
+|---|---|---|
+| `ci` green on the merge commit | met | `ci` 47187729819 on `af143315` `success` (20:39 run); `ci` 47188413739 on `7c0ab3ea` `success` |
+| `ci-repeat` 10/10 on an integrated commit containing `af143315` (with STG-DB-57014 `4e50b85c` and HEIM-ACL 0202/0203) | met | [47193194178](https://github.com/Ivica1984/navora-mvp/actions/runs/47193194178) on `7c0ab3ea` (`git merge-base --is-ancestor af143315 7c0ab3ea` true), attempt 1, 22/22 jobs `success`. Raw logs of all 20 repeat jobs read: `db` ×10 «Files=202, Tests=8586», «Result: PASS»; `e2e` ×10 «298 passed», no failed, flaky or skipped count line. Window verdict: «Inside the e2e acceptance window: start 2026-12-03 21:11, end 2026-12-03 21:34» |
+| Render and database | reported | Render `navora-staging` serves `7c0ab3ea` (contains `af143315`); Supabase `navora-staging` on 20261021000204; no migration in F3 (per `eng`; `po` touches no Supabase or Render project) |
+| `staging-smoke` path 22 green on `af143315` or later (FE-150 (7)(d)) | open | 47187730028 (`af143315`): path 3 red, 15 paths not run; 47188413681 (`7c0ab3ea`) and 47193168767 (`932448f8`): sign-in timeout, 18 not run. Cause named by `eng`: statement timeouts and pooler disconnects on `navora-staging` (resource pressure, deferred by FE-150 (2)); no code change in the affected flows. Manual run 47198231467 on `932448f8` (same app code and migration, started by `eng`): red at the demo-account sign-in, 18 paths did not run, path 22 not run (read by `po` ca. 21:50) |
+| HEIM-ACL paths 19–21 | open | «Vorbedingung fehlt»: the founder's three repository secrets are not set (FE-150 (7)(c)) |
+
+The acceptance of HEIM-VIEWS-F3, STG-DB-57014 and HEIM-ACL is recorded together at the HEIM-DP hand-over by `eng` (FE-150 (4)), once path 22 has one green run and paths 19–21 have run. No new condition.
+
+AI label: fixed view logic and texts; no model; no test substitute; synthetic data only; D-35 rule A unchanged.
