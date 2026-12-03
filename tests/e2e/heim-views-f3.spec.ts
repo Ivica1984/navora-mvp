@@ -115,8 +115,30 @@ for (const width of [390, 1440] as const) {
     } else {
       await expect(label).toBeVisible();
     }
-    expect(await select.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     await expect(select.locator("option:checked")).toHaveText(LONG);
+    // Criterion 3 restated (PO amendment 16:39): `scrollWidth <= clientWidth` cannot fail on a native <select>, so the
+    // test compares the select's inner width with the measured width of the chosen name in the select's own font,
+    // plus 24 px for the arrow. At 390 px this was red before layout (A): inner 96 px against about 189 px.
+    const fit = await select.evaluate((el) => {
+      const s = el as HTMLSelectElement;
+      const cs = getComputedStyle(s);
+      const ctx = document.createElement("canvas").getContext("2d")!;
+      ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const text = ctx.measureText(s.options[s.selectedIndex].text).width;
+      const inner = s.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      return { inner, text };
+    });
+    expect(fit.inner, `inner width ${fit.inner} px, name ${fit.text} px`).toBeGreaterThanOrEqual(fit.text + 24);
+    // At most three rows of controls above the content (distinct top of every visible operable control), and nothing
+    // operable dropped: back, station choice, «Zeigen», Tag/Woche/Monat, «Heute», ◀ and ▶ are all there and visible.
+    const controls = page.getByTestId("heim-station-controls").locator("a:visible, button:visible, select:visible");
+    const tops = await controls.evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().top)))]);
+    expect(tops.length, `control rows at ${width} px: ${tops.join(", ")}`).toBeLessThanOrEqual(3);
+    const visibleNames = await controls.evaluateAll((els) => els.map((e) => (e.getAttribute("aria-label") ?? e.textContent ?? "").trim()));
+    for (const name of ["‹ Übersicht", "Zeigen", "Tag", "Woche", "Monat", "Heute", "Zurück", "Weiter"]) {
+      expect(visibleNames, `control «${name}» visible at ${width} px`).toContain(name);
+    }
+    expect(await controls.count()).toBe(9);
     await noSidewaysScroll(page);
     psql(`delete from public.institution_assignments where staff_id = '${staff}'`);
   });
