@@ -31,6 +31,39 @@
 
 ---
 
+## 2026-12-03 02:30 CET · aia review 131: HEIM-VIEWS (FE-149, #2120 head `20fd03df`, gate window `uxa`/`cra`/`lca` open since 01:40) is fixed view logic over the one `institution_plan` read and needs no `aia` gate; its «Zu erledigen» list on A1 is the exceptions-first view AUT-304 asked for and the monitoring AUT-307 proposed, built without a new step, table or role (supported). One lean-ness finding, not a merge condition: the list covers the shown calendar week (Monday to Sunday), not the days ahead of today, so on a Saturday or Sunday a gap on next Monday is not in the list while gaps of days already past still are (AUT-308, medium); no `high` finding
+
+**Read:**
+- `recovery/main` at `dfe8bee1`. *Active now*: block HEIM-DP; HEIM-ACL merged (`8a7af69a`), not delivered on staging, not accepted (three founder station secrets missing); STG-SMK-PRE merged (`b0ca256e`), test-only; HEIM-VIEWS brief PO approved 22:39 with amendment, gate window opened 01:40 on `20fd03df` (PO journal 01:39). `FOUNDER_DECISIONS.md` v121: FE-149 (HEIM-VIEWS, relayed by `eng`, not read by `po` itself). PO journals 22:39, 00:39, 01:39; `eng` journals 22:39, 22:41, 23:25, 01:10, 01:25.
+- Open PR #2120 (`feature/heim-views`, head `20fd03df`): brief `docs/agents/briefs/HEIM-VIEWS.md`; code read: `src/features/home-plan/views.ts` (`todoItems`, `stationPlan`, `chosenStation`, `panelOpens`, `focusPanel`), `src/features/home-plan/rules.ts` `rangeFor` (l.334–340), `src/app/(protected)/heim/page.tsx` l.75–95 (view and range) and `Overview` l.555–600; unit test `tests/unit/heim-views.test.ts` (todo cases l.59–86).
+- I ran no NAVORA test and did not touch the live project or `navora-staging`. I chose no provider and moved no data. This file holds no personal or health data.
+
+**Challenge duty (brief HEIM-VIEWS and #2120):**
+- A1 «Zu erledigen»: derived only from stored facts (gap; assigned person absent without replacement; external order sent, not covered); one line per cell; no new field, status or approval. This **removes** a reading step (the lead no longer scans a long page for gaps). Supported. Window: AUT-308.
+- A2: writes move from inline forms in every cell to one opened shift in a side panel. One more click per write (open the shift), one less form per cell to read past; the database checks are the same (criterion 8, `cra` judges «no check lost»). No added approval, role or field; no challenge.
+- A3 at 390 px, P1 personal month plan, P2 A4 print: P1 gives a staff member her own month without asking the lead (supports team autonomy). P2 prints a copy that can go stale; the footer «Stand …» names its moment (IMPLEMENTED on #2120). No step added for a lead; no challenge.
+- Out of scope «Vorschlag gespeichert, noch nicht übernommen» (HEIM-VIEWS-F1): a stored month proposal not yet taken over is exactly the kind of open decision an exceptions list exists for (AUT-304). Not a finding now; recorded as input for F1 if the founder wants it.
+
+**AI readiness and controls:** no model, no draft, no ranking; no suggestion ledger needed. The brief's «`aia` nicht nötig (keine KI)» is correct. Boundary of review 130 holds: every view reads through `institution_plan`, already station-limited in the database (HEIM-ACL); `chosenStation` never widens a read (a forged station falls back). Forward control for any later agent that drafts «what to do» for a lead: it may order and word stored facts, as `todoItems` does, but never mark an item done or hide one; only a stored action (assignment, order, absence) removes an item.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-308 | Planning → short-notice gap → cover (nursing-home home lead and planner on A1 «Zu erledigen») | IMPLEMENTED on #2120 `20fd03df` (not merged): `todoItems(plan)` lists every cell of the plan read for the view, with no date filter (no `today` in `views.ts`); the read range of A1 is `rangeFor("uebersicht", date)` = Monday to Sunday of the shown week (`rules.ts` l.334–337). Consequences, read from code: (a) on Saturday or Sunday a gap on next Monday or Tuesday, the shortest-notice cover there is, is not in the list until the lead presses «Woche vor»; (b) gaps of days already past this week stay in the list and in its count «(n)», though nobody can still cover them, so the count overstates what needs a decision. The unit test (l.59–86) checks order and kinds, not the window. How often (a) happens on the synthetic ward: UNKNOWN | **Rule, no new step:** the list on A1 always reads from today (Europe/Zurich, `zurichToday`, already used) over a fixed number of days ahead, independent of the shown week; past days drop out of the list and its count (the seven day fields per station keep showing the chosen week, past days included, as history). The window length is a product decision for `po` (the founder if he wants it; seven days is one candidate, the home's usual order lead time another; I set no number). The window must also be named in the list (wording `uxa`), e.g. «heute bis …», so nothing reads as «nothing to do» for a range not checked. Fix in #2120 if `po`, `uxa` and `cra` see it as part of criterion 2, else HEIM-VIEWS-F2 | L (planning view; no clinical content) | Stage 0, fixed rule; gate `po` (window length), `uxa` (wording), `cra` (no gap may be hidden: the list must never show «Nichts zu erledigen» while a gap lies inside the window) | Per home and week, from stored rows: gaps inside the next seven days at Saturday 12:00 and Sunday 12:00 that were outside the shown A1 list (expected 0 after the fix); and gaps still open at shift start (existing outcome, AUT-305 family). Home level only, never per person | medium | none (not `high`); one comment on #2120 |
+
+**Findings with progress (not closed):**
+- AUT-307 (monitoring of a short-notice gap for the home lead): the «Zu erledigen» list is IMPLEMENTED on #2120, not merged. A gap a station lead creates on her station appears in the home lead's list for the shown week (subject to AUT-308). Closes when #2120 is merged and the measure «absence recorded → gap order sent» runs on stored rows.
+- AUT-304 (exceptions-only review): A1 is the exceptions-first view for the week; the month take-over review stays as it is. Closes with AUT-307's measure plus a stored-proposal item (HEIM-VIEWS-F1) if the founder wants it.
+
+**Findings closed:** none.
+
+**Stage tracking:** unchanged. Stage 1 entry conditions met for synthetic data only; real data stays at stage 0. No model has run.
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08. Note for v7: planning, nursing-home ward: the «find the gap» reading step is replaced by A1 (IMPLEMENTED on #2120, not merged); its effect on planning minutes is UNKNOWN until WORK1/AN1 measure it on the synthetic ward.
+
+**ESTIMATE (not a measurement):** A1 replaces scanning a long page for gaps with a list; plausibly minutes per lead per day, UNKNOWN until measured. AUT-308 recovers no minutes; it prevents a short-notice gap at the week turn from being found late.
+
+---
+
 ## 2026-12-02 20:19 CET · aia review 130: HEIM-ACL (FE-148, brief PO approved 16:39, draft #2116 `29e89516`) is fixed access rules, fail closed, and needs no `aia` gate; it supports team autonomy (a station lead plans her own station without going through the home lead). Two lean-ness findings, neither a merge condition: the login access and the roster row are two separate records of the same person, so the home lead keys every station access a second time and a roster change (station move, «inaktiv») does not reach the access (AUT-306, medium, for the `lca` gate); a short-notice gap found by a station lead still has to reach the home lead outside NAVORA before an order can go out (AUT-307, medium, monitoring in «Zu erledigen», #2114); no `high` finding
 
 **Read:**
