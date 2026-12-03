@@ -472,11 +472,15 @@ function EmptyHome({ plan, back, weekStartDate, settingsHref }: { plan: Plan; ba
   );
 }
 
-function PeriodNav({ title, prev, next, extra }: { title: string; prev: string; next: string; extra?: React.ReactNode }) {
+function PeriodNav({ title, prev, next, extra, titleClass = "" }: {
+  title: string; prev: string; next: string; extra?: React.ReactNode;
+  /** HEIM-VIEWS-F3 (UXR-389, layout (A)): lets the station view wrap the title inside its row below 640 px. */
+  titleClass?: string;
+}) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Link href={prev} className={`${btn} grid place-items-center`} aria-label="Zurück">◀</Link>
-      <p className="min-w-0 font-semibold" data-testid="heim-period">{title}</p>
+      <p className={`min-w-0 font-semibold ${titleClass}`} data-testid="heim-period">{title}</p>
       <Link href={next} className={`${btn} grid place-items-center`} aria-label="Weiter">▶</Link>
       {extra}
     </div>
@@ -763,17 +767,25 @@ function StationView({ plan, stationId, period, date, today, opened, back, messa
     // HEIM-VIEWS (e2e 46961175886, 126 px at 390 px): `min-w-0` here and on the week row; a flex item's basis (640 px)
     // otherwise becomes the min-content of this grid item and widens the page track; the table scrolls in its own box.
     <section aria-label={`Station ${station.name} · ${periodLabel}`} className="grid min-w-0 gap-3" data-testid="heim-station-view" data-station={station.name} data-period={period}>
-      {/* HEIM-VIEWS-F2 (UXR-381, canvas A3): at most three rows of controls above the content: (1) back to the overview
-          and the station as one labelled choice, (2) Tag/Woche/Monat and «Heute», (3) the period with ◀ ▶. «Plan
-          vorschlagen» moved under the gap line; nothing that can be operated is dropped. */}
+      {/* HEIM-VIEWS-F2 (UXR-381, canvas A3): at most three rows of controls above the content. From 640 px: (1) back to
+          the overview and the station as one labelled choice, (2) Tag/Woche/Monat and «Heute», (3) the period with ◀ ▶.
+          HEIM-VIEWS-F3 (UXR-389, layout (A), PO amendment 16:39): below 640 px (1) the station choice alone, so a
+          24-character name stays whole at 390 px, (2) «‹ Übersicht» before Tag/Woche/Monat, (3) ◀ period ▶ and «Heute».
+          «‹ Übersicht» and «Heute» are written twice, one per width; the other copy is `display: none`, so it is neither
+          read nor focused, and the reading and focus order follows the rows at every width. «Plan vorschlagen» stays
+          under the gap line; nothing that can be operated is dropped. The wrapper keeps the 12 px row spacing. */}
+      <div className="grid min-w-0 gap-3" data-testid="heim-station-controls">
       <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="heim-station-row">
         {overviewHref && (
-          <Link href={overviewHref} className={`${btn} grid place-items-center`} data-testid="heim-back-overview">‹ Übersicht</Link>
+          <Link href={overviewHref} className={`${btn} hidden place-items-center sm:grid`} data-testid="heim-back-overview">‹ Übersicht</Link>
         )}
         <h2 className="sr-only text-xl font-bold lg:not-sr-only" data-testid="heim-station-title">Station {station.name}</h2>
         <StationSwitch plan={plan} stationId={stationId} keep={{ ansicht: period, datum: date }} />
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
+        {overviewHref && (
+          <Link href={overviewHref} className={`${btn} grid place-items-center sm:hidden`} data-testid="heim-back-overview-narrow">‹ Übersicht</Link>
+        )}
         <nav aria-label="Zeitraum" className="flex overflow-hidden rounded-lg border border-stone-400 bg-white">
           {STATION_PERIODS.map((p) => (
             <Link key={p.key} href={periodHref(p.key)} aria-current={p.key === period ? "page" : undefined} data-testid="heim-period-link"
@@ -782,9 +794,11 @@ function StationView({ plan, stationId, period, date, today, opened, back, messa
             </Link>
           ))}
         </nav>
-        <Link href={todayHref} className={`${btn} grid place-items-center`}>Heute</Link>
+        <Link href={todayHref} className={`${btn} hidden place-items-center sm:grid`}>Heute</Link>
       </div>
-      <PeriodNav title={title} prev={prev} next={next} />
+      <PeriodNav title={title} prev={prev} next={next} titleClass="max-sm:flex-1"
+        extra={<Link href={todayHref} className={`${btn} grid place-items-center sm:hidden`}>Heute</Link>} />
+      </div>
       {period !== "monat" && (
         <p className="text-sm" data-testid="heim-week-gaps">
           {period === "tag"
