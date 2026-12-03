@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { zurichToday } from "@/features/orders/queries";
 import { getAccessList, getDraftPlan, getDraftProposal, getDraftRunRefusals, getMyInstitutions, newApplyId, getOrderChoices, getPlan, getRuleNotes, previewGapOrder } from "@/features/home-plan/queries";
-import { parseLowerRequest, parseRuleLowerRequest, shownRuleValue, type LowerRequest, type RuleLowerRequest, type RuleNote } from "@/features/home-plan/rule-notes";
+import { notMappable, parseLowerRequest, parseRuleLowerRequest, shownRuleValue, type LowerRequest, type RuleLowerRequest, type RuleNote } from "@/features/home-plan/rule-notes";
 import { CLASS_HELD_TEXT, GRADE_UNCHECKED_TEXT, WITHOUT_GRADE_MARK, dayCounts, describeStored, gradeDeltaText, handChangeParts, handChoices, openPlaces, placeGradeNeeds, proposedAtText, refusedRowReason, rowGradeNeeds, withoutGrade } from "@/features/home-plan/proposal";
 import { DRAFT_MARK, WORKING_TIME_LAW_MARK, buildDraft, gapReasonText, unmetWishReasonText, type DraftResult } from "@/features/home-plan/draft";
 import { absentPerson, blockedText, personReasonText, replacementOptions, warningText } from "@/features/home-plan/replace";
@@ -25,13 +25,15 @@ import {
   type PlanView, type CellOrder, PLAN_AREAS, STATION_PERIODS, areaOf, isStationRole, weekRangeText, type Station, type ShiftType,
 } from "@/features/home-plan/rules";
 import {
-  SHIFT_PANEL_ID, cellNames, chosenStation, focusPanel, gapCountText, panelOpens, parseShiftKey, personMonth, shiftBoxId, shiftKey,
+  SHIFT_BOX_PREFIX, SHIFT_PANEL_ID, cellNames, chosenStation, focusPanel, gapCountText, panelOpens, parseShiftKey, personMonth, shiftBoxId, shiftKey,
   stationDays, stationGapCount, stationPlan, todoItems, todoWindow, TODO_DAYS, cellRuleMark, RULE_MARK_TEXT, type RuleMark, type Todo,
+  hoursUnknownWindowText, todoCount,
 } from "@/features/home-plan/views";
 import { PAGE_LABEL } from "@/lib/auth/nav";
 import { MonthTargetChoice } from "./month-target-choice";
 import { NotConsideredList, RuleLowerBox, RuleNotesPanel } from "./rule-notes-view";
 import { PanelFocus } from "./panel-focus";
+import { BoxFocus } from "./box-focus";
 
 // HD-1 / HD-2 (founder 2026-11-20; Blueprint §5.4 P4): the home plans its own staff. Week, month, plan per staff member
 // and the home's own settings. Every status comes from `institution_plan` (one source); every write is a database
@@ -116,6 +118,9 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
     return `${HOME_PLAN_PATH}?${params.toString()}`;
   };
   const back = href({});
+  const hoursPersonHref = (id: string, d: string) =>
+    `${href({ ansicht: "personal", bereich: undefined, person: id, datum: d, bearbeiten: "1", dienst: undefined })}#heim-staff-planning`;
+  const hoursLimitsHref = `${href({ ansicht: "einstellungen", bereich: undefined })}#heim-limits`;
   // UXR-318: while a hand assignment waits in the warning box, the box's links and the forms of the person and settings
   // views keep it in the URL (`warnung`), so entering the missing value does not drop it silently. The box's own
   // confirm and cancel go back to the week of the pending shift without it.
@@ -217,12 +222,12 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
           personHref={(id, d, anchor) => `${href({ ansicht: "personal", bereich: undefined, person: id, datum: d, warnung: keep, bearbeiten: "1", dienst: undefined })}#${anchor}`}
           limitsHref={`${href({ ansicht: "einstellungen", bereich: undefined, warnung: keep })}#heim-limits`} />
       )}
-      {plan && (view === "uebersicht" || view === "tag" || view === "woche" || view === "monat") && !isStaffRole(plan.institution.role) && (
+      {/* HEIM-VIEWS-F2 (UXR-382): on the overview both lines stand inside «Zu erledigen» and count there. */}
+      {plan && (view === "tag" || view === "woche" || view === "monat") && !isStaffRole(plan.institution.role) && (
         <HoursUnknownLine plan={plan} view={view === "monat" ? "monat" : "woche"} from={from} today={today}
-          personHref={(id, d) => `${href({ ansicht: "personal", bereich: undefined, person: id, datum: d, bearbeiten: "1", dienst: undefined })}#heim-staff-planning`}
-          limitsHref={`${href({ ansicht: "einstellungen", bereich: undefined })}#heim-limits`} />
+          personHref={hoursPersonHref} limitsHref={hoursLimitsHref} />
       )}
-      {plan && canPlan(inst.role) && (view === "uebersicht" || view === "tag" || view === "woche" || view === "monat" || view === "vorschlag") && (
+      {plan && canPlan(inst.role) && (view === "tag" || view === "woche" || view === "monat" || view === "vorschlag") && (
         <NotConsideredList plan={plan} notes={notes} />
       )}
 
@@ -233,6 +238,12 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
       ) : view === "uebersicht" ? (
         <Overview plan={plan} todoPlan={todoPlan} today={today} prev={href({ datum: addDays(from, -7) })} next={href({ datum: addDays(from, 7) })}
           todayHref={href({ datum: today })}
+          hoursLine={todoPlan && !isStaffRole(inst.role) && showsHoursLine(todoPlan) ? (
+            <HoursUnknownLine plan={todoPlan} view="fenster" from={todoPlan.from} today={today} personHref={hoursPersonHref} limitsHref={hoursLimitsHref} />
+          ) : null}
+          notesLine={canPlan(inst.role) && (notes === null || notMappable(notes).length > 0) ? (
+            <NotConsideredList plan={plan} notes={notes} nested />
+          ) : null}
           openHref={(t) => href({ ansicht: "woche", station: t.station_id, datum: t.date, dienst: shiftKey(t.date, t.shift_type_id) })}
           stationHref={(id) => href({ ansicht: "woche", station: id, dienst: undefined })}
           replaceHref={(d, id) => href({ ansicht: "ersatz", datum: d, zuweisung: id })} />
@@ -240,7 +251,6 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
         <StationView plan={plan} stationId={stationId} period={view} date={date} today={today} opened={opened} back={back}
           message={focusOpened ? message : null} focus={focusOpened}
           periodHref={(p) => href({ ansicht: p, dienst: undefined })}
-          stationHref={(id) => href({ station: id, dienst: undefined })}
           shiftHref={(d, t) => href({ datum: d, dienst: t ? shiftKey(d, t) : undefined })}
           prev={href({ dienst: undefined, datum: view === "tag" ? addDays(date, -1) : view === "woche" ? addDays(from, -7) : addDays(from, -1) })}
           next={href({ dienst: undefined, datum: view === "tag" ? addDays(date, 1) : view === "woche" ? addDays(from, 7) : addDays(to, 1) })}
@@ -307,8 +317,14 @@ function replacedShift(plan: Plan, assignmentId: string | undefined): { station?
 // HD-PEN-HAND (PO decision, AUT-247): one line above the week and month: stored shifts of the shown range whose hours
 // cannot be checked. No line when there are none. HD-PEN-HAND-F1: the line names its range (UXR-315) and offers the
 // step for the cause of the first affected shift, from the same function as the warning box (UXR-316).
+/** Whether `HoursUnknownLine` shows anything for this plan (for the count of «Zu erledigen», HEIM-VIEWS-F2 UXR-382). */
+function showsHoursLine(plan: Plan): boolean {
+  const n = hoursUnknownCount(plan);
+  return n.shifts > 0 && n.first !== null;
+}
+
 function HoursUnknownLine({ plan, view, from, today, personHref, limitsHref }: {
-  plan: Plan; view: "woche" | "monat"; from: string; today: string; personHref: (id: string, date: string) => string; limitsHref: string;
+  plan: Plan; view: "woche" | "monat" | "fenster"; from: string; today: string; personHref: (id: string, date: string) => string; limitsHref: string;
 }) {
   const n = hoursUnknownCount(plan);
   if (n.shifts === 0 || !n.first) return null;
@@ -317,7 +333,7 @@ function HoursUnknownLine({ plan, view, from, today, personHref, limitsHref }: {
   return (
     <div role="status" data-testid="heim-hours-unknown-count"
       className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-amber-400 bg-amber-50 p-2 text-sm text-amber-950">
-      <span className="font-semibold" data-testid="heim-hours-unknown-text">{hoursUnknownCountText(n, view, from, today)}</span>
+      <span className="font-semibold" data-testid="heim-hours-unknown-text">{view === "fenster" ? hoursUnknownWindowText(n) : hoursUnknownCountText(n, view, from, today)}</span>
       {steps.map((x) => x.kind === "ask_lead" ? (
         <span key={x.kind} data-testid="heim-hours-unknown-ask-lead">{x.text}</span>
       ) : (
@@ -473,9 +489,11 @@ function statusClass(c: PlanCell): string {
 
 // HEIM-VIEWS (founder order 2026-12-02, canvas A2/A3, ADR-245): one shift with today's actions and checks, unchanged;
 // only its place moved from every box of the week into the opened shift. `back` keeps the shift open after a write.
-function ShiftCell({ plan, d, s, t, c, back, replaceHref }: {
+function ShiftCell({ plan, d, s, t, c, back, replaceHref, compact = false }: {
   plan: Plan; d: string; s: Station; t: ShiftType; c: PlanCell; back: string;
   replaceHref: (date: string, assignmentId: string) => string;
+  /** HEIM-VIEWS-F2 (UXR-386): inside the opened shift, whose title and first line already carry time and requirement. */
+  compact?: boolean;
 }) {
   const planner = canPlan(plan.institution.role);
   // HEIM-ACL: a station lead assigns and unassigns in her station (the only one the plan returns to her).
@@ -485,12 +503,14 @@ function ShiftCell({ plan, d, s, t, c, back, replaceHref }: {
     <div className={`grid min-w-0 gap-1 rounded-md border p-2 text-sm ${statusClass(c)}`}
       data-testid="heim-cell" data-status={c.status} data-station={s.name} data-shift={t.code}>
       <p className="flex flex-wrap justify-between gap-1">
-        <span className="font-semibold" data-testid="heim-cell-times">{t.label} {shiftTimesText(t)}</span>
+        {!compact && <span className="font-semibold" data-testid="heim-cell-times">{t.label} {shiftTimesText(t)}</span>}
         <span data-testid="heim-cell-status" className={c.status === "gap" ? "font-semibold text-rose-800" : "text-secondary"}>
           {cellStatusText(c)}
         </span>
       </p>
-      <p className="text-xs text-secondary">{requirementText(c)}{c.example ? ` · ${EXAMPLE_NOTE}` : ""}</p>
+      {compact
+        ? c.example && <p className="text-xs text-secondary">{EXAMPLE_NOTE}</p>
+        : <p className="text-xs text-secondary">{requirementText(c)}{c.example ? ` · ${EXAMPLE_NOTE}` : ""}</p>}
       <ul className="grid gap-1">
         {c.assigned.map((a) => (
           <li key={a.assignment_id} className="flex flex-wrap items-center justify-between gap-1" data-testid="heim-assigned">
@@ -578,12 +598,15 @@ const TODO_TAG: Record<Todo["kind"], string> = {
 
 // HEIM-VIEWS canvas A1 (founder answers 1 and 3): «Zu erledigen» from proposal B on top, then per station seven day
 // fields and «Station öffnen». Only facts of the one plan read; the actions lead to the same flows as before.
-function Overview({ plan, todoPlan, today, prev, next, todayHref, openHref, stationHref, replaceHref }: {
+function Overview({ plan, todoPlan, today, prev, next, todayHref, hoursLine, notesLine, openHref, stationHref, replaceHref }: {
   plan: Plan; todoPlan: Plan | null; today: string; prev: string; next: string; todayHref: string;
+  /** HEIM-VIEWS-F2 (UXR-382): the planner lines, shown first inside «Zu erledigen» and counted in (n); null when not shown. */
+  hoursLine: React.ReactNode; notesLine: React.ReactNode;
   openHref: (t: Todo) => string; stationHref: (id: string) => string; replaceHref: (date: string, assignmentId: string) => string;
 }) {
   // HEIM-VIEWS-F2: today and the next 13 days, whatever week is shown; the day fields follow the shown week.
   const todos = todoPlan ? todoItems(todoPlan, todoWindow(today)) : null;
+  const total = todos ? todoCount(todos.length, { hours: hoursLine !== null, notes: notesLine !== null }) : null;
   const planner = canPlan(plan.institution.role);
   return (
     <section aria-label="Übersicht" className="grid min-w-0 gap-4" data-testid="heim-overview">
@@ -597,17 +620,19 @@ function Overview({ plan, todoPlan, today, prev, next, todayHref, openHref, stat
         <section aria-label="Zu erledigen" className="grid min-w-0 gap-2 rounded-xl border border-stone-300 bg-white p-4" data-testid="heim-todo-list">
           <h3 className="text-lg font-bold">
             Zu erledigen · nächste {TODO_DAYS} Tage{" "}
-            {todos && <span className="font-medium text-secondary" data-testid="heim-todo-count">({todos.length})</span>}
+            {total !== null && <span className="font-medium text-secondary" data-testid="heim-todo-count">({total})</span>}
           </h3>
           <p className="text-sm text-secondary">Nur, was jemand entscheiden muss. Alles andere ist nach den festen Regeln besetzt.</p>
+          {hoursLine}
+          {notesLine}
           {todos === null ? (
             // Fail closed: an unreadable list never reads as «nichts zu erledigen».
             <p role="alert" className="text-sm font-semibold text-rose-800" data-testid="heim-todo-unreadable">
               Zu erledigen konnte nicht geladen werden. Bitte die Seite neu laden; bis dahin jede Station einzeln prüfen.
             </p>
-          ) : todos.length === 0 ? (
+          ) : total === 0 ? (
             <p className="text-sm" data-testid="heim-todo-empty">Nichts zu erledigen von heute an in den nächsten {TODO_DAYS} Tagen.</p>
-          ) : (
+          ) : todos.length > 0 && (
             <ul className="grid gap-2">
               {todos.map((t) => {
                 const replace = t.kind === "absent" && planner && t.assignment_id;
@@ -666,13 +691,31 @@ function Overview({ plan, todoPlan, today, prev, next, todayHref, openHref, stat
   );
 }
 
+// HEIM-VIEWS-F2 (UXR-381): the station as one labelled choice instead of a link per station. A plain GET form: the
+// choice changes nothing until «Zeigen» (no change of context on input, WCAG 3.2.2); it works without JavaScript. It
+// offers only the stations of the plan answer (HEIM-ACL: a station role gets only hers); a forged id falls back.
+function StationSwitch({ plan, stationId, keep }: { plan: Plan; stationId: string; keep: Record<string, string> }) {
+  return (
+    <form method="get" action={HOME_PLAN_PATH} className="flex min-w-0 flex-1 items-center gap-2" data-testid="heim-station-switch">
+      <Hidden values={keep} />
+      <label className="text-sm font-semibold" htmlFor="heim-station-select">Station</label>
+      {/* `key`: a new station from a link (not from this form) shows its own name, not the last choice. */}
+      <select key={stationId} id="heim-station-select" name="station" defaultValue={stationId}
+        className={`${input} min-w-0 flex-1 font-semibold sm:flex-none`} data-testid="heim-station-select">
+        {plan.stations.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+      </select>
+      <button type="submit" className={btn} data-testid="heim-station-show">Zeigen</button>
+    </form>
+  );
+}
+
 // HEIM-VIEWS canvas A2/A3: one station, its period switch (day, week, month) and the opened shift.
-function StationView({ plan, stationId, period, date, today, opened, back, message, focus, periodHref, stationHref, shiftHref, prev, next,
+function StationView({ plan, stationId, period, date, today, opened, back, message, focus, periodHref, shiftHref, prev, next,
   todayHref, overviewHref, proposeBack, replaceHref, personHref }: {
   plan: Plan; stationId: string; period: "tag" | "woche" | "monat"; date: string; today: string;
   opened: { date: string; shiftTypeId: string } | null; back: string;
   message: ReturnType<typeof messageText> | null; focus: boolean;
-  periodHref: (p: "tag" | "woche" | "monat") => string; stationHref: (id: string) => string;
+  periodHref: (p: "tag" | "woche" | "monat") => string;
   shiftHref: (date: string, shiftTypeId: string | null) => string;
   prev: string; next: string; todayHref: string; overviewHref: string | null; proposeBack: string;
   replaceHref: (date: string, assignmentId: string) => string; personHref: (id: string) => string;
@@ -695,15 +738,15 @@ function StationView({ plan, stationId, period, date, today, opened, back, messa
       <div className="flex items-start justify-between gap-2">
         {/* UXR-388: the title of the opened shift is a heading (screen-reader heading navigation). */}
         <h3 className="text-base font-bold" data-testid="heim-shift-panel-title" id={`${SHIFT_PANEL_ID}-title`} tabIndex={-1}>
-          {dayLabel(openCell.date)} · {openType.label} {shiftTimesText(openType)}
+          {dayLabel(openCell.date)} · <span data-testid="heim-cell-times">{openType.label} {shiftTimesText(openType)}</span>
         </h3>
         {/* UXR-380: closing returns to the shift's own box in the week or day (anchor), not to the top of the page. */}
         <Link href={`${shiftHref(date, null)}#${shiftBoxId(openCell.date, openCell.shift_type_id)}`} className={`${btn} grid place-items-center`}
           aria-label="Dienst schliessen" data-testid="heim-shift-close">✕</Link>
       </div>
       {message && <MessageLine message={message} />}
-      <p className="text-sm text-secondary">Station {station.name} · {requirementText(openCell)}</p>
-      <ShiftCell plan={plan} d={openCell.date} s={station} t={openType} c={openCell} back={back} replaceHref={replaceHref} />
+      <p className="text-sm text-secondary" data-testid="heim-shift-panel-requirement">Station {station.name} · {requirementText(openCell)}</p>
+      <ShiftCell plan={plan} d={openCell.date} s={station} t={openType} c={openCell} back={back} replaceHref={replaceHref} compact />
       {editor && <p className="text-xs text-secondary">{WORKING_TIME_NOTE}</p>}
     </aside>
   ) : null;
@@ -711,19 +754,17 @@ function StationView({ plan, stationId, period, date, today, opened, back, messa
     // HEIM-VIEWS (e2e 46961175886, 126 px at 390 px): `min-w-0` here and on the week row; a flex item's basis (640 px)
     // otherwise becomes the min-content of this grid item and widens the page track; the table scrolls in its own box.
     <section aria-label={`Station ${station.name} · ${periodLabel}`} className="grid min-w-0 gap-3" data-testid="heim-station-view" data-station={station.name} data-period={period}>
-      {overviewHref && (
-        <p className="text-sm text-secondary"><Link href={overviewHref} className="underline">Übersicht</Link> › Station {station.name} › {periodLabel}</p>
-      )}
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-xl font-bold" data-testid="heim-station-title">Station {station.name}</h2>
-        <nav aria-label="Station" className="flex flex-wrap overflow-hidden rounded-lg border border-stone-400 bg-white">
-          {plan.stations.map((x) => (
-            <Link key={x.id} href={stationHref(x.id)} aria-current={x.id === stationId ? "page" : undefined} data-testid="heim-station-link"
-              className={`grid min-h-11 place-items-center border-r border-stone-300 px-3 text-sm font-semibold last:border-r-0 ${x.id === stationId ? "bg-emerald-800 text-white" : ""}`}>
-              {x.name}
-            </Link>
-          ))}
-        </nav>
+      {/* HEIM-VIEWS-F2 (UXR-381, canvas A3): at most three rows of controls above the content: (1) back to the overview
+          and the station as one labelled choice, (2) Tag/Woche/Monat and «Heute», (3) the period with ◀ ▶. «Plan
+          vorschlagen» moved under the gap line; nothing that can be operated is dropped. */}
+      <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="heim-station-row">
+        {overviewHref && (
+          <Link href={overviewHref} className={`${btn} grid place-items-center`} data-testid="heim-back-overview">‹ Übersicht</Link>
+        )}
+        <h2 className="sr-only text-xl font-bold lg:not-sr-only" data-testid="heim-station-title">Station {station.name}</h2>
+        <StationSwitch plan={plan} stationId={stationId} keep={{ ansicht: period, datum: date }} />
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         <nav aria-label="Zeitraum" className="flex overflow-hidden rounded-lg border border-stone-400 bg-white">
           {STATION_PERIODS.map((p) => (
             <Link key={p.key} href={periodHref(p.key)} aria-current={p.key === period ? "page" : undefined} data-testid="heim-period-link"
@@ -732,14 +773,9 @@ function StationView({ plan, stationId, period, date, today, opened, back, messa
             </Link>
           ))}
         </nav>
+        <Link href={todayHref} className={`${btn} grid place-items-center`}>Heute</Link>
       </div>
-      <PeriodNav title={title} prev={prev} next={next}
-        extra={<>
-          <Link href={todayHref} className={`${btn} grid place-items-center`}>Heute</Link>
-          {planner && period !== "tag" && (
-            <ProposeButton institutionId={plan.institution.id} date={plan.from} back={proposeBack} period={period === "monat" ? "monat" : "woche"} />
-          )}
-        </>} />
+      <PeriodNav title={title} prev={prev} next={next} />
       {period !== "monat" && (
         <p className="text-sm" data-testid="heim-week-gaps">
           {period === "tag"
@@ -747,6 +783,13 @@ function StationView({ plan, stationId, period, date, today, opened, back, messa
             : weekGapsText(gaps, plan.from, today)}
         </p>
       )}
+      {planner && period !== "tag" && (
+        <div className="flex flex-wrap gap-2">
+          <ProposeButton institutionId={plan.institution.id} date={plan.from} back={proposeBack} period={period === "monat" ? "monat" : "woche"} />
+        </div>
+      )}
+      {/* UXR-387: after «Dienst schliessen» (no shift open) the box named in the URL hash takes the keyboard focus. */}
+      {!panel && period !== "monat" && <BoxFocus prefix={SHIFT_BOX_PREFIX} />}
       {period === "monat" ? (
         <MonthView plan={plan} stationId={stationId} prev={prev} next={next} personHref={personHref} proposeBack={proposeBack} bare />
       ) : period === "woche" ? (

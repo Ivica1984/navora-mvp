@@ -3,8 +3,8 @@
 // unit-tested (tests/unit/heim-views.test.ts). A station filter here never widens a right: the database already returns
 // a station role only her station (HEIM-ACL, migration 0202). Fixed rules, no AI.
 import {
-  addDays, cellStatusText, dayLabel, daysBetween, gradeLabel, isWeekend, orderLine, personPlan, plannedHours, ruleText, weekdayShort,
-  type AssignedPerson, type Plan, type PlanCell, type PlanningRule,
+  addDays, cellStatusText, dayLabel, daysBetween, gradeLabel, isWeekend, orderLine, personPlan, plannedHours, ruleText,
+  UNKNOWN_RULE_TEXT, weekdayShort, type AssignedPerson, type Plan, type PlanCell, type PlanningRule,
 } from "./rules";
 import { shiftTimesText } from "./split";
 
@@ -40,7 +40,8 @@ export const shiftKey = (date: string, shiftTypeId: string): string => `${date}~
 /** Id of the opened-shift panel (anchor and focus target). */
 export const SHIFT_PANEL_ID = "heim-shift-panel";
 /** Id of one shift's box in the station week or its card in the station day; «Dienst schliessen» returns there. */
-export const shiftBoxId = (date: string, shiftTypeId: string): string => `heim-box-${date}-${shiftTypeId}`;
+export const SHIFT_BOX_PREFIX = "heim-box-";
+export const shiftBoxId = (date: string, shiftTypeId: string): string => `${SHIFT_BOX_PREFIX}${date}-${shiftTypeId}`;
 
 /**
  * Whether the station view renders the opened-shift panel: a day or week view, a station, a parsed shift key and a cell
@@ -87,6 +88,20 @@ export function todoWindow(today: string): { from: string; to: string } {
 }
 
 /**
+ * HEIM-VIEWS-F2 (UXR-382): on A1 the planner lines «Stunden nicht geprüft» and «Vom Plan nicht beachtet» stand inside
+ * «Zu erledigen» (before its items) and each shown line counts as one point in (n). The hours line counts the shifts of
+ * the same window as the list and names it; on Tag/Woche/Monat both lines stay where they were.
+ */
+export function hoursUnknownWindowText(n: { shifts: number; confirmed: number }): string {
+  const what = `${n.shifts} ${n.shifts === 1 ? "Dienst" : "Dienste"} ohne Stundenprüfung von heute an in den nächsten ${TODO_DAYS} Tagen`;
+  return n.confirmed > 0 ? `${what} (davon ${n.confirmed} von Hand bestätigt)` : what;
+}
+/** (n) of «Zu erledigen»: its items plus each planner line shown inside it (hours line, notes line). */
+export function todoCount(items: number, lines: { hours: boolean; notes: boolean }): number {
+  return items + (lines.hours ? 1 : 0) + (lines.notes ? 1 : 0);
+}
+
+/**
  * HEIM-VIEWS-F2 (CGR-321): the rules a person breaks now and that nobody confirmed by hand when the shift was saved. Read
  * as `ruleWarning` reads it (a code in `rules` that is not in `override_rules`); no new rule, no threshold.
  */
@@ -95,11 +110,19 @@ export function unconfirmedRules(a: Pick<AssignedPerson, "rules" | "override_rul
   return (a.rules ?? []).filter((r) => !confirmed.has(r));
 }
 
+/**
+ * The words of the open breaches of a person: the known unconfirmed rules, and «Regel in dieser App-Version unbekannt»
+ * when the database returned a rule code this app does not know that nobody confirmed (review R-1, fail closed).
+ */
+export function unconfirmedRuleWords(a: Pick<AssignedPerson, "rules" | "override_rules" | "unknown_open">): string[] {
+  return [...unconfirmedRules(a).map(ruleText), ...((a.unknown_open ?? 0) > 0 ? [UNKNOWN_RULE_TEXT] : [])];
+}
+
 /** CGR-321 (a): the rule sign of an assigned person: none, open (not confirmed) or confirmed by hand. */
 export type RuleMark = "none" | "open" | "confirmed";
-export function ruleMark(a: Pick<AssignedPerson, "rules" | "override_rules">): RuleMark {
-  if ((a.rules ?? []).length === 0) return "none";
-  return unconfirmedRules(a).length > 0 ? "open" : "confirmed";
+export function ruleMark(a: Pick<AssignedPerson, "rules" | "override_rules" | "unknown_open">): RuleMark {
+  if (unconfirmedRuleWords(a).length > 0) return "open";
+  return (a.rules ?? []).length > 0 ? "confirmed" : "none";
 }
 /** The strongest sign of a cell (open before confirmed), for the week box and the day card. */
 export function cellRuleMark(c: Pick<PlanCell, "assigned">): RuleMark {
@@ -157,10 +180,10 @@ export function todoItems(plan: Plan, window?: { from: string; to: string }): To
     }
     for (const a of c.assigned) {
       if (a.absent || a.inactive) continue;
-      const open = unconfirmedRules(a);
+      const open = unconfirmedRuleWords(a);
       if (open.length === 0) continue;
       out.push({ kind: "rule", ...at, title: `${a.display_name} · ${where}`,
-        sub: `Regel: ${open.map(ruleText).join(", ")} · nicht bestätigt` });
+        sub: `Regel: ${open.join(", ")} · nicht bestätigt` });
     }
   }
   return out;

@@ -4,7 +4,7 @@ import { TAKE_HEADING } from "@/features/field/heading";
 import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
-import { openPersonEdit, openShift, openStationPeriod, openStationWeek, selectPerson, shiftCell, weekCell } from "../e2e/support/heim-views";
+import { chooseStation, openPersonEdit, openShift, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
 import { assertBelowRowCap, bodySettleBudget, settleBody, type HandChange, path18HandChange, busyFromOrderLines, freeDayOffset, mondaysOverlapping, monthCellCodes, orderDaysFromLines, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, stagingTarget, stationSmokeAccounts, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
@@ -711,8 +711,8 @@ test("path 9: the home orders a split gap as one order, the nurse takes it, /fie
     // HEIM-VIEWS: the station week of each station; a split gap without an order is a GS box with status gap and no
     // order mark (only the rule's station has the gap; e2e 140274278408).
     await page.goto(`/heim?ansicht=woche&datum=${week}`);
-    const stations = await page.getByRole("navigation", { name: "Station" }).getByRole("link").allTextContents();
-    for (const name of stations.map((x) => x.trim())) {
+    const stations = await stationChoices(page);
+    for (const name of stations) {
       await openStationWeek(page, week, name);
       const candidates = await page.locator(`[data-testid="heim-week-cell"][data-station="${name}"][data-shift="${CODE}"][data-status="gap"]:not([data-order])`)
         .evaluateAll((els) => els.map((e) => e.getAttribute("data-date") ?? ""));
@@ -1287,12 +1287,11 @@ const monthCells = async (page: Page, from: string, to: string) => {
   await expect(page.getByTestId("heim-month")).toBeVisible();
   const days = daysOfMonth(from, to);
   const out = new Map<string, Map<string, string[]>>(); // person -> date -> codes
-  const stations = (await page.getByRole("navigation", { name: "Station" }).getByRole("link").allTextContents()).map((x) => x.trim());
+  const stations = await stationChoices(page);
   expect(stations.length, "staging-smoke path 18: the month view offers the home's stations").toBeGreaterThan(0);
   for (const name of stations) {
-    const link = page.getByRole("navigation", { name: "Station" }).getByRole("link", { name, exact: true });
-    if ((await link.getAttribute("aria-current")) !== "page") await clickAndSettle(page, link);
-    await expect(link).toHaveAttribute("aria-current", "page");
+    // HEIM-VIEWS-F2 (UXR-381): the station select and «Zeigen» (a GET form, no server action to settle).
+    await chooseStation(page, name);
     const grid = page.getByTestId("heim-month");
     await expect(grid).toBeVisible();
     for (const row of await grid.getByTestId("heim-month-row").all()) {
@@ -1466,6 +1465,18 @@ test("path 22: the home lead reads the overview, opens a station, a shift and th
   await expect(page.getByRole("navigation", { name: "Ansicht" }).getByTestId("heim-area-link"))
     .toHaveText(["Übersicht", "Stationen", "Mitarbeitende", "Einstellungen"]);
 
+  // HEIM-VIEWS-F2 (criteria 3 and 4): «Zu erledigen» names its window, lists only today … today + 13, and (n) counts its
+  // items and the planner lines inside it. Read only.
+  const today = zurichDay();
+  const list = page.getByTestId("heim-todo-list");
+  await expect(list.getByRole("heading", { level: 3 })).toContainText("Zu erledigen · nächste 14 Tage");
+  for (const d of await list.getByTestId("heim-todo").evaluateAll((els) => els.map((e) => e.getAttribute("data-date") ?? ""))) {
+    expect(d >= today && d <= addDays(today, 13), `staging-smoke path 22: to-do on ${d} outside the 14 days`).toBe(true);
+  }
+  const lines = (await list.getByTestId("heim-hours-unknown-count").count())
+    + (await list.locator('[data-testid="heim-not-considered"], [data-testid="heim-not-considered-failed"]').count());
+  await expect(list.getByTestId("heim-todo-count")).toHaveText(`(${(await list.getByTestId("heim-todo").count()) + lines})`);
+
   await page.goto(`/heim?ansicht=uebersicht&datum=${day}`);
   await expect(page.getByTestId("heim-todo-list")).toBeVisible();
   const card = page.getByTestId("heim-station-card").filter({ hasText: "Rhein 2" });
@@ -1475,13 +1486,29 @@ test("path 22: the home lead reads the overview, opens a station, a shift and th
   await clickAndSettle(page, card.getByTestId("heim-station-open"));
   await expect(page.getByTestId("heim-station-view")).toHaveAttribute("data-station", "Rhein 2");
   await expect(page.getByTestId("heim-week-table").locator("form")).toHaveCount(0);
+  // HEIM-VIEWS-F2 criterion 5 (UXR-381): at 390 × 844 the gap line and the first shift of the week are in the first screen.
+  await expect(page.getByTestId("heim-week-gaps")).toBeInViewport();
+  await expect(page.getByTestId("heim-week-cell").first()).toBeInViewport();
+  // Criterion 1 (CGR-321 (a)): a rule sign in the week always carries its words (sign and words, never colour alone).
+  for (const sign of await page.getByTestId("heim-week-table").getByTestId("heim-rule-sign").all()) {
+    await expect(sign).toHaveText(/Regel (verletzt, nicht bestätigt|von Hand bestätigt)/);
+  }
   await clickAndSettle(page, weekCell(page, day, "Rhein 2", "F"));
   await expect(shiftCell(page, day, "Rhein 2", "F")).toBeVisible();
   // UXR-380: on the phone the opened shift is brought into view with the focus on its heading.
   await expect(page.getByTestId("heim-shift-panel")).toBeInViewport();
   await expect(page.getByTestId("heim-shift-panel-title")).toBeFocused();
   await expect(shiftCell(page, day, "Rhein 2", "F").getByTestId("heim-cell-status")).toBeVisible();
+  // Criterion 6 (UXR-386): the opened shift names its time and its requirement once.
+  await expect(page.getByTestId("heim-shift-panel").getByTestId("heim-cell-times")).toHaveCount(1);
+  const req = ((await page.getByTestId("heim-shift-panel-requirement").innerText()).split(" · ").slice(1).join(" · ")).trim();
+  expect(req.length, "staging-smoke path 22: the opened shift names its requirement").toBeGreaterThan(0);
+  expect(await shiftCell(page, day, "Rhein 2", "F").innerText()).not.toContain(req);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  // Criterion 7 (UXR-387): «Dienst schliessen» returns the keyboard focus to the shift's box.
+  await clickAndSettle(page, page.getByTestId("heim-shift-close"));
+  await expect(page.getByTestId("heim-shift-panel")).toHaveCount(0);
+  await expect(weekCell(page, day, "Rhein 2", "F")).toBeFocused();
 
   await clickAndSettle(page, page.getByRole("navigation", { name: "Zeitraum" }).getByRole("link", { name: "Tag" }));
   await expect(page.getByTestId("heim-day-list")).toHaveAttribute("data-date", day);
@@ -1554,7 +1581,8 @@ async function heimAclOnly(page: Page, stationName: string) {
   // HEIM-VIEWS: the station week's boxes and the station switch.
   await expect(page.locator('[data-testid="heim-week-cell"]').first()).toBeVisible();
   await expect(page.locator(`[data-testid="heim-week-cell"]:not([data-station="${stationName}"])`)).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Station" }).getByRole("link")).toHaveCount(1);
+  await expect(page.getByTestId("heim-station-select").locator("option")).toHaveCount(1);
+  await expect(page.getByTestId("heim-station-select").locator("option")).toHaveText([stationName]);
 }
 
 test("path 19: station lead of Rhein 2 signs in, sees only Rhein 2, a forged command for Rhein 1 is refused (390 px)", async ({ page }) => {

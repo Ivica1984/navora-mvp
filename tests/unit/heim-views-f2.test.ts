@@ -1,9 +1,10 @@
 // HEIM-VIEWS-F2 (brief HEIM-VIEWS-F2, criteria 1–3): rule sign in week and day, rule and inactive items in «Zu erledigen»,
 // and the 14-day window from today. Pure derivations from `institution_plan` facts; synthetic data only; no new rule.
 import { describe, expect, it } from "vitest";
-import type { AssignedPerson, Plan, PlanCell } from "@/features/home-plan/rules";
+import { ruleWarning, UNKNOWN_RULE_TEXT, withKnownRules, type AssignedPerson, type Plan, type PlanCell } from "@/features/home-plan/rules";
 import {
-  cellRuleMark, RULE_MARK_TEXT, ruleMark, todoItems, todoWindow, unconfirmedRules,
+  cellRuleMark, hoursUnknownWindowText, RULE_MARK_TEXT, ruleMark, SHIFT_BOX_PREFIX, shiftBoxId, todoCount, todoItems, todoWindow,
+  unconfirmedRules,
 } from "@/features/home-plan/views";
 
 const F = "11111111-1111-4111-8111-111111111111";
@@ -94,5 +95,60 @@ describe("HEIM-VIEWS-F2 criterion 1: the rule sign of a shift", () => {
   it("says the sign in words, different for open and confirmed (never colour alone)", () => {
     expect(RULE_MARK_TEXT.open).not.toBe(RULE_MARK_TEXT.confirmed);
     expect(RULE_MARK_TEXT.open).toMatch(/nicht bestätigt/);
+  });
+});
+
+// Review R-1 on #2141 (CGR-321 «keine Warnung verloren»): a rule code this app version does not know (a newer migration
+// before the app deploy, ADR-232 point 5) is dropped from the words, but an unconfirmed one keeps the shift «open».
+describe("HEIM-VIEWS-F2 criterion 1/2, fail closed: rule codes this app does not know", () => {
+  const raw = (a: Record<string, unknown>) =>
+    withKnownRules(plan([cell("2026-12-07", { assigned: [person(a as Partial<AssignedPerson>)], present: 1, missing: 0, status: "ok" })]));
+
+  it("an unknown unconfirmed code next to a confirmed known one is open, not «von Hand bestätigt»", () => {
+    const p = raw({ rules: ["rest", "future_rule"], override_rules: ["rest"] });
+    const a = p.cells[0].assigned[0];
+    expect(a.rules).toEqual(["rest"]);
+    expect(a.unknown_open).toBe(1);
+    expect(ruleMark(a)).toBe("open");
+    expect(cellRuleMark(p.cells[0])).toBe("open");
+    expect(ruleWarning(a)).toBe(`Regel: Ruhezeit zu kurz, ${UNKNOWN_RULE_TEXT}`);
+    const [t] = todoItems(p);
+    expect(t.kind).toBe("rule");
+    expect(t.sub).toBe(`Regel: ${UNKNOWN_RULE_TEXT} · nicht bestätigt`);
+  });
+
+  it("only an unknown unconfirmed code still gives a sign and a to-do item (never nothing)", () => {
+    const p = raw({ rules: ["future_rule"], override_rules: null });
+    expect(ruleMark(p.cells[0].assigned[0])).toBe("open");
+    expect(todoItems(p).map((x) => x.kind)).toEqual(["rule"]);
+    expect(ruleWarning(p.cells[0].assigned[0])).not.toContain("undefined");
+  });
+
+  it("negative: an unknown code confirmed by hand adds nothing; known codes behave as before", () => {
+    const p = raw({ rules: ["rest", "future_rule"], override_rules: ["rest", "future_rule"] });
+    expect(p.cells[0].assigned[0].unknown_open).toBeUndefined();
+    expect(ruleMark(p.cells[0].assigned[0])).toBe("confirmed");
+    expect(todoItems(p)).toHaveLength(0);
+    expect(raw({ rules: ["rest"], override_rules: null }).cells[0].assigned[0]).not.toHaveProperty("unknown_open");
+  });
+});
+
+describe("HEIM-VIEWS-F2 criterion 4 (UXR-382): planner lines inside «Zu erledigen»", () => {
+  it("counts each shown line as one point in (n)", () => {
+    expect(todoCount(3, { hours: false, notes: false })).toBe(3);
+    expect(todoCount(3, { hours: true, notes: false })).toBe(4);
+    expect(todoCount(0, { hours: true, notes: true })).toBe(2);
+  });
+
+  it("names the window of the list in the hours line, with the confirmed part", () => {
+    expect(hoursUnknownWindowText({ shifts: 1, confirmed: 0 })).toBe("1 Dienst ohne Stundenprüfung von heute an in den nächsten 14 Tagen");
+    expect(hoursUnknownWindowText({ shifts: 3, confirmed: 2 }))
+      .toBe("3 Dienste ohne Stundenprüfung von heute an in den nächsten 14 Tagen (davon 2 von Hand bestätigt)");
+  });
+});
+
+describe("HEIM-VIEWS-F2 criterion 7 (UXR-387): the box id the close link names", () => {
+  it("starts with the prefix the focus helper looks for", () => {
+    expect(shiftBoxId("2026-12-07", F).startsWith(SHIFT_BOX_PREFIX)).toBe(true);
   });
 });

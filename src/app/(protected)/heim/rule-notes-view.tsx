@@ -20,7 +20,12 @@ function Hidden({ values }: { values: Record<string, string> }) {
 }
 
 /** Always on the week and month views for lead and planner: what the plan does NOT consider. */
-export function NotConsideredList({ plan, notes }: { plan: Plan; notes: RuleNote[] | null }) {
+export function NotConsideredList({ plan, notes, nested = false }: {
+  plan: Plan; notes: RuleNote[] | null;
+  /** HEIM-VIEWS-F2 (UXR-382): inside «Zu erledigen» of the overview (an `h3` section), so its own heading is an `h4`. */
+  nested?: boolean;
+}) {
+  const Heading = nested ? "h4" : "h2";
   if (notes === null) {
     return (
       <p role="alert" className="rounded-lg border border-amber-400 bg-amber-50 p-2 text-sm text-amber-950" data-testid="heim-not-considered-failed">
@@ -33,7 +38,7 @@ export function NotConsideredList({ plan, notes }: { plan: Plan; notes: RuleNote
   return (
     <section aria-label="Vom Plan nicht beachtet" className="grid gap-1 rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950"
       data-testid="heim-not-considered">
-      <h2 className="font-bold">{NOTE_TEXT.notConsidered}</h2>
+      <Heading className="font-bold">{NOTE_TEXT.notConsidered}</Heading>
       <p className="text-xs">Notizen des Heims, «{NOTE_TEXT.notMappable}». Bitte bei der Planung selbst beachten.</p>
       <ul className="grid gap-1">
         {items.map((n) => (

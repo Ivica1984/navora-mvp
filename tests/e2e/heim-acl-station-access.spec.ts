@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { zurichDay } from "./support/durchgang-time";
-import { addDays, messageText, weekStart } from "@/features/home-plan/rules";
+import { ABSENCE_KINDS, absenceKindLabel, addDays, messageText, weekStart } from "@/features/home-plan/rules";
 import { openPersonEdit, openShift, shiftCell } from "./support/heim-views";
 
 // HEIM-ACL e2e (founder decision FE-148, brief docs/agents/briefs/HEIM-ACL.md): «die Stationsleitung soll nur ihre
@@ -75,8 +75,9 @@ async function revoke(page: Page, email: string) {
 async function onlyStation(page: Page, station: string) {
   await expect(page.locator('[data-testid="heim-week-cell"]').first()).toBeVisible();
   await expect(page.locator(`[data-testid="heim-week-cell"]:not([data-station="${station}"])`)).toHaveCount(0);
-  // HEIM-VIEWS: the station switch offers only her station.
-  await expect(page.getByRole("navigation", { name: "Station" }).getByRole("link")).toHaveCount(1);
+  // HEIM-VIEWS: the station switch offers only her station (HEIM-VIEWS-F2: one choice in the station select).
+  await expect(page.getByTestId("heim-station-select").locator("option")).toHaveCount(1);
+  await expect(page.getByTestId("heim-station-select").locator("option")).toHaveText([station]);
 }
 
 for (const width of [390, 1440]) {
@@ -157,6 +158,9 @@ for (const width of [390, 1440]) {
     await expect(page.getByTestId("heim-shift-panel").locator("form")).toHaveCount(0);
     expect(await served(page, week)).not.toContain("Rhein 1");
     await page.goto(`/heim?ansicht=personal&datum=${thu}`);
+    const benHref = await page.getByTestId("heim-staff-link").filter({ hasText: "Ben Beispiel" }).first().getAttribute("href");
+    const benId = new URL(benHref ?? "", "http://x").searchParams.get("person");
+    expect(benId).toMatch(/^[0-9a-f-]{36}$/);
     await page.getByTestId("heim-staff-link").filter({ hasText: "Ben Beispiel" }).click();
     await expect(page.locator(`[data-testid="heim-person-day"][data-date="${thu}"]`)).toContainText("abwesend");
     await expect(page.getByTestId("heim-absence-form")).toHaveCount(0);
@@ -164,6 +168,18 @@ for (const width of [390, 1440]) {
     await expect(page.locator("#heim-staff-planning")).toHaveCount(0);
     expect(await served(page, page.url())).not.toContain("Ferien");
     await noSidewaysScroll(page);
+    // HEIM-VIEWS-F2 criterion 9 (HEIM-VIEWS-F-lca2), e2e 1 of 2: the A4 print the server sends to a staff member names
+    // Ben's vacation only as «abwesend», never its kind.
+    const print = `/heim/druck?person=${benId}&datum=${thu}`;
+    const printed = await served(page, print);
+    expect(printed).toContain("Ben Beispiel");
+    expect(printed).toContain("abwesend");
+    for (const kind of ABSENCE_KINDS.filter((k) => k !== "absent")) {
+      expect(printed).not.toContain(absenceKindLabel(kind));
+      expect(printed).not.toContain(`"${kind}"`);
+    }
+    await page.goto(print);
+    await expect(page.locator(`[data-testid="heim-print-row"][data-date="${thu}"]`)).toContainText("abwesend");
 
     // 4. Station lead of Rhein 1 sees only Rhein 1, nothing of Rhein 2.
     await signIn(page, LEAD_B);
@@ -173,6 +189,14 @@ for (const width of [390, 1440]) {
     const htmlB = await served(page, week);
     expect(htmlB).not.toContain("Rhein 2");
     expect(htmlB).not.toContain("Anna Muster");
+    // HEIM-VIEWS-F2 criterion 9 (HEIM-VIEWS-F-lca2), e2e 2 of 2: a forged `person` of another station (Ben, Rhein 2) in
+    // the print address gives «nicht gedruckt», and the HTML sent carries nothing of him.
+    await page.goto(`/heim/druck?person=${benId}&datum=${thu}`);
+    await expect(page.getByTestId("heim-print-none")).toBeVisible();
+    await expect(page.getByTestId("heim-print-table")).toHaveCount(0);
+    const forgedPrint = await served(page, `/heim/druck?person=${benId}&datum=${thu}`);
+    expect(forgedPrint).not.toContain("Ben Beispiel");
+    expect(forgedPrint).not.toContain("Rhein 2");
 
     // 5. Clean the week, then the lead withdraws every access; the staff member sees no home any more.
     await signIn(page, LEAD_A);
