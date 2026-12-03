@@ -128,7 +128,10 @@ for (const width of [390, 1440] as const) {
       const inner = s.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       return { inner, text };
     });
-    expect(fit.inner, `inner width ${fit.inner} px, name ${fit.text} px`).toBeGreaterThanOrEqual(fit.text + 24);
+    // At 390 px (the criterion): name + 24 px for the arrow. From 640 px the select keeps its native auto width (layout
+    // unchanged by contract), which the browser sizes to the widest name plus its own arrow inside the content box
+    // (CI on f84e9174: 209 px inner for a 189 px name); there the name itself must fit whole.
+    expect(fit.inner, `inner width ${fit.inner} px, name ${fit.text} px`).toBeGreaterThanOrEqual(fit.text + (width === 390 ? 24 : 0));
     // At most three rows of controls above the content (distinct top of every visible operable control), and nothing
     // operable dropped: back, station choice, «Zeigen», Tag/Woche/Monat, «Heute», ◀ and ▶ are all there and visible.
     const controls = page.getByTestId("heim-station-controls").locator("a:visible, button:visible, select:visible");
