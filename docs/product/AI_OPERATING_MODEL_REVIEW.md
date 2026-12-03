@@ -1057,6 +1057,13 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control proposed:** an exceptions list states the window it checked and reads from today forward, never only a calendar week, so «nothing to do» is never shown for days not checked (AUT-308, PROPOSED, medium; `po`, `uxa`, `cra`).
 - **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
 
+**HEIM-VIEWS-F2 follow-ups (`aia` 2026-12-03 08:20, review 132):**
+- Label check: brief HEIM-VIEWS-F2 and #2141 `48517b1a` are fixed view logic over `institution_plan`; no model, no provider, no data moved (D-35 rule A); no `aia` gate needed.
+- **Control met on #2141 (closes on merge):** the exceptions list reads from today over a named window (14 days, PO decision), never only a calendar week (AUT-308).
+- **Control recorded:** an exceptions list fails closed on an input it does not understand: a rule code the app does not know reads as an open warning in words, never as confirmed or as nothing to do (`unknown_open`, #2141).
+- **Control proposed:** an exceptions list counts each open cause once; a summary line and per-item lines must not count the same fact twice (AUT-309, PROPOSED, medium; `po`, `cra`, `uxa`).
+- **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1190,3 +1197,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-02 14:18 | `aia` | §12: block «HEIM-DP accepted for the simulation; hypothesis E; ADR-243 draft»: label check (fixed rules, no model); control «the month take-over stays one action of the lead; no automatic take-over of rows that pass the rules» recorded (AUT-304, PROPOSED, low); plan-load failures per home and week added as measure (AUT-305, low). No agent added or removed |
 | 2026-12-02 20:19 | `aia` | §12: block «HEIM-ACL station access»: label check (fixed access rules, no model, no `aia` gate); boundary «an agent never reads wider than the person it acts for»; control «one account ↔ roster link; staff station follows the roster; inactive roster row ends access» proposed (AUT-306, PROPOSED, medium); measure «absence recorded → gap order sent» (AUT-307, medium). No agent added or removed |
 | 2026-12-03 02:30 | `aia` | §12: block «HEIM-VIEWS station views and «Zu erledigen»»: label check (fixed view logic, no model, no `aia` gate); control «an agent never marks an item done or hides one» recorded; control «an exceptions list reads from today and names its window» proposed (AUT-308, PROPOSED, medium). No agent added or removed |
+| 2026-12-03 08:20 | `aia` | §12: block «HEIM-VIEWS-F2 follow-ups»: label check (fixed view logic, no model, no `aia` gate); AUT-308 control met on #2141 (closes on merge); control «fail closed on an unknown rule code» recorded; control «count each open cause once» proposed (AUT-309, PROPOSED, medium). No agent added or removed |

@@ -31,6 +31,43 @@
 
 ---
 
+## 2026-12-03 08:20 CET · aia review 132: brief HEIM-VIEWS-F2 (PO approved 02:39) adopts AUT-308 as criterion 3 (14-day window from today, named in the heading) and #2141 `48517b1a` implements it as proposed, with the three unit cases (AUT-308 met on the PR, closes on merge); the brief adds no step, role or approval (supported); one lean-ness finding, not a merge condition: a shift whose only open rule is «Stunden nicht prüfbar» is shown and counted twice in «Zu erledigen», once in the hours line and once as its own rule item (AUT-309, medium); no `high` finding
+
+**Read:**
+- `recovery/main` at `08fee411`. *Active now*: block HEIM-DP. HEIM-VIEWS accepted for the simulation on `b9abd5d4` (PO 03:39, `ABNAHMEAKTE.md`). HEIM-VIEWS-F2 brief PO approved 02:39; #2141 `Paket prüfbereit:` 07:03 on `48517b1a`; gate window `uxa` (criteria 3–8) and `cra` (criteria 1–3) since 07:40, both gates clear at 07:42 (open PRs #2147, #2146); brief: «`aia` nicht nötig (keine KI); AUT-308 wird mit Kriterium 3 geschlossen». Named fix STG-SMK-P5-GRADE (#2148, test only). PO journals 02:39, 03:39, 07:39; `eng` journals 02:39 to 07:10. `FOUNDER_DECISIONS.md`: one wording change in FE-091, no new FE entry.
+- Code read on #2141 head `48517b1a`: `src/features/home-plan/views.ts` (`TODO_DAYS`, `todoWindow`, `todoCount`, `hoursUnknownWindowText`, `unconfirmedRules`, `ruleMark`, `cellRuleMark`, `todoItems(plan, window)`), `src/features/home-plan/rules.ts` (`ruleWarning`, `withKnownRules` with `unknown_open`, `hoursUnknownCount`, `RULE_TEXT.hours_unknown`), `src/app/(protected)/heim/page.tsx` (separate `getPlan` over `todoWindow(zurichToday)` on A1), test names in `tests/unit/heim-views-f2.test.ts`.
+- CI on `48517b1a`, read via the check-runs API (not run by me): six check runs `success` (app, db, e2e, ui-screenshots, staging, codeql).
+- I ran no NAVORA test and did not touch the live project or `navora-staging`. I chose no provider and moved no data. This file holds no personal or health data.
+
+**Challenge duty (brief HEIM-VIEWS-F2 and #2141):**
+- Criterion 1 (rule sign in week box and day card, in words, open vs confirmed): removes a step (opening each shift to find a warning). Supported.
+- Criterion 2 (unconfirmed breach and inactive person as to-do items, from stored facts only; a confirmed breach is not a new item): monitoring, no new rule or threshold, no approval. Supported. The negative test (confirmed breach gives no item) keeps the list from repeating decisions already taken.
+- Criterion 3 (AUT-308): today (Europe/Zurich) plus 13 days, independent of the shown week, window named. Implemented as proposed: `todoWindow(today)` read in its own `institution_plan` call on A1; unit cases «Saturday lists next Monday», «not yesterday», «not day 15» exist. The window length is the PO's decision; I set none.
+- Criterion 4 (hours line and notes line inside «Zu erledigen», counted in (n)): one place for everything open. Supported, but see AUT-309 for the overlap with criterion 2.
+- Criteria 5–9 (phone header, compact field, focus, heading, print tests): no administration added; `uxa` and `lca` scope.
+- No step, approval, role, field or coordination added without patient-care benefit; no `high` challenge.
+
+**AI readiness and controls:** no model, no draft, no ranking; no suggestion ledger needed; the brief's «`aia` nicht nötig» is correct. The fail-closed handling of a rule code this app does not know (`unknown_open` → «Regel in dieser App-Version unbekannt», never «bestätigt» or nothing) is the control review 131 asked of any exceptions list: nothing open may read as nothing to do. Recorded in `AI_OPERATING_MODEL_REVIEW.md` §12.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-309 | Planning → reading «Zu erledigen» on A1 (nursing-home home lead and planner) | IMPLEMENTED on #2141 `48517b1a` (not merged), read from code: `todoItems` adds a «rule» item for every assigned, present person with an unconfirmed rule (`unconfirmedRuleWords`), `hours_unknown` included («Regel: Stunden nicht prüfbar · nicht bestätigt»); on A1 the hours line (`hoursUnknownCount` over the same 14-day window) also stands inside the list and counts as one point in (n) (`todoCount`). A shift whose only open rule is `hours_unknown` therefore appears twice (hours line and own item), and the list grows by one item per such shift although the cause is one missing value per person (the hours line already links to the first affected person). Shifts saved before migration 0190 carry `hours_unknown` unconfirmed (`rules.ts` comment at `hoursUnknownCount`), so the synthetic ward may start with many such items. How many on the seed: UNKNOWN | **Rule, no new step:** in the «rule» items of «Zu erledigen» on A1, leave out `hours_unknown` while the hours line is shown (it already counts these shifts, names the window and links to the person); a shift with another open rule keeps its item and still names every rule in words; Tag/Woche/Monat and the rule sign in the box are unchanged. Alternative at equal safety: keep the items and drop the hours line from (n). `cra` confirms no warning is lost (every such shift stays counted in the hours line); `uxa` the wording. Fix in #2141 only if `po`, `cra`, `uxa` want it there; otherwise a later F2 point | L (planning view; no clinical content) | Stage 0, fixed rule; gate `po`, `cra` (no hidden warning), `uxa` | Per home and week, from stored rows: number of «Zu erledigen» points on A1 against the number of distinct open causes (expected equal after the fix); shifts still `hours_unknown` and unconfirmed at shift start. Home level only, never per person | medium | none (not `high`); one comment on #2141 |
+
+**Findings with progress (not closed):**
+- AUT-308 (window of «Zu erledigen»): adopted by the PO as F2 criterion 3 and IMPLEMENTED on #2141 `48517b1a` with the proposed unit cases; CI `success` on that head (read, not run). Closes when #2141 is merged.
+- AUT-307 (monitoring of a short-notice gap for the home lead): the list is merged with HEIM-VIEWS (`bc7bef34`) and, with F2, reads the next 14 days. Closes when the measure «absence recorded → gap order sent» runs on stored rows.
+- AUT-304 (exceptions-only review): unchanged; closes with AUT-307's measure plus a stored-proposal item (HEIM-VIEWS-F1) if the founder wants it.
+
+**Findings closed:** none (AUT-308 closes on merge of #2141).
+
+**Stage tracking:** unchanged. Stage 1 entry conditions met for synthetic data only; real data stays at stage 0. No model has run.
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08. Note for v7: planning, nursing-home ward: the rule warning is visible without opening a shift (F2 criterion 1, IMPLEMENTED on #2141) and the open items cover the next 14 days; both remove reading steps, minutes UNKNOWN until WORK1/AN1 measure them on the synthetic ward.
+
+**ESTIMATE (not a measurement):** F2 removes the «open each shift to find a warning» step; plausibly minutes per lead per week, UNKNOWN. AUT-309 recovers no minutes by itself; it keeps (n) equal to what needs a decision, so the list stays worth reading.
+
+---
+
 ## 2026-12-03 02:30 CET · aia review 131: HEIM-VIEWS (FE-149, #2120 head `20fd03df`, gate window `uxa`/`cra`/`lca` open since 01:40) is fixed view logic over the one `institution_plan` read and needs no `aia` gate; its «Zu erledigen» list on A1 is the exceptions-first view AUT-304 asked for and the monitoring AUT-307 proposed, built without a new step, table or role (supported). One lean-ness finding, not a merge condition: the list covers the shown calendar week (Monday to Sunday), not the days ahead of today, so on a Saturday or Sunday a gap on next Monday is not in the list while gaps of days already past still are (AUT-308, medium); no `high` finding
 
 **Read:**
