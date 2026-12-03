@@ -15,6 +15,9 @@ declare
   -- no Pensum, shift model, monthly targets or wishes of colleagues.
   v_station uuid;
   v_staff_role boolean;
+  -- STG-DB-57014 (ADR-243 (2)): the rule codes of every shown assignment, keyed by assignment id, from one set-based
+  -- reading (private.institution_rule_breaches_set) instead of one reading per assignment.
+  v_rules jsonb := '{}'::jsonb;
 begin
   -- LEAVE1-3: is_institution_member is false for a person whose access ended.
   if p_institution_id is null
@@ -32,6 +35,22 @@ begin
     return jsonb_build_object('result', 'invalid', 'problems', jsonb_build_array('range_not_valid'));
   end if;
   select * into inst from public.institutions where id = p_institution_id;
+  -- STG-DB-57014: exactly the assignments the cells below list (stations and shift types of this home, v_station,
+  -- the range), all in one reading under this function's snapshot. A staff member never sees rule codes (HEIM-ACL),
+  -- so none are read for her. Every listed assignment has its key; a missing key would show as JSON null, never as
+  -- an empty list (pgTAP 206 asserts none is missing).
+  if not v_staff_role then
+    select coalesce(jsonb_object_agg(a.ids[r.k], to_jsonb(r.codes)), '{}'::jsonb) into v_rules
+    from (select array_agg(ia.id order by ia.id) as ids, array_agg(ia.staff_id order by ia.id) as staff_ids,
+                 array_agg(ia.shift_type_id order by ia.id) as type_ids, array_agg(ia.work_date order by ia.id) as dates
+          from public.institution_assignments ia
+          join public.institution_stations s on s.id = ia.station_id
+          join public.institution_shift_types t on t.id = ia.shift_type_id
+          where ia.institution_id = inst.id and s.institution_id = inst.id and t.institution_id = inst.id
+            and (v_station is null or s.id = v_station)
+            and ia.work_date between p_from and p_to) a
+    cross join lateral private.institution_rule_breaches_set(a.staff_ids, a.type_ids, a.dates, a.ids) r;
+  end if;
   return jsonb_build_object(
     'result', 'ok',
     'institution', jsonb_build_object('id', inst.id, 'display_name', inst.display_name, 'simulation', inst.simulation,
@@ -155,8 +174,9 @@ begin
         left join lateral (
           select jsonb_agg(jsonb_build_object('assignment_id', ia.id, 'staff_id', p.id, 'display_name', p.display_name,
                                               'grade', p.grade, 'absent', ab.absent, 'inactive', not p.active,
-                                              -- HD-3a Q3: the rules this shift breaks now (one reading with the
-                                              -- command) and those confirmed by hand when it was saved.
+                                              -- HD-3a Q3: the rules this shift breaks now (one rule text with the
+                                              -- command, read set-based above, STG-DB-57014) and those confirmed by
+                                              -- hand when it was saved.
                                               -- HEIM-ACL: a staff member sees who works when, not the
                                               -- planning rules (Pensum, rest) of her colleagues; a station role
                                               -- never sees them for a person of another home station either,
@@ -165,7 +185,7 @@ begin
                                               'rules', case when v_staff_role
                                                               or (v_station is not null and p.home_station_id is distinct from v_station)
                                                          then '[]'::jsonb else
-                                                         to_jsonb(private.institution_rule_breaches(p.id, t.id, d.d::date, ia.id)) end,
+                                                         v_rules -> ia.id::text end,
                                               'override_rules', case when v_staff_role
                                                                        or (v_station is not null and p.home_station_id is distinct from v_station)
                                                                   then null else to_jsonb(ia.override_rules) end)
@@ -181,7 +201,11 @@ begin
                                                and daterange(a.starts_on, a.ends_on, '[]')
                                                    && private.institution_shift_days(d.d::date, t.starts_at, t.ends_at))
                               as absent) ab
-          where ia.station_id = s.id and ia.shift_type_id = t.id and ia.work_date = d.d::date
+          -- STG-DB-57014: ia.institution_id = inst.id is implied by the station foreign key (station_id,
+          -- institution_id); stated so the read uses the index (institution_id, work_date) instead of scanning
+          -- every assignment for every cell.
+          where ia.institution_id = inst.id
+            and ia.station_id = s.id and ia.shift_type_id = t.id and ia.work_date = d.d::date
         ) x on true
         -- HD-2: the active external order of the cell (at most one) and its cover, read like /order reads it.
         left join lateral (
