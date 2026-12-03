@@ -70,9 +70,13 @@ describe("HD-PEN-HAND hours_unknown", () => {
   });
 
   it("parity: the app knows exactly the codes the canonical rule source can return", () => {
-    // STAB-1 canonical file = the definition the database holds (fn-source check in CI).
-    const sql = readFileSync("supabase/schema/functions/private.institution_rule_breaches.sql", "utf8");
-    const codes = [...sql.matchAll(/breaches := breaches \|\| '([a-z_]+)'::text/g)].map((m) => m[1]);
+    // STAB-1 canonical file = the definition the database holds (fn-source check in CI). STG-DB-57014: the rule text
+    // lives in the set reading; the one-row reading only delegates to it.
+    const wrapper = readFileSync("supabase/schema/functions/private.institution_rule_breaches.sql", "utf8");
+    expect(wrapper).toContain("private.institution_rule_breaches_set(array[p_staff_id]");
+    expect(wrapper).not.toMatch(/(then|else) '[a-z_]+'/);
+    const sql = readFileSync("supabase/schema/functions/private.institution_rule_breaches_set.sql", "utf8");
+    const codes = [...sql.matchAll(/(?:then|else) '([a-z_]+)' end/g)].map((m) => m[1]);
     // month_target_full and pensum_full are alternatives in one slot (file order differs from the list order).
     expect([...codes].sort()).toEqual([...PLANNING_RULES].sort());
     expect(codes.at(-1)).toBe("hours_unknown");
