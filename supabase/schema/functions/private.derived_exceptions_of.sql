@@ -60,7 +60,11 @@ AS $function$
   join public.partner_requests o on o.id = k.order_id
   join public.care_visits v on v.order_take_id = k.id
   cross join lateral (select case when v.take_block = 2 then o.pause_ends_at else o.starts_at end as at) bs
-  cross join lateral (select private.order_member_step(o.id, k.team_id, k.member_id) as step) st
+  -- SIG-JOB-COST (criterion 4): the qualification step only for a candidate visit (the same condition as the filter
+  -- below); for every other visit it is null, and that row is dropped by the unchanged filter as before. Same rows.
+  cross join lateral (select case when v.status in ('on_the_way', 'started', 'paused')
+                                       or (v.status = 'planned' and private.now() >= bs.at)
+                                  then private.order_member_step(o.id, k.team_id, k.member_id) end as step) st
   left join lateral (select max(e.occurred_at) as at from public.visit_events e where e.visit_id = v.id) last on true
   join rules r on r.exception_type = 'take_member_dropped'
   where k.organization_id = p_org and k.released_at is null and st.step < 4

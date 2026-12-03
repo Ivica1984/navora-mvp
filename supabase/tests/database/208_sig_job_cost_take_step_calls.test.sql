@@ -11,10 +11,15 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(6);
+select plan(8);
 
 -- CGR-110: hold the SIG1 lock of organisation S, so the scheduler's evaluator cannot run on this file's fixture.
 select pg_advisory_xact_lock(hashtext('navora.sig1'), hashtext('00000000-0000-4000-b000-000000000019'));
+select is((select count(*)::int from pg_locks
+           where locktype = 'advisory' and pid = pg_backend_pid() and granted and objsubid = 2
+             and classid::text::bigint = (hashtext('navora.sig1')::bigint & 4294967295)
+             and objid::text::bigint = (hashtext('00000000-0000-4000-b000-000000000019')::bigint & 4294967295)),
+  1, 'CGR-110: this file holds the SIG1 evaluation lock of organisation S, so no concurrent evaluator takes it');
 
 create function pg_temp.act_as(uid text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
@@ -117,10 +122,12 @@ select cmp_ok((select n from c1), '<=', 1::bigint,
   'criterion 4: order_member_step runs at most once per candidate take visit (1), not once per live take (61)');
 
 -- Same bound through the scheduled evaluator path (evaluate_signals of organisation S, forced).
-create temp table c2 as select pg_temp.calls('order_member_step') as n;
-select private.evaluate_signals(pg_temp.org(), true);
+create temp table c2 as select pg_temp.calls('order_member_step') as n, pg_temp.calls('effective_exception_rules') as r;
+select private.evaluate_signals('00000000-0000-4000-b000-000000000019', true);
 select cmp_ok(pg_temp.calls('order_member_step') - (select n from c2), '<=', 1::bigint,
   'criterion 4: evaluate_signals(org S) calls order_member_step at most once per candidate take visit');
+select cmp_ok(pg_temp.calls('effective_exception_rules') - (select r from c2), '<=', 3::bigint,
+  'criterion 4: evaluate_signals(org S) reads the rules at most 3 times (main read, derived read, untaken threshold)');
 
 select * from finish();
 rollback;

@@ -41,8 +41,9 @@ Total 76 ms, 12 rows written.
 | others (each < 1 ms) | | | |
 
 - `effective_exception_rules`: 20 calls = 9 (main read) + 9 (inside `derived_exceptions_of`) + 2 (the SIG1-5 untaken
-  loop: its `cross join lateral` re-reads the rules **per open signal**). So it is already O(organisations) except in
-  the untaken loop, where it is O(open signals).
+  loop). The loop's `lateral` has no outer reference, so it is one function scan per organisation that has open
+  signals, not one per signal: checked with 3 open signals in 2 organisations → 2 calls. So it is **already
+  O(organisations)** (at most 3 per `evaluate_signals`).
 - `signal_kind_of` (immutable SQL, not `security definer`): 10 calls, inlined in the main read; not a cost.
 - `derived_exceptions_of`: 87 % of the run. Its 25-branch union is a `security definer` SQL function, so it is never
   inlined and is **planned again on every call**: prepared copy of its body, custom plan, three runs: planning
@@ -89,7 +90,8 @@ Total 76 ms, 12 rows written.
    organisations, more in a cold pg_cron backend).
 3. **Not dominant:** the rule read (`effective_exception_rules`, already one call per organisation in the main read)
    and the kind mapping (`signal_kind_of`, inlined). The proposal's option 4.2 «rules once per organisation, kind as a
-   join» therefore gains almost nothing on its own; only the untaken loop's per-signal rule read is O(rows).
+   join» therefore gains nothing: both are already O(organisations). Criterion 4's premise «drop from O(rows) to
+   O(organisations)» does not hold for these two functions; the O(rows) call is `order_member_step` (finding 1).
 4. Option 4.3 (early exit for an organisation with nothing to evaluate): not chosen. With finding 1 fixed, the empty
    organisations cost about the fixed call cost only, and an exit condition would need its own proof.
 
@@ -101,8 +103,10 @@ Total 76 ms, 12 rows written.
   `order_member_step` calls changes (O(unreleased take visits) → O(candidate visits)). `derived_exceptions_of` is also
   read by `team_visit_alerts` and `operations_exceptions`; their output is unchanged (equivalence test over all
   types), they only get cheaper.
-- **(b) SIG1-5 untaken loop:** read the `signal_untaken` threshold once per organisation into variables instead of a
-  `lateral` rule read per open signal. Same threshold, same rows, same `for update … skip locked`.
+- **(b) dropped after measuring:** the untaken loop already reads the threshold once per organisation (see A). A
+  rewrite into variables would also need a guard for a missing `signal_untaken` rule (today: no row, no escalation;
+  with a null threshold `after_threshold` would return the creation time and escalate at once), so it would add risk
+  for no gain. `evaluate_signals` is not changed.
 - **(c) not in this package unless (a)+(b) are not enough:** cutting the fixed per-call planning cost (for example
   one evaluation read for all organisations). It would restructure `evaluate_all_signals` and needs its own
   equivalence argument; `eng` reports the staging value after (a)+(b) first (criterion 7).
@@ -113,8 +117,16 @@ Total 76 ms, 12 rows written.
   candidate take visits (under way, or planned and past their block start); a seeded test with many future take visits
   and few candidates must show it (red today).
 - `private.effective_exception_rules` calls in one `evaluate_signals(org, true)` ≤ 3 (main read, the read inside
-  `derived_exceptions_of`, the untaken threshold), independent of the number of open signals (today 2 + open
-  signals).
-- `private.signal_kind_of`: stays ≤ the number of current P1 rows + 1 (already met; asserted so it cannot regress).
+  `derived_exceptions_of`, the untaken threshold), independent of the number of open signals (already met today;
+  asserted so it cannot regress).
+- `private.signal_kind_of`: immutable SQL, inlined into the main read (10 calls for 9 organisations); not asserted.
 
 AI label: measurement of fixed rules; no model; no test substitute; synthetic data only; D-35 rule A unchanged.
+
+## 6. After the change (local, same CI seed; CI and staging values follow in the PR)
+
+- pgTAP 208 (seed + 61 live takes of one member, 122 take visits, 1 candidate): `order_member_step` calls in one
+  `take_member_dropped` read **61 → 1** (red on `59a3f632`: CI `db` job 144679211192 «61»; green locally after 0205).
+- pgTAP 209 Part A: old (frozen 1153b34b body) and new return the same rows for every organisation, nine type lists
+  and eleven clock times; a mutant with `>` instead of `>=` at the block start is caught (5 assertions red).
+- Staging before/after (criterion 7): after the merge, as a `pg_stat_statements` delta over a named window.
