@@ -26,7 +26,7 @@ import {
 } from "@/features/home-plan/rules";
 import {
   SHIFT_BOX_PREFIX, SHIFT_PANEL_ID, cellNames, chosenStation, focusPanel, gapCountText, panelOpens, parseShiftKey, personMonth, shiftBoxId, shiftKey,
-  stationDays, stationGapCount, stationPlan, todoItems, todoWindow, TODO_DAYS, cellRuleMark, RULE_MARK_TEXT, type RuleMark, type Todo,
+  stationDays, stationGapCount, stationPlan, todoItems, todoWindow, TODO_DAYS, cellRuleMark, RULE_MARK_GLYPH, RULE_MARK_TEXT, type RuleMark, type Todo,
   hoursUnknownWindowText, todoCount,
 } from "@/features/home-plan/views";
 import { PAGE_LABEL } from "@/lib/auth/nav";
@@ -578,6 +578,8 @@ function ShiftCell({ plan, d, s, t, c, back, replaceHref, compact = false }: {
 
 // HEIM-VIEWS-F2 (CGR-321 (a)): the rule sign of a shift in the week box and the day card, sign and words (never colour
 // alone); «nicht bestätigt» in a filled box, «von Hand bestätigt» in an outlined one. Nothing when no rule is broken.
+// HEIM-VIEWS-F3 (CGR-322): the confirmed sign is an outlined ⚠, never ✓ (✓ means «in Ordnung» on A1), and its words
+// keep «Regelverletzung».
 function RuleSign({ mark, small = false }: { mark: RuleMark; small?: boolean }) {
   if (mark === "none") return null;
   const open = mark === "open";
@@ -585,7 +587,7 @@ function RuleSign({ mark, small = false }: { mark: RuleMark; small?: boolean }) 
     <span data-testid="heim-rule-sign" data-mark={mark}
       className={`inline-flex w-fit items-center gap-1 rounded px-1 font-semibold ${small ? "text-xs" : "text-sm"} ${
         open ? "bg-amber-100 text-amber-950" : "border border-amber-800 text-amber-900"}`}>
-      <span aria-hidden="true">{open ? "⚠" : "✓"}</span>
+      <span aria-hidden="true">{RULE_MARK_GLYPH[mark]}</span>
       {RULE_MARK_TEXT[mark]}
     </span>
   );
@@ -607,7 +609,9 @@ function Overview({ plan, todoPlan, today, prev, next, todayHref, hoursLine, not
   openHref: (t: Todo) => string; stationHref: (id: string) => string; replaceHref: (date: string, assignmentId: string) => string;
 }) {
   // HEIM-VIEWS-F2: today and the next 13 days, whatever week is shown; the day fields follow the shown week.
-  const todos = todoPlan ? todoItems(todoPlan, todoWindow(today)) : null;
+  // HEIM-VIEWS-F3 (AUT-309): while the hours line stands in the list, a shift whose only open rule is «Stunden nicht
+  // prüfbar» is counted there once, not again as a rule point.
+  const todos = todoPlan ? todoItems(todoPlan, todoWindow(today), { hoursLine: hoursLine !== null }) : null;
   const total = todos ? todoCount(todos.length, { hours: hoursLine !== null, notes: notesLine !== null }) : null;
   const planner = canPlan(plan.institution.role);
   return (
@@ -673,9 +677,10 @@ function Overview({ plan, todoPlan, today, prev, next, todayHref, hoursLine, not
                     <li key={d.date} className="grid justify-items-center gap-1" data-testid="heim-day-field" data-date={d.date} data-mark={d.mark}>
                       <span className="text-xs text-secondary">{d.weekday}</span>
                       <span className={`grid size-9 place-items-center rounded-lg text-sm font-bold ${
-                        d.tone === "gap" ? "bg-rose-800 text-white" : d.tone === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-stone-100 text-secondary"}`}>
+                        d.tone === "gap" ? "bg-rose-800 text-white" : d.tone === "rule" ? "bg-amber-100 text-amber-950"
+                          : d.tone === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-stone-100 text-secondary"}`}>
                         <span aria-hidden="true">{d.mark}</span>
-                        <span className="sr-only">{dayLabel(d.date)}: {d.tone === "gap" ? gapCountText(d.gaps) : d.tone === "ok" ? "alle Dienste besetzt" : "keine Vorgabe"}</span>
+                        <span className="sr-only">{dayLabel(d.date)}: {d.tone === "gap" ? gapCountText(d.gaps) : d.tone === "rule" ? `alle Dienste besetzt, ${RULE_MARK_TEXT.open}` : d.tone === "ok" ? "alle Dienste besetzt" : "keine Vorgabe"}</span>
                       </span>
                     </li>
                   ))}
@@ -686,7 +691,7 @@ function Overview({ plan, todoPlan, today, prev, next, todayHref, hoursLine, not
               </article>
             );
           })}
-          <p className="text-xs text-secondary">Feld: ✓ = alle Dienste des Tages besetzt · Zahl = so viele Dienste mit Lücke · – = keine Vorgabe · Farbe und Zeichen zusammen, nie Farbe allein.</p>
+          <p className="text-xs text-secondary">Feld: ✓ = alle Dienste des Tages besetzt, keine Regel offen · ⚠ = besetzt, eine Regel verletzt und nicht bestätigt · Zahl = so viele Dienste mit Lücke · – = keine Vorgabe · Farbe und Zeichen zusammen, nie Farbe allein.</p>
         </section>
       </div>
     </section>
@@ -700,7 +705,9 @@ function StationSwitch({ plan, stationId, keep }: { plan: Plan; stationId: strin
   return (
     <form method="get" action={HOME_PLAN_PATH} className="flex min-w-0 flex-1 items-center gap-2" data-testid="heim-station-switch">
       <Hidden values={keep} />
-      <label className="text-sm font-semibold" htmlFor="heim-station-select">Station</label>
+      {/* HEIM-VIEWS-F3 (UXR-389): below 640 px the label is hidden visually (it stays the select's name for screen
+          readers), so a long station name is not cut off at 390 px. */}
+      <label className="sr-only text-sm font-semibold sm:not-sr-only" htmlFor="heim-station-select">Station</label>
       {/* `key`: a new station from a link (not from this form) shows its own name, not the last choice. */}
       <select key={stationId} id="heim-station-select" name="station" defaultValue={stationId}
         className={`${input} min-w-0 flex-1 font-semibold sm:flex-none`} data-testid="heim-station-select">

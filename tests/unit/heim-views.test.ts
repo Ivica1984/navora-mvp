@@ -14,7 +14,7 @@ const cell = (date: string, station: string, shift: string, p: Partial<PlanCell>
   example: false, assigned: [], present: 0, grade_present: 0, missing: 1, status: "gap", ...p,
 });
 const ok = (date: string, station: string, shift: string, name = "Lea M.", id = "p1"): PlanCell => cell(date, station, shift, {
-  assigned: [{ assignment_id: `a-${date}-${station}-${shift}`, staff_id: id, display_name: name, grade: "fage_efz", absent: false, inactive: false }],
+  assigned: [{ assignment_id: `a-${date}-${station}-${shift}`, staff_id: id, display_name: name, grade: "fage_efz", absent: false, inactive: false, rules: [] }],
   present: 1, missing: 0, status: "ok",
 });
 
@@ -66,7 +66,7 @@ describe("HEIM-VIEWS A1 «Zu erledigen»", () => {
 
   it("names an absent person instead of a bare gap, without the absence kind", () => {
     const c = cell("2026-12-04", "r2", S, {
-      assigned: [{ assignment_id: "a9", staff_id: "p1", display_name: "Anna B.", grade: "nurse_hf_fh", absent: true, inactive: false }],
+      assigned: [{ assignment_id: "a9", staff_id: "p1", display_name: "Anna B.", grade: "nurse_hf_fh", absent: true, inactive: false, rules: [] }],
     });
     const [x] = todoItems(base([c]));
     expect(x.kind).toBe("absent");

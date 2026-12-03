@@ -4,7 +4,7 @@ import { expectOverview } from "./support/heim-views";
 
 // STG-DB-57014 criterion 6 (brief docs/agents/briefs/STG-DB-57014.md; ADR-243 (3); `uxa` gate). Before this package a
 // failed plan read on /heim showed only «Der Plan konnte nicht geladen werden.», with no way back except the browser's
-// reload. Now the line keeps its wording and gets one action «Neu laden» on the overview (A1), the station views and a
+// reload. Now the line keeps its wording and gets one action «Erneut laden» on the overview (A1), the station views and a
 // person's view; the page never shows an older plan or «Zu erledigen» while the read fails (HEIM-VIEWS-F2 criterion 3).
 // The failure is forced deterministically by revoking EXECUTE on `public.institution_plan` from `authenticated`
 // (42501): the same app path as the 8 s statement timeout (57014) on staging, a PostgREST error, with no timing
@@ -35,12 +35,12 @@ async function signIn(page: Page, email: string) {
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
 }
 
-/** The failure state: the reason as an alert, one enabled «Neu laden» outside the alert, and no plan of any kind. */
+/** The failure state: the reason as an alert, one enabled «Erneut laden» outside the alert, and no plan of any kind. */
 async function expectUnavailable(page: Page, width: number) {
   const box = page.getByTestId("heim-plan-unavailable");
   await expect(box).toBeVisible();
   await expect(box.getByRole("alert")).toHaveText(UNAVAILABLE);
-  const reload = box.getByRole("button", { name: "Neu laden" });
+  const reload = box.getByRole("button", { name: "Erneut laden" });
   await expect(reload).toBeVisible();
   await expect(reload).toBeEnabled();
   // The action is not inside the live region (it is not read out again with every announcement).
@@ -55,20 +55,20 @@ async function expectUnavailable(page: Page, width: number) {
   await reload.focus();
   await expect(reload).toBeFocused();
   const b = await reload.boundingBox();
-  expect(b, "«Neu laden» has a box").not.toBeNull();
+  expect(b, "«Erneut laden» has a box").not.toBeNull();
   expect(b!.height).toBeGreaterThanOrEqual(44);
   expect(b!.x).toBeGreaterThanOrEqual(0);
   expect(b!.x + b!.width).toBeLessThanOrEqual(width);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 }
 
-test.describe("STG-DB-57014: a plan that cannot be read offers «Neu laden» and never shows an older plan", () => {
+test.describe("STG-DB-57014: a plan that cannot be read offers «Erneut laden» and never shows an older plan", () => {
   test.afterAll(() => {
     restorePlan();
   });
 
   for (const width of [390, 1440]) {
-    test(`/heim at ${width} px: overview, station and person view show the reason and «Neu laden»; after success the plan`, async ({ page }) => {
+    test(`/heim at ${width} px: overview, station and person view show the reason and «Erneut laden»; after success the plan`, async ({ page }) => {
       test.setTimeout(120_000);
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await signIn(page, HOME);
@@ -104,7 +104,7 @@ test.describe("STG-DB-57014: a plan that cannot be read offers «Neu laden» and
       } finally {
         restorePlan();
       }
-      // Recovery with the keyboard, without a browser reload: the focused «Neu laden» reads again and the plan is shown.
+      // Recovery with the keyboard, without a browser reload: the focused «Erneut laden» reads again and the plan is shown.
       const reload = page.getByTestId("heim-plan-reload");
       await reload.focus();
       await page.keyboard.press("Enter");

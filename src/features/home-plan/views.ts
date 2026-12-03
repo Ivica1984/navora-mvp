@@ -4,7 +4,7 @@
 // a station role only her station (HEIM-ACL, migration 0202). Fixed rules, no AI.
 import {
   addDays, cellStatusText, dayLabel, daysBetween, gradeLabel, isWeekend, orderLine, personPlan, plannedHours, ruleText,
-  UNKNOWN_RULE_TEXT, weekdayShort, type AssignedPerson, type Plan, type PlanCell, type PlanningRule,
+  rulesReadable, UNKNOWN_RULE_TEXT, weekdayShort, type AssignedPerson, type Plan, type PlanCell, type PlanningRule,
 } from "./rules";
 import { shiftTimesText } from "./split";
 
@@ -66,8 +66,11 @@ export function focusPanel(panelOpen: boolean, topSafetyLine: boolean): boolean 
 // --- STG-DB-57014 criterion 6: the plan cannot be read ----------------------------------------------------------------
 /** The one line /heim shows instead of any plan when `institution_plan` fails (unchanged wording since HD-1). */
 export const PLAN_UNAVAILABLE_TEXT = "Der Plan konnte nicht geladen werden.";
-/** ADR-243 (3): the person reads the plan again herself; one read per press, never an automatic retry (`uxa` gate). */
-export const PLAN_RELOAD_LABEL = "Neu laden";
+/**
+ * ADR-243 (3): the person reads the plan again herself; one read per press, never an automatic retry (`uxa` gate).
+ * HEIM-VIEWS-F3 (UXR-390, criterion 7): the same word as every other «load again» in NAVORA (S-1, RLS4-C3, PERF1).
+ */
+export const PLAN_RELOAD_LABEL = "Erneut laden";
 
 // --- A1: «Zu erledigen» (from proposal B, founder answer 3) ----------------------------------------------------------
 export type TodoKind = "gap" | "absent" | "order" | "rule" | "inactive";
@@ -113,7 +116,8 @@ export function todoCount(items: number, lines: { hours: boolean; notes: boolean
  */
 export function unconfirmedRules(a: Pick<AssignedPerson, "rules" | "override_rules">): PlanningRule[] {
   const confirmed = new Set(a.override_rules ?? []);
-  return (a.rules ?? []).filter((r) => !confirmed.has(r));
+  // HEIM-VIEWS-F3 (CGR-324 (a)): unreadable `rules` has no known code; `unconfirmedRuleWords` names it as unknown.
+  return (rulesReadable(a) ? a.rules : []).filter((r) => !confirmed.has(r));
 }
 
 /**
@@ -121,14 +125,15 @@ export function unconfirmedRules(a: Pick<AssignedPerson, "rules" | "override_rul
  * when the database returned a rule code this app does not know that nobody confirmed (review R-1, fail closed).
  */
 export function unconfirmedRuleWords(a: Pick<AssignedPerson, "rules" | "override_rules" | "unknown_open">): string[] {
-  return [...unconfirmedRules(a).map(ruleText), ...((a.unknown_open ?? 0) > 0 ? [UNKNOWN_RULE_TEXT] : [])];
+  const unknown = !rulesReadable(a) || (a.unknown_open ?? 0) > 0;
+  return [...unconfirmedRules(a).map(ruleText), ...(unknown ? [UNKNOWN_RULE_TEXT] : [])];
 }
 
 /** CGR-321 (a): the rule sign of an assigned person: none, open (not confirmed) or confirmed by hand. */
 export type RuleMark = "none" | "open" | "confirmed";
 export function ruleMark(a: Pick<AssignedPerson, "rules" | "override_rules" | "unknown_open">): RuleMark {
   if (unconfirmedRuleWords(a).length > 0) return "open";
-  return (a.rules ?? []).length > 0 ? "confirmed" : "none";
+  return rulesReadable(a) && a.rules.length > 0 ? "confirmed" : "none";
 }
 /** The strongest sign of a cell (open before confirmed), for the week box and the day card. */
 export function cellRuleMark(c: Pick<PlanCell, "assigned">): RuleMark {
@@ -141,11 +146,19 @@ export function cellRuleMark(c: Pick<PlanCell, "assigned">): RuleMark {
   }
   return out;
 }
-/** Words for the sign, never colour alone. */
+/**
+ * Words for the sign, never colour alone. HEIM-VIEWS-F3 (CGR-322, criterion 1): a breach confirmed by hand keeps the
+ * word «Regelverletzung» and is shown without ✓ (✓ means «in Ordnung» on A1); wording proposal `cra`, final `uxa`.
+ */
 export const RULE_MARK_TEXT: Record<Exclude<RuleMark, "none">, string> = {
   open: "Regel verletzt, nicht bestätigt",
-  confirmed: "Regel von Hand bestätigt",
+  confirmed: "Regelverletzung von Hand bestätigt",
 };
+/**
+ * The glyph next to the words: ⚠ for both, never ✓ (CGR-322). The box tells them apart (filled = open, outlined =
+ * confirmed) together with the words; `uxa` (UX_REVIEW 2026-12-03): «outlined ⚠, not ✓».
+ */
+export const RULE_MARK_GLYPH: Record<Exclude<RuleMark, "none">, string> = { open: "⚠", confirmed: "⚠" };
 
 /**
  * Only what someone must decide, and only facts the database already decided: a shift with a gap; an assigned person
@@ -154,8 +167,11 @@ export const RULE_MARK_TEXT: Record<Exclude<RuleMark, "none">, string> = {
  * person is named instead of a bare gap (she is the reason); an order line replaces the gap line of its cell (the order
  * is the open step). A rule line stands next to these (a breach is not a gap). Ordered by day, station, shift start.
  * Never the absence kind (only «abwesend»). With `window`, only cells of those days (HEIM-VIEWS-F2, UXR-383).
+ * HEIM-VIEWS-F3 (AUT-309, criterion 4): with `hoursLine` (the page shows the hours line «ohne Stundenprüfung» of the
+ * same window inside the list, counted once in (n)), a person whose only open breach is `hours_unknown` is not a second
+ * rule point; with any other open breach (a known rule or one the app cannot read) the rule point stays.
  */
-export function todoItems(plan: Plan, window?: { from: string; to: string }): Todo[] {
+export function todoItems(plan: Plan, window?: { from: string; to: string }, opts: { hoursLine?: boolean } = {}): Todo[] {
   const station = new Map(plan.stations.map((s) => [s.id, s.name]));
   const shift = new Map(plan.shift_types.map((t) => [t.id, t]));
   const out: Todo[] = [];
@@ -188,6 +204,7 @@ export function todoItems(plan: Plan, window?: { from: string; to: string }): To
       if (a.absent || a.inactive) continue;
       const open = unconfirmedRuleWords(a);
       if (open.length === 0) continue;
+      if (opts.hoursLine && onlyHoursUnknownOpen(a)) continue;
       out.push({ kind: "rule", ...at, title: `${a.display_name} · ${where}`,
         sub: `Regel: ${open.join(", ")} · nicht bestätigt` });
     }
@@ -195,19 +212,34 @@ export function todoItems(plan: Plan, window?: { from: string; to: string }): To
   return out;
 }
 
-// --- A1: seven day fields per station --------------------------------------------------------------------------------
-export type DayField = { date: string; weekday: string; gaps: number; mark: string; tone: "ok" | "gap" | "none" };
+/** AUT-309: the person's open breaches are exactly `hours_unknown` (no other known code, nothing unreadable or unknown). */
+export function onlyHoursUnknownOpen(a: Pick<AssignedPerson, "rules" | "override_rules" | "unknown_open">): boolean {
+  if (!rulesReadable(a) || (a.unknown_open ?? 0) > 0) return false;
+  const open = unconfirmedRules(a);
+  return open.length === 1 && open[0] === "hours_unknown";
+}
 
-/** ✓ when every shift of the day with a rule is staffed, the number of shifts with a gap otherwise, «–» without a rule. */
+// --- A1: seven day fields per station --------------------------------------------------------------------------------
+export type DayField = { date: string; weekday: string; gaps: number; mark: string; tone: "ok" | "gap" | "rule" | "none" };
+
+/**
+ * ✓ when every shift of the day with a rule is staffed and no rule breach is open, the number of shifts with a gap
+ * otherwise, «–» without a rule. HEIM-VIEWS-F3 (CGR-323, PO decision «offenes Zeichen», criterion 2): a staffed day on
+ * which an assigned person (not absent, not inactive) breaks a rule nobody confirmed shows the open sign ⚠ instead of
+ * ✓, for every day of the shown week, also outside the 14 days of «Zu erledigen» (the list keeps its window). The
+ * cells carry `rules` for every day of the read range, so no extra read is needed. A confirmed breach does not open
+ * the sign (its words stand in Woche, Tag and the opened shift, criterion 1).
+ */
 export function stationDays(plan: Plan, stationId: string): DayField[] {
   return daysBetween(plan.from, plan.to).map((date) => {
     const cells = plan.cells.filter((c) => c.station_id === stationId && c.date === date);
     const gaps = cells.filter((c) => c.status === "gap").length;
     const ruled = cells.some((c) => c.status !== "no_rule");
+    const open = cells.some((c) => cellRuleMark(c) === "open");
     return {
       date, weekday: weekdayShort(date), gaps,
-      mark: gaps > 0 ? String(gaps) : ruled ? "✓" : "–",
-      tone: gaps > 0 ? "gap" : ruled ? "ok" : "none",
+      mark: gaps > 0 ? String(gaps) : open ? "⚠" : ruled ? "✓" : "–",
+      tone: gaps > 0 ? "gap" : open ? "rule" : ruled ? "ok" : "none",
     };
   });
 }

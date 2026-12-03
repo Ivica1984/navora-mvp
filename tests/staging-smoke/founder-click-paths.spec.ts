@@ -1502,7 +1502,7 @@ test("path 22: the home lead reads the overview, opens a station, a shift and th
   await expect(page.getByTestId("heim-week-cell").first()).toBeInViewport();
   // Criterion 1 (CGR-321 (a)): a rule sign in the week always carries its words (sign and words, never colour alone).
   for (const sign of await page.getByTestId("heim-week-table").getByTestId("heim-rule-sign").all()) {
-    await expect(sign).toHaveText(/Regel (verletzt, nicht bestätigt|von Hand bestätigt)/);
+    await expect(sign).toHaveText(/^⚠\s*(Regel verletzt, nicht bestätigt|Regelverletzung von Hand bestätigt)$/);
   }
   await clickAndSettle(page, weekCell(page, day, "Rhein 2", "F"));
   await expect(shiftCell(page, day, "Rhein 2", "F")).toBeVisible();
