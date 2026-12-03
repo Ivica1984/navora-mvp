@@ -15,6 +15,15 @@ on:
   push:
     branches: ['staging-smoke/**', recovery/main]
   workflow_dispatch:
+    # STG-SMK-SELECT (founder decision 2026-12-03, live session with `eng`): run only the named paths (plus the sign-in
+    # check), e.g. "22", to prove one path in a quiet window while the Free-tier database is throttled at times. Empty =
+    # every path. The verdict is then `green-selected`, never a full green (scripts/staging-smoke-select.mjs).
+    inputs:
+      paths:
+        description: 'Only these click paths, e.g. "22" or "12, 22" (empty = every path)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -56,7 +65,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90   # after a merge: up to 50 min for `ci`, up to 20 min for Render, then the click paths
     outputs:
-      verdict: ${{ steps.verdict.outputs.state }}            # green | red | precondition-missing (STG-SMK-PRE)
+      verdict: ${{ steps.verdict.outputs.state }}            # green | green-selected | red | precondition-missing
       precondition_missing: ${{ steps.pre.outputs.missing }} # secret NAMES only
       precondition_paths: ${{ steps.pre.outputs.paths }}
     permissions:
@@ -112,10 +121,18 @@ jobs:
           STAGING_SMOKE_PW_STATIONSLEITUNG2: ${{ secrets.STAGING_SMOKE_PW_STATIONSLEITUNG2 }}
           STAGING_SMOKE_PW_MITARBEIT: ${{ secrets.STAGING_SMOKE_PW_MITARBEIT }}
         run: node scripts/staging-smoke-preconditions.mjs >> "$GITHUB_OUTPUT"
+      # STG-SMK-SELECT: a manual selection of paths. The input reaches the script only as an environment value (never
+      # inside the shell text); a malformed or unknown path number fails the job before any path runs.
+      - name: Selected click paths (manual start only; empty = every path)
+        id: select
+        env:
+          SMOKE_PATHS: ${{ github.event_name == 'workflow_dispatch' && inputs.paths || '' }}
+        run: node scripts/staging-smoke-select.mjs >> "$GITHUB_OUTPUT"
       - name: Click paths on navora-staging
         id: paths
         continue-on-error: true
         env:
+          GREP: ${{ steps.select.outputs.grep }}
           GREP_INVERT: ${{ steps.pre.outputs.grep_invert }}
           STAGING_SMOKE_PW_KUNDEBS: ${{ secrets.STAGING_SMOKE_PW_KUNDEBS }}
           STAGING_SMOKE_PW_PFLEGEBS: ${{ secrets.STAGING_SMOKE_PW_PFLEGEBS }}
@@ -123,7 +140,7 @@ jobs:
           STAGING_SMOKE_PW_STATIONSLEITUNG: ${{ secrets.STAGING_SMOKE_PW_STATIONSLEITUNG }}
           STAGING_SMOKE_PW_STATIONSLEITUNG2: ${{ secrets.STAGING_SMOKE_PW_STATIONSLEITUNG2 }}
           STAGING_SMOKE_PW_MITARBEIT: ${{ secrets.STAGING_SMOKE_PW_MITARBEIT }}
-        run: npx playwright test --config playwright.staging-smoke.config.ts ${GREP_INVERT:+--grep-invert "$GREP_INVERT"}
+        run: npx playwright test --config playwright.staging-smoke.config.ts ${GREP:+--grep "$GREP"} ${GREP_INVERT:+--grep-invert "$GREP_INVERT"}
       # ORDER-F1 (c) (STG-SMOKE-1-F1): on red, the screenshot of each failed test, so the cause of a red last step can be
       # read. PNG files only (a browser masks a password field); never a trace, a video or error-context.md, which may
       # hold typed field values (playwright.staging-smoke.config.ts). Uploaded before a rerun, which clears the folder.
@@ -154,6 +171,7 @@ jobs:
         if: steps.paths.outcome == 'failure' && env.SERVED_BEFORE != '' && env.SERVED_AFTER != '' && env.SERVED_BEFORE != env.SERVED_AFTER && env.FAILED_PATHS != '' && env.FAILED_PATHS != '0'
         continue-on-error: true
         env:
+          GREP: ${{ steps.select.outputs.grep }}
           GREP_INVERT: ${{ steps.pre.outputs.grep_invert }}
           STAGING_SMOKE_PW_KUNDEBS: ${{ secrets.STAGING_SMOKE_PW_KUNDEBS }}
           STAGING_SMOKE_PW_PFLEGEBS: ${{ secrets.STAGING_SMOKE_PW_PFLEGEBS }}
@@ -161,7 +179,7 @@ jobs:
           STAGING_SMOKE_PW_STATIONSLEITUNG: ${{ secrets.STAGING_SMOKE_PW_STATIONSLEITUNG }}
           STAGING_SMOKE_PW_STATIONSLEITUNG2: ${{ secrets.STAGING_SMOKE_PW_STATIONSLEITUNG2 }}
           STAGING_SMOKE_PW_MITARBEIT: ${{ secrets.STAGING_SMOKE_PW_MITARBEIT }}
-        run: npx playwright test --config playwright.staging-smoke.config.ts --last-failed ${GREP_INVERT:+--grep-invert "$GREP_INVERT"}
+        run: npx playwright test --config playwright.staging-smoke.config.ts --last-failed ${GREP:+--grep "$GREP"} ${GREP_INVERT:+--grep-invert "$GREP_INVERT"}
       - name: Screenshots of the failed rerun
         if: steps.rerun.outcome == 'failure'
         uses: actions/upload-artifact@v4
@@ -180,6 +198,7 @@ jobs:
           RERUN_OUTCOME: ${{ steps.rerun.outcome }}
           PRECONDITION_MISSING: ${{ steps.pre.outputs.missing }}
           PRECONDITION_PATHS: ${{ steps.pre.outputs.paths }}
+          SELECTED_PATHS: ${{ steps.select.outputs.selected }}
         run: node scripts/staging-smoke-verdict.mjs
 
   # STAB1 (e): a red smoke (or an unmet precondition) is reported where `po` and `eng` read: a comment on the pull

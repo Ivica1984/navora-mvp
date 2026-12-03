@@ -102,8 +102,9 @@ describe("workflow and config catalogue (permission and negative tests)", () => 
     const paths = step("Click paths on navora-staging");
     expect(paths).toContain("id: paths");
     expect(paths).toContain("continue-on-error: true");
-    // STG-SMK-PRE: the only addition is the precondition's --grep-invert (empty when nothing is missing).
-    expect(paths).toContain('run: npx playwright test --config playwright.staging-smoke.config.ts ${GREP_INVERT:+--grep-invert "$GREP_INVERT"}\n');
+    // STG-SMK-PRE: the precondition's --grep-invert (empty when nothing is missing). STG-SMK-SELECT: the manual
+    // selection's --grep (empty on every push). No other flag.
+    expect(paths).toContain('run: npx playwright test --config playwright.staging-smoke.config.ts ${GREP:+--grep "$GREP"} ${GREP_INVERT:+--grep-invert "$GREP_INVERT"}\n');
     expect(step("Staging smoke verdict")).toContain("PATHS_OUTCOME: ${{ steps.paths.outcome }}");
   });
   it("writes SERVED_BEFORE before and SERVED_AFTER after the first run", () => {
