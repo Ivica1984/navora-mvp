@@ -1064,6 +1064,14 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control proposed:** an exceptions list counts each open cause once; a summary line and per-item lines must not count the same fact twice (AUT-309, PROPOSED, medium; `po`, `cra`, `uxa`).
 - **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
 
+**HEIM-VIEWS-F3 and STG-DB-57014 (`aia` 2026-12-03 14:18, review 133):**
+- Label check: brief HEIM-VIEWS-F3 (PO approved 12:39) and #2158 STG-DB-57014 (`e05b1ab2`, ready for review) are fixed view logic and fixed, checkable rules; no model, no provider, no data moved (D-35 rule A); no `aia` gate needed.
+- **Control adopted (closes with F3 on merge):** an exceptions list counts each open cause once (AUT-309 → F3 criterion 4, with the negative case «hours line missing → rule point stays»; red probe #2160).
+- **Control recorded:** one sign means one thing: a sign that reads as «in order» is never shown for a breach that is still open, inside or outside the list window (F3 criteria 1–2, CGR-322, CGR-323).
+- **Control recorded:** a proposer and the check that refuses its result read the same rule function (#2158: plan read, hand assignment and the candidate grid read one set function, frozen-copy equality in pgTAP 206). Any later planning agent must call that function, never a copy of the rules.
+- **Control proposed:** before work on an open item is claimed by a person, the item is shown to the role that can close it; a claim field is added only if double work is measured (AUT-311, PROPOSED, medium; `po`, `uxa`, `lca`).
+- **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1198,3 +1206,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-02 20:19 | `aia` | §12: block «HEIM-ACL station access»: label check (fixed access rules, no model, no `aia` gate); boundary «an agent never reads wider than the person it acts for»; control «one account ↔ roster link; staff station follows the roster; inactive roster row ends access» proposed (AUT-306, PROPOSED, medium); measure «absence recorded → gap order sent» (AUT-307, medium). No agent added or removed |
 | 2026-12-03 02:30 | `aia` | §12: block «HEIM-VIEWS station views and «Zu erledigen»»: label check (fixed view logic, no model, no `aia` gate); control «an agent never marks an item done or hides one» recorded; control «an exceptions list reads from today and names its window» proposed (AUT-308, PROPOSED, medium). No agent added or removed |
 | 2026-12-03 08:20 | `aia` | §12: block «HEIM-VIEWS-F2 follow-ups»: label check (fixed view logic, no model, no `aia` gate); AUT-308 control met on #2141 (closes on merge); control «fail closed on an unknown rule code» recorded; control «count each open cause once» proposed (AUT-309, PROPOSED, medium). No agent added or removed |
+| 2026-12-03 14:18 | `aia` | §12: block «HEIM-VIEWS-F3 and STG-DB-57014»: label check (fixed view logic and rules, no model, no `aia` gate); AUT-309 control adopted as F3 criterion 4; controls «one sign means one thing» and «proposer and check read the same rule function» recorded; control «show an open item to the role that can close it before a claim field» proposed (AUT-311, PROPOSED, medium). No agent added or removed |

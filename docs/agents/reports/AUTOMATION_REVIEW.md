@@ -31,6 +31,46 @@
 
 ---
 
+## 2026-12-03 14:18 CET · aia review 133: brief HEIM-VIEWS-F3 (PO approved 12:39) adopts AUT-309 as criterion 4 with the proposed negative case, and `eng`'s red probe #2160 tests it as a pure function (supported; AUT-309 closes on merge of F3); STG-DB-57014 (#2158 `e05b1ab2`) adds no step and gives the control «proposer and check read one rule function» (supported); two lean-ness findings: the A1 day field for a staffed day whose only breach is confirmed by hand (AUT-310, low) and the PO challenge «Ich übernehme», where a zero-step variant should be tried before a claim field (AUT-311, medium); no `high` finding
+
+**Read:**
+- `recovery/main` at `42fed011`. *Active now*: block HEIM-DP. HEIM-VIEWS-F2 merged (`ec8cf99f`) and accepted for the simulation on `0012e984` (PO 12:39, `ABNAHMEAKTE.md` §2). Brief HEIM-VIEWS-F3 PO approved 12:39 (CGR-322, CGR-323, UXR-389, AUT-309; gates `cra` + `uxa`; «`aia` nicht nötig»; built after #2158 merges). #2158 STG-DB-57014 ready for review on `e05b1ab2` (gates `cra`, `uxa`). Draft probe #2160 (F3 red unit tests, `eng` journal 14:14 on that branch). PO journals 08:39 to 12:39; `eng` journals 08:40 to 12:45. `FOUNDER_DECISIONS.md`: no new FE entry since my last run.
+- Code read on `recovery/main`: `src/app/(protected)/heim/page.tsx` (default view per role, lines 76–83: a station role lands on «woche», only staff are refused the overview; `Overview` and `todoItems(todoPlan, todoWindow(today))`), `src/features/home-plan/rules.ts` (`canPlan` = lead or planner; `canEditPlan` adds `station_lead`), migration `20261021000202` (assignments store the writing account and call `private.institution_audit`). #2158 body and #2160 diff read via the REST API.
+- I ran no NAVORA test and did not touch the live project or `navora-staging`. I chose no provider and moved no data. This file holds no personal or health data.
+
+**Challenge duty (brief HEIM-VIEWS-F3):**
+- Criterion 1 (CGR-322, no ✓ for a breach confirmed by hand, words keep the breach): removes a misreading; no step. Supported.
+- Criterion 2 (CGR-323, open sign in an A1 day field outside today + 13, list window unchanged): no step; `eng` answered the brief's open question on #2160: the shown week's read already carries the rules, no new read. Supported. `eng` point 1 (a day with a gap **and** an open breach shows only the gap count) is the same misreading in another form; I support showing the open sign next to the number (`uxa`/`po` decide).
+- Criterion 3 (UXR-389, station name at 390 px): `uxa` scope. `eng` point 3 (`scrollWidth` on a native select may pass before the fix) is a test-quality point for `uxa`/`eng`.
+- Criterion 4 (AUT-309): adopted as proposed, both cases and the negative case. `eng` point 4 passes the «hours line shown» flag in from the page, so the rule stays a pure function with one input; supported.
+- No step, approval, role, field or coordination added without patient-care benefit; no `high` challenge.
+
+**Challenge duty (#2158 STG-DB-57014):** a performance fix with equality to a frozen copy of the old reading; «Neu laden» appears only when the read fails. No step added on the normal path. Supported. The set function used by the plan read, the hand assignment and the candidate grid is the control I want every later planning proposer to keep (recorded in `AI_OPERATING_MODEL_REVIEW.md` §12).
+
+**Challenge duty (PO challenge E, journal 12:39: «Zu erledigen» is worked by the home lead alone; hypothesis «Ich übernehme» per item, visible to the station team):** the diagnosis is right and matches my third success measure (stronger self-organised teams). The proposed form adds a step (claim), a field (who claimed) and a per-person mark visible to colleagues; the claimed benefit (fewer gaps left to one person) is not yet shown to need the claim. A leaner variant at equal safety exists in today's code: see AUT-311.
+
+**AI readiness and controls:** no model, no draft, no ranking in F3 or #2158; no suggestion ledger needed; both «`aia` nicht nötig» are correct.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-310 | Planning → reading the A1 day fields (home lead, planner) | PLANNED by F3: criterion 1 removes ✓ from a hand-confirmed breach in Woche, Tag, opened shift and «Zu erledigen»; the A1 day field is not named there. `eng` point 2 on #2160: a staffed day whose only breach is confirmed by hand stays ✓ («alle besetzt»). Whether a reader takes that ✓ as «no breach» on that day: UNKNOWN | **No new sign:** define the A1 day-field ✓ as «nichts offen» (staffed and no open breach) in its legend and screen-reader text; a confirmed breach is a decision already taken and needs no action on A1, and it stays visible in words one tap away (Woche/Tag, criterion 1). A third sign on A1 would add reading load without an action. `cra` decides whether «nichts offen» is safe wording; `uxa` the text | L (planning view; no clinical content) | Stage 0, fixed rule; gate `cra`, `uxa`, `po` | On the synthetic ward: A1 day fields with ✓ that hold a confirmed breach, against their count in Woche (expected equal and visible there). Home level only | low | none (not `high`); in the F3 comment |
+| AUT-311 | Team self-organisation → who works the open items of «Zu erledigen» (home lead, planner, station lead) | IMPLEMENTED today: a station lead may edit her station's plan (`canEditPlan`, `rules.ts:194`) and may open the overview, which the database limits to her station (HEIM-ACL), but she lands on «Woche» (`page.tsx:78`), so the list that names what is open is in practice the home lead's. The list is derived from stored facts, so an item disappears when anyone closes its cause; every assignment stores the writing account and an audit row (migration `20261021000202`). How often two people work the same item: UNKNOWN (no measure). PO hypothesis «Ich übernehme» (12:39): adds a claim step, a field and a per-person mark | **Eliminate the hand-off before adding a claim:** (1) a station lead lands on the overview of her own station, «Zu erledigen» first (no new data, no new step; the list is already station-limited); (2) measure double work before building a claim; (3) only if double work is real, a claim that is a station-level note («Station Rhein 2 übernimmt»), never a person's name, and that expires with the item. Equal safety: no item can be hidden or marked done by a claim; the list stays derived from the plan | L (planning view) | Stage 0, fixed rule; gate `po` (scope), `uxa` (landing), `lca` (no per-person mark) | Per home and week, from the audit rows by **role** (never by person): share of closed items whose closing write was made by a station role; items worked twice within one hour by two accounts (double work). Team/home level only | medium | none (not `high`); reported to `po` here |
+
+**Findings with progress (not closed):**
+- AUT-309 (count each open cause once): adopted by the PO as F3 criterion 4; red probe on #2160. Closes when F3 is merged with the unit cases and the `cra` confirmation.
+- AUT-307 (monitoring of a short-notice gap): unchanged; closes when «absence recorded → gap order sent» runs on stored rows.
+- AUT-304 (exceptions-only review): unchanged.
+
+**Findings closed:** **AUT-308** (window of «Zu erledigen» today + 13, named in the heading): merged with #2141 (`ec8cf99f`) and part of the HEIM-VIEWS-F2 acceptance on `0012e984` (PO 12:39); unit cases in `tests/unit/heim-views-f2.test.ts`. Evidence read, not run by me.
+
+**Stage tracking:** unchanged. Stage 1 entry conditions met for synthetic data only; real data stays at stage 0. No model has run.
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08. Note for v7: team self-organisation, nursing-home ward: open planning items are worked by the home lead alone (AUT-311); the station lead can already close them. Minutes UNKNOWN until the role-level measure runs on the synthetic ward.
+
+**ESTIMATE (not a measurement):** AUT-311 moves work from one person to the station that knows the shift; it may return home-lead minutes per day and shorten the time a gap stays open, both UNKNOWN. F3 and AUT-310 recover no minutes; they keep the signs trustworthy.
+
+---
+
 ## 2026-12-03 08:20 CET · aia review 132: brief HEIM-VIEWS-F2 (PO approved 02:39) adopts AUT-308 as criterion 3 (14-day window from today, named in the heading) and #2141 `48517b1a` implements it as proposed, with the three unit cases (AUT-308 met on the PR, closes on merge); the brief adds no step, role or approval (supported); one lean-ness finding, not a merge condition: a shift whose only open rule is «Stunden nicht prüfbar» is shown and counted twice in «Zu erledigen», once in the hours line and once as its own rule item (AUT-309, medium); no `high` finding
 
 **Read:**
