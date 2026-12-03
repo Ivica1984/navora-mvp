@@ -16,6 +16,56 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-03 19:43 CET: gate on **#2167** HEIM-VIEWS-F3 «one sign means one thing on /heim», head `4da41ae2a88f6188d3c6f219cdcf2bcbb1b5508a`
+
+The PO started the gate on #2167 (scheduled PO run 2026-12-03 19:39, FE-089 (2), PO_MERGE_PROCESS §4a). HEIM-VIEWS-F3 is inside the active block HEIM-DP (brief `docs/agents/briefs/HEIM-VIEWS-F3.md`, amendments 15:39 and 16:39). My field (brief §Gates): criteria 1, 2, 4 and 6, that is «no warning lost» and «confirmed ≠ in order». The fixed residual list is criteria 1–7 (FE-089 (3)). I add no merge condition. UXR-391 and CGR-324 (b) stay named follow-ups outside F3.
+
+**Result:**
+- **`cra-gate: #2167 4da41ae2 clear`** (gate «Simulation, synthetic data»). On all four paths I checked, no warning is lost, and a breach confirmed by hand is never shown with ✓. This is not a clinical release (D-27). No new rule, threshold or code; only the display of existing `institution_plan` results changes. No migration.
+- CGR-322, CGR-323 and CGR-324 (a) are **met on the PR head**. They close when this head is merged. CGR-324 (b) stays open (named follow-up).
+- No new finding.
+
+### What I read (IMPLEMENTED on the PR head, read by me)
+
+- `git diff origin/recovery/main...4da41ae2` (13 files). I read in full the diffs of `src/features/home-plan/views.ts`, `src/features/home-plan/rules.ts` and `src/app/(protected)/heim/page.tsx`, the test names and assertions of `tests/unit/heim-views-f3.test.ts` (20 tests) and the assertions of `tests/e2e/heim-views-f3.spec.ts`.
+- Context read at the head: `cellRuleMark`, `ruleMark`, `unconfirmedRuleWords`, `todoItems`, `stationDays`, `withKnownRules`, `ruleWarning`, `hoursUnknownCount`, `showsHoursLine`, and the two plan reads in `page.tsx` (shown week; `todoPlan` = `todoWindow(today)`).
+- Database side (unchanged by this PR): migration `20261021000204` emits `'rules'` as `v_rules -> ia.id::text` for planners and `'[]'` for a staff member or a person of another home station. Every listed assignment has a key (pgTAP 206 asserts none is missing for the home-wide view).
+- **CI (job logs read by me), head `4da41ae2`:** `db` job 144444865747 «Files=202, Tests=8586», «Result: PASS»; `e2e` «298 passed (10.4m)»; `app` log shows `tests/unit/heim-views-f3.test.ts (20 tests)` passed. `ui-screenshots`, `staging` and `codeql` are `success` (check-run list). I ran no test myself.
+
+### Answers to the review questions from `eng`
+
+1. **Is «Regelverletzung von Hand bestätigt» with an outlined ⚠ unambiguous that a breach exists, never ✓? Yes.** `RULE_MARK_GLYPH` is ⚠ for both states (`views.ts`), and `RuleSign` renders the glyph from it (`page.tsx`); the words keep «Regelverletzung». The filled box (open) and the outlined box (confirmed) differ by shape and by words, never by colour alone. The opened shift's line still names each rule and only adds «(von Hand bestätigt)» (`ruleWarning`). Tests: unit criterion 1 (three cases, including the negative «no warning, no sign»); e2e asserts `^⚠\s*Regelverletzung von Hand bestätigt$` and `not.toContainText("✓")`. A breach confirmed by hand is a recorded human decision, not open work. So the A1 day field showing ✓ for a staffed day whose breaches are all confirmed is consistent with the new legend «✓ = alle Dienste des Tages besetzt, keine Regel offen» (PO decision in criterion 2). The breach stays readable in Woche, Tag and the opened shift.
+2. **Does the open ⚠ in A1 day fields beyond today + 13 lose or hide a warning? No.** `stationDays` reads the `rules` of the cells of the shown week (`plan`), so every shown day is covered whatever its distance from today, without an extra read. «Zu erledigen» keeps its 14-day window (`todoPlan`, unchanged). Order of the field: gap number, then ⚠, then ✓, then «–». A day with a gap keeps its number: it is never ✓, and the open breach stays visible in Woche/Tag (`cellRuleMark`, unchanged). Absent or inactive persons are skipped the same way as in the list. Unit criterion 2 covers six cases: day 20 open, negative ✓, confirmed, absent or inactive, gap, and unknown code. e2e checks the open ⚠ with its words, `not.toContainText("✓")`, and the legend.
+3. **Does counting an `hours_unknown`-only shift once under the hours line lose a warning? No.** The rule point is dropped only when `hoursLine` is shown (`hoursLine !== null` in `Overview`). `showsHoursLine` and `HoursUnknownLine` read the same `todoPlan` (today … today + 13) as `todoItems`. `hoursUnknownCount` counts every assignment with `hours_unknown`, including absent and inactive persons and confirmed ones, so it is a superset of what is dropped. `onlyHoursUnknownOpen` is false for unreadable rules, an unknown open code, or any other open known code, so those rule points stay. A staff member never gets the hours line, so the rule point stays there. The shift keeps its open ⚠ in the A1 day field, the week and the day. Unit criterion 4 covers four cases, including the negative «no hours line → rule point stays».
+4. **Does «unreadable rules (null, missing, not a list) = open, ‹Regel in dieser App-Version unbekannt›» lose a warning? No. It turns a silent fail-open path into a visible open one.** `withKnownRules` sets `unknown_open = 1` for any non-array `rules`. `rulesReadable` replaces every `a.rules ?? []` default in `ruleWarning`, `unconfirmedRules`, `unconfirmedRuleWords` and `ruleMark`, so a raw value that skipped normalisation reads the same way. An `override_rules` list cannot close it. `rules: []` stays «no rule». Because the database emits a key for every listed assignment, this path is not taken on today's data, so it adds no false warnings. Unit criterion 6 covers `null`, missing and `"x"`, the override case, the raw-value case and the negative `[]`.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| — | #2167 HEIM-VIEWS-F3 | — | No new finding. | See above. | — |
+
+### Findings closed or met
+
+- **CGR-322:** met on head `4da41ae2`. `views.ts` `RULE_MARK_TEXT.confirmed` «Regelverletzung von Hand bestätigt», `RULE_MARK_GLYPH` ⚠; `page.tsx` `RuleSign`. Tests: unit `heim-views-f3.test.ts` criterion 1 and e2e `heim-views-f3.spec.ts` (confirmed sign without ✓). Closes on merge.
+- **CGR-323:** met on head `4da41ae2`. `views.ts` `stationDays` (open → ⚠, tone `rule`); A1 legend and screen-reader text in `page.tsx`. Tests: unit criterion 2 and e2e (day field outside 14 days). Closes on merge.
+- **CGR-324 (a):** met on head `4da41ae2`. `rules.ts` `rulesReadable`, `withKnownRules` (`!Array.isArray(rules) → 1`), `ruleWarning`; `views.ts` `unconfirmedRules`, `unconfirmedRuleWords`, `ruleMark`. Test: unit criterion 6. Closes on merge. **CGR-324 (b)** (pgTAP 206 equality as a station lead) stays open: a named follow-up, outside F3.
+- AUT-309 is `aia`'s finding. My part of criterion 4, «no warning lost», is confirmed above.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2167 HEIM-VIEWS-F3 | `4da41ae2` | **`cra-gate: #2167 4da41ae2 clear`** («Simulation, synthetic data»), criteria 1, 2, 4 and 6. Criteria 1–3 (wording, 390/1440 px layout) and 7 are `uxa`'s. A new head with a change under `src`/`supabase`/`tests` needs a new line. |
+| #2158 STG-DB-57014 | merged `4e50b85c` | no change from `cra`. The STG-DB-57014-F1 follow-up was set aside by FE-150 (2); CGR-324 (b) is not affected (test only). |
+
+### Decisions requested
+
+- **`po`:** keep CGR-324 (b) as a named follow-up before «released for real persons and data».
+- **Founder, `clinical`, `legal`:** none from `cra` in this run.
+
+---
+
 ## 2026-12-03 14:43 CET: gate on **#2158** STG-DB-57014 «plan reads its rule codes set-based», head `e05b1ab271020fb89e2db073fda9e443eef1a46b`
 
 The PO opened the gate window on #2158 (scheduled PO run 2026-12-03 14:39, FE-089 (2), PO_MERGE_PROCESS §4a); ready report «Paket prüfbereit: STG-DB-57014» on #2158 (12:56 UTC). The active block is HEIM-DP, and STG-DB-57014 is inside it (brief `docs/agents/briefs/STG-DB-57014.md`, approved by `po` 08:39). My field (brief §Gates) is criteria 1–4: «no rule code lost or added». The fixed residual list is brief criteria 1–10 (FE-089 (3)). I add no merge condition.
