@@ -81,3 +81,13 @@ Gates unchanged: `cra` (criteria 1, 2, 4, 6), `uxa` (criteria 1–3, 6 wording, 
 3. **UXR-389 (restated):** at 390 px the chosen station name of 24 characters is fully visible in `heim-station-select`: inner width (`clientWidth` minus padding) ≥ measured text width of the chosen name in its computed font plus 24 px for the arrow; shown red before the change. At most three control rows (counted by distinct `top` values); nothing operable dropped; the label stays available to screen readers; from 640 px nothing changes. `eng` builds the layout of proposal (A) (station choice alone on row 1 below 640 px; «‹ Übersicht» before Tag/Woche/Monat; «Heute» next to the period nav). If `uxa` rejects (A) in the gate, the fallback is (B): the brief's remedy plus the known limit «names over about 18 characters are cut at 390 px», with an 18-character e2e name; then the restated test is not required.
 
 Reason: a cut station name is the only visible station name below 1024 px; two stations with the same prefix could be confused (continuity, value order 2). Fixed residual list unchanged in number (criteria 1–7).
+
+## PO status 2026-12-03 20:39 (scheduled PO run; signal (b): `uxa-gate` and `cra-gate` `clear` on `4da41ae2`)
+
+**Merged, not yet accepted.** #2167 merged on head `4da41ae2` → `af143315` ([record](https://github.com/Ivica1984/navora-mvp/pull/2167#issuecomment-7390077632)). Gate «Simulation, synthetische Daten». Gate lines: `uxa` [7388574790](https://github.com/Ivica1984/navora-mvp/pull/2167#issuecomment-7388574790) (wording «Regelverletzung von Hand bestätigt», layout (A)); `cra` [7388609328](https://github.com/Ivica1984/navora-mvp/pull/2167#issuecomment-7388609328) (criteria 1, 2, 4, 6; no warning lost). CGR-322, CGR-323, CGR-324 (a), AUT-309, AUT-310, UXR-389 and UXR-390 are met on the merged head per the gate reports and close with the acceptance.
+
+Open for the acceptance (no new condition, §5, FE-150 (7)(b)(d)): `ci` green on the merge commit; `staging-smoke` path 22 green in one run on `af143315` or a later commit with the same app code and migration (the cause of any red run named); `ci-repeat` 10/10 (`db`, `e2e`) on an integrated commit that contains `af143315`, together with STG-DB-57014 and HEIM-ACL.
+
+Named follow-ups after the window, no slot, not conditions (FE-089 (3), §4a (4)): UXR-391, UXR-392 (a gap day hides an open breach in the A1 field), UXR-393 (panel and box use different state words), AUT-312 (screen-reader text of ✓ lacks «keine Regel offen»), CGR-324 (b).
+
+AI label: fixed view logic and texts; no model; no test substitute; synthetic data only; D-35 rule A unchanged. PO did not run tests locally.
