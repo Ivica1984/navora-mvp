@@ -285,9 +285,24 @@
       "required": [
         "SET search_path TO ''",
         "STABLE",
+        "private.institution_rule_breaches_set(array[p_staff_id], array[p_shift_type_id]",
+        "array[p_work_date], array[p_self]"
+      ]
+    },
+    {
+      "name": "private.institution_rule_breaches_set",
+      "required": [
+        "SET search_path TO ''",
+        "STABLE",
+        "institution_shift_span",
         "institution_shift_minutes",
         "institution_monthly_targets",
+        "n.id is distinct from c.self_id",
+        "'shift_model'",
+        "'rest'",
+        "'consecutive'",
         "month_target_full",
+        "pensum_full",
         "hours_unknown"
       ]
     },
@@ -310,9 +325,11 @@
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''",
+        "SET jit TO 'off'",
         "is_institution_member",
         "institution_shift_days",
-        "institution_rule_breaches",
+        "institution_rule_breaches_set",
+        "v_rules -> ia.id::text",
         "institution_staff_wishes",
         "month_targets",
         "institution_my_station",

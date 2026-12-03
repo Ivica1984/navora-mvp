@@ -34,6 +34,7 @@ import { MonthTargetChoice } from "./month-target-choice";
 import { NotConsideredList, RuleLowerBox, RuleNotesPanel } from "./rule-notes-view";
 import { PanelFocus } from "./panel-focus";
 import { BoxFocus } from "./box-focus";
+import { PlanUnavailable } from "./plan-unavailable";
 
 // HD-1 / HD-2 (founder 2026-11-20; Blueprint §5.4 P4): the home plans its own staff. Week, month, plan per staff member
 // and the home's own settings. Every status comes from `institution_plan` (one source); every write is a database
@@ -232,7 +233,8 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
       )}
 
       {!plan ? (
-        <p role="alert">Der Plan konnte nicht geladen werden.</p>
+        // STG-DB-57014 criterion 6: the reason and «Neu laden»; no plan, no «Zu erledigen», nothing older shown instead.
+        <PlanUnavailable />
       ) : view !== "einstellungen" && (plan.stations.length === 0 || plan.shift_types.length === 0) ? (
         <EmptyHome plan={plan} back={back} weekStartDate={rangeFor("woche", today).from} settingsHref={href({ ansicht: "einstellungen" })} />
       ) : view === "uebersicht" ? (
