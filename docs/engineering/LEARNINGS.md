@@ -27,6 +27,18 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-03 / Arbeitsweise, Lauf 09:10, #2152] Gelernte Lektion (Arbeitsweise): Fünfte Wiederholung: `CLAUDE.md` und LEARNINGS aus dem Repository lesen, nicht aus dem Sitzungskontext
+- **Was war das Fehlerbild?** Im Lauf 09:10 habe ich den roten `ci-repeat`-Versuch analysiert und den Fix #2152 gebaut. Diese Datei habe ich dabei nicht gelesen. Die Lektion stand nicht im Fix-Commit `b171b2e9`. Ich habe sie erst nachgetragen, als `CLAUDE.md` neu eingelesen wurde.
+- **Was war die technische Ursache?** Kein Softwarefehler. Der Sitzungskontext enthielt eine alte Fassung von `CLAUDE.md`, die LEARNINGS nicht nennt. Ich habe mich auf diese Fassung verlassen statt auf die Datei im Repository. Das ist dieselbe Ursache wie in der Lektion vom 2026-11-28 (HD-PEN-HAND-F1).
+- **Die verbindliche Lösungsregel ab jetzt:** Der erste Lesebefehl jedes Laufs ist `cat CLAUDE.md docs/engineering/LEARNINGS.md` aus dem ausgecheckten `recovery/main`, vor *Active now*. Ein Fix-Branch bekommt seine Lektion im ersten Commit.
+- **Abgesichert durch:** OPEN (Arbeitsweise; Prüfung durch `po` am Review, Punkt 7 oben).
+
+### [2026-12-03 / Abnahme HEIM-VIEWS-F2, `ci-repeat` 47064321249, e2e-Job 144107372775; Fix #2152] Gelernte Lektion: Nach einem Klick, der einen Lesevorgang startet, auf dessen Ende warten, bevor die Testbedingung zurückgesetzt wird
+- **Was war das Fehlerbild?** `s1-safety-signals-unavailable.spec.ts:50` (`/field`, 390 px) war in 1 von 10 e2e-Läufen rot: Der Klick auf «Erneut laden» lief in ein Timeout, das Element war zuerst deaktiviert und dann «detached from the DOM». Die Wiederholung desselben Jobs war grün.
+- **Was war die technische Ursache?** Der Test klickte bei entzogenem `execute` auf `my_signals` auf «Erneut laden». Die Prüfung «Zeile bleibt» war sofort erfüllt, noch mit dem alten Text. Danach gab `finally` das Recht zurück, während der Lesevorgang noch lief. Kam dieser Lesevorgang erst nach der Rückgabe an der Datenbank an, gelang er und entfernte die Zeile. Der Wiederherstellungs-Klick fand dann keinen Knopf mehr. Die Prüfung «bleibt rot» konnte also auch ins Leere laufen.
+- **Die verbindliche Lösungsregel ab jetzt:** Ein Test, der eine Fehlerbedingung herstellt (Grant entzogen, Dienst gestoppt) und dann eine Aktion auslöst, wartet auf das sichtbare Ende dieser Aktion (Knopf wieder aktiv, Statusattribut, Antwort), bevor er etwas prüft oder die Bedingung zurücksetzt. Eine Prüfung, die schon vor der Aktion wahr war, beweist nichts über die Aktion.
+- **Abgesichert durch:** `tests/e2e/s1-safety-signals-unavailable.spec.ts` wartet nach dem ersten Klick auf `toBeEnabled()` (#2152). Ein Restfall ist OPEN: ein 30-s-Poll, der beim Klick schon läuft.
+
 ### [2026-12-02 / Arbeitsweise, PR #2093 (geschlossen, ersetzt durch #2092)] Gelernte Lektion: Vor einem Fix zuerst LEARNINGS und offene PRs anderer Sitzungen lesen
 - **Was war das Fehlerbild?** In einem geplanten Lauf habe ich den roten Pfad 9 analysiert und den Fix #2093 gebaut und als prüfbereit gemeldet. Dabei fehlten zwei Dinge. (1) Die Lektion und die Zeile «Lektionen:» fehlten im ersten Kopf (`da814a17`). Ich musste nach der Meldung einen zweiten Kopf schieben (`81e6a81a`). (2) Die Sitzung, die R6 schreibt, arbeitete zur selben Zeit am selben Befund (#2092). `po` hat #2093 als überholt geschlossen. Das kostete zwei vollständige CI-Läufe und einen doppelten Review-Aufwand.
 - **Was war die technische Ursache?** Kein Softwarefehler. Ich habe diese Datei zu Beginn des Laufs nicht gelesen. Vor dem Anlegen eines neuen Fix-Branches habe ich nicht geprüft, ob die Schreib-Sitzung des betroffenen Pakets (R6) den Befund schon bearbeitet. Die Liste der offenen PRs las ich nur zu Beginn, #2092 entstand danach.
