@@ -362,6 +362,17 @@ test("path 5: the home orders a gap externally, the Basel nurse takes it, the ho
   if ((await postcode.inputValue()) === "") await postcode.selectOption("4051");
   for (const box of await review.getByTestId("heim-order-tag").all()) if (await box.isChecked()) await box.uncheck();
   await review.locator('[data-testid="heim-order-tag"][value="C1"]').check();
+  // STG-SMK-P5-GRADE (staging-smoke 47023833435 on 15cebcfd, root cause #2120 7367383920): the picked gap can be a
+  // headcount gap whose grade is already present; `institution_prepare_gap_order` (0183) then fixes no grade and the
+  // review shows an empty «Stufe» select, so «Prüfen» runs no preview and no «Senden» appears. The home chooses HF
+  // there, as paths 6 and 9 do; when the grade is fixed the review names it and it must be HF. Test code only.
+  const grade = review.getByTestId("heim-order-grade");
+  if ((await grade.count()) > 0) {
+    console.log(`staging-smoke path 5: ${day} Rhein 2 F has no fixed grade (headcount gap); the home chooses HF`);
+    await grade.selectOption("nurse_hf_fh");
+  } else {
+    await expect(review.getByTestId("heim-order-review-grade")).toHaveText(/^HF /);
+  }
   await clickAndSettle(page, review.getByTestId("heim-order-check"));
   // UXR-269: wait for the checked screen (its summary names C1 only) before «Senden».
   await expect(review.getByTestId("heim-order-send-summary")).toHaveText(/Tätigkeiten: C1 · [^,]*$/);
