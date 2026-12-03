@@ -16,6 +16,59 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-03 07:42 CET: gate on **#2141** HEIM-VIEWS-F2 «follow-ups from the HEIM-VIEWS gates», head `48517b1a142c109c05695aa890473ba1d5431c14`
+
+The PO opened the gate window on #2141 (BK build phase 2, FE-089; scheduled PO run 2026-12-03 07:39); ready report [7369408422](https://github.com/Ivica1984/navora-mvp/pull/2141#issuecomment-7369408422). Block HEIM-DP is active; HEIM-VIEWS-F2 is inside it. My field (brief §Gates): criteria 1–3, «no warning lost; display confirmed / not confirmed; CGR-321 (a)+(b)». Fixed residual list (FE-089 (3)): brief criteria 1–10 plus `eng` review R-1/R-2 as built. I add no merge condition.
+
+**Result:**
+- **`cra-gate: #2141 48517b1a clear`** (gate «Simulation, synthetic data»). CGR-321 (a) and (b) are met on this head by code and tests (closes on merge). Not a clinical release (D-27); no new clinical rule, no threshold.
+- Two advisory findings for named follow-ups, not merge conditions: **CGR-322** (S3, wording and sign of the confirmed state) and **CGR-323** (S3, overview of a week beyond the 14-day window).
+
+### What I read (IMPLEMENTED on the PR head, read by me)
+
+- `git diff origin/recovery/main...48517b1a` (14 files). In full: `src/features/home-plan/rules.ts` and `views.ts` diffs, the `page.tsx` diff, `rule-notes-view.tsx`, `queries.ts` (`getPlan` → `withKnownRules`), the unit file `tests/unit/heim-views-f2.test.ts` (test titles and cases) and the e2e diff of `heim-views.spec.ts`.
+- **Sign (criterion 1).** `ruleMark` (`views.ts:121-126`): «open» when any known current rule is not in `override_rules` or `unknown_open > 0`; «confirmed» when rules exist and all are confirmed; else none. `cellRuleMark` (`views.ts:128-137`) takes the strongest sign of the cell, open before confirmed, and skips absent and inactive persons. `RuleSign` (`page.tsx:579-591`) renders sign and words (never colour alone): filled «⚠ Regel verletzt, nicht bestätigt», outlined «✓ Regel von Hand bestätigt». It is in the week box (`page.tsx:833`, also in the box's `aria-label`, `:826`) and in the day card (`:864`). The source is the same as `ruleWarning`; the rule check itself is unchanged (no database function changed).
+- **Fail closed for unknown rule codes (R-1).** `withKnownRules` (`rules.ts:264-301`) counts unknown codes that are not confirmed, from the raw arrays before the filter, as `unknown_open`. `ruleWarning` (`rules.ts:263`) then never says «(von Hand bestätigt)» while an unknown open code exists. An unknown code confirmed by hand shows nothing (named limit; before F2 such a code was dropped silently too, so nothing is lost against `recovery/main`).
+- **«Zu erledigen» (criterion 2).** `todoItems` (`views.ts`) adds `rule` items (only unconfirmed rules, in words, «· nicht bestätigt») and `inactive` items («nicht mehr aktiv · noch eingeteilt», action «Öffnen»). The staffing logic per cell is unchanged against `recovery/main` (absent/inactive first, else open order, else gap); a rule item stands next to it, because a breach is not a gap.
+- **Window (criterion 3).** `todoWindow(today)` = today … today + 13 (`views.ts`); `today` = `zurichToday()` (`page.tsx:45`). A1 reads this window in its own `institution_plan` call (`page.tsx:87-90`), through the same `getPlan` → `withKnownRules`. If it cannot be read, A1 says so as an alert (`heim-todo-unreadable`) and never «Nichts zu erledigen».
+- **CI (job logs read by me), `ci` 47044646297 on `48517b1a`:** `app` 144041285311 «Test Files 203 passed», «Tests 2473 passed»; `db` 144041285367 «Files=200, Tests=8544», «Result: PASS»; `e2e` 144041285296 «294 passed», with «HEIM-VIEWS-F2 at 390 px / at 1440 px: the rule sign of a shift in the week and the day, open and confirmed» ✓; `ui-screenshots`, `staging` and `codeql` `success` (check-run list). I ran no test myself.
+
+### Answers to the review questions from `eng`
+
+1. **Does the 14-day window lose a warning? No warning is lost; one view gives less overview (CGR-323, advisory).** Inside today … today + 13 every unconfirmed breach is a list item (unit «lists an assigned person with a rule breach nobody confirmed»; negative «does not list a breach confirmed by hand»). Every shown station week and day carries the sign (e2e at 390 and 1440, week and day, open and confirmed, negative on Spät). The station month («!»), P1 and the opened shift still show `ruleWarning`. Past days are no longer listed; that is right for planning, and their shifts still carry the sign. What changes: on A1, when the planner browses to a week after day 14, the list shows only the fixed window (the heading says so), and the A1 day fields show «✓ alle Dienste besetzt» for a day with an open breach. The A1 day fields had no rule sign before F2 either (`recovery/main`), so this is not new; before F2, though, the list followed the shown week. See CGR-323.
+2. **Wording.** «Regel verletzt, nicht bestätigt» is right. «Regel in dieser App-Version unbekannt» is right and fails closed (open, never confirmed). **«✓ Regel von Hand bestätigt» can be misread as «rule checked, all fine»:** the ✓ is the same sign A1 uses for «alle Dienste besetzt», and the words do not say that the rule is still broken. See CGR-322 (advisory, wording only; the state itself is shown correctly and distinctly).
+3. **R-3 (absent and inactive persons without a rule sign or rule item): acceptable.** Neither works the shift. Both are already a «Zu erledigen» item of their own (`absent`, `inactive`, unit «names an assigned person who is no longer active …»), and the cell shows «(abwesend)» / «(nicht mehr aktiv)». Their replacement is checked again by the rule check when assigned. CGR-321 (a) meant persons who work the shift. The named limit (an unknown code confirmed by hand shows nothing) is acceptable, as said above.
+4. **Hours line on A1 over the 14-day window: right.** It counts the same window as the list and names it in its words (`hoursUnknownWindowText`: «… von heute an in den nächsten 14 Tagen»). On Tag, Woche and Monat the line still counts the shown range (`page.tsx` condition `view === "tag" || "woche" || "monat"`). No hours check is dropped; only its place on A1 moved.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-322 | #2141 HEIM-VIEWS-F2 criterion 1, sign «confirmed» | advisory (S3; named follow-up; uxa form) | The sign for a breach confirmed by hand reads «✓ Regel von Hand bestätigt». A ✓ means «alles gut» elsewhere on the same page (A1 day field «✓ = alle Dienste des Tages besetzt»), and the words do not say that a rule is still broken. A reader can take a confirmed breach for a passed check. The state itself is correct and distinct from «open». | `views.ts` `RULE_MARK_TEXT.confirmed`; `page.tsx:587-588` (`open ? "⚠" : "✓"`); A1 legend `page.tsx` «Feld: ✓ = alle Dienste des Tages besetzt» | Words that keep the breach, e.g. «Regelverletzung von Hand bestätigt» (final words: `uxa`), and a sign other than ✓. A unit case on `RULE_MARK_TEXT.confirmed` and the e2e text check in `heim-views.spec.ts`. |
+| CGR-323 | #2141 HEIM-VIEWS-F2 criterion 3, A1 beyond the window | advisory (S3; named follow-up; po decides) | On A1 for a week after today + 13, «Zu erledigen» does not list that week's open breaches (by design), and the A1 day fields show ✓ «alle Dienste besetzt» for a day whose shift has an open breach. The breach is not lost (station week, day, month, P1 show it), but A1 alone reads «all fine» for that week. The day fields had no rule sign before F2 either. | `views.ts` `stationDays` (no rule input); `page.tsx` A1 day fields; `todoItems(todoPlan, todoWindow(today))` | Either the A1 day field also shows the open sign (from `cellRuleMark`), or A1 names that the list covers only the window and that later weeks are checked in the station view. A unit case in `heim-views.test.ts` for the chosen form. |
+
+### Findings closed or met
+
+- **CGR-321 (a) met on #2141 `48517b1a`** (closes on merge): sign and words in the week box and day card, open distinct from confirmed; e2e `heim-views.spec.ts:248` at 390 and 1440 px, green in `e2e` 144041285296; negative without a warning (no sign on Spät).
+- **CGR-321 (b) met on #2141 `48517b1a`** (closes on merge): `rule` and `inactive` items in «Zu erledigen»; unit `heim-views-f2.test.ts` «criterion 2» (4 cases, with the negative for a confirmed breach), green in `app` 144041285311.
+- H-72 and PS-268: mitigated on the PR head; they close with the merge.
+- CGR-316, CGR-318, CGR-319 and CGR-320 stay open on the later list; CGR-221 stays UNKNOWN (`lca`).
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2141 HEIM-VIEWS-F2 | `48517b1a` | **`cra-gate: #2141 48517b1a clear`** («Simulation, synthetic data»). CGR-322 and CGR-323 advisory → named follow-ups, not merge conditions (FE-089 (3)). `uxa` gives its own line. A new head with a change under `src`/`supabase`/`tests` needs a new line. |
+| #2120 HEIM-VIEWS | merged, accepted (simulation) | no change. |
+
+### Decisions requested
+
+- **`po`:** name a follow-up for CGR-322 and CGR-323 (both S3, before «released for real persons and data»); decide the form for CGR-323.
+- **`uxa`:** the final words and sign of the confirmed state (CGR-322).
+- **Founder:** none from `cra`.
+
+---
+
 ## 2026-12-03 01:41 CET: gate on **#2120** HEIM-VIEWS «design canvas views replace the long /heim page», head `20fd03dff7f486f237b41993ac62f29a3c4a08b8`
 
 The PO opened the gate window on #2120 (FE-089 (2), scheduled PO run 2026-12-03 01:39); ready report [7363160649](https://github.com/Ivica1984/navora-mvp/pull/2120#issuecomment-7363160649), UXR-380 fix [7362303264](https://github.com/Ivica1984/navora-mvp/pull/2120#issuecomment-7362303264). Fixed residual list (PO decision 2026-12-02 22:39): brief criteria 1–10 plus UXR-380. Block HEIM-DP is active; HEIM-VIEWS is inside it. My field (brief §Gates): the planning flow, «no action and no check lost».
