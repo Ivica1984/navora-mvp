@@ -69,3 +69,19 @@ Mehr direkte Pflegezeit: weniger Suchen im Plan. Kontinuität: Lücken der näch
 ## Open questions for engineering
 
 Ob «nicht mehr aktiv» (Kriterium 2 (b)) im heutigen `institution_plan` schon als Fakt vorliegt; wenn nein, entfällt 2 (b) aus diesem Paket und wird als eigener Punkt gemeldet (keine neue Datenbankfunktion hier).
+
+## PO review 2026-12-03 12:39 (scheduled PO run) — `accepted` (Simulation, synthetische Daten)
+
+Integrated commit: **`0012e984`** (`recovery/main`, merge of #2152 S1-RETRY-RACE; contains merge `ec8cf99f` of #2141 on head `48517b1a`). PO did not run tests locally; evidence read by `po` from GitHub job logs. The earlier `ci-repeat` 47064321249 on `ec8cf99f` did not count (flaky test in attempt 1, FE-071 (4); PO review 10:39).
+
+| criterion | result | evidence |
+|---|---|---|
+| 1 CGR-321 (a) Regelzeichen in Woche und Tag | met (by gate and tests; not clicked by `po`) | `cra-gate` [7370161136](https://github.com/Ivica1984/navora-mvp/pull/2141#issuecomment-7370161136) clear on `48517b1a`; unit `tests/unit/heim-views-f2.test.ts` (sign none/open/confirmed, words not colour, unknown code); e2e `heim-views.spec.ts` in all ten `e2e` repeats |
+| 2 CGR-321 (b) unbestätigte Verletzung und nicht mehr aktive Person in «Zu erledigen» | met | same `cra-gate`; unit cases incl. negative (confirmed breach adds nothing) |
+| 3 UXR-383 + AUT-308 Fenster heute + 13 | met | unit «today to today + 13», «Saturday → following Monday, not yesterday, not day 15»; `uxa-gate` [7370148865](https://github.com/Ivica1984/navora-mvp/pull/2141#issuecomment-7370148865) clear; `aia` review 132 (AUT-308 met) |
+| 4–8 UXR-382, UXR-381, UXR-386, UXR-387, UXR-388 | met | `uxa-gate` 7370148865 clear (criteria 3–8); e2e at 390 and 1440 px |
+| 9 HEIM-VIEWS-F-lca2 Druck | met | e2e `heim-acl-station-access.spec.ts` (`heim-print-none`) in all ten `e2e` repeats |
+| 10 Tests | met | `ci-repeat` [47089070611](https://github.com/Ivica1984/navora-mvp/actions/runs/47089070611) on `0012e984`, **attempt 1**, 22/22 `success`, window «start 2026-12-03 11:44, end 2026-12-03 12:19» inside ADR-198; all 20 raw logs downloaded by `po`: `db` ×10 «Files=200, Tests=8544», «Result: PASS», 0 «# SKIP», 0 `not ok` at line start (the B0-4 red fixture reports inside its own ok-verdict); `e2e` ×10 «294 passed», no failed, flaky, skipped or ✘ line. Second run [47089061068](https://github.com/Ivica1984/navora-mvp/actions/runs/47089061068) by `eng` on the same commit also attempt 1, 22/22 (`eng` [7376661137](https://github.com/Ivica1984/navora-mvp/pull/2141#issuecomment-7376661137)). `ci` 47089012392 and 47089022762 on `0012e984` all jobs `success` |
+| Staging | executed | `staging-smoke` 47089012245 job 144207889437 (raw log read by `po`): «Render served 0012e984… before and after the click paths», «19 passed (24.1m)», path 22 ✓ («the home lead reads the overview, opens a station, a shift and the day, then a person's month and its print (390 px)»), `FAILED_PATHS: 0`; verdict «Vorbedingung fehlt» only for HEIM-ACL paths 19–21 (founder's three station secrets). `staging-version` 47089012341: «navora-staging serves commit 0012e984…», «app and database match (migration 20261021000203)», «0 commit(s) behind recovery/main». `eng` staging report on `ec8cf99f`: [7372165913](https://github.com/Ivica1984/navora-mvp/pull/2141#issuecomment-7372165913) |
+
+Remaining limits: follow-ups HEIM-VIEWS-F3 (CGR-322, CGR-323, UXR-389, AUT-309; brief [`HEIM-VIEWS-F3.md`](HEIM-VIEWS-F3.md)); station lead and staff views not proven on staging until paths 19–21 run (HEIM-ACL, founder step). AI label: fixed view logic; no model; no test substitute; synthetic data only.
