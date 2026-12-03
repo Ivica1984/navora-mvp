@@ -74,6 +74,12 @@ export type AssignedPerson = {
   rules?: PlanningRule[];
   /** HD-3a Q3: the rules a person confirmed by hand when the shift was saved (warning, not a block), or null. */
   override_rules?: PlanningRule[] | null;
+  /**
+   * HEIM-VIEWS-F2 (CGR-321, review R-1): how many rule codes this app does not know (a newer migration before the app
+   * deploy, ADR-232 point 5) the shift breaks now without a confirmation by hand. Set by `withKnownRules` only when > 0,
+   * so an unknown open breach still reads as «nicht bestätigt» (fail closed), never as confirmed or as no warning.
+   */
+  unknown_open?: number;
 };
 export type CellStatus = "ok" | "gap" | "no_rule";
 /**
@@ -248,30 +254,48 @@ export function parseRules(v: unknown): PlanningRule[] {
   const words = new Set(v.split(","));
   return PLANNING_RULES.filter((r) => words.has(r));
 }
-/** The warning line of a stored shift: the rules it breaks now; «bestätigt» when every one was confirmed by hand. */
-export function ruleWarning(a: Pick<AssignedPerson, "rules" | "override_rules">): string | null {
+/** HEIM-VIEWS-F2 (review R-1): the words for rule codes this app version does not know yet. */
+export const UNKNOWN_RULE_TEXT = "Regel in dieser App-Version unbekannt";
+/**
+ * The warning line of a stored shift: the rules it breaks now; «bestätigt» when every one was confirmed by hand. A rule
+ * this app does not know and nobody confirmed (`unknown_open`) is named in words and keeps the line unconfirmed.
+ */
+export function ruleWarning(a: Pick<AssignedPerson, "rules" | "override_rules" | "unknown_open">): string | null {
   const now = a.rules ?? [];
-  if (now.length === 0) return null;
+  const unknown = (a.unknown_open ?? 0) > 0;
+  if (now.length === 0 && !unknown) return null;
   const confirmed = new Set(a.override_rules ?? []);
-  const all = now.every((r) => confirmed.has(r));
-  return `Regel: ${now.map(ruleText).join(", ")}${all ? " (von Hand bestätigt)" : ""}`;
+  const all = !unknown && now.every((r) => confirmed.has(r));
+  const words = [...now.map(ruleText), ...(unknown ? [UNKNOWN_RULE_TEXT] : [])];
+  return `Regel: ${words.join(", ")}${all ? " (von Hand bestätigt)" : ""}`;
 }
 /**
  * HD-PEN-HAND (ADR-232 point 5): the plan answer is cast from JSON, so a rule code this app does not know (a newer
  * migration before the app deploy) would render as «undefined». Keeps only known codes on every assigned person;
- * returns a new plan, the input is not changed.
+ * returns a new plan, the input is not changed. HEIM-VIEWS-F2 (review R-1): the unknown codes the shift breaks now and
+ * that are not confirmed by hand are counted in `unknown_open` (only when > 0), read from the raw arrays before the
+ * filter, so dropping a code never turns an open breach into a confirmed one or into no warning.
  */
 export function withKnownRules(plan: Plan): Plan {
   const known = (v: unknown): PlanningRule[] => (Array.isArray(v) ? v.filter(isPlanningRule) : []);
+  const unknownOpen = (rules: unknown, overrides: unknown): number => {
+    if (!Array.isArray(rules)) return 0;
+    const confirmed = new Set(Array.isArray(overrides) ? overrides : []);
+    return new Set(rules.filter((r) => !isPlanningRule(r) && !confirmed.has(r))).size;
+  };
   return {
     ...plan,
     cells: (plan.cells ?? []).map((c) => ({
       ...c,
-      assigned: (c.assigned ?? []).map((a) => ({
-        ...a,
-        rules: known(a.rules),
-        override_rules: a.override_rules == null ? null : known(a.override_rules),
-      })),
+      assigned: (c.assigned ?? []).map((a) => {
+        const open = unknownOpen(a.rules, a.override_rules);
+        return {
+          ...a,
+          rules: known(a.rules),
+          override_rules: a.override_rules == null ? null : known(a.override_rules),
+          ...(open > 0 ? { unknown_open: open } : {}),
+        };
+      }),
     })),
   };
 }

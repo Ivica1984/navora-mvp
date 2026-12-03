@@ -173,7 +173,8 @@ test("HD-3s T-1: «Plan vorschlagen» plans the split shift, «übernehmen» sav
   await expect(page.getByTestId("heim-message")).toHaveText(`Vorschlag übernommen: ${n} ${n === 1 ? "Dienst" : "Dienste"} eingeteilt.`);
   for (const s of shown) {
     const c = await openShift(page, s.date, s.station, CODE);
-    await expect(c.getByTestId("heim-cell-times")).toContainText("07:00–11:30 und 16:00–20:00");
+    // HEIM-VIEWS-F2 (UXR-386): the opened shift names its times once, in its title (the cell inside is compact).
+    await expect(page.getByTestId("heim-shift-panel").getByTestId("heim-cell-times")).toContainText("07:00–11:30 und 16:00–20:00");
     await expect(c.getByTestId("heim-assigned").filter({ hasText: s.person })).toHaveCount(1);
   }
   // Every saved split row went through the database's rules: no person has the split shift twice on one day.
