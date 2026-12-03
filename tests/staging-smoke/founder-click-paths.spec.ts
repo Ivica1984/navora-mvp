@@ -1444,6 +1444,59 @@ test("path 18: the home changes one row of a month proposal by hand, takes it ov
 });
 
 
+// HEIM-VIEWS path 22 runs before 19–21: those need the station secrets and must stay the last tests (STG-SMK-PRE),
+// so leaving them out never leaves a later path unrun.
+// HEIM-VIEWS path 22 (founder order 2026-12-02, #1994 7356737606; brief docs/agents/briefs/HEIM-VIEWS.md criterion 10;
+// STAGING 3a): the views of the design canvas in the real staging app, read only. The home lead lands on the overview
+// (A1: «Zu erledigen», seven day fields per station), opens Rhein 2 (A2 week), opens one shift in the panel, switches to
+// the day (A3), opens a person's month (P1) and its A4 print (P2). Nothing is written on staging.
+test("path 22: the home lead reads the overview, opens a station, a shift and the day, then a person's month and its print (390 px)", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const day = addDays(weekStart(zurichDay(Date.now(), 1750 + 7 * (offsets.day - 40))), 2);
+
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await clickAndSettle(page, page.getByTestId("heim-load-example"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+  await expect(page.getByTestId("heim-overview")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Ansicht" }).getByTestId("heim-area-link"))
+    .toHaveText(["Übersicht", "Stationen", "Mitarbeitende", "Einstellungen"]);
+
+  await page.goto(`/heim?ansicht=uebersicht&datum=${day}`);
+  await expect(page.getByTestId("heim-todo-list")).toBeVisible();
+  const card = page.getByTestId("heim-station-card").filter({ hasText: "Rhein 2" });
+  await expect(card.getByTestId("heim-day-field")).toHaveCount(7);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  await clickAndSettle(page, card.getByTestId("heim-station-open"));
+  await expect(page.getByTestId("heim-station-view")).toHaveAttribute("data-station", "Rhein 2");
+  await expect(page.getByTestId("heim-week-table").locator("form")).toHaveCount(0);
+  await clickAndSettle(page, weekCell(page, day, "Rhein 2", "F"));
+  await expect(shiftCell(page, day, "Rhein 2", "F")).toBeVisible();
+  // UXR-380: on the phone the opened shift is brought into view with the focus on its heading.
+  await expect(page.getByTestId("heim-shift-panel")).toBeInViewport();
+  await expect(page.getByTestId("heim-shift-panel-title")).toBeFocused();
+  await expect(shiftCell(page, day, "Rhein 2", "F").getByTestId("heim-cell-status")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  await clickAndSettle(page, page.getByRole("navigation", { name: "Zeitraum" }).getByRole("link", { name: "Tag" }));
+  await expect(page.getByTestId("heim-day-list")).toHaveAttribute("data-date", day);
+  await expect(page.getByTestId("heim-day-shift").first()).toBeVisible();
+
+  await page.goto(`/heim?ansicht=personal&datum=${day}`);
+  await page.getByTestId("heim-staff-link").filter({ hasText: "Anna Muster" }).first().click();
+  await expect(page.getByTestId("heim-person-days")).toBeVisible();
+  await expect(page.locator(`[data-testid="heim-person-day"][data-date="${day}"]`)).toBeVisible();
+  await clickAndSettle(page, page.getByTestId("heim-person-print"));
+  await expect(page.getByTestId("heim-print-person")).toContainText("Anna Muster");
+  expect(await page.getByTestId("heim-print-row").count()).toBeGreaterThanOrEqual(28);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
 // HEIM-ACL paths 19–21 (founder decision FE-148, brief docs/agents/briefs/HEIM-ACL.md criterion 10): one path per new
 // role, with the three station accounts the founder made by hand on staging (FE-067) and their own passwords.
 //   19 station lead of Rhein 2: own login → only Rhein 2 → a forged command (assign form's station set to Rhein 1 in
@@ -1599,52 +1652,4 @@ test("path 21: station lead of Rhein 1 sees only Rhein 1; clean-up: absence remo
   await signInAs(page, s.staff);
   await page.goto("/heim");
   await expect(page.getByTestId("heim-no-institution")).toBeVisible();
-});
-
-// HEIM-VIEWS path 22 (founder order 2026-12-02, #1994 7356737606; brief docs/agents/briefs/HEIM-VIEWS.md criterion 10;
-// STAGING 3a): the views of the design canvas in the real staging app, read only. The home lead lands on the overview
-// (A1: «Zu erledigen», seven day fields per station), opens Rhein 2 (A2 week), opens one shift in the panel, switches to
-// the day (A3), opens a person's month (P1) and its A4 print (P2). Nothing is written on staging.
-test("path 22: the home lead reads the overview, opens a station, a shift and the day, then a person's month and its print (390 px)", async ({ page }) => {
-  test.setTimeout(300_000);
-  await page.setViewportSize({ width: 390, height: 844 });
-  const day = addDays(weekStart(zurichDay(Date.now(), 1750 + 7 * (offsets.day - 40))), 2);
-
-  await signIn(page, "kunde");
-  await page.goto("/heim");
-  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
-  if (await page.getByTestId("heim-empty").isVisible()) {
-    await clickAndSettle(page, page.getByTestId("heim-load-example"));
-    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
-  }
-  await expect(page.getByTestId("heim-overview")).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Ansicht" }).getByTestId("heim-area-link"))
-    .toHaveText(["Übersicht", "Stationen", "Mitarbeitende", "Einstellungen"]);
-
-  await page.goto(`/heim?ansicht=uebersicht&datum=${day}`);
-  await expect(page.getByTestId("heim-todo-list")).toBeVisible();
-  const card = page.getByTestId("heim-station-card").filter({ hasText: "Rhein 2" });
-  await expect(card.getByTestId("heim-day-field")).toHaveCount(7);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-
-  await clickAndSettle(page, card.getByTestId("heim-station-open"));
-  await expect(page.getByTestId("heim-station-view")).toHaveAttribute("data-station", "Rhein 2");
-  await expect(page.getByTestId("heim-week-table").locator("form")).toHaveCount(0);
-  await clickAndSettle(page, weekCell(page, day, "Rhein 2", "F"));
-  await expect(shiftCell(page, day, "Rhein 2", "F")).toBeVisible();
-  await expect(shiftCell(page, day, "Rhein 2", "F").getByTestId("heim-cell-status")).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-
-  await clickAndSettle(page, page.getByRole("navigation", { name: "Zeitraum" }).getByRole("link", { name: "Tag" }));
-  await expect(page.getByTestId("heim-day-list")).toHaveAttribute("data-date", day);
-  await expect(page.getByTestId("heim-day-shift").first()).toBeVisible();
-
-  await page.goto(`/heim?ansicht=personal&datum=${day}`);
-  await page.getByTestId("heim-staff-link").filter({ hasText: "Anna Muster" }).first().click();
-  await expect(page.getByTestId("heim-person-days")).toBeVisible();
-  await expect(page.locator(`[data-testid="heim-person-day"][data-date="${day}"]`)).toBeVisible();
-  await clickAndSettle(page, page.getByTestId("heim-person-print"));
-  await expect(page.getByTestId("heim-print-person")).toContainText("Anna Muster");
-  expect(await page.getByTestId("heim-print-row").count()).toBeGreaterThanOrEqual(28);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
