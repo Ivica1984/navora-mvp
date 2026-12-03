@@ -80,7 +80,9 @@ for (const width of [390, 1440] as const) {
     await expect(page.locator(`[data-testid="heim-todo"][data-date="${wed}"]`)).toHaveCount(0);
     // Negative: a day of the same station without any assignment is a gap (the number), not ✓ and not ⚠.
     await expect(card.locator(`[data-testid="heim-day-field"][data-date="${monday}"]`)).toHaveAttribute("data-mark", "1");
-    await expect(card.getByText("⚠ = besetzt, eine Regel verletzt und nicht bestätigt")).toBeVisible();
+    // The legend stands once under all station cards (not inside a card).
+    await expect(page.getByRole("region", { name: "Stationen diese Woche" })
+      .getByText("⚠ = besetzt, eine Regel verletzt und nicht bestätigt")).toBeVisible();
     await noSidewaysScroll(page);
 
     // Criterion 1 (CGR-322): confirm Wednesday's row by hand (every rule code): the day field is ✓ again (in Ordnung
