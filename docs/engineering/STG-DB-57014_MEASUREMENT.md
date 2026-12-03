@@ -90,3 +90,25 @@ pgTAP 207 (`supabase/tests/database/207_stg_db_57014_month_bound.test.sql`) seed
 **First reading (2026-12-03, `eng`, read-only, Render MCP, range 2026-11-26 12:00 UTC to now):** 3 lines, all `code` `57014`: 2026-12-01 20:02:53 and 20:15:08 UTC, 2026-12-02 07:12:56 UTC (the path-18 red of §1 F1). ISO week 49 (from 2026-11-30) so far: **3 × `57014`**, 0 other codes. Baseline before #2158 is on staging.
 
 **Not automated in this package:** a scheduled weekly count needs a read-only Render API key as a repository secret (founder setting; same need as criterion 7, named on #2144). Until then the count is read by hand (or by an `eng` session with Render access) and reported in the weekly status.
+
+## 7. F1 check: the gap-order cover is not the cost (`eng`, 2026-12-03 17:10 Europe/Zurich)
+
+Correction of the `eng` root cause of 2026-12-03 16:30 (#2158). The 57014 at 15:23:49 UTC was cancelled inside `private.order_member_step`, which `private.order_cover` calls. That context line is **one stack sample taken at cancellation**, not a measured cost. Measured in this run (synthetic data; staging reads read-only and rolled back):
+
+| Reading on `navora-staging` | Time |
+|---|---|
+| `private.order_client_state`, 40 sent gap orders with a take | 2–4 ms each (first cold call 19 ms) |
+| `public.institution_plan`, 1 week, home lead | 0.25–0.43 s |
+| `public.institution_plan`, 42 days in 2028-02…06 (≈ 10 covers per window) | 0.23–0.44 s |
+| Local PG16, 900-assignment fixture of pgTAP 207, 12 week reads plus 8 reads of 42 days in **one** session | 260–280 ms per week, 364–475 ms per 42 days; flat, so no generic-plan slowdown |
+
+**Consequence (PROPOSED, decision `po`):** a set-based cover saves at most about 30 ms per read. It would also copy the eligibility logic (qualification, LEAVE1, availability), so F1 is not built. See #2158 comment 7384688557.
+
+**`pg_stat_statements` on `navora-staging` (read 2026-12-03 ~16:20 UTC, cumulative):**
+- `private.evaluate_all_signals()` (pg_cron, every minute): 21 683 calls, mean 1167 ms, max 12 920 ms, ≈ 7.0 h in total.
+- All scalar RPCs: 23 996 calls, mean 364 ms, max 7774 ms, ≈ 2.4 h.
+- `team_visit_alerts()`: mean 743 ms, ≈ 1.3 h.
+- `my_signals()` (runs `evaluate_signals` inline): mean 500 ms, ≈ 0.9 h.
+- The path-7 cancel at 15:23:41–49 did not overlap the cron run (15:23:00–01.6). Its cause is **UNKNOWN**.
+
+**Incident caused by `eng`:** a ten-call read test against staging (16:13–16:15 UTC) left trivial reads without CPU. `my_signals()` was cancelled with 57014 in the startup of `access_ended`, and `staging-smoke` 47142973267 turned red in path 3. Rule from now on: no load or repeat tests against `navora-staging`. Measure locally (`scripts/local-pg16-db.sh`) or in CI only.
