@@ -64,13 +64,23 @@ for (const width of [390, 1440]) {
     await expect(areas).toHaveText(["Übersicht", "Stationen", "Mitarbeitende", "Einstellungen"]);
     await expect(page.getByRole("navigation", { name: "Ansicht" }).getByRole("link", { name: "Übersicht" })).toHaveAttribute("aria-current", "page");
 
-    // A1 of the chosen week: «Zu erledigen» names each gap (nothing is planned there) and each station has seven days.
-    await page.goto(`/heim?ansicht=uebersicht&datum=${wed}`);
+    // HEIM-VIEWS-F2 criterion 3 (UXR-383, AUT-308): «Zu erledigen» reads today + 13 days, whatever week is shown; its
+    // count is the number of its items. On today's overview every item lies in that window.
+    const today = zurichDay();
+    const last = addDays(today, 13);
     const todos = page.getByTestId("heim-todo");
-    const count = await todos.count();
-    expect(count).toBeGreaterThan(0);
-    await expect(page.getByTestId("heim-todo-count")).toHaveText(`(${count})`);
-    await expect(todos.filter({ hasText: `${dayLabel(wed)} · Rhein 2 · Früh` })).toHaveCount(1);
+    await page.goto(`/heim?ansicht=uebersicht`);
+    await expect(page.getByTestId("heim-todo-list").getByRole("heading")).toContainText("Zu erledigen · nächste 14 Tage");
+    for (const d of await todos.evaluateAll((els) => els.map((e) => e.getAttribute("data-date") ?? ""))) {
+      expect(d >= today && d <= last, `to-do on ${d} outside ${today}…${last}`).toBe(true);
+    }
+    await expect(page.getByTestId("heim-todo-count")).toHaveText(`(${await todos.count()})`);
+
+    // A1 of a week far ahead: its day fields follow the shown week, the to-do list does not (that week is past the 14
+    // days, so its gaps are not listed); each station has seven days.
+    await page.goto(`/heim?ansicht=uebersicht&datum=${wed}`);
+    await expect(todos.filter({ hasText: `${dayLabel(wed)} · Rhein 2 · Früh` })).toHaveCount(0);
+    await expect(page.getByTestId("heim-todo-count")).toHaveText(`(${await todos.count()})`);
     const card = page.getByTestId("heim-station-card").filter({ hasText: "Rhein 2" });
     await expect(card.getByTestId("heim-day-field")).toHaveCount(7);
     const field = card.locator(`[data-testid="heim-day-field"][data-date="${wed}"]`);
@@ -78,10 +88,11 @@ for (const width of [390, 1440]) {
     expect(before).toBeGreaterThan(0);
     await noSidewaysScroll(page);
 
-    // «Öffnen» on the to-do goes straight to the opened shift of that station.
-    await todos.filter({ hasText: `${dayLabel(wed)} · Rhein 2 · Früh` }).getByTestId("heim-todo-action").click();
+    // «Station öffnen» → the station's week of the shown date; a box opens the shift.
+    await card.getByTestId("heim-station-open").click();
     await expect(page.getByTestId("heim-station-view")).toHaveAttribute("data-station", "Rhein 2");
     await expect(page.getByTestId("heim-station-view")).toHaveAttribute("data-period", "woche");
+    await weekCell(page, wed, "Rhein 2", "F").click();
     const opened = shiftCell(page, wed, "Rhein 2", "F");
     await expect(opened).toHaveAttribute("data-status", "gap");
     // Actions only in the opened shift: the week's boxes carry no form.
@@ -121,9 +132,12 @@ for (const width of [390, 1440]) {
     await noSidewaysScroll(page);
 
     // Back on the overview the day counts one gap less only if the shift is now staffed; here 1 of 3 is still a gap,
-    // so the mark stays a number and the to-do still names the shift with the new count.
+    // so the mark stays the same number (the to-do list of today + 13 days does not reach this week).
     await page.goto(`/heim?ansicht=uebersicht&datum=${wed}`);
-    await expect(page.getByTestId("heim-todo").filter({ hasText: `${dayLabel(wed)} · Rhein 2 · Früh` })).toContainText("1 von 3");
+    await expect(page.getByTestId("heim-station-card").filter({ hasText: "Rhein 2" })
+      .locator(`[data-testid="heim-day-field"][data-date="${wed}"]`)).toHaveAttribute("data-mark", String(before));
+    await page.getByTestId("heim-station-card").filter({ hasText: "Rhein 2" }).getByTestId("heim-station-open").click();
+    await expect(weekCell(page, wed, "Rhein 2", "F")).toContainText("1 von 3");
 
     // P1 → P2: Anna's month as a calendar, then the A4 print with the same shift and no app menu.
     await page.goto(`/heim?ansicht=personal&datum=${wed}`);

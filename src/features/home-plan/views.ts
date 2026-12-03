@@ -3,8 +3,8 @@
 // unit-tested (tests/unit/heim-views.test.ts). A station filter here never widens a right: the database already returns
 // a station role only her station (HEIM-ACL, migration 0202). Fixed rules, no AI.
 import {
-  cellStatusText, dayLabel, daysBetween, gradeLabel, isWeekend, orderLine, personPlan, plannedHours, weekdayShort,
-  type Plan, type PlanCell,
+  addDays, cellStatusText, dayLabel, daysBetween, gradeLabel, isWeekend, orderLine, personPlan, plannedHours, ruleText, weekdayShort,
+  type AssignedPerson, type Plan, type PlanCell, type PlanningRule,
 } from "./rules";
 import { shiftTimesText } from "./split";
 
@@ -63,7 +63,7 @@ export function focusPanel(panelOpen: boolean, topSafetyLine: boolean): boolean 
 }
 
 // --- A1: «Zu erledigen» (from proposal B, founder answer 3) ----------------------------------------------------------
-export type TodoKind = "gap" | "absent" | "order";
+export type TodoKind = "gap" | "absent" | "order" | "rule" | "inactive";
 export type Todo = {
   kind: TodoKind;
   date: string;
@@ -75,41 +75,92 @@ export type Todo = {
   assignment_id?: string;
 };
 
+/** HEIM-VIEWS-F2 (UXR-383, AUT-308, PO decision): «Zu erledigen» reads today (Europe/Zurich) and the 13 days after it. */
+export const TODO_DAYS = 14;
+/**
+ * The overview reads this window in its own `institution_plan` call next to the shown week (at most 14 days, below the
+ * database limit of 42). One wider call cut to the week would change the absences and month targets the other parts of
+ * the page read, so the shown week stays its own read.
+ */
+export function todoWindow(today: string): { from: string; to: string } {
+  return { from: today, to: addDays(today, TODO_DAYS - 1) };
+}
+
+/**
+ * HEIM-VIEWS-F2 (CGR-321): the rules a person breaks now and that nobody confirmed by hand when the shift was saved. Read
+ * as `ruleWarning` reads it (a code in `rules` that is not in `override_rules`); no new rule, no threshold.
+ */
+export function unconfirmedRules(a: Pick<AssignedPerson, "rules" | "override_rules">): PlanningRule[] {
+  const confirmed = new Set(a.override_rules ?? []);
+  return (a.rules ?? []).filter((r) => !confirmed.has(r));
+}
+
+/** CGR-321 (a): the rule sign of an assigned person: none, open (not confirmed) or confirmed by hand. */
+export type RuleMark = "none" | "open" | "confirmed";
+export function ruleMark(a: Pick<AssignedPerson, "rules" | "override_rules">): RuleMark {
+  if ((a.rules ?? []).length === 0) return "none";
+  return unconfirmedRules(a).length > 0 ? "open" : "confirmed";
+}
+/** The strongest sign of a cell (open before confirmed), for the week box and the day card. */
+export function cellRuleMark(c: Pick<PlanCell, "assigned">): RuleMark {
+  let out: RuleMark = "none";
+  for (const a of c.assigned) {
+    if (a.absent || a.inactive) continue;
+    const m = ruleMark(a);
+    if (m === "open") return "open";
+    if (m === "confirmed") out = "confirmed";
+  }
+  return out;
+}
+/** Words for the sign, never colour alone. */
+export const RULE_MARK_TEXT: Record<Exclude<RuleMark, "none">, string> = {
+  open: "Regel verletzt, nicht bestätigt",
+  confirmed: "Regel von Hand bestätigt",
+};
+
 /**
  * Only what someone must decide, and only facts the database already decided: a shift with a gap; an assigned person
- * who is absent; an external order that was sent and does not cover the shift yet. One line per cell: an absent person
- * is named instead of a bare gap (her absence is the reason); an order line replaces the gap line of its cell (the
- * order is the open step). Ordered by day, station, shift start. Never the absence kind (only «abwesend»).
+ * who is absent or no longer active; an external order that was sent and does not cover the shift yet; an assigned
+ * person with a rule breach nobody confirmed (CGR-321 (b)). One line per cell for the staffing: an absent or inactive
+ * person is named instead of a bare gap (she is the reason); an order line replaces the gap line of its cell (the order
+ * is the open step). A rule line stands next to these (a breach is not a gap). Ordered by day, station, shift start.
+ * Never the absence kind (only «abwesend»). With `window`, only cells of those days (HEIM-VIEWS-F2, UXR-383).
  */
-export function todoItems(plan: Plan): Todo[] {
+export function todoItems(plan: Plan, window?: { from: string; to: string }): Todo[] {
   const station = new Map(plan.stations.map((s) => [s.id, s.name]));
   const shift = new Map(plan.shift_types.map((t) => [t.id, t]));
   const out: Todo[] = [];
-  const cells = [...plan.cells].sort((a, b) =>
-    a.date.localeCompare(b.date)
-    || (station.get(a.station_id) ?? "").localeCompare(station.get(b.station_id) ?? "")
-    || (shift.get(a.shift_type_id)?.starts_at ?? "").localeCompare(shift.get(b.shift_type_id)?.starts_at ?? ""));
+  const cells = plan.cells
+    .filter((c) => !window || (c.date >= window.from && c.date <= window.to))
+    .sort((a, b) =>
+      a.date.localeCompare(b.date)
+      || (station.get(a.station_id) ?? "").localeCompare(station.get(b.station_id) ?? "")
+      || (shift.get(a.shift_type_id)?.starts_at ?? "").localeCompare(shift.get(b.shift_type_id)?.starts_at ?? ""));
   for (const c of cells) {
     const t = shift.get(c.shift_type_id);
     const where = `${dayLabel(c.date)} · ${station.get(c.station_id) ?? "Station"} · ${t?.label ?? "Dienst"}`;
-    const absent = c.assigned.filter((a) => a.absent);
-    if (absent.length > 0) {
-      for (const a of absent) {
-        out.push({
-          kind: "absent", date: c.date, station_id: c.station_id, shift_type_id: c.shift_type_id, assignment_id: a.assignment_id,
-          title: `${a.display_name} abwesend · ${where}`,
-          sub: c.status === "gap" ? `${cellStatusText(c)} · ohne Ersatz` : "ohne Ersatz eingeteilt",
-        });
+    const at = { date: c.date, station_id: c.station_id, shift_type_id: c.shift_type_id };
+    const missing = c.assigned.filter((a) => a.absent || a.inactive);
+    for (const a of missing) {
+      out.push(a.absent
+        ? { kind: "absent", ...at, assignment_id: a.assignment_id, title: `${a.display_name} abwesend · ${where}`,
+            sub: c.status === "gap" ? `${cellStatusText(c)} · ohne Ersatz` : "ohne Ersatz eingeteilt" }
+        : { kind: "inactive", ...at, title: `${a.display_name} nicht mehr aktiv · ${where}`,
+            sub: c.status === "gap" ? `${cellStatusText(c)} · noch eingeteilt` : "noch eingeteilt" });
+    }
+    if (missing.length === 0) {
+      if (c.order && c.order.state === "sent" && c.order.cover_state !== "covered") {
+        out.push({ kind: "order", ...at, title: where, sub: `Externer Auftrag: ${orderLine(c.order).headline}` });
+      } else if (c.status === "gap") {
+        out.push({ kind: "gap", ...at, title: where, sub: cellStatusText(c) });
       }
-      continue;
     }
-    if (c.order && c.order.state === "sent" && c.order.cover_state !== "covered") {
-      out.push({ kind: "order", date: c.date, station_id: c.station_id, shift_type_id: c.shift_type_id, title: where,
-        sub: `Externer Auftrag: ${orderLine(c.order).headline}` });
-      continue;
-    }
-    if (c.status === "gap") {
-      out.push({ kind: "gap", date: c.date, station_id: c.station_id, shift_type_id: c.shift_type_id, title: where, sub: cellStatusText(c) });
+    for (const a of c.assigned) {
+      if (a.absent || a.inactive) continue;
+      const open = unconfirmedRules(a);
+      if (open.length === 0) continue;
+      out.push({ kind: "rule", ...at, title: `${a.display_name} · ${where}`,
+        sub: `Regel: ${open.map(ruleText).join(", ")} · nicht bestätigt` });
     }
   }
   return out;

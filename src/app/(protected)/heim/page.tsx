@@ -26,7 +26,7 @@ import {
 } from "@/features/home-plan/rules";
 import {
   SHIFT_PANEL_ID, cellNames, chosenStation, focusPanel, gapCountText, panelOpens, parseShiftKey, personMonth, shiftBoxId, shiftKey,
-  stationDays, stationGapCount, stationPlan, todoItems, type Todo,
+  stationDays, stationGapCount, stationPlan, todoItems, todoWindow, TODO_DAYS, cellRuleMark, RULE_MARK_TEXT, type RuleMark, type Todo,
 } from "@/features/home-plan/views";
 import { PAGE_LABEL } from "@/lib/auth/nav";
 import { MonthTargetChoice } from "./month-target-choice";
@@ -80,7 +80,12 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
     || ((asked === "vorschlag" || asked === "ersatz") && !canPlan(inst.role))
     || (asked === "uebersicht" && isStaffRole(inst.role)) ? "woche" : asked;
   const { from, to } = rangeFor(view, date);
-  const plan = await getPlan(inst.id, from, to);
+  // HEIM-VIEWS-F2 (UXR-383, AUT-308): the overview's «Zu erledigen» reads today + 13 days in its own call, next to the
+  // shown week (which every other part of the page keeps reading as before). Null = not readable: the list says so.
+  const [plan, todoPlan] = await Promise.all([
+    getPlan(inst.id, from, to),
+    view === "uebersicht" ? getPlan(inst.id, todoWindow(today).from, todoWindow(today).to) : Promise.resolve(null),
+  ]);
   // HD-3c-0: the home's notes (lead and planner). Read for the screen only; the planner never reads them.
   const notes: RuleNote[] | null = plan && canPlan(inst.role) ? await getRuleNotes(inst.id) : null;
   // HD-3a-F1 R-7-2: after a partial take-over (or its retry), the persons refused for a missing Pensum, read back from the run record.
@@ -226,7 +231,7 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
       ) : view !== "einstellungen" && (plan.stations.length === 0 || plan.shift_types.length === 0) ? (
         <EmptyHome plan={plan} back={back} weekStartDate={rangeFor("woche", today).from} settingsHref={href({ ansicht: "einstellungen" })} />
       ) : view === "uebersicht" ? (
-        <Overview plan={plan} today={today} prev={href({ datum: addDays(from, -7) })} next={href({ datum: addDays(from, 7) })}
+        <Overview plan={plan} todoPlan={todoPlan} today={today} prev={href({ datum: addDays(from, -7) })} next={href({ datum: addDays(from, 7) })}
           todayHref={href({ datum: today })}
           openHref={(t) => href({ ansicht: "woche", station: t.station_id, datum: t.date, dienst: shiftKey(t.date, t.shift_type_id) })}
           stationHref={(id) => href({ ansicht: "woche", station: id, dienst: undefined })}
@@ -549,16 +554,36 @@ function ShiftCell({ plan, d, s, t, c, back, replaceHref }: {
   );
 }
 
-const TODO_DOT: Record<Todo["kind"], string> = { gap: "bg-rose-800", absent: "bg-amber-700", order: "bg-indigo-700" };
-const TODO_TAG: Record<Todo["kind"], string> = { gap: "Lücke", absent: "Abwesend", order: "Auftrag" };
+// HEIM-VIEWS-F2 (CGR-321 (a)): the rule sign of a shift in the week box and the day card, sign and words (never colour
+// alone); «nicht bestätigt» in a filled box, «von Hand bestätigt» in an outlined one. Nothing when no rule is broken.
+function RuleSign({ mark, small = false }: { mark: RuleMark; small?: boolean }) {
+  if (mark === "none") return null;
+  const open = mark === "open";
+  return (
+    <span data-testid="heim-rule-sign" data-mark={mark}
+      className={`inline-flex w-fit items-center gap-1 rounded px-1 font-semibold ${small ? "text-xs" : "text-sm"} ${
+        open ? "bg-amber-100 text-amber-950" : "border border-amber-800 text-amber-900"}`}>
+      <span aria-hidden="true">{open ? "⚠" : "✓"}</span>
+      {RULE_MARK_TEXT[mark]}
+    </span>
+  );
+}
+
+const TODO_DOT: Record<Todo["kind"], string> = {
+  gap: "bg-rose-800", absent: "bg-amber-700", order: "bg-indigo-700", rule: "bg-amber-900", inactive: "bg-rose-800",
+};
+const TODO_TAG: Record<Todo["kind"], string> = {
+  gap: "Lücke", absent: "Abwesend", order: "Auftrag", rule: "Regel nicht bestätigt", inactive: "Nicht mehr aktiv",
+};
 
 // HEIM-VIEWS canvas A1 (founder answers 1 and 3): «Zu erledigen» from proposal B on top, then per station seven day
 // fields and «Station öffnen». Only facts of the one plan read; the actions lead to the same flows as before.
-function Overview({ plan, today, prev, next, todayHref, openHref, stationHref, replaceHref }: {
-  plan: Plan; today: string; prev: string; next: string; todayHref: string;
+function Overview({ plan, todoPlan, today, prev, next, todayHref, openHref, stationHref, replaceHref }: {
+  plan: Plan; todoPlan: Plan | null; today: string; prev: string; next: string; todayHref: string;
   openHref: (t: Todo) => string; stationHref: (id: string) => string; replaceHref: (date: string, assignmentId: string) => string;
 }) {
-  const todos = todoItems(plan);
+  // HEIM-VIEWS-F2: today and the next 13 days, whatever week is shown; the day fields follow the shown week.
+  const todos = todoPlan ? todoItems(todoPlan, todoWindow(today)) : null;
   const planner = canPlan(plan.institution.role);
   return (
     <section aria-label="Übersicht" className="grid min-w-0 gap-4" data-testid="heim-overview">
@@ -570,10 +595,18 @@ function Overview({ plan, today, prev, next, todayHref, openHref, stationHref, r
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <section aria-label="Zu erledigen" className="grid min-w-0 gap-2 rounded-xl border border-stone-300 bg-white p-4" data-testid="heim-todo-list">
-          <h3 className="text-lg font-bold">Zu erledigen <span className="font-medium text-secondary" data-testid="heim-todo-count">({todos.length})</span></h3>
+          <h3 className="text-lg font-bold">
+            Zu erledigen · nächste {TODO_DAYS} Tage{" "}
+            {todos && <span className="font-medium text-secondary" data-testid="heim-todo-count">({todos.length})</span>}
+          </h3>
           <p className="text-sm text-secondary">Nur, was jemand entscheiden muss. Alles andere ist nach den festen Regeln besetzt.</p>
-          {todos.length === 0 ? (
-            <p className="text-sm" data-testid="heim-todo-empty">Nichts zu erledigen {weekRangeText(plan.from, today)}.</p>
+          {todos === null ? (
+            // Fail closed: an unreadable list never reads as «nichts zu erledigen».
+            <p role="alert" className="text-sm font-semibold text-rose-800" data-testid="heim-todo-unreadable">
+              Zu erledigen konnte nicht geladen werden. Bitte die Seite neu laden; bis dahin jede Station einzeln prüfen.
+            </p>
+          ) : todos.length === 0 ? (
+            <p className="text-sm" data-testid="heim-todo-empty">Nichts zu erledigen von heute an in den nächsten {TODO_DAYS} Tagen.</p>
           ) : (
             <ul className="grid gap-2">
               {todos.map((t) => {
@@ -660,9 +693,10 @@ function StationView({ plan, stationId, period, date, today, opened, back, messa
       {/* UXR-380: brought into view and focused after it opens (and after a write returns to it). A new key per render. */}
       {focus && <PanelFocus key={newApplyId()} targetId={SHIFT_PANEL_ID} headingId={`${SHIFT_PANEL_ID}-title`} />}
       <div className="flex items-start justify-between gap-2">
-        <strong className="text-base" data-testid="heim-shift-panel-title" id={`${SHIFT_PANEL_ID}-title`} tabIndex={-1}>
+        {/* UXR-388: the title of the opened shift is a heading (screen-reader heading navigation). */}
+        <h3 className="text-base font-bold" data-testid="heim-shift-panel-title" id={`${SHIFT_PANEL_ID}-title`} tabIndex={-1}>
           {dayLabel(openCell.date)} · {openType.label} {shiftTimesText(openType)}
-        </strong>
+        </h3>
         {/* UXR-380: closing returns to the shift's own box in the week or day (anchor), not to the top of the page. */}
         <Link href={`${shiftHref(date, null)}#${shiftBoxId(openCell.date, openCell.shift_type_id)}`} className={`${btn} grid place-items-center`}
           aria-label="Dienst schliessen" data-testid="heim-shift-close">✕</Link>
@@ -746,13 +780,14 @@ function StationView({ plan, stationId, period, date, today, opened, back, messa
                         return (
                           <td key={d} className={`border border-stone-200 p-0 align-top ${c.status === "gap" ? "bg-rose-50" : c.status === "ok" ? "bg-white" : "bg-stone-50"} ${sel ? "outline outline-3 -outline-offset-3 outline-emerald-800" : ""}`}>
                             <Link href={shiftHref(d, t.id)} aria-current={sel ? "true" : undefined} id={shiftBoxId(d, t.id)}
-                              aria-label={`${t.label} ${dayLabel(d)} öffnen: ${cellStatusText(c)}`}
+                              aria-label={`${t.label} ${dayLabel(d)} öffnen: ${cellStatusText(c)}${cellRuleMark(c) === "none" ? "" : `, ${RULE_MARK_TEXT[cellRuleMark(c) as Exclude<RuleMark, "none">]}`}`}
                               className="grid min-h-16 gap-1 p-2 text-left no-underline" data-testid="heim-week-cell"
                               data-date={d} data-station={station.name} data-shift={t.code} data-status={c.status}
                               data-order={c.order ? orderLine(c.order).code : undefined}>
                               <span className={`font-bold ${c.status === "gap" ? "text-rose-800" : c.status === "ok" ? "text-emerald-800" : "text-secondary"}`}
                                 data-testid="heim-week-cell-status">{cellStatusText(c)}</span>
                               {c.assigned.length > 0 && <span className="text-xs text-stone-700">{cellNames(c)}</span>}
+                              <RuleSign mark={cellRuleMark(c)} small />
                               {c.order && <span className="text-xs font-semibold text-indigo-900">Externer Auftrag: {orderLine(c.order).headline}</span>}
                             </Link>
                           </td>
@@ -783,6 +818,7 @@ function StationView({ plan, stationId, period, date, today, opened, back, messa
                   <p className="flex justify-between gap-2"><strong>{t.label}</strong><span className="text-sm text-secondary">{shiftTimesText(t)}</span></p>
                   <p className={`font-bold ${c.status === "gap" ? "text-rose-800" : c.status === "ok" ? "text-emerald-800" : "text-secondary"}`}>{cellStatusText(c)}</p>
                   {c.assigned.length > 0 && <p className="text-sm text-stone-700">{cellNames(c)}</p>}
+                  <RuleSign mark={cellRuleMark(c)} />
                   {c.order && <p className="text-xs font-semibold text-indigo-900">Externer Auftrag: {orderLine(c.order).headline}</p>}
                   <Link href={shiftHref(date, t.id)} data-testid="heim-day-shift-open"
                     className={c.status === "gap" ? `${btnPrimary} grid place-items-center` : `${btn} grid place-items-center`}>
