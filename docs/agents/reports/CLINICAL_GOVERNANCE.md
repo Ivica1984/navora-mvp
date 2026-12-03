@@ -16,6 +16,56 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-03 01:41 CET: gate on **#2120** HEIM-VIEWS «design canvas views replace the long /heim page», head `20fd03dff7f486f237b41993ac62f29a3c4a08b8`
+
+The PO opened the gate window on #2120 (FE-089 (2), scheduled PO run 2026-12-03 01:39); ready report [7363160649](https://github.com/Ivica1984/navora-mvp/pull/2120#issuecomment-7363160649), UXR-380 fix [7362303264](https://github.com/Ivica1984/navora-mvp/pull/2120#issuecomment-7362303264). Fixed residual list (PO decision 2026-12-02 22:39): brief criteria 1–10 plus UXR-380. Block HEIM-DP is active; HEIM-VIEWS is inside it. My field (brief §Gates): the planning flow, «no action and no check lost».
+
+**Result:**
+- **`cra-gate: #2120 20fd03dff7f486f237b41993ac62f29a3c4a08b8 clear`** (gate «Simulation, synthetic data»). Every action and every check of the old week cell is in the opened-shift panel, unchanged. The top safety lines keep their place and are never scrolled away. Not a clinical release (D-27); no clinical rule.
+- One advisory finding, **CGR-321** (S2): the per-person rule line is no longer visible in the station week and day without opening the shift. It goes to the named follow-up HEIM-VIEWS-F2 and is a condition before «released for real persons and data». It is not a merge condition (FE-089 (3)): the check itself is unchanged, the line stays in the panel, the station month («!») and P1, and the data are synthetic.
+
+### What I read (IMPLEMENTED on the PR head, read by me)
+
+- `git diff origin/recovery/main...20fd03df` (32 files). In full: `src/app/(protected)/heim/page.tsx` (old and new side by side), `panel-focus.tsx`, `src/features/home-plan/views.ts`, `rules.ts` diff, `heim/druck/page.tsx`, the e2e diffs of `hd3a-rule-warning` and `hd3d0-replacement`, and the brief.
+- **Action inventory.** The form actions of the old and the new page are the same set with the same counts (34 actions, among them `assignStaff` ×3, `unassignStaff`, `prepareGapOrder` ×2, `withdrawGapOrder`, `applyReplacement` ×2, `recordAbsence`, `removeAbsence`, `proposePlan`, `applyProposal`). The same components are used: `RuleWarning`, `RuleNotesPanel`, `MonthTargetWarning` ×2, `ProposeButton` ×4, `PersonPanel`.
+- **Panel = old cell.** The new `ShiftCell` (`page.tsx:471-548`) matches the old inline week cell (old `page.tsx:455-535`) line by line. It has status, requirement, names with grade, «abwesend», «nicht mehr aktiv», the rule line `heim-assigned-warning`, «Ersatz suchen» (planner, absent person), «entfernen» (editor), `OrderBlock` (review, withdraw), «Externen Auftrag vorbereiten» (`canPrepareOrder`) and «Einteilen» (editor, `assignableStaff`). Role gates are unchanged (`canPlan`, `canEditPlan`).
+- **Top safety lines.** `RuleWarning` (pending hand assignment), refused rows (`heim-hand-refused`), grade difference (`heim-grade-delta`) and missing Pensum (`heim-apply-no-pensum`) are rendered above the view (`page.tsx:160-214`), in the same order as before. `focusPanel(panelOpen, topSafetyLine)` (`views.ts`) is false whenever one of them shows. Then the page does not scroll, does not move focus, and the result line stays at the top (`page.tsx:101-103`, `:159`).
+- **A1 «Zu erledigen»** (`todoItems`): only database states (`absent`, order `sent` and not `covered`, `status = gap`). No kind of absence. One line per cell: absent first, then order, then gap. The day fields show ✓, a number or «–» as a sign together with colour. CR-290.
+- **P2** prints only what `institution_plan` returns (HEIM-ACL-filtered), «abwesend» without kind and a «Stand …» footer. The data scope is `lca`'s.
+- **CI (job logs, read by me), `ci` 47000571679 on `20fd03df`:** `app` 143891752974 «Tests 2457 passed»; `db` 143891753431 «Files=200, Tests=8544», «Result: PASS»; `e2e` 143891753360 «290 passed» and «2 skipped» (which two: UNKNOWN, not checked by me); `ui-screenshots`, `staging`, `codeql` `success` (check runs).
+
+### Answers to the review questions from `eng`
+
+1. **Is any action or check lost in the panel? No.** Assign, remove, find a replacement, prepare, review and withdraw an external order, and the rule warning are all in `ShiftCell`, with unchanged role gates. The server commands and their checks are unchanged; there is no new database function.
+2. **Does a rule-warning line or another safety line change position? The top lines: no. The per-person rule line: yes.**
+   - The four top lines keep their place, and `focusPanel` never scrolls them away. This is as intended.
+   - The per-person line «Regel: …» (`ruleWarning(a)`) was visible in every week cell before. Now it shows only in the opened shift, the station month («!») and P1. The week table and the day cards show status, names, «(abwesend)», «(nicht mehr aktiv)» and the order, but no rule mark. This matters most for a breach that arose after the assignment and was never confirmed: the line has no «(von Hand bestätigt)», but the box reads «besetzt». See **CGR-321**.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-321 | #2120 HEIM-VIEWS criteria 2–4, station week and day | advisory (S2; follow-up HEIM-VIEWS-F2; before «released for real persons and data») | (a) A station lead scanning the week or the day sees a staffed shift without a sign that an assigned person breaks a planning rule (rest, consecutive days, shift model). The old week cell showed the line. Most at risk is a breach that came after the assignment and was never confirmed. (b) «Zu erledigen» lists gaps, absences and open orders, but not an unconfirmed rule breach or an inactive person still assigned. The brief limits A1 to three kinds, so (b) is a question, not a defect. | `page.tsx` week box `:748-757` and day card `:781-791` (only `cellStatusText`, `cellNames`, order line); `ShiftCell` `:500-504` (`heim-assigned-warning`, panel only); `rules.ts` `ruleWarning`; `views.ts` `todoItems`, `cellNames` | (a) In every week box and day card where an assigned person has `ruleWarning(a)`, show a mark as a sign and in words (not colour alone), distinct for «not confirmed». An e2e at 390 and 1440 px asserts it without opening the shift (extend `hd3a-rule-warning`). (b) `po` (founder if needed) decides whether unconfirmed breaches and inactive assigned persons are «Zu erledigen» items. If yes, a unit case in `heim-views.test.ts`. |
+
+### Findings closed or met
+
+None this section. CGR-316, CGR-318, CGR-319 and CGR-320 stay open on the later list; CGR-221 stays UNKNOWN (`lca`).
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2120 HEIM-VIEWS | `20fd03df` | **`cra-gate: #2120 20fd03dff7f486f237b41993ac62f29a3c4a08b8 clear`** («Simulation, synthetic data»). CGR-321 advisory → HEIM-VIEWS-F2. `uxa` and `lca` give their own lines. A new head with a change under `src`/`supabase`/`tests` needs a new line. |
+| #2116 HEIM-ACL | merged | gate line from 2026-12-02 21:45 stands; acceptance waits for staging paths 19–21 and `ci-repeat` (PO). |
+
+### Decisions requested
+
+- **`po`:** take CGR-321 (a) into HEIM-VIEWS-F2, as a condition before «released for real persons and data», not for this merge. Decide (b), or put it to the founder with the HEIM-VIEWS-F1 question.
+- **`uxa`:** the form of the mark in the week box and day card (CGR-321 (a)).
+- **Founder:** none from `cra`.
+
+---
+
 ## 2026-12-02 21:45 CET: gate on **#2116** HEIM-ACL «station lead and staff see only their own station», head `4e93c14eac7f2edb99966e864844944949cbad63`
 
 The PO opened the gate window on #2116 (FE-089 (2), PO run 21:39, [7358186408](https://github.com/Ivica1984/navora-mvp/pull/2116#issuecomment-7358186408)); ready report [7357790556](https://github.com/Ivica1984/navora-mvp/pull/2116#issuecomment-7357790556). Brief `briefs/HEIM-ACL.md` (FE-148) is the fixed residual list (FE-089 (3)). Block HEIM-DP is active; HEIM-ACL is inside it. Gates: `cra`, `lca`, `uxa`.
