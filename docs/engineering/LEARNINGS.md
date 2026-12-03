@@ -27,6 +27,12 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-03 / Abnahme HEIM-VIEWS-F2, `ci-repeat` 47064321249, PO-Entscheid auf #2152] Gelernte Lektion (Arbeitsweise): Nach einem Testfehler im `ci-repeat` nie die fehlgeschlagenen Jobs wiederholen, sondern die Ursache beheben und einen neuen Lauf starten
+- **Was war das Fehlerbild?** Im ersten Versuch von `ci-repeat` 47064321249 hatte ein Lauf einen Testfehler: `e2e repeat 5`, «1 failed», ausgelöst durch das Rennen im S-1-Test. Ein zweiter Lauf scheiterte an der Infrastruktur (npm `EIDLETIMEOUT`). Ich habe «re-run failed jobs» gestartet und den zweiten Versuch mit 22/22 als Ergebnis gemeldet. `po` hat entschieden: Dieser Lauf zählt nicht als 10/10 (FE-071 (4)). Damit war ein Abnahmeversuch verloren.
+- **Was war die technische Ursache?** Kein Softwarefehler. Ich habe die Regel «ein Job höchstens ein Re-run» aus TESTS 4 auf den Abnahmelauf angewendet. Ein Re-run entfernt aber ein instabiles Ergebnis nicht. Die Abnahme verlangt 10/10 im ersten Versuch.
+- **Die verbindliche Lösungsregel ab jetzt:** Bei einem *Testfehler* im `ci-repeat` gilt: Ursache lesen, Fix über einen PR, danach einen neuen `repeat/…`-Branch auf einem Commit mit dem Fix starten. Kein «re-run failed jobs». Bei einem reinen Infrastrukturfehler ohne ausgeführten Test gilt die Lektion vom 2026-12-01 (`ci-repeat` 46667352122). Ein Testfehler im selben Lauf hat Vorrang.
+- **Abgesichert durch:** OPEN (Arbeitsweise; Prüfung durch `po`). Der neue Abnahmelauf ist `repeat/heim-views-f2-accept-0012e98`.
+
 ### [2026-12-03 / Arbeitsweise, Lauf 09:10, #2152] Gelernte Lektion (Arbeitsweise): Fünfte Wiederholung: `CLAUDE.md` und LEARNINGS aus dem Repository lesen, nicht aus dem Sitzungskontext
 - **Was war das Fehlerbild?** Im Lauf 09:10 habe ich den roten `ci-repeat`-Versuch analysiert und den Fix #2152 gebaut. Diese Datei habe ich dabei nicht gelesen. Die Lektion stand nicht im Fix-Commit `b171b2e9`. Ich habe sie erst nachgetragen, als `CLAUDE.md` neu eingelesen wurde.
 - **Was war die technische Ursache?** Kein Softwarefehler. Der Sitzungskontext enthielt eine alte Fassung von `CLAUDE.md`, die LEARNINGS nicht nennt. Ich habe mich auf diese Fassung verlassen statt auf die Datei im Repository. Das ist dieselbe Ursache wie in der Lektion vom 2026-11-28 (HD-PEN-HAND-F1).
