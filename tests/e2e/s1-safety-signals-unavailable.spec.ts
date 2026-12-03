@@ -73,8 +73,14 @@ test.describe("S-1: the P1 safety signals are never silently empty", () => {
           expect(box!.x).toBeGreaterThanOrEqual(0);
           expect(box!.x + box!.width).toBeLessThanOrEqual(390);
         }
-        // Still failing: «Erneut laden» keeps the line.
-        await line.getByRole("button", { name: "Erneut laden" }).click();
+        // Still failing: «Erneut laden» keeps the line. The button is disabled while its read runs; wait until it is
+        // enabled again, so the read finished (and failed) before the grant comes back. Without this wait the line
+        // assertion passed on the old text at once, `finally` restored the grant while the read was still in flight,
+        // that read then succeeded and removed the line, and the recovery click below found no button (ci-repeat
+        // 47064321249, job 144107372775, «element was detached from the DOM»).
+        const again = line.getByRole("button", { name: "Erneut laden" });
+        await again.click();
+        await expect(again).toBeEnabled();
         await expect(line).toContainText(UNAVAILABLE);
       } finally {
         restoreSignals();
