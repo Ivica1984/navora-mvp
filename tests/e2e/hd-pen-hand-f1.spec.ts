@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { zurichDay } from "./support/durchgang-time";
 import { addDays, weekStart } from "@/features/home-plan/rules";
 import { otherWeekText } from "./support/week-text";
+import { openShift, openStationPeriod, shiftCell } from "./support/heim-views";
 
 // HD-PEN-HAND-F1 (brief docs/agents/briefs/HD-PEN-HAND-F1.md; UXR-315 to UXR-318), at 390 and 1440 px. No new rule:
 // the database decides `hours_unknown` (pgTAP 188); this spec pins what the lead sees and where the links lead.
@@ -46,8 +47,9 @@ async function noSideScroll(page: Page) {
   });
   expect(r.d, r.over.join(" | ")).toBeLessThanOrEqual(0);
 }
+// HEIM-VIEWS: the opened shift (`openShift` opens it; a write returns to it).
 function cell(page: Page, date: string, station: string, shift: string): Locator {
-  return page.locator(`[data-testid="heim-day"][data-date="${date}"] [data-testid="heim-cell"][data-station="${station}"][data-shift="${shift}"]`);
+  return shiftCell(page, date, station, shift);
 }
 
 test.describe.configure({ mode: "serial" });
@@ -88,12 +90,13 @@ for (const width of [390, 1440] as const) {
     const benId = mk(ben);
     const saved = (id: string) => psql(`select count(*) from public.institution_assignments where staff_id = '${id}'`);
 
-    await page.goto(`/heim?ansicht=woche&datum=${wed}`);
+    await openStationPeriod(page, wed, "Rhein 1", "woche");
     // UXR-315 negative: nothing affected in this week → no count line.
     await expect(page.getByTestId("heim-hours-unknown-count")).toHaveCount(0);
     const thu = addDays(wed, 1);
     const early = (d = wed) => cell(page, d, "Rhein 1", "F");
     const assign = async (n: string, d = wed) => {
+      await openShift(page, d, "Rhein 1", "F");
       await early(d).getByTestId("heim-assign-select").selectOption({ label: `${n} (FaGe)` });
       await early(d).getByTestId("heim-assign").click();
     };

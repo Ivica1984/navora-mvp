@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { zurichDay } from "./support/durchgang-time";
 import { addDays, messageText, weekStart } from "@/features/home-plan/rules";
+import { openPersonEdit, openShift, shiftCell } from "./support/heim-views";
 
 // HEIM-ACL e2e (founder decision FE-148, brief docs/agents/briefs/HEIM-ACL.md): «die Stationsleitung soll nur ihre
 // eigene Station sehen dürfen, mit Passwort einloggen, und genau das gleiche gilt für die Mitarbeitenden und die
@@ -32,8 +33,9 @@ async function noSidewaysScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 }
 
+// HEIM-VIEWS: the opened shift (`openShift` opens it; a write returns to it).
 function cell(page: Page, date: string, station: string, shift: string): Locator {
-  return page.locator(`[data-testid="heim-day"][data-date="${date}"] [data-testid="heim-cell"][data-station="${station}"][data-shift="${shift}"]`);
+  return shiftCell(page, date, station, shift);
 }
 
 /** The HTML the server sends for one address, read with this browser's session (criterion 5: no other station's data). */
@@ -71,8 +73,10 @@ async function revoke(page: Page, email: string) {
 }
 
 async function onlyStation(page: Page, station: string) {
-  await expect(page.locator('[data-testid="heim-cell"]').first()).toBeVisible();
-  await expect(page.locator(`[data-testid="heim-cell"]:not([data-station="${station}"])`)).toHaveCount(0);
+  await expect(page.locator('[data-testid="heim-week-cell"]').first()).toBeVisible();
+  await expect(page.locator(`[data-testid="heim-week-cell"]:not([data-station="${station}"])`)).toHaveCount(0);
+  // HEIM-VIEWS: the station switch offers only her station.
+  await expect(page.getByRole("navigation", { name: "Station" }).getByRole("link")).toHaveCount(1);
 }
 
 for (const width of [390, 1440]) {
@@ -108,13 +112,14 @@ for (const width of [390, 1440]) {
     const html = await served(page, week);
     expect(html).not.toContain("Rhein 1");
     expect(html).not.toContain("Eva Fiktiv");
-    const c = cell(page, wed, "Rhein 2", "F");
+    const c = await openShift(page, wed, "Rhein 2", "F");
     await expect(c.getByTestId("heim-assign-select").locator("option", { hasText: "Eva Fiktiv" })).toHaveCount(0);
     await c.getByTestId("heim-assign-select").selectOption({ label: "Anna Muster (HF)" });
     await c.getByTestId("heim-assign").click();
     await expect(page.getByTestId("heim-message")).toHaveText("Eingeteilt.");
     await expect(cell(page, wed, "Rhein 2", "F").getByTestId("heim-assigned").filter({ hasText: "Anna Muster" })).toHaveCount(1);
     // A forged command: the same assign form, its hidden station set to Rhein 1 in the browser. The database refuses.
+    await openShift(page, thu, "Rhein 2", "F");
     const forged = cell(page, thu, "Rhein 2", "F").locator("form").filter({ has: page.getByTestId("heim-assign") });
     await forged.getByTestId("heim-assign-select").selectOption({ label: "Ben Beispiel (FaGe)" });
     await forged.locator('input[name="station"]').evaluate((el, id) => { (el as HTMLInputElement).value = id as string; }, rhein1);
@@ -127,6 +132,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByTestId("heim-staff-link").filter({ hasText: "Eva Fiktiv" })).toHaveCount(0);
     await expect(page.getByTestId("heim-add-staff")).toHaveCount(0);
     await page.getByTestId("heim-staff-link").filter({ hasText: "Ben Beispiel" }).click();
+    await openPersonEdit(page);
     const absence = page.getByTestId("heim-absence-form");
     await absence.locator('input[name="from"]').fill(thu);
     await absence.locator('input[name="to"]').fill(thu);
@@ -143,14 +149,18 @@ for (const width of [390, 1440]) {
     await expect(page.getByTestId("heim-scope")).toHaveText("Mitarbeitende · Station Rhein 2");
     await page.goto(week);
     await onlyStation(page, "Rhein 2");
+    // HEIM-VIEWS: she may open a shift; the opened shift has no form that would write.
+    await openShift(page, wed, "Rhein 2", "F");
     await expect(cell(page, wed, "Rhein 2", "F").getByTestId("heim-assigned").filter({ hasText: "Anna Muster" })).toHaveCount(1);
     await expect(page.getByTestId("heim-assign")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /entfernen/ })).toHaveCount(0);
+    await expect(page.getByTestId("heim-shift-panel").locator("form")).toHaveCount(0);
     expect(await served(page, week)).not.toContain("Rhein 1");
     await page.goto(`/heim?ansicht=personal&datum=${thu}`);
     await page.getByTestId("heim-staff-link").filter({ hasText: "Ben Beispiel" }).click();
     await expect(page.locator(`[data-testid="heim-person-day"][data-date="${thu}"]`)).toContainText("abwesend");
     await expect(page.getByTestId("heim-absence-form")).toHaveCount(0);
+    await expect(page.getByTestId("heim-person-edit")).toHaveCount(0);
     await expect(page.locator("#heim-staff-planning")).toHaveCount(0);
     expect(await served(page, page.url())).not.toContain("Ferien");
     await noSidewaysScroll(page);
@@ -166,11 +176,12 @@ for (const width of [390, 1440]) {
 
     // 5. Clean the week, then the lead withdraws every access; the staff member sees no home any more.
     await signIn(page, LEAD_A);
-    await page.goto(week);
+    await openShift(page, wed, "Rhein 2", "F");
     await cell(page, wed, "Rhein 2", "F").getByRole("button", { name: "Anna Muster entfernen" }).click();
     await expect(page.getByTestId("heim-message")).toHaveText("Aus dem Dienst entfernt.");
     await page.goto(`/heim?ansicht=personal&datum=${thu}`);
     await page.getByTestId("heim-staff-link").filter({ hasText: "Ben Beispiel" }).click();
+    await openPersonEdit(page);
     await page.getByTestId("heim-absences").getByRole("button", { name: "entfernen" }).first().click();
     await expect(page.getByTestId("heim-message")).toHaveText("Abwesenheit entfernt.");
     await signIn(page, LEAD);
@@ -180,6 +191,6 @@ for (const width of [390, 1440]) {
     await signIn(page, STAFF);
     await page.goto("/heim");
     await expect(page.getByTestId("heim-no-institution")).toBeVisible();
-    await expect(page.locator('[data-testid="heim-cell"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="heim-cell"], [data-testid="heim-week-cell"]')).toHaveCount(0);
   });
 }

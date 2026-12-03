@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { zurichDay } from "./support/durchgang-time";
 import { addDays, weekStart } from "@/features/home-plan/rules";
+import { openShift, selectPerson, shiftCell } from "./support/heim-views";
 
 // HD-3d-0 (founder decision 2026-11-30, #1994 7278483686; ADR-240): the home lead records an absence, opens «Ersatz
 // suchen» on the absent person's shift, sees at most three checked options with their facts, picks the first one, and
@@ -31,8 +32,9 @@ async function signIn(page: Page, email: string) {
 async function noSideScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 }
+// HEIM-VIEWS: the opened shift (`openShift` opens it; a write returns to it).
 function cell(page: Page, date: string, station: string, shift: string): Locator {
-  return page.locator(`[data-testid="heim-day"][data-date="${date}"] [data-testid="heim-cell"][data-station="${station}"][data-shift="${shift}"]`);
+  return shiftCell(page, date, station, shift);
 }
 
 const usedMondays = new Set<string>();
@@ -65,13 +67,13 @@ for (const [width, days] of [[390, 343], [1440, 371]] as const) {
     }
 
     // Anna (HF) in Rhein 2 Früh, then absent that day.
-    await page.goto(`/heim?ansicht=woche&datum=${wed}`);
+    await openShift(page, wed, "Rhein 2", "F");
     const c = cell(page, wed, "Rhein 2", "F");
     await c.getByTestId("heim-assign-select").selectOption({ label: "Anna Muster (HF)" });
     await c.getByTestId("heim-assign").click();
     await expect(page.getByTestId("heim-message")).toHaveText("Eingeteilt.");
     await page.goto(`/heim?ansicht=personal&datum=${wed}`);
-    await page.getByTestId("heim-staff-link").filter({ hasText: "Anna Muster" }).click();
+    await selectPerson(page, "Anna Muster");
     const absence = page.getByTestId("heim-absence-form");
     await absence.getByLabel("Abwesend von").fill(wed);
     await absence.getByLabel("bis").fill(wed);
@@ -79,7 +81,7 @@ for (const [width, days] of [[390, 343], [1440, 371]] as const) {
     await expect(page.getByTestId("heim-message")).toHaveText("Abwesenheit erfasst. Betroffene Dienste zeigen jetzt die Lücke.");
 
     // The week: the absent shift offers «Ersatz suchen»; a present shift does not.
-    await page.goto(`/heim?ansicht=woche&datum=${wed}`);
+    await openShift(page, wed, "Rhein 2", "F");
     const anna = cell(page, wed, "Rhein 2", "F").getByTestId("heim-assigned").filter({ hasText: "Anna Muster" });
     await expect(anna).toContainText("abwesend");
     await expect(page.getByTestId("heim-find-replacement")).toHaveCount(1);
@@ -143,7 +145,7 @@ for (const [width, days] of [[390, 357], [1440, 385]] as const) {
     const w = psql(`insert into public.institution_staff (institution_id, display_name, grade, pensum_pct, shift_model)
                     values ('${INST}', 'W3d0 Teilzeit ${width}', 'fage_efz', 10, 'any') returning id`);
     madeStaff.add(w);
-    await page.goto(`/heim?ansicht=woche&datum=${wed}`);
+    await openShift(page, wed, "Rhein 2", "F");
     const c = cell(page, wed, "Rhein 2", "F");
     await c.getByTestId("heim-assign-select").selectOption({ label: "Anna Muster (HF)" });
     await c.getByTestId("heim-assign").click();
@@ -153,7 +155,7 @@ for (const [width, days] of [[390, 357], [1440, 385]] as const) {
           select '${INST}', s.id, '${wed}', '${wed}', 'absent' from public.institution_staff s
           where s.institution_id = '${INST}' and not exists (select 1 from public.institution_absences a where a.staff_id = s.id
             and a.starts_on <= '${wed}' and a.ends_on >= '${wed}')`);
-    await page.goto(`/heim?ansicht=woche&datum=${wed}`);
+    await openShift(page, wed, "Rhein 2", "F");
     await cell(page, wed, "Rhein 2", "F").getByTestId("heim-assigned").filter({ hasText: "Anna Muster" }).getByTestId("heim-find-replacement").click();
     const view = page.getByTestId("heim-replacement");
     await expect(view.getByTestId("heim-replacement-nobody")).toHaveText("Keine Option im Haus: niemand kann diesen Dienst nach den Regeln des Heims übernehmen.");

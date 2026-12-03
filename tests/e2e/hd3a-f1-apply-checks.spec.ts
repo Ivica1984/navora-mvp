@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 import { zurichDay } from "./support/durchgang-time";
 import { addDays, weekStart } from "@/features/home-plan/rules";
+import { openShift } from "./support/heim-views";
 
 // HD-3a-F1 (brief docs/agents/briefs/HD-3a-F1.md, migrations 0186-0188): «übernehmen» checks Pensum and Wochensoll in
 // the database, fail closed, and names what is missing.
@@ -108,7 +109,7 @@ test("HD-3a-F1 positive: proposal → «übernehmen» → the week shows the pla
   await expect(page.getByTestId("heim-message")).toHaveText(`Vorschlag übernommen: ${n} ${n === 1 ? "Dienst" : "Dienste"} eingeteilt.`);
   await expect(page.getByTestId("heim-apply-no-pensum")).toHaveCount(0);
   for (const s of shown) {
-    const c = page.locator(`[data-testid="heim-day"][data-date="${s.date}"] [data-testid="heim-cell"][data-station="${s.station}"][data-shift="${s.shift}"]`);
+    const c = await openShift(page, s.date, s.station, s.shift);
     await expect(c.getByTestId("heim-assigned").filter({ hasText: s.person })).toHaveCount(1);
   }
   expect(savedInWeek(monday)).toBe(n);

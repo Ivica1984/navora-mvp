@@ -4,8 +4,35 @@
 
 export const HOME_PLAN_PATH = "/heim";
 
-export type PlanView = "woche" | "monat" | "personal" | "einstellungen" | "auftrag" | "vorschlag" | "ersatz";
+export type PlanView =
+  | "uebersicht" | "tag" | "woche" | "monat" | "personal" | "einstellungen" | "auftrag" | "vorschlag" | "ersatz";
+/**
+ * HEIM-VIEWS (founder order 2026-12-02, design canvas proposal A): the four areas of /heim. «Stationen» is the station
+ * view (day, week or month of one station); its own switch picks the period.
+ */
+export type PlanArea = "uebersicht" | "stationen" | "personal" | "einstellungen";
+export const PLAN_AREAS: ReadonlyArray<{ key: PlanArea; label: string; view: PlanView }> = [
+  { key: "uebersicht", label: "Übersicht", view: "uebersicht" },
+  { key: "stationen", label: "Stationen", view: "woche" },
+  { key: "personal", label: "Mitarbeitende", view: "personal" },
+  { key: "einstellungen", label: "Einstellungen", view: "einstellungen" },
+];
+export const STATION_PERIODS: ReadonlyArray<{ key: "tag" | "woche" | "monat"; label: string }> = [
+  { key: "tag", label: "Tag" },
+  { key: "woche", label: "Woche" },
+  { key: "monat", label: "Monat" },
+];
+/** The area a view belongs to (for the header navigation); the flows (proposal, replacement, order) sit under «Stationen». */
+export function areaOf(view: PlanView): PlanArea {
+  if (view === "uebersicht") return "uebersicht";
+  if (view === "personal") return "personal";
+  if (view === "einstellungen") return "einstellungen";
+  return "stationen";
+}
+/** Kept for the views a URL may name (`ansicht=`). */
 export const PLAN_VIEWS: ReadonlyArray<{ key: PlanView; label: string }> = [
+  { key: "uebersicht", label: "Übersicht" },
+  { key: "tag", label: "Tag" },
   { key: "woche", label: "Woche" },
   { key: "monat", label: "Monat" },
   { key: "personal", label: "Mitarbeitende" },
@@ -305,7 +332,7 @@ export function daysBetween(from: string, to: string): string[] {
 
 /** The date range a view reads (the month is at most 31 days; the database refuses more than 42). */
 export function rangeFor(view: PlanView, date: string): { from: string; to: string } {
-  if (view === "woche" || view === "einstellungen" || view === "auftrag" || view === "vorschlag" || view === "ersatz") {
+  if (view === "uebersicht" || view === "tag" || view === "woche" || view === "einstellungen" || view === "auftrag" || view === "vorschlag" || view === "ersatz") {
     const from = weekStart(date);
     return { from, to: addDays(from, 6) };
   }

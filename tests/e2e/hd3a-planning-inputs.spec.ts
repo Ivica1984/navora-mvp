@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
+import { openPersonEdit, selectPerson } from "./support/heim-views";
 
 // HD-3a FE-128 (founder 2026-11-25 «Die Eingabe gehört noch ins HD-3a.»; brief HD.md §5b, PO amendment 10:39): the home
 // enters its planning inputs on /heim. At 390 × 900 px, one test per form plus the role negatives:
@@ -197,7 +198,7 @@ test("HD-3a FE-128: Pensum «nicht eingetragen» takes a person out of the draft
   await page.goto("/heim?ansicht=personal");
   const [staffId, name] = psql(`select concat_ws('|', id, display_name) from public.institution_staff
                                  where institution_id = '${INST}' and active order by display_name limit 1`).split("|");
-  await page.getByTestId("heim-staff-link").filter({ hasText: name }).click();
+  await selectPerson(page, name);
   const form = page.getByTestId("heim-staff-planning-form");
   await expect(form).toBeVisible();
   await noSideScroll(page);
@@ -251,6 +252,7 @@ test("HD-3a FE-128 negatives: a planner gets no limit or class form, a viewer an
     await expect(page.getByTestId("heim-shift-class-form")).toHaveCount(0);
     await page.goto("/heim?ansicht=personal");
     await page.getByTestId("heim-staff-link").first().click();
+    await openPersonEdit(page);
     await expect(page.getByTestId("heim-staff-planning-form")).toBeVisible();
     await noSideScroll(page);
 
@@ -261,6 +263,7 @@ test("HD-3a FE-128 negatives: a planner gets no limit or class form, a viewer an
     await expect(page.getByTestId("heim-shift-class-form")).toHaveCount(0);
     await page.goto("/heim?ansicht=personal");
     await page.getByTestId("heim-staff-link").first().click();
+    await openPersonEdit(page);
     await expect(page.getByTestId("heim-staff-planning-now")).toBeVisible();
     await expect(page.getByTestId("heim-staff-planning-form")).toHaveCount(0);
   } finally {

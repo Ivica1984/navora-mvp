@@ -149,11 +149,27 @@ for (const viewport of VIEWPORTS) {
     }
     const day = new Date(Date.now() + (viewport.width === 390 ? 84 : 91) * 86_400_000).toISOString().slice(0, 10);
     const findings: ContrastFinding[] = [];
+    // HEIM-VIEWS (canvas A1, A2, A3, P1, P2): overview, station week with an opened gap shift, day, month, personal plan
+    // and its A4 print.
+    findings.push(...(await capture(page, `/heim?ansicht=uebersicht&datum=${day}`, fileName("home", "/heim_uebersicht", viewport.name), errors)));
     const week = `/heim?ansicht=woche&datum=${day}`;
     findings.push(...(await capture(page, week, fileName("home", "/heim_woche", viewport.name), errors)));
-    findings.push(...(await capture(page, `/heim?ansicht=monat&datum=${day}`, fileName("home", "/heim_monat", viewport.name), errors)));
     await page.goto(week);
-    await page.getByTestId("heim-prepare-order").first().click();
+    await page.locator('[data-testid="heim-week-cell"][data-status="gap"]').first().click();
+    await expect(page.getByTestId("heim-shift-panel")).toBeVisible();
+    const opened = page.url();
+    findings.push(...(await capture(page, opened, fileName("home", "/heim_woche_dienst", viewport.name), errors)));
+    findings.push(...(await capture(page, opened.replace("ansicht=woche", "ansicht=tag"), fileName("home", "/heim_tag", viewport.name), errors)));
+    findings.push(...(await capture(page, `/heim?ansicht=monat&datum=${day}`, fileName("home", "/heim_monat", viewport.name), errors)));
+    await page.goto(`/heim?ansicht=personal&datum=${day}`);
+    await page.getByTestId("heim-staff-link").first().click();
+    await expect(page.getByTestId("heim-person")).toBeVisible();
+    findings.push(...(await capture(page, page.url(), fileName("home", "/heim_person", viewport.name), errors)));
+    await page.getByTestId("heim-person-print").click();
+    await expect(page.getByTestId("heim-print")).toBeVisible();
+    findings.push(...(await capture(page, page.url(), fileName("home", "/heim_druck", viewport.name), errors)));
+    await page.goto(opened);
+    await page.getByTestId("heim-shift-panel").getByTestId("heim-prepare-order").click();
     await expect(page.getByTestId("heim-order-review")).toBeVisible();
     await page.waitForLoadState("networkidle");
     await page.screenshot({ path: fileName("home", "/heim_auftrag", viewport.name), fullPage: true });

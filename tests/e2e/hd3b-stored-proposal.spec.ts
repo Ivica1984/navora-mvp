@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 import { zurichDay } from "./support/durchgang-time";
 import { addDays, weekStart } from "@/features/home-plan/rules";
+import { openShift } from "./support/heim-views";
 
 // HD-3b (brief docs/agents/briefs/HD-3b.md acceptance «Gleicher Vorschlag», «Hand-Änderung (e2e 390 und 1440 px)»):
 // the home lead clicks «Plan vorschlagen» in the week, sees a STORED proposal (a reload shows the same rows), changes
@@ -99,7 +100,7 @@ for (const [width, days] of [[390, 196], [1440, 224]] as const) {
     await expect(page.getByTestId("heim-hand-changes")).toHaveText(/^1 Zeile von Hand geändert\./);
 
     // The plan shows the change: the first proposed person is not in that shift; the chosen one is (unless refused).
-    const cell = page.locator(`[data-testid="heim-day"][data-date="${target.date}"] [data-testid="heim-cell"][data-station="${target.station}"][data-shift="${target.shift}"]`);
+    const cell = await openShift(page, target.date, target.station, target.shift);
     await expect(cell.getByTestId("heim-assigned").filter({ hasText: target.person })).toHaveCount(0);
     const diff = JSON.parse(psql(`select diff::text from public.institution_draft_proposals where id = '${proposalId}'`)) as Record<string, number>;
     expect(diff.changed + diff.removed + diff.added).toBe(1);

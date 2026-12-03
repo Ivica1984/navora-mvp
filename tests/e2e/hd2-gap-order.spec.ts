@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { zurichDay } from "./support/durchgang-time";
 import { addDays, weekStart } from "@/features/home-plan/rules";
+import { openShift, openStationPeriod, shiftCell } from "./support/heim-views";
 
 // HD-2 e2e (brief docs/agents/briefs/HD.md §3, §3a, §6 (2); migration 0162): a gap of the home becomes a prepared
 // external order with one tap, is checked and sent through the one order path, and its state comes back into week,
@@ -23,8 +24,9 @@ async function noSidewaysScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 }
 
+// HEIM-VIEWS: the opened shift (`openShift` opens it; a write returns to it).
 function cell(page: Page, date: string, station: string, shift: string): Locator {
-  return page.locator(`[data-testid="heim-day"][data-date="${date}"] [data-testid="heim-cell"][data-station="${station}"][data-shift="${shift}"]`);
+  return shiftCell(page, date, station, shift);
 }
 
 async function ensureExample(page: Page) {
@@ -44,7 +46,7 @@ for (const width of [1440, 390]) {
 
     await signIn(page, HOME);
     await ensureExample(page);
-    await page.goto(`/heim?ansicht=woche&datum=${thu}`);
+    await openShift(page, thu, "Rhein 2", "F");
     const early = cell(page, thu, "Rhein 2", "F");
     await expect(early).toHaveAttribute("data-status", "gap");
     await expect(early.getByTestId("heim-cell-status")).toHaveText("0 von 3 · Lücke: 3 fehlt, 1 HF fehlt");
@@ -58,7 +60,7 @@ for (const width of [1440, 390]) {
     await noSidewaysScroll(page);
 
     // The week already shows the draft; it does not fill the gap.
-    await page.goto(`/heim?ansicht=woche&datum=${thu}`);
+    await openShift(page, thu, "Rhein 2", "F");
     await expect(early.getByTestId("heim-cell-order")).toHaveAttribute("data-code", "E");
     await expect(early.getByTestId("heim-cell-order-headline")).toHaveText("Externer Auftrag: Auftrag vorbereitet, nicht gesendet");
     await expect(early).toHaveAttribute("data-status", "gap");
@@ -76,7 +78,7 @@ for (const width of [1440, 390]) {
     await expect(page.getByTestId("heim-message")).toHaveText("Auftrag gesendet: Angebot an alle passenden Teams gleichzeitig.");
 
     // Status back (A or K, depending on which synthetic teams can take it); never «Gedeckt», still a gap.
-    await page.goto(`/heim?ansicht=woche&datum=${thu}`);
+    await openShift(page, thu, "Rhein 2", "F");
     const order = early.getByTestId("heim-cell-order");
     await expect(order).toHaveAttribute("data-code", /^[AK]$/);
     const code = await order.getAttribute("data-code");
@@ -89,7 +91,7 @@ for (const width of [1440, 390]) {
     await noSidewaysScroll(page);
 
     // The month reads the same letter for the day.
-    await page.goto(`/heim?ansicht=monat&datum=${thu}`);
+    await openStationPeriod(page, thu, "Rhein 2", "monat");
     await expect(page.locator(`[data-testid="heim-month-orders"][data-date="${thu}"]`)).toContainText(code!);
     await noSidewaysScroll(page);
 
@@ -108,13 +110,13 @@ test("HD-2: a discarded draft leaves the gap and can be prepared again", async (
   const thu = addDays(weekStart(addDays(zurichDay(), 56)), 3);
   await signIn(page, HOME);
   await ensureExample(page);
-  await page.goto(`/heim?ansicht=woche&datum=${thu}`);
+  await openShift(page, thu, "Rhein 2", "S");
   const late = cell(page, thu, "Rhein 2", "S");
   await expect(late).toHaveAttribute("data-status", "gap");
   await late.getByTestId("heim-prepare-order").click();
   await page.getByTestId("heim-order-discard").click();
   await expect(page.getByTestId("heim-message")).toHaveText("Entwurf verworfen. Die Lücke bleibt.");
-  await page.goto(`/heim?ansicht=woche&datum=${thu}`);
+  await openShift(page, thu, "Rhein 2", "S");
   await expect(late.getByTestId("heim-cell-order")).toHaveCount(0);
   await expect(late).toHaveAttribute("data-status", "gap");
   await expect(late.getByTestId("heim-prepare-order")).toHaveCount(1);
@@ -128,7 +130,7 @@ test("HD-2 at 390 px: a sent order is withdrawn; the gap stays and can be ordere
   const thu = addDays(weekStart(addDays(zurichDay(), 63)), 3);
   await signIn(page, HOME);
   await ensureExample(page);
-  await page.goto(`/heim?ansicht=woche&datum=${thu}`);
+  await openShift(page, thu, "Rhein 2", "F");
   const early = cell(page, thu, "Rhein 2", "F");
   await expect(early).toHaveAttribute("data-status", "gap");
   await early.getByTestId("heim-prepare-order").click();
@@ -141,14 +143,14 @@ test("HD-2 at 390 px: a sent order is withdrawn; the gap stays and can be ordere
   await review.getByTestId("heim-order-send").click();
   await expect(page.getByTestId("heim-message")).toHaveText("Auftrag gesendet: Angebot an alle passenden Teams gleichzeitig.");
 
-  await page.goto(`/heim?ansicht=woche&datum=${thu}`);
+  await openShift(page, thu, "Rhein 2", "F");
   const order = early.getByTestId("heim-cell-order");
   await expect(order).toHaveAttribute("data-code", /^[AK]$/);
   const orderId = await order.getAttribute("data-order-id");
   expect(orderId).toMatch(/^[0-9a-f-]{36}$/);
   await order.getByTestId("heim-order-withdraw").click();
   await expect(page.getByTestId("heim-message")).toHaveText("Auftrag zurückgezogen. Kein Team erhält das Angebot mehr; die Lücke bleibt.");
-  await page.goto(`/heim?ansicht=woche&datum=${thu}`);
+  await openShift(page, thu, "Rhein 2", "F");
   await expect(early.getByTestId("heim-cell-order")).toHaveCount(0);
   await expect(early).toHaveAttribute("data-status", "gap");
   await expect(early.getByTestId("heim-prepare-order")).toHaveCount(1);
@@ -176,12 +178,11 @@ test("HD-2 register path: gap → order → team takes (T) → person confirms (
   const thu = addDays(weekStart(addDays(zurichDay(), 70)), 3);
   const fri = addDays(thu, 1);
   const when = `${deDate(thu)} 07:00`;
-  const week = `/heim?ansicht=woche&datum=${thu}`;
 
   // 1. The home prepares and sends the gap of Rhein 2, early shift.
   await signIn(page, HOME);
   await ensureExample(page);
-  await page.goto(week);
+  await openShift(page, thu, "Rhein 2", "F");
   const early = cell(page, thu, "Rhein 2", "F");
   await expect(early).toHaveAttribute("data-status", "gap");
   await early.getByTestId("heim-prepare-order").click();
@@ -195,7 +196,7 @@ test("HD-2 register path: gap → order → team takes (T) → person confirms (
   await expectSummary(review, ["C1"]);  // UXR-269: «Senden» of the checked screen, not of the prefilled one
   await review.getByTestId("heim-order-send").click();
   await expect(page.getByTestId("heim-message")).toHaveText("Auftrag gesendet: Angebot an alle passenden Teams gleichzeitig.");
-  await page.goto(week);
+  await openShift(page, thu, "Rhein 2", "F");
   const order = early.getByTestId("heim-cell-order");
   await expect(order).toHaveAttribute("data-code", "A");
   const orderId = await order.getAttribute("data-order-id");
@@ -216,7 +217,7 @@ test("HD-2 register path: gap → order → team takes (T) → person confirms (
   // 3. The home reads T: the team took it, the person has not confirmed; still a gap, no withdrawal offered.
   await signIn(page, HOME);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(week);
+  await openShift(page, thu, "Rhein 2", "F");
   await expect(order).toHaveAttribute("data-code", "T");
   await expect(early.getByTestId("heim-cell-order-headline")).toHaveText("Externer Auftrag: Team hat übernommen · Person bestätigt noch");
   await expect(early).toHaveAttribute("data-status", "gap");
@@ -236,12 +237,12 @@ test("HD-2 register path: gap → order → team takes (T) → person confirms (
   // 5. G in week and month; the HF is no longer missing; /order reads «Gedeckt»; no withdrawal of a confirmed person.
   await signIn(page, HOME);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(week);
+  await openShift(page, thu, "Rhein 2", "F");
   await expect(order).toHaveAttribute("data-code", "G");
   await expect(early.getByTestId("heim-cell-order-headline")).toHaveText("Externer Auftrag: Gedeckt · Person bestätigt, geprüft für HF");
   await expect(early.getByTestId("heim-cell-status")).toHaveText("0 + 1 extern von 3 · Lücke: 2 fehlt");
   await expect(early.getByTestId("heim-order-withdraw")).toHaveCount(0);
-  await page.goto(`/heim?ansicht=monat&datum=${thu}`);
+  await openStationPeriod(page, thu, "Rhein 2", "monat");
   await expect(page.locator(`[data-testid="heim-month-orders"][data-date="${thu}"]`)).toContainText("G");
   await page.goto("/order");
   const item = page.getByTestId("client-orders").locator(`li[data-order-id="${orderId}"]`);
@@ -279,7 +280,7 @@ test("HD-2 register path: gap → order → team takes (T) → person confirms (
   // 8. The home: N with the next action in week and month, the HF is missing again; /order «Nicht mehr gedeckt».
   await signIn(page, HOME);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(week);
+  await openShift(page, thu, "Rhein 2", "F");
   await expect(order).toHaveAttribute("data-code", "N");
   await expect(early.getByTestId("heim-cell-order-headline")).toHaveText("Externer Auftrag: Nicht mehr gedeckt · Angebot läuft wieder");
   await expect(early.getByTestId("heim-cell-order-next")).toHaveText("Nächste Handlung: eine zulässige eigene Person einteilen oder den Auftrag zurückziehen.");
@@ -287,7 +288,7 @@ test("HD-2 register path: gap → order → team takes (T) → person confirms (
   await expect(early).toHaveAttribute("data-status", "gap");
   await expect(early.getByTestId("heim-order-withdraw")).toHaveCount(1);
   await expect(early).not.toContainText(NOT_COVERED_WORD);
-  await page.goto(`/heim?ansicht=monat&datum=${thu}`);
+  await openStationPeriod(page, thu, "Rhein 2", "monat");
   await expect(page.locator(`[data-testid="heim-month-orders"][data-date="${thu}"]`)).toContainText("N");
   await page.goto("/order");
   await expect(item.getByTestId("order-cover-state")).toHaveText(/^Nicht mehr gedeckt · /);
@@ -321,7 +322,7 @@ for (const [width, height, days] of [[1440, 900, 77], [390, 844, 84]] as const) 
     const fri = addDays(thu, 1);
     await signIn(page, HOME);
     await ensureExample(page);
-    await page.goto(`/heim?ansicht=woche&datum=${thu}`);
+    await openShift(page, thu, "Rhein 2", "F");
     const early = cell(page, thu, "Rhein 2", "F");
     await expect(early).toHaveAttribute("data-status", "gap");
     await early.getByTestId("heim-prepare-order").click();
@@ -350,7 +351,7 @@ for (const [width, height, days] of [[1440, 900, 77], [390, 844, 84]] as const) 
     await noSidewaysScroll(page);
 
     // The week still reads the draft (E): no order went to any team.
-    await page.goto(`/heim?ansicht=woche&datum=${thu}`);
+    await openShift(page, thu, "Rhein 2", "F");
     await expect(early.getByTestId("heim-cell-order")).toHaveAttribute("data-code", "E");
 
     // Check C1 and send: the order goes out with what the screen shows.
@@ -363,12 +364,12 @@ for (const [width, height, days] of [[1440, 900, 77], [390, 844, 84]] as const) 
     expect(await tickedCodes(review)).toEqual(["C1"]);
     await review.getByTestId("heim-order-send").click();
     await expect(page.getByTestId("heim-message")).toHaveText("Auftrag gesendet: Angebot an alle passenden Teams gleichzeitig.");
-    await page.goto(`/heim?ansicht=woche&datum=${thu}`);
+    await openShift(page, thu, "Rhein 2", "F");
     await expect(early.getByTestId("heim-cell-order")).toHaveAttribute("data-code", /^[AK]$/);
 
     // Next order of the station (postcode now stored): the prefill hint is shown before any tap, even if the preview
     // already ran; if «Senden» is offered at once, its summary names exactly the ticked (prefilled) boxes.
-    await page.goto(`/heim?ansicht=woche&datum=${fri}`);
+    await openShift(page, fri, "Rhein 2", "F");
     const next = cell(page, fri, "Rhein 2", "F");
     await expect(next).toHaveAttribute("data-status", "gap");
     await next.getByTestId("heim-prepare-order").click();

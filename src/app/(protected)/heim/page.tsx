@@ -22,11 +22,16 @@ import {
   canSettle, canWithdrawOrder, cellOfDraft, cellStatusText, orderLine, orderSendSummary, ordersPerDay, tagList, dayLabel, daysBetween, gapsPerDay, gradeLabel, indexCells, isIsoDate, isWeekend, messageText, weekTitle, withProposal,
   hoursUnknownCount, hoursUnknownCountText, hoursUnknownFirstNote, hoursUnknownNext, hoursUnknownSteps, showsWorkingTimeNote, hoursStillMissingText, warningReturnState, weekGapsText, WARNING_RETURN_TEXT, type WarningReturnState, withoutPensumAndTarget, monthCode, monthLabel, monthPeople, periodTitle, monthTargetOf, parseApplyRun, parseCount, parseGradeDelta, GRADE_UNCHECKED, parseHandChanges, parseProposalId, pensumMissingPersons, pensumMissingText, parseWarning, personPlan, plannedHours, rangeFor, requirementText, ruleText, ruleWarning, weekdayShort, type Plan, type PlanCell,
   type PendingWarning, type MonthTarget,
-  type PlanView, type CellOrder,
+  type PlanView, type CellOrder, PLAN_AREAS, STATION_PERIODS, areaOf, isStationRole, weekRangeText, type Station, type ShiftType,
 } from "@/features/home-plan/rules";
+import {
+  SHIFT_PANEL_ID, cellNames, chosenStation, focusPanel, gapCountText, panelOpens, parseShiftKey, personMonth, shiftBoxId, shiftKey,
+  stationDays, stationGapCount, stationPlan, todoItems, type Todo,
+} from "@/features/home-plan/views";
 import { PAGE_LABEL } from "@/lib/auth/nav";
 import { MonthTargetChoice } from "./month-target-choice";
 import { NotConsideredList, RuleLowerBox, RuleNotesPanel } from "./rule-notes-view";
+import { PanelFocus } from "./panel-focus";
 
 // HD-1 / HD-2 (founder 2026-11-20; Blueprint §5.4 P4): the home plans its own staff. Week, month, plan per staff member
 // and the home's own settings. Every status comes from `institution_plan` (one source); every write is a database
@@ -34,9 +39,6 @@ import { NotConsideredList, RuleLowerBox, RuleNotesPanel } from "./rule-notes-vi
 export default async function HomePlanPage({ searchParams }: PageProps<"/heim">) {
   const sp = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-  const asked: PlanView = one(sp.ansicht) === "auftrag" ? "auftrag" : one(sp.ansicht) === "vorschlag" ? "vorschlag"
-    : one(sp.ansicht) === "ersatz" ? "ersatz"
-    : (PLAN_VIEWS.find((v) => v.key === one(sp.ansicht))?.key ?? "woche");
   const period: DraftPeriod = one(sp.bereich) === "monat" ? "monat" : "woche";
   const today = zurichToday();
   const date = isIsoDate(one(sp.datum)) ? (one(sp.datum) as string) : today;
@@ -67,10 +69,16 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
     );
   }
   const inst = institutions[0];
+  // HEIM-VIEWS (founder order 2026-12-02, design canvas A1): the home-wide roles start on the overview, a station role
+  // on her station's week. A staff member has no overview (nothing there is hers to do).
+  const asked: PlanView = one(sp.ansicht) === "auftrag" ? "auftrag" : one(sp.ansicht) === "vorschlag" ? "vorschlag"
+    : one(sp.ansicht) === "ersatz" ? "ersatz"
+    : (PLAN_VIEWS.find((v) => v.key === one(sp.ansicht))?.key ?? (isStationRole(inst.role) ? "woche" : "uebersicht"));
   // Settings are the lead's, a draft is the lead's and the planner's (the database refuses the others anyway); nobody
   // else is shown the forms.
   const view: PlanView = (asked === "einstellungen" && !canSettle(inst.role))
-    || ((asked === "vorschlag" || asked === "ersatz") && !canPlan(inst.role)) ? "woche" : asked;
+    || ((asked === "vorschlag" || asked === "ersatz") && !canPlan(inst.role))
+    || (asked === "uebersicht" && isStaffRole(inst.role)) ? "woche" : asked;
   const { from, to } = rangeFor(view, date);
   const plan = await getPlan(inst.id, from, to);
   // HD-3c-0: the home's notes (lead and planner). Read for the screen only; the planner never reads them.
@@ -81,11 +89,24 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
   // HEIM-ACL: the station accesses, read for the lead's settings only (the database refuses everybody else).
   const access = plan && view === "einstellungen" && canSettle(inst.role) ? await getAccessList(inst.id) : null;
   // HD-TXT-F4 (CGR-313): with the reasons of the refused rows, «offen» only for the ones that leave the place open.
+  // HEIM-VIEWS: the station of the station views and the opened shift of the panel (ADR-245). A station the plan does
+  // not contain falls back; it never reads more (the database already limits a station role, HEIM-ACL).
+  const stationId = plan ? chosenStation(plan, one(sp.station)) : null;
+  const opened = parseShiftKey(one(sp.dienst));
   const handParts = hand ? handChangeParts(hand, refusals ? refusals.map((r) => r.reason) : null) : null;
   const noPensumRefused = refusals && plan ? pensumMissingPersons(refusals, plan.staff) : [];
+  // UXR-380 (#2124): with the opened shift shown and no safety line at the top, the page brings the panel into view and
+  // shows the result line of a write inside it (on the phone the top of the page is out of view by then).
+  const panelOpen = plan ? panelOpens(plan, view, stationId, opened) : false;
+  const topSafetyLine = (pending !== null && plan !== null && canEditPlan(plan.institution.role)) || handParts !== null
+    || gradeDelta !== null || noPensumRefused.length > 0;
+  const focusOpened = focusPanel(panelOpen, topSafetyLine);
   const href = (q: Record<string, string | undefined>) => {
     const params = new URLSearchParams();
-    const merged = { ansicht: view, datum: date, person, ...(view === "vorschlag" ? { bereich: period } : {}), ...q };
+    const merged = {
+      ansicht: view, datum: date, person, station: stationId ?? undefined, dienst: opened ? one(sp.dienst) : undefined,
+      ...(view === "vorschlag" ? { bereich: period } : {}), ...q,
+    };
     for (const [k, v] of Object.entries(merged)) if (v) params.set(k, v);
     return `${HOME_PLAN_PATH}?${params.toString()}`;
   };
@@ -95,7 +116,10 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
   // confirm and cancel go back to the week of the pending shift without it.
   const keep = pending ? one(sp.warnung) : undefined;
   const viewBack = keep && (view === "personal" || view === "einstellungen") ? href({ warnung: keep }) : back;
-  const boxBack = pending ? href({ ansicht: "woche", bereich: undefined, datum: pending.date }) : back;
+  // HEIM-VIEWS: back to the pending shift itself (its station, opened), from wherever the box's links led.
+  const boxBack = pending
+    ? href({ ansicht: "woche", bereich: undefined, datum: pending.date, person: undefined, station: pending.station, dienst: shiftKey(pending.date, pending.shift) })
+    : back;
 
   return (
     <main className="mx-auto grid w-full max-w-7xl min-w-0 gap-4 p-4">
@@ -111,32 +135,28 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
         )}
       </header>
 
+      {/* HEIM-VIEWS (canvas A1/A2): four areas instead of one long page; «Stationen» keeps the chosen period. */}
       <nav aria-label="Ansicht" className="flex flex-wrap gap-2">
-        {PLAN_VIEWS.filter((v) => v.key !== "einstellungen" || canSettle(inst.role)).map((v) => (
-          <Link
-            key={v.key}
-            href={href({ ansicht: v.key, bereich: undefined })}
-            aria-current={v.key === view ? "page" : undefined}
-            className={`min-h-11 rounded-lg border px-3 py-2 text-sm font-semibold ${
-              v.key === view ? "border-emerald-800 bg-emerald-800 text-white" : "border-stone-300 bg-white"
-            }`}
-          >
-            {v.label}
-          </Link>
-        ))}
+        {PLAN_AREAS.filter((a) => (a.key !== "einstellungen" || canSettle(inst.role)) && (a.key !== "uebersicht" || !isStaffRole(inst.role))).map((a) => {
+          const current = areaOf(view) === a.key;
+          const target = a.key === "stationen" && (view === "tag" || view === "monat") ? view : a.view;
+          return (
+            <Link
+              key={a.key}
+              href={href({ ansicht: target, bereich: undefined, dienst: undefined, vorschlag: undefined, zuweisung: undefined, entwurf: undefined })}
+              aria-current={current ? "page" : undefined}
+              data-testid="heim-area-link"
+              className={`grid min-h-11 place-items-center rounded-lg border px-3 py-2 text-sm font-semibold ${
+                current ? "border-emerald-800 bg-emerald-800 text-white" : "border-stone-300 bg-white"
+              }`}
+            >
+              {a.label}
+            </Link>
+          );
+        })}
       </nav>
 
-      {message && (
-        <p
-          role={message.kind === "error" ? "alert" : "status"}
-          data-testid="heim-message"
-          className={`rounded-lg border p-2 text-sm ${
-            message.kind === "error" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-emerald-900/20 bg-white text-emerald-900"
-          }`}
-        >
-          {message.text}
-        </p>
-      )}
+      {message && !focusOpened && <MessageLine message={message} />}
       {/* UXR-337: a refused row is a place that is now open; its own line, with the day and shift of each refused row. */}
       {handParts?.refused && (
         <div role="alert" data-testid="heim-hand-refused" className="grid gap-1 rounded-lg border border-amber-400 bg-amber-50 p-2 text-sm text-amber-950">
@@ -177,7 +197,7 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
             <li key={p.id} data-testid="heim-apply-no-pensum-line">
               {pensumMissingText(p)}{" "}
               {p.name !== "Eine Person" && (
-                <Link href={`${href({ ansicht: "personal", bereich: undefined, person: p.id })}#heim-staff-planning`}
+                <Link href={`${href({ ansicht: "personal", bereich: undefined, person: p.id, bearbeiten: "1", dienst: undefined })}#heim-staff-planning`}
                   className="inline-grid min-h-11 place-items-center font-semibold underline">
                   Pensum von {p.name} eintragen
                 </Link>
@@ -189,15 +209,15 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
 
       {plan && pending && canEditPlan(plan.institution.role) && (
         <RuleWarning plan={plan} pending={pending} back={boxBack} returned={returned}
-          personHref={(id, d, anchor) => `${href({ ansicht: "personal", bereich: undefined, person: id, datum: d, warnung: keep })}#${anchor}`}
+          personHref={(id, d, anchor) => `${href({ ansicht: "personal", bereich: undefined, person: id, datum: d, warnung: keep, bearbeiten: "1", dienst: undefined })}#${anchor}`}
           limitsHref={`${href({ ansicht: "einstellungen", bereich: undefined, warnung: keep })}#heim-limits`} />
       )}
-      {plan && (view === "woche" || view === "monat") && !isStaffRole(plan.institution.role) && (
-        <HoursUnknownLine plan={plan} view={view} from={from} today={today}
-          personHref={(id, d) => `${href({ ansicht: "personal", bereich: undefined, person: id, datum: d })}#heim-staff-planning`}
+      {plan && (view === "uebersicht" || view === "tag" || view === "woche" || view === "monat") && !isStaffRole(plan.institution.role) && (
+        <HoursUnknownLine plan={plan} view={view === "monat" ? "monat" : "woche"} from={from} today={today}
+          personHref={(id, d) => `${href({ ansicht: "personal", bereich: undefined, person: id, datum: d, bearbeiten: "1", dienst: undefined })}#heim-staff-planning`}
           limitsHref={`${href({ ansicht: "einstellungen", bereich: undefined })}#heim-limits`} />
       )}
-      {plan && canPlan(inst.role) && (view === "woche" || view === "monat" || view === "vorschlag") && (
+      {plan && canPlan(inst.role) && (view === "uebersicht" || view === "tag" || view === "woche" || view === "monat" || view === "vorschlag") && (
         <NotConsideredList plan={plan} notes={notes} />
       )}
 
@@ -205,23 +225,35 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
         <p role="alert">Der Plan konnte nicht geladen werden.</p>
       ) : view !== "einstellungen" && (plan.stations.length === 0 || plan.shift_types.length === 0) ? (
         <EmptyHome plan={plan} back={back} weekStartDate={rangeFor("woche", today).from} settingsHref={href({ ansicht: "einstellungen" })} />
-      ) : view === "woche" ? (
-        <WeekView plan={plan} back={back} prev={href({ datum: addDays(from, -7) })} next={href({ datum: addDays(from, 7) })}
-          today={today} todayHref={href({ datum: today })} proposeBack={href({ ansicht: "vorschlag", bereich: "woche" })}
+      ) : view === "uebersicht" ? (
+        <Overview plan={plan} today={today} prev={href({ datum: addDays(from, -7) })} next={href({ datum: addDays(from, 7) })}
+          todayHref={href({ datum: today })}
+          openHref={(t) => href({ ansicht: "woche", station: t.station_id, datum: t.date, dienst: shiftKey(t.date, t.shift_type_id) })}
+          stationHref={(id) => href({ ansicht: "woche", station: id, dienst: undefined })}
           replaceHref={(d, id) => href({ ansicht: "ersatz", datum: d, zuweisung: id })} />
-      ) : view === "monat" ? (
-        <MonthView plan={plan} prev={href({ datum: addDays(from, -1) })} next={href({ datum: addDays(to, 1) })}
-          personHref={(id) => href({ ansicht: "personal", person: id })} proposeBack={href({ ansicht: "vorschlag", bereich: "monat" })} />
+      ) : (view === "woche" || view === "tag" || view === "monat") && stationId ? (
+        <StationView plan={plan} stationId={stationId} period={view} date={date} today={today} opened={opened} back={back}
+          message={focusOpened ? message : null} focus={focusOpened}
+          periodHref={(p) => href({ ansicht: p, dienst: undefined })}
+          stationHref={(id) => href({ station: id, dienst: undefined })}
+          shiftHref={(d, t) => href({ datum: d, dienst: t ? shiftKey(d, t) : undefined })}
+          prev={href({ dienst: undefined, datum: view === "tag" ? addDays(date, -1) : view === "woche" ? addDays(from, -7) : addDays(from, -1) })}
+          next={href({ dienst: undefined, datum: view === "tag" ? addDays(date, 1) : view === "woche" ? addDays(from, 7) : addDays(to, 1) })}
+          todayHref={href({ datum: today, dienst: undefined })} overviewHref={isStaffRole(inst.role) ? null : href({ ansicht: "uebersicht", dienst: undefined })}
+          proposeBack={href({ ansicht: "vorschlag", bereich: view === "monat" ? "monat" : "woche", dienst: undefined })}
+          replaceHref={(d, id) => href({ ansicht: "ersatz", datum: d, zuweisung: id, dienst: undefined })}
+          personHref={(id) => href({ ansicht: "personal", person: id, dienst: undefined })} />
       ) : view === "vorschlag" ? (
         // HD-3b-F-MONAT: week and month proposals are both stored and edited in the same view.
         <StoredProposalView institutionId={inst.id} period={period} date={date} today={today} proposalId={parseProposalId(one(sp.vorschlag))}
           self={href({ vorschlag: undefined })}
           back={href({ ansicht: period, bereich: undefined, vorschlag: undefined })}
           limitsHref={canSettle(inst.role) ? `${href({ ansicht: "einstellungen", bereich: undefined, vorschlag: undefined })}#heim-limits` : null}
-          personHref={(id) => `${href({ ansicht: "personal", bereich: undefined, vorschlag: undefined, person: id })}#heim-staff-planning`} />
+          personHref={(id) => `${href({ ansicht: "personal", bereich: undefined, vorschlag: undefined, person: id, bearbeiten: "1" })}#heim-staff-planning`} />
       ) : view === "ersatz" ? (
         <ReplacementView plan={plan} date={date} assignmentId={one(sp.zuweisung)}
-          weekBack={href({ ansicht: "woche", zuweisung: undefined })} />
+          // HEIM-VIEWS: back to the opened shift of the replaced person (her station, her shift).
+          weekBack={href({ ansicht: "woche", zuweisung: undefined, ...replacedShift(plan, one(sp.zuweisung)) })} />
       ) : view === "auftrag" ? (
         <OrderReview plan={plan} back={back} draft={one(sp.entwurf)} weekHref={href({ ansicht: "woche", entwurf: undefined })}
           values={{
@@ -232,7 +264,10 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
           }} />
       ) : view === "personal" ? (
         <StaffView plan={plan} back={viewBack} person={person} personHref={(id) => href({ person: id })}
-          prev={href({ datum: addDays(from, -1) })} next={href({ datum: addDays(to, 1) })} />
+          prev={href({ datum: addDays(from, -1) })} next={href({ datum: addDays(to, 1) })}
+          search={one(sp.suche)?.trim() || ""} date={date}
+          printHref={(id) => `${HOME_PLAN_PATH}/druck?${new URLSearchParams({ person: id, datum: date }).toString()}`}
+          editOpen={one(sp.bearbeiten) === "1" || pending !== null || message !== null || handParts !== null} />
       ) : (
         <SettingsView plan={plan} back={viewBack} notes={notes} noteKey={newApplyId()} lower={parseLowerRequest((k) => one(sp[k]))}
           ruleLower={parseRuleLowerRequest((k) => one(sp[k]))} access={access} />
@@ -242,6 +277,27 @@ export default async function HomePlanPage({ searchParams }: PageProps<"/heim">)
 }
 
 const btn = "min-h-11 rounded-lg border border-stone-400 bg-white px-3 text-sm font-semibold";
+
+// The result line of a write (one place on the page: at the top, or inside the opened shift, UXR-380).
+function MessageLine({ message }: { message: NonNullable<ReturnType<typeof messageText>> }) {
+  return (
+    <p
+      role={message.kind === "error" ? "alert" : "status"}
+      data-testid="heim-message"
+      className={`rounded-lg border p-2 text-sm ${
+        message.kind === "error" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-emerald-900/20 bg-white text-emerald-900"
+      }`}
+    >
+      {message.text}
+    </p>
+  );
+}
+
+/** HEIM-VIEWS: the station and the opened shift of one assignment (for the way back from «Ersatz suchen»). */
+function replacedShift(plan: Plan, assignmentId: string | undefined): { station?: string; dienst?: string } {
+  const c = assignmentId ? plan.cells.find((x) => x.assigned.some((a) => a.assignment_id === assignmentId)) : undefined;
+  return c ? { station: c.station_id, dienst: shiftKey(c.date, c.shift_type_id) } : {};
+}
 
 // HD-PEN-HAND (PO decision, AUT-247): one line above the week and month: stored shifts of the shown range whose hours
 // cannot be checked. No line when there are none. HD-PEN-HAND-F1: the line names its range (UXR-315) and offers the
@@ -410,144 +466,371 @@ function statusClass(c: PlanCell): string {
   return "border-stone-200 bg-stone-50";
 }
 
-function WeekView({ plan, back, prev, next, today, todayHref, proposeBack, replaceHref }: {
-  plan: Plan; back: string; prev: string; next: string; today: string; todayHref: string;
-  /** HD-3d-0: the replacement view of one shift of an absent person. */
+// HEIM-VIEWS (founder order 2026-12-02, canvas A2/A3, ADR-245): one shift with today's actions and checks, unchanged;
+// only its place moved from every box of the week into the opened shift. `back` keeps the shift open after a write.
+function ShiftCell({ plan, d, s, t, c, back, replaceHref }: {
+  plan: Plan; d: string; s: Station; t: ShiftType; c: PlanCell; back: string;
   replaceHref: (date: string, assignmentId: string) => string;
-  /** HD-3b: where «Plan vorschlagen» (a POST) returns when no proposal can be computed (the week's proposal view). */
-  proposeBack: string;
 }) {
-  const cells = indexCells(plan.cells);
-  const days = daysBetween(plan.from, plan.to);
   const planner = canPlan(plan.institution.role);
   // HEIM-ACL: a station lead assigns and unassigns in her station (the only one the plan returns to her).
   const editor = canEditPlan(plan.institution.role);
-  const gaps = plan.cells.filter((c) => c.status === "gap").length;
+  const free = editor ? assignableStaff(plan, d) : [];
   return (
-    <section aria-label="Wochenplan" className="grid gap-3">
-      <PeriodNav
-        title={weekTitle(plan.from, plan.to, today)}
-        prev={prev}
-        next={next}
-        extra={<>
-          <Link href={todayHref} className={`${btn} grid place-items-center`}>Heute</Link>
-          {planner && <ProposeButton institutionId={plan.institution.id} date={plan.from} back={proposeBack} />}
-        </>}
-      />
-      <p className="text-sm" data-testid="heim-week-gaps">
-        {weekGapsText(gaps, plan.from, today)}
+    <div className={`grid min-w-0 gap-1 rounded-md border p-2 text-sm ${statusClass(c)}`}
+      data-testid="heim-cell" data-status={c.status} data-station={s.name} data-shift={t.code}>
+      <p className="flex flex-wrap justify-between gap-1">
+        <span className="font-semibold" data-testid="heim-cell-times">{t.label} {shiftTimesText(t)}</span>
+        <span data-testid="heim-cell-status" className={c.status === "gap" ? "font-semibold text-rose-800" : "text-secondary"}>
+          {cellStatusText(c)}
+        </span>
       </p>
-      {editor && <p className="text-xs text-secondary">{WORKING_TIME_NOTE}</p>}
-      {/* HD-PEN-HAND (CI 46127290060): `min-w-0` on day, station, cell and assign form, so a long staff name in the
-          assign select never widens the nested grid tracks past the page (1 px at 1440 px with a 33-character name,
-          126 px with a 53-character one in a browser repro); the select shrinks instead. */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {days.map((d) => (
-          <article key={d} className={`grid min-w-0 content-start gap-2 rounded-lg border p-2 ${isWeekend(d) ? "border-stone-300 bg-stone-50" : "border-stone-200 bg-white"}`}
-            data-testid="heim-day" data-date={d}>
-            <h2 className="font-bold">{dayLabel(d)}</h2>
-            {plan.stations.map((s) => (
-              <div key={s.id} className="grid min-w-0 gap-1">
-                <h3 className="text-sm font-semibold">{s.name}</h3>
-                {plan.shift_types.map((t) => {
-                  const c = cells.get(`${d}|${s.id}|${t.id}`);
-                  if (!c) return null;
-                  const free = editor ? assignableStaff(plan, d) : [];
-                  return (
-                    <div key={t.id} className={`grid min-w-0 gap-1 rounded-md border p-2 text-sm ${statusClass(c)}`}
-                      data-testid="heim-cell" data-status={c.status} data-station={s.name} data-shift={t.code}>
-                      <p className="flex flex-wrap justify-between gap-1">
-                        <span className="font-semibold" data-testid="heim-cell-times">{t.label} {shiftTimesText(t)}</span>
-                        <span data-testid="heim-cell-status" className={c.status === "gap" ? "font-semibold text-rose-800" : "text-secondary"}>
-                          {cellStatusText(c)}
-                        </span>
-                      </p>
-                      <p className="text-xs text-secondary">{requirementText(c)}{c.example ? ` · ${EXAMPLE_NOTE}` : ""}</p>
-                      <ul className="grid gap-1">
-                        {c.assigned.map((a) => (
-                          <li key={a.assignment_id} className="flex flex-wrap items-center justify-between gap-1" data-testid="heim-assigned">
-                            <span className={a.absent || a.inactive ? "line-through" : ""}>
-                              {a.display_name} <span className="text-xs text-secondary">{gradeLabel(a.grade)}</span>
-                              {a.absent && <span className="ml-1 text-xs font-semibold text-rose-800 no-underline">abwesend</span>}
-                              {a.inactive && (
-                                <span className="ml-1 text-xs font-semibold text-rose-800 no-underline" data-testid="heim-assigned-inactive">
-                                  nicht mehr aktiv
-                                </span>
-                              )}
-                              {ruleWarning(a) && (
-                                <span className="block text-xs font-semibold text-amber-900 no-underline" data-testid="heim-assigned-warning">
-                                  {ruleWarning(a)}
-                                </span>
-                              )}
-                            </span>
-                            {planner && a.absent && (
-                              <Link href={replaceHref(d, a.assignment_id)}
-                                className="inline-grid min-h-11 place-items-center px-2 text-xs font-semibold underline"
-                                data-testid="heim-find-replacement" aria-label={`Ersatz für ${a.display_name} suchen`}>
-                                Ersatz suchen
-                              </Link>
-                            )}
-                            {editor && (
-                              <form action={unassignStaff}>
-                                <Hidden values={{ assignment: a.assignment_id, back }} />
-                                <button type="submit" className="min-h-11 px-2 text-xs underline" aria-label={`${a.display_name} entfernen`}>
-                                  entfernen
-                                </button>
-                              </form>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                      {c.order && (
-                        <OrderBlock order={c.order} reviewHref={`${HOME_PLAN_PATH}?ansicht=auftrag&datum=${d}&entwurf=${c.order.gap_order_id}`}
-                          planner={planner} withdraw={canWithdrawOrder(plan, c.order)} back={back} />
-                      )}
-                      {/* HD-3s-F2: a split gap is one order with both blocks (FE-133 (1)); the same button as every gap. */}
-                      {canPrepareOrder(plan, c) && (
-                        <form action={prepareGapOrder}>
-                          <Hidden values={{ institution: plan.institution.id, station: s.id, shift: t.id, date: d, back }} />
-                          <button type="submit" className={`${btn} w-full`} data-testid="heim-prepare-order">Externen Auftrag vorbereiten</button>
-                        </form>
-                      )}
-                      {editor && free.length > 0 && (
-                        <form action={assignStaff} className="flex min-w-0 flex-wrap gap-1">
-                          <Hidden values={{ institution: plan.institution.id, station: s.id, shift: t.id, date: d, back }} />
-                          <label className="sr-only" htmlFor={`a-${d}-${s.id}-${t.id}`}>Person für {t.label} {s.name} {dayLabel(d)}</label>
-                          <select id={`a-${d}-${s.id}-${t.id}`} name="staff" className={`${input} min-w-0 flex-1`} data-testid="heim-assign-select">
-                            {free.map((p) => (
-                              <option key={p.id} value={p.id}>{p.display_name} ({gradeLabel(p.grade)})</option>
-                            ))}
-                          </select>
-                          <button type="submit" className={btn} data-testid="heim-assign">Einteilen</button>
-                        </form>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
-          </article>
+      <p className="text-xs text-secondary">{requirementText(c)}{c.example ? ` · ${EXAMPLE_NOTE}` : ""}</p>
+      <ul className="grid gap-1">
+        {c.assigned.map((a) => (
+          <li key={a.assignment_id} className="flex flex-wrap items-center justify-between gap-1" data-testid="heim-assigned">
+            <span className={a.absent || a.inactive ? "line-through" : ""}>
+              {a.display_name} <span className="text-xs text-secondary">{gradeLabel(a.grade)}</span>
+              {a.absent && <span className="ml-1 text-xs font-semibold text-rose-800 no-underline">abwesend</span>}
+              {a.inactive && (
+                <span className="ml-1 text-xs font-semibold text-rose-800 no-underline" data-testid="heim-assigned-inactive">
+                  nicht mehr aktiv
+                </span>
+              )}
+              {ruleWarning(a) && (
+                <span className="block text-xs font-semibold text-amber-900 no-underline" data-testid="heim-assigned-warning">
+                  {ruleWarning(a)}
+                </span>
+              )}
+            </span>
+            {planner && a.absent && (
+              <Link href={replaceHref(d, a.assignment_id)}
+                className="inline-grid min-h-11 place-items-center px-2 text-xs font-semibold underline"
+                data-testid="heim-find-replacement" aria-label={`Ersatz für ${a.display_name} suchen`}>
+                Ersatz suchen
+              </Link>
+            )}
+            {editor && (
+              <form action={unassignStaff}>
+                <Hidden values={{ assignment: a.assignment_id, back }} />
+                <button type="submit" className="min-h-11 px-2 text-xs underline" aria-label={`${a.display_name} entfernen`}>
+                  entfernen
+                </button>
+              </form>
+            )}
+          </li>
         ))}
+      </ul>
+      {c.order && (
+        <OrderBlock order={c.order} reviewHref={`${HOME_PLAN_PATH}?ansicht=auftrag&datum=${d}&entwurf=${c.order.gap_order_id}`}
+          planner={planner} withdraw={canWithdrawOrder(plan, c.order)} back={back} />
+      )}
+      {/* HD-3s-F2: a split gap is one order with both blocks (FE-133 (1)); the same button as every gap. */}
+      {canPrepareOrder(plan, c) && (
+        <form action={prepareGapOrder}>
+          <Hidden values={{ institution: plan.institution.id, station: s.id, shift: t.id, date: d, back }} />
+          <button type="submit" className={`${btn} w-full`} data-testid="heim-prepare-order">Externen Auftrag vorbereiten</button>
+        </form>
+      )}
+      {editor && free.length > 0 && (
+        <form action={assignStaff} className="flex min-w-0 flex-wrap gap-1">
+          <Hidden values={{ institution: plan.institution.id, station: s.id, shift: t.id, date: d, back }} />
+          <label className="sr-only" htmlFor={`a-${d}-${s.id}-${t.id}`}>Person für {t.label} {s.name} {dayLabel(d)}</label>
+          <select id={`a-${d}-${s.id}-${t.id}`} name="staff" className={`${input} min-w-0 flex-1`} data-testid="heim-assign-select">
+            {free.map((p) => (
+              <option key={p.id} value={p.id}>{p.display_name} ({gradeLabel(p.grade)})</option>
+            ))}
+          </select>
+          <button type="submit" className={btn} data-testid="heim-assign">Einteilen</button>
+        </form>
+      )}
+    </div>
+
+  );
+}
+
+const TODO_DOT: Record<Todo["kind"], string> = { gap: "bg-rose-800", absent: "bg-amber-700", order: "bg-indigo-700" };
+const TODO_TAG: Record<Todo["kind"], string> = { gap: "Lücke", absent: "Abwesend", order: "Auftrag" };
+
+// HEIM-VIEWS canvas A1 (founder answers 1 and 3): «Zu erledigen» from proposal B on top, then per station seven day
+// fields and «Station öffnen». Only facts of the one plan read; the actions lead to the same flows as before.
+function Overview({ plan, today, prev, next, todayHref, openHref, stationHref, replaceHref }: {
+  plan: Plan; today: string; prev: string; next: string; todayHref: string;
+  openHref: (t: Todo) => string; stationHref: (id: string) => string; replaceHref: (date: string, assignmentId: string) => string;
+}) {
+  const todos = todoItems(plan);
+  const planner = canPlan(plan.institution.role);
+  return (
+    <section aria-label="Übersicht" className="grid min-w-0 gap-4" data-testid="heim-overview">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="text-xl font-bold">Übersicht</h2>
+        <span className="flex-1" />
+        <PeriodNav title={weekTitle(plan.from, plan.to, today)} prev={prev} next={next}
+          extra={<Link href={todayHref} className={`${btn} grid place-items-center`}>Heute</Link>} />
+      </div>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <section aria-label="Zu erledigen" className="grid min-w-0 gap-2 rounded-xl border border-stone-300 bg-white p-4" data-testid="heim-todo-list">
+          <h3 className="text-lg font-bold">Zu erledigen <span className="font-medium text-secondary" data-testid="heim-todo-count">({todos.length})</span></h3>
+          <p className="text-sm text-secondary">Nur, was jemand entscheiden muss. Alles andere ist nach den festen Regeln besetzt.</p>
+          {todos.length === 0 ? (
+            <p className="text-sm" data-testid="heim-todo-empty">Nichts zu erledigen {weekRangeText(plan.from, today)}.</p>
+          ) : (
+            <ul className="grid gap-2">
+              {todos.map((t) => {
+                const replace = t.kind === "absent" && planner && t.assignment_id;
+                return (
+                  <li key={`${t.kind}-${t.date}-${t.station_id}-${t.shift_type_id}-${t.assignment_id ?? ""}`}
+                    className="flex min-w-0 flex-wrap items-center gap-3 rounded-lg border border-stone-200 p-2"
+                    data-testid="heim-todo" data-kind={t.kind} data-date={t.date}>
+                    <span aria-hidden="true" className={`size-2.5 flex-none rounded-full ${TODO_DOT[t.kind]}`} />
+                    <span className="grid min-w-0 flex-1 gap-0.5">
+                      <strong className="text-sm"><span className="sr-only">{TODO_TAG[t.kind]}: </span>{t.title}</strong>
+                      <span className="text-sm text-secondary">{t.sub}</span>
+                    </span>
+                    <Link href={replace ? replaceHref(t.date, t.assignment_id!) : openHref(t)}
+                      className={`${btn} inline-grid place-items-center`} data-testid="heim-todo-action">
+                      {replace ? "Ersatz suchen" : t.kind === "order" ? "Ansehen" : "Öffnen"}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+        <section aria-label="Stationen diese Woche" className="grid min-w-0 gap-3">
+          <h3 className="text-lg font-bold">Stationen {weekRangeText(plan.from, today)}</h3>
+          {plan.stations.map((st) => {
+            const n = stationGapCount(plan, st.id);
+            return (
+              <article key={st.id} className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-stone-300 bg-white p-3"
+                data-testid="heim-station-card" data-station={st.name}>
+                <div className="grid min-w-32 gap-0.5">
+                  <strong className="text-base">{st.name}</strong>
+                  <span className={`text-sm font-semibold ${n > 0 ? "text-rose-800" : "text-emerald-800"}`} data-testid="heim-station-gaps">{gapCountText(n)}</span>
+                </div>
+                <ol className="grid min-w-0 flex-1 grid-cols-7 gap-1" aria-label={`Tage ${st.name}`}>
+                  {stationDays(plan, st.id).map((d) => (
+                    <li key={d.date} className="grid justify-items-center gap-1" data-testid="heim-day-field" data-date={d.date} data-mark={d.mark}>
+                      <span className="text-xs text-secondary">{d.weekday}</span>
+                      <span className={`grid size-9 place-items-center rounded-lg text-sm font-bold ${
+                        d.tone === "gap" ? "bg-rose-800 text-white" : d.tone === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-stone-100 text-secondary"}`}>
+                        <span aria-hidden="true">{d.mark}</span>
+                        <span className="sr-only">{dayLabel(d.date)}: {d.tone === "gap" ? gapCountText(d.gaps) : d.tone === "ok" ? "alle Dienste besetzt" : "keine Vorgabe"}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+                <Link href={stationHref(st.id)} className={`${btnPrimary} inline-grid place-items-center`} data-testid="heim-station-open">
+                  Station öffnen
+                </Link>
+              </article>
+            );
+          })}
+          <p className="text-xs text-secondary">Feld: ✓ = alle Dienste des Tages besetzt · Zahl = so viele Dienste mit Lücke · – = keine Vorgabe · Farbe und Zeichen zusammen, nie Farbe allein.</p>
+        </section>
       </div>
     </section>
   );
 }
 
-function MonthView({ plan, prev, next, personHref, proposeBack }: {
+// HEIM-VIEWS canvas A2/A3: one station, its period switch (day, week, month) and the opened shift.
+function StationView({ plan, stationId, period, date, today, opened, back, message, focus, periodHref, stationHref, shiftHref, prev, next,
+  todayHref, overviewHref, proposeBack, replaceHref, personHref }: {
+  plan: Plan; stationId: string; period: "tag" | "woche" | "monat"; date: string; today: string;
+  opened: { date: string; shiftTypeId: string } | null; back: string;
+  message: ReturnType<typeof messageText> | null; focus: boolean;
+  periodHref: (p: "tag" | "woche" | "monat") => string; stationHref: (id: string) => string;
+  shiftHref: (date: string, shiftTypeId: string | null) => string;
+  prev: string; next: string; todayHref: string; overviewHref: string | null; proposeBack: string;
+  replaceHref: (date: string, assignmentId: string) => string; personHref: (id: string) => string;
+}) {
+  const station = plan.stations.find((x) => x.id === stationId)!;
+  const sp = stationPlan(plan, stationId);
+  const planner = canPlan(plan.institution.role);
+  const editor = canEditPlan(plan.institution.role);
+  const periodLabel = STATION_PERIODS.find((p) => p.key === period)!.label;
+  const title = period === "tag" ? `${dayLabel(date)}${date.slice(0, 4)}` : period === "woche" ? weekTitle(plan.from, plan.to, today) : monthLabel(plan.from);
+  const cells = indexCells(sp.cells);
+  const openCell = opened ? cells.get(`${opened.date}|${stationId}|${opened.shiftTypeId}`) ?? null : null;
+  const openType = openCell ? plan.shift_types.find((t) => t.id === openCell.shift_type_id) ?? null : null;
+  const gaps = period === "tag" ? sp.cells.filter((c) => c.date === date && c.status === "gap").length : sp.cells.filter((c) => c.status === "gap").length;
+  const panel = openCell && openType ? (
+    <aside aria-label="Geöffneter Dienst" data-testid="heim-shift-panel" data-date={openCell.date} id={SHIFT_PANEL_ID}
+      className="grid min-w-0 content-start gap-2 rounded-xl border-2 border-emerald-800 bg-white p-3 lg:sticky lg:top-4">
+      {/* UXR-380: brought into view and focused after it opens (and after a write returns to it). A new key per render. */}
+      {focus && <PanelFocus key={newApplyId()} targetId={SHIFT_PANEL_ID} headingId={`${SHIFT_PANEL_ID}-title`} />}
+      <div className="flex items-start justify-between gap-2">
+        <strong className="text-base" data-testid="heim-shift-panel-title" id={`${SHIFT_PANEL_ID}-title`} tabIndex={-1}>
+          {dayLabel(openCell.date)} · {openType.label} {shiftTimesText(openType)}
+        </strong>
+        {/* UXR-380: closing returns to the shift's own box in the week or day (anchor), not to the top of the page. */}
+        <Link href={`${shiftHref(date, null)}#${shiftBoxId(openCell.date, openCell.shift_type_id)}`} className={`${btn} grid place-items-center`}
+          aria-label="Dienst schliessen" data-testid="heim-shift-close">✕</Link>
+      </div>
+      {message && <MessageLine message={message} />}
+      <p className="text-sm text-secondary">Station {station.name} · {requirementText(openCell)}</p>
+      <ShiftCell plan={plan} d={openCell.date} s={station} t={openType} c={openCell} back={back} replaceHref={replaceHref} />
+      {editor && <p className="text-xs text-secondary">{WORKING_TIME_NOTE}</p>}
+    </aside>
+  ) : null;
+  return (
+    // HEIM-VIEWS (e2e 46961175886, 126 px at 390 px): `min-w-0` here and on the week row; a flex item's basis (640 px)
+    // otherwise becomes the min-content of this grid item and widens the page track; the table scrolls in its own box.
+    <section aria-label={`Station ${station.name} · ${periodLabel}`} className="grid min-w-0 gap-3" data-testid="heim-station-view" data-station={station.name} data-period={period}>
+      {overviewHref && (
+        <p className="text-sm text-secondary"><Link href={overviewHref} className="underline">Übersicht</Link> › Station {station.name} › {periodLabel}</p>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="text-xl font-bold" data-testid="heim-station-title">Station {station.name}</h2>
+        <nav aria-label="Station" className="flex flex-wrap overflow-hidden rounded-lg border border-stone-400 bg-white">
+          {plan.stations.map((x) => (
+            <Link key={x.id} href={stationHref(x.id)} aria-current={x.id === stationId ? "page" : undefined} data-testid="heim-station-link"
+              className={`grid min-h-11 place-items-center border-r border-stone-300 px-3 text-sm font-semibold last:border-r-0 ${x.id === stationId ? "bg-emerald-800 text-white" : ""}`}>
+              {x.name}
+            </Link>
+          ))}
+        </nav>
+        <nav aria-label="Zeitraum" className="flex overflow-hidden rounded-lg border border-stone-400 bg-white">
+          {STATION_PERIODS.map((p) => (
+            <Link key={p.key} href={periodHref(p.key)} aria-current={p.key === period ? "page" : undefined} data-testid="heim-period-link"
+              className={`grid min-h-11 place-items-center border-r border-stone-300 px-3 text-sm font-semibold last:border-r-0 ${p.key === period ? "bg-emerald-800 text-white" : ""}`}>
+              {p.label}
+            </Link>
+          ))}
+        </nav>
+      </div>
+      <PeriodNav title={title} prev={prev} next={next}
+        extra={<>
+          <Link href={todayHref} className={`${btn} grid place-items-center`}>Heute</Link>
+          {planner && period !== "tag" && (
+            <ProposeButton institutionId={plan.institution.id} date={plan.from} back={proposeBack} period={period === "monat" ? "monat" : "woche"} />
+          )}
+        </>} />
+      {period !== "monat" && (
+        <p className="text-sm" data-testid="heim-week-gaps">
+          {period === "tag"
+            ? <><strong className={gaps > 0 ? "text-rose-800" : "text-emerald-800"}>{gapCountText(gaps)}</strong> am {dayLabel(date)} auf {station.name}</>
+            : weekGapsText(gaps, plan.from, today)}
+        </p>
+      )}
+      {period === "monat" ? (
+        <MonthView plan={plan} stationId={stationId} prev={prev} next={next} personHref={personHref} proposeBack={proposeBack} bare />
+      ) : period === "woche" ? (
+        <div className="flex min-w-0 flex-wrap items-start gap-4">
+          <div className="min-w-0 flex-[999_1_640px] overflow-x-auto rounded-xl border border-stone-300 bg-white">
+            <table className="w-full border-collapse text-sm" data-testid="heim-week-table">
+              <thead>
+                <tr>
+                  <th scope="col" className="w-32 border border-stone-200 bg-stone-50 p-2 text-left">Dienst</th>
+                  {daysBetween(plan.from, plan.to).map((d) => (
+                    <th key={d} scope="col" className={`border border-stone-200 p-2 text-left font-bold ${isWeekend(d) ? "bg-stone-100" : "bg-stone-50"}`}
+                      data-testid="heim-week-day" data-date={d}>{dayLabel(d)}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {plan.shift_types.map((t) => {
+                  const row = sp.cells.filter((c) => c.shift_type_id === t.id);
+                  const reqs = [...new Set(row.map((c) => requirementText(c)))];
+                  return (
+                    <tr key={t.id}>
+                      <th scope="row" className="border border-stone-200 bg-stone-50 p-2 text-left align-top" data-testid="heim-week-shift" data-shift={t.code}>
+                        <strong>{t.label}</strong><br />
+                        <span className="text-xs font-normal text-secondary">{shiftTimesText(t)}</span><br />
+                        <span className="text-xs font-normal text-secondary">{reqs.length === 1 ? reqs[0] : "Vorgabe je Tag"}</span>
+                      </th>
+                      {daysBetween(plan.from, plan.to).map((d) => {
+                        const c = cells.get(`${d}|${stationId}|${t.id}`);
+                        if (!c) return <td key={d} className="border border-stone-200" />;
+                        const sel = openCell === c;
+                        return (
+                          <td key={d} className={`border border-stone-200 p-0 align-top ${c.status === "gap" ? "bg-rose-50" : c.status === "ok" ? "bg-white" : "bg-stone-50"} ${sel ? "outline outline-3 -outline-offset-3 outline-emerald-800" : ""}`}>
+                            <Link href={shiftHref(d, t.id)} aria-current={sel ? "true" : undefined} id={shiftBoxId(d, t.id)}
+                              aria-label={`${t.label} ${dayLabel(d)} öffnen: ${cellStatusText(c)}`}
+                              className="grid min-h-16 gap-1 p-2 text-left no-underline" data-testid="heim-week-cell"
+                              data-date={d} data-station={station.name} data-shift={t.code} data-status={c.status}
+                              data-order={c.order ? orderLine(c.order).code : undefined}>
+                              <span className={`font-bold ${c.status === "gap" ? "text-rose-800" : c.status === "ok" ? "text-emerald-800" : "text-secondary"}`}
+                                data-testid="heim-week-cell-status">{cellStatusText(c)}</span>
+                              {c.assigned.length > 0 && <span className="text-xs text-stone-700">{cellNames(c)}</span>}
+                              {c.order && <span className="text-xs font-semibold text-indigo-900">Externer Auftrag: {orderLine(c.order).headline}</span>}
+                            </Link>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {panel ? <div className="min-w-0 flex-[1_1_320px]">{panel}</div> : (
+            <p className="min-w-0 flex-[1_1_320px] rounded-xl border border-dashed border-stone-400 p-3 text-sm text-secondary" data-testid="heim-shift-hint">
+              {editor ? "Einen Dienst anklicken, um ihn zu öffnen. Einteilen, entfernen und Aufträge gibt es im geöffneten Dienst." : "Einen Dienst anklicken, um ihn zu öffnen."}
+            </p>
+          )}
+        </div>
+      ) : (
+        <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <ul className="grid min-w-0 content-start gap-2" data-testid="heim-day-list" data-date={date}>
+            {plan.shift_types.map((t) => {
+              const c = cells.get(`${date}|${stationId}|${t.id}`);
+              if (!c) return null;
+              const sel = openCell === c;
+              return (
+                <li key={t.id} id={shiftBoxId(date, t.id)} className={`grid gap-1 rounded-xl border p-3 ${c.status === "gap" ? "border-rose-300 bg-rose-50" : "border-stone-200 bg-white"} ${sel ? "outline outline-3 outline-emerald-800" : ""}`}
+                  data-testid="heim-day-shift" data-shift={t.code} data-status={c.status}>
+                  <p className="flex justify-between gap-2"><strong>{t.label}</strong><span className="text-sm text-secondary">{shiftTimesText(t)}</span></p>
+                  <p className={`font-bold ${c.status === "gap" ? "text-rose-800" : c.status === "ok" ? "text-emerald-800" : "text-secondary"}`}>{cellStatusText(c)}</p>
+                  {c.assigned.length > 0 && <p className="text-sm text-stone-700">{cellNames(c)}</p>}
+                  {c.order && <p className="text-xs font-semibold text-indigo-900">Externer Auftrag: {orderLine(c.order).headline}</p>}
+                  <Link href={shiftHref(date, t.id)} data-testid="heim-day-shift-open"
+                    className={c.status === "gap" ? `${btnPrimary} grid place-items-center` : `${btn} grid place-items-center`}>
+                    Dienst öffnen
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          {panel}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function MonthView({ plan, prev, next, personHref, proposeBack, bare = false, stationId = null }: {
   plan: Plan; prev: string; next: string; personHref: (id: string) => string; proposeBack: string;
+  /** HEIM-VIEWS: inside the station view, whose header already carries the period navigation and «Plan vorschlagen». */
+  bare?: boolean;
+  /**
+   * HEIM-VIEWS: the station of the station month. Gaps and orders count this station only; the rows are the people of
+   * this station (home station, no home station, or assigned here in the month) with ALL their shifts of the plan, a shift on another
+   * station marked «°», so a person never looks free on a day she works elsewhere.
+   */
+  stationId?: string | null;
 }) {
   const days = daysBetween(plan.from, plan.to);
-  const gaps = gapsPerDay(plan);
-  const orders = ordersPerDay(plan);
-  const people = monthPeople(plan);
+  const own = stationId ? stationPlan(plan, stationId) : plan;
+  const gaps = gapsPerDay(own);
+  const orders = ordersPerDay(own);
+  const here = new Set(own.cells.flatMap((c) => c.assigned.map((a) => a.staff_id)));
+  // A person without a home station belongs to no single station: she is listed in every station month.
+  const people = monthPeople(plan).filter((p) => !stationId || p.home_station_id === stationId || p.home_station_id === null || here.has(p.id));
+  const stationName = stationId ? (plan.stations.find((x) => x.id === stationId)?.name ?? null) : null;
+  const marked = (day: ReturnType<typeof personPlan>[number]) =>
+    stationName ? { ...day, shifts: day.shifts.map((x) => (x.station === stationName ? x : { ...x, code: `${x.code}°` })) } : day;
   return (
     <section aria-label="Monatsplan" className="grid gap-3">
-      <PeriodNav title={monthLabel(plan.from)} prev={prev} next={next}
-        extra={canPlan(plan.institution.role) ? <ProposeButton institutionId={plan.institution.id} date={plan.from} back={proposeBack} period="monat" /> : undefined} />
+      {!bare && (
+        <PeriodNav title={monthLabel(plan.from)} prev={prev} next={next}
+          extra={canPlan(plan.institution.role) ? <ProposeButton institutionId={plan.institution.id} date={plan.from} back={proposeBack} period="monat" /> : undefined} />
+      )}
       <p className="text-xs text-secondary">
         Kürzel je Tag: {plan.shift_types.map((t) => `${t.code} = ${t.label} ${shiftTimesText(t)}`).join(" · ")} · A = abwesend
         {" "}· (N) = eingeteilt, zählt aber nicht (abwesend oder nicht mehr aktiv) · eine Nacht steht am Tag ihres Beginns
         {" "}· Extern: E = vorbereitet, A = Angebot versandt, T = Team hat übernommen, G = gedeckt, K = nicht gedeckt, N = nicht mehr gedeckt
+        {stationName ? ` · ° = Dienst auf einer anderen Station · Lücken und Extern: nur Station ${stationName}` : ""}
       </p>
       <div className="max-w-full overflow-x-auto rounded-lg border border-stone-200 bg-white">
         <table className="border-collapse text-xs" data-testid="heim-month">
@@ -573,7 +856,7 @@ function MonthView({ plan, prev, next, personHref, proposeBack }: {
                   </th>
                   {pp.map((day) => (
                     <td key={day.date} className={`p-1 text-center ${day.absent ? "bg-amber-50 font-semibold text-amber-900" : isWeekend(day.date) ? "bg-stone-50" : ""}`}>
-                      {monthCode(day)}
+                      {monthCode(marked(day))}
                     </td>
                   ))}
                   <td className="p-1 text-right">{plannedHours(plan, p.id)}</td>
@@ -686,8 +969,10 @@ function MonthTargetWarning({ m }: { m: MonthTarget | null }) {
   );
 }
 
-function StaffView({ plan, back, person, personHref, prev, next }: {
+function StaffView({ plan, back, person, personHref, prev, next, search, date, printHref, editOpen }: {
   plan: Plan; back: string; person: string | undefined; personHref: (id: string) => string; prev: string; next: string;
+  /** HEIM-VIEWS canvas P1: the name filter of the list (a GET form, no script), the print page and the folded forms. */
+  search: string; date: string; printHref: (id: string) => string; editOpen: boolean;
 }) {
   const planner = canPlan(plan.institution.role);
   const editor = canEditPlan(plan.institution.role);
@@ -695,11 +980,18 @@ function StaffView({ plan, back, person, personHref, prev, next }: {
   const selected = plan.staff.find((s) => s.id === person) ?? null;
   const station = new Map(plan.stations.map((s) => [s.id, s.name]));
   return (
-    <section aria-label="Mitarbeitende" className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-      <div className="grid content-start gap-3">
+    <section aria-label="Mitarbeitende" className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <div className="grid min-w-0 content-start gap-3">
         <h2 className="text-lg font-bold">Mitarbeitende ({plan.staff.length})</h2>
+        <form method="get" action={HOME_PLAN_PATH} className="flex min-w-0 items-end gap-2" role="search">
+          <Hidden values={{ ansicht: "personal", datum: date, ...(person ? { person } : {}) }} />
+          <label className="grid min-w-0 flex-1 gap-1 text-xs text-secondary">Suchen
+            <input type="search" name="suche" defaultValue={search} placeholder="Name" className={`${input} min-w-0`} data-testid="heim-staff-search" />
+          </label>
+          <button type="submit" className={btn}>Suchen</button>
+        </form>
         <ul className="grid gap-1" data-testid="heim-staff-list">
-          {plan.staff.map((s) => (
+          {plan.staff.filter((s) => !search || s.display_name.toLocaleLowerCase("de-CH").includes(search.toLocaleLowerCase("de-CH"))).map((s) => (
             <li key={s.id} className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 text-sm ${s.id === person ? "border-emerald-800 bg-white" : "border-stone-200 bg-white"}`}>
               <Link href={personHref(s.id)} className={`underline ${s.active ? "" : "text-secondary"}`} data-testid="heim-staff-link">
                 {s.display_name}
@@ -734,93 +1026,121 @@ function StaffView({ plan, back, person, personHref, prev, next }: {
         )}
       </div>
 
-      <div className="grid content-start gap-3">
+      <div className="grid min-w-0 content-start gap-3">
         {!selected ? (
           <p className="text-sm">Wählen Sie eine Person, um ihren Monatsplan zu sehen.</p>
         ) : (
-          <PersonPanel plan={plan} staff={selected} back={back} planner={planner} editor={editor} staffRole={staffRole} prev={prev} next={next} />
+          <PersonPanel plan={plan} staff={selected} back={back} planner={planner} editor={editor} staffRole={staffRole} prev={prev} next={next}
+            printHref={printHref(selected.id)} editOpen={editOpen} />
         )}
       </div>
     </section>
   );
 }
 
-function PersonPanel({ plan, staff, back, planner, editor, staffRole, prev, next }: {
+// HEIM-VIEWS canvas P1: the person's month as a calendar (a list at phone width), «Drucken» (P2), and today's forms
+// folded under «Bearbeiten». The forms, their checks and their database commands are unchanged.
+function PersonPanel({ plan, staff, back, planner, editor, staffRole, prev, next, printHref, editOpen }: {
   plan: Plan; staff: Plan["staff"][number]; back: string; planner: boolean; prev: string; next: string;
   /** HEIM-ACL: a station lead records and removes absences of her station's people; a staff member reads only. */
-  editor: boolean; staffRole: boolean;
+  editor: boolean; staffRole: boolean; printHref: string; editOpen: boolean;
 }) {
   const days = personPlan(plan, staff.id);
+  const byDate = new Map(days.map((d) => [d.date, d]));
+  const grid = personMonth(plan, staff.id).days;
   const absences = plan.absences.filter((a) => a.staff_id === staff.id);
   const worked = days.filter((d) => !d.absent && d.shifts.some((s) => s.counts)).length;
+  const showEdit = editor || !staffRole;
   return (
-    <div className="grid gap-3" data-testid="heim-person">
-      <h2 className="text-lg font-bold">{staff.display_name} <span className="text-sm font-normal text-secondary">{gradeLabel(staff.grade)}</span></h2>
-      <PeriodNav title={monthLabel(plan.from)} prev={prev} next={next} />
+    <div className="grid min-w-0 gap-3" data-testid="heim-person">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="text-lg font-bold">{staff.display_name} <span className="text-sm font-normal text-secondary">{gradeLabel(staff.grade)}</span></h2>
+        <span className="flex-1" />
+        <PeriodNav title={monthLabel(plan.from)} prev={prev} next={next}
+          extra={<Link href={printHref} className={`${btnPrimary} grid place-items-center`} data-testid="heim-person-print">Drucken</Link>} />
+      </div>
       <p className="text-sm" data-testid="heim-person-summary">
         {worked} Diensttage · {plannedHours(plan, staff.id)} Std. geplant · {days.filter((d) => d.absent).length} Tage abwesend
       </p>
-      {editor && (
-        <div className="flex flex-wrap gap-2">
-          <form action={recordAbsence} className="flex flex-wrap items-end gap-2 rounded-lg border border-stone-300 bg-white p-2" data-testid="heim-absence-form">
-            <Hidden values={{ institution: plan.institution.id, staff: staff.id, back }} />
-            <label className="grid gap-1 text-sm">Abwesend von
-              <input type="date" name="from" required className={input} />
-            </label>
-            <label className="grid gap-1 text-sm">bis
-              <input type="date" name="to" className={input} />
-            </label>
-            <label className="grid gap-1 text-sm">Art
-              <select name="kind" defaultValue="absent" className={input} data-testid="heim-absence-kind">
-                {ABSENCE_KINDS.map((k) => <option key={k} value={k}>{absenceKindLabel(k)}</option>)}
-              </select>
-            </label>
-            <button type="submit" className={btn}>Abwesenheit erfassen</button>
-            <p className="w-full text-xs text-secondary">Ohne Grund: NAVORA fragt und speichert keinen Abwesenheitsgrund, nur die Art.</p>
-          </form>
-          {planner && (
-            <form action={setStaffActive}>
-              <Hidden values={{ staff: staff.id, active: staff.active ? "false" : "true", back }} />
-              <button type="submit" className={btn}>{staff.active ? "Nicht mehr aktiv" : "Wieder aktiv"}</button>
-            </form>
-          )}
-        </div>
-      )}
-      {/* HEIM-ACL: a staff member does not see a colleague's Pensum, shift model or monthly target. */}
-      {!staffRole && <StaffPlanning plan={plan} staff={staff} back={back} planner={planner} />}
-      {!staffRole && <PersonMonthTarget plan={plan} staff={staff} back={back} />}
-      {absences.length > 0 && (
-        <ul className="grid gap-1 text-sm" data-testid="heim-absences">
-          {absences.map((a) => (
-            <li key={a.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-400 bg-amber-50 p-2">
-              <span>Abwesend {dayLabel(a.starts_on)}{a.ends_on !== a.starts_on ? ` bis ${dayLabel(a.ends_on)}` : ""}</span>
-              {editor && (
-                <form action={removeAbsence}>
-                  <Hidden values={{ absence: a.id, back }} />
-                  <button type="submit" className="min-h-11 px-2 text-xs underline">entfernen</button>
+      <div className="grid gap-1 rounded-xl border border-stone-300 bg-white p-2">
+        <ol className="hidden grid-cols-7 gap-1 md:grid" aria-hidden="true">
+          {["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"].map((w) => <li key={w} className="text-center text-xs font-bold text-secondary">{w}</li>)}
+        </ol>
+        <ol className="grid gap-1 text-sm md:grid-cols-7" data-testid="heim-person-days">
+          {grid.map((g, i) => {
+            if (g.blank) return <li key={`b${i}`} aria-hidden="true" className="hidden md:block" />;
+            const d = byDate.get(g.date)!;
+            return (
+              <li key={d.date} className={`grid min-w-0 content-start gap-0.5 rounded-lg border p-1.5 ${d.absent ? "border-amber-400 bg-amber-50" : d.shifts.length ? "border-stone-200 bg-white" : "border-stone-100 bg-stone-50 text-secondary"}`}
+                data-testid="heim-person-day" data-date={d.date}>
+                <span className="text-xs text-secondary"><span className="md:hidden">{dayLabel(d.date)}</span><span className="hidden md:inline">{g.day}.</span></span>
+                {d.absent && <span className="font-semibold text-amber-900">abwesend</span>}
+                {d.shifts.map((s) => (
+                  <span key={s.assignment_id} className={`break-words ${s.counts ? "" : "line-through"}`}>
+                    <strong>{s.label}</strong> {s.time} · {s.station}
+                    {!s.counts && !d.absent && <span className="ml-1 font-semibold text-rose-800 no-underline">zählt nicht</span>}
+                    {s.warning && <span className="ml-1 block font-semibold text-amber-900 no-underline" data-testid="heim-person-warning">{s.warning}</span>}
+                  </span>
+                ))}
+                {!d.absent && d.shifts.length === 0 && <span>frei</span>}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+      {showEdit && (
+        <details open={editOpen} className="grid gap-3 rounded-xl border border-stone-300 bg-white p-3" data-testid="heim-person-edit">
+          <summary className="min-h-11 cursor-pointer content-center font-semibold" data-testid="heim-person-edit-toggle">
+            {editor ? "Bearbeiten (Abwesenheit, Pensum, Monatssoll, aktiv)" : "Pensum und Monatssoll"}
+          </summary>
+          <div className="mt-3 grid gap-3">
+            {editor && (
+              <div className="flex flex-wrap gap-2">
+                <form action={recordAbsence} className="flex flex-wrap items-end gap-2 rounded-lg border border-stone-300 bg-white p-2" data-testid="heim-absence-form">
+                  <Hidden values={{ institution: plan.institution.id, staff: staff.id, back }} />
+                  <label className="grid gap-1 text-sm">Abwesend von
+                    <input type="date" name="from" required className={input} />
+                  </label>
+                  <label className="grid gap-1 text-sm">bis
+                    <input type="date" name="to" className={input} />
+                  </label>
+                  <label className="grid gap-1 text-sm">Art
+                    <select name="kind" defaultValue="absent" className={input} data-testid="heim-absence-kind">
+                      {ABSENCE_KINDS.map((k) => <option key={k} value={k}>{absenceKindLabel(k)}</option>)}
+                    </select>
+                  </label>
+                  <button type="submit" className={btn}>Abwesenheit erfassen</button>
+                  <p className="w-full text-xs text-secondary">Ohne Grund: NAVORA fragt und speichert keinen Abwesenheitsgrund, nur die Art.</p>
                 </form>
-              )}
-            </li>
-          ))}
-        </ul>
+                {planner && (
+                  <form action={setStaffActive}>
+                    <Hidden values={{ staff: staff.id, active: staff.active ? "false" : "true", back }} />
+                    <button type="submit" className={btn}>{staff.active ? "Nicht mehr aktiv" : "Wieder aktiv"}</button>
+                  </form>
+                )}
+              </div>
+            )}
+            {/* HEIM-ACL: a staff member does not see a colleague's Pensum, shift model or monthly target. */}
+            {!staffRole && <StaffPlanning plan={plan} staff={staff} back={back} planner={planner} />}
+            {!staffRole && <PersonMonthTarget plan={plan} staff={staff} back={back} />}
+            {absences.length > 0 && (
+              <ul className="grid gap-1 text-sm" data-testid="heim-absences">
+                {absences.map((a) => (
+                  <li key={a.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-400 bg-amber-50 p-2">
+                    <span>Abwesend {dayLabel(a.starts_on)}{a.ends_on !== a.starts_on ? ` bis ${dayLabel(a.ends_on)}` : ""}</span>
+                    {editor && (
+                      <form action={removeAbsence}>
+                        <Hidden values={{ absence: a.id, back }} />
+                        <button type="submit" className="min-h-11 px-2 text-xs underline">entfernen</button>
+                      </form>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </details>
       )}
-      <ol className="grid gap-1 text-sm" data-testid="heim-person-days">
-        {days.map((d) => (
-          <li key={d.date} className={`flex flex-wrap gap-2 rounded-md border p-2 ${d.absent ? "border-amber-400 bg-amber-50" : d.shifts.length ? "border-stone-200 bg-white" : "border-stone-100 bg-stone-50 text-secondary"}`}
-            data-testid="heim-person-day" data-date={d.date}>
-            <span className="w-20 font-semibold">{dayLabel(d.date)}</span>
-            {d.absent && <span className="font-semibold text-amber-900">abwesend</span>}
-            {d.shifts.map((s) => (
-              <span key={s.assignment_id} className={s.counts ? "" : "line-through"}>
-                {s.label} {s.time} · {s.station}
-                {!s.counts && !d.absent && <span className="ml-1 font-semibold text-rose-800 no-underline">zählt nicht</span>}
-                {s.warning && <span className="ml-1 font-semibold text-amber-900 no-underline" data-testid="heim-person-warning">{s.warning}</span>}
-              </span>
-            ))}
-            {!d.absent && d.shifts.length === 0 && <span>frei</span>}
-          </li>
-        ))}
-      </ol>
     </div>
   );
 }
