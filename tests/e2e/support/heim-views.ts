@@ -16,14 +16,32 @@ export function weekCell(page: Page, date: string, station: string, shift: strin
   return page.locator(`[data-testid="heim-week-cell"][data-date="${date}"][data-station="${station}"][data-shift="${shift}"]`);
 }
 
+/**
+ * HEIM-VIEWS-F2 (UXR-381): the station view's station choice (one labelled select and «Zeigen» instead of a link per
+ * station). Afterwards the view shows that station and the choice names it (the former `aria-current` check).
+ */
+export async function chooseStation(page: Page, station: string): Promise<void> {
+  const view = page.getByTestId("heim-station-view");
+  const select = page.getByTestId("heim-station-select");
+  if ((await view.getAttribute("data-station")) !== station) {
+    await select.selectOption({ label: station });
+    await page.getByTestId("heim-station-show").click();
+  }
+  await expect(view).toHaveAttribute("data-station", station);
+  await expect(select.locator("option:checked")).toHaveText(station);
+}
+
+/** The stations the station choice offers (HEIM-ACL: a station role gets only hers). */
+export async function stationChoices(page: Page): Promise<string[]> {
+  return (await page.getByTestId("heim-station-select").locator("option").allTextContents()).map((x) => x.trim());
+}
+
 /** Show the week of `date` for `station` (the station switch of the station view). */
 export async function openStationWeek(page: Page, date: string, station: string): Promise<void> {
   const shown = page.locator(`[data-testid="heim-week-cell"][data-date="${date}"][data-station="${station}"]`);
   if ((await shown.count()) === 0) {
     await page.goto(`/heim?ansicht=woche&datum=${date}`);
-    const link = page.getByRole("navigation", { name: "Station" }).getByRole("link", { name: station, exact: true });
-    if ((await link.getAttribute("aria-current")) !== "page") await link.click();
-    await expect(link).toHaveAttribute("aria-current", "page");
+    await chooseStation(page, station);
   }
   await expect(shown.first()).toBeVisible();
 }
@@ -52,9 +70,7 @@ export async function expectOverview(page: Page): Promise<void> {
 /** Show the day, week or month of `date` for `station` (the station view's own switches). */
 export async function openStationPeriod(page: Page, date: string, station: string, period: "tag" | "woche" | "monat"): Promise<void> {
   await page.goto(`/heim?ansicht=${period}&datum=${date}`);
-  const link = page.getByRole("navigation", { name: "Station" }).getByRole("link", { name: station, exact: true });
-  if ((await link.getAttribute("aria-current")) !== "page") await link.click();
-  await expect(link).toHaveAttribute("aria-current", "page");
+  await chooseStation(page, station);
   await expect(page.getByTestId("heim-station-view")).toHaveAttribute("data-period", period);
 }
 
