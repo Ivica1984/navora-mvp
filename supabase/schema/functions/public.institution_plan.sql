@@ -7,8 +7,13 @@ CREATE OR REPLACE FUNCTION public.institution_plan(p_institution_id uuid, p_from
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO ''
+ SET jit TO 'off'
 AS $function$
 declare
+  -- STG-DB-57014 criterion 5: JIT stays off for this read (SET above). The set-based rule reading has a planner cost
+  -- above jit_above_cost; with JIT on, compiling took longer than the whole read (local measurement: 900-assignment
+  -- month 1.8 s with JIT, 0.4-0.6 s without). navora-staging has JIT off already; this keeps the cost the same on any
+  -- server whose default differs. Results are unchanged (JIT changes how a query runs, never what it returns).
   inst public.institutions;
   -- HEIM-ACL (founder 2026-12-02): a station lead and a staff member read only their own station (v_station); the
   -- home-wide roles read every station (v_station NULL). A staff member reads her station's plan only (v_staff_role):

@@ -63,6 +63,12 @@ export function focusPanel(panelOpen: boolean, topSafetyLine: boolean): boolean 
   return panelOpen && !topSafetyLine;
 }
 
+// --- STG-DB-57014 criterion 6: the plan cannot be read ----------------------------------------------------------------
+/** The one line /heim shows instead of any plan when `institution_plan` fails (unchanged wording since HD-1). */
+export const PLAN_UNAVAILABLE_TEXT = "Der Plan konnte nicht geladen werden.";
+/** ADR-243 (3): the person reads the plan again herself; one read per press, never an automatic retry (`uxa` gate). */
+export const PLAN_RELOAD_LABEL = "Neu laden";
+
 // --- A1: «Zu erledigen» (from proposal B, founder answer 3) ----------------------------------------------------------
 export type TodoKind = "gap" | "absent" | "order" | "rule" | "inactive";
 export type Todo = {

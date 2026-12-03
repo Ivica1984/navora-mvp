@@ -310,14 +310,14 @@ select is(pg_temp.cmd(pg_temp.lead(),
           '["range_not_valid"]'::jsonb, 'a 43-day range stays refused');
 
 -- 15-17 (criterion 4): kept guards, read from the catalogue.
-select ok((select p.prosecdef and p.provolatile = 's' and p.proconfig @> array['search_path=""']
+select ok((select p.prosecdef and p.provolatile = 's' and p.proconfig @> array['search_path=""', 'jit=off']
            from pg_proc p where p.oid = 'public.institution_plan(uuid, date, date)'::regprocedure)
           and has_function_privilege('authenticated', 'public.institution_plan(uuid, date, date)', 'execute')
           and has_function_privilege('service_role', 'public.institution_plan(uuid, date, date)', 'execute')
           and not has_function_privilege('anon', 'public.institution_plan(uuid, date, date)', 'execute')
           and pg_get_functiondef('public.institution_plan(uuid, date, date)'::regprocedure) like '%private.is_institution_member(p_institution_id)%'
           and pg_get_functiondef('public.institution_plan(uuid, date, date)'::regprocedure) like '%p_to - p_from > 41%',
-          'institution_plan: security definer, STABLE, empty search_path, execute for authenticated and service_role only, LEAVE1 check and 42-day limit in the body');
+          'institution_plan: security definer, STABLE, empty search_path, jit off, execute for authenticated and service_role only, LEAVE1 check and 42-day limit in the body');
 select ok((select bool_and(not p.prosecdef and p.provolatile = 's' and p.proconfig @> array['search_path=""'])
            from pg_proc p where p.oid in ('private.institution_rule_breaches(uuid, uuid, date, uuid)'::regprocedure,
                                           'private.institution_rule_breaches_set(uuid[], uuid[], date[], uuid[])'::regprocedure)),

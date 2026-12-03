@@ -325,6 +325,7 @@
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''",
+        "SET jit TO 'off'",
         "is_institution_member",
         "institution_shift_days",
         "institution_rule_breaches_set",
