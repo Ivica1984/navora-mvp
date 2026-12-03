@@ -64,3 +64,12 @@ Sicherheit: ein ✓ heisst nie mehr «Verletzung»; offene Verletzungen auch jen
 ## Open questions for engineering
 
 Ob das A1-Tagesfeld (Kriterium 2) die Regelwarnungen ausserhalb von heute + 13 schon aus dem geladenen `institution_plan` kennt; wenn nicht ohne neuen Lesezug, meldet `eng` das vor dem Bau, und der PO entscheidet zwischen «offenes Zeichen» und einer Notiz, die das Fenster nennt (die andere `cra`-Abhilfe).
+
+## PO amendment 2026-12-03 15:39 (scheduled PO run; decision on `eng` scope proposal [#2141 7381052625](https://github.com/Ivica1984/navora-mvp/pull/2141#issuecomment-7381052625); before the build)
+
+STG-DB-57014 (#2158) is merged (`4e50b85c`), so the F3 build may start (FE-138 (6)). Two follow-ups of the STG-DB-57014 gates are taken in, because they touch the same derivations or the same gate and would otherwise open a second window:
+
+6. **CGR-324 (a) — fail closed on unreadable `rules`:** an assigned person whose `rules` value from `institution_plan` is not an array (`null`, missing, a string) is treated as unreadable, never as «no rule»: `withKnownRules` counts it as `unknown_open`, so the sign is open and the text is the existing F2 R-1 text «Regel in dieser App-Version unbekannt» (or the `uxa` wording at the gate). Every `a.rules ?? []` default in `ruleWarning`, `unconfirmedRules` and `ruleMark` uses the same path. Unit: `rules: null`, `rules` missing, `rules: "x"` → open sign and one counted item each; negative: `rules: []` → no sign. No new sign, no new rule, no migration. `cra` confirms at the gate that «unreadable = open» loses no warning.
+7. **UXR-390 — one word for «load again»:** `PLAN_RELOAD_LABEL` becomes «Erneut laden», like `SIGNALS_RETRY_LABEL`, `OPEN_REPORTS_RETRY_LABEL` and `VISIT_ALERTS_RELOAD_LABEL`; one unit test asserts the four labels are equal; the STG-DB-57014 e2e reads «Erneut laden». Presentation only.
+
+Gates unchanged: `cra` (criteria 1, 2, 4, 6), `uxa` (criteria 1–3, 6 wording, 7). Out of F3, named follow-ups without a slot: **UXR-391** (second sentence in the plan-unavailable alert after a failed retry, and what is not visible; needs a `cra` sentence first) and **CGR-324 (b)** (pgTAP 206 equality case as station lead; test only, STG-DB-57014 follow-up). Fixed residual list = criteria 1–7; no further merge condition (FE-089 (3)).
