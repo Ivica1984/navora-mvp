@@ -30,3 +30,17 @@ Vorschläge B und C als eigene Ansichten; eigener Zugang für Mitarbeitende übe
 ## Gates
 
 `uxa` (Treue zum Canvas, 390/1440, Zugänglichkeit), `cra` (Planungsablauf: keine Aktion und keine Prüfung verloren), `lca` nur falls P2 Daten zeigt, die HEIM-ACL nicht schon prüft. `aia` nicht nötig (keine KI). AI label: feste Regeln und Texte; kein Modell.
+
+## PO review 2026-12-03 03:39 (scheduled PO run) — `accepted` (Simulation, synthetische Daten)
+
+Integrated commit: **`b9abd5d4`** (`recovery/main`, contains merge `bc7bef34` of #2120). PO did not run tests locally; evidence read by `po` from GitHub job logs.
+
+| criterion | result | evidence |
+|---|---|---|
+| 1–7 Navigation, A1, A2, A3, Station·Monat, P1, P2 | met (by gates and tests; not clicked by `po`) | `uxa-gate` [7363489477](https://github.com/Ivica1984/navora-mvp/pull/2120#issuecomment-7363489477) clear on `20fd03df`; e2e `heim-views.spec.ts` (390 and 1440 px) in all ten `e2e` repeats; staging path 22 ✓ (overview → station → shift → day → person month → print) |
+| 8 Rechte unverändert, keine neue DB-Funktion | met | no migration, no RLS/grant change (merge record [7364613450](https://github.com/Ivica1984/navora-mvp/pull/2120#issuecomment-7364613450)); `lca-gate` [7363502264](https://github.com/Ivica1984/navora-mvp/pull/2120#issuecomment-7363502264) clear |
+| 9 ersetzt die alte Seite, kein Ablauf verloren | met | `cra-gate` [7363525542](https://github.com/Ivica1984/navora-mvp/pull/2120#issuecomment-7363525542) clear (CGR-321 advisory → HEIM-VIEWS-F2) |
+| 10 Tests | met | `ci-repeat` [47017663274](https://github.com/Ivica1984/navora-mvp/actions/runs/47017663274) on `b9abd5d4`: 22/22 `success`, window «03:11–03:33» inside ADR-198; 20 raw logs downloaded by `po`: `db` ×10 «Files=200, Tests=8544», «Result: PASS» ×2, 0 «# SKIP», only `not ok 6–11` of the intended red B0-4 fixture; `e2e` ×10 «292 passed», no failed/flaky/skipped line. `ci` 47013578875 on `bc7bef34` all `success` |
+| Staging | executed | `staging-smoke` 47013578821 job 143937611834 (raw log read by `po`): Render serves `b9abd5d4` (contains `bc7bef34`), «19 passed», path 22 ✓, `FAILED_PATHS: 0`; verdict «Vorbedingung fehlt» for paths 19–21 (HEIM-ACL station secrets, founder step) — not a HEIM-VIEWS path; database 20261021000203 unchanged (no migration) |
+
+Remaining limits: follow-ups in [`HEIM-VIEWS-F2.md`](HEIM-VIEWS-F2.md); station lead and staff views not proven on staging until paths 19–21 run. AI label: fixed view logic; no model; no test substitute.
