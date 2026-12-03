@@ -1,0 +1,66 @@
+---
+id: HEIM-VIEWS-F3
+title: Dienstplanung — Folgepunkte aus den Gates von HEIM-VIEWS-F2
+author: po
+status: approved
+updated: 2026-12-03
+---
+
+# HEIM-VIEWS-F3 — Folgepunkte aus den Gates von HEIM-VIEWS-F2
+
+**Status:** approved by `po`, scheduled PO run 2026-12-03 12:39 Europe/Zurich, after the acceptance of HEIM-VIEWS-F2 on `0012e984` (`ABNAHMEAKTE.md` §2). Block HEIM-DP. Gate «Simulation, synthetische Daten». Eigentümer: `po` (WAS, WANN, Merge), `eng` (WIE). **Reihenfolge:** STG-DB-57014 (#2158, im Bau) zuerst; HEIM-VIEWS-F3 wird gebaut, sobald #2158 gemergt ist (ein aktives Engineering-Paket, FE-138 (6)). `eng` bestätigt den Vertrag vorher per Kommentar.
+
+**Herkunft (fester Restkatalog, nichts dazu erfunden):** `cra` CGR-322, CGR-323 (gate [7370161136](https://github.com/Ivica1984/navora-mvp/pull/2141#issuecomment-7370161136)); `uxa` UXR-389 (gate [7370148865](https://github.com/Ivica1984/navora-mvp/pull/2141#issuecomment-7370148865)); `aia` AUT-309 (review 132, journal `2026-12-03-0820-aia.md`). Alle vier sind S3/medium, fail-closed heute: keine Warnung geht verloren, sie wird nur missverständlich oder doppelt gezeigt.
+
+## Problem
+
+HEIM-VIEWS-F2 ist abgenommen. Die Gates haben vier Stellen benannt, an denen die Ansicht heute ein falsches Signal geben oder Arbeit kosten kann: (1) «✓ Regel von Hand bestätigt» kann als bestandene Prüfung gelesen werden, weil ✓ auf A1 «alle besetzt» bedeutet (CGR-322); (2) ein A1-Tagesfeld ausserhalb von heute + 13 zeigt ✓, obwohl an dem Tag eine Verletzung offen ist (CGR-323; in Station, Woche, Tag und P1 sichtbar); (3) bei 390 px wird ein Stationsname länger als «Rhein 2» abgeschnitten, und unter 1024 px ist die Auswahl der einzige sichtbare Stationsname (UXR-389); (4) ein Dienst, dessen einzige offene Regel «Stunden nicht prüfbar» ist, zählt in «Zu erledigen» doppelt (AUT-309).
+
+## Users and journey step
+
+Heimleitung, Planung, Stationsleitung (Planning), am Handy (390 px) und am Desktop (1440 px). Mitarbeitende unverändert.
+
+## Outcome
+
+Ein Zeichen bedeutet überall dasselbe: ✓ heisst nur «in Ordnung», eine bestätigte Verletzung bleibt als Verletzung lesbar, und (n) zählt jede offene Sache genau einmal.
+
+## Acceptance criteria
+
+1. **CGR-322:** eine von Hand bestätigte Regelverletzung wird in Woche, Tag, geöffnetem Dienst und «Zu erledigen» **ohne ✓** und mit Worten gezeigt, die die Verletzung behalten (Vorschlag `cra`: «Regelverletzung von Hand bestätigt»; endgültiger Wortlaut `uxa` am Gate). Unit- und e2e-Textprüfung. Negativ: ein Dienst ohne Warnung bekommt kein Zeichen.
+2. **CGR-323, PO-Entscheid «offenes Zeichen»:** ein A1-Tagesfeld zeigt für einen Tag mit offener (nicht bestätigter) Verletzung das offene Regelzeichen statt ✓, auch wenn der Tag ausserhalb von heute + 13 liegt. Die Liste «Zu erledigen» behält ihr Fenster (F2 Kriterium 3, unverändert). Unit: Tag 20 mit offener Verletzung → Tagesfeld offen, nicht ✓, nicht in der Liste; Negativ: Tag ohne Verletzung und voll besetzt → ✓.
+3. **UXR-389:** bei 390 px ist die Beschriftung «Station» unter 640 px visuell verborgen (bleibt Label für Screenreader); e2e bei 390 px mit einem synthetischen Stationsnamen von 24 Zeichen: `scrollWidth <= clientWidth` auf `heim-station-select`. Nichts Bedienbares entfällt; höchstens drei Steuerzeilen (F2 Kriterium 5) bleiben.
+4. **AUT-309:** solange die Stundenzeile auf A1 steht, erscheint ein Dienst, dessen einzige offene Regel `hours_unknown` ist, nicht zusätzlich als eigener Regelpunkt; (n) zählt ihn einmal. Hat der Dienst daneben eine andere offene Regel, bleibt er als Regelpunkt. Unit: beide Fälle und der Negativfall (Stundenzeile fehlt → der Regelpunkt bleibt). `cra` bestätigt am Gate, dass keine Warnung verloren geht.
+5. **Tests:** Unit für jede geänderte Ableitung, e2e bei 390 und 1440, `ui-screenshots`; keine bestehende Aussage abgeschwächt; `staging-smoke` Pfad 22 bleibt grün.
+
+## Rules and their input class
+
+Keine neue Regel, keine neue Schwelle. Alle Kriterien ändern nur die Darstellung bestehender Ergebnisse von `ruleWarning` und gespeicherter Dienstfakten (*visit/schedule fact*). Wortlaute sind Anzeigeentscheidungen (`uxa`), die Frage «keine Warnung verloren» entscheidet `cra`.
+
+## AI leverage
+
+1. Remove: Missverständnis «✓ = geprüft» und doppeltes Abarbeiten derselben Stundenzeile entfallen. 2. Rules: feste Ableitungen aus `institution_plan`. 3. Monitor: «Zu erledigen» und A1-Tagesfelder bleiben die laufende Überwachung. 4. AI prepares: keine — bewusst, Zeichen und Zahl müssen deterministisch und prüfbar sein. 5.–7. Mensch prüft, entscheidet und bestätigt wie heute. Gate D-35: synthetische Daten. Die KI darf hier nichts entscheiden und nichts ausblenden. AI label: feste Regeln und Texte; kein Modell; kein Testersatz.
+
+## Integration (FE-136)
+
+1. Ansichten: Übersicht (A1: Tagesfelder, «Zu erledigen»), Station · Tag/Woche, geöffneter Dienst; Monat, P1, Druck unverändert.
+2. Gelesen: `institution_plan` (HEIM-ACL-gefiltert); geschrieben: nichts Neues.
+3. Folgeabläufe: unverändert.
+4. Benachrichtigung/Audit: keine neue (ehrliche Grenze).
+5. Schutz: bestehende RLS/HEIM-ACL und Datenbank-Nachprüfungen; keine Migration, keine neue Datenbankfunktion.
+6. Staging: `staging-smoke` Pfad 22 bleibt grün; der neue Wortlaut wird dort mitgeprüft, wo der Pfad ein Regelzeichen liest.
+
+## Out of scope
+
+Neue Regeln oder Schwellen; ein anderes Fenster für «Zu erledigen»; UXR-384 («Mein Plan» für Mitarbeitende); HEIM-VIEWS-F-lca1/-F-lca3; STG-DB-57014; Migrationen; Push-Benachrichtigungen; die PO-Hypothese «Verletzung im eigenen Monat der Person» (Challenge 08:39, braucht `cra`, `uxa`, `lca` vor einem Brief).
+
+## Gates
+
+`cra` (Kriterien 1, 2, 4: keine Warnung verloren, bestätigt ≠ in Ordnung), `uxa` (Kriterien 1–3: Wortlaut, 390/1440). `lca` nicht nötig (keine neuen Daten, kein Druck geändert). `aia` nicht nötig (keine KI); AUT-309 schliesst mit Kriterium 4 und der `cra`-Bestätigung.
+
+## Vision check (FE-070 (7))
+
+Sicherheit: ein ✓ heisst nie mehr «Verletzung»; offene Verletzungen auch jenseits von zwei Wochen sichtbar. Kontinuität: weniger übersehene Dienste. Weniger Administration: jede offene Sache einmal gezählt. Teamautonomie: Stationsleitung erkennt ihre Station auch am Handy. Keine neuen Daten, keine KI, kein Geldfluss.
+
+## Open questions for engineering
+
+Ob das A1-Tagesfeld (Kriterium 2) die Regelwarnungen ausserhalb von heute + 13 schon aus dem geladenen `institution_plan` kennt; wenn nicht ohne neuen Lesezug, meldet `eng` das vor dem Bau, und der PO entscheidet zwischen «offenes Zeichen» und einer Notiz, die das Fenster nennt (die andere `cra`-Abhilfe).
