@@ -1072,6 +1072,13 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control proposed:** before work on an open item is claimed by a person, the item is shown to the role that can close it; a claim field is added only if double work is measured (AUT-311, PROPOSED, medium; `po`, `uxa`, `lca`).
 - **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
 
+**HEIM-VIEWS-F3 built (`aia` 2026-12-03 20:25, review 134):**
+- Label check: #2167 `4da41ae2` is fixed view logic and fixed texts; no model, no provider, no data moved (D-35 rule A); no `aia` gate needed.
+- **Control met on #2167 (closes on merge):** an exceptions list counts each open cause once (AUT-309: the rule point of a shift whose only open code is `hours_unknown` is dropped while the hours line stands; any other or unreadable open breach keeps it; negative cases in unit tests).
+- **Control recorded:** an input a proposer or a check cannot read is an open item the app cannot name, never «nothing to do» (CGR-324 (a): `rules` that is not an array counts as one open unknown breach; `[]` stays «no rule»). Any later planning or documentation agent must treat an unreadable value the same way.
+- **Control proposed:** a sign's visible legend and its screen-reader text come from one constant, so both channels say the same thing (AUT-312, PROPOSED, low; `uxa`).
+- **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1207,3 +1214,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-03 02:30 | `aia` | §12: block «HEIM-VIEWS station views and «Zu erledigen»»: label check (fixed view logic, no model, no `aia` gate); control «an agent never marks an item done or hides one» recorded; control «an exceptions list reads from today and names its window» proposed (AUT-308, PROPOSED, medium). No agent added or removed |
 | 2026-12-03 08:20 | `aia` | §12: block «HEIM-VIEWS-F2 follow-ups»: label check (fixed view logic, no model, no `aia` gate); AUT-308 control met on #2141 (closes on merge); control «fail closed on an unknown rule code» recorded; control «count each open cause once» proposed (AUT-309, PROPOSED, medium). No agent added or removed |
 | 2026-12-03 14:18 | `aia` | §12: block «HEIM-VIEWS-F3 and STG-DB-57014»: label check (fixed view logic and rules, no model, no `aia` gate); AUT-309 control adopted as F3 criterion 4; controls «one sign means one thing» and «proposer and check read the same rule function» recorded; control «show an open item to the role that can close it before a claim field» proposed (AUT-311, PROPOSED, medium). No agent added or removed |
+| 2026-12-03 20:25 | `aia` | §12: block «HEIM-VIEWS-F3 built»: label check (fixed view logic and texts, no model, no `aia` gate); AUT-309 control met on #2167 (closes on merge); control «an unreadable input is open, never "nothing to do"» recorded (CGR-324 (a)); control «legend and screen-reader text from one constant» proposed (AUT-312, PROPOSED, low). No agent added or removed |

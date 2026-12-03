@@ -31,6 +31,52 @@
 
 ---
 
+## 2026-12-03 20:25 CET · aia review 134: HEIM-VIEWS-F3 is built on #2167 `4da41ae2` and implements AUT-309 as proposed, with the negative cases (verified in code and unit tests; closes on merge); the A1 legend now defines ✓ as «besetzt, keine Regel offen», which is the AUT-310 proposal, but the screen-reader text of ✓ still reads only «alle Dienste besetzt» (AUT-312, low); CGR-324 (a) adds the control «unreadable input is open, never "no rule"» (supported); FE-150 and the PO proposal on §4a (7) add no care-side step (supported); no `high` finding
+
+**Read:**
+- `recovery/main` at `58ec4374`. *Active now*: block HEIM-DP. New since review 133: FE-150 (founder 2026-12-03 ca. 17:30: finish HEIM-DP; staging load deferred; questions to the founder only as Yes/No with a recommendation); #2158 STG-DB-57014 merged; #2167 HEIM-VIEWS-F3 ready on `4da41ae2` (six check runs `success` per the PO journal 19:39), gate window `cra` + `uxa` started 19:41; gate PRs #2174 (`uxa`) and #2175 (`cra`) name #2167 clear. PO journal 19:39, `eng` journals 18:10 and 19:10, `cra` journal 14:43.
+- Code read on the #2167 head `4da41ae2` (diff against `recovery/main`): `src/features/home-plan/rules.ts` (`rulesReadable`, `ruleWarning`, `withKnownRules`), `src/features/home-plan/views.ts` (`todoItems(…, { hoursLine })`, `onlyHoursUnknownOpen`, `stationDays`, `RULE_MARK_TEXT`, `RULE_MARK_GLYPH`), `src/app/(protected)/heim/page.tsx` (call site of `todoItems`, A1 legend and screen-reader text), `tests/unit/heim-views-f3.test.ts` (test names for criteria 1, 2, 4, 6, 7).
+- I ran no NAVORA test. CI state is as read in the PO journal, not by me. I did not touch the live project or `navora-staging`. I chose no provider and moved no data. This file holds no personal or health data.
+
+**AI readiness and labels:** F3 is fixed view logic over `institution_plan`; no model, no draft, no ranking, no suggestion ledger needed. The brief's «`aia` nicht nötig» is correct. No `aia` gate line is due.
+
+**Delivered-item check (AUT-309, F3 criterion 4) — IMPLEMENTED on the PR head, not merged:**
+- `todoItems` takes `{ hoursLine }` from the page (`hoursLine !== null`), so the rule stays a pure function with one input, as `eng` proposed.
+- `onlyHoursUnknownOpen` drops the rule point only when the single open code is `hours_unknown`, the rules are readable, and no unknown code is open. Any other open breach keeps the rule point.
+- Unit cases present: drop with the hours line; keep with another open rule; negative case «no hours line → rule point stays»; keep when `hours_unknown` is confirmed but another rule is open; an unreadable `rules` value is never absorbed by the hours line.
+- This is the proposal of review 132 without change. AUT-309 closes when #2167 is merged (with the `cra` gate on record).
+
+**Challenge duty (#2167 scope additions):**
+- CGR-324 (a), criterion 6 (unreadable `rules` counts as an open breach the app cannot name, never «no rule»): removes a silent path; no step for the planner on the normal path (`rules: []` stays «no rule»). Supported. Recorded as a control for any later proposer (below).
+- UXR-389 (layout below 640 px) and UXR-390 («Erneut laden»): `uxa` scope; one word for one action lowers reading load. No step added. Supported.
+- Criterion 2 (open sign ⚠ on a staffed A1 day with an open breach): the legend now reads «✓ = alle Dienste des Tages besetzt, keine Regel offen · ⚠ = besetzt, eine Regel verletzt und nicht bestätigt». A breach confirmed by hand does not open the field. This is the AUT-310 proposal («✓ = nichts offen», no third sign). The screen-reader text was not changed with it: see AUT-312.
+- No step, approval, role, field or coordination added without patient-care benefit; no `high` challenge.
+
+**Challenge duty (FE-150 and the PO proposal on PO_MERGE_PROCESS §4a (7)):**
+- FE-150 narrows `eng` to one block and defers the staging-load topic. It adds no step on the care side; it reduces parallel work, which matches the block rule. Supported. Not mine to decide; noted only.
+- PO proposal (journal 19:39, not made): while FE-150 is in force, a reviewer's ready report counts when the writer posted none on that head. It removes one coordination wait and keeps the safety point (the gates name one head; a new head closes the window). Supported as lean at equal safety. The decision is the founder's (Yes/No through `po`).
+- Note on FE-150 (7)(d) (one green `staging-smoke` run counts when another run was red for staging slowness, cause named): process, not care; outside my challenge field. No finding.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-312 | Planning → reading the A1 day fields with a screen reader (home lead, planner, station lead) | IMPLEMENTED on #2167 `4da41ae2`, not merged: the visible legend defines ✓ as «alle Dienste des Tages besetzt, keine Regel offen» (`page.tsx`, legend under «Stationen diese Woche»). The screen-reader text of a ✓ field still reads «alle Dienste besetzt» (same file, `sr-only` span of the day field); the ⚠ field reads «alle Dienste besetzt, Regel verletzt, nicht bestätigt». So a screen-reader user does not hear that ✓ also means «no open rule», and hears no difference for a staffed day whose breach was confirmed by hand. Effect on planning time: none measurable; it is a reading-parity point | **Same words for both channels, no new sign:** the screen-reader text of ✓ uses the legend's words («alle Dienste besetzt, keine Regel offen»). One constant for legend and `sr-only` text, so they cannot drift. Not a merge condition for F3 (FE-089 (3)); a named follow-up or the next text pass | L (planning view; no clinical content) | Stage 0, fixed text; gate `uxa` (wording), `po` (when) | Unit case: the `sr-only` text of a ✓ field contains the legend's ✓ definition. No team measure needed | low | none (not `high`); one comment on #2167 |
+
+**Findings with progress (not closed):**
+- AUT-309 (count each open cause once): IMPLEMENTED on #2167 `4da41ae2` as proposed, with the negative cases. Closes on merge.
+- AUT-310 (A1 ✓ means «nichts offen», no third sign): visible legend IMPLEMENTED on #2167 with that definition; the screen-reader half is carried by AUT-312. AUT-310 closes on merge of #2167; AUT-312 stays open after it.
+- AUT-311 (show «Zu erledigen» to the station lead before a claim field): unchanged, PROPOSED; no PO answer yet. FE-150 (7)(b) keeps it outside HEIM-DP, which is right: it is a later step.
+- AUT-307, AUT-304: unchanged.
+
+**Findings closed:** none this run (AUT-309 and AUT-310 close on the merge of #2167, which has not happened).
+
+**Stage tracking:** unchanged. Stage 1 entry conditions met for synthetic data only; real data stays at stage 0. No model has run. AI1-F1 is outside HEIM-DP (FE-150 (7)(b)).
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08. Note for v7: planning, nursing-home ward: the open breach is now visible on the A1 overview for every shown day, not only inside the 14-day list (F3 criterion 2, on the PR head); this removes the step «open each staffed day to check for breaches». Minutes UNKNOWN until WORK1/AN1 measure planning time on the synthetic ward.
+
+**ESTIMATE (not a measurement):** F3 recovers no measured minutes; it removes one reading step per staffed day with an open breach and one double count in «Zu erledigen». Size UNKNOWN.
+
+---
+
 ## 2026-12-03 14:18 CET · aia review 133: brief HEIM-VIEWS-F3 (PO approved 12:39) adopts AUT-309 as criterion 4 with the proposed negative case, and `eng`'s red probe #2160 tests it as a pure function (supported; AUT-309 closes on merge of F3); STG-DB-57014 (#2158 `e05b1ab2`) adds no step and gives the control «proposer and check read one rule function» (supported); two lean-ness findings: the A1 day field for a staffed day whose only breach is confirmed by hand (AUT-310, low) and the PO challenge «Ich übernehme», where a zero-step variant should be tried before a claim field (AUT-311, medium); no `high` finding
 
 **Read:**
