@@ -30,14 +30,14 @@ const plan: Plan = {
   cells: [
     cell({
       assigned: [
-        { assignment_id: "1", staff_id: "a", display_name: "Anna Muster", grade: "nurse_hf_fh", absent: false, inactive: false },
-        { assignment_id: "2", staff_id: "c", display_name: "Carla Test", grade: "fage_efz", absent: true, inactive: false },
+        { assignment_id: "1", staff_id: "a", display_name: "Anna Muster", grade: "nurse_hf_fh", absent: false, inactive: false, rules: [] },
+        { assignment_id: "2", staff_id: "c", display_name: "Carla Test", grade: "fage_efz", absent: true, inactive: false, rules: [] },
       ],
       present: 1, grade_present: 1, missing: 2,
     }),
     cell({ shift_type_id: "n", required_total: null, required_grade: null, required_grade_count: 0, status: "no_rule", missing: 0 }),
     cell({ date: "2026-11-24", shift_type_id: "n", required_total: 1, required_grade: null, required_grade_count: 0, status: "ok",
-      assigned: [{ assignment_id: "3", staff_id: "b", display_name: "Ben Beispiel", grade: "fage_efz", absent: false, inactive: false }],
+      assigned: [{ assignment_id: "3", staff_id: "b", display_name: "Ben Beispiel", grade: "fage_efz", absent: false, inactive: false, rules: [] }],
       present: 1, missing: 0 }),
   ],
 };
@@ -117,10 +117,10 @@ describe("HD-1 residual list (PO 2026-11-20 20:05): R1, R3, midnight", () => {
     cells: [
       ...plan.cells.slice(0, 2),
       cell({ date: "2026-11-24", shift_type_id: "n", required_total: 1, required_grade: null, required_grade_count: 0,
-        assigned: [{ assignment_id: "3", staff_id: "b", display_name: "Ben Beispiel", grade: "fage_efz", absent: true, inactive: false }],
+        assigned: [{ assignment_id: "3", staff_id: "b", display_name: "Ben Beispiel", grade: "fage_efz", absent: true, inactive: false, rules: [] }],
         present: 0, missing: 1, status: "gap" }),
       cell({ date: "2026-11-26", required_total: 1, required_grade: null, required_grade_count: 0,
-        assigned: [{ assignment_id: "4", staff_id: "d", display_name: "David Probe", grade: "ags_eba", absent: false, inactive: true }],
+        assigned: [{ assignment_id: "4", staff_id: "d", display_name: "David Probe", grade: "ags_eba", absent: false, inactive: true, rules: [] }],
         present: 0, missing: 1, status: "gap" }),
     ],
   };

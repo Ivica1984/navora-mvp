@@ -47,7 +47,8 @@ describe("HD-3a rule warning", () => {
 
   it("words the warning of a stored shift; «von Hand bestätigt» only when every current rule was confirmed", () => {
     expect(ruleWarning({ rules: [], override_rules: null })).toBeNull();
-    expect(ruleWarning({})).toBeNull();
+    // HEIM-VIEWS-F3 (CGR-324 (a), criterion 6): a missing `rules` cannot be read and is open, never «no rule».
+    expect(ruleWarning({})).toBe("Regel: Regel in dieser App-Version unbekannt");
     expect(ruleWarning({ rules: ["rest"], override_rules: ["rest"] })).toBe("Regel: Ruhezeit zu kurz (von Hand bestätigt)");
     expect(ruleWarning({ rules: ["shift_model", "rest"], override_rules: ["rest"] })).toBe(
       "Regel: Schichtmodell der Person passt nicht zu dieser Dienstart, Ruhezeit zu kurz",

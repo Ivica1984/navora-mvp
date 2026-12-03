@@ -26,7 +26,7 @@ import {
 } from "@/features/home-plan/rules";
 import {
   SHIFT_BOX_PREFIX, SHIFT_PANEL_ID, cellNames, chosenStation, focusPanel, gapCountText, panelOpens, parseShiftKey, personMonth, shiftBoxId, shiftKey,
-  stationDays, stationGapCount, stationPlan, todoItems, todoWindow, TODO_DAYS, cellRuleMark, RULE_MARK_TEXT, type RuleMark, type Todo,
+  stationDays, stationGapCount, stationPlan, todoItems, todoWindow, TODO_DAYS, cellRuleMark, RULE_MARK_GLYPH, RULE_MARK_TEXT, type RuleMark, type Todo,
   hoursUnknownWindowText, todoCount,
 } from "@/features/home-plan/views";
 import { PAGE_LABEL } from "@/lib/auth/nav";
@@ -472,11 +472,15 @@ function EmptyHome({ plan, back, weekStartDate, settingsHref }: { plan: Plan; ba
   );
 }
 
-function PeriodNav({ title, prev, next, extra }: { title: string; prev: string; next: string; extra?: React.ReactNode }) {
+function PeriodNav({ title, prev, next, extra, titleClass = "" }: {
+  title: string; prev: string; next: string; extra?: React.ReactNode;
+  /** HEIM-VIEWS-F3 (UXR-389, layout (A)): lets the station view wrap the title inside its row below 640 px. */
+  titleClass?: string;
+}) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Link href={prev} className={`${btn} grid place-items-center`} aria-label="Zurück">◀</Link>
-      <p className="min-w-0 font-semibold" data-testid="heim-period">{title}</p>
+      <p className={`min-w-0 font-semibold ${titleClass}`} data-testid="heim-period">{title}</p>
       <Link href={next} className={`${btn} grid place-items-center`} aria-label="Weiter">▶</Link>
       {extra}
     </div>
@@ -578,6 +582,8 @@ function ShiftCell({ plan, d, s, t, c, back, replaceHref, compact = false }: {
 
 // HEIM-VIEWS-F2 (CGR-321 (a)): the rule sign of a shift in the week box and the day card, sign and words (never colour
 // alone); «nicht bestätigt» in a filled box, «von Hand bestätigt» in an outlined one. Nothing when no rule is broken.
+// HEIM-VIEWS-F3 (CGR-322): the confirmed sign is an outlined ⚠, never ✓ (✓ means «in Ordnung» on A1), and its words
+// keep «Regelverletzung».
 function RuleSign({ mark, small = false }: { mark: RuleMark; small?: boolean }) {
   if (mark === "none") return null;
   const open = mark === "open";
@@ -585,7 +591,7 @@ function RuleSign({ mark, small = false }: { mark: RuleMark; small?: boolean }) 
     <span data-testid="heim-rule-sign" data-mark={mark}
       className={`inline-flex w-fit items-center gap-1 rounded px-1 font-semibold ${small ? "text-xs" : "text-sm"} ${
         open ? "bg-amber-100 text-amber-950" : "border border-amber-800 text-amber-900"}`}>
-      <span aria-hidden="true">{open ? "⚠" : "✓"}</span>
+      <span aria-hidden="true">{RULE_MARK_GLYPH[mark]}</span>
       {RULE_MARK_TEXT[mark]}
     </span>
   );
@@ -607,7 +613,9 @@ function Overview({ plan, todoPlan, today, prev, next, todayHref, hoursLine, not
   openHref: (t: Todo) => string; stationHref: (id: string) => string; replaceHref: (date: string, assignmentId: string) => string;
 }) {
   // HEIM-VIEWS-F2: today and the next 13 days, whatever week is shown; the day fields follow the shown week.
-  const todos = todoPlan ? todoItems(todoPlan, todoWindow(today)) : null;
+  // HEIM-VIEWS-F3 (AUT-309): while the hours line stands in the list, a shift whose only open rule is «Stunden nicht
+  // prüfbar» is counted there once, not again as a rule point.
+  const todos = todoPlan ? todoItems(todoPlan, todoWindow(today), { hoursLine: hoursLine !== null }) : null;
   const total = todos ? todoCount(todos.length, { hours: hoursLine !== null, notes: notesLine !== null }) : null;
   const planner = canPlan(plan.institution.role);
   return (
@@ -673,9 +681,10 @@ function Overview({ plan, todoPlan, today, prev, next, todayHref, hoursLine, not
                     <li key={d.date} className="grid justify-items-center gap-1" data-testid="heim-day-field" data-date={d.date} data-mark={d.mark}>
                       <span className="text-xs text-secondary">{d.weekday}</span>
                       <span className={`grid size-9 place-items-center rounded-lg text-sm font-bold ${
-                        d.tone === "gap" ? "bg-rose-800 text-white" : d.tone === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-stone-100 text-secondary"}`}>
+                        d.tone === "gap" ? "bg-rose-800 text-white" : d.tone === "rule" ? "bg-amber-100 text-amber-950"
+                          : d.tone === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-stone-100 text-secondary"}`}>
                         <span aria-hidden="true">{d.mark}</span>
-                        <span className="sr-only">{dayLabel(d.date)}: {d.tone === "gap" ? gapCountText(d.gaps) : d.tone === "ok" ? "alle Dienste besetzt" : "keine Vorgabe"}</span>
+                        <span className="sr-only">{dayLabel(d.date)}: {d.tone === "gap" ? gapCountText(d.gaps) : d.tone === "rule" ? `alle Dienste besetzt, ${RULE_MARK_TEXT.open}` : d.tone === "ok" ? "alle Dienste besetzt" : "keine Vorgabe"}</span>
                       </span>
                     </li>
                   ))}
@@ -686,7 +695,7 @@ function Overview({ plan, todoPlan, today, prev, next, todayHref, hoursLine, not
               </article>
             );
           })}
-          <p className="text-xs text-secondary">Feld: ✓ = alle Dienste des Tages besetzt · Zahl = so viele Dienste mit Lücke · – = keine Vorgabe · Farbe und Zeichen zusammen, nie Farbe allein.</p>
+          <p className="text-xs text-secondary">Feld: ✓ = alle Dienste des Tages besetzt, keine Regel offen · ⚠ = besetzt, eine Regel verletzt und nicht bestätigt · Zahl = so viele Dienste mit Lücke · – = keine Vorgabe · Farbe und Zeichen zusammen, nie Farbe allein.</p>
         </section>
       </div>
     </section>
@@ -700,7 +709,9 @@ function StationSwitch({ plan, stationId, keep }: { plan: Plan; stationId: strin
   return (
     <form method="get" action={HOME_PLAN_PATH} className="flex min-w-0 flex-1 items-center gap-2" data-testid="heim-station-switch">
       <Hidden values={keep} />
-      <label className="text-sm font-semibold" htmlFor="heim-station-select">Station</label>
+      {/* HEIM-VIEWS-F3 (UXR-389): below 640 px the label is hidden visually (it stays the select's name for screen
+          readers), so a long station name is not cut off at 390 px. */}
+      <label className="sr-only text-sm font-semibold sm:not-sr-only" htmlFor="heim-station-select">Station</label>
       {/* `key`: a new station from a link (not from this form) shows its own name, not the last choice. */}
       <select key={stationId} id="heim-station-select" name="station" defaultValue={stationId}
         className={`${input} min-w-0 flex-1 font-semibold sm:flex-none`} data-testid="heim-station-select">
@@ -756,17 +767,25 @@ function StationView({ plan, stationId, period, date, today, opened, back, messa
     // HEIM-VIEWS (e2e 46961175886, 126 px at 390 px): `min-w-0` here and on the week row; a flex item's basis (640 px)
     // otherwise becomes the min-content of this grid item and widens the page track; the table scrolls in its own box.
     <section aria-label={`Station ${station.name} · ${periodLabel}`} className="grid min-w-0 gap-3" data-testid="heim-station-view" data-station={station.name} data-period={period}>
-      {/* HEIM-VIEWS-F2 (UXR-381, canvas A3): at most three rows of controls above the content: (1) back to the overview
-          and the station as one labelled choice, (2) Tag/Woche/Monat and «Heute», (3) the period with ◀ ▶. «Plan
-          vorschlagen» moved under the gap line; nothing that can be operated is dropped. */}
+      {/* HEIM-VIEWS-F2 (UXR-381, canvas A3): at most three rows of controls above the content. From 640 px: (1) back to
+          the overview and the station as one labelled choice, (2) Tag/Woche/Monat and «Heute», (3) the period with ◀ ▶.
+          HEIM-VIEWS-F3 (UXR-389, layout (A), PO amendment 16:39): below 640 px (1) the station choice alone, so a
+          24-character name stays whole at 390 px, (2) «‹ Übersicht» before Tag/Woche/Monat, (3) ◀ period ▶ and «Heute».
+          «‹ Übersicht» and «Heute» are written twice, one per width; the other copy is `display: none`, so it is neither
+          read nor focused, and the reading and focus order follows the rows at every width. «Plan vorschlagen» stays
+          under the gap line; nothing that can be operated is dropped. The wrapper keeps the 12 px row spacing. */}
+      <div className="grid min-w-0 gap-3" data-testid="heim-station-controls">
       <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="heim-station-row">
         {overviewHref && (
-          <Link href={overviewHref} className={`${btn} grid place-items-center`} data-testid="heim-back-overview">‹ Übersicht</Link>
+          <Link href={overviewHref} className={`${btn} hidden place-items-center sm:grid`} data-testid="heim-back-overview">‹ Übersicht</Link>
         )}
         <h2 className="sr-only text-xl font-bold lg:not-sr-only" data-testid="heim-station-title">Station {station.name}</h2>
         <StationSwitch plan={plan} stationId={stationId} keep={{ ansicht: period, datum: date }} />
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
+        {overviewHref && (
+          <Link href={overviewHref} className={`${btn} grid place-items-center sm:hidden`} data-testid="heim-back-overview-narrow">‹ Übersicht</Link>
+        )}
         <nav aria-label="Zeitraum" className="flex overflow-hidden rounded-lg border border-stone-400 bg-white">
           {STATION_PERIODS.map((p) => (
             <Link key={p.key} href={periodHref(p.key)} aria-current={p.key === period ? "page" : undefined} data-testid="heim-period-link"
@@ -775,9 +794,11 @@ function StationView({ plan, stationId, period, date, today, opened, back, messa
             </Link>
           ))}
         </nav>
-        <Link href={todayHref} className={`${btn} grid place-items-center`}>Heute</Link>
+        <Link href={todayHref} className={`${btn} hidden place-items-center sm:grid`}>Heute</Link>
       </div>
-      <PeriodNav title={title} prev={prev} next={next} />
+      <PeriodNav title={title} prev={prev} next={next} titleClass="max-sm:flex-1"
+        extra={<Link href={todayHref} className={`${btn} grid place-items-center sm:hidden`}>Heute</Link>} />
+      </div>
       {period !== "monat" && (
         <p className="text-sm" data-testid="heim-week-gaps">
           {period === "tag"

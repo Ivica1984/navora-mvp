@@ -257,12 +257,21 @@ export function parseRules(v: unknown): PlanningRule[] {
 /** HEIM-VIEWS-F2 (review R-1): the words for rule codes this app version does not know yet. */
 export const UNKNOWN_RULE_TEXT = "Regel in dieser App-Version unbekannt";
 /**
+ * HEIM-VIEWS-F3 (CGR-324 (a), PO amendment 2026-12-03 15:39 criterion 6): the rules of an assigned person are readable
+ * only as an array. `null`, a missing key or any other value is unreadable and counts as an open breach the app cannot
+ * name (the F2 R-1 path, `UNKNOWN_RULE_TEXT`), never as «no rule» (fail closed). `rules: []` is readable: no rule.
+ */
+export function rulesReadable<T extends { rules?: unknown }>(a: T): a is T & { rules: PlanningRule[] } {
+  return Array.isArray(a.rules);
+}
+/**
  * The warning line of a stored shift: the rules it breaks now; «bestätigt» when every one was confirmed by hand. A rule
  * this app does not know and nobody confirmed (`unknown_open`) is named in words and keeps the line unconfirmed.
  */
 export function ruleWarning(a: Pick<AssignedPerson, "rules" | "override_rules" | "unknown_open">): string | null {
-  const now = a.rules ?? [];
-  const unknown = (a.unknown_open ?? 0) > 0;
+  // HEIM-VIEWS-F3 (CGR-324 (a)): `rules` that is not an array cannot be read; it is open, never «no rule».
+  const now = rulesReadable(a) ? a.rules : [];
+  const unknown = !rulesReadable(a) || (a.unknown_open ?? 0) > 0;
   if (now.length === 0 && !unknown) return null;
   const confirmed = new Set(a.override_rules ?? []);
   const all = !unknown && now.every((r) => confirmed.has(r));
@@ -279,7 +288,8 @@ export function ruleWarning(a: Pick<AssignedPerson, "rules" | "override_rules" |
 export function withKnownRules(plan: Plan): Plan {
   const known = (v: unknown): PlanningRule[] => (Array.isArray(v) ? v.filter(isPlanningRule) : []);
   const unknownOpen = (rules: unknown, overrides: unknown): number => {
-    if (!Array.isArray(rules)) return 0;
+    // HEIM-VIEWS-F3 (CGR-324 (a)): unreadable `rules` (null, missing, not an array) is one open unknown breach.
+    if (!Array.isArray(rules)) return 1;
     const confirmed = new Set(Array.isArray(overrides) ? overrides : []);
     return new Set(rules.filter((r) => !isPlanningRule(r) && !confirmed.has(r))).size;
   };

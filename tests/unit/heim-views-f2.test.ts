@@ -13,7 +13,7 @@ const cell = (date: string, p: Partial<PlanCell> = {}): PlanCell => ({
   example: false, assigned: [], present: 0, grade_present: 0, missing: 1, status: "gap", ...p,
 });
 const person = (p: Partial<AssignedPerson> = {}): AssignedPerson => ({
-  assignment_id: "a1", staff_id: "p1", display_name: "Lea M.", grade: "fage_efz", absent: false, inactive: false, ...p,
+  assignment_id: "a1", staff_id: "p1", display_name: "Lea M.", grade: "fage_efz", absent: false, inactive: false, rules: [], ...p,
 });
 const staffed = (date: string, a: Partial<AssignedPerson> = {}): PlanCell =>
   cell(date, { assigned: [person(a)], present: 1, missing: 0, status: "ok" });

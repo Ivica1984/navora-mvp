@@ -285,7 +285,7 @@ for (const width of [390, 1440] as const) {
           where staff_id = '${id}'`);
     await page.reload();
     await expect(card.getByTestId("heim-rule-sign")).toHaveAttribute("data-mark", "confirmed");
-    await expect(card.getByTestId("heim-rule-sign")).toHaveText(/Regel von Hand bestätigt/);
+    await expect(card.getByTestId("heim-rule-sign")).toHaveText(/^⚠\s*Regelverletzung von Hand bestätigt$/);
     await page.getByRole("navigation", { name: "Zeitraum" }).getByRole("link", { name: "Woche" }).click();
     await expect(box.getByTestId("heim-rule-sign")).toHaveAttribute("data-mark", "confirmed");
     await expect(box.getByTestId("heim-rule-sign")).not.toHaveText(/nicht bestätigt/);
