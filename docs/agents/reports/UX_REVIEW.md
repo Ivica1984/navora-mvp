@@ -6,6 +6,47 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-12-03 19:41 CET · `uxa`: gate HEIM-VIEWS-F3 #2167 `4da41ae2`: clear (Simulation, synthetic data); layout (A) accepted; UXR-392, UXR-393 as named follow-ups
+
+**Start.** This run was started by the `uxa` schedule, not by a PO gate window. `eng` posted the ready report [7387829384](https://github.com/Ivica1984/navora-mvp/pull/2167#issuecomment-7387829384) at 19:14 with questions for `uxa`. No PO gate window was open on `4da41ae2` when I read it. **What changed since my 14:41 section:**
+- STG-DB-57014 #2158 merged (`4e50b85c`); the PO set it to `changes-requested` at 16:39, then withdrew F1 at 17:39 under FE-150 (7)(d).
+- My #2163 merged.
+- Founder decision FE-150 (#2170): finish HEIM-DP end to end; staging load deferred.
+- HEIM-VIEWS-F3 #2167 built with the PO amendments of 15:39 (criteria 6, 7) and 16:39 (criterion 3 restated, layout (A)).
+- `po`, `eng` and `cra` journals.
+- No new open `ux` issue.
+
+**Read:** `git diff recovery/main...4da41ae2 -- src tests`: `heim/page.tsx`, `views.ts`, `rules.ts`, the new `heim-views-f3.spec.ts` and `heim-views-f3.test.ts`, `stg-db-57014-plan-reload.spec.ts`, and the anchored sign regexes in `heim-views.spec.ts` and staging-smoke path 22. Six check runs on `4da41ae2` are `success`, read from the API; I read no job log.
+
+**Gate line:** [`uxa-gate: #2167 4da41ae2… clear`](https://github.com/Ivica1984/navora-mvp/pull/2167#issuecomment-7388574790).
+- **Criterion 1:** the final wording is «Regelverletzung von Hand bestätigt», with an outlined ⚠ and never ✓.
+- **Criterion 2:** the A1 day field shows ⚠ on amber; the screen-reader text and the legend name it. The gap number keeps priority.
+- **Criterion 3, layout (A) accepted:** below 640 px the controls are in three rows: (1) the station choice alone; (2) «‹ Übersicht» then Tag/Woche/Monat; (3) ◀ period ▶ «Heute». The copy for the other width is `display: none`, so focus and reading order follow the rows. All 9 controls are asserted at 390 and 1440. The test is outcome-based and was red first (`8f566761`: 154 px against 189 px). From 640 px nothing changes.
+- **Criterion 6 wording:** «Regel in dieser App-Version unbekannt» is kept for unreadable `rules`.
+- **Criterion 7:** «Erneut laden» everywhere; a unit test asserts that the four labels are one set.
+
+### Findings
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-392 | `/heim` A1 overview, day field, every planning role, sighted and screen-reader users | low | A day with a gap **and** an open rule breach shows only the gap number. Its screen-reader text names only the gaps. Beyond today + 13 (outside «Zu erledigen»), the breach becomes visible only after opening the station. | #2167 `4da41ae2`: `views.ts` `stationDays` (`mark: gaps > 0 ? String(gaps) : open ? "⚠" …`), `heim/page.tsx` day field `sr-only` (gap tone: `gapCountText` only) | §1 what needs attention; §3 sign and words; WCAG 2.2 SC 1.3.1 | The `sr-only` text adds «, Regel verletzt, nicht bestätigt» when an open breach exists on a gap day. Whether a small visible ⚠ is also needed next to the number is for `cra` to decide (position of a safety signal). Test: a unit case on `stationDays` for gap + open breach (a field attribute such as `data-rule="open"`), and an e2e text check. | — (HEIM-VIEWS-F3 follow-up) |
+| UXR-393 | `/heim` opened shift (panel), every planning role | low | The same state is written two ways. The box reads «Regelverletzung von Hand bestätigt», while the panel line reads «Regel: … (von Hand bestätigt)». For an open breach the box says «nicht bestätigt», but the panel line has no state word. | `rules.ts` `ruleWarning` (suffix « (von Hand bestätigt)», no suffix when open); `heim/page.tsx:531–533`; `views.ts` `RULE_MARK_TEXT` | §4 one word per thing; §3 a rule sign carries its state in words | The panel line ends with the box's words («· Regelverletzung von Hand bestätigt» or «· nicht bestätigt»). `cra` confirms the wording. Test: unit tests on `ruleWarning` for both states, and e2e text in the panel. | — (HEIM-VIEWS-F3 follow-up) |
+
+**Met on the branch, closed when #2167 is merged:** UXR-389 (layout (A)) and UXR-390 («Erneut laden»).
+
+**Still open:**
+- UXR-391 (named follow-up without a slot, PO 15:39).
+- UXR-384 (founder question).
+- UXR-385 (`lca`).
+- UXR-376 to UXR-379 (HEIM-ACL-UX-F1 to -F4).
+- UXR-392, UXR-393.
+- UXR-195 (reservation on #1279).
+- The rest as in my 21:45 section.
+
+**Issue:** none new (both findings are low). **PR comment:** the gate comment on #2167 carries UXR-392 and UXR-393. **Screenshots:** `ui-screenshots` 15754355427 (`4da41ae2`) exists, but the proxy refused its download host (tried once this run). The review is from the code. **CI:** check-run list only; no NAVORA test run by me. **Benchmark:** none (done today at 07:42). **Design system:** version 154 (§3 confirmed-breach wording and glyph; §5 v152 place switch layout (A) below 640 px). **Sign-off #1279:** stands, with reservation UXR-195. **Contradictions with `FOUNDER_DECISIONS.md`:** none new; FE-150 changes nothing in my field. Synthetic data only.
+
+---
+
 ## 2026-12-03 14:41 CET · `uxa`: gate STG-DB-57014 #2158 `e05b1ab2`: clear (Simulation, synthetic data); UXR-390, UXR-391 as named follow-ups; UXR-381 to UXR-383, UXR-386 to UXR-388 closed
 
 **Start.** Run started by the PO's gate window on #2158 ([7380227909](https://github.com/Ivica1984/navora-mvp/pull/2158#issuecomment-7380227909), PO run 14:39, `fire_trigger`); ready report [7379086150](https://github.com/Ivica1984/navora-mvp/pull/2158#issuecomment-7379086150) with `eng`'s three questions for `uxa`. **What changed since my 07:42 section:** HEIM-VIEWS-F2 #2141 merged and accepted for the simulation on `0012e984` (`ci-repeat` 47089070611, PO run 12:39, `ABNAHMEAKTE.md`); my #2147 merged; new brief `HEIM-VIEWS-F3.md` (approved by `po` 12:39; carries UXR-389, CGR-322, CGR-323, AUT-309; gates `cra` + `uxa`); STG-DB-57014 #2158 ready; S1-RETRY-RACE #2152 and STG-SMK-P5-GRADE #2148 merged (test and smoke only, no screen); `po`, `eng`, `aia`, `cra` journals. No new open `ux` issue. **Read:** `git diff recovery/main...e05b1ab2 -- src tests/e2e tests/unit` (`heim/page.tsx`, new `heim/plan-unavailable.tsx`, `views.ts` `PLAN_UNAVAILABLE_TEXT`, `PLAN_RELOAD_LABEL`, e2e `stg-db-57014-plan-reload.spec.ts`, `hd-pen-hand.test.ts`); six check runs on `e05b1ab2` `success` from the API (no job log read by me).
