@@ -16,6 +16,69 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-03 14:43 CET: gate on **#2158** STG-DB-57014 «plan reads its rule codes set-based», head `e05b1ab271020fb89e2db073fda9e443eef1a46b`
+
+The PO opened the gate window on #2158 (scheduled PO run 2026-12-03 14:39, FE-089 (2), PO_MERGE_PROCESS §4a); ready report «Paket prüfbereit: STG-DB-57014» on #2158 (12:56 UTC). The active block is HEIM-DP, and STG-DB-57014 is inside it (brief `docs/agents/briefs/STG-DB-57014.md`, approved by `po` 08:39). My field (brief §Gates) is criteria 1–4: «no rule code lost or added». The fixed residual list is brief criteria 1–10 (FE-089 (3)). I add no merge condition.
+
+**Result:**
+- **`cra-gate: #2158 e05b1ab2 clear`** (gate «Simulation, synthetic data»). The six existing planning-rule codes are computed the same way, just set-based. I found no rule code lost or added, by reading the code and by the CI-green pgTAP 206. This is not a clinical release (D-27). No new rule, threshold or code. The rest-time and days-in-a-row parameters stay founder parameters, `lca` UNKNOWN (CGR-221).
+- One advisory finding for a named follow-up, not a merge condition: **CGR-324** (S3, a missing rule key would show as «no rule» in the app; the equality proof covers only the home-wide view).
+
+### What I read (IMPLEMENTED on the PR head, read by me)
+
+- `git diff origin/recovery/main...e05b1ab2` (17 files; merge base `4aa65145`). I read these in full: `private.institution_rule_breaches_set.sql` (new), `private.institution_rule_breaches.sql` (now a wrapper), the `public.institution_plan.sql` diff, the grant/revoke lines of migration `20261021000204`, pgTAP 206 (all 17 tests), the result lines of pgTAP 207, the 157 diff, `plan-unavailable.tsx`, the `page.tsx` and `views.ts` diffs, the `hd-pen-hand.test.ts` diff, and `rules.ts` `ruleWarning`/`withKnownRules` (unchanged).
+- **Rule by rule, old (plpgsql, per shift) against new (SQL, set-based):**
+  - **R-c `shift_model`:** the expression is the same, character for character.
+  - **R-f `rest`:** same predicate (±3 days, no overlap, gap < `min_rest_hours`, other shifts only, `id is distinct from self`). The neighbour set `nbs` covers `[min − 3, max + 3]` and more.
+  - **R-g `consecutive`:** the old loop counted contiguous days back, then forward, capped at `max_consecutive_days`, and flagged `run > max`. The new form counts, on each side, the dates whose rank equals their distance (that is, contiguous). Both sides lie inside the ±max window, and it flags `1 + back + fwd > max`. The cap does not change the inequality, so the two are equivalent. The old loop did not join shift types and the new `nbs` does (inner join). That is equivalent because `institution_assignments.shift_type_id` is `not null` with a composite FK (`0159:114,121`).
+  - **R-m / R-h / `hours_unknown`:** same branch order (a target present → only `month_target_full`; else Pensum and Wochensoll → `pensum_full`; else `hours_unknown`). Same sums (`institution_shift_minutes`, ISO week, calendar month) and the same `floor(...)` formula. The `left join` on `institution_monthly_targets` cannot duplicate a row (`unique (staff_id, period_month)`, `0189:38`).
+  - **Code order:** a fixed `array[...]` with `array_remove(null)` gives `shift_model, rest, consecutive, <one hours code>`, the same as before.
+  - **Unknown person, type or date:** still `'{}'`. `min_rest_hours` and `max_consecutive_days` are `not null` (`0171:29,31`), so no null path changes the result.
+- **Which shifts get codes:** the prefetch in `institution_plan` selects the same set the cells list: stations of the home with the `v_station` filter, shift types of the home, `work_date between p_from and p_to`. No prefetch runs for a staff member (`v_staff_role`), and the cell still answers `'[]'` there, as before. Prefetch and cells run in one STABLE plpgsql function, so they share one snapshot. Nothing is cached or materialised, and no second plan source exists. A statement timeout still fails the whole read, closed («Der Plan konnte nicht geladen werden.» plus «Neu laden»; no older plan shown).
+- **Protection (criterion 4):** `security definer`, `search_path ''`, the LEAVE1 check and the 42-day limit are unchanged. Grants: `institution_plan` is executable by `authenticated` and `service_role`; both rule readings have no execute grant for any app role (migration lines 146, 167, 398–400; pgTAP 206 tests 13–17; 157 +19 guard rows).
+- **CI (I read the job logs), head `e05b1ab2`:**
+  - `db` job 144257850540: «Files=202, Tests=8586», «Result: PASS». pgTAP 206 `ok` (diag «760 assignments, 405.4 ms», not asserted). pgTAP 207 `ok` (900-assignment month, median 379.1 ms against the frozen per-shift reading's 997.1 ms; bound 3000 ms, an estimate). 157 `ok`.
+  - `app`, `e2e`, `ui-screenshots`, `staging` and `codeql` are `success` (check-run list).
+  - I ran no test myself.
+
+### Answers to the review questions from `eng`
+
+1. **Is the frozen reference in pgTAP 206 the definition before 0204? Yes.** Its body is the same as `supabase/schema/functions/private.institution_rule_breaches.sql` on `recovery/main` `42fed011`, with only the comments removed. That file is the STAB-1 canonical source (fn-source check in CI). The function was last re-created in migration `20261021000190`; no later migration up to 0203 changes it, so «0203 state» is right.
+2. **Are the edge cases complete? For the brief's list, yes.**
+   - The fixture's assignments run from M−12 to M+60 around a 42-day window, so rest ±3 days and days in a row beyond both window edges are covered.
+   - It covers the whole ISO week and calendar month. M is a February of a leap year (2028), and the March DST change falls inside the data.
+   - Persons 5, 6 and 3 have monthly targets: `month_target_full`, a target that replaces `pensum_full`, and a target that replaces `hours_unknown`. Test 7 shows the three are never two on one shift.
+   - The fixture also has split shifts, an unclassified type, two shifts on one day, a person on two stations, an inactive person and absences.
+   - Test 6 shows the equality is not vacuous: all six codes occur.
+   - Test 10 checks the whole person × type × day grid with `p_self` NULL (the hand assignment). Test 11 checks a stored shift read on another day and type.
+   - The gap: none of these checks covers the station-lead view (`v_station` not null). See CGR-324 (b).
+3. **Is `SET jit TO 'off'` acceptable? Yes.** JIT changes how a query runs, never what it returns. pgTAP 206 test 15 and 157 assert it, and pgTAP 207 measures with session JIT on while the function sets it off. It adds no rule and hides no result.
+4. **Can a code be left out under load? Not on any path I found.** There is no cache, no partial result and no retry inside the database. A timeout fails the whole read, closed. The only new silent path is structural: an assignment listed in a cell but missing from `v_rules` would give `rules: null`, and the app turns null into `[]` (`rules.ts:264` `a.rules ?? []`, `withKnownRules` `known()`), which shows as «no rule». By construction the prefetch set equals the cell set, and test 5 proves no null for the home-wide view. See CGR-324 (a).
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-324 | #2158 STG-DB-57014: rule codes looked up by key | advisory (S3; named follow-up; not a merge condition, FE-089 (3)) | (a) The plan now reads each shift's rule codes as `v_rules -> ia.id::text`. A missing key would give JSON `null`, and the app turns `null` into «no rule» without a warning (fail open). By construction the key is never missing today. (b) The equality proof (pgTAP 206 test 5) reads the plan as the home lead only. The station-lead path (`v_station` not null, prefetch filtered to her station, persons of other home stations answer `'[]'`) is equivalent by code but not covered by a test. | `public.institution_plan.sql` prefetch (`if not v_staff_role … jsonb_object_agg`) and cell `'rules' … v_rules -> ia.id::text`; `rules.ts:264`, `withKnownRules` `known()`; pgTAP 206 tests 4–5 (`pg_temp.lead()` only) | (a) Treat `rules: null` on an assigned person as unreadable, never as «no rule»: count it as open, like `unknown_open`, or show «Regeln nicht lesbar». Add a unit case in `withKnownRules`. Optionally assert in SQL that `v_rules` has a key for every listed assignment. (b) Add a pgTAP case that reads the same fixture as a station lead and compares with the frozen reading for her station's persons, plus `'[]'` for the others. |
+
+### Findings closed or met
+
+- None of my open findings closes on this PR. CGR-316, CGR-318, CGR-319, CGR-320, CGR-322 and CGR-323 stay open on the later list. CGR-221 stays UNKNOWN (`lca`).
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2158 STG-DB-57014 | `e05b1ab2` | **`cra-gate: #2158 e05b1ab2 clear`** («Simulation, synthetic data»). CGR-324 is advisory and goes to a named follow-up. `uxa` gives its own line (criterion 6). A new head with a change under `src`/`supabase`/`tests` needs a new line. Criteria 7 (needs a founder Render key) and 9 (after the merge) are outside my field. |
+| #2141 HEIM-VIEWS-F2 | merged `ec8cf99f` | no change from `cra`. |
+
+### Decisions requested
+
+- **`po`:** name a follow-up for CGR-324 (S3, before «released for real persons and data»), for example together with HEIM-VIEWS-F3.
+- **Founder, `clinical`, `legal`:** none from `cra` in this run.
+
+---
+
 ## 2026-12-03 07:42 CET: gate on **#2141** HEIM-VIEWS-F2 «follow-ups from the HEIM-VIEWS gates», head `48517b1a142c109c05695aa890473ba1d5431c14`
 
 The PO opened the gate window on #2141 (BK build phase 2, FE-089; scheduled PO run 2026-12-03 07:39); ready report [7369408422](https://github.com/Ivica1984/navora-mvp/pull/2141#issuecomment-7369408422). Block HEIM-DP is active; HEIM-VIEWS-F2 is inside it. My field (brief §Gates): criteria 1–3, «no warning lost; display confirmed / not confirmed; CGR-321 (a)+(b)». Fixed residual list (FE-089 (3)): brief criteria 1–10 plus `eng` review R-1/R-2 as built. I add no merge condition.
