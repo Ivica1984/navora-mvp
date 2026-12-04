@@ -26,11 +26,19 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(23);
+select plan(24);
 
--- CGR-110: hold the SIG1 lock of every organisation (waiting, never skipping), so no concurrent evaluator interferes.
-select count(pg_advisory_xact_lock(hashtext('navora.sig1'), hashtext(o.id::text))) >= 0
-from (select id from public.organizations order by id) o;
+-- CGR-110: this file evaluates organisation A (…011) and organisation S (…019) and holds their SIG1 locks (waiting, never
+-- skipping), so the scheduler's evaluator cannot interfere. Only these two organisations are evaluated and compared:
+-- the scheduler keeps evaluating (and committing) the others, which this transaction may see (read committed).
+select pg_advisory_xact_lock(hashtext('navora.sig1'), hashtext('00000000-0000-4000-b000-000000000011'));
+select pg_advisory_xact_lock(hashtext('navora.sig1'), hashtext('00000000-0000-4000-b000-000000000019'));
+select is((select count(*)::int from pg_locks
+           where locktype = 'advisory' and pid = pg_backend_pid() and granted and objsubid = 2
+             and classid::text::bigint = (hashtext('navora.sig1')::bigint & 4294967295)
+             and objid::text::bigint in (hashtext('00000000-0000-4000-b000-000000000011')::bigint & 4294967295,
+                                         hashtext('00000000-0000-4000-b000-000000000019')::bigint & 4294967295)),
+  2, 'CGR-110: this file holds the SIG1 evaluation lock of organisation A and organisation S');
 
 create function pg_temp.act_as(uid text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
@@ -431,14 +439,10 @@ values
   (pg_temp.a(), pg_temp.v('dst2'),'00000000-0000-4000-a000-000000000208', '00000000-0000-4000-a000-000000000101', '2027-03-28', '03:15', null, false, 'planned', pg_temp.p(902)::uuid);
 
 -- The harness --------------------------------------------------------------------------------------------------------
-create function pg_temp.eval_all() returns bigint language plpgsql as $$
-declare o uuid; n bigint := 0;
-begin
-  for o in select id from public.organizations order by id loop
-    n := n + private.evaluate_signals(o, true);
-  end loop;
-  return n;
-end $$;
+create function pg_temp.eval_all() returns bigint language sql as $$
+  select private.evaluate_signals('00000000-0000-4000-b000-000000000011', true)::bigint
+         + private.evaluate_signals('00000000-0000-4000-b000-000000000019', true)
+$$;
 -- A visit_stuck key ends in the id of the visit's last event, a sequence value. Sequences are not rolled back, so each
 -- run numbers its events differently; the key is compared with that id replaced by the event itself (time and type).
 create function pg_temp.norm_key(p_key text) returns text language sql stable as $$
@@ -453,12 +457,13 @@ create function pg_temp.snap() returns jsonb language sql volatile as $$
     'signals', (select coalesce(jsonb_agg(jsonb_build_array(s.organization_id, pg_temp.norm_key(s.exception_key), s.signal_kind, s.team_id, s.visit_id,
                                                               s.p1_at, s.ended_at, s.escalated_at)
                                           order by s.organization_id, pg_temp.norm_key(s.exception_key), s.p1_at), '[]')
-                from public.safety_signals s),
+                from public.safety_signals s where s.organization_id in (pg_temp.a(), pg_temp.org())),
     'deliveries', (select coalesce(jsonb_agg(jsonb_build_array(s.organization_id, pg_temp.norm_key(s.exception_key), s.p1_at, d.recipient_id, d.reason,
                                                                  d.signal_kind, d.visit_id, o.result)
                                              order by s.organization_id, pg_temp.norm_key(s.exception_key), s.p1_at, d.recipient_id, d.reason), '[]')
                    from public.signal_deliveries d join public.safety_signals s on s.id = d.signal_id
-                   left join public.signal_outside_deliveries o on o.id = d.id))
+                   left join public.signal_outside_deliveries o on o.id = d.id
+                   where s.organization_id in (pg_temp.a(), pg_temp.org())))
 $$;
 -- One step: set the clock, apply the step's change, evaluate every organisation, evaluate again (must write nothing).
 create function pg_temp.step(p_at text, p_change text) returns jsonb language plpgsql as $$
@@ -551,6 +556,21 @@ select is((select count(*) from jsonb_array_elements(pg_temp.r('old') -> 'steps'
            join jsonb_array_elements(pg_temp.r('new') -> 'steps') with ordinality n(s, i) using (i)
            where o.s <> n.s), 0::bigint,
           'B1 criterion 2: at every step OLD and NEW leave the same signals, episodes, deliveries, escalations and outside results');
+-- On a difference: name the first differing step and its rows present in only one run (diagnosis, no assertion).
+select diag(format('B1 first differing step %s (%s): %s', i, t, d))
+from (select o.i, o.s ->> 'at' as t,
+             (select jsonb_agg(jsonb_build_array(w, x)) from (
+                (select 'old-only' as w, x from jsonb_array_elements((o.s -> 'state' -> 'signals') || (o.s -> 'state' -> 'deliveries')) x
+                 except all
+                 select 'old-only', x from jsonb_array_elements((n.s -> 'state' -> 'signals') || (n.s -> 'state' -> 'deliveries')) x)
+                union all
+                (select 'new-only' as w, x from jsonb_array_elements((n.s -> 'state' -> 'signals') || (n.s -> 'state' -> 'deliveries')) x
+                 except all
+                 select 'new-only', x from jsonb_array_elements((o.s -> 'state' -> 'signals') || (o.s -> 'state' -> 'deliveries')) x)
+                limit 8) q) as d
+      from jsonb_array_elements(pg_temp.r('old') -> 'steps') with ordinality o(s, i)
+      join jsonb_array_elements(pg_temp.r('new') -> 'steps') with ordinality n(s, i) using (i)
+      where o.s <> n.s order by o.i limit 1) f;
 select isnt(pg_temp.r('mutant') -> 'steps', pg_temp.r('old') -> 'steps',
           'B2 non-vacuous: a weakened take filter in the frozen body changes the evaluator''s result (the harness sees a difference)');
 select is((select count(*) from jsonb_array_elements(pg_temp.r('new') -> 'steps') s
