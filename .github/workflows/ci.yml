@@ -203,6 +203,8 @@ jobs:
           scripts/ci-step.sh concurrency-take-visit scripts/db-concurrency/take-visit.sh
           # CGR-110 (ADR-137): a concurrent SIG1 evaluation lock makes evaluate_signals skip; 062 now waits for it.
           scripts/ci-step.sh concurrency-sig1-lock scripts/db-concurrency/sig1-evaluation-lock.sh
+          # SIG-RUN-HEALTH (A8, A9; migration 0206): a lock-held skip is reported live and recorded on return; 0206 reapplies as a no-op.
+          scripts/ci-step.sh concurrency-sig-run-health scripts/db-concurrency/sig-run-health.sh
           # CGR-201 (ADR-187, PO 06:39 point 3): «Zuordnen» racing a new case with the same legacy region, both orders.
           scripts/ci-step.sh concurrency-region-map scripts/db-concurrency/region-map-race.sh
           # CGR-203 (ADR-188, PO 09:40 point 2): «Zuordnen» racing the real «Fall eröffnen», incl. both deadlock outcomes.
