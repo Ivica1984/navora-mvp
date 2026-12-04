@@ -16,6 +16,70 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-05 00:40 CET: gate on **#2215** SIG-RUN-ISOLATE «one organisation's error no longer stops the safety-signal run of every organisation», head `eba3f37eaa58ce1f92cdca25d0ee79dc0c48ab8e`; specification note on TEAM-0 / TEAM-AUTOPLAN
+
+Scheduled run. `Paket prüfbereit:` on #2215 (23:15). Named safety package CGR-327 / PS-272 (S2), brief `docs/agents/briefs/SIG-RUN-ISOLATE.md` (approved `po` 22:39), fixed residual list B1–B9 (FE-089 (3)); my gate scope B1–B7. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval (D-27).
+
+### What I read (on the PR head, read by me)
+
+- Migration `20261021000207_sig_run_isolate_per_organisation.sql` whole; canonical files `private.evaluate_all_signals.sql`, `private.signal_run_failure_note.sql`; `private.evaluate_signals.sql` on `recovery/main` (lock try at line 20, evaluation row written at line 25 **before** signals are ended or raised at line 48 ff.); 0206 `private.record_signal_gap()` (deferred constraint trigger) and `private.signal_run_state`; `public.my_signals` (0080: loops every organisation of the caller and calls `private.evaluate_signals(org, false)` before the read, no exception block); `src/features/signals/queries.ts:14-22` (S-1: a failed read returns `unavailable`, never «no signal»).
+- pgTAP `212_sig_run_isolate.test.sql` (plan 22) whole; `213_sig_run_isolate_equivalence.test.sql` (plan 24; frozen pre-0207 body after the 0067 rewrite vs 0207 over the pgTAP 210 fixture and 19 clock steps; MUTANT that drops org A differs; coverage of `visit_overdue`, `visit_stuck`, `visit_uncovered`, `visit_uncovered_hospital`); `scripts/db-concurrency/sig-run-isolate.sh` whole.
+- CI `ci` 47441420320 on the head: six check runs `success` (check-run list). `db` job 145419846300 log read by me: `062`, `064`, `209`, `210`, `211`, `212`, `213` … ok; «Files=208, Tests=8770», «Result: PASS»; script lines «the fault fired in organisation A's block», «the run still holds A's lock after A failed», «the lock holder is the running scheduled run», «a page poll cannot evaluate A while the run continues»: all `ok`. I ran no tests myself. `ci-repeat` 10/10 and the staging steps (B9) are for the acceptance and were not read.
+
+### Result per criterion
+
+- **B1 IMPLEMENTED on the head:** one `begin … exception when others` block per organisation; 212 tests 3–5 (the red probe of #2213) green.
+- **B2 IMPLEMENTED:** a fault after A ended an open signal leaves the signal open and A's evaluation row old (212); non-vacuous through the B6 case (without a fault A ends it).
+- **B3 IMPLEMENTED, with one untested premise (CGR-330):** no evaluation and no scheduler-run row for A, failure counted (step, organisation, Zurich day, SQLSTATE only), `late_live` A true / B false (212). Not shown by any test: that A's **queued deferred recorder event** (0206) is discarded with A's aborted subtransaction at a **real commit**. 212 and the script both roll back, so the deferred recorder never fires in them. In the B2 path the evaluation row is written first (`evaluate_signals.sql:25`), so the event is queued before the fault. PostgreSQL discards after-trigger events of an aborted subtransaction (`eng` review point 1 states the same); I accept it for this gate, and ask for the proof as a follow-up, because if it did not hold, A would read «on time» while failing, which is the silent state this package removes.
+- **B4 IMPLEMENTED:** `OTHERS` does not match `query_canceled`/`assert_failure`; 212 «run ended: 57014».
+- **B5 IMPLEMENTED:** run-level `pg_try_advisory_xact_lock` before the block; two-session script green, and its part (b) shows why (an inner-only lock is released with the failed block).
+- **B6 IMPLEMENTED:** kick in its own block; evaluations kept, `dispatch_kick` counted (212).
+- **B7 IMPLEMENTED:** 213 equality of signals, episodes, deliveries, escalations, outside results, evaluation and scheduler-run times over 19 steps incl. a DST day; harness non-vacuous (MUTANT); 062, 064, 209, 210, 211 ok in the same job.
+- B8 (guards): read, matches (security definer, `search_path ''`, revokes; table RLS on, no policy, no grant; 212 negative cases, 157). B9: post-merge, not mine.
+
+### Answers to `eng`'s review questions
+
+1. **Strong enough?** For the simulation, yes. For real persons, no: isolation turns an all-organisation stop (conspicuous) into a one-organisation stop that can persist unnoticed overnight; the gap line is read only when an Operations page is loaded (UXR-403), the failure record has no reader, and the failing organisation's own page polls raise the same error. Follow-up **CGR-331**.
+2. **Failing organisation's scheduler-run row not refreshed (limit 3):** right. «läuft nicht» is true for that organisation (its scheduled evaluation commits nothing); it must not be suppressed.
+3. **Only `query_canceled` and `assert_failure` end the run:** agree. `lock_not_available`, `deadlock_detected` and every other SQLSTATE confined to the organisation is the safer direction (the others keep their signals; the failing one is reported by the gap rule).
+4. **Kick failure → deliveries `pending`, fail after 2 min to Operations (0064):** enough for the simulation; it is the existing fail-closed path. A kick that fails every minute degrades every organisation's P1 delivery to the Operations fallback and is counted only in a record nobody reads: part of CGR-331.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-330 | #2215 SIG-RUN-ISOLATE B3 at commit (named follow-up, not a merge condition) | advisory, S3 | «Never silent» rests on the premise that the 0206 deferred recorder event queued inside a failed organisation's subtransaction is discarded and never advances `signal_evaluation_commits` at commit. No test commits a failing run: pgTAP 212 and `sig-run-isolate.sh` both roll back, so the recorder never fires there. If the premise broke (e.g. a later change moves the recorder or the row write), the failing organisation would read «on time». | `private.evaluate_signals.sql:25` (row written before the signal writes, line 48 ff.); 0206 `signal_evaluations_record_gap` `deferrable initially deferred`; 212 header «everything is rolled back»; script session 1 `rollback` | One committing step in `scripts/db-concurrency/` (ci and ci-repeat): a run with the fault at the B2 point (after A's evaluation row) **commits**; then `signal_evaluation_commits.committed_at` of A unchanged, no `signal_run_delays` row for A, B's commit advanced; afterwards `signal_run_state(A).late_live` true. Owner `eng` (HOW), place `po`; gate `cra`; before «released for real persons and data». |
+| CGR-331 | Signal pipeline after SIG-RUN-ISOLATE: persistent failure of one organisation (partly pre-existing) | advisory, S2 | (a) A deterministic fault in one organisation's evaluation now stops only that organisation, every minute, possibly for hours: no new P1 signal and no escalation for its clients, while the platform otherwise looks normal. Detection is passive only: the Operations line (read once per page load, UXR-403) and a failure count with no reader; nobody outside the app is told. A failing dispatch kick likewise sends every organisation's P1 deliveries to the Operations fallback after 2 min, counted only. (b) Pre-existing: `public.my_signals` evaluates every organisation of the caller before reading, with no exception block, so the same fault makes the poll fail for that organisation's members: the S-1 line shows «nicht geladen», and the signals **already open** are not shown either, for a member of several organisations in all of them. | 0207 `evaluate_all_signals` (failure → `signal_run_failure_note` only); 0080 `public.my_signals` (loop `perform private.evaluate_signals(org, false)`, no handler); `queries.ts:14-22`; `getSignalEvaluatorHealth` server read only (UXR-403) | (a) Before real persons: a failure of the same organisation (or of the kick) that persists beyond a limit reaches a responsible person outside the app through the existing outside channel, and the Operations line shows «Signalprüfung fehlgeschlagen» for that organisation; limit and recipient UNKNOWN, owner `clinical` (limit) and `po` (recipient); no limit invented here. pgTAP with the test clock: repeated fault in A → one outside delivery to the named recipient, none for B. (b) The poll's evaluation failure for one organisation does not hide the open signals of that or any other organisation: they are returned and marked «nicht aktuell» (S-1 pattern, words `uxa`); pgTAP: fault in A's evaluation → `my_signals` still returns A's and B's open signals. Owner `eng` (HOW), place `po`; gate `cra`. |
+| CGR-332 | TEAM-0 inventory and the coming TEAM-AUTOPLAN contract (FE-153 (4)) (specification note) | advisory, S2 | FE-153 (4) «alles muss ihnen abgenommen werden» and the PO's hypothesis «one confirmation per day or week plan» (journal 22:39 E) change how many assignments a person confirms at once. Today the safety of an assignment rests on per-assignment hard checks (qualification and delegation step `private.order_member_step`, absence, access end, rest rule refused even «confirmed»; H-70, CR-256…CR-263) and on a confirmed override being named per rule (`override_rules`). A plan-level confirmation must not turn a hard refusal into a warning, nor confirm a rule breach that the person did not see. TEAM-0 T1–T3 do not yet ask, per planning sub-step, which of these checks the automatic proposal passes. | `docs/agents/briefs/TEAM-0.md` T1–T3; journal `2026-12-04-2239-po.md` D, E; HAZARD_LOG H-70; CLINICAL_RULE_REGISTER CR-256…CR-263 | Proposal to `po` (brief owner): TEAM-0 rows for the planning sub-steps name the hard checks applied today (CR-IDs) and whether each runs on a proposed plan as on a hand assignment. For TEAM-AUTOPLAN: hard checks unchanged and server-side on every proposed assignment; a plan-level confirmation lists every changed assignment and every rule warning by name and confirms no breach implicitly; pgTAP: a proposed plan containing a qualification/delegation or rest refusal cannot be confirmed as a whole. Whether one confirmation per plan is acceptable is a founder decision after `aia` and `cra` (AIG1); not decided here. |
+
+### Findings closed or met
+
+- **CGR-327 met on the head (closes on merge):** per-organisation subtransaction, `query_canceled` not caught, failed organisation without evaluation row and reported by the gap rule, equivalence on the normal path; evidence 212, 213, `sig-run-isolate.sh`, `db` job 145419846300. PS-272 mitigated in code on the head.
+- **CGR-326 closed:** #2203 merged as `9269f902`; `ci` on `9269f902` `db`, `app`, `e2e`, `ui-screenshots` `success` (check-run list; logs not read by me, `po` read them). **CGR-325** stays «met» until the SIG-RUN-HEALTH acceptance (A10).
+
+### Other answers
+
+- **UXR-401 (`uxa` asks `cra`):** agree. The P1 cards are the actionable item and stand first; the technical delay state goes after them, never above or instead of the S-1 line. No content change.
+- **UXR-404:** agree; my CGR-329 (b) example «Team, Einsatz oder Operations» is replaced by the menu labels from `PAGE_LABEL` («Dein Team», «Mein Tag», «Ausnahmen»). Content unchanged.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2215 SIG-RUN-ISOLATE | `eba3f37e` | `cra-gate: #2215 eba3f37e clear` (B1–B7; «Simulation, synthetic data»). Follow-ups CGR-330 (S3), CGR-331 (S2), not merge conditions. Acceptance needs B9 (staging migration, full `staging-smoke`, `ci-repeat` 10/10); not read by me. |
+| #2203 SIG-RUN-HEALTH | merged `9269f902` | merged, not accepted (A10 open); nothing new from me. |
+| TEAM-0 (brief, no PR) | – | Specification note CGR-332; no gate (documentation package). |
+
+### Decisions requested
+
+- **`po`:** name CGR-330 and CGR-331 as follow-up items of SIG-RUN-ISOLATE (place before «released for real persons and data»); take CGR-332 into TEAM-0 (T1–T3) or say why not.
+- **`clinical` (named qualified person, D-27; not yet appointed):** UNKNOWN: how long a stopped P1 evaluation of one organisation may last before a person outside the app must be told (CGR-331 (a)).
+- **`po`:** recipient of that outside notice (CGR-331 (a)).
+- **Founder:** AIG1 per value vs per plan for TEAM-AUTOPLAN, after `aia` and `cra` (CGR-332); not asked now.
+- **`legal`:** none.
+
+---
+
 ## 2026-12-04 21:42 CET: gate on **#2203** SIG-RUN-HEALTH «the platform reports a late or skipped safety-signal evaluation by itself», head `3d678c2d4f7ccbbef7c539ddaa299562ddff6ad5`
 
 Gate run started by `po` (FE-089 (2), PO_MERGE_PROCESS §4a; PO run 21:39). Named safety package CGR-325 (S2), brief `docs/agents/briefs/SIG-RUN-HEALTH.md` (approved 15:39, A1 wording corrected 20:05, #2207). My scope: A1–A4, A8 (nothing lost, nothing delayed by the recorder; L and W). Fixed residual list A1–A10 (FE-089 (3)); I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval (D-27).
