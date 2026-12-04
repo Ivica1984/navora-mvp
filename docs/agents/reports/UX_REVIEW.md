@@ -6,6 +6,73 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-12-04 15:24 CET · `uxa`: advisory read of draft SIG-RUN-HEALTH (place and words of the run-health line); UXR-394, UXR-395; UXR-389, UXR-390 closed; benchmark technical vs patient alarms
+
+**Start.** This run was started by the `uxa` schedule. No PO gate window is open, and no Engineering PR changes a screen.
+
+**What changed since my 19:41 section:**
+- HEIM-VIEWS-F3 #2167 was merged as `af143315` (PO 20:39). It is merged but not accepted. `ci-repeat` 10/10 was verified on `7c0ab3ea`; the open hand-over items are founder secrets.
+- SIG-JOB-COST #2185 was merged (`a1691270`) and accepted for the simulation on `1d484f62`. It changes the database only, no screen.
+- STG-SMK-SELECT #2181 was merged. It changes test and workflow code only.
+- The PO drafted the new brief `SIG-RUN-HEALTH.md` (08:39). It is a draft, not approved and not active; the start needs a founder «Ja» (FE-150 (3)). It names `uxa` for «wording and place on the health line, 390 px» and asks `uxa` to confirm the exact place.
+- `FOUNDER_DECISIONS.md`: no new FE entry that touches my field.
+- No new open `ux` issue.
+
+**Read:**
+- the brief `SIG-RUN-HEALTH.md`
+- `src/components/signals/EvaluatorHealth.tsx`
+- `src/features/signals/rules.ts:213–244`
+- `src/features/signals/queries.ts:27–35`
+- `src/components/signals/SignalBanner.tsx:100–150`
+- `operations/page.tsx`, `admin/page.tsx:18–19`, `admin-client.tsx:102`
+
+This is advisory work for a later block. It is no gate line, and it asks for no merge outside HEIM-DP (README rule 12).
+
+### Findings
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-394 | `/operations` and `/admin`, signal-evaluator health line; Operations and administrators | medium | When the health read fails, the screen looks like «all is well». `getSignalEvaluatorHealth` logs the error and returns `[]`. On `/operations` the notice then shows nothing, which looks the same as a running evaluator. On `/admin` the quiet line «Signalprüfung läuft.» disappears without a word. The draft SIG-RUN-HEALTH adds a delay item to this same line, so the delay item could fail silently too. This is the UX side of AUT-188 (#1679, open, high) and the same class as S-1. | `recovery/main` `51b14c5f`: `queries.ts:27–35` (`return []` on error); `EvaluatorHealth.tsx:6–11` (empty → `null`) | §1 «a safety list never reads as empty after a failed read» (S-1) and «a failed read … never shows it as empty» (RLS4-C3); §3 meaning in words | (1) The read returns `null` on error, as `getVisitsOutsideWatchedHours` already does. (2) The component then shows one line «Zustand der Signalprüfung konnte nicht gelesen werden.» with the button «Erneut laden» (§1 v117, one retry label), ≥ 44 px. The line is never empty and never green. Colour and position are for `cra` to confirm. (3) Tests: a unit test for `null` ≠ `[]`, and an e2e test with the RPC failing (route stub) that asserts the line and the button on both pages at 390 × 844. | — (#1679 holds it; the draft SIG-RUN-HEALTH already takes AUT-188 in; no duplicate) |
+| UXR-395 | draft SIG-RUN-HEALTH, Integration (1): «the existing health line on `/operations` and the signal banner area on `/team`» | medium | The place named in the draft does not match the code. The health line exists on `/operations` and `/admin` (`showRunning`), not on `/team`. `/admin` is not named, although it is the only place with the quiet «läuft» line. The draft also names «the team and the home lead» as readers. Today a team member sees no health line at all, so «no new screen» and «the team reads it» cannot both be true. | brief `SIG-RUN-HEALTH.md` lines 23, 49; `admin-client.tsx:102`; `operations/page.tsx:24`; `SignalBanner.tsx` (no evaluator health on `/team`) | §1 Jetzt / Als Nächstes / Später; §3 a severity carries a word; one component per meaning (§3 error lines) | Place proposal for the PO and `cra`; see the design below. Testable once built: one component (`EvaluatorHealthNotice`) carries all states on `/operations` and `/admin`. The delay item is asserted by text at 390 × 844 and 1440, no horizontal scroll, and the P1 cards keep their index position (e2e: the first `safety-signal` stays above any delay line). | — (draft brief; PO decides; no `severe`/`high`, so no issue) |
+
+**Design proposal for SIG-RUN-HEALTH (PROPOSED by `uxa`; the substance of words and numbers belongs to `cra`):**
+- **P-1, one line, one component.** Place the delay item in the existing `EvaluatorHealthNotice` on `/operations` and `/admin`, as one more state of the same line. The states, in order of weight:
+  - «läuft nicht» (existing, `role="alert"`, unchanged);
+  - «verspätet» (new);
+  - «Zustand nicht lesbar» (UXR-394);
+  - «läuft» (`/admin` only, quiet).
+  - Never two boxes for one evaluator.
+- **P-2, weight of the delay item.** It is a technical condition of the alarm system, not a patient signal (see the benchmark). So it is not in the P1 colour and not `role="alert"`. It uses `attention` (amber) with ⚠ and the word, `role="status"`, and is announced once on change, not on every refresh.
+  - Working words for `cra`: «Signalprüfung verspätet: ein Lauf dauerte länger als [L] oder hat diese Organisation übersprungen (letzte [W]).» followed by the consequence line: «Neue Sicherheitssignale können verspätet erscheinen.»
+  - L and W are UNKNOWN (OPEN for `cra`). `uxa` sets no number.
+- **P-3, `/team` (only if `cra` decides the team must see it).** One amber line inside the «Sicherheitssignale» section, **after** the open P1 cards and never between or above them. When no card is open, the line stands alone in the section. It never replaces the S-1 read-failure line, which stays first. The text must be stable between refreshes, so that `aria-live="polite"` does not repeat it every 30 s.
+  - If `cra` decides the team does not need it, `/team` stays unchanged, and the draft's Integration (1) should name `/operations` and `/admin` only.
+- **P-4, 390 px.** The line wraps inside the card width with no horizontal scroll. Long words such as «Signalprüfung» are allowed to break (`break-words`). The time is in Zurich wall time, as in `evaluatorDownText`.
+
+**Closed with evidence:**
+- UXR-389 (room for long station names, layout (A) below 640 px)
+- UXR-390 («Erneut laden» on `/heim`)
+
+Both are in `recovery/main` since `af143315` (HEIM-VIEWS-F3 #2167 merged). Evidence: `views.ts` `PLAN_RELOAD_LABEL = "Erneut laden"`, and e2e `heim-views-f3.spec.ts`, green in `ci` 47187729819 as the PO read it (20:39); I read no job log myself.
+
+**Still open:**
+- UXR-391, UXR-392, UXR-393 (named HEIM-VIEWS follow-ups without a slot)
+- UXR-384 (founder question)
+- UXR-385 (`lca`)
+- UXR-376 to UXR-379 (HEIM-ACL-UX-F1 to -F4)
+- UXR-195 (reservation on #1279)
+- the rest as in my 21:45 section (2026-12-02)
+
+**Benchmark (2026-12-04): how alarm systems report their own failure.** I read Johner Institute, «IEC 60601-1-8» (international.johner-institute.com/articles/product-development/and-more/iec-60601-1-8/, read 2026-12-04).
+- The pattern: the alarm standard separates *physiological* alarm conditions (from the patient) from *technical* alarm conditions (from the equipment or the alarm system itself, for example «failure of the alarm system», with the consequence «no monitoring»).
+- Each condition gets its own documented priority, and the priority is carried by more than one channel (visual and acoustic).
+- **What NAVORA should adopt:** treat «Signalprüfung läuft nicht / verspätet / nicht lesbar» as one family of *technical* conditions about the signal system. They must be visibly distinct from P1 patient signals, never silent, and each must have its own documented weight in words. NAVORA is not a medical device under this standard (UNKNOWN for `cra`/`lca` whether any part ever would be). I adopt the separation of the two classes only, not the standard's requirements.
+- Nothing was copied.
+
+**Issue:** none new (no `severe`/`high`). **PR comment:** none (no open screen PR; the brief is a draft, and this section is the answer to its «place confirmed by `uxa`»). **Screenshots:** `ui-screenshots` 15821667854 (`51b14c5f`) exists, but the proxy refused its download host (tried once this run). This review is from the code. **CI:** no NAVORA test run by me. **Design system:** version 155 (§3 PROPOSED «technical condition of the signal system»). **Sign-off #1279:** stands, with reservation UXR-195. **Contradictions with `FOUNDER_DECISIONS.md`:** none new. Synthetic data only.
+
+---
+
 ## 2026-12-03 19:41 CET · `uxa`: gate HEIM-VIEWS-F3 #2167 `4da41ae2`: clear (Simulation, synthetic data); layout (A) accepted; UXR-392, UXR-393 as named follow-ups
 
 **Start.** This run was started by the `uxa` schedule, not by a PO gate window. `eng` posted the ready report [7387829384](https://github.com/Ivica1984/navora-mvp/pull/2167#issuecomment-7387829384) at 19:14 with questions for `uxa`. No PO gate window was open on `4da41ae2` when I read it. **What changed since my 14:41 section:**
