@@ -6,7 +6,7 @@ import { RUN_STATE_RETRY_NAME } from "@/features/signals/run-health";
 // evaluator health is never «all is well»: /operations and /admin (public.signal_run_delay) and /team
 // (public.my_signal_run_state) show «Zustand der Signalprüfung konnte nicht gelesen werden.» with «Erneut laden»
 // (≥ 44 px), at 390 × 844 without horizontal scroll; after the read works again, «Erneut laden» clears the line.
-// The late states with a real open P1 card above the line: sigrun-a6-p1-order.spec.ts (runs after signals.spec.ts).
+// The late states with a real open P1 card above the line: zz-sig-run-health-a6-order.spec.ts (runs last).
 // The failure is forced deterministically by revoking EXECUTE from `authenticated` (42501), as the S-1 spec does: the
 // same app code path as a statement timeout (a PostgREST error). The grant is restored in `finally` and again in
 // afterAll (one worker, serial run). Fixtures: tests/e2e/support/sig-run-health.ts (local Supabase only, port 54322).

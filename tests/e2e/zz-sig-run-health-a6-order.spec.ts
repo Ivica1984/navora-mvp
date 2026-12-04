@@ -15,8 +15,10 @@ import { RUN_LATE, RUN_LATE_TODAY } from "@/features/signals/run-health";
 // the deferred recorder writes today's delay and both say «heute verzögert». On /team the open P1 card stays above the
 // line in both states (DOM order and on screen).
 // The open P1 card is made the way a nurse makes one (as in signals.spec.ts): she plans a visit today at 04:10, sets
-// off and finds nobody home → an untaken «Klientin öffnet nicht» (no_show, P1) for her. This file runs after
-// signals.spec.ts (one worker, files in name order), whose start expects no no-show card of today. Fixtures:
+// off and finds nobody home → an untaken «Klientin öffnet nicht» (no_show, P1) for her. This file runs LAST (one
+// worker, files in name order; hence the «zz-» prefix): signals.spec.ts expects no no-show card of today at its start,
+// and a second no-show of Testfall 08 today made the later plan saves of vis1.spec.ts and vis2.spec.ts fail (e2e job
+// 145312923511, cause not yet named, see the journal 2026-12-04 21:50). Fixtures:
 // tests/e2e/support/sig-run-health.ts (local Supabase only). Synthetic seed accounts; the lock and today's delay row
 // are undone in `finally`; the nurse takes her no-show at the end, as signals.spec.ts does.
 const PASSWORD = "navora-local-only";
