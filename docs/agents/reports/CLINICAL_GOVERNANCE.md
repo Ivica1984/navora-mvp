@@ -16,6 +16,52 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-04 04:45 CET: gate on **#2185** SIG-JOB-COST «the per-minute signal job costs less, with exactly the same signals», head `2001e0f67f56f3a2c320358f0864fcc96efdeda7`
+
+The PO started the gate on #2185 (scheduled PO run 2026-12-04 04:39, FE-089 (2), PO_MERGE_PROCESS §4a). SIG-JOB-COST is the HEIM-DP parallel package approved by the PO under FE-151 (2) (brief `docs/agents/briefs/SIG-JOB-COST.md`, status `approved`). My field (brief §Reviews): no signal lost, delayed or added; the equivalence covers the time-triggered kinds. The fixed residual list is criteria (1)–(6); (7) is reported after the merge (FE-089 (3)). I add no merge condition.
+
+**Result:**
+- **`cra-gate: #2185 2001e0f6 clear`** (gate «Simulation, synthetic data»). The change is behaviour-preserving by construction and by test. This is not a clinical release (D-27). No rule, threshold, cadence, recipient, routing or watched hours change.
+- One new advisory finding, **CGR-325** (S2, named follow-up, not a merge condition): detection of an overrunning or skipped per-minute signal run.
+
+### What I read (IMPLEMENTED on the PR head, read by me)
+
+- `git diff origin/recovery/main origin/feature/sig-job-cost` (11 files). The only functional change is in `supabase/schema/functions/private.derived_exceptions_of.sql` (lines 63–74 at the head) and its whole-file migration `20261021000205_sig_job_cost_take_step_candidates.sql`: the `take_member_dropped` branch computes `private.order_member_step` only when `cand.is_candidate` (under way, or planned and `private.now() >= bs.at`); the filter reads the same `cand.is_candidate`. Every other branch is unchanged.
+- **Equivalence by three-valued logic (my check):** old filter `st.step < 4 and (C)`; new `case when C then step end < 4 and C`. C true: identical. C false: both drop. C null (null block start): old `(false or (true and null))` = null, dropped; new step null and filter null, dropped. Same rows. `private.order_member_step` is `STABLE`, has no `raise`, no write (schema file line 8), so skipping it for non-candidates removes no side effect; at most it removes a failure path that would have aborted the whole organisation's evaluation.
+- pgTAP 208 (call bound), 209 (frozen pre-0205 body against the new one, every organisation × every type list, 11 clock points, catalogue guards C1–C6), 210 (end-to-end through the unchanged `private.evaluate_signals`: OLD frozen body, MUTANT with a weakened take filter, NEW; 19 steps; second evaluation at each step writes nothing).
+- `docs/engineering/SIG-JOB-COST_MEASUREMENT.md` (criterion 1; staging read-only, no `evaluate_*` executed there).
+- **CI (job logs read by me), head `2001e0f6`:** `db` job 144792067322 «Files=205, Tests=8644», «Result: PASS»; 208 «ok» (notice «order_member_step calls … 122 live take visits, 1 candidate: 1»), 209 «ok», 210 «ok»; the step «Concurrency checks (two real sessions)» including `concurrency-sig1-lock` ran and the job is `success`. `e2e` 144792067677 «298 passed (13.6m)». `app`, `ui-screenshots`, `staging`, `codeql`: `success` (check-run list). I ran no test myself.
+
+### Answers to the review questions from `eng`
+
+1. **Does pgTAP 210 cover every safety-relevant time-triggered path? Yes, for this change.** B4 covers all seven mapped kinds as delivered signals (`visit_overdue`, `visit_stuck`, `visit_uncovered`, `visit_uncovered_hospital`, `visit_interrupted`, `no_show_open`, `take_member_dropped` for both blocks); B5 P2→P1 (no signal 09:30, signal 10:00); B6 episode end; B7 untaken threshold escalation; B8 watched-hours boundary 07:59/08:00; B9 LEAVE1 recipient; B10 DST day with a visit in the gap; B3 no second delivery; B2 proves the harness sees a difference. 209 adds the block boundaries 06:59/07:00 and 16:00 for `take_member_dropped`. Because only the `take_member_dropped` branch changed, the time-triggered kinds in the other branches are unchanged code; 209/210 confirm they give the same rows. **No kind or boundary missing for this package.** A minute-exact delay would show as a different `p1_at` in B1; the step grid is coarse (19 points), but the logic proof above does not depend on the grid.
+2. **Is `cand.is_candidate` as the single place acceptable? Yes.** One expression feeds both step and filter, so they cannot drift. **Can a null block start hide a P1? Not reachable on today's write paths, and unchanged by this PR.** A block-2 visit is written only when `pause_starts_at is not null` (`private.write_take_visit.sql`), and `partner_requests_pause_shape` (migration 0183) forces `pause_starts_at` and `pause_ends_at` to be null together; no function clears a pause once set (`private.order_set_pause` refuses a second set). Block 1 needs `starts_at` not null at write time. If the path were ever reached, the planned visit would be flagged only once under way (status `on_the_way`/`started`/`paused`), as before. I open no finding; an invariant test is optional hygiene.
+3. **Is the staging observation enough for brief open question 2? Yes as the answer for this merge, no as a lasting control.** Exactly-once does not depend on run length: the advisory lock skips a concurrent run (CI step `concurrency-sig1-lock`, two real sessions) and B3 shows a repeated evaluation writes nothing. What a long run does cause is a **delay**: the next minute's run skips, so a new P1 can arrive a minute or more late. A 24 h observation of 0 overlaps is a point measurement. → **CGR-325 (advisory, S2):** an automated check that names any signal run over 60 s or any skipped run, before «released for real persons and data». Not a merge condition.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-325 | SIG-JOB-COST follow-up (named, outside #2185) | advisory, S2 | An overrunning per-minute signal run (> 60 s) or a run skipped by the advisory lock delays new P1 signals by at least one minute, and nothing reports it. Exactly-once is proven; timeliness under load is only observed (staging, 24 h, 0 overlaps). | `private.evaluate_all_signals` per-organisation advisory lock (skip); `scripts/db-concurrency/sig1-evaluation-lock.sh`; brief open question 2; measurement file §B (median 3.5–10 s in throttled hours before the change) | A scheduled check over `cron.job_run_details` of `navora-sig1-signals` (or an equivalent run log) that raises a visible operations item when a run exceeds 60 s or an organisation was skipped, with a test that a synthetic long run is reported. Owner `po`/`eng`; before «released for real persons and data». |
+
+### Findings closed or met
+
+- None in this run. CGR-324 (b) stays open (named follow-up).
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2185 SIG-JOB-COST | `2001e0f6` | **`cra-gate: #2185 2001e0f6 clear`** («Simulation, synthetic data»), criteria (2), (3), (5) in my field; (4) read: `order_member_step` ≤ candidate take visits (208), `effective_exception_rules` ≤ 3 per evaluation (208). A new head with a change under `src`/`supabase`/`tests` needs a new line. |
+| #2167 HEIM-VIEWS-F3 | `4da41ae2` | unchanged from 2026-12-03 19:43. |
+
+### Decisions requested
+
+- **`po`:** name CGR-325 as a follow-up item (e.g. with SIG-JOB-COST-LAPSE or the staging measurement (7)), before «released for real persons and data».
+- **Founder, `clinical`, `legal`:** none from `cra` in this run.
+
+---
+
 ## 2026-12-03 19:43 CET: gate on **#2167** HEIM-VIEWS-F3 «one sign means one thing on /heim», head `4da41ae2a88f6188d3c6f219cdcf2bcbb1b5508a`
 
 The PO started the gate on #2167 (scheduled PO run 2026-12-03 19:39, FE-089 (2), PO_MERGE_PROCESS §4a). HEIM-VIEWS-F3 is inside the active block HEIM-DP (brief `docs/agents/briefs/HEIM-VIEWS-F3.md`, amendments 15:39 and 16:39). My field (brief §Gates): criteria 1, 2, 4 and 6, that is «no warning lost» and «confirmed ≠ in order». The fixed residual list is criteria 1–7 (FE-089 (3)). I add no merge condition. UXR-391 and CGR-324 (b) stay named follow-ups outside F3.
