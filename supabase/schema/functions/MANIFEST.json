@@ -772,6 +772,28 @@
       ]
     },
     {
+      "name": "private.evaluate_all_signals",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "pg_try_advisory_xact_lock",
+        "exception when others",
+        "signal_run_failure_note('evaluate'",
+        "signal_scheduler_runs",
+        "signal_run_failure_note('dispatch_kick'",
+        "push_dispatch_kick"
+      ]
+    },
+    {
+      "name": "private.signal_run_failure_note",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "signal_run_failures",
+        "exception when others"
+      ]
+    },
+    {
       "name": "private.derived_exceptions_of",
       "required": [
         "SECURITY DEFINER",
