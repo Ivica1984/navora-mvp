@@ -77,3 +77,18 @@ Reading: on the evening of 2026-12-03 the P1 evaluator was absent for up to 13.6
 
 - Fixed, checkable rule: the gap rule and the skip record. No AI model, no test substitute. Synthetic data only; D-35 rule A unchanged.
 - IMPLEMENTED: facts in sections 1 and 2. PLANNED: nothing (draft not approved). OPEN: L, W, L_live, the harmless-skip rule (`cra`); start of the package (founder «Ja», FE-150 (3)). UNKNOWN: production failure rates (no production project).
+
+## 9. Addendum 2026-12-04 15:10: technical answer to `aia` review 137 (AUT-315, AUT-316, AUT-317)
+
+Still a proposal for the unapproved draft; nothing built, no order changed.
+
+**AUT-315 (reader roles), facts (IMPLEMENTED, `recovery/main` `51b14c5f`):**
+
+- `public.signal_evaluator_health()` (0064, lines 189–198) returns `organization_id`, `last_run_at`, `running` only for memberships with role `operations` or `admin`; it renders only on `/admin` and `/operations` (`EvaluatorHealthNotice`).
+- A team-side carrier already exists: `public.my_push_state()` (0064, lines 201 ff.; `security definer`, `search_path = ''`, execute for `authenticated`, own rows only) already returns `evaluator_running` (bool over the caller's organisations) and sets `active` false while the evaluator is not live (SIG2-11 (2)). The app reads `active` on `/settings` and `/team`; `evaluator_running` is returned but **not read** by `getMyPushState()` (`src/features/push/queries.ts`).
+
+**Proposal (HOW, if `po` decides the team sees its own line; scope `po`, place `uxa`, safety `cra`):** do **not** widen `signal_evaluator_health()` (it returns the raw run time and serves Operations). Add one small reader `public.my_signal_run_state()` returning per caller organisation only fixed booleans `running`, `late_recent` (from the gap record of section 3, inside W) and `late_live` (L_live, section 3), with no time stamps, counts or per-person fields; same guards as `my_push_state()`; failure → «Status unbekannt» (AUT-188), never silence. A separate reader keeps a push read error from hiding the timeliness line and vice versa. Tests to add to the contract: member of org A sees only A; `anon` cannot execute; a `team`/`field` member gets booleans only (catalogue test on the return type); same fixed words on `/team` and `/operations`. Effort: plus ca. one `eng` run on top of section 7 (estimate).
+
+**AUT-316:** agreed; section 3 already offers the live comparison (`ran_at` older than L_live at read time, no write). It is one expression in the reader and needs no extra pgTAP clock beyond `private.now()`. L, W, L_live stay `cra`'s.
+
+**AUT-317:** noted; STG-SMK-SCOPE-PRE stays a proposal for `po` (diagnosis file `probes/STG-SMK-2026-12-04_DIAGNOSIS.md` §3).
