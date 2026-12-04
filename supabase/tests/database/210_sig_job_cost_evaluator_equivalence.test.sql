@@ -452,18 +452,20 @@ create function pg_temp.norm_key(p_key text) returns text language sql stable as
                              where e.id = split_part(p_key, ':', 3)::bigint), 'missing')
               else p_key end
 $$;
+-- Every element is sorted by its whole value (jsonb order), so two rows equal in key and time (an episode that ended
+-- and started again) cannot swap places between runs.
 create function pg_temp.snap() returns jsonb language sql volatile as $$
   select jsonb_build_object(
-    'signals', (select coalesce(jsonb_agg(jsonb_build_array(s.organization_id, pg_temp.norm_key(s.exception_key), s.signal_kind, s.team_id, s.visit_id,
-                                                              s.p1_at, s.ended_at, s.escalated_at)
-                                          order by s.organization_id, pg_temp.norm_key(s.exception_key), s.p1_at), '[]')
-                from public.safety_signals s where s.organization_id in (pg_temp.a(), pg_temp.org())),
-    'deliveries', (select coalesce(jsonb_agg(jsonb_build_array(s.organization_id, pg_temp.norm_key(s.exception_key), s.p1_at, d.recipient_id, d.reason,
-                                                                 d.signal_kind, d.visit_id, o.result)
-                                             order by s.organization_id, pg_temp.norm_key(s.exception_key), s.p1_at, d.recipient_id, d.reason), '[]')
-                   from public.signal_deliveries d join public.safety_signals s on s.id = d.signal_id
-                   left join public.signal_outside_deliveries o on o.id = d.id
-                   where s.organization_id in (pg_temp.a(), pg_temp.org())))
+    'signals', (select coalesce(jsonb_agg(x order by x), '[]') from (
+                  select jsonb_build_array(s.organization_id, pg_temp.norm_key(s.exception_key), s.signal_kind, s.team_id, s.visit_id,
+                                           s.p1_at, s.ended_at, s.escalated_at) as x
+                  from public.safety_signals s where s.organization_id in (pg_temp.a(), pg_temp.org())) q),
+    'deliveries', (select coalesce(jsonb_agg(x order by x), '[]') from (
+                  select jsonb_build_array(s.organization_id, pg_temp.norm_key(s.exception_key), s.p1_at, d.recipient_id, d.reason,
+                                           d.signal_kind, d.visit_id, o.result) as x
+                  from public.signal_deliveries d join public.safety_signals s on s.id = d.signal_id
+                  left join public.signal_outside_deliveries o on o.id = d.id
+                  where s.organization_id in (pg_temp.a(), pg_temp.org())) q))
 $$;
 -- One step: set the clock, apply the step's change, evaluate every organisation, evaluate again (must write nothing).
 create function pg_temp.step(p_at text, p_change text) returns jsonb language plpgsql as $$
@@ -557,8 +559,10 @@ select is((select count(*) from jsonb_array_elements(pg_temp.r('old') -> 'steps'
            where o.s <> n.s), 0::bigint,
           'B1 criterion 2: at every step OLD and NEW leave the same signals, episodes, deliveries, escalations and outside results');
 -- On a difference: name the first differing step and its rows present in only one run (diagnosis, no assertion).
-select diag(format('B1 first differing step %s (%s): %s', i, t, d))
-from (select o.i, o.s ->> 'at' as t,
+select diag(format('B1 first differing step %s (%s): written old/new %s/%s, repeat old/new %s/%s, rows only in one run: %s',
+                   i, t, ow, nw, orp, nrp, coalesce(d::text, 'none (order or counts only)')))
+from (select o.i, o.s ->> 'at' as t, o.s ->> 'written' as ow, n.s ->> 'written' as nw,
+             o.s ->> 'repeat_written' as orp, n.s ->> 'repeat_written' as nrp,
              (select jsonb_agg(jsonb_build_array(w, x)) from (
                 (select 'old-only' as w, x from jsonb_array_elements((o.s -> 'state' -> 'signals') || (o.s -> 'state' -> 'deliveries')) x
                  except all
