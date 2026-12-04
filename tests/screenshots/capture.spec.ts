@@ -1,6 +1,17 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { navItemsFor, type NavAccess } from "@/lib/auth/nav";
+import {
+  backdateEvaluation,
+  backdateSchedulerRun,
+  breakReaders,
+  clearTodayDelay,
+  evaluateNow,
+  holdEvaluationLock,
+  restoreReaders,
+  untilDelayRecorded,
+  type HeldLock,
+} from "../e2e/support/sig-run-health";
 
 // UX1-14 (ADR-103): every protected route on the synthetic seed, at 390 × 844 and 1440 × 900, signed in with each
 // role that may open it. The routes per person come from the same table as the menu (src/lib/auth/nav.ts), plus the
@@ -216,5 +227,73 @@ for (const viewport of VIEWPORTS) {
       findings.push(...(await capture(page, `/heim?ansicht=personal&datum=${day}`, fileName(who, "/heim_personal", viewport.name), errors)));
       reportContrast(who, viewport.name, findings);
     }
+  });
+}
+
+// SIG-RUN-HEALTH (brief A9; `uxa` 2026-12-04 18:01): the evaluator line in each state, on /team (nurse) and /operations
+// (Operations), at 390 and 1440: «Status unbekannt», «verzögert», «heute verzögert», «läuft nicht». The states are
+// brought about through the real chain (fixtures in tests/e2e/support/sig-run-health.ts; this job's own stack) and
+// undone afterwards. Each capture waits for its state; «läuft nicht» is retried up to three times because the next cron
+// minute restores the scheduler's run. Same render-error and contrast rules as every other capture.
+for (const viewport of VIEWPORTS) {
+  test(`SIG-RUN-HEALTH: evaluator line states on /team and /operations at ${viewport.name}`, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const errors: string[] = [];
+    const contexts = await Promise.all([browser.newContext(), browser.newContext()]);
+    const [team, ops] = await Promise.all(contexts.map((c) => c.newPage()));
+    for (const page of [team, ops]) {
+      page.on("pageerror", (err) => errors.push(err.message));
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    }
+    await signIn(team, "pflege.test@navora.test");
+    await signIn(ops, "ops.test@navora.test");
+    const teamLine = team.getByTestId("signal-run-line");
+    const findings: ContrastFinding[] = [];
+    const shoot = async (state: string) => {
+      findings.push(...(await capture(team, "/team", fileName("nurse", `/team_lauf_${state}`, viewport.name), errors)));
+      findings.push(...(await capture(ops, "/operations", fileName("operations", `/operations_lauf_${state}`, viewport.name), errors)));
+    };
+    let lock: HeldLock | null = null;
+    try {
+      clearTodayDelay();
+      evaluateNow();
+
+      breakReaders();
+      try {
+        await team.goto("/team");
+        await expect(teamLine).toHaveAttribute("data-state", "unknown");
+        await shoot("unbekannt");
+      } finally {
+        restoreReaders();
+      }
+
+      lock = await holdEvaluationLock();
+      backdateEvaluation();
+      await team.goto("/team");
+      await expect(teamLine).toHaveAttribute("data-state", "late");
+      await shoot("verzoegert");
+      await lock.release();
+      lock = null;
+
+      expect(await untilDelayRecorded(), "today's delay recorded by the deferred trigger").toBeGreaterThan(0);
+      await team.goto("/team");
+      await expect(teamLine).toHaveAttribute("data-state", "late_today");
+      await shoot("heute_verzoegert");
+
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        backdateSchedulerRun();
+        await team.goto("/team");
+        await ops.goto("/operations");
+        if ((await teamLine.getAttribute("data-state")) === "down") break;
+      }
+      await expect(teamLine).toHaveAttribute("data-state", "down");
+      backdateSchedulerRun();
+      await shoot("laeuft_nicht");
+    } finally {
+      await lock?.release();
+      clearTodayDelay();
+      await Promise.all(contexts.map((c) => c.close()));
+    }
+    reportContrast("sig-run-health", viewport.name, findings);
   });
 }

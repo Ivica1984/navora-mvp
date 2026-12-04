@@ -5,9 +5,9 @@ import { useState, useTransition } from "react";
 import { SIGNALS_RETRY_LABEL } from "@/features/signals/banner-state";
 import { EVALUATOR_DOWN_CONSEQUENCE, EVALUATOR_RUNNING, evaluatorDownText } from "@/features/signals/rules";
 import {
-  RUN_LATE_CONSEQUENCE,
-  RUN_LATE_TODAY_CONSEQUENCE,
+  RUN_STATE_RETRY_NAME,
   RUN_STATE_UNKNOWN,
+  evaluatorDelayConsequences,
   evaluatorDelayText,
   evaluatorLines,
   type EvaluatorOrgState,
@@ -29,7 +29,7 @@ export default function EvaluatorHealthNotice({ health, showRunning = false }: {
       <div role="status" data-testid="signal-evaluator-unknown" data-tries={tries}
            className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-400 bg-amber-50 p-3 text-sm font-semibold text-amber-950">
         <span className="break-words"><span aria-hidden="true">⚠ </span>{RUN_STATE_UNKNOWN}</span>
-        <button type="button" disabled={pending}
+        <button type="button" disabled={pending} aria-label={RUN_STATE_RETRY_NAME}
                 onClick={() => startTransition(() => { setTries((n) => n + 1); router.refresh(); })}
                 className="min-h-11 rounded-lg border border-amber-800 px-3 font-bold text-amber-950 disabled:opacity-60">
           {SIGNALS_RETRY_LABEL}
@@ -54,7 +54,7 @@ export default function EvaluatorHealthNotice({ health, showRunning = false }: {
           {delayed.map((r) => (
             <p key={r.organization_id} className="break-words font-bold"><span aria-hidden="true">⚠ </span>{evaluatorDelayText(r)}</p>
           ))}
-          <p className="break-words">{late.length > 0 ? RUN_LATE_CONSEQUENCE : RUN_LATE_TODAY_CONSEQUENCE}</p>
+          {evaluatorDelayConsequences(late, lateToday).map((c) => <p key={c} className="break-words">{c}</p>)}
         </div>
       )}
       {down.length === 0 && delayed.length === 0 && showRunning && normal.length > 0 && (

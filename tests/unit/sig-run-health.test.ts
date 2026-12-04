@@ -6,7 +6,9 @@ import {
   RUN_LATE_CONSEQUENCE,
   RUN_LATE_TODAY,
   RUN_LATE_TODAY_CONSEQUENCE,
+  RUN_STATE_RETRY_NAME,
   RUN_STATE_UNKNOWN,
+  evaluatorDelayConsequences,
   evaluatorDelayText,
   evaluatorKind,
   evaluatorLines,
@@ -74,6 +76,29 @@ describe("A3: words of the delay items (Zurich wall time, no number of minutes)"
   it("no number of minutes or seconds appears in any delay text (the limit belongs to the database)", () => {
     for (const t of [RUN_LATE, RUN_LATE_TODAY, RUN_LATE_CONSEQUENCE, RUN_LATE_TODAY_CONSEQUENCE, RUN_STATE_UNKNOWN, RUN_DOWN_TEAM]) {
       expect(t).not.toMatch(/\d/);
+    }
+  });
+});
+
+describe("UXR-398: one consequence line per delay kind present", () => {
+  it("live only, today only, both (live first), none", () => {
+    expect(evaluatorDelayConsequences([org()], [])).toEqual([RUN_LATE_CONSEQUENCE]);
+    expect(evaluatorDelayConsequences([], [org()])).toEqual([RUN_LATE_TODAY_CONSEQUENCE]);
+    expect(evaluatorDelayConsequences([org()], [org({ organization_id: B })])).toEqual([RUN_LATE_CONSEQUENCE, RUN_LATE_TODAY_CONSEQUENCE]);
+    expect(evaluatorDelayConsequences([], [])).toEqual([]);
+  });
+  it("EvaluatorHealth renders the list, not a single either-or line", () => {
+    const src = readFileSync("src/components/signals/EvaluatorHealth.tsx", "utf8");
+    expect(src).toMatch(/evaluatorDelayConsequences\(late, lateToday\)\.map/);
+    expect(src).not.toMatch(/late\.length > 0 \? RUN_LATE_CONSEQUENCE : RUN_LATE_TODAY_CONSEQUENCE/);
+  });
+});
+
+describe("UXR-399: the run line's «Erneut laden» has a name of its own that contains the visible words (WCAG 2.5.3)", () => {
+  it("the name contains «erneut laden»; both retry buttons carry it", () => {
+    expect(RUN_STATE_RETRY_NAME.toLowerCase()).toContain("erneut laden");
+    for (const p of ["src/components/signals/SignalRunLine.tsx", "src/components/signals/EvaluatorHealth.tsx"]) {
+      expect(readFileSync(p, "utf8")).toMatch(/aria-label=\{RUN_STATE_RETRY_NAME\}/);
     }
   });
 });

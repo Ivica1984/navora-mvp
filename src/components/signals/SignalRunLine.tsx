@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { SIGNALS_RETRY_LABEL } from "@/features/signals/banner-state";
 import { pollSignalRunState } from "@/features/signals/commands";
 import { SIGNAL_POLL_MS } from "@/features/signals/rules";
-import { teamRunLine, type TeamRunLine, type TeamRunState } from "@/features/signals/run-health";
+import { RUN_STATE_RETRY_NAME, teamRunLine, type TeamRunLine, type TeamRunState } from "@/features/signals/run-health";
 
 // SIG-RUN-HEALTH (A5–A7; UXR-395 P-3, P-4): the team's own evaluator line on /team. It stands inside «Sicherheitssignale»
 // AFTER the open P1 cards (SignalBanner `after`), never above or between them; the S-1 read-failure line stays first.
@@ -63,7 +63,7 @@ export function SignalRunLineView({ line, onRetry, retrying }: { line: TeamRunLi
         {line.consequence && <span className="font-normal"> {line.consequence}</span>}
       </p>
       {line.kind === "unknown" && (
-        <button type="button" onClick={onRetry} disabled={retrying}
+        <button type="button" onClick={onRetry} disabled={retrying} aria-label={RUN_STATE_RETRY_NAME}
                 className="min-h-11 rounded-lg border border-amber-800 px-3 font-bold text-amber-950 disabled:opacity-60">
           {SIGNALS_RETRY_LABEL}
         </button>

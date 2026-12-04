@@ -33,6 +33,11 @@ export type RunLineKind = "unknown" | "down" | "late" | "late_today" | "normal";
 export const RUN_LINE_ORDER: readonly RunLineKind[] = ["unknown", "down", "late", "late_today", "normal"];
 
 export const RUN_STATE_UNKNOWN = "Zustand der Signalprüfung konnte nicht gelesen werden.";
+/**
+ * UXR-399 (WCAG 2.5.3, label in name): the accessible name of this line's «Erneut laden», so it differs from the S-1
+ * banner's «Erneut laden» in the same section when both reads fail; the visible words stay «Erneut laden».
+ */
+export const RUN_STATE_RETRY_NAME = "Zustand der Signalprüfung erneut laden";
 export const RUN_LATE = "Signalprüfung verzögert";
 export const RUN_LATE_TODAY = "Signalprüfung war heute verzögert";
 export const RUN_LATE_CONSEQUENCE = "Neue Sicherheitssignale können verspätet erscheinen.";
@@ -80,6 +85,14 @@ export function evaluatorLines(rows: EvaluatorOrgState[] | null):
   if (rows === null) return { kind: "unknown" };
   const by = (k: RunLineKind) => rows.filter((r) => evaluatorKind(r) === k);
   return { kind: "states", down: by("down"), late: by("late"), lateToday: by("late_today"), normal: by("normal") };
+}
+
+/**
+ * UXR-398: the consequence lines of the delay item, one per kind present (live first): an organisation late now and
+ * another late earlier today each keep their own next step.
+ */
+export function evaluatorDelayConsequences(late: readonly unknown[], lateToday: readonly unknown[]): string[] {
+  return [...(late.length > 0 ? [RUN_LATE_CONSEQUENCE] : []), ...(lateToday.length > 0 ? [RUN_LATE_TODAY_CONSEQUENCE] : [])];
 }
 
 /** Merge the two readers by organisation (the delay reader may lack a row; then no delay is shown for it). */
