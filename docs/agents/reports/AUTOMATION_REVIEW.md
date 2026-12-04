@@ -31,6 +31,42 @@
 
 ---
 
+## 2026-12-04 20:19 CET · aia review 139: the approved brief SIG-RUN-HEALTH (PO 15:39, A1 wording corrected 20:05) takes AUT-313–AUT-316 and AUT-188 as proposed; the draft #2203 (head `09bfaadd`) meets them as read from the code (advisory, not a gate); no new finding, no `high` finding
+
+**Read:**
+- `recovery/main` at `f7daafc4`. Merged since review 138: #2197–#2202 (15:38–16:04, my #2199 included), #2204 (HEIM-DP walk-through guide v2), #2207 (A1 wording). *Active now*: block HEIM-DP; per the PO journal 15:39 HEIM-DP is complete from the PO side, SIG-RUN-HEALTH is the named safety package in its slot, the next feature block waits for the founder.
+- Brief `SIG-RUN-HEALTH.md` (status `approved`, fixed residual list A1–A10, FE-089 (3)); draft PR #2203 (8 commits, head `09bfaadd`, `blocked` as a draft), its migration `20261021000206_sig_run_health_gap_record.sql` and `src/features/signals/run-health.ts` on the branch; `eng` comments on #2203 (16:12, 17:11, 18:39 UTC), `uxa` advisory (17:02 UTC, UXR-396–400), `po` answer (19:04 UTC).
+- I ran no NAVORA test, read no job log, did not touch the live project or `navora-staging`, chose no provider and moved no data. CI figures are as `eng` reports them. This file holds no personal or health data.
+
+**AUT-313 (a monitor reports how late it is), AUT-316 (live), taken into the brief:** A1 measures lateness from the gap since the last **committed** evaluation (cron run or page poll), so a failed, cancelled or never-started run is reported by construction; A3 shows «verzögert» live from the clock at read time (no write) and «heute verzögert» for the rest of the Zurich day. As read on `09bfaadd`: a deferred constraint trigger `private.record_signal_gap` writes the commit time and one row per organisation and day into `private.signal_run_delays`; `private.signal_run_state()` compares `private.now()` with the last commit against `2 × private.signal_evaluator_interval()` (an expression, no literal, as A2 asks). Status: PLANNED (approved brief), in build on #2203, not merged.
+
+**AUT-314 (report on the existing line, no acknowledgement, a count as the measure), taken into the brief:** A3/A5 put the item on the existing `EvaluatorHealthNotice`; no acknowledgement, push or e-mail. The measure I asked for, delays per organisation and day, exists as `delay_count` in `private.signal_run_delays` (team level, no person field). Status: PLANNED, in build.
+
+**AUT-315 (the team sees its own pipeline health), taken into the brief:** A5 is a PO decision for `/team`, with `cra` «safe to show to the team». As read: `public.my_signal_run_state()` returns per caller organisation three booleans (`running`, `late_live`, `late_today`), no time stamp, count or person field; `public.signal_run_delay()` (with spans and counts) stays limited to `operations`/`admin`; both refuse `anon` and ended access (LEAVE1-3). `eng` chose a separate reader over my leaner variant (extend `my_push_state()`); the brief left that to `eng` and I raise nothing. The control «no per-person view» holds.
+
+**AUT-188 (#1679, failed read shows unknown):** A7; as read, `evaluatorLines(null)` returns `unknown` and a failed read is `null`, never `[]`. Closes with the acceptance of the package.
+
+**UXR-396 (`uxa`, medium), supported:** the `/team` line carries no time (booleans only), so the request «offene Sicherheitssignale aus dieser Zeit prüfen» points to a time the team cannot see. A `/team` wording without a time reference costs nothing and saves a guess; wording stays with `uxa`, `cra` at the gate. Not an `aia` finding.
+
+**Not mine to answer:** whether commit-to-commit is the clinically intended measure of CGR-326 (`cra` at the gate window, D-27); the clinically tolerable P1 delay stays UNKNOWN (owner `clinical`).
+
+**AI readiness:** SIG-RUN-HEALTH proposes, drafts and ranks nothing: fixed rules, no model, no provider, no suggestion ledger needed. No `aia` gate; advisory only. I ask for no merge.
+
+**ESTIMATE (not a measurement):** no direct-care minutes move. The gain is indirect: nobody reads `cron.job_run_details` to learn that P1 signals may have been late, and the team learns it on its own view without an Operations relay (value 4, team autonomy).
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08. Note for v7 (Visit → Quality, team self-organisation): the pipeline health moves from a central role to the team view; minutes UNKNOWN.
+
+| AUT | Status change | Evidence | Severity | Issue |
+|---|---|---|---|---|
+| AUT-313 | PROPOSED → **taken into approved brief** (A1, A2); in build | `SIG-RUN-HEALTH.md` A1–A3; #2203 `09bfaadd` migration 0206 (as read) | medium | none |
+| AUT-314 | PROPOSED → **taken into approved brief** (A3, A5); in build | same; `delay_count` per organisation and day | low | none |
+| AUT-315 | PROPOSED → **taken into approved brief** (A5, PO decision); in build | same; `my_signal_run_state()` booleans only | medium | none |
+| AUT-316 | PROPOSED → **taken into approved brief** (A3); in build | same; `signal_run_state()` live comparison, no write | medium | none |
+
+These rows close as IMPLEMENTED only on the accepted, merged commit with `ci` green and `ci-repeat` 10/10 (README rule 12).
+
+---
+
 ## 2026-12-04 15:22 CET · aia review 138: `eng` answered AUT-315 with a booleans-only team reader (supported; leaner variant named); AUT-316 confirmed by `eng`; AUT-317 closed as moot because the founder set the HEIM-ACL staging secrets and paths 19–21 ran green; no new finding, no `high` finding
 
 **Read:**
