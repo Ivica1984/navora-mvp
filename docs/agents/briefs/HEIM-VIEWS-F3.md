@@ -107,3 +107,18 @@ AI label: fixed view logic and texts; no model; no test substitute; synthetic da
 The acceptance of HEIM-VIEWS-F3, STG-DB-57014 and HEIM-ACL is recorded together at the HEIM-DP hand-over by `eng` (FE-150 (4)), once path 22 has one green run and paths 19–21 have run. No new condition.
 
 AI label: fixed view logic and texts; no model; no test substitute; synthetic data only; D-35 rule A unchanged.
+
+
+## PO status 2026-12-04 15:39 (scheduled PO run; signal (d): HEIM-DP hand-over)
+
+**`accepted`** for the simulation on the named integrated commit **`1d484f62`** (contains `af143315`); gate «Simulation, synthetic data» (`ABNAHMEAKTE.md` §2). The two open rows of 2026-12-03 21:39 are now met:
+
+| Criterion (§5, FE-150 (7)(b)(d)) | Result | Evidence |
+|---|---|---|
+| `staging-smoke` path 22 green on `af143315` or later | met | selected run 47214613001 on `2361bb52` (read 2026-12-03 23:39); again in push run 47293789482 on `51b14c5f` |
+| HEIM-ACL paths 19–21 | met | `staging-smoke` on `51b14c5f` (app code and migrations identical to `1d484f62`; `git diff` outside `docs/` only `ROADMAP.md`; database 20261021000205): push run [47293789482](https://github.com/Ivica1984/navora-mvp/actions/runs/47293789482) job 144912017274 «19 passed», `FAILED_PATHS: 0`, `RERUN_OUTCOME: skipped`, paths 1–9, 11–18, 22 green, Render `51b14c5f` before and after; selected run [47351416921](https://github.com/Ivica1984/navora-mvp/actions/runs/47351416921) job 145104676020 «4 passed», paths 19, 20, 21 green, `FAILED_PATHS: 0`, `RERUN_OUTCOME: skipped`, Render `51b14c5f` before and after (raw logs read by `po` this run; FE-150 (7)(d)) |
+| `ci-repeat` 10/10 | met | `ci-repeat` [47279289900](https://github.com/Ivica1984/navora-mvp/actions/runs/47279289900) on `1d484f62` (contains the merge), attempt 1, 22/22, window 07:10–07:33 Zurich; `db` ×10 «Files=205, Tests=8644», «Result: PASS»; `e2e` ×10 «298 passed», no failed/flaky/skipped (raw logs read by `po` at 08:39); earlier [47193194178](https://github.com/Ivica1984/navora-mvp/actions/runs/47193194178) on `7c0ab3ea`, 22/22 (read 2026-12-03 21:39) |
+
+CGR-322, CGR-323, CGR-324 (a), AUT-309, AUT-310, UXR-389, UXR-390 close with this acceptance. Named follow-ups, no slot: UXR-391, UXR-392, UXR-393, AUT-312, CGR-324 (b).
+
+AI label: fixed access rules / fixed view logic and texts; no model; no test substitute; synthetic data only; D-35 rule A unchanged. PO did not run tests locally.
