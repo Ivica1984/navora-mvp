@@ -70,3 +70,20 @@ Mehr direkte Pflegezeit: Stationsleitung plant ohne Umweg über die Heimleitung.
 - **Founder (OPEN, HEIM-ACL-F2):** Sollen `planner` und `viewer` später ebenfalls auf Stationen beschränkt werden?
 - **`lca` im Gate:** Sieht die Mitarbeitende auch die eigene Abwesenheit nur als «abwesend»? Dieses Paket: ja (Wortlaut Founder), fail closed.
 - **`eng`:** kann eine Stationsleitung mehrere Stationen haben? Dieses Paket: genau die zugewiesene(n) Station(en) aus der Zuordnungstabelle; die Testkonten haben je eine.
+
+
+## PO status 2026-12-04 15:39 (scheduled PO run; signal (d): HEIM-DP hand-over, `eng` on [#1994](https://github.com/Ivica1984/navora-mvp/issues/1994) 14:16 UTC: paths 19–21 green after the founder set the three accounts and secrets)
+
+**`accepted`** for the simulation on the named integrated commit **`1d484f62`** (contains `8a7af69a`); gate «Simulation, synthetic data» (`ABNAHMEAKTE.md` §2).
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| 1–7 database restriction, roles, no data leak, other-station persons, assignment and access end | met | pgTAP matrix and Playwright network test in CI on the merged head; gates `cra`, `lca`, `uxa` clear on `4e93c14e`; merge `8a7af69a` (record on #2116) |
+| 8 password login, synthetic accounts, no clear-text password | met | three station accounts created by the founder on `navora-staging` (FE-067), checked read-only by `eng` (14:16 UTC); passwords only as repository secrets set by the founder himself (FE-150 (7)(c) answers the open question: encrypted Actions secrets are the agreed place) |
+| 9 views per role, 390/1440 | met | `ui-screenshots` in `ci` on the merged head and on `1d484f62` |
+| 10 staging path per new role | met | paths 19, 20, 21 green in `staging-smoke` on `51b14c5f` (app code and migrations identical to `1d484f62`; `git diff` outside `docs/` only `ROADMAP.md`; database 20261021000205): push run [47293789482](https://github.com/Ivica1984/navora-mvp/actions/runs/47293789482) job 144912017274 «19 passed», `FAILED_PATHS: 0`, `RERUN_OUTCOME: skipped`, paths 1–9, 11–18, 22 green, Render `51b14c5f` before and after; selected run [47351416921](https://github.com/Ivica1984/navora-mvp/actions/runs/47351416921) job 145104676020 «4 passed», paths 19, 20, 21 green, `FAILED_PATHS: 0`, `RERUN_OUTCOME: skipped`, Render `51b14c5f` before and after (raw logs read by `po` this run; FE-150 (7)(d)) |
+| 11 acceptance | met | `ci` 47275289055 on `1d484f62` and 47293799599 on `51b14c5f` all jobs `success`; `ci-repeat` [47279289900](https://github.com/Ivica1984/navora-mvp/actions/runs/47279289900) on `1d484f62` (contains the merge), attempt 1, 22/22, window 07:10–07:33 Zurich; `db` ×10 «Files=205, Tests=8644», «Result: PASS»; `e2e` ×10 «298 passed», no failed/flaky/skipped (raw logs read by `po` at 08:39); earlier [47193194178](https://github.com/Ivica1984/navora-mvp/actions/runs/47193194178) on `7c0ab3ea`, 22/22 (read 2026-12-03 21:39) |
+
+Staging writes of run 47351416921: three station grants and one absence, removed again in path 21 (log: «absence removed», three «revoke», HTTP 200). Named follow-ups, no slot: HEIM-ACL-F1, HEIM-ACL-F2 (founder), UXR-376 to UXR-379, UXR-384 (founder), UXR-385 (`lca`).
+
+AI label: fixed access rules / fixed view logic and texts; no model; no test substitute; synthetic data only; D-35 rule A unchanged. PO did not run tests locally.

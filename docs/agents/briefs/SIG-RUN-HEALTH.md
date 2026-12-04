@@ -2,13 +2,13 @@
 id: SIG-RUN-HEALTH
 title: The platform reports a late or skipped safety-signal run by itself
 author: po
-status: draft
+status: approved
 updated: 2026-12-04
 ---
 
 # SIG-RUN-HEALTH — the platform reports a late or skipped safety-signal run by itself
 
-**Draft by `po`, scheduled run 2026-12-04 08:39 Europe/Zurich** (step G after the SIG-JOB-COST acceptance). **Not approved, not active.** Start needs a founder «Ja»: FE-150 (3) keeps `eng` on HEIM-DP only, and FE-151 opened exactly one exception (SIG-JOB-COST). This draft changes no order and no founder decision.
+**Draft by `po`, scheduled run 2026-12-04 08:39 Europe/Zurich** (step G after the SIG-JOB-COST acceptance). ~~Not approved, not active. Start needs a founder «Ja» …~~ **Approved by `po` 2026-12-04 15:39** with the amendment at the end of this file, which fixes the residual list and overrides the draft criteria where they differ. Reason the founder «Ja» is no longer needed: FE-150 (3) kept `eng` on HEIM-DP only until HEIM-DP was complete; HEIM-DP is complete from the PO side since 15:39 (FE-150 (7)(b), `ABNAHMEAKTE.md` §2).
 
 Sources: `cra` CGR-325 (gate record on #2185, `docs/agents/reports/CLINICAL_GOVERNANCE.md`), `aia` AUT-313 (review 135), AUT-314 (review 136), AUT-188 (#1679); PO proposal in journal `2026-12-04-0539-po.md` (E).
 
@@ -77,3 +77,32 @@ Value 1 and 2 protected indirectly (P1 reaches the team on time, and a delay is 
 ## PO status
 
 **2026-12-04 08:39 Europe/Zurich:** `draft`. Not in *Next up*. Waits for a founder «Ja» (FE-150 (3)) or for the HEIM-DP hand-over to close.
+
+## PO amendment and approval 2026-12-04 15:39 (scheduled PO run; after the HEIM-DP acceptance; inputs `eng` [`SIG-RUN-HEALTH_ENG_ANSWER.md`](../../engineering/SIG-RUN-HEALTH_ENG_ANSWER.md) §1–§9, `cra` CGR-326/CGR-327 (`CLINICAL_GOVERNANCE.md` 2026-12-04 15:30, #2201), `uxa` UXR-394/UXR-395 and design proposal P-1 to P-4 (`UX_REVIEW.md` 2026-12-04 15:24, #2200), `aia` AUT-315 to AUT-317 (reviews 137, 138, #2199))
+
+**Status: `approved`, synthetic data only, gate «Simulation, synthetic data».** A named safety package (CGR-325, S2) in Block HEIM-DP's slot: HEIM-DP is complete from the PO side, the next feature block waits for the founder (journal 15:39). One package in build. `eng` decides HOW; this amendment fixes WHAT. **Fixed residual list (FE-089 (3)) = criteria A1–A10 below**; they replace draft criteria (1)–(7). Findings after the gate window go to named follow-ups.
+
+**Why `eng`'s finding changes the draft (IMPLEMENTED facts, `eng` §2–§3, read-only check of `navora-staging`, not re-measured by `po`):** a run that fails, is cancelled or never starts cannot record itself; on 2026-12-03 evening the evaluator was absent for up to 13.6 min, and 22 gaps of 2–5 min were invisible to everyone. So lateness is measured from the **gap**, not from the late run.
+
+**Acceptance criteria (fixed):**
+
+- **A1 Measure (CGR-326):** lateness of an organisation = the gap since its last **committed evaluation** (`signal_evaluations.evaluated_at`, written by the cron run and by the page poll inside the evaluating transaction). A cancelled, failed or never-started run is therefore reported by construction; a lock-skip covered by a poll is not a gap. No separate «harmless skip» rule. `signal_scheduler_runs` and CR-077 («läuft nicht», 5 min) stay unchanged for «is the scheduled evaluator running». No change to how signals are computed, to cadence, thresholds, recipients, routing; `private.evaluate_signals` stays unchanged (pgTAP equivalence as in 209/210: same signals, deliveries, escalations with and without the recorder).
+- **A2 Limit and window (`cra`, PROVISIONAL technical limit):** **L_live = greater than 2 × `private.signal_evaluator_interval()`** (today > 120 s), as an expression, never a literal. **W = the current Europe/Zurich day.** The clinically tolerable P1 delay is UNKNOWN (owner `clinical`, D-27); this package sets no clinical number.
+- **A3 Live and after the fact (AUT-316, CGR-326):** the reader shows «verzögert» while the gap at read time exceeds L_live (no write); after the evaluator is back, «heute verzögert» stays for the rest of W with the time span (Operations/admin line), and clears by itself at the end of W. No acknowledgement, no new channel, push or e-mail (AUT-314).
+- **A4 State order (CGR-326; words by `uxa`):** «Status unbekannt» → «läuft nicht» (CR-077, unchanged) → «verzögert» → «heute verzögert» → normal. One line, one component per place (UXR-395 P-1); never two boxes for one evaluator.
+- **A5 Places:** `/operations` and `/admin` in the existing `EvaluatorHealthNotice`. **`/team`: yes, the team sees its own line** (PO decision: `cra` «safe to show to the team», AUT-315, value 4 team autonomy, no Operations relay). Team reader returns per caller organisation **booleans only** (`running`, `late_live`, `late_today`), no time stamps, counts or per-person fields; `signal_evaluator_health()` is not widened. Separate reader or extension of `my_push_state()`: `eng` decides, with the catalogue test on the return type either way.
+- **A6 Weight (UXR-395 P-2, P-3):** a technical condition, not a patient signal: amber `attention` with ⚠ and the word, `role="status"`, announced once on change; never the P1 colour, never `role="alert"` (except the unchanged «läuft nicht»). On `/team` the line stands **after** the open P1 cards inside «Sicherheitssignale», never between or above them; the S-1 read-failure line stays first.
+- **A7 Failed read (AUT-188 #1679, UXR-394):** a failed health read returns `null` (not `[]`) and shows «Zustand der Signalprüfung konnte nicht gelesen werden.» with «Erneut laden» (≥ 44 px), on `/operations`, `/admin` and `/team`; never empty, never green. Closes #1679 when accepted.
+- **A8 Positive tests:** with the injected clock `private.now()` (0067), a gap > L_live yields exactly one «verzögert» live state and one «heute verzögert» record for that organisation and none for another; a failed run (rolled back) followed by a successful one is reported (CGR-326); lock-held skip proven with the existing two-session CI step `concurrency-sig1-lock` (not faked inside one session).
+- **A9 Negative tests:** on-time runs produce nothing; organisation A never sees B; `anon` cannot execute any reader; a `team`/`field` member gets booleans only (catalogue test on the return type); equivalence (A1); catalogue guards on `evaluate_all_signals` (`security definer`, `search_path ''`, `push_dispatch_kick`, no execute for `anon`/`authenticated`) and RLS on any new table with no grant to `anon`/`authenticated`; migration idempotent (second apply a no-op); e2e: the first `safety-signal` card stays above the delay line; read-failure e2e (route stub) on all three pages at 390 × 844; `ui-screenshots` 390 and 1440, no horizontal scroll.
+- **A10 Regression and staging:** all pgTAP, unit, e2e green; after the merge, migration via the `staging` job, a full `staging-smoke` on the merge commit or later (all 21 paths), `eng` reports Render commit and database version; `ci-repeat` 10/10 for the acceptance.
+
+**Gates (one window, PO_MERGE_PROCESS §4a):** `cra` (A1–A4, A8: nothing lost, nothing delayed by the recorder; L/W as set) and `uxa` (A4–A7, A9 screens). `aia` advisory (AUT-188, AUT-313–316). `lca` not needed: no personal data added (booleans per organisation).
+
+**Out of scope (added):** **SIG-RUN-ISOLATE** (per-organisation sub-transaction so one organisation's error does not abort every organisation's evaluation; `query_canceled` never caught; CGR-327, `eng` §6): named later item with its own `cra` gate, not part of this package. STG-SMK-SCOPE-PRE: moot (AUT-317 closed).
+
+**Estimate:** 3–4 `eng` runs (estimate, not measured: `eng` §7 2–3 plus about one for the team reader).
+
+**Vision check:** value 1/2 protected (a P1 that may be late is visible to the people who act on it); value 4 (the team sees its own safety pipeline, no dispatcher relays it); value 5 (nobody reads `cron.job_run_details`). No money flow, no new personal data, no AI model.
+
+AI label: fixed, checkable rules; no model; no test substitute; synthetic data only; D-35 rule A unchanged.
