@@ -1092,6 +1092,13 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Open, not `aia`'s item:** the PLAN4 mandated-rule-lines brief named «draft due 2026-12-04» above has no brief; the date is not met. Recorded for `po`; no order changed.
 - **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
 
+**SIG-RUN-HEALTH drafted (`aia` 2026-12-04 14:19, review 137):**
+- Label check: draft brief SIG-RUN-HEALTH and `eng` answer #2197 are fixed rules; no model, no provider, no data moved (D-35 rule A); no `aia` gate.
+- **Control recorded (from `eng` #2197):** a run that fails or never starts cannot report itself; a monitor of a time-triggered safety pipeline derives lateness from the gap between successful runs and from the clock at read time, never only from the late run's own record. Applies to any later agent's stop rule or heartbeat.
+- **Control proposed:** a delay of a safety pipeline is shown live, while it lasts, not only counted afterwards (AUT-316, PROPOSED, medium; `cra` sets the limits).
+- **Control proposed:** the health of a pipeline that serves a team is visible to that team on its own view, organisation-scoped, not only to a central role (AUT-315, PROPOSED, medium; `po`, `uxa`, `cra`).
+- **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1230,3 +1237,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-03 20:25 | `aia` | §12: block «HEIM-VIEWS-F3 built»: label check (fixed view logic and texts, no model, no `aia` gate); AUT-309 control met on #2167 (closes on merge); control «an unreadable input is open, never "nothing to do"» recorded (CGR-324 (a)); control «legend and screen-reader text from one constant» proposed (AUT-312, PROPOSED, low). No agent added or removed |
 | 2026-12-04 08:17 | `aia` | §12: block «SIG-JOB-COST merged; SIG-RUN-HEALTH proposed»: label check (fixed rules, no `aia` gate); control «a monitor's health shows where health already shows, no per-report acknowledgement, a failed read shows unknown» proposed (AUT-314, PROPOSED, low, with AUT-188); PLAN4 brief date (2026-12-04) recorded as not met, for `po`. No agent added or removed |
 | 2026-12-04 02:19 | `aia` | §12: block «SIG-JOB-COST and STG-SMK-SELECT»: label check (fixed rules and test code, no model, no `aia` gate); control «a time-triggered safety check keeps its full periodic pass» recorded; control «a safety monitor reports how late it is, not only whether it ran» proposed (AUT-313, PROPOSED, medium); AUT-309 and AUT-310 closed with #2167. No agent added or removed |
+| 2026-12-04 14:19 | `aia` | §12: block «SIG-RUN-HEALTH drafted»: label check (fixed rules, no `aia` gate); control «lateness from the gap and the clock, never only from the late run» recorded (from `eng` #2197); controls «show a delay live» (AUT-316, PROPOSED, medium) and «the team sees its own pipeline health» (AUT-315, PROPOSED, medium) proposed. No agent added or removed |
