@@ -116,3 +116,15 @@ AI label: fixed, checkable rules; no model; no test substitute; synthetic data o
 **Not decided here:** whether commit-to-commit is the clinically intended measure of CGR-326 is `cra`'s question at the gate window (`eng` asked it on #2203); `po` does not answer it (D-27). The clinically tolerable P1 delay stays UNKNOWN (A2).
 
 AI label: documentation only; fixed, checkable rules; no model; no test substitute; synthetic data only; D-35 rule A unchanged.
+
+## PO status 2026-12-04 21:39 (scheduled PO run; signal (a))
+
+**`in-review`.** `eng` posted `Paket prüfbereit:` on #2203 naming head `3d678c2d4f7ccbbef7c539ddaa299562ddff6ad5`. `po` read the six check runs on that head (`app`, `db`, `e2e`, `ui-screenshots`, `staging` dry run, `codeql`): all `success`; `clean`; not draft. PO did not run tests locally and has not yet read the raw job logs for the evidence table; that table is written at acceptance (after merge, staging and `ci-repeat` 10/10, criterion A10).
+
+**Gate window on `3d678c2d`:** `cra` (A1–A4, A8) and `uxa` (A4–A7, A9 screens) started ca. 21:40 (FE-091 (bh)); `aia` advisory; `lca` not needed. Fixed residual list A1–A10 unchanged (FE-089 (3)).
+
+**UXR-396 / UXR-397:** wording is `cra`'s (UXR-396) and `po`'s with `cra` (UXR-397, whom the team informs when «läuft nicht»). Not a merge condition; `po` decides after the `cra` answer, as a follow-up if needed.
+
+**Recorded, not this package:** `eng` observation (journal 2026-12-04 21:20) that a second no-show of Testfall 08 on the same day breaks later plan saves of that case in `vis1`/`vis2` e2e (cause UNKNOWN); named follow-up **E2E-TF08-ORDER** for `eng` after the merge.
+
+AI label: fixed, checkable rules; no model; no test substitute; synthetic data only; D-35 rule A unchanged.
