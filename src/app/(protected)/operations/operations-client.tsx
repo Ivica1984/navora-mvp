@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import SignalBanner from "@/components/signals/SignalBanner";
 import EvaluatorHealthNotice from "@/components/signals/EvaluatorHealth";
-import type { EvaluatorHealth } from "@/features/signals/rules";
+import type { EvaluatorOrgState } from "@/features/signals/run-health";
 import type { SignalLoad } from "@/features/signals/banner-state";
 import { PageFrame } from "@/components/layout/PageFrame";
 import { PAGE_LABEL } from "@/lib/auth/nav";
@@ -36,8 +36,8 @@ type OperationsClientProps = {
   lifecycle: CaseLifecycle[];
   /** SIG1: P1 safety signals delivered to Operations (fallback or untaken), or that they could not be read (S-1). */
   signals: SignalLoad;
-  /** SIG2-11: the scheduled evaluator's health ("Signalprüfung läuft nicht"). */
-  evaluator?: EvaluatorHealth[];
+  /** SIG2-11 / SIG-RUN-HEALTH: the evaluator line («läuft nicht», «verzögert»); null = could not be read. */
+  evaluator?: EvaluatorOrgState[] | null;
   /** B1.1-1 (ADR-186): «Region nicht zugeordnet» (null without an admin or Operations role). */
   unmappedRegions?: UnmappedRegionPanel | null;
 };
