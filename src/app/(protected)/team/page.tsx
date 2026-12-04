@@ -5,7 +5,7 @@ import { getBillingPreview } from "@/features/billing/queries";
 import { monthStart } from "@/features/billing/rules";
 import { getCaseLifecycle } from "@/features/lifecycle/queries";
 import { getPlanStatus } from "@/features/planning/queries";
-import { getMySignals, getVisitsOutsideWatchedHours } from "@/features/signals/queries";
+import { getMySignalRunState, getMySignals, getVisitsOutsideWatchedHours } from "@/features/signals/queries";
 import { getGpNotices } from "@/features/gp/queries";
 import { getTeamPushStatus } from "@/features/push/queries";
 import { getMyTeamAdmissions } from "@/features/admission/queries";
@@ -33,7 +33,7 @@ export default async function TeamPage() {
   // ADM2-12 / ADM2-15: colleagues whose contract ends in the next 14 days (registered nurses) and open responsibilities of
   // a person whose access ended.
   // ASM1 (0100): the assessment records of the team's cases and the organisation's instrument list.
-  const [offers, cases, continuity, billing, lifecycle, visitAlerts, signals, gpNotices, pushStatus, outsideWatched, admissions, leavers, successorItems, assessments, instruments] = await Promise.all([
+  const [offers, cases, continuity, billing, lifecycle, visitAlerts, signals, gpNotices, pushStatus, outsideWatched, admissions, leavers, successorItems, assessments, instruments, runState] = await Promise.all([
     getTeamOffers(),
     getTeamCases(),
     getContinuity(month),
@@ -49,6 +49,7 @@ export default async function TeamPage() {
     getSuccessorItems(),
     getTeamCaseAssessments(),
     getAssessmentInstruments(),
+    getMySignalRunState(), // SIG-RUN-HEALTH (A5): the team's own evaluator line
   ]);
   // PLAN3-12 (ADR-148): the count on the "Vorschläge" link, from the proposals of the teams in the caller's own case list.
   // PLAN3-11 (ADR-149): the stops with open look-back lines of the caller's own teams.
@@ -62,5 +63,5 @@ export default async function TeamPage() {
     getMyTeamInvoiceDrafts(),
     getMyTeamPrices(),
   ]);
-  return <TeamClient offers={offers} cases={cases} continuity={continuity} billing={billing} month={month} lifecycle={lifecycle} planStatus={planStatus} visitAlerts={visitAlerts.rows} visitAlertsUnavailable={visitAlerts.unavailable} signals={signals} gpNotices={gpNotices} pushStatus={pushStatus} outsideWatched={outsideWatched} admissions={admissions} leavers={leavers} leaverReports={leaverReports} successorItems={successorItems} assessments={assessments} instruments={instruments} openSuggestions={openSuggestions} lookbackStops={toTeamLookbackStops(lookbackStops)} shiftOffers={shiftOffers} invoiceDrafts={invoiceDrafts} teamPrices={teamPrices} />;
+  return <TeamClient offers={offers} cases={cases} continuity={continuity} billing={billing} month={month} lifecycle={lifecycle} planStatus={planStatus} visitAlerts={visitAlerts.rows} visitAlertsUnavailable={visitAlerts.unavailable} signals={signals} runState={runState} gpNotices={gpNotices} pushStatus={pushStatus} outsideWatched={outsideWatched} admissions={admissions} leavers={leavers} leaverReports={leaverReports} successorItems={successorItems} assessments={assessments} instruments={instruments} openSuggestions={openSuggestions} lookbackStops={toTeamLookbackStops(lookbackStops)} shiftOffers={shiftOffers} invoiceDrafts={invoiceDrafts} teamPrices={teamPrices} />;
 }

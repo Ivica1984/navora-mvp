@@ -12,12 +12,18 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(47);
+select plan(48);
 
 -- CGR-110: this file evaluates organisations A and B and holds their SIG1 locks (waiting, never skipping), so the
 -- scheduler's evaluator skips them until the rollback and cannot move their evaluated_at under this file.
 select pg_advisory_xact_lock(hashtext('navora.sig1'), hashtext('00000000-0000-4000-b000-000000000011'));
 select pg_advisory_xact_lock(hashtext('navora.sig1'), hashtext('00000000-0000-4000-b000-000000000012'));
+select is((select count(*)::int from pg_locks
+           where locktype = 'advisory' and pid = pg_backend_pid() and granted and objsubid = 2
+             and classid::text::bigint = (hashtext('navora.sig1')::bigint & 4294967295)
+             and objid::text::bigint in (hashtext('00000000-0000-4000-b000-000000000011')::bigint & 4294967295,
+                                         hashtext('00000000-0000-4000-b000-000000000012')::bigint & 4294967295)),
+  2, 'CGR-110: this file holds the SIG1 evaluation lock of organisation A and organisation B');
 
 create function pg_temp.a() returns uuid language sql as $$ select '00000000-0000-4000-b000-000000000011'::uuid $$;
 create function pg_temp.b() returns uuid language sql as $$ select '00000000-0000-4000-b000-000000000012'::uuid $$;
@@ -33,10 +39,15 @@ $$;
 create function pg_temp.pin(p_at text) returns void language sql as $$
   select set_config('navora.test_now', p_at, true);
 $$;
--- One evaluation of an organisation at a pinned instant, as the scheduled run calls it (force).
-create function pg_temp.ev(p_org uuid, p_at text) returns integer language sql as $$
+-- One evaluation of organisation A or B at a pinned instant, as the scheduled run calls it (force). Literal ids: the
+-- CGR-110 guard (tests/unit/cgr110-sig1-lock-every-evaluator-file.test.ts) checks the lock of each evaluated org.
+create function pg_temp.ev_a(p_at text) returns integer language sql as $$
   select set_config('navora.test_now', p_at, true);
-  select private.evaluate_signals(p_org, true);
+  select private.evaluate_signals('00000000-0000-4000-b000-000000000011', true);
+$$;
+create function pg_temp.ev_b(p_at text) returns integer language sql as $$
+  select set_config('navora.test_now', p_at, true);
+  select private.evaluate_signals('00000000-0000-4000-b000-000000000012', true);
 $$;
 -- The Operations/admin reader as a user: «org:late_live/late_today/delays_today» per row.
 create function pg_temp.ops(uid int) returns text language plpgsql as $$
@@ -116,7 +127,7 @@ select is(pg_get_function_result('public.signal_evaluator_health()'::regprocedur
   'TABLE(organization_id uuid, last_run_at timestamp with time zone, running boolean)',
   'C9 A5: public.signal_evaluator_health is not widened');
 select ok((select p.prosecdef and 'search_path=""' = any (p.proconfig) and p.prosrc like '%private.push_dispatch_kick()%'
-                  and p.prosrc like '%private.evaluate_signals(org, true)%' and p.prosrc like '%private.signal_scheduler_runs%'
+                  and p.prosrc like '%' || 'private.evaluate_signals' || '(org, true)%' and p.prosrc like '%private.signal_scheduler_runs%'
            from pg_proc p where p.oid = 'private.evaluate_all_signals()'::regprocedure)
           and not has_function_privilege('anon', 'private.evaluate_all_signals()', 'execute')
           and not has_function_privilege('authenticated', 'private.evaluate_all_signals()', 'execute'),
@@ -132,13 +143,13 @@ select ok((select bool_and(p.prosrc like '%2 * private.signal_evaluator_interval
   'C12 A2: the limit is 2 × private.signal_evaluator_interval() in the recorder and the reader, never a literal');
 
 -- Baseline: A and B evaluated at 09:00 Zurich on Thursday 2026-11-19; no earlier delay row of A or B in this transaction.
-select pg_temp.ev(pg_temp.a(), '2026-11-19 09:00:00+01');
-select pg_temp.ev(pg_temp.b(), '2026-11-19 09:00:00+01');
+select pg_temp.ev_a('2026-11-19 09:00:00+01');
+select pg_temp.ev_b('2026-11-19 09:00:00+01');
 delete from private.signal_run_delays where organization_id in (pg_temp.a(), pg_temp.b());
 
 -- P/N. Exactly two intervals is on time; one second more is late --------------------------------------------------------
-select pg_temp.ev(pg_temp.a(), '2026-11-19 09:02:00+01');
-select pg_temp.ev(pg_temp.b(), '2026-11-19 09:02:00+01');
+select pg_temp.ev_a('2026-11-19 09:02:00+01');
+select pg_temp.ev_b('2026-11-19 09:02:00+01');
 select is(pg_temp.rows_of(pg_temp.a()), '', 'N1 A9: an on-time evaluation (gap exactly 2 intervals) records nothing');
 select pg_temp.pin('2026-11-19 09:04:00+01');
 select is(pg_temp.ops(904), '011:false/false/0', 'N2 A2: at exactly 2 intervals since the last evaluation the line is normal');
@@ -146,29 +157,29 @@ select pg_temp.pin('2026-11-19 09:04:01+01');
 select is(pg_temp.ops(904), '011:true/false/0', 'P1 A3: one second later Operations of A sees «verzögert» live (no write)');
 select is(pg_temp.rows_of(pg_temp.a()), '', 'P2 A3: the live state writes nothing');
 select is(pg_temp.ops(905), '011:true/false/0', 'P3 A5: the administrator of A sees the same live state');
-select pg_temp.ev(pg_temp.b(), '2026-11-19 09:04:01+01');
+select pg_temp.ev_b('2026-11-19 09:04:01+01');
 select is(pg_temp.ops(903), '012:false/true/1', 'P4 A9: B''s administrator sees only B''s own gap (09:02–09:04:01), never A''s live state');
 select is(pg_temp.rows_of(pg_temp.b()), '2026-11-19=1/121', 'P5: B''s evaluation after the gap records B''s delay');
 
 -- A comes back: one record for A, live cleared.
-select pg_temp.ev(pg_temp.a(), '2026-11-19 09:04:01+01');
+select pg_temp.ev_a('2026-11-19 09:04:01+01');
 select is(pg_temp.rows_of(pg_temp.a()), '2026-11-19=1/121', 'P6 A8: the next committed evaluation records exactly one delay of 121 s for A');
 select is(pg_temp.ops(904), '011:false/true/1', 'P7 A3: live cleared by itself; «heute verzögert» stays with the count');
 select is(pg_temp.ops_span(904), '09:02:00–09:04:01', 'P8 A3: the reader names the span in Zurich wall time');
 
 -- N3: A's delay never appears on B's line, B's never on A's (B evaluates on time from here).
-select pg_temp.ev(pg_temp.b(), '2026-11-19 09:05:00+01');
-select pg_temp.ev(pg_temp.b(), '2026-11-19 09:06:00+01');
+select pg_temp.ev_b('2026-11-19 09:05:00+01');
+select pg_temp.ev_b('2026-11-19 09:06:00+01');
 select is(pg_temp.ops(903), '012:false/true/1', 'N3 A9: B''s administrator sees only B (one row, B''s own count)');
 select is(pg_temp.ops(904), '011:false/true/1', 'N4 A9: A''s Operations sees only A (one row, A''s own count)');
 
 -- P9: a failed (rolled back) run of A writes nothing; the gap stays open and is reported live and afterwards (CGR-326).
 savepoint failed_run;
-select pg_temp.ev(pg_temp.a(), '2026-11-19 09:05:01+01');
+select pg_temp.ev_a('2026-11-19 09:05:01+01');
 rollback to savepoint failed_run;
 select pg_temp.pin('2026-11-19 09:06:02+01');
 select is(pg_temp.ops(904), '011:true/true/1', 'P9 A8: after a rolled-back run the evaluation is still reported late live');
-select pg_temp.ev(pg_temp.a(), '2026-11-19 09:06:02+01');
+select pg_temp.ev_a('2026-11-19 09:06:02+01');
 select is(pg_temp.rows_of(pg_temp.a()), '2026-11-19=2/121', 'P10 A8: the next successful run records the failed run''s gap (count 2)');
 select is(pg_temp.ops_span(904), '09:04:01–09:06:02', 'P11 A3: the span is the last gap');
 
@@ -198,8 +209,8 @@ reset role;
 select pg_temp.pin('2026-11-20 09:00:00+01');
 select is(pg_temp.ops(904), '011:true/false/0', 'N11 A2/A3: the next Zurich day «heute verzögert» is gone by itself (live still late)');
 -- A gap across midnight counts on the day the evaluation came back.
-select pg_temp.ev(pg_temp.a(), '2026-11-19 23:59:30+01');
-select pg_temp.ev(pg_temp.a(), '2026-11-20 00:02:00+01');
+select pg_temp.ev_a('2026-11-19 23:59:30+01');
+select pg_temp.ev_a('2026-11-20 00:02:00+01');
 select is(pg_temp.rows_of(pg_temp.a()), '2026-11-19=3/53608,2026-11-20=1/150',
   'P15 A2: 23:59:30 → 00:02:00 (150 s) counts on 2026-11-20; the long gap before it on 2026-11-19');
 select pg_temp.pin('2026-11-20 00:02:30+01');
@@ -207,15 +218,15 @@ select is(pg_temp.ops(904), '011:false/true/1', 'P16 A3: on the new day the line
 
 -- A poll's committed evaluation is an evaluation (A1): a skipped scheduled run covered by a poll is no gap.
 select pg_temp.pin('2026-11-20 00:03:30+01');
-select private.evaluate_signals(pg_temp.a(), false);
+select private.evaluate_signals('00000000-0000-4000-b000-000000000011', false);
 select pg_temp.pin('2026-11-20 00:05:00+01');
-select private.evaluate_signals(pg_temp.a(), false);
+select private.evaluate_signals('00000000-0000-4000-b000-000000000011', false);
 select is(pg_temp.rows_of(pg_temp.a()), '2026-11-19=3/53608,2026-11-20=1/150',
   'N12 A1: poll evaluations 90 s apart (no scheduled run between) record no delay');
 select pg_temp.pin('2026-11-20 00:06:30+01');
 select is(pg_temp.ops(904), '011:false/true/1', 'N13 A1: 90 s after the poll''s evaluation the line is not late');
 -- A clock that moved backwards is no delay.
-select pg_temp.ev(pg_temp.a(), '2026-11-20 00:01:00+01');
+select pg_temp.ev_a('2026-11-20 00:01:00+01');
 select is(pg_temp.rows_of(pg_temp.a()), '2026-11-19=3/53608,2026-11-20=1/150', 'N14: an earlier evaluated_at records nothing');
 
 -- R. The recorder never blocks an evaluation: with the delay table refusing every write, the evaluation still commits.
@@ -224,7 +235,7 @@ declare r jsonb;
 begin
   begin
     alter table private.signal_run_delays add constraint sig_run_health_211_refuse check (delay_count < 0) not valid;
-    perform pg_temp.ev(pg_temp.a(), '2026-11-20 00:10:00+01');
+    perform pg_temp.ev_a('2026-11-20 00:10:00+01');
     r := jsonb_build_object(
       'evaluated_at', (select e.evaluated_at = timestamptz '2026-11-20 00:10:00+01' from private.signal_evaluations e
                        where e.organization_id = pg_temp.a()),
@@ -263,13 +274,13 @@ begin
       execute $f$create or replace function private.record_signal_gap() returns trigger language plpgsql security definer
                  set search_path = '' as $b$ begin return null; end; $b$$f$;
     end if;
-    perform pg_temp.ev(pg_temp.a(), '2026-11-26 07:30:00+01');
+    perform pg_temp.ev_a('2026-11-26 07:30:00+01');
     insert into public.care_visits (organization_id, id, case_id, team_id, visit_date, time_start, time_end, billable, status, responsible_user_id)
     values (pg_temp.a(), 'a2110000-0000-4000-8000-000000000001', '00000000-0000-4000-a000-000000000208',
             '00000000-0000-4000-a000-000000000101', '2026-11-26', '08:00', null, false, 'planned', pg_temp.p(902)::uuid);
     foreach t in array array['2026-11-26 08:30:00+01', '2026-11-26 09:00:00+01', '2026-11-26 09:03:00+01',
                              '2026-11-26 09:20:00+01', '2026-11-26 09:24:00+01', '2026-11-26 09:25:00+01'] loop
-      perform pg_temp.ev(pg_temp.a(), t);
+      perform pg_temp.ev_a(t);
       r := r || jsonb_build_array(jsonb_build_object('at', t, 'state', pg_temp.snap()));
     end loop;
     r := jsonb_build_object('steps', r,

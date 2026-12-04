@@ -28,7 +28,8 @@ import type { Contract, Leaver } from "@/features/contract-end/rules";
 import type { LeaverOpenReport } from "@/features/contract-end/queries";
 import { membersWithoutQualification, type AdminAdmissions } from "@/features/admission/rules";
 import EvaluatorHealthNotice from "@/components/signals/EvaluatorHealth";
-import type { EvaluatorHealth, OutsideWatchedVisit } from "@/features/signals/rules";
+import type { OutsideWatchedVisit } from "@/features/signals/rules";
+import type { EvaluatorOrgState } from "@/features/signals/run-health";
 import OutsideWatchedVisits from "@/components/signals/OutsideWatchedVisits";
 
 const field = "min-h-10 rounded-lg border border-stone-300 bg-white px-2 text-sm";
@@ -65,7 +66,7 @@ const newKey = () => crypto.randomUUID();
 const text = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
 export default function AdminClient({ data, push = null, evaluator = [], outsideWatched = [], admissions = null, contracts = {}, leavers = [], leaverReports = {}, today = "" }: {
-  data: AdminData | null; push?: AdminPush | null; evaluator?: EvaluatorHealth[];
+  data: AdminData | null; push?: AdminPush | null; evaluator?: EvaluatorOrgState[] | null;
   /** ADM2-11: the current contract per member (end date). */
   contracts?: Record<string, Contract>;
   /** ADM2-12: leavers of the next 14 days. */

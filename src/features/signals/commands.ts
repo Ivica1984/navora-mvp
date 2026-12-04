@@ -9,6 +9,7 @@ import { requireUser } from "@/lib/auth/session";
 import { errorFields, logEvent } from "@/lib/log";
 import { kickDispatch } from "@/features/push/dispatch";
 import { TAKE_MESSAGES, takeOutcome, type SignalRow } from "./rules";
+import type { TeamRunState } from "./run-health";
 
 export async function pollSignals(): Promise<{ ok: true; rows: SignalRow[] } | { ok: false }> {
   const { supabase } = await requireUser();
@@ -20,6 +21,17 @@ export async function pollSignals(): Promise<{ ok: true; rows: SignalRow[] } | {
   // SIG2: the poll has just evaluated; hand new outside deliveries to the sender at once (the scheduler is primary).
   kickDispatch();
   return { ok: true, rows: (data ?? []) as SignalRow[] };
+}
+
+/** SIG-RUN-HEALTH (A5): the team's evaluator line, polled with the banner; a failure is `ok: false` («Status unbekannt»). */
+export async function pollSignalRunState(): Promise<{ ok: true; rows: TeamRunState[] } | { ok: false }> {
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.rpc("my_signal_run_state");
+  if (error) {
+    logEvent("warn", "signals.run_state_poll_failed", errorFields(error));
+    return { ok: false };
+  }
+  return { ok: true, rows: (data ?? []) as TeamRunState[] };
 }
 
 const takeSchema = z.object({ signalId: z.uuid(), idempotencyKey: z.uuid() });
