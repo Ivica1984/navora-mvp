@@ -79,6 +79,20 @@ More care time and continuity only indirectly: reliable signals at the same minu
 
 ## PO status
 
+**2026-12-04 08:39 Europe/Zurich (scheduled PO run; signal (d): `ci-repeat` 10/10 reported by `eng` on #2185 [7403982209](https://github.com/Ivica1984/navora-mvp/pull/2185#issuecomment-7403982209) and full `staging-smoke` without rerun [7404699896](https://github.com/Ivica1984/navora-mvp/pull/2185#issuecomment-7404699896)):** **Status: `accepted`** for the simulation on the named integrated commit **`1d484f62`** (contains merge `a1691270`); gate «Simulation, synthetic data»; `ABNAHMEAKTE.md` §2 «SIG-JOB-COST». PO did not run tests locally; the evidence below was read by `po` from raw job logs and files via the GitHub API.
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| (1) Measurement first | met | `docs/engineering/SIG-JOB-COST_MEASUREMENT.md` on `recovery/main` (merged with #2185); take branch dominates (open question 1) |
+| (2) Equivalence (positive) | met | pgTAP 209, 210 «ok» in all ten `db` repeats of `ci-repeat` 47279289900; `cra` gate answer 1 (all seven kinds, P2→P1, episode end, threshold, watched-hours boundary, LEAVE1 recipient, DST day) |
+| (3) Negative | met | pgTAP 210 B3 (no second delivery), CI step `concurrency-sig1-lock` (concurrent run skips); `cra` gate answer 3 |
+| (4) Cost, structural (PO reading of 04:39) | met | pgTAP 208 «ok» ×10: `order_member_step` calls ≤ candidate take visits (61 → 1 on the CI seed); guard `effective_exception_rules` ≤ 3 per evaluation |
+| (5) Guards unchanged | met | pgTAP 209 C1, C2, C6 (security definer, empty `search_path`, `navora.command = 'evaluate_signals'`, advisory lock) «ok» ×10 |
+| (6) Regression | met | `ci` 47268344033 on `a1691270` and 47275289055 on `1d484f62` all jobs `success`; `ci-repeat` 47279289900 attempt 1 22/22 inside the ADR-198 window (07:10–07:33): `db` ×10 «Files=205, Tests=8644», «Result: PASS», 0 «# SKIP»; `e2e` ×10 «298 passed», no failed/flaky/skipped; `staging-smoke` 47283905021 on `cb67c291` (job 144878203230) «19 passed (25.4m)», `FAILED_PATHS: 0`, `RERUN_OUTCOME: skipped`; red only for the founder precondition paths 19–21 (FE-148) |
+| (7) Staging measurement (reported, no condition) | open, reported | `eng` interim: 72 runs since 0205, median 0.61 s, p95 0.87 s, max 4.42 s, 0 startup timeouts; not comparable yet (smoke runs in the same hours); full 24 h window until 2026-12-05 05:59 |
+
+**Correction to the PO reading of 07:39:** `staging-smoke` 47268516936 was green only after one automatic rerun of paths 18 and 22 (first pass «1 failed, 1 did not run, 17 passed», path 18 during a Render deploy switch), not in the first pass as the 07:39 entry read it. Not counted for the acceptance; run 47283905021 (first pass green, no deploy switch) is the staging proof. Follow-ups (not conditions): CGR-325 + AUT-313 + AUT-314 + AUT-188 → draft [`SIG-RUN-HEALTH.md`](SIG-RUN-HEALTH.md); SIG-JOB-COST-LAPSE and STG-SMK-P18-SWAP on the later list.
+
 **2026-12-04 07:39 Europe/Zurich (scheduled PO run; signal (d) post-merge):** `ci` 47268344033 on `a1691270` now all five jobs `success`. Full `staging-smoke` 47268516936 on `0388293a` (contains `a1691270`; 0205 applied before the run): every path that ran green; paths 19–21 not run (founder precondition FE-148, no regression) → **criterion (6) met for every runnable path**. **Status: merged, not accepted.** Open: `ci-repeat` 10/10 (FE-071); criterion (7) «after» value (reported). PO did not run tests locally.
 
 **2026-12-04 05:39 Europe/Zurich (scheduled PO run; signal (b) `cra-gate: #2185 2001e0f6 clear`):** merged on head `2001e0f6` → `a1691270`; `ci` 47268344033 on the merge commit green; 0205 applied to `navora-staging` (`staging` job 144831586000, 04:59 UTC). **Status: merged, not accepted.** Open: criterion (6) full `staging-smoke` on `a1691270` or later; `ci-repeat` 10/10 (FE-071); criterion (7) «after» value (reported). Follow-ups: CGR-325, AUT-313 (proposal SIG-RUN-HEALTH), SIG-JOB-COST-LAPSE. PO did not run tests locally.
