@@ -107,7 +107,7 @@ create function pg_temp.fp() returns text language sql as \$\$
                        '#' order by p.oid::regprocedure::text)
      from pg_proc p where p.oid in ('private.record_signal_gap()'::regprocedure, 'private.signal_run_state(uuid)'::regprocedure,
                                     'public.signal_run_delay()'::regprocedure, 'public.my_signal_run_state()'::regprocedure)),
-    (select string_agg(pg_get_triggerdef(t.oid) || t.tgenabled, '#' order by t.tgname)
+    (select string_agg(pg_get_triggerdef(t.oid) || t.tgenabled::text, '#' order by t.tgname)
      from pg_trigger t where t.tgrelid = 'private.signal_evaluations'::regclass and not t.tgisinternal),
     (select string_agg(a.attname || ':' || format_type(a.atttypid, a.atttypmod) || ':' || a.attnotnull, '#' order by a.attnum)
      from pg_attribute a where a.attrelid = 'private.signal_run_delays'::regclass and a.attnum > 0 and not a.attisdropped),

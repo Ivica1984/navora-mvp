@@ -97,7 +97,7 @@ select ok((select c.relrowsecurity from pg_class c where c.oid = 'private.signal
 select ok(not has_table_privilege('anon', 'private.signal_run_delays', 'select, insert, update, delete')
           and not has_table_privilege('authenticated', 'private.signal_run_delays', 'select, insert, update, delete'),
   'C2 A9: anon and authenticated hold no privilege on private.signal_run_delays');
-select is((select string_agg(t.tgname || ' ' || t.tgenabled || ' ' || t.tgfoid::regproc::text, ',')
+select is((select string_agg(t.tgname || ' ' || t.tgenabled::text || ' ' || t.tgfoid::regproc::text, ',')
            from pg_trigger t where t.tgrelid = 'private.signal_evaluations'::regclass and not t.tgisinternal),
   'signal_evaluations_record_gap O private.record_signal_gap',
   'C3 A1: one recorder trigger on private.signal_evaluations, enabled, calling private.record_signal_gap');
