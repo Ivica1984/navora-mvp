@@ -27,6 +27,18 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-04 / SIG-JOB-COST #2185, `ci` 47251942950 `db` 144769804269] Gelernte Lektion: Ein Gleichheitsvergleich zweier Läufe sortiert jede Zeile nach ihrem ganzen Wert
+- **Was war das Fehlerbild?** pgTAP 210 B1 (OLD = NEW über 19 Zeitschritte) war lokal grün und in CI rot bei Schritt 15, ohne eine Zeile, die nur in einem Lauf vorkam.
+- **Was war die technische Ursache?** `jsonb_agg(… order by organisation, key, p1_at)`: zwei Episoden desselben Schlüssels mit gleicher `p1_at` (beendet und neu begonnen) hatten gleiche Sortierschlüssel; ihre Reihenfolge ist nicht festgelegt und war zwischen den Läufen verschieden. Zusätzlich (Lauf 47250991393, lokal gefunden): ein `visit_stuck`-Schlüssel enthält eine `visit_events`-Sequenz-ID, und Sequenzen werden beim Rollback nicht zurückgesetzt.
+- **Die verbindliche Lösungsregel ab jetzt:** Wer Ergebnismengen zweier Läufe vergleicht, sortiert nach dem ganzen Zeilenwert (`jsonb_agg(x order by x)`), vergleicht keine IDs aus Sequenzen oder `gen_random_uuid()`, sondern das, wofür sie stehen, und gibt bei Ungleichheit die abweichenden Zeilen per `diag()` aus. Nie `order by 1` in einem Aggregat (das ist eine Konstante, keine Spaltenposition).
+- **Abgesichert durch:** pgTAP 210 (Diagnose `B1 first differing step …`, Mutant B2 beweist, dass der Vergleich Unterschiede sieht).
+
+### [2026-12-04 / SIG-JOB-COST #2185, `ci` 47250991393 `app` 144766356264] Gelernte Lektion (Arbeitsweise): Vor dem Push einer neuen pgTAP-Datei die Unit-Wächter über Testdateien lokal laufen lassen
+- **Was war das Fehlerbild?** `tests/unit/cgr110-sig1-lock-every-evaluator-file.test.ts` rot für pgTAP 210: `evaluate_signals` mit nicht-literaler Organisation, keine `pg_locks`-Assertion.
+- **Was war die technische Ursache?** Die neue Datei rief den Evaluator in einer Schleife über alle Organisationen; der CGR-110-Wächter verlangt literale Organisationen mit wartender Sperre und Sperr-Assertion. Lokal liefen nur pgTAP-Dateien, nicht `npm test`.
+- **Die verbindliche Lösungsregel ab jetzt:** Wer eine Datei unter `supabase/tests/database/` neu anlegt oder ändert, führt vor dem Push `npm test` (mindestens die `tests/unit/*`-Wächter, die `supabase/tests` lesen) lokal aus.
+- **Abgesichert durch:** der CGR-110-Unit-Wächter selbst (CI `app`).
+
 ### [2026-12-03 / Abnahme HEIM-VIEWS-F2, `ci-repeat` 47064321249, PO-Entscheid auf #2152] Gelernte Lektion (Arbeitsweise): Nach einem Testfehler im `ci-repeat` nie die fehlgeschlagenen Jobs wiederholen, sondern die Ursache beheben und einen neuen Lauf starten
 - **Was war das Fehlerbild?** Im ersten Versuch von `ci-repeat` 47064321249 hatte ein Lauf einen Testfehler: `e2e repeat 5`, «1 failed», ausgelöst durch das Rennen im S-1-Test. Ein zweiter Lauf scheiterte an der Infrastruktur (npm `EIDLETIMEOUT`). Ich habe «re-run failed jobs» gestartet und den zweiten Versuch mit 22/22 als Ergebnis gemeldet. `po` hat entschieden: Dieser Lauf zählt nicht als 10/10 (FE-071 (4)). Damit war ein Abnahmeversuch verloren.
 - **Was war die technische Ursache?** Kein Softwarefehler. Ich habe die Regel «ein Job höchstens ein Re-run» aus TESTS 4 auf den Abnahmelauf angewendet. Ein Re-run entfernt aber ein instabiles Ergebnis nicht. Die Abnahme verlangt 10/10 im ersten Versuch.

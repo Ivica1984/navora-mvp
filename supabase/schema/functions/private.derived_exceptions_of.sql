@@ -60,12 +60,18 @@ AS $function$
   join public.partner_requests o on o.id = k.order_id
   join public.care_visits v on v.order_take_id = k.id
   cross join lateral (select case when v.take_block = 2 then o.pause_ends_at else o.starts_at end as at) bs
-  cross join lateral (select private.order_member_step(o.id, k.team_id, k.member_id) as step) st
+  -- SIG-JOB-COST (criterion 4): a candidate visit is under way, or planned and past its block start. The condition is
+  -- written once (cand) and read by both the step and the filter, so a later change cannot widen one without the other.
+  -- The qualification step is computed only for a candidate; for every other visit it is null and the row is dropped
+  -- by the filter as before (a null start gives null, dropped as before). Same rows.
+  cross join lateral (select (v.status in ('on_the_way', 'started', 'paused')
+                              or (v.status = 'planned' and private.now() >= bs.at)) as is_candidate) cand
+  cross join lateral (select case when cand.is_candidate
+                                  then private.order_member_step(o.id, k.team_id, k.member_id) end as step) st
   left join lateral (select max(e.occurred_at) as at from public.visit_events e where e.visit_id = v.id) last on true
   join rules r on r.exception_type = 'take_member_dropped'
   where k.organization_id = p_org and k.released_at is null and st.step < 4
-    and (v.status in ('on_the_way', 'started', 'paused')
-         or (v.status = 'planned' and private.now() >= bs.at))
+    and cand.is_candidate
     and (p_types is null or 'take_member_dropped' = any(p_types))  -- PERF1 gate
   union all
   -- J2: team search escalations (deadline passed, candidates exhausted, no deadline)
