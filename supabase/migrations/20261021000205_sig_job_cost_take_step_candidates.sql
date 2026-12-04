@@ -4,7 +4,8 @@
 -- qualification check, ~1.4 ms) for EVERY live take of the organisation and filtered afterwards; on navora-staging
 -- that was ~0.5 s of the job's 1.2 s mean for 11 candidate visits. Now the step is computed only for a candidate visit
 -- (under way, or planned and past its block start: the same condition as the unchanged filter); for every other visit
--- it is null and the row is dropped by the unchanged filter, exactly as before. Same rows, keys, columns and detail.
+-- it is null and the row is dropped by the filter, exactly as before. The candidate condition is written once and read
+-- by both the step and the filter (one place to edit). Same rows, keys, columns and detail.
 -- No rule, threshold, cadence, recipient, routing or watched-hours change. team_visit_alerts and operations_exceptions
 -- read the same function and get the same rows, only cheaper.
 -- Whole-file re-creation from supabase/schema/functions (TESTS 6, no text patch); security definer, empty search_path,
@@ -75,16 +76,18 @@ AS $function$
   join public.partner_requests o on o.id = k.order_id
   join public.care_visits v on v.order_take_id = k.id
   cross join lateral (select case when v.take_block = 2 then o.pause_ends_at else o.starts_at end as at) bs
-  -- SIG-JOB-COST (criterion 4): the qualification step only for a candidate visit (the same condition as the filter
-  -- below); for every other visit it is null, and that row is dropped by the unchanged filter as before. Same rows.
-  cross join lateral (select case when v.status in ('on_the_way', 'started', 'paused')
-                                       or (v.status = 'planned' and private.now() >= bs.at)
+  -- SIG-JOB-COST (criterion 4): a candidate visit is under way, or planned and past its block start. The condition is
+  -- written once (cand) and read by both the step and the filter, so a later change cannot widen one without the other.
+  -- The qualification step is computed only for a candidate; for every other visit it is null and the row is dropped
+  -- by the filter as before (a null start gives null, dropped as before). Same rows.
+  cross join lateral (select (v.status in ('on_the_way', 'started', 'paused')
+                              or (v.status = 'planned' and private.now() >= bs.at)) as is_candidate) cand
+  cross join lateral (select case when cand.is_candidate
                                   then private.order_member_step(o.id, k.team_id, k.member_id) end as step) st
   left join lateral (select max(e.occurred_at) as at from public.visit_events e where e.visit_id = v.id) last on true
   join rules r on r.exception_type = 'take_member_dropped'
   where k.organization_id = p_org and k.released_at is null and st.step < 4
-    and (v.status in ('on_the_way', 'started', 'paused')
-         or (v.status = 'planned' and private.now() >= bs.at))
+    and cand.is_candidate
     and (p_types is null or 'take_member_dropped' = any(p_types))  -- PERF1 gate
   union all
   -- J2: team search escalations (deadline passed, candidates exhausted, no deadline)

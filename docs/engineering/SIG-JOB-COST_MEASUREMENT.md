@@ -129,4 +129,16 @@ AI label: measurement of fixed rules; no model; no test substitute; synthetic da
   `take_member_dropped` read **61 → 1** (red on `59a3f632`: CI `db` job 144679211192 «61»; green locally after 0205).
 - pgTAP 209 Part A: old (frozen 1153b34b body) and new return the same rows for every organisation, nine type lists
   and eleven clock times; a mutant with `>` instead of `>=` at the block start is caught (5 assertions red).
+- One place for the candidate condition (review finding 4 on #2185, 2026-12-04 01:10, taken over at 03:20): the
+  condition is a lateral `cand.is_candidate`, read by both the step and the filter, so a later edit cannot widen the
+  filter while the step stays null (that would drop rows silently: a missed P1). Same rows; 0205 regenerated from the
+  source file (the migration is not merged and was never applied to `navora-staging`: PR runs are dry runs only).
+- pgTAP 210 Part B (criteria 2 and 3), end to end through the unchanged `evaluate_signals`: OLD (frozen 1153b34b body
+  re-created inside a rolled-back subtransaction), MUTANT (frozen body with `st.step < 1`) and NEW (live) over 19 clock
+  steps (Thursday 2026-11-19 07:40–16:00 and the DST day 2027-03-28 01:59 CET–04:46 CEST), every organisation, each
+  step evaluated twice. OLD = NEW at every step (signals, episodes, deliveries, escalations, outside results); MUTANT ≠
+  OLD (the harness is not comparing the live function with itself); the second evaluation writes nothing. Coverage:
+  all seven mapped types delivered, P2→P1 at 10:00, an episode end, untaken escalations, outside results
+  `outside_working_time` (07:59) and `pending` (08:00), a recipient whose access ended, two visits on the DST day (one
+  in the gap). Local PG16: 23/23 (7 s); CI values in the PR.
 - Staging before/after (criterion 7): after the merge, as a `pg_stat_statements` delta over a named window.

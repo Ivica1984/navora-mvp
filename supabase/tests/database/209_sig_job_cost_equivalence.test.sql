@@ -6,7 +6,7 @@
 -- seven-type list, each of the seven signal types alone and the team_visit_alerts list, at every clock time of a
 -- sequence, with the take's member passing and after she stopped passing (take_member_dropped present).
 -- The evaluator (private.evaluate_signals) is unchanged by 0205; it reads only these rows, so equal rows at every
--- time give equal signals, episodes, deliveries and escalations. The end-to-end evaluator comparison is Part B (next).
+-- time give equal signals, episodes, deliveries and escalations. The end-to-end evaluator comparison is Part B (pgTAP 210).
 -- Part C: catalogue guards of the touched function (criterion 5).
 -- Fixture: seed (synthetic, dated relative to the run day) plus the split take of pgTAP 208 (…a209-…11, team …b209-…01,
 -- Testorganisation S). Synthetic data only; rolled back.
