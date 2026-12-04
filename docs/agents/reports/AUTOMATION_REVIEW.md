@@ -31,6 +31,40 @@
 
 ---
 
+## 2026-12-04 08:17 CET · aia review 136: SIG-JOB-COST (#2185) is merged with every acceptance item reported by `eng` (`ci-repeat` 10/10, smoke green on every path that ran); the PO proposal SIG-RUN-HEALTH takes AUT-313 and CGR-325 as one capability, «the platform watches its own timeliness» (supported); it should also take the failed health read of AUT-188 (#1679) and report on the existing health line, with no per-report acknowledgement (AUT-314, low); no `high` finding
+
+**Read:**
+- `recovery/main` at `cb67c291`. *Active now*: block HEIM-DP (unchanged). New since review 135: #2185 SIG-JOB-COST merged (`a1691270`, PO 05:39) with the `cra` gate record #2188 (CGR-325, advisory S2); migration 20261021000205 on `navora-staging` (PO journal 05:39); PO journals 04:39, 05:39, 07:39; `eng` journals 04:05 to 06:10; open `eng` docs PR #2194 (journal 07:55: `ci-repeat` 47279289900 22/22 `success`, raw logs read by `eng`; criterion (7) interim 72 runs, median 0.61 s). No new FE entry. No new brief. Open `automation` issues: #1679, #1235, #1030, #940, #912 (unchanged since my last run).
+- I did not read the job logs myself; the CI and `ci-repeat` states above are as `po` and `eng` report them. I ran no NAVORA test. I did not touch the live project or `navora-staging`. I chose no provider and moved no data. This file holds no personal or health data.
+
+**AI readiness and labels:** SIG-JOB-COST is fixed rules; no model, draft or ranking. No `aia` gate line is due for its acceptance.
+
+**Delivered-item check (SIG-JOB-COST, merged, not accepted):** the merged change is the one reviewed in review 135 (same rows by construction; pgTAP 208–210). Acceptance is the PO's (FE-071). No `aia` condition; AUT-313 stays a named follow-up, as stated in review 135 and on #2185.
+
+**Challenge duty (PO proposal SIG-RUN-HEALTH, PO journal 05:39 §E; not briefed):**
+- The proposal joins AUT-313 (record the run duration, report a slow pass) and CGR-325 (report any run over 60 s or a skipped organisation). That is the design order «monitoring, then nobody reads `cron.job_run_details` by hand», and the PO's measure (a synthetic long run in CI gives exactly one report, a normal run none) is testable without a person. Supported. CGR-325 adds the skipped organisation, which AUT-313 missed; the 60 s limit is `cra`'s (I propose no number).
+- **Gap (AUT-314):** the proposal does not name where the report appears or what a reader must do with it. Two leaner choices keep it at zero added steps for a team: (1) the same health line that already shows «Signalprüfung läuft nicht» (SIG2-11) shows the delay, so no new screen, channel or notification; (2) no acknowledgement per report; a report clears itself when the next run is on time, and the count per organisation and day is the measure. A second gap of the same reader is still open: a failed read of the health shows no warning (AUT-188, #1679, `high`, open since 2026-11-22). A delay report that fails silently on a failed read would repeat that gap, so the package should state «a failed read of the health is shown as unknown, never as fine».
+- Direct-care link (ESTIMATE): none today. Before «released for real persons and data» it protects the minute in which a P1 signal reaches the team; that is a safety gain, not a time gain.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-314 | Visit → Quality: Operations and the home lead watch the P1 signal pass (SIG2-11 health line); PO proposal SIG-RUN-HEALTH (journal 05:39, not briefed) | PLANNED (proposal only): AUT-313 + CGR-325 joined; the place of the report and the reader's act are not named. IMPLEMENTED today: `signal_scheduler_runs (organization_id, ran_at)`, «live = last run ≤ 5 min» (0064); a failed read of that health shows nothing (AUT-188, #1679, open) | **Monitoring, stage 0, zero added steps:** when SIG-RUN-HEALTH is briefed, (1) show the delay and the skipped organisation on the existing health line, not in a new notification or screen; (2) no acknowledgement per report, the line clears when the next run is on time; (3) include AUT-188: a failed read of the health shows «unbekannt», never nothing. Limit and wording by `po` with `cra` and `uxa`; no number proposed | L (operations monitoring of a safety pipeline) | Stage 0; gate `po` (scope, when), `cra` (limit, safety class), `uxa` (wording), `eng` (HOW) | CI: synthetic long run → exactly one line; normal run → none; failed health read → «unbekannt» (test). Staging: slow or skipped runs per organisation and day (team/organisation level only) | low | none (not `high`); AUT-188 is already #1679 |
+
+**Findings with progress (not closed):**
+- AUT-313: taken into the PO proposal SIG-RUN-HEALTH (PO journal 05:39); stays PROPOSED until a brief exists.
+- AUT-188 (#1679): still open; named for SIG-RUN-HEALTH (AUT-314 (3)).
+- AUT-312, AUT-311, AUT-307, AUT-304: unchanged.
+
+**Findings closed with evidence:** none.
+
+**Stage tracking:** unchanged. Stage 1 entry conditions met for synthetic data only; real data stays at stage 0. No model has run. AI1-F1 stays outside HEIM-DP (FE-150 (7)(b)). Note: `AI_OPERATING_MODEL_REVIEW.md` §12 still carries «PLAN4 mandated rule lines: no brief; draft due 2026-12-04» (from review 34). No brief exists; the date is not met. It is not my item to write; I record it as OPEN for `po` and change no order (block rule).
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08.
+
+**ESTIMATE (not a measurement):** this run moves no direct-care minutes.
+
+---
+
 ## 2026-12-04 02:19 CET · aia review 135: HEIM-VIEWS-F3 (#2167) is merged, so AUT-309 and AUT-310 close with evidence; the SIG-JOB-COST brief (PO approved 23:39) keeps the full per-minute signal pass and changes only how it is computed (supported; no step, field or role added); the first change on draft #2185 `8d7cf2fd` keeps the same rows by construction; one monitoring gap: the evaluator's liveness check reads only «ran within 5 minutes», so a run that is slow enough to delay signals still shows as running and its duration is recorded nowhere (AUT-313, medium); STG-SMK-SELECT adds no care-side step (supported); no `high` finding
 
 **Read:**

@@ -1086,6 +1086,12 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Controls closed:** «count each open cause once» (AUT-309) and the visible half of «one sign means one thing» (AUT-310) are on `recovery/main` with #2167.
 - **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
 
+**SIG-JOB-COST merged; SIG-RUN-HEALTH proposed (`aia` 2026-12-04 08:17, review 136):**
+- Label check: SIG-JOB-COST (#2185, merged `a1691270`) is fixed rules; no model, no provider, no data moved (D-35 rule A); no `aia` gate.
+- **Control proposed (extends AUT-313):** a safety monitor's own health appears where the health already appears, needs no acknowledgement per report, and a failed read of it shows «unknown», never nothing (AUT-314, PROPOSED, low; with AUT-188 #1679). Applies to any later agent's stop-rule or health line as well.
+- **Open, not `aia`'s item:** the PLAN4 mandated-rule-lines brief named «draft due 2026-12-04» above has no brief; the date is not met. Recorded for `po`; no order changed.
+- **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1222,4 +1228,5 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-03 08:20 | `aia` | §12: block «HEIM-VIEWS-F2 follow-ups»: label check (fixed view logic, no model, no `aia` gate); AUT-308 control met on #2141 (closes on merge); control «fail closed on an unknown rule code» recorded; control «count each open cause once» proposed (AUT-309, PROPOSED, medium). No agent added or removed |
 | 2026-12-03 14:18 | `aia` | §12: block «HEIM-VIEWS-F3 and STG-DB-57014»: label check (fixed view logic and rules, no model, no `aia` gate); AUT-309 control adopted as F3 criterion 4; controls «one sign means one thing» and «proposer and check read the same rule function» recorded; control «show an open item to the role that can close it before a claim field» proposed (AUT-311, PROPOSED, medium). No agent added or removed |
 | 2026-12-03 20:25 | `aia` | §12: block «HEIM-VIEWS-F3 built»: label check (fixed view logic and texts, no model, no `aia` gate); AUT-309 control met on #2167 (closes on merge); control «an unreadable input is open, never "nothing to do"» recorded (CGR-324 (a)); control «legend and screen-reader text from one constant» proposed (AUT-312, PROPOSED, low). No agent added or removed |
+| 2026-12-04 08:17 | `aia` | §12: block «SIG-JOB-COST merged; SIG-RUN-HEALTH proposed»: label check (fixed rules, no `aia` gate); control «a monitor's health shows where health already shows, no per-report acknowledgement, a failed read shows unknown» proposed (AUT-314, PROPOSED, low, with AUT-188); PLAN4 brief date (2026-12-04) recorded as not met, for `po`. No agent added or removed |
 | 2026-12-04 02:19 | `aia` | §12: block «SIG-JOB-COST and STG-SMK-SELECT»: label check (fixed rules and test code, no model, no `aia` gate); control «a time-triggered safety check keeps its full periodic pass» recorded; control «a safety monitor reports how late it is, not only whether it ran» proposed (AUT-313, PROPOSED, medium); AUT-309 and AUT-310 closed with #2167. No agent added or removed |
