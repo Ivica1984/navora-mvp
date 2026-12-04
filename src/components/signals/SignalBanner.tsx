@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { pollSignals, takeSignal } from "@/features/signals/commands";
 import {
   SIGNAL_POLL_MS,
@@ -35,7 +35,9 @@ import {
 // successful read the banner shows one visible `role=alert` line; after one, the last known cards stay and the line
 // says they are not current. A poll still running when the next one is due counts as failed (no answer within one
 // interval). «Erneut laden» reads at once.
-export default function SignalBanner({ initial, onRows }: { initial: SignalLoad; onRows?: (rows: SignalRow[]) => void }) {
+// SIG-RUN-HEALTH (A6, UXR-395 P-3): `after` (the team's evaluator line) stands at the end of the section, after the open
+// P1 cards and never above or between them; without cards it stands alone in the section (the empty marker stays).
+export default function SignalBanner({ initial, onRows, after = null }: { initial: SignalLoad; onRows?: (rows: SignalRow[]) => void; after?: ReactNode }) {
   const [state, setState] = useState<BannerState>(() => initialBannerState(initial, Date.now()));
   const [pending, setPending] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
@@ -112,8 +114,16 @@ export default function SignalBanner({ initial, onRows }: { initial: SignalLoad;
 
   const { open, taken } = splitSignals(rows);
   if (open.length === 0 && taken.length === 0) {
+    if (after && showsEmptyMarker(state)) {
+      return (
+        <>
+          <div data-testid="safety-signals-empty" hidden />
+          <section aria-label="Sicherheitssignale" data-testid="safety-signals" className="mb-4 grid gap-2 text-sm">{after}</section>
+        </>
+      );
+    }
     if (showsEmptyMarker(state)) return <div data-testid="safety-signals-empty" hidden />;
-    return <section aria-label="Sicherheitssignale" data-testid="safety-signals" className="mb-4 grid gap-2 text-sm">{noticeLine}</section>;
+    return <section aria-label="Sicherheitssignale" data-testid="safety-signals" className="mb-4 grid gap-2 text-sm">{noticeLine}{after}</section>;
   }
 
   return (
@@ -163,6 +173,7 @@ export default function SignalBanner({ initial, onRows }: { initial: SignalLoad;
         </ul>
       )}
       {error && <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>}
+      {after}
     </section>
   );
 }

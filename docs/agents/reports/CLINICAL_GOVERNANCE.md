@@ -16,6 +16,61 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-04 21:42 CET: gate on **#2203** SIG-RUN-HEALTH «the platform reports a late or skipped safety-signal evaluation by itself», head `3d678c2d4f7ccbbef7c539ddaa299562ddff6ad5`
+
+Gate run started by `po` (FE-089 (2), PO_MERGE_PROCESS §4a; PO run 21:39). Named safety package CGR-325 (S2), brief `docs/agents/briefs/SIG-RUN-HEALTH.md` (approved 15:39, A1 wording corrected 20:05, #2207). My scope: A1–A4, A8 (nothing lost, nothing delayed by the recorder; L and W). Fixed residual list A1–A10 (FE-089 (3)); I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval (D-27).
+
+### What I read (on the PR head, read by me)
+
+- Migration `20261021000206_sig_run_health_gap_record.sql` whole: tables `private.signal_run_delays`, `private.signal_evaluation_commits` (RLS on, no grants, no FK); `private.signal_commit_clock()`; deferred constraint trigger `signal_evaluations_record_gap` → `private.record_signal_gap()` (whole body inside `exception when others` → WARNING); `private.signal_run_state(uuid)`; readers `public.signal_run_delay()` (operations/admin, LEAVE1-3) and `public.my_signal_run_state()` (members, three booleans). `evaluate_signals` / `evaluate_all_signals` not re-created.
+- `private.evaluate_signals` (0164 lines 408–416): lock-skip and the 15 s early return happen **before** the upsert of `signal_evaluations`, so they write nothing and fire nothing. No `set constraints` anywhere in migrations, schema or `src`.
+- pgTAP `211_sig_run_health.test.sql` (plan 54), `scripts/db-concurrency/sig-run-health.sh`, `src/features/signals/run-health.ts`, `src/components/signals/SignalRunLine.tsx`; `SignalBanner` mounted only in `/field`, `/operations`, `/team`.
+- CI `ci` 47417008703 on the head, all six check runs `success` (check-run list). `db` job 145335288881 log read by me: `211_sig_run_health.test.sql … ok`, «Files=206, Tests=8698», «Result: PASS»; step `concurrency-sig-run-health` (a) skip under held lock writes nothing, (a) live «verzögert» after 121 s, (b) next evaluation records exactly one delay of 121 s, (c) second apply a no-op, (d) deferred, commit-to-commit 160 s with real commits, rolled-back run records nothing: all `ok`. I ran no tests myself. `ci-repeat` is for the acceptance (A10), not read here.
+
+### Result per criterion
+
+- **A1 IMPLEMENTED on the head:** commit-to-commit (211 D1–D5; script (d)); rolled-back run reported by the next commit (211 P9, P10); lock-skip not a commit (script (a)). Equivalence with and without the recorder: 211 E1–E4 (harness non-vacuous: ≥ 3 delays with, 0 without; fixture visit becomes P1 with a delivery).
+- **A2 IMPLEMENTED:** `2 * private.signal_evaluator_interval()` in every body, no literal 120 (211 catalogue check); exactly 2 intervals = normal (211 N1, N2). PROVISIONAL technical limit; clinical tolerance UNKNOWN, owner `clinical`.
+- **A3 IMPLEMENTED:** live without write (211 P1, P2), day record and span (P6–P8, P11), cleared at the end of the Zurich day (N11, P16), gap across midnight counted on the new day.
+- **A4 IMPLEMENTED:** `RUN_LINE_ORDER` unknown → down → late → late_today → normal; `teamRunLine` most severe first; failed read `null` → «Zustand der Signalprüfung konnte nicht gelesen werden.» (screens: `uxa`).
+- **A8 IMPLEMENTED:** exactly one live state and one record for the affected organisation, none for the other (211 P4–P6, N3, N4); lock-held skip in two real sessions (script (a), (b)).
+- **Nothing delayed by the recorder:** the trigger adds one read and up to two upserts per evaluated organisation before commit, inside one sub-transaction; signal content is proven equal (E3); commit latency is not measured (observation for the post-merge staging run, not a condition).
+
+### Answers to `eng`'s questions
+
+1. Commit to commit is what CGR-326 meant. A rolled-back run writes nothing; its gap is recorded by the next commit: intended.
+2. A recorder error swallowed as WARNING is acceptable for this gate: the live reader does not depend on the recorder. Follow-up CGR-328.
+3. L_live > 2 × `signal_evaluator_interval()` (today > 120 s) and W = Zurich day: still right, PROVISIONAL.
+4. Wording UXR-396 / UXR-397: follow-up CGR-329 (content only; words `uxa`, decision `po`).
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-328 | #2203 SIG-RUN-HEALTH recorder (named follow-up, not a merge condition) | advisory, S3 | (a) After a swallowed recorder error the commit row is not advanced, so the **next** on-time commit measures from the commit before and records a **false** delay of about two intervals (+ run time). (b) A persistently failing recorder records no day item at all, and its only trace is a WARNING in the database log, which nobody reads (the gap this package closes). Live «verzögert» is unaffected. | `20261021000206` `private.record_signal_gap()`: `t_prev` from `signal_evaluation_commits` only (old `evaluated_at` used only when no commit row exists); `exception when others` → `raise warning`; 211 R1 proves only that the evaluation commits | (a) `t_prev := greatest(committed_at, old.evaluated_at)` on update; pgTAP: recorder fails once, next commit on time → no delay row. (b) A recorder failure on the last commit is visible on the Operations line (e.g. the after-the-fact part reads «Status unbekannt»); pgTAP with the refusing table on two consecutive commits. Owner `eng` (HOW), place `po`; gate `cra`; before «released for real persons and data». |
+| CGR-329 | #2203 wording on `/team` (`run-health.ts` `RUN_LATE_TODAY_CONSEQUENCE`, `RUN_DOWN_TEAM`; existing `rules.ts` `EVALUATOR_DOWN_CONSEQUENCE`) (named follow-up, not a merge condition) | advisory, S3 | (a) UXR-396 agreed on content: on `/team` «aus dieser Zeit» points to a time the line does not show (booleans only, A5). (b) «solange eine NAVORA-Seite geöffnet ist» overstates: only `/team`, `/field` and `/operations` mount `SignalBanner`, whose poll (`public.my_signals`) evaluates; `/admin` or `/heim` open does not. A reader may trust an open page that does not evaluate. (c) UXR-397: the team line names no next step. | `run-health.ts` lines 43–46, 113–115; `rules.ts` 234–236; `git grep SignalBanner src/app` → three clients | Content proposal (words `uxa`): (a) «Sicherheitssignale können heute verspätet erschienen sein. Bitte offene Sicherheitssignale prüfen.»; (b) name the pages («solange die Seite Team, Einsatz oder Operations geöffnet ist»); (c) team's next step: keep one of those pages open and inform Operations of the organisation; whom exactly: `po`. Unit test on the strings. Before «released for real persons and data». |
+
+### Findings closed or met
+
+- **CGR-326 met on the head (closes on merge):** gap since the last committed evaluation, live and afterwards, limit from the interval, Zurich day, state order; evidence 211 D1–D5, P1–P16, N1–N14, E1–E4; script (a)–(d).
+- **CGR-325 met on the head (closes on merge and acceptance A10):** a late or skipped evaluation is reported by the platform itself on the existing line; same evidence.
+- CGR-327 stays open (SIG-RUN-ISOLATE, out of scope here).
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2203 SIG-RUN-HEALTH | `3d678c2d` | `cra-gate: #2203 3d678c2d clear` (A1–A4, A8; «Simulation, synthetic data»). Follow-ups CGR-328, CGR-329 (advisory, S3). Acceptance needs A10 (`ci-repeat` 10/10, staging migration, full `staging-smoke`) per brief; not read by me. |
+
+### Decisions requested
+
+- **`po`:** name CGR-328 and CGR-329 as follow-up items; decide whom the team informs when «läuft nicht» (UXR-397).
+- **`clinical` (named qualified person, D-27; not yet appointed):** UNKNOWN: clinically tolerable delay of a P1 safety signal; until then the limit stays technical and PROVISIONAL (CR-295).
+- **`uxa`:** final words for CGR-329 (a)–(c).
+- **Founder, `legal`:** none.
+
+---
+
 ## 2026-12-04 15:30 CET: specification review of the draft **SIG-RUN-HEALTH** (L, W, live threshold, skip rule); closure of CGR-322, CGR-323, CGR-324 (a) after the merge of #2167
 
 Scheduled run. Since my 04:45 section: #2185 SIG-JOB-COST merged (`a1691270`, the head I cleared) and accepted by `po` for the simulation on `1d484f62`; `po` wrote the **draft** brief `docs/agents/briefs/SIG-RUN-HEALTH.md` (08:39; not approved, start needs a founder «Ja» under FE-150 (3)), which leaves limit **L** and window **W** OPEN for `cra`; `eng` answered the draft on open PR #2197 (`docs/engineering/SIG-RUN-HEALTH_ENG_ANSWER.md`, adds **L_live** and a «harmless skip» rule for `cra`); `aia` reviews 137/138 (AUT-315, AUT-316) on open PR #2199. No code under `src`, `supabase` or `tests` changed on `recovery/main` after `a1691270` (`git diff a489a914 origin/recovery/main` touches only documents). The founder set the three staging secrets; `eng` reports HEIM-ACL paths 19–21 green (`staging-smoke` 47351416921, selected paths; issue #1994, 14:16 UTC; I did not read that log).

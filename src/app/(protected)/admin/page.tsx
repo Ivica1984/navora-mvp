@@ -15,8 +15,9 @@ export default async function AdminPage() {
   const data = await getAdminData();
   // SIG2-3 / SIG2-6: outside delivery and watched hours of the organisation.
   const push = data ? await getAdminPush(data.organizationId) : null;
-  // SIG2-11: "Signalprüfung läuft nicht" for this organisation.
-  const evaluator = data ? (await getSignalEvaluatorHealth()).filter((h) => h.organization_id === data.organizationId) : [];
+  // SIG2-11 / SIG-RUN-HEALTH: the evaluator line of this organisation; null = could not be read (AUT-188, never «läuft»).
+  const health = data ? await getSignalEvaluatorHealth() : [];
+  const evaluator = health === null ? null : health.filter((h) => h.organization_id === data?.organizationId);
   // SIG2-C1 (2): planned visits of the next 7 days outside the watched hours of this organisation.
   const outside = data ? await getVisitsOutsideWatchedHours(false) : null;
   const outsideWatched = outside === null ? null : outside.filter((v) => v.organization_id === data?.organizationId);

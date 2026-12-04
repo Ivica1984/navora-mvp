@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth/session";
 import { errorFields, logEvent } from "@/lib/log";
 import type { EvaluatorHealth, OutsideWatchedVisit, SignalRow } from "./rules";
 import { signalsLoaded, signalsUnavailable, type SignalLoad } from "./banner-state";
+import { mergeEvaluatorState, type EvaluatorOrgState, type RunDelayRow, type TeamRunState } from "./run-health";
 
 /**
  * SIG1-3: the caller's open P1 safety signals for the first render (public.my_signals, pgTAP 062). A failure never
@@ -21,17 +22,34 @@ export async function getMySignals(): Promise<SignalLoad> {
 }
 
 /**
- * SIG2-11 (0064): the scheduled evaluator's health for the caller's organisations in which she is Operations or an
- * administrator (public.signal_evaluator_health, pgTAP 064). A failure never blocks the page and shows no warning.
+ * SIG2-11 (0064) and SIG-RUN-HEALTH (0206): the scheduled evaluator's health and its delay state for the caller's
+ * organisations in which she is Operations or an administrator (public.signal_evaluator_health, pgTAP 064;
+ * public.signal_run_delay, pgTAP 211). A failure never blocks the page and is never shown as «all is well»
+ * (AUT-188, #1679, UXR-394): it returns `null`, and the line says the state could not be read.
  */
-export async function getSignalEvaluatorHealth(): Promise<EvaluatorHealth[]> {
+export async function getSignalEvaluatorHealth(): Promise<EvaluatorOrgState[] | null> {
   const { supabase } = await requireUser();
-  const { data, error } = await supabase.rpc("signal_evaluator_health");
-  if (error) {
-    logEvent("error", "signals.evaluator_health_failed", errorFields(error));
-    return [];
+  const [health, delays] = await Promise.all([supabase.rpc("signal_evaluator_health"), supabase.rpc("signal_run_delay")]);
+  if (health.error || delays.error) {
+    if (health.error) logEvent("error", "signals.evaluator_health_failed", errorFields(health.error));
+    if (delays.error) logEvent("error", "signals.run_delay_failed", errorFields(delays.error));
+    return null;
   }
-  return (data ?? []) as EvaluatorHealth[];
+  return mergeEvaluatorState((health.data ?? []) as EvaluatorHealth[], (delays.data ?? []) as RunDelayRow[]);
+}
+
+/**
+ * SIG-RUN-HEALTH (A5, 0206, pgTAP 211): the team's own evaluator line, three booleans per organisation of the caller
+ * (public.my_signal_run_state). A failure returns `null` («Status unbekannt»), never `[]`.
+ */
+export async function getMySignalRunState(): Promise<TeamRunState[] | null> {
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.rpc("my_signal_run_state");
+  if (error) {
+    logEvent("error", "signals.run_state_failed", errorFields(error));
+    return null;
+  }
+  return (data ?? []) as TeamRunState[];
 }
 
 /**

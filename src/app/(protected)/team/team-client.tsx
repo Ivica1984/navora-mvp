@@ -11,6 +11,8 @@ import { PAGE_LABEL } from "@/lib/auth/nav";
 import { memberNumbers, pickerMemberLabel, teamPickerOptions } from "@/features/team/member-label";
 import { suggestionsLink, teamLookbackEntry, type TeamLookbackStop } from "@/features/ai/labels";
 import SignalBanner from "@/components/signals/SignalBanner";
+import { SignalRunLineView, useSignalRunState } from "@/components/signals/SignalRunLine";
+import type { TeamRunState } from "@/features/signals/run-health";
 import OverlapNote, { OverlapAfterSave, slotFromForm, useOverlapNote, type OverlapSlot } from "@/components/visits/OverlapNote";
 import { overlapAfterSave, overlapNote } from "@/features/visits/overlap-rules";
 import MemberOverlapNote, { MemberOverlapAfterSave, useMemberOverlapNote } from "@/components/visits/MemberOverlapNote";
@@ -90,6 +92,7 @@ export default function TeamClient({
   visitAlerts = [],
   visitAlertsUnavailable = false,
   signals,
+  runState = [],
   gpNotices = [],
   pushStatus = [],
   outsideWatched = [],
@@ -117,6 +120,8 @@ export default function TeamClient({
   visitAlertsUnavailable?: boolean;
   /** SIG1: the caller's open P1 safety signals, or that they could not be read (S-1: never silently empty). */
   signals: SignalLoad;
+  /** SIG-RUN-HEALTH (A5): the team's evaluator line, booleans per organisation; null = could not be read. */
+  runState?: TeamRunState[] | null;
   /** ORD0-3: "Hausärztin/Hausarzt informiert" records of the team's cases. */
   gpNotices?: GpNotice[];
   /** SIG2-2: per member, whether delivery outside the app is active. */
@@ -151,6 +156,7 @@ export default function TeamClient({
   const declined = offers.filter((o) => o.my_team_declined);
   // UX1-22: the cards the banner shows now (polled), so a pointer line never points at a card that is gone.
   const [liveSignals, setLiveSignals] = useState<SignalRow[]>(signals.rows);
+  const run = useSignalRunState(runState);
 
   return (
     <div className="min-h-screen bg-stone-100 text-emerald-950">
@@ -182,7 +188,8 @@ export default function TeamClient({
       </header>
 
       <main className="mx-auto grid max-w-xl gap-3 px-4 py-4">
-        <SignalBanner initial={signals} onRows={setLiveSignals} />
+        <SignalBanner initial={signals} onRows={setLiveSignals}
+                      after={run.line && <SignalRunLineView line={run.line} onRetry={() => void run.retry()} retrying={run.retrying} />} />
         {/* PERF1 (CGR-272): where the list would be, on every render while it fails. */}
         {visitAlertsUnavailable ? <HintsUnavailableNotice /> : <VisitAlerts alerts={visitAlerts} openSignals={splitSignals(liveSignals).open} />}
         <TeamLookback stops={lookbackStops} />

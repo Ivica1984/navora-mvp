@@ -86,7 +86,7 @@ Value 1 and 2 protected indirectly (P1 reaches the team on time, and a delay is 
 
 **Acceptance criteria (fixed):**
 
-- **A1 Measure (CGR-326):** lateness of an organisation = the gap since its last **committed evaluation** (`signal_evaluations.evaluated_at`, written by the cron run and by the page poll inside the evaluating transaction). A cancelled, failed or never-started run is therefore reported by construction; a lock-skip covered by a poll is not a gap. No separate «harmless skip» rule. `signal_scheduler_runs` and CR-077 («läuft nicht», 5 min) stay unchanged for «is the scheduled evaluator running». No change to how signals are computed, to cadence, thresholds, recipients, routing; `private.evaluate_signals` stays unchanged (pgTAP equivalence as in 209/210: same signals, deliveries, escalations with and without the recorder).
+- **A1 Measure (CGR-326):** lateness of an organisation = the gap since its last **committed evaluation**: the moment an evaluation by the cron run or by the page poll is committed, not when it starts (`signal_evaluations.evaluated_at` holds the start of the evaluating transaction and can lie earlier; it is not the measure point). *Wording corrected 2026-12-04 20:05, founder order; see «PO wording correction 2026-12-04 20:05» below.* A cancelled, failed or never-started run is therefore reported by construction; a lock-skip covered by a poll is not a gap. No separate «harmless skip» rule. `signal_scheduler_runs` and CR-077 («läuft nicht», 5 min) stay unchanged for «is the scheduled evaluator running». No change to how signals are computed, to cadence, thresholds, recipients, routing; `private.evaluate_signals` stays unchanged (pgTAP equivalence as in 209/210: same signals, deliveries, escalations with and without the recorder).
 - **A2 Limit and window (`cra`, PROVISIONAL technical limit):** **L_live = greater than 2 × `private.signal_evaluator_interval()`** (today > 120 s), as an expression, never a literal. **W = the current Europe/Zurich day.** The clinically tolerable P1 delay is UNKNOWN (owner `clinical`, D-27); this package sets no clinical number.
 - **A3 Live and after the fact (AUT-316, CGR-326):** the reader shows «verzögert» while the gap at read time exceeds L_live (no write); after the evaluator is back, «heute verzögert» stays for the rest of W with the time span (Operations/admin line), and clears by itself at the end of W. No acknowledgement, no new channel, push or e-mail (AUT-314).
 - **A4 State order (CGR-326; words by `uxa`):** «Status unbekannt» → «läuft nicht» (CR-077, unchanged) → «verzögert» → «heute verzögert» → normal. One line, one component per place (UXR-395 P-1); never two boxes for one evaluator.
@@ -106,3 +106,37 @@ Value 1 and 2 protected indirectly (P1 reaches the team on time, and a delay is 
 **Vision check:** value 1/2 protected (a P1 that may be late is visible to the people who act on it); value 4 (the team sees its own safety pipeline, no dispatcher relays it); value 5 (nobody reads `cron.job_run_details`). No money flow, no new personal data, no AI model.
 
 AI label: fixed, checkable rules; no model; no test substitute; synthetic data only; D-35 rule A unchanged.
+
+## PO wording correction 2026-12-04 20:05 (PO live session, founder order «ja korrigiere die fehlermeldung»)
+
+**Why:** `eng` (comment on #2203, 2026-12-04 18:39 UTC) reported that the parenthesis in A1 named `signal_evaluations.evaluated_at` as the committed evaluation, but in the code that field holds the **start** of the evaluating transaction (IMPLEMENTED fact as reported by `eng`, not re-checked by `po` in the database). Brief and code disagreed; the brief was wrong, not the code.
+
+**What changed:** only the parenthesis of A1. The measure stays the one A1 always named in bold: the gap since the last **committed** evaluation. The measure point is the commit, not the transaction start and not the field `evaluated_at`. HOW the commit time is captured is `eng`'s decision (FE-089). No other criterion changed; no criterion added; the fixed residual list A1–A10 stays closed (FE-089 (3)).
+
+**Not decided here:** whether commit-to-commit is the clinically intended measure of CGR-326 is `cra`'s question at the gate window (`eng` asked it on #2203); `po` does not answer it (D-27). The clinically tolerable P1 delay stays UNKNOWN (A2).
+
+AI label: documentation only; fixed, checkable rules; no model; no test substitute; synthetic data only; D-35 rule A unchanged.
+
+## PO status 2026-12-04 21:39 (scheduled PO run; signal (a))
+
+**`in-review`.** `eng` posted `Paket prüfbereit:` on #2203 naming head `3d678c2d4f7ccbbef7c539ddaa299562ddff6ad5`. `po` read the six check runs on that head (`app`, `db`, `e2e`, `ui-screenshots`, `staging` dry run, `codeql`): all `success`; `clean`; not draft. PO did not run tests locally and has not yet read the raw job logs for the evidence table; that table is written at acceptance (after merge, staging and `ci-repeat` 10/10, criterion A10).
+
+**Gate window on `3d678c2d`:** `cra` (A1–A4, A8) and `uxa` (A4–A7, A9 screens) started ca. 21:40 (FE-091 (bh)); `aia` advisory; `lca` not needed. Fixed residual list A1–A10 unchanged (FE-089 (3)).
+
+**UXR-396 / UXR-397:** wording is `cra`'s (UXR-396) and `po`'s with `cra` (UXR-397, whom the team informs when «läuft nicht»). Not a merge condition; `po` decides after the `cra` answer, as a follow-up if needed.
+
+**Recorded, not this package:** `eng` observation (journal 2026-12-04 21:20) that a second no-show of Testfall 08 on the same day breaks later plan saves of that case in `vis1`/`vis2` e2e (cause UNKNOWN); named follow-up **E2E-TF08-ORDER** for `eng` after the merge.
+
+AI label: fixed, checkable rules; no model; no test substitute; synthetic data only; D-35 rule A unchanged.
+
+## PO status 2026-12-04 22:39 (scheduled PO run; signal (b): both gate lines on `3d678c2d`)
+
+**Merged, not accepted.** `cra-gate: #2203 3d678c2d clear` ([7423719744](https://github.com/Ivica1984/navora-mvp/pull/2203#issuecomment-7423719744)) and `uxa-gate: #2203 3d678c2d clear` ([7423701656](https://github.com/Ivica1984/navora-mvp/pull/2203#issuecomment-7423701656), [7423728591](https://github.com/Ivica1984/navora-mvp/pull/2203#issuecomment-7423728591)); PO_MERGE_PROCESS §4 conditions 1–7 met ([record](https://github.com/Ivica1984/navora-mvp/pull/2203#issuecomment-7425008778)). #2203 merged on head `3d678c2d` → `9269f902`. Founder order FE-152 (build to the end, then to `po`) was already met on that head. PO did not run tests locally.
+
+**Open for acceptance (A10):** `ci` green on the merge commit; the `staging` job log shows 20261021000206 applied to `navora-staging`; full `staging-smoke` on the merge commit or later; `eng` reports Render app commit and database version; `ci-repeat` 10/10 (`db`, `e2e`) inside the ADR-198 window. Then evidence table and `ABNAHMEAKTE.md`.
+
+**Named follow-ups (no merge condition, FE-089 (3)):**
+- **SIG-RUN-HEALTH-F1** (CGR-328, advisory S3; before «released for real persons and data»): no false delay after one swallowed recorder error (`t_prev` from the later of commit and evaluation), and a recorder that failed on the last commit is visible on the Operations line; pgTAP as `cra` names it.
+- **SIG-RUN-HEALTH-F2** (wording and place; words `uxa`, safety `cra`): CGR-329 (a) = UXR-396, (b) name the pages that keep the evaluation running («Team, Einsatz oder Operations»); UXR-401 place of the amber items on `/operations` (`cra` decides the position of a safety signal); UXR-402 never-answering poll on `/team`; UXR-403 read time or poll on `/operations` and `/admin`.
+- **UXR-397, decided by `po`:** when the line reads «läuft nicht», the team's next step is to keep one of the pages Team, Einsatz or Operations open and to tell Operations of its organisation (`cra` CGR-329 (c)); `uxa` writes the words in F2. No new recipient, no new notification.
+- Clinically tolerable P1 delay stays UNKNOWN (owner `clinical`, D-27); the limit stays technical and PROVISIONAL (CR-295).

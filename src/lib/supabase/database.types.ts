@@ -3816,6 +3816,11 @@ isOneToOne: false
 "my_push_state":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"my_signal_run_state":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "late_live": boolean,"late_today": boolean,"organization_id": string,"running": boolean
+            }[]
+                           },
 "my_signals":
 { Args: Record<PropertyKey, never>; Returns: {
               "delivered_at": string,"operations_outside_app": boolean,"outside_none": boolean,"p1_at": string,"reason": string,"signal_id": string,"signal_kind": string,"taken_at": string,"taken_awaits_rn": boolean,"taken_by_me": boolean,"taken_by_name": string,"taken_by_qualification": string,"taker_access_ended": boolean,"team_id": string,"team_name": string,"time_start": string,"visit_date": string,"visit_id": string,"watched_now": boolean
@@ -4128,6 +4133,11 @@ isOneToOne: false
 "signal_evaluator_health":
 { Args: Record<PropertyKey, never>; Returns: {
               "last_run_at": string,"organization_id": string,"running": boolean
+            }[]
+                           },
+"signal_run_delay":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "delays_today": number,"last_evaluated_at": string,"last_late_from": string,"last_late_to": string,"late_live": boolean,"late_today": boolean,"organization_id": string
             }[]
                            },
 "start_visit":
