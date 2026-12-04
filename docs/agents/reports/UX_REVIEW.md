@@ -6,6 +6,51 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-12-04 18:01 CET · `uxa`: early advisory read of draft SIG-RUN-HEALTH #2203 (`da4e5aec`); UXR-396 to UXR-400; no gate line
+
+**Start.** This run was started by the `uxa` schedule. No `Paket prüfbereit:` is posted on #2203 and no gate window is open, so this is an advisory read of a draft. It is no gate line and asks for no merge (README rule 12).
+
+**What changed since my 15:24 section:**
+- The PO approved SIG-RUN-HEALTH (15:39) with the residual list A1–A10. P-1 to P-4 became A4–A6; UXR-394 became A7; UXR-395 is answered (A5: `/operations`, `/admin` and `/team`, the team sees booleans only).
+- `eng` opened draft #2203 (`feature/sig-run-health`, head `da4e5aec`). It changes `EvaluatorHealth.tsx`, `SignalBanner.tsx`, the new `SignalRunLine.tsx` and `run-health.ts`, and `/operations`, `/admin`, `/team`.
+- HEIM-DP is complete from the PO side (HEIM-ACL, STG-DB-57014, HEIM-VIEWS-F3 accepted for the simulation on `1d484f62`).
+- The PO rewrote the founder's walk-through guide `docs/product/HEIM-DP_RUNDGANG.md` as version 2 (17:03).
+- Blueprint 3.2.127: a version row only; my field (wireframes and click paths) is unchanged, so the FE-079 sign-off on #1279 stands, with reservation UXR-195.
+- No new FE entry; no new open `ux` issue.
+
+**Screenshots:** none viewed. The `ui-screenshots` artifact of #2203 `da4e5aec` (15861821765) exists, but the proxy refused the artifact storage host. The PR body says the screenshot states of A9 are PLANNED. I reviewed from the code (`git diff recovery/main...origin/feature/sig-run-health`). I ran no NAVORA test.
+
+**What the draft gets right (read in the code):**
+- One component per place, in the A4 order (`evaluatorLines`, `teamRunLine`).
+- The delay lines are amber with ⚠ and words, `role="status"`; only «läuft nicht» keeps `role="alert"`.
+- A failed read is `null`, not `[]`, and shows the «Erneut laden» button, ≥ 44 px.
+- On `/team` the line is passed as `after` and rendered after the cards and after the command error, never above them. Without cards it stands alone in the section, and the S-1 notice line stays first.
+- The `/team` words carry no time, so a 30 s poll does not re-announce them.
+- The e2e checks the unknown state on all three pages at 390 × 844: box inside 390 px, button ≥ 44 px, first card above the line. The e2e with a real P1 card above a delay line is still PLANNED in the PR.
+
+### Findings
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-396 | `/team`, «Sicherheitssignale», state «heute verzögert»; team members | medium | The consequence line says «Bitte offene Sicherheitssignale aus dieser Zeit prüfen.» On `/team` the reader returns booleans only (A5), so the team never sees which time «dieser Zeit» means. The next step cannot be done as written. | #2203 `da4e5aec` `src/features/signals/run-health.ts` (`RUN_LATE_TODAY_CONSEQUENCE`; `teamRunLine`, late_today branch) | §1 the three questions (what to do next); §4 plain words | A `/team` consequence that names no time it does not show. Working words for `cra`: «Bitte die heute erschienenen Sicherheitssignale prüfen.» Operations and `/admin` may keep the span wording, since they show «zuletzt zwischen … und …». Unit test: `teamRunLine([{…late_today:true}]).consequence` does not contain «dieser Zeit». Wording and substance `cra`. | — (medium; draft) |
+| UXR-397 | `/team`, «Sicherheitssignale», state «läuft nicht»; team members | medium | The team line «Signalprüfung läuft nicht. Neue Sicherheitssignale erscheinen nur, solange eine NAVORA-Seite geöffnet ist.» names no next step. The Operations line of the same state ends with «Bitte die Administration bzw. den Betrieb der Plattform informieren.» A team member therefore learns of a safety-relevant outage but not what to do. Whom the team should tell (Operations, home lead, nobody because Operations already sees it) is UNKNOWN; `cra` and `po` must answer. | #2203 `run-health.ts` (`RUN_DOWN_TEAM`); `recovery/main` `src/features/signals/rules.ts:234–236` (`EVALUATOR_DOWN_CONSEQUENCE`) | §1 the three questions; §3 a severity carries a word and an action | Add one action sentence fixed by `cra`/`po`, e.g. «Bitte NAVORA geöffnet lassen und den Betrieb informieren.» (working words only). If the answer is «nothing to do, Operations already knows», say that instead: «Der Betrieb ist informiert.» only if the product can actually guarantee it. Unit test on `teamRunLine` for the action sentence. | — (medium; draft) |
+| UXR-398 | `/operations`, `/admin`, evaluator line; Operations and administrators with more than one organisation | low | When one organisation is «verzögert» and another is «heute verzögert», both sit in one amber box with one consequence line. The consequence is chosen by `late.length > 0`, so the «prüfen» step for the «heute verzögert» organisation is dropped. Each item line also names no organisation. That already holds for the «läuft nicht» line on `recovery/main`, so this part predates the draft. In Phase A there is one simulated organisation, so the effect is small. | #2203 `src/components/signals/EvaluatorHealth.tsx` (delayed box, consequence ternary); `recovery/main` `rules.ts:226–231` (no organisation name) | §1 the three questions; §3 one component per meaning | Show each kind's consequence once when that kind is present (two lines when both kinds are present). Component test with one `late` and one `late_today` row shows both consequence texts. Organisation name in multi-organisation lines: later, no slot. | — |
+| UXR-399 | `/team`, «Sicherheitssignale», when both the signal read (S-1) and the run-state read fail; all, screen-reader users | low | The section then holds two buttons with the same name «Erneut laden». One reloads the signals and one reloads the run state. In a button list they cannot be told apart (WCAG 2.4.6, 4.1.2 understandability). | #2203 `src/components/signals/SignalRunLine.tsx` (button), `recovery/main` `src/components/signals/SignalBanner.tsx:104–110` (`noticeLine` button) | §6 accessibility floor; §1 v117 one retry label | Keep the visible label «Erneut laden» and add `aria-label="Zustand der Signalprüfung erneut laden"` on the run-line button (visible text inside the name, WCAG 2.5.3). E2e: with both routes stubbed to fail, `getByRole("button", { name: "Erneut laden", exact: true })` and `getByRole("button", { name: /Signalprüfung erneut laden/ })` each have count 1. | — |
+| UXR-400 | founder walk-through guide `HEIM-DP_RUNDGANG.md` v2, step A «Aufräumen»; founder | low | The guide says to click «<Name> entfernen». The visible button text on `/heim` is «entfernen» next to the name; only the accessible name carries «<Name> entfernen». A reader looking for that text does not find it on screen. I checked every other «…» quote of the guide by string search against `src` and `tests/staging-smoke`. All are present or are written as templates, for example «Vorschlag übernommen: N Dienste eingeteilt …» against `rules.ts:907`. | `recovery/main` `7600d4cd` `docs/product/HEIM-DP_RUNDGANG.md:77`; `src/app/(protected)/heim/page.tsx:547–548` | §4 the words on screen are the words in help | The guide says: «bei der Person auf ‹entfernen›». This is the PO's document; `uxa` does not edit it. | — |
+
+**Closed:** none this run. UXR-394 and UXR-395 are taken into the approved brief (A4–A7). They close when SIG-RUN-HEALTH is accepted.
+
+**Still open:**
+- UXR-391, UXR-392, UXR-393 (HEIM-VIEWS follow-ups without a slot)
+- UXR-384 (founder question)
+- UXR-394, UXR-395 (in SIG-RUN-HEALTH, PLANNED on #2203)
+
+**For the `uxa` gate on #2203, once `Paket prüfbereit:` is posted:**
+- UXR-396 and UXR-397 are wording questions for `cra`, not merge conditions of mine. A4–A7 hold in the code as read.
+- I will want the A9 screenshot states for the three pages at 390 × 844 and 1440: unknown, verzögert, heute verzögert, and läuft nicht, plus the e2e with a real P1 card above a delay line, which the PR still marks PLANNED.
+
+**Benchmark:** not due. The daily benchmark was made at 15:24.
+
 ## 2026-12-04 15:24 CET · `uxa`: advisory read of draft SIG-RUN-HEALTH (place and words of the run-health line); UXR-394, UXR-395; UXR-389, UXR-390 closed; benchmark technical vs patient alarms
 
 **Start.** This run was started by the `uxa` schedule. No PO gate window is open, and no Engineering PR changes a screen.
