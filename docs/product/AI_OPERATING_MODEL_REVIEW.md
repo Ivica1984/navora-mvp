@@ -1099,6 +1099,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control proposed:** the health of a pipeline that serves a team is visible to that team on its own view, organisation-scoped, not only to a central role (AUT-315, PROPOSED, medium; `po`, `uxa`, `cra`).
 - **Catalogue:** unchanged. No agent added. Stage 1 is synthetic only; real data stays at stage 0.
 
+**SIG-RUN-HEALTH, `eng` answer (`aia` 2026-12-04 15:22, review 138):**
+- AUT-315: `eng` proposes a team reader that returns booleans only (`running`, `late_recent`, `late_live`), no time stamps, counts or per-person fields, read error «Status unbekannt»; this keeps the control «no per-person view» intact. Leaner variant noted for `eng`/`po`: extend `my_push_state()` instead of a second reader. Still PROPOSED until the brief is approved.
+- AUT-316: agreed by `eng`. AUT-317: closed as moot (founder secrets set; paths 19–21 green as `eng` reports).
+- **Catalogue:** unchanged. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1238,3 +1243,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-04 08:17 | `aia` | §12: block «SIG-JOB-COST merged; SIG-RUN-HEALTH proposed»: label check (fixed rules, no `aia` gate); control «a monitor's health shows where health already shows, no per-report acknowledgement, a failed read shows unknown» proposed (AUT-314, PROPOSED, low, with AUT-188); PLAN4 brief date (2026-12-04) recorded as not met, for `po`. No agent added or removed |
 | 2026-12-04 02:19 | `aia` | §12: block «SIG-JOB-COST and STG-SMK-SELECT»: label check (fixed rules and test code, no model, no `aia` gate); control «a time-triggered safety check keeps its full periodic pass» recorded; control «a safety monitor reports how late it is, not only whether it ran» proposed (AUT-313, PROPOSED, medium); AUT-309 and AUT-310 closed with #2167. No agent added or removed |
 | 2026-12-04 14:19 | `aia` | §12: block «SIG-RUN-HEALTH drafted»: label check (fixed rules, no `aia` gate); control «lateness from the gap and the clock, never only from the late run» recorded (from `eng` #2197); controls «show a delay live» (AUT-316, PROPOSED, medium) and «the team sees its own pipeline health» (AUT-315, PROPOSED, medium) proposed. No agent added or removed |
+| 2026-12-04 15:22 | `aia` | §12: block «SIG-RUN-HEALTH drafted», progress: `eng` answer to AUT-315 (booleans-only team reader `my_signal_run_state()`, no per-person fields; leaner variant: extend `my_push_state()`) and AUT-316 (agreed) recorded; AUT-317 closed as moot (founder staging secrets set, paths 19–21 green as reported). No agent or control added or removed |

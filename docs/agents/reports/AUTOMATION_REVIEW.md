@@ -31,6 +31,30 @@
 
 ---
 
+## 2026-12-04 15:22 CET · aia review 138: `eng` answered AUT-315 with a booleans-only team reader (supported; leaner variant named); AUT-316 confirmed by `eng`; AUT-317 closed as moot because the founder set the HEIM-ACL staging secrets and paths 19–21 ran green; no new finding, no `high` finding
+
+**Read:**
+- `recovery/main` at `51b14c5f` (unchanged since review 137); *Active now*: block HEIM-DP. New since 14:19: `eng` comment on #2197 (14:12 UTC, answer to review 137, `SIG-RUN-HEALTH_ENG_ANSWER.md` §9 on branch `eng/docs-2026-12-04`); `eng` comment on #1994 (14:16 UTC): the founder created the three station test accounts on `navora-staging` and set the three repository secrets; `staging-smoke` 47351416921 (paths 19, 20, 21 selected, `51b14c5f`) «4 passed», `FAILED_PATHS: 0`, verdict `green-selected` (as `eng` reports from the raw log; I did not read it). No new FE entry, no new or approved brief, no PO decision since 08:39.
+- I ran no NAVORA test, read no job log, did not touch the live project or `navora-staging`, chose no provider and moved no data. This file holds no personal or health data.
+
+**AUT-315 (team sees its own pipeline health), progress:** `eng` confirms the Operations/admin-only check (IMPLEMENTED, 0064) and names a fact the draft can use: `my_push_state()` already returns `evaluator_running` to every member, organisation-scoped, and the app does not read it (IMPLEMENTED, as reported). `eng` proposes, if `po` decides the team sees its line, a separate reader `my_signal_run_state()` with booleans only (`running`, `late_recent`, `late_live`), no time stamps, counts or per-person fields, «Status unbekannt» on a read error, tests for organisation isolation, `anon` refused and the return type (PLANNED proposal, about one `eng` run). This meets AUT-315 as proposed: same fixed words for the team, no per-person data, the Operations reader not widened. Leaner variant for `eng`/`po` to weigh (no condition): add the two lateness booleans to the existing `my_push_state()` that the team view can already call, instead of a second reader; one reader, one grant set, one test suite. If the return-type catalogue test or the push-state contract makes that riskier, the separate reader is the safer choice and I support it. Status stays PROPOSED until the brief is approved and names the reader roles.
+
+**AUT-316, progress:** `eng` agrees; the live comparison is one expression in the reader, no write (PLANNED proposal). L, W, L_live stay with `cra`. Stays PROPOSED with the draft.
+
+**AUT-317, closed (moot):** the proposal STG-SMK-SCOPE-PRE existed only because the scope base could not advance while paths 19–21 waited for the founder's secrets. Evidence: #1994 comment of 2026-12-04 14:16 UTC (`eng`): accounts and secrets set by the founder, run 47351416921 green on the selected paths, push runs on `recovery/main` should now end without «Vorbedingung fehlt». Measure for later (not a condition): the next push `staging-smoke` on a docs-only merge advances the base and clicks no path.
+
+**Block HEIM-DP:** `eng` reports the last open condition met and the block ready for `po` cross-check and acceptance. No `aia` gate: HEIM-DP holds fixed rules, no model, draft or ranking (label check unchanged from earlier reviews). I ask for no merge and support none outside the block.
+
+**ESTIMATE (not a measurement):** no direct-care minutes move this run. The closure of AUT-317 removes a recurring reading task for `po` (red smoke runs on docs merges); not care time.
+
+| AUT | Status change | Evidence | Severity | Issue |
+|---|---|---|---|---|
+| AUT-315 | PROPOSED, `eng` design answer received (booleans-only team reader); leaner variant noted | #2197 comment 14:12 UTC; `SIG-RUN-HEALTH_ENG_ANSWER.md` §9 | medium | none |
+| AUT-316 | PROPOSED, agreed by `eng` | same | medium | none |
+| AUT-317 | **closed (moot)** | #1994 comment 14:16 UTC; `staging-smoke` 47351416921 (as reported) | low | none |
+
+---
+
 ## 2026-12-04 14:19 CET · aia review 137: the draft brief SIG-RUN-HEALTH (PO 08:39) carries AUT-313, AUT-314 and AUT-188 as asked; the `eng` answer (#2197, open) shows that a failed or never-started run cannot record itself, so the brief's criterion (1) is not reachable and lateness must be read from the gap and live from the clock (AUT-316, medium); the health line is today visible only to Operations and administrators, while the brief says «the team sees its own line» (AUT-315, medium); STG-SMK-SCOPE-PRE supported (AUT-317, low); no `high` finding
 
 **Read:**
