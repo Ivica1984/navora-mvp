@@ -272,7 +272,7 @@ begin
   begin
     if p_noop then
       execute $f$create or replace function private.record_signal_gap() returns trigger language plpgsql security definer
-                 set search_path = '' as $b$ begin return null; end; $b$$f$;
+                 set search_path = '' as $b$ begin return null; end; $b$ $f$;
     end if;
     perform pg_temp.ev_a('2026-11-26 07:30:00+01');
     insert into public.care_visits (organization_id, id, case_id, team_id, visit_date, time_start, time_end, billable, status, responsible_user_id)
