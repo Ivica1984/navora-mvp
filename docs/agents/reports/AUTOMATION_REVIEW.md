@@ -31,6 +31,54 @@
 
 ---
 
+## 2026-12-04 02:19 CET · aia review 135: HEIM-VIEWS-F3 (#2167) is merged, so AUT-309 and AUT-310 close with evidence; the SIG-JOB-COST brief (PO approved 23:39) keeps the full per-minute signal pass and changes only how it is computed (supported; no step, field or role added); the first change on draft #2185 `8d7cf2fd` keeps the same rows by construction; one monitoring gap: the evaluator's liveness check reads only «ran within 5 minutes», so a run that is slow enough to delay signals still shows as running and its duration is recorded nowhere (AUT-313, medium); STG-SMK-SELECT adds no care-side step (supported); no `high` finding
+
+**Read:**
+- `recovery/main` at `06d3fc13`. *Active now*: block HEIM-DP (PO 23:39). New since review 134: #2167 HEIM-VIEWS-F3 merged (`af143315`, PO 20:39) with gate PRs #2174 (`uxa`) and #2175 (`cra`) merged; FE-151 (founder 2026-12-03 ca. 22:15: prove path 22 alone, then make the signal job cheaper); #2181 STG-SMK-SELECT merged (`b8bb576f`); path 22 green in the selected run 47214613001 (PO journal 23:39); brief `SIG-JOB-COST.md` approved 23:39 from the `eng` proposal `docs/engineering/SIG-JOB-COST_PROPOSAL.md`; draft #2185 `feature/sig-job-cost` head `8d7cf2fd` (six check runs `success`, read by me through the API; draft, no `Paket prüfbereit:`). PO journals 20:39 to 23:39, `eng` journal 23:30.
+- Code read: on #2185 the diff of `supabase/schema/functions/private.derived_exceptions_of.sql` and `docs/engineering/SIG-JOB-COST_MEASUREMENT.md`; on `recovery/main` `private.evaluate_signals.sql` (advisory lock, 15 s poll guard, `signal_evaluations`) and migration 0064 (SIG2-11: `private.signal_scheduler_runs (organization_id, ran_at)`, live = last scheduled run at most 5 minutes old, PO operating limit).
+- I ran no NAVORA test. CI state of #2185 is as the check-run API reported it, not from job logs. I did not touch the live project or `navora-staging`. I chose no provider and moved no data. This file holds no personal or health data.
+
+**AI readiness and labels:** SIG-JOB-COST and STG-SMK-SELECT are fixed rules and test code; no model, no draft, no ranking, no suggestion ledger needed. The brief's «`aia` nicht nötig» is correct. No `aia` gate line is due.
+
+**Delivered-item check (closes AUT-309, AUT-310):**
+- #2167 merged on head `4da41ae2` → `af143315` (PO journal 20:39, `merged_at` 2026-12-03 19:41 UTC read through the API), `cra` and `uxa` gate PRs merged. The code checked in review 134 is now on `recovery/main`.
+- AUT-309 (count each open cause once): **closed**, IMPLEMENTED as proposed with negative cases.
+- AUT-310 (A1 ✓ = «nichts offen», no third sign): **closed** for the visible legend. The screen-reader half stays open as AUT-312 (low).
+
+**Challenge duty (brief SIG-JOB-COST, FE-151 (2)):**
+- The brief keeps the full deterministic per-minute pass and rejects «evaluate only on writes», because overdue, stuck, uncovered, P2→P1 and untaken signals fire on time without a write. That is the design order «monitoring stays; make the monitor cheap», and it is right for patient safety. Supported.
+- Added steps: one measurement file and tests. No care-side step, approval, role, field or coordination. Supported.
+- Direct-care link (ESTIMATE): none on the ward or the visit; the gain is shorter staging waits for every following package and lower operating cost per team (fixed-fee model). Not a care-time measure.
+
+**Delivered-item check (#2185 draft, `8d7cf2fd`; not a gate):**
+- Step 1 measured before the change (criterion 1): on the CI seed `derived_exceptions_of` is 87 % of a run and is planned again on every call; on `navora-staging` one organisation holds 729 of about 770 visits, almost all `staging-smoke` residue (measurement file §2 B). So part of today's staging cost is residue, which the brief keeps out of scope (named, not challenged).
+- Change (a): `order_member_step` is now computed only for a visit that passes the same status condition as the unchanged filter; for any other visit the step is null and `null < 4` drops the row as before. Same rows by construction, if `order_member_step` has no side effect (it is read only in a `select`); pgTAP 208/209 are the proof the brief asks for. Part B of criterion (2) and criterion (3) are still open on the PR (its own checklist).
+- No finding on the change itself.
+
+**Monitoring review (the signal pass as the monitor of P1 safety):**
+- IMPLEMENTED (code, 0064): `signal_scheduler_runs` stores only `ran_at`, the time of the last scheduled run per organisation; the evaluator counts as live while that time is at most 5 minutes old. Nothing records how long a run took.
+- So the case FE-151 describes (median 3.5–10 s in throttled hours, sign-ins timing out) was found by `eng` reading staging logs by hand, and criterion (7) of the brief is again a one-off read of `pg_stat_statements`. If a run grew past 60 s, the next minute's pass for a locked organisation skips (advisory lock), so a signal could come later than the minute it is due while the health line still shows the evaluator as running. That gap is AUT-313. It does not exist today on staging as far as measured (mean 1.2 s), and it is not a merge condition for SIG-JOB-COST (FE-089 (3)).
+
+**Challenge duty (STG-SMK-SELECT, #2181):** a manual staging run may run named paths; its verdict is `green-selected`, never a full green; push runs unchanged. Test tooling only; it removes waiting time for one proof and keeps the full-smoke condition. Supported.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-313 | Visit → Quality: the per-minute P1 signal pass, watched by Operations and the home lead through «Signalprüfung läuft nicht» (SIG2-11) | IMPLEMENTED: `private.signal_scheduler_runs (organization_id, ran_at)` (0064) and «live = last scheduled run ≤ 5 min old». No run duration is stored. FE-151 found the slow pass (median 3.5–10 s in throttled hours) only from a manual staging log read; brief SIG-JOB-COST criterion (7) is again a manual read. A pass slow enough to delay a signal past its minute would still read as «running». Care time today: none lost as far as measured (staging mean 1.2 s, `eng`) | **Monitoring, stage 0, no new screen:** the scheduled evaluator also records the duration of its last run (one more column next to `ran_at`, or the run start and end). The existing health reader reports «läuft verzögert» when the last run took longer than an operating limit that `po` sets with `cra` (UNKNOWN; I propose no number). `staging-smoke` or the staging report prints the last duration. No per-person field, no rule or threshold change, cadence unchanged. A named follow-up next to SIG-JOB-COST-LAPSE, never a condition of SIG-JOB-COST | L (operations monitoring of a safety pipeline; the signals themselves are unchanged) | Stage 0; gate `po` (whether and when, the limit with `cra`), `cra` (limit and wording as safety class), `uxa` (wording, if a line is shown), `eng` (HOW) | Runs over the limit per day on staging (baseline from SIG-JOB-COST criterion (7)); number of slow-pass cases found by hand instead of by the health line (target 0) | medium | none (not `high`); one comment on #2185 |
+
+**Findings with progress (not closed):**
+- AUT-312 (legend and screen-reader text from one constant): open after the merge of #2167; follow-up or next text pass, `uxa`.
+- AUT-311, AUT-307, AUT-304: unchanged, PROPOSED; no PO answer yet.
+
+**Findings closed with evidence:** AUT-309, AUT-310 (merge of #2167 → `af143315`, code as checked in review 134).
+
+**Stage tracking:** unchanged. Stage 1 entry conditions met for synthetic data only; real data stays at stage 0. No model has run. AI1-F1 stays outside HEIM-DP (FE-150 (7)(b)).
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08. Note for v7 (Visit → Quality): the P1 signal pass runs every minute on every organisation and is the largest database consumer on staging; a cheaper pass changes no care step, so no minutes move on the bottleneck map.
+
+**ESTIMATE (not a measurement):** this run moves no direct-care minutes. SIG-JOB-COST shortens staging waits for the builders, not the care team's day.
+
+---
+
 ## 2026-12-03 20:25 CET · aia review 134: HEIM-VIEWS-F3 is built on #2167 `4da41ae2` and implements AUT-309 as proposed, with the negative cases (verified in code and unit tests; closes on merge); the A1 legend now defines ✓ as «besetzt, keine Regel offen», which is the AUT-310 proposal, but the screen-reader text of ✓ still reads only «alle Dienste besetzt» (AUT-312, low); CGR-324 (a) adds the control «unreadable input is open, never "no rule"» (supported); FE-150 and the PO proposal on §4a (7) add no care-side step (supported); no `high` finding
 
 **Read:**
