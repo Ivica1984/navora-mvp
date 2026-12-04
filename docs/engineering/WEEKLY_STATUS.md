@@ -31,6 +31,132 @@ Each names the cause, the date at risk, the new estimate and what is needed. M5 
 
 ---
 
+## 2026-W49 (Mon 2026-11-30 to Sun 2026-12-06) · Friday entry, Fri 2026-12-04 13:05
+
+Read at about 11:55–12:05 UTC on `recovery/main` `51b14c5f` (PO merge #2196), by the GitHub REST API (search of PRs merged into `recovery/main` since Fri 27.11. 12:00 UTC: 342; merge commit of each Engineering package; `ci` push runs on `recovery/main` since then: 342 runs, 328 `success`, 12 `failure`, 2 `cancelled`; newest `staging-smoke` and `staging-version` runs; open PRs; open `agent:eng` issues), Render (service `navora-staging`, deploy list, read only) and Supabase `navora-staging` (`list_migrations`; one read-only count of the AI call reservation and switch-event tables, counts only, no rows). Engineering ran no test for this entry; every CI statement is a read of a named GitHub run. The entry covers Fri 27.11. 13:00 to Fri 04.12. 13:00 CET.
+
+**Headline (no date escalation):** Block **HEIM-DP is built and accepted by the PO for the simulation** (block acceptance on `6a93445e`, 02.12., plus HEIM-VIEWS and HEIM-VIEWS-F2 since). The **only open condition for the HEIM-DP hand-over** is a founder step: the three repository secrets `STAGING_SMOKE_PW_STATIONSLEITUNG`, `STAGING_SMOKE_PW_STATIONSLEITUNG2`, `STAGING_SMOKE_PW_MITARBEIT` (FE-150 (7)(c), FE-148). Without them staging paths 19–21 (station lead and staff see only their own station) never run, so HEIM-ACL and HEIM-VIEWS-F3 stay «merged, not accepted». The HEIM-DP packages that `BK_ROADMAP.md` v3 (27.11.) placed «bis ca. KW 51 (18.12.)» were delivered in KW 48–49, ahead of that window. No milestone in Blueprint §10 or `BK_ROADMAP.md` is shown threatened this week; **M9 2027-03-12 stays UNKNOWN** (below).
+
+### Contradictions found (README rule 10; documented, nothing changed)
+1. **FE-150 (5) vs this task's step 6.** FE-150 (03.12.) says the founder wants no summaries, only yes/no questions with a recommendation, by push. The weekly prompt (19.11.) asks for a push with the week's points. The newer founder decision holds: this run's push is one yes/no question with a recommendation, the minimum facts and the PR link; the full report stays in this file. Proposal for `po`: confirm or adjust the weekly prompt.
+2. **Escalation table at the top of this file** (M2 2026-11-27, M4, M6, M8) is from pre-FE-077 plans; history under README rule 13. Repeated from W47 and W48; proposal for `po` unchanged (mark as archived).
+3. **`BK_ROADMAP.md` §00 and `FOUNDER_STAGING_UEBERSICHT.md`** are both from 27.11. 15:39 and name HD-3s-F2-F1 as «JETZT» and HD-3c/HD-3d with a model inside HEIM-DP. Since FE-142 to FE-150, HEIM-DP ended with HD-3c-0 and HD-3d-0 (no model), HEIM-ACL, HEIM-VIEWS(-F2, -F3) and HEIM-DP-R; AI1-F1, INTAKE-E2E, BK-d and BK-g are on the later list (FE-150 (7)(b)). Proposal for `po`: re-date both, with the order after HEIM-DP.
+4. **`IMPLEMENTATION_STATUS.md`** still shows HEIM-DP-R, HEIM-VIEWS, HEIM-VIEWS-F2 and SIG-JOB-COST as `in-review` although `ABNAHMEAKTE.md` §2 records them as accepted for the simulation. `eng` file; this report task does not edit it.
+
+### Active block and package
+- **Block HEIM-DP** (FE-109; contract FE-142 to FE-150, brief `HEIM-DP-R.md`). **State: accepted for the simulation, hand-over waiting.** PO block acceptance on `6a93445e` (`ci-repeat` 46838974122 22/22, 02.12. 09:39). Parts merged after it: HEIM-ACL (#2116), HEIM-VIEWS (#2120, accepted), HEIM-VIEWS-F2 (#2141, accepted), STG-DB-57014 (#2158, `changes-requested` then superseded by FE-150 (2)), HEIM-VIEWS-F3 (#2167, merged, not accepted). `ci-repeat` 47193194178 on `7c0ab3ea` 10/10 (contains HEIM-VIEWS-F3 and HEIM-ACL); path 22 green on its own (run 47214613001 on `2361bb52`, FE-151 (1)). **Open: paths 19–21 (founder secrets).** Founder walk-through `HEIM-DP_RUNDGANG.md` paused by FE-148 (OPEN).
+- **Parallel package SIG-JOB-COST** (FE-151 (2), brief `SIG-JOB-COST.md`): **accepted** for the simulation on `1d484f62` (04.12. 08:39); criterion (7) «after» value open until 2026-12-05 05:59.
+- **No Engineering package in build** (`eng` journal 08:30). Open docs PR #2197 (`eng`: SIG-RUN-HEALTH engineering answer, staging-smoke diagnosis). Draft brief SIG-RUN-HEALTH (PO, not approved; start needs a founder «Ja», FE-150 (3)).
+
+### Delivered this week
+**Acceptances (PO, `ABNAHMEAKTE.md` §2; every one gate «Simulation, synthetische Daten», none «released for real persons and data»):**
+
+| Package | Decided | Named commit | `ci-repeat` | Label |
+|---|---|---|---|---|
+| HD-3s-F2-F1 pause of a split take busy on the hand path | 27.11. 20:39 | `bfa275ae` | 46054928186 22/22 | IMPLEMENTED (partial acceptance) |
+| HD-3a-F1 «übernehmen» checks Pensum and Wochensoll in the DB | 28.11. 04:39 | `c2a38a9a` | 46101633614 22/22 | IMPLEMENTED (partial acceptance) |
+| HD-3a-F3 Monatssoll per person and month | 28.11. 08:39 | `8fa8f90a` | 46120023950 22/22 | IMPLEMENTED (partial acceptance) |
+| HD-PEN-HAND «Stunden nicht prüfbar» | 28.11. 12:39 | `ed7759e8` | 46138674419 22/22 | IMPLEMENTED (partial acceptance) |
+| HD-3s-F2-F1-F1 day proposal sees the pause as busy | 28.11. 16:39 | `9d5d90fa` | 46158746414 22/22 | IMPLEMENTED (partial acceptance) |
+| HD-PEN-HAND-F1 range, cause, consequence | 28.11. 22:35 | `c4359f54` | 46187030874 22/22 | IMPLEMENTED (partial acceptance) |
+| HD-3s-F2-F1-F2 and HD-PEN-HAND-F1-F1 | 29.11. 02:39 | `9e417818` | 46210849080 22/22 | IMPLEMENTED (partial acceptance) |
+| HD-PEN-HAND-F1-F2 «Nichts gespeichert» | 29.11. 10:39 | `de9266a7` | 46246087802 22/22 | IMPLEMENTED (partial acceptance) |
+| HD-TXT-F1 week title with ISO year | 29.11. 13:39 | `7aa55df4` | 46260905346 22/22 | IMPLEMENTED (partial acceptance) |
+| HD-TXT-F2 day proposal counts visits held by a take | 29.11. 17:39 | `c4a818ab` | 46282525489 22/22 | IMPLEMENTED (partial acceptance) |
+| FIELD-ERR-F1, HD-3b-0, HD-3b-0-H (solver benchmark, synthetic) | 30.11. 02:39 | `17ee41cc` | 46336236588 22/22 | IMPLEMENTED (partial acceptance) |
+| HD-3b optimiser in `/heim`, stored proposal, hand changes | 30.11. 09:39 | `c5b64bd5` | 46383828946 22/22 | IMPLEMENTED (partial acceptance) |
+| FIELD-ERR-F2 `/field` steps report an interruption | 30.11. 12:39 | `629585c5` | 46411490194 22/22 | IMPLEMENTED (partial acceptance) |
+| HD-3c-0 home rule in own words, binding after confirmation (no AI) | 01.12. 02:39 | `532abb21` | 46555220619 22/22 | IMPLEMENTED (partial acceptance) |
+| HD-3d-0 replacement after absence | 01.12. 09:39 | `e58e2afb` | 46603136487 20/20 | IMPLEMENTED (partial acceptance) |
+| HD-TXT-F3 day proposal wording | 01.12. 12:39 | `eef03bd8` | 46631324204 22/22 | IMPLEMENTED (partial acceptance) |
+| HD-3b-F1 and HD-3b-F-MONAT month proposal | 01.12. 16:39 | `2da8909a` | 46667352122 22/22 (one non-verifying job re-run) | IMPLEMENTED (partial acceptance) |
+| HD-3b-0-P absence robustness, measurement only | 01.12. 17:39 | `846458a5` | 46675043636 (one non-verifying job re-run) | IMPLEMENTED (partial acceptance) |
+| HD-3c-0-S1 staffing rule never lowered further than shown | 01.12. 18:39 | `5098b62c` | 46700265017 22/22 | IMPLEMENTED (partial acceptance) |
+| **HEIM-DP-R R1–R6 and block HEIM-DP** | 02.12. 09:39 | `6a93445e` | 46838974122 22/22 | IMPLEMENTED (**block accepted** for the simulation; founder walk-through OPEN) |
+| HEIM-VIEWS design-canvas views replace the long `/heim` page | 03.12. 03:39 | `b9abd5d4` | 47017663274 22/22 | IMPLEMENTED (partial acceptance) |
+| HEIM-VIEWS-F2 follow-ups | 03.12. 12:39 | `0012e984` | 47089070611 22/22 | IMPLEMENTED (partial acceptance) |
+| SIG-JOB-COST per-minute signal job cheaper, same signals | 04.12. 08:39 | `1d484f62` | 47279289900 22/22 | IMPLEMENTED (accepted) |
+
+**Merged, not accepted:** HEIM-ACL (#2116, paths 19–21 missing), HEIM-VIEWS-F3 (#2167, same), STG-DB-57014 (#2158, PO `changes-requested`; topic deferred by FE-150 (2)). Still not accepted from earlier weeks: AI1 (#1697), S-1 (#1677), SEC-DEP1 (#1713).
+
+**Engineering PRs merged into `recovery/main`, Fri 27.11. 13:00 to Fri 04.12. 13:00** (merge commit; `ci` push run on it, attempt 1 `success` unless noted). 47 Engineering packages, tests and docs:
+- **HEIM-DP packages:** #1825 (`2ca16e9c`, 46051349188); #1838 HD-3a-F1 (`bf9185c0`, 46089198925 **`e2e` `failure`**, job 140805869586; test fix #1848 `c2a38a9a`, 46099304543 `success`); #1854 (`bf64e753`, 46117761443); #1863 (`ed7759e8`, 46136355774); #1872 (`9d5d90fa`, 46155936398); #1885 (`f133db3d`, 46182427291); #1893 (`7fa5597e`, 46194053305); #1910 (`67438d35`, 46207555536); #1917 (`94a60530`, 46239098346); #1926 (`a77f0a71`, 46253511047); #1934 (`d85b8c2f`, 46268765546); #1952 (`9764b171`, 46308577120); #1966 (`e1d725b7`, 46322323125); #1975 HD-3b (`c9cbd240`, 46375708708); #1998 (`533d0543`, 46547341422); #2004 (`b784c541`, 46600437449); #2006 (`5e3d4619`, 46628994398); #2012 (`e2c8712e`, 46648677258); #2017 (`cab3c1d6`, 46658969852); #2019 (`8135531f`, 46670318927); #2044 (`eb6d1377`, 46682032424).
+- **HEIM-DP-R R1–R6:** #2057 R1 (`2a191d38`, 46717723510); #2065 (`36c3e06c`, 46762374376 **`e2e` `failure`**, job 143054038378: FIELD-ERR-F2 seed before 00:40 Zurich, test fixture; fix #2087 `8b2def63`, 46789132307 `success`); #2069 (`b27d2f58`, 46772272006); #2089 (`1627b93b`, 46780992574); #2092 (`ec1971db`, 46796810530 **`ui-screenshots` `failure`**, job 143172840995: «Docker could not bind 54322», ADR-174, no test ran); #2070 (`6a699b47`, 46804303088); #2072 (`4016b215`, 46811654099); #2062 R2 (`578e2695`, 46818888383); #2073 (`5da9971c`, 46826615331).
+- **HEIM-ACL and HEIM-VIEWS:** #2116 (`8a7af69a`, 46968183913); #2120 (`bc7bef34`, 47013578875); #2141 (`ec8cf99f`, 47059928984); #2167 (`af143315`, 47187729819).
+- **`/field` safety:** #1944 FIELD-ERR-F1 (`4026c9fb`, 46300274317); #1990 FIELD-ERR-F2 (`865173b5`, 46402387445).
+- **Staging, smoke and load:** #1943 (`03518e30`, 46274221042); #2129 STG-SMK-PRE (`b0ca256e`, 46996798583); #2148 (`4aa65145`, 47078472566); #2152 S1-RETRY-RACE (`0012e984`, 47089012392); #2158 STG-DB-57014 (`4e50b85c`, 47129621699); #2181 STG-SMK-SELECT (`b8bb576f`, 47209185957); #2185 SIG-JOB-COST (`a1691270`, 47268344033).
+- **Engineering docs:** #1828 (W48 report), #1881 (MET-1 baseline), #1981, #1996, #2090, #2096, #2110, #2156, #2182, #2186 (docs only).
+- **Other red `ci` push runs on `recovery/main`** (docs merges, not on a package merge commit): `staging` job red on `2095bafe`, `5dce303a` (01.12.) and `000e1c35`, `4cb4bb46` (03.12.; log: «Connection terminated unexpectedly» to the `navora-staging` pooler); `e2e` on `d0433be2`, `719c13d0` (28.11., the #1838 race before #1848) and `611b0809`, `62f6002e`, `1bd447d5` (01.12., the #2065 fixture before #2087). Each was followed by green push runs.
+
+**Not Engineering:** 342 PRs were merged in the period (GitHub search); about 295 are PO cycles, role reviews and journals.
+
+### Operable on staging
+- **App:** Render `navora-staging`, deploy `dep-dc9765m8bjmc738hmhtg`, commit **`51b14c5f`** (= `recovery/main` head), live since 09:01:59 CET.
+- **Database:** `navora-staging` (Zurich), highest migration **20261021000205** `sig_job_cost_take_step_candidates` = highest migration in `supabase/migrations`. **App and database match: yes**; `staging-version` 47293789396 on `51b14c5f` `success`.
+- **Executed on staging: yes, by automation; no person's click-through recorded** (founder walk-through paused, FE-148). Newest full run: `staging-smoke` 47293789482 on `51b14c5f`, «19 passed (27.7m)», `FAILED_PATHS: 0`, `RERUN_OUTCOME: skipped`; run conclusion red only through the verdict «Vorbedingung fehlt: path 19, path 20, path 21 not run; missing secrets …» (STG-SMK-PRE). Two smoke runs on docs-only merges this morning (47291239193 on `6cc885d7`, path 4; 47291257077 on `28115508`, paths 2 and 6) were red; `eng` diagnoses a Render instance swap and database answers not reaching the browser, not a product regression (#2197, IN REVIEW, docs).
+
+| Newly operable this week (IMPLEMENTED, accepted for the simulation) | Role and click path | Run on staging? |
+|---|---|---|
+| Plan proposal by the optimiser, stored; change rows by hand; take it over; diff log (HD-3b, HD-3b-F1) | home lead `/heim` → ask for a proposal → change a row → «übernehmen» | **yes** (path 13) |
+| Month proposal grouped by day; overlapping proposals replace (HD-3b-F-MONAT, R1) | home lead `/heim` → month → proposal → hand change → «übernehmen» | **yes** (paths 16, 18) |
+| Home rule in own words next to the form, binding only after confirmation; staffing rule never lowered unseen (HD-3c-0, HD-3c-0-S1, R2) | home lead `/heim` → rules → write rule → confirm | **yes** (paths 14, 17) |
+| Replacement after an absence: up to three checked options, one command (HD-3d-0) | home lead `/heim` → absence → replacement options → choose | **not recorded** in the acceptance (UNKNOWN) |
+| Pensum, Wochensoll and Monatssoll checked in the database on «übernehmen»; «Stunden nicht prüfbar» on the hand path (HD-3a-F1, HD-3a-F3, HD-PEN-HAND family) | home lead `/heim` → assign by hand or «übernehmen» | **partly** (path 12; the rest in CI) |
+| New views: overview per station, station, day, person, print (HEIM-VIEWS, -F2) | home lead `/heim` → overview → station → day or person | **yes** (path 22) |
+| `/field` steps and report action report an interruption instead of hanging (FIELD-ERR-F1, -F2) | carer `/field` → step or report | **partly** (path 9; interruption only in CI) |
+| Station lead and staff see only their own station, own password (HEIM-ACL, **not accepted**) | station lead or staff sign-in → `/heim` | **no** (paths 19–21 wait for the founder's secrets) |
+
+**Not yet built or not accepted:** HEIM-ACL and HEIM-VIEWS-F3 acceptance (secrets); founder walk-through of HEIM-DP; AI order capture (BK-d); BK-g end to end; AI1-F1 and any connected model; intake with AI extraction (INTAKE-E2E); SIG-RUN-HEALTH (draft); DEMO1 (#1540) and PLATFORM1 (#1541), both held.
+
+### AI
+- **Fixed rule (IMPLEMENTED):** home plan optimiser and repair run (HD-3b, measured against the greedy in HD-3b-0/-H, synthetic benchmark), Pensum/Wochensoll/Monatssoll checks (HD-3a-F1, -F3), «Stunden nicht prüfbar», split shift and take window (HD-3s family), replacement options (HD-3d-0), rule in own words with confirmation (HD-3c-0, deliberately without AI), staffing-rule lowering guard (HD-3c-0-S1, R2), station access (HEIM-ACL), signal job (SIG-JOB-COST, same signals), absence robustness as a measurement only (HD-3b-0-P, FE-143 (1)).
+- **Test substitute (mock) (IMPLEMENTED, unchanged):** report draft from notes (BK-e2, AI1): fake provider and evaluation set in CI; on staging the rule substitute «regelbasiert, keine KI».
+- **Connected AI model: none has run.** Read-only count on `navora-staging` this run: **0** model call reservations, **0** switch events. AI1-F1, INTAKE-E2E and BK-d are on the later list after HEIM-DP (FE-150 (7)(b)); PLANNED, no date. Whether the Render model variables are set: not read (UNKNOWN; values never read).
+
+### In review and gates
+| PR | Item | Head | CI on head | Ready report | Gate lines | Waiting |
+|---|---|---|---|---|---|---|
+| – | HEIM-DP hand-over (HEIM-ACL, HEIM-VIEWS-F3 acceptance) | `51b14c5f` on staging | `ci` and `ci-repeat` green (above) | joint hand-over pending | all gates of the merged parts given | since 03.12. ca. 17:40 on the founder's three secrets |
+| #2197 | `eng` docs: SIG-RUN-HEALTH answer, smoke diagnosis | `43de4ee8` | not read | docs, no gate | – | opened today |
+| #2160, #2144, #2137, #2060, #2024, #1988, #1973, #1922, #1907, #1891, #1868, #1794, #1767 | red-test probes (draft, do not merge) | – | not read | – | – | evidence only; candidates for closing by `eng`, since every package they prove is merged |
+| #1611, #1612 | HEIM1 proposal, floor plan V1 (docs, PROPOSED) | – | – | – | – | held by the PO since 20.11. |
+| #1540, #1541 | DEMO1, PLATFORM1 | `dcfa52c0`, `bc2a3915` | not read | none | none | open since 19.11.; not placed |
+| #1716 | Dependabot against `main` | `a49b06f3` | not read | – | – | targets `main` |
+| #3 | M2 `recovery/main` → `main` | `51b14c5f` | – | – | – | blocked by D-7, D-8 (owner) |
+
+**Gate latency:** several packages went from ready report to merge within one or two PO cycles this week (FE-138 parallel windows), for example SIG-JOB-COST ready 04:39 → gate `cra` → merged 05:39 → accepted 08:39. The longest wait is now a founder setting, not a review.
+
+**Open `agent:eng` issues: 33** (W48: 29). Not triaged by this task.
+
+### Blocked
+| Item | Owner | Needed by | Safe path |
+|---|---|---|---|
+| Staging secrets for HEIM-ACL paths 19–21 (`STAGING_SMOKE_PW_STATIONSLEITUNG`, `STAGING_SMOKE_PW_STATIONSLEITUNG2`, `STAGING_SMOKE_PW_MITARBEIT`) | founder (FE-150 (7)(c)) | now: the HEIM-DP hand-over waits only on this | GitHub → repository Settings → Secrets and variables → Actions → New repository secret, with the passwords of the synthetic station accounts; never in chat, an issue or a document |
+| Founder walk-through `HEIM-DP_RUNDGANG.md` | founder | before HEIM-DP is closed (FE-143 (2), FE-144) | paused by FE-148; about 30–45 min on staging with synthetic accounts |
+| Next block after HEIM-DP | `po` (founder if the order changes) | at the HEIM-DP hand-over | `BK_ROADMAP.md` v3 says BK-d then BK-g directly after HEIM-DP; FE-150 (7)(b) lists a later list without order |
+| AI1 activation (first model call on staging) | founder, after AI1-F1 is built | when AI1-F1 is placed (not yet) | Render dashboard → `navora-staging` → Environment: model variables named in `briefs/AI1.md`; spending cap in the provider console; never in chat, GitHub or a document |
+| Clinical owner named (G-1, D-27) | founder | before Phase B (B12) | unchanged |
+| B0-6 repository protection (D-7 stage 1) | owner | before B12 | unchanged since W46 |
+
+### Milestone and date risks (read this run)
+- **`BK_ROADMAP.md` v3 (27.11.) windows:** «HD-3s-F2-F1 → … → HD-3b bis ca. KW 51»: **met early** (all accepted by 30.11.). «AI1-F1, AI1 (b), INTAKE-E2E, HD-3c, HD-3d KW 51–KW 2»: HD-3c and HD-3d were replaced by HD-3c-0 and HD-3d-0 without a model (accepted); AI1-F1 and INTAKE-E2E moved to the later list and are not started; estimate UNKNOWN. **BK-d KW 2–3 2027, BK-g KW 3–4 2027:** not threatened yet, but they need AI1 step (b) with the founder's Render values first; whether they hold depends on the next-block decision (Blocked, row 3).
+- **Blueprint §10 M9 Phase A 2027-03-12:** in progress, 14 weeks left. HEIM-DP (the home flow) is accepted for the simulation; BK-d, BK-g, B2-Kern to B11 still have no estimate. Engineering cannot say M9 is threatened, nor that it is safe (**UNKNOWN**).
+- **Blueprint §10 M10:** OPEN.
+
+### Architecture and platform concerns
+1. **Free-tier staging capacity:** this week's red smoke runs came from database CPU throttling (`private.evaluate_all_signals` 3.5–10 s per minute, FE-151), Render instance swaps and the Supabase pooler dropping the `staging` migration job. SIG-JOB-COST lowered the signal job's cost; FE-059 «Staging Free» stands. Proposal 3 below.
+2. **A failed signal run is invisible:** per `eng` (#2197, read-only, 48 h) 90 failed runs on the evening of 03.12., the longest gap 13.6 min, none recorded as missed. SIG-RUN-HEALTH (draft) would surface it; a safety-relevant gap until it is built.
+3. **Merge-commit red after a green head, twice this week** (#1838 test race on a shared week; #2065 a seed that crossed midnight). Acceptance on a named commit with `ci-repeat` caught both; time-of-day fixtures remain a pattern to guard.
+4. **Thirteen open probe PRs** with deliberately red tests; all their packages are merged. They cost reviewer attention and CI minutes on every update.
+5. **Document throughput:** 342 merges in a week, about 86 % role and PO documents; `BK_ROADMAP.md` and the founder staging overview again went stale within a week (contradiction 3).
+
+### Innovation proposals for the PO (PROPOSED, not decided)
+1. **Missing-secret check before a hand-over:** a `workflow_dispatch` step that reports only «present / missing» for named secrets (never a value) and posts it with the hand-over. Benefit: the founder sees in one line which setting blocks a block, as for paths 19–21 now. Cost: one small workflow step, no product code. Way back: delete the step.
+2. **Close probes at acceptance:** when the PO records an acceptance, the matching probe PRs are closed with a link to the acceptance. Benefit: fewer open PRs, less noise. Cost: one line in the PO merge checklist. Way back: reopen.
+3. **Staging smoke in a quiet window only for docs merges:** run the full smoke on code merges as today, but for docs-only merges once per night in a fixed quiet window. Benefit: fewer reds from Render swaps on commits that change nothing, clearer signal for the founder. Cost: one schedule change in `staging-smoke.yml` (an `eng` package with PO approval). Way back: restore the push trigger.
+
+---
+
 ## 2026-W48 (Mon 2026-11-23 to Sun 2026-11-29) · Friday entry, Fri 2026-11-27 13:05
 
 Read at about 11:50–12:05 UTC on `recovery/main` `2ac2cc34` (PO merge #1826), by the GitHub API (PR list, check runs and comments of the open PRs, `ci` push runs on `recovery/main` (300 newest), `staging-smoke` and `staging-version` runs, open `agent:eng` issues, PR search for merges since 20.11. 12:00 UTC), Render (service `navora-staging`, deploy list, read only, FE-132), and Supabase `navora-staging` (`list_migrations`; one read-only count of the AI call reservation and switch-event tables, counts only, no rows). Engineering ran no test for this entry; every CI statement is a read of a named GitHub run. The entry covers Fri 20.11. 12:45 (end of the W47 read) to Fri 27.11. 13:00.
@@ -574,3 +700,4 @@ Note: the PO's merge-ready list (06:30) names #888, #890 and #891 on earlier hea
 - 2026-11-03 eng: file created on the owner's request; first entry 2026-W45.
 - 2026-11-06 eng: 2026-W45 Friday entry (scheduled weekly run).
 - 2026-11-13 eng: 2026-W46 Friday entry (scheduled weekly run); M2 escalated.
+- 2026-12-04 eng: 2026-W49 Friday entry (scheduled weekly run).
