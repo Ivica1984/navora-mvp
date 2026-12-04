@@ -1,82 +1,192 @@
-# HEIM-DP — Rundgang-Anleitung für den Founder auf `navora-staging`
+# HEIM-DP: Rundgang-Anleitung für den Founder auf `navora-staging` (Fassung 2)
 
-**Status:** Endfassung `po`, geplanter PO-Lauf 2026-12-02 09:39 CET (Abschlussbedingung FE-144, Brief [`HEIM-DP-R.md`](../agents/briefs/HEIM-DP-R.md) §Abschluss: «Danach schreibt `po` mit `eng` die Rundgang-Anleitung»). Grundlage: Entwurf `eng` [`docs/engineering/HEIM-DP_RUNDGANG_ENTWURF.md`](../engineering/HEIM-DP_RUNDGANG_ENTWURF.md) (#2107), abgeleitet aus dem automatischen Klickpfad `tests/staging-smoke/founder-click-paths.spec.ts` (gleiche Knöpfe, gleiche Meldungstexte). `po` hat Stichproben der Knopf- und Meldungstexte im Code unter `src/` gefunden (u. a. «Senken bestätigen», «Nicht senken», «Vorschlag laut App», «Als Mindestbesetzung bestätigen», «Nicht als Regel abbildbar», «gilt ab sofort an jedem Tag», «es wurde nichts eingeteilt», «… von Hand geändert.»); `po` hat die Pfade nicht selbst durchgeklickt. Kennzeichnung: IMPLEMENTED · PLANNED · OPEN · UNKNOWN.
+**Status:** Fassung 2 von `po`, Live-Sitzung mit dem Founder am 2026-12-04 um 17:01 CET. Auftrag des Founders: «ich fordere die aktualisierung der Anleitung ein, mit der alten kann ich nichts anfangen». Fassung 2 ersetzt Fassung 1 vom 2026-12-02 09:39. Fassung 1 beschrieb noch die alte lange `/heim`-Seite und Datenbank 0201. Seither haben HEIM-VIEWS die Seite ersetzt (FE-149 (2)), und mit HEIM-ACL kamen eigene Logins für Stationsleitung und Mitarbeitende (FE-148).
 
-**Wofür:** Du prüfst persönlich, ob die Heim-Dienstplanung (Block HEIM-DP) so funktioniert, wie vereinbart. Die PO-Abnahme für die Simulation liegt vor ([`ABNAHMEAKTE.md`](ABNAHMEAKTE.md) §2 «HEIM-DP-R»). Der Block ist erst abgeschlossen, wenn auch du ihn geprüft hast (FE-143 (2), FE-144). Gate: **Simulation, synthetische Daten**; nicht für reale Personen freigegeben.
+**Woraus diese Anleitung abgeleitet ist:** aus dem heutigen Code und den automatischen Klickpfaden. Massgeblich sind `src/app/(protected)/heim/page.tsx`, die Meldungstexte in `src/features/home-plan/rules.ts` und die Pfade 15–22 in `tests/staging-smoke/founder-click-paths.spec.ts`. Jeder Text in «…» steht so im Code. `po` hat die Schritte nicht selbst im Browser durchgeklickt.
 
-**Zeitbedarf:** ca. 30–45 Minuten für Teil A (Kern). Teil B ist optional.
+**Wofür:** Du prüfst persönlich, ob die Heim-Dienstplanung (Block HEIM-DP) so funktioniert, wie vereinbart. Die PO-Abnahme liegt vor (`ABNAHMEAKTE.md` §2, 2026-12-04 15:39). Der Block ist erst abgeschlossen, wenn du ihn geprüft und ausdrücklich abgeschlossen hast (FE-148 (1)). Gate: **Simulation, synthetische Daten**; nicht für reale Personen freigegeben.
 
-## 1. Was auf Staging läuft (Stand 2026-12-02, aus den Job-Protokollen gelesen)
+**Zeitbedarf:** Teil A (Heimleitung) etwa 30 Minuten, Teil B (Rollen) etwa 20 Minuten. Teil C ist optional.
 
-| Prüfpunkt | Stand | Nachweis |
+## 1. Was auf Staging läuft
+
+| Prüfpunkt | Stand | Nachweis (von `po` aus den Rohprotokollen gelesen, im Lauf 2026-12-04 15:39) |
 |---|---|---|
-| App auf Render | `6a93445e` (= `recovery/main` zum Abnahmezeitpunkt, 0 dahinter). Seit `5da9971c` (R5) nur Dokument-Commits; seit `578e2695` (R2) ausser einer Unit-Testdatei kein Code geändert | `staging-version` 46835901700 |
-| Datenbank `navora-staging` | Migrationen bis `20261021000201` (R2), «app and database match» | `staging-version` 46835901700 |
-| Automatische Klickpfade | 18 von 18 grün, ohne Codeunterschied zu heute: 46818888367 auf `578e2695` (Pfad 18 einmal rot beim bewiesenen Render-Wechsel, im eingebauten Neustart grün); 46826615323 auf `5da9971c` Versuch 2 «18 passed» (Versuch 1 rot im Rücksetzschritt von Pfad 18, Datenbank-Zeitüberschreitung `57014`, siehe Grenzen) | Rohprotokolle von `po` gelesen |
-| Zehnfacher Wiederholungslauf | `ci-repeat` 46838974122 auf `6a93445e`: 10/10 `db` (je «Files=198, Tests=8331 … Result: PASS»), 10/10 `e2e` (je «287 passed», keine skipped/flaky/failed-Zeile), im Fenster 09:11–09:29 | Rohprotokolle von `po` gelesen |
-| Von einer Person durchgeklickt | **nein** — das ist dieser Rundgang | – |
+| App-Code | gleich wie `1d484f62` und `51b14c5f`; bis `recovery/main` heute sind nur Dokumente und `ROADMAP.md` dazugekommen | `git diff 51b14c5f HEAD` ausserhalb `docs/`: nur `ROADMAP.md` |
+| Datenbank `navora-staging` | Migrationen bis `20261021000205` | `staging`-Job, `ABNAHMEAKTE.md` §2 |
+| Automatische Klickpfade | alle grün: Pfade 1–9, 11–18 und 22 im Lauf 47293789482; Pfade 19–21 (Stationsleitung, Mitarbeitende, Entzug der Zugänge) im Lauf 47351416921 | `ABNAHMEAKTE.md` §2 |
+| Zehnfacher Wiederholungslauf | `ci-repeat` 47279289900 auf `1d484f62`: 22/22 (`db` 10×, `e2e` 10× mit je 298 bestandenen Tests) | `ABNAHMEAKTE.md` §2 |
+| Von einer Person durchgeklickt | **nein**; das ist dieser Rundgang | – |
 
 ## 2. Vorbereitung
 
-- Adresse: `https://navora-staging.onrender.com/login`. Die kostenlose Render-Instanz kann beim ersten Aufruf bis etwa eine Minute brauchen.
-- Konten (synthetische Demo-Konten): Heimleitung/Auftraggeber `kundebs.test@navora.test`; Pflegekraft Team Basel `pflegebs.test@navora.test`. **Passwort:** das von dir hinterlegte; nie in GitHub, Chat oder ein Dokument schreiben.
-- Am besten am Handy oder im Browser mit schmaler Breite (der Smoke prüft 390 px).
-- **Nur synthetische Daten eingeben** (Namen wie «… Simul», «… Fiktiv»). Keine echten Namen, keine Gesundheitsangaben.
-- **Datum:** wähle einen Monat weit in der Zukunft (z. B. März 2032), damit du nicht in einen laufenden Smoke greifst.
-- **Bekannter Rückstand (OPEN, deine Entscheidung):** In der Woche ab 2031-11-24 stehen 13 synthetische Einteilungen aus einem abgebrochenen Smoke-Lauf. Kein Fehler der App; bitte diese Woche nicht für den Rundgang nehmen.
-- **Aufräumen:** Jeder Ablauf endet mit dem Entfernen dessen, was du angelegt hast, sonst findet der nächste Smoke eine volle Woche.
-- Ist `/heim` beim ersten Mal leer: **«Beispieldaten laden»** → «Beispieldaten geladen (synthetisch).»
+- **Adresse:** `https://navora-staging.onrender.com/login`. Die kostenlose Render-Instanz braucht beim ersten Aufruf manchmal bis zu einer Minute.
+- **Vier Konten** (synthetisch). Die Passwörter sind die, die du selbst gesetzt hast; sie gehören nie in GitHub, einen Chat oder ein Dokument.
 
-## Teil A — Kern (bitte prüfen)
+  | Rolle | E-Mail | Station |
+  |---|---|---|
+  | Heimleitung (zugleich Auftraggeber) | `kundebs.test@navora.test` | alle Stationen von «Testheim Rhein» |
+  | Stationsleitung | `stationsleitung.test@navora.test` | Rhein 2 |
+  | Stationsleitung | `stationsleitung2.test@navora.test` | Rhein 1 |
+  | Mitarbeitende | `mitarbeit.test@navora.test` | Rhein 2 |
 
-### A1. Monatsplan vorschlagen, eine Zeile ändern, übernehmen (R1; Smoke-Pfade 16 und 18)
+- **Wichtig:** Jeder automatische Smoke-Lauf entzieht den drei Stationskonten am Ende die Zugänge (Pfad 21). Vor Teil B gibst du sie deshalb als Heimleitung selbst (Schritt B0).
+- **Konto wechseln:** am einfachsten ein normales Fenster für die Heimleitung und ein privates Fenster für die anderen Konten. Oder abmelden und neu anmelden.
+- Am besten auf dem Handy oder mit schmalem Browserfenster (der Smoke prüft 390 px Breite).
+- **Nur synthetische Daten eingeben.** Keine echten Namen, keine Gesundheitsangaben.
+- **Datum:** Für alles, was du einteilst, nimm einen Monat weit in der Zukunft, z. B. **März 2035**. Die automatischen Pfade arbeiten in eigenen Wochen etwa 3 bis 5 Jahre voraus. Zeigt dein Monat schon Dienste, nimm den nächsten.
+- **Direkt hinspringen statt blättern:** Mit ◀ ▶ blättert man nur Woche um Woche. Tippe deshalb nach der Anmeldung eine dieser Adressen in die Adresszeile und wähle dann die Station über «Station» und «Zeigen»:
+  - Woche: `https://navora-staging.onrender.com/heim?ansicht=woche&datum=2035-03-05`
+  - Tag: `https://navora-staging.onrender.com/heim?ansicht=tag&datum=2035-03-07`
+  - Monat: `https://navora-staging.onrender.com/heim?ansicht=monat&datum=2035-03-01`
+  - Mitarbeitende: `https://navora-staging.onrender.com/heim?ansicht=personal&datum=2035-03-07`
+- **Ist `/heim` beim ersten Mal leer:** «Beispieldaten laden» → «Beispieldaten geladen (synthetisch).»
+- **Aufräumen:** Was du einteilst, entfernst du am Ende wieder. Eine Ausnahme ist A5 (siehe dort).
 
-Rolle **Heimleitung**, Seite **`/heim`**, Ansicht **«Monat»**.
+## Teil A: Heimleitung (`kundebs.test@navora.test`)
 
-1. Einen leeren Monat in der Zukunft wählen → **«Plan vorschlagen»**.
-   Erwartet: Kopf «N Dienste vorgeschlagen · …», Kennzeichnung **«Vorschlag laut App»**, Zeilen nach Tag gruppiert (Tag aufklappen).
-2. **«Zurück zum Plan»** → Erwartet: im Monatsraster ist **nichts** eingeteilt (Vorschlag gespeichert, nicht übernommen).
-3. Erneut **«Plan vorschlagen»**, einen Tag aufklappen, bei einer Zeile **eine andere Person** wählen (bietet keine Zeile eine an: **«— Dienst entfernen —»**) → **«Vorschlag übernehmen»**.
-   Erwartet: «Vorschlag übernommen: N Dienste eingeteilt …» (oder «teilweise übernommen», wenn die Datenbank einzelne Zeilen ablehnt) und **«1 Zeile von Hand geändert.»** Das Monatsraster zeigt die Dienste mit deiner Änderung.
-4. **Aufräumen:** Ansicht «Woche», Woche für Woche des Monats bei jeder eingeteilten Person **«<Name> entfernen»** → «Aus dem Dienst entfernt.» Danach Monat öffnen: keine Dienste mehr.
+Anmelden, dann im Menü **«Dienstplanung»** (Seite `/heim`). Oben steht **«Heimleitung · alle Stationen»**. Das Ansichtsmenü zeigt **«Übersicht», «Stationen», «Mitarbeitende», «Einstellungen»**.
 
-**Negativfall (optional, zwei Tabs):** Vor Schritt 3 in einem zweiten Tab für eine Woche desselben Monats **«Plan vorschlagen»** drücken und den Tab schliessen. Dann im ersten Tab den älteren Monatsvorschlag übernehmen.
-Erwartet: «Ihr Vorschlag wurde nicht übernommen, weil es einen neueren Vorschlag für diesen Zeitraum oder einen Teil davon gibt; es wurde nichts eingeteilt. Der neueste Vorschlag gilt für KW …. Ihre Änderungen wurden nicht gespeichert.» Im Monatsraster ist nichts eingeteilt.
+### A1. Übersicht (Ansicht A1; Smoke-Pfad 22)
 
-### A2. Mindestbesetzung sinkt nur mit Bestätigung (R2, R3; Smoke-Pfad 17)
+1. **«Übersicht»** öffnen.
+   Erwartet: oben die Liste **«Zu erledigen · nächste 14 Tage»** mit einer Zahl in Klammern. Darunter je Station eine Karte mit **sieben Tagesfeldern** und dem Knopf «Station öffnen».
+2. Die Legende unter den Karten lesen: «✓ = alle Dienste des Tages besetzt, keine Regel offen · ⚠ = besetzt, eine Regel verletzt und nicht bestätigt · Zahl = so viele Dienste mit Lücke · – = keine Vorgabe».
+   Prüfe: Farbe und Zeichen stehen immer zusammen, nie Farbe allein.
 
-Rolle Heimleitung, `/heim` → Ansicht **«Einstellungen»**.
+### A2. Station, Woche und ein Dienst (Ansicht A2; Pfade 22 und 15)
 
-1. Bei einer Mindestbesetzungs-Regel die Gesamtzahl um 1 senken → **«Speichern»**.
+1. Bei **Rhein 2** auf **«Station öffnen»**.
+   Erwartet: die Stationswoche. Oben siehst du die Lückenzeile und den ersten Dienst der Woche, ohne zu scrollen. Die Station wechselst du über die Auswahl «Station» und «Zeigen».
+2. Über die Woche-Adresse aus §2 zur Woche ab 5. März 2035 springen (Station Rhein 2 wählen, «Zeigen»). Einen Dienst antippen, z. B. «Früh».
+   Erwartet: Das Dienstfeld öffnet sich mit Zeit, Anforderung und Status. Steht ein «⚠», steht daneben immer der Text «Regel verletzt, nicht bestätigt» oder «Regelverletzung von Hand bestätigt».
+3. Eine Person auswählen → **«Einteilen»** → «Eingeteilt.»
+4. Mit **«✕»** («Dienst schliessen») zurück zur Woche. Die Person steht im Dienst.
+
+### A3. Tag (Ansicht A3; Pfad 22)
+
+1. In der Zeitraum-Leiste **«Tag»** wählen.
+   Erwartet: die Dienste dieses Tages als Liste, gut lesbar am Handy.
+
+### A4. Person, Monat und Ausdruck (Ansichten P1 und P2; Pfad 22)
+
+1. **«Mitarbeitende»** → die Person aus A2.3 antippen.
+   Erwartet: ihr Plan Tag für Tag mit dem eingeteilten Dienst.
+2. **«Drucken»**.
+   Erwartet: ein A4-Ausdruck mit ihrem Namen und einer Zeile je Tag (mindestens 28 Zeilen).
+3. **Aufräumen:** Zurück zur Woche, den Dienst öffnen, «<Name> entfernen» → «Aus dem Dienst entfernt.»
+
+### A5. Monatsplan vorschlagen, eine Zeile ändern, übernehmen (Pfade 16 und 18)
+
+1. Die Monat-Adresse aus §2 öffnen (März 2035) → **«Plan vorschlagen»** (steht unter der Lückenzeile).
+   Erwartet: Kopf «N Dienste vorgeschlagen · …», Kennzeichnung **«Vorschlag laut App»**, Zeilen nach Tag gruppiert. Tage mit Lücke sind schon aufgeklappt.
+2. **«Zurück zum Plan»**.
+   Erwartet: Im Monat ist **nichts** eingeteilt. Der Vorschlag ist gespeichert, aber nicht übernommen.
+3. Optional übernehmen: erneut **«Plan vorschlagen»**, einen Tag aufklappen, bei einer Zeile eine andere Person wählen. Bietet keine Zeile eine an, nimm «— Dienst entfernen —». Dann **«Vorschlag übernehmen»**.
+   Erwartet: «Vorschlag übernommen: N Dienste eingeteilt …» (oder «teilweise übernommen», wenn die Datenbank einzelne Zeilen ablehnt) und **«1 Zeile von Hand geändert.»** Der Monat zeigt die Dienste mit deiner Änderung.
+4. **Achtung beim Aufräumen nach Schritt 3:** Einen übernommenen Monat entfernt man nur Dienst für Dienst («<Name> entfernen»). Einen Befehl «alles entfernen» gibt es nicht; das kann viele Klicks bedeuten. Du darfst die Dienste in deinem Zukunftsmonat stehen lassen. Nenne dann bitte bei deiner Rückmeldung den Monat; er wird als bekannter Rückstand geführt.
+
+**Negativfall (optional, zwei Tabs):** Einen Monatsvorschlag offen lassen. In einem zweiten Tab für eine Woche desselben Monats «Plan vorschlagen» drücken und den Tab schliessen. Dann im ersten Tab den älteren Monatsvorschlag mit einer geänderten Zeile übernehmen.
+Erwartet: Die Meldung sagt, dass der Vorschlag nicht übernommen wurde, weil es einen neueren gibt, nennt dessen Woche und sagt, dass nichts eingeteilt wurde. Der Monat bleibt leer.
+
+### A6. Mindestbesetzung sinkt nur mit Bestätigung (Pfad 17)
+
+1. **«Einstellungen»** → bei einer Mindestbesetzungsregel die Gesamtzahl um 1 senken → **«Speichern»**.
    Erwartet: «Nichts wurde gespeichert: Diese Werte senken die Mindestbesetzung an jedem Tag. …» und ein Kasten «bisher X → neu X−1».
-2. **«Nicht senken»** → Kasten weg, Regel unverändert.
-3. Optional: wiederholen und **«Senken bestätigen»** → Text sagt, dass die gesenkte Mindestbesetzung **ab sofort an jedem Tag** gilt und schon eingeteilte Dienste bleiben, wie sie sind (R3). Danach den alten Wert wieder eintragen und speichern (Erhöhen braucht keine Bestätigung).
-- **Nicht im Browser prüfbar, nur im CI (IMPLEMENTED, pgTAP 201):** auch ein direkter Datenbankaufruf ohne Bestätigung senkt nicht mehr (R2, CGR-315).
+2. **«Nicht senken»**.
+   Erwartet: Der Kasten verschwindet, die Regel ist unverändert.
+- Nur im CI prüfbar, nicht im Browser (IMPLEMENTED, pgTAP 201): Auch ein direkter Datenbankaufruf ohne Bestätigung senkt nicht.
 
-## Teil B — optional: frühere HEIM-DP-Pakete als Regression
+### A7. Abwesenheit und Ersatz (Pfad 15)
+
+1. In deinem Zukunftsmonat: Station Rhein 1, Dienst «Spät» öffnen → «Eva Fiktiv (HF)» → «Einteilen».
+2. **«Mitarbeitende»** → Eva Fiktiv → **«Bearbeiten (Abwesenheit, Pensum, Monatssoll, aktiv)»** → «Abwesend von» und «bis» = derselbe Tag → **«Abwesenheit erfassen»**.
+   Erwartet: «Abwesenheit erfasst. Betroffene Dienste zeigen jetzt die Lücke.»
+3. Den Dienst wieder öffnen → bei Eva **«Ersatz suchen»**.
+   Erwartet: «Ersatz für Eva Fiktiv · Spät», der Hinweis «Feste Regeln, keine KI.» und Optionen mit Begründung, z. B. «… Std. in dieser Woche geplant».
+4. Bei der ersten Option **«Wechsel einteilen»**.
+   Erwartet: «Ersatz eingeteilt. Der Dienst der abwesenden Person ist freigegeben.»
+5. **Aufräumen:** die Ersatzperson im Dienst «entfernen». Dann bei Eva Fiktiv unter «Bearbeiten» die Abwesenheit «entfernen» → «Abwesenheit entfernt.»
+
+## Teil B: Rollen und Rechte (HEIM-ACL; Pfade 19–21)
+
+### B0. Zugänge geben (als Heimleitung)
+
+1. **«Einstellungen»** → Abschnitt **«Zugänge für Stationen»**.
+2. Dreimal ausfüllen und jeweils **«Zugang geben»** drücken:
+
+   | E-Mail des Kontos | Rolle | Station |
+   |---|---|---|
+   | `stationsleitung.test@navora.test` | Stationsleitung | Rhein 2 |
+   | `mitarbeit.test@navora.test` | Mitarbeitende | Rhein 2 |
+   | `stationsleitung2.test@navora.test` | Stationsleitung | Rhein 1 |
+
+   Erwartet jedes Mal: «Zugang gespeichert. Die Person sieht ab dem nächsten Laden nur ihre Station.» In der Liste steht danach z. B. «Stationsleitung · Station Rhein 2».
+
+### B1. Stationsleitung Rhein 2 (`stationsleitung.test@navora.test`)
+
+1. Im privaten Fenster anmelden.
+   Erwartet: Du landest auf `/heim`. Oben steht **«Stationsleitung · Station Rhein 2»**. Im Ansichtsmenü fehlt **«Einstellungen»**.
+2. Die Auswahl «Station» bietet **nur Rhein 2** an. Nirgends steht Rhein 1.
+3. In deinem Zukunftsmonat einen Dienst öffnen und eine Person einteilen → «Eingeteilt.» Danach wieder entfernen.
+4. «Mitarbeitende» → **Ben Beispiel** → «Bearbeiten …» → ein Tag in deinem Zukunftsmonat, Art **«Ferien»** → «Abwesenheit erfassen».
+   Erwartet: «Abwesenheit erfasst. Betroffene Dienste zeigen jetzt die Lücke.»
+- Nur im Smoke prüfbar, nicht im Browser (IMPLEMENTED, Pfad 19 und pgTAP-Matrix): Ein im Browser gefälschter Befehl für Rhein 1 wird von der Datenbank abgelehnt («Dafür fehlt Ihnen das Recht in diesem Heim.»).
+
+### B2. Mitarbeitende Rhein 2 (`mitarbeit.test@navora.test`)
+
+1. Abmelden und als Mitarbeitende anmelden.
+   Erwartet: **«Mitarbeitende · Station Rhein 2»**, nur Rhein 2.
+2. Einen Dienst öffnen.
+   Erwartet: kein Eingabefeld, kein «Einteilen», kein «entfernen». Du kannst nur lesen.
+3. «Mitarbeitende» → Ben Beispiel → der Tag aus B1.4.
+   Erwartet: dort steht nur **«abwesend»**, nie «Ferien». Es gibt kein «Bearbeiten».
+
+### B3. Stationsleitung Rhein 1 (`stationsleitung2.test@navora.test`)
+
+1. Abmelden und anmelden.
+   Erwartet: **«Stationsleitung · Station Rhein 1»**, nur Rhein 1, nirgends Rhein 2.
+
+### B4. Aufräumen und Entzug
+
+1. Als Stationsleitung Rhein 2: Ben Beispiel → «Bearbeiten …» → die Abwesenheit aus B1.4 «entfernen» → «Abwesenheit entfernt.»
+2. Als Heimleitung: «Einstellungen» → «Zugänge für Stationen» → bei allen drei Konten **«Zugang entziehen»**.
+   Erwartet: «Zugang entzogen. Die Person sieht ab sofort nichts mehr von diesem Heim.»
+3. Als Mitarbeitende neu laden.
+   Erwartet: «Ihr Zugang ist keinem Heim zugeordnet.»
+
+## Teil C: optional, frühere HEIM-DP-Pakete als Regression
 
 | Smoke-Pfad | Was du tust | Was du sehen solltest |
 |---|---|---|
-| 14 | «Einstellungen»: Notiz in eigenen Worten → «Notiz speichern» → Station, Schicht, Anzahl selbst wählen → «Als Mindestbesetzung bestätigen»; zweite Notiz → «Nicht als Regel abbildbar» | «Notiz gespeichert (Entwurf). …»; «Bestätigt. Die Mindestbesetzung gilt ab sofort an jedem Tag …»; Hinweis «Keine KI. Formular selbst ausfüllen.»; die zweite Notiz in der Woche unter «Der Plan beachtet diese Punkte nicht.» Danach beide löschen, Regel zurücksetzen. |
-| 4, 15 | Woche: Person «Einteilen»; «Personal»: Abwesenheit erfassen; in der Woche «Ersatz suchen» → «Wechsel einteilen» | Lücke sichtbar; Ersatz mit Begründung «… Std. in dieser Woche geplant» und «Feste Regeln, keine KI.»; «Ersatz eingeteilt. …». Danach entfernen. |
-| 7, 13 | Woche: «Plan vorschlagen», eine Zeile ändern, «Vorschlag übernehmen»; bei Restlücke «Externen Auftrag vorbereiten» → «Verwerfen» | «Optimierung (feste Regeln)», «Arbeitszeitgesetz nicht abschliessend geprüft»; «1 Zeile von Hand geändert.»; «Entwurf verworfen. Die Lücke bleibt.» Danach entfernen. |
-| 5, 6 | Lücke → «Externen Auftrag vorbereiten» → senden; als `pflegebs.test` in `/team` übernehmen (oder als Heim zurückziehen) | «Auftrag gesendet: Angebot an alle passenden Teams gleichzeitig.»; Woche «Externer Auftrag: Gedeckt …» bzw. «Auftrag zurückgezogen. …» |
-| 11, 12 | «Personal» → Person → Monatssoll / Pensum eintragen | «Monatssoll gespeichert. …»; ohne Pensum eine Warnung und «Pensum eintragen». Danach leeren. |
+| 14 | «Einstellungen»: Heimregel als Notiz in eigenen Worten speichern, im Formular bestätigen; eine zweite Notiz als «Nicht als Regel abbildbar» markieren | Hinweis «Keine KI. Formular selbst ausfüllen.»; die zweite Notiz erscheint unter «Der Plan beachtet diese Punkte nicht.» Danach beide löschen. |
+| 7, 13 | Station → «Woche» → «Plan vorschlagen», eine Zeile ändern, «Vorschlag übernehmen»; bei einer Restlücke «Externen Auftrag vorbereiten» → verwerfen | «Optimierung (feste Regeln)», «Arbeitszeitgesetz nicht abschliessend geprüft»; «1 Zeile von Hand geändert.» Danach entfernen (Dienst für Dienst). |
+| 5, 6 | Bei einer Lücke im geöffneten Dienst «Externen Auftrag vorbereiten» → senden; als `pflegebs.test@navora.test` in `/team` übernehmen oder als Heim zurückziehen | Die Woche zeigt den externen Auftrag als gedeckt oder zurückgezogen. Ein gesendeter Auftrag bleibt auf Staging stehen. |
+| 11, 12 | «Mitarbeitende» → Person → «Bearbeiten …» → Monatssoll oder Pensum | Soll, geplant und Rest; ohne Pensum eine Warnung mit «Pensum eintragen». Danach wieder leeren. |
 
 ## 3. Grenzen (bitte mitlesen)
 
-- **Keine KI in HEIM-DP:** Plan-, Monats- und Ersatzvorschläge sind **feste, prüfbare Regeln** und mathematische Optimierung («Vorschlag laut App», «Optimierung (feste Regeln)»). Kein KI-Modell angebunden, kein Testersatz im Ablauf. D-35 Regel A unverändert.
-- **Arbeitszeitgesetz nicht abschliessend geprüft** (so in der App gekennzeichnet). Mindestbesetzung und Pensum sind Eingaben des Heims, keine klinische Regel von NAVORA. Qualifikationsmatrix bleibt PROPOSED.
-- **Gelegentliche Datenbank-Zeitüberschreitung auf Staging (STG-DB-57014, OPEN, spätere Liste):** Zeigt Woche oder Monat einmal keinen Plan, Seite neu laden. Ursache UNKNOWN (Staging-Datenbank; die Compute-Grösse von `navora-staging` ist deine Einstellung, Staging bleibt nach FE-145 (3) kostenlos). Bitte melden, wenn es wiederholt passiert, mit Uhrzeit. Für eine Wohnbereichsleitung im Pilot wäre das ein Betriebsrisiko; deshalb steht die Messung als erster Punkt auf der späteren Liste.
-- Ein garantierter Personenwechsel im Monat hängt von freien Personen im Beispielheim ab (STG-SMK-P18-SWAP, spätere Liste).
-- Pfad 10 gibt es nicht (STG-P10, bekannte Grenze). Pfade 1–3 (Auftrag → Team → Einsatz → Bericht → Rechnungsentwurf) gehören nicht zu HEIM-DP und bleiben im Smoke grün.
+- **Keine KI in HEIM-DP.** Plan-, Monats- und Ersatzvorschläge sind feste, prüfbare Regeln und mathematische Optimierung («Vorschlag laut App», «Optimierung (feste Regeln)», «Feste Regeln, keine KI.»). Es ist kein KI-Modell angebunden und kein Testersatz im Ablauf. D-35 Regel A ist unverändert.
+- **Arbeitszeitgesetz nicht abschliessend geprüft** (so steht es in der App). Mindestbesetzung, Pensum und Monatssoll sind Eingaben des Heims, keine klinische Regel von NAVORA. Die Qualifikationsmatrix bleibt PROPOSED.
+- **Rollen, wie vereinbart (FE-148 (2)):**
+  - Den Monatsvorschlag für das ganze Heim und die Heim-Einstellungen hat nur die Heimleitung.
+  - Eine Stationsleitung teilt nur Personal ihrer eigenen Station ein (HEIM-ACL-F1, stationsübergreifendes Einteilen, steht auf der späteren Liste).
+  - Ob die Rollen `planner` und `viewer` heimweit bleiben, ist deine offene Frage (HEIM-ACL-F2).
+- **Staging ist langsam (kostenlose Instanz).** Zeigt eine Seite einmal keinen Plan, nutze «Neu laden» oder lade die Seite im Browser neu. Passiert es wiederholt, bitte mit Uhrzeit melden. Das Thema Staging-Last ist nach FE-150 (2) zurückgestellt.
+- **Smoke-Rückstand:** Abgebrochene Smoke-Läufe können synthetische Einteilungen in einzelnen Wochen etwa 3 bis 5 Jahre voraus hinterlassen. Das ist kein Fehler der App; nimm deshalb einen Monat in 2035.
+- **Sicherheitssignale:** Ein verspäteter Lauf der Sicherheitssignale meldet sich heute nicht selbst (CGR-325). Das ist nicht Teil von HEIM-DP; daran arbeitet das Paket SIG-RUN-HEALTH (#2203).
+- Einen Pfad 10 gibt es nicht. Die Pfade 1–3 (Auftrag → Team → Einsatz → Bericht → Rechnungsentwurf) gehören nicht zu HEIM-DP.
 
 ## 4. Deine Rückmeldung
 
-Bitte auf [#1994](https://github.com/Ivica1984/navora-mvp/issues/1994) kurz schreiben: **«HEIM-DP Rundgang: abgeschlossen»** oder die Abweichung mit Schritt (A1.3 usw.), Uhrzeit und dem gezeigten Text. Eine Abweichung im vereinbarten Hauptablauf meldet `po` als Befund; alles andere kommt auf die spätere Liste (FE-143 (2), FE-144).
+Bitte auf [#1994](https://github.com/Ivica1984/navora-mvp/issues/1994) kurz schreiben:
 
-**Offene Founder-Fragen (nicht von `po` entschieden):** (1) Compute-Grösse von `navora-staging` (UNKNOWN, deine Einstellung); (2) Verfahren für den Smoke-Rückstand (13 Einteilungen in der Woche ab 2031-11-24): stehen lassen oder eine weitere dokumentierte Wartung wie FE-145 (3)(c).
+- **«HEIM-DP Rundgang: abgeschlossen»**, oder
+- die Abweichung mit Schritt (z. B. B2.3), Uhrzeit und dem gezeigten Text.
+
+Eine Abweichung im vereinbarten Hauptablauf meldet `po` als Befund. Alles andere kommt auf die spätere Liste (FE-150 (7)(b)). Hast du in A5 einen übernommenen Monat stehen lassen, nenne bitte den Monat.
 
 ## Änderungsprotokoll
 
-- 2026-12-02 09:39 (`po`): Endfassung aus dem `eng`-Entwurf (#2107): Teil A (Kern) und Teil B (optional) getrennt, Pfad-18-Negativfall optional, Abnahmestand und Rückmeldeweg ergänzt, Konto `pflege.test` entfernt (in keinem Schritt nötig).
+- 2026-12-04 17:01 (`po`, Live-Sitzung, Founder-Auftrag): Fassung 2. Neu aufgebaut auf HEIM-VIEWS (Übersicht A1, Station A2, Tag A3, Person P1, Druck P2), HEIM-ACL (drei Stationskonten, Zugänge geben und entziehen, Teil B) und Datenbank 0205. Teil A vollständig aus den Smoke-Pfaden 15–18 und 22 abgeleitet, Teil B aus den Pfaden 19–21. Hinweis zum Aufräumen eines übernommenen Monats ergänzt (kein Befehl «alles entfernen»). Die Rückstandswoche 2031-11-24 ist durch den allgemeinen Hinweis ersetzt, weil ihr heutiger Stand UNKNOWN ist.
+- 2026-12-02 09:39 (`po`): Fassung 1 aus dem `eng`-Entwurf (#2107).
