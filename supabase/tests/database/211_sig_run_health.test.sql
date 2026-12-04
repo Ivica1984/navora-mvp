@@ -1,7 +1,12 @@
 -- SIG-RUN-HEALTH (brief docs/agents/briefs/SIG-RUN-HEALTH.md, approved 2026-12-04 15:39, criteria A1–A3, A5, A8, A9;
--- migration 0206). The gap since an organisation's last COMMITTED evaluation (private.signal_evaluations.evaluated_at) is
--- reported live (> 2 × private.signal_evaluator_interval() at read time) and, once the next evaluation commits, for the
--- rest of the Zurich day (private.signal_run_delays, written by the trigger private.record_signal_gap).
+-- migration 0206). The gap since an organisation's last COMMITTED evaluation (its commit time, kept in
+-- private.signal_evaluation_commits by the deferred trigger private.record_signal_gap) is reported live
+-- (> 2 × private.signal_evaluator_interval() at read time) and, once the next evaluation commits, for the rest of the
+-- Zurich day (private.signal_run_delays).
+-- The recorder is DEFERRED (it runs at commit). pgTAP runs this file in one transaction that is rolled back, so the file
+-- sets the trigger IMMEDIATE: it then runs at the end of each statement, which stands for the commit of that statement's
+-- evaluation. Section D switches it back to deferred to show that the commit clock, not the start, is measured (#2203
+-- finding 1); the real commit path in two sessions is step (d) of scripts/db-concurrency/sig-run-health.sh.
 -- Every scenario runs at a PINNED clock (private.now() honours navora.test_now; the seed enables the test clock).
 -- Sections: C catalogue and guards · P positive · N negative · R recorder never blocks an evaluation · E equivalence of
 -- signals, deliveries and escalations with and without the recorder.
@@ -12,7 +17,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(48);
+select plan(54);
 
 -- CGR-110: this file evaluates organisations A and B and holds their SIG1 locks (waiting, never skipping), so the
 -- scheduler's evaluator skips them until the rollback and cannot move their evaluated_at under this file.
@@ -24,6 +29,9 @@ select is((select count(*)::int from pg_locks
              and objid::text::bigint in (hashtext('00000000-0000-4000-b000-000000000011')::bigint & 4294967295,
                                          hashtext('00000000-0000-4000-b000-000000000012')::bigint & 4294967295)),
   2, 'CGR-110: this file holds the SIG1 evaluation lock of organisation A and organisation B');
+
+-- Each statement's evaluation stands for one committed evaluation (see the header); section D defers it again.
+set constraints private.signal_evaluations_record_gap immediate;
 
 create function pg_temp.a() returns uuid language sql as $$ select '00000000-0000-4000-b000-000000000011'::uuid $$;
 create function pg_temp.b() returns uuid language sql as $$ select '00000000-0000-4000-b000-000000000012'::uuid $$;
@@ -97,29 +105,36 @@ select ok((select c.relrowsecurity from pg_class c where c.oid = 'private.signal
 select ok(not has_table_privilege('anon', 'private.signal_run_delays', 'select, insert, update, delete')
           and not has_table_privilege('authenticated', 'private.signal_run_delays', 'select, insert, update, delete'),
   'C2 A9: anon and authenticated hold no privilege on private.signal_run_delays');
+select ok((select c.relrowsecurity from pg_class c where c.oid = 'private.signal_evaluation_commits'::regclass)
+          and not has_table_privilege('anon', 'private.signal_evaluation_commits', 'select, insert, update, delete')
+          and not has_table_privilege('authenticated', 'private.signal_evaluation_commits', 'select, insert, update, delete'),
+  'C13 A9: private.signal_evaluation_commits has row level security on and no privilege for anon or authenticated');
 select is((select string_agg(t.tgname || ' ' || t.tgenabled::text || ' ' || t.tgfoid::regproc::text, ',')
            from pg_trigger t where t.tgrelid = 'private.signal_evaluations'::regclass and not t.tgisinternal),
   'signal_evaluations_record_gap O private.record_signal_gap',
   'C3 A1: one recorder trigger on private.signal_evaluations, enabled, calling private.record_signal_gap');
-select ok((select pg_get_triggerdef(t.oid) like '%AFTER UPDATE OF evaluated_at ON private.signal_evaluations FOR EACH ROW%'
+select ok((select pg_get_triggerdef(t.oid) like 'CREATE CONSTRAINT TRIGGER signal_evaluations_record_gap AFTER INSERT OR UPDATE OF evaluated_at ON private.signal_evaluations DEFERRABLE INITIALLY DEFERRED FOR EACH ROW %'
            from pg_trigger t where t.tgname = 'signal_evaluations_record_gap'),
-  'C4 A1: the recorder fires after an update of evaluated_at, per row (after the evaluation wrote it)');
+  'C4 A1: the recorder is a deferred constraint trigger: it runs per row at COMMIT of the evaluation (#2203 finding 1)');
 select is((select string_agg(p.oid::regprocedure::text || '=' || p.prosecdef || '/' || coalesce('search_path=""' = any (p.proconfig), false),
                              ',' order by p.oid::regprocedure::text)
            from pg_proc p where p.oid in ('private.record_signal_gap()'::regprocedure, 'private.signal_run_state(uuid)'::regprocedure,
+                                          'private.signal_commit_clock()'::regprocedure,
                                           'public.signal_run_delay()'::regprocedure, 'public.my_signal_run_state()'::regprocedure)),
-  'my_signal_run_state()=true/true,private.record_signal_gap()=true/true,private.signal_run_state(uuid)=true/true,signal_run_delay()=true/true',
-  'C5 A9: the four new functions are security definer with search_path = ''''');
+  'my_signal_run_state()=true/true,private.record_signal_gap()=true/true,private.signal_commit_clock()=true/true,private.signal_run_state(uuid)=true/true,signal_run_delay()=true/true',
+  'C5 A9: the five new functions are security definer with search_path = ''''');
 select ok(not has_function_privilege('anon', 'public.signal_run_delay()', 'execute')
           and not has_function_privilege('anon', 'public.my_signal_run_state()', 'execute')
           and not has_function_privilege('anon', 'private.signal_run_state(uuid)', 'execute')
-          and not has_function_privilege('anon', 'private.record_signal_gap()', 'execute'),
+          and not has_function_privilege('anon', 'private.record_signal_gap()', 'execute')
+          and not has_function_privilege('anon', 'private.signal_commit_clock()', 'execute'),
   'C6 A9: anon can execute none of the new functions');
 select ok(has_function_privilege('authenticated', 'public.signal_run_delay()', 'execute')
           and has_function_privilege('authenticated', 'public.my_signal_run_state()', 'execute')
           and not has_function_privilege('authenticated', 'private.signal_run_state(uuid)', 'execute')
-          and not has_function_privilege('authenticated', 'private.record_signal_gap()', 'execute'),
-  'C7 A5: authenticated reaches only the two readers, not the internal state or the recorder');
+          and not has_function_privilege('authenticated', 'private.record_signal_gap()', 'execute')
+          and not has_function_privilege('authenticated', 'private.signal_commit_clock()', 'execute'),
+  'C7 A5: authenticated reaches only the two readers, not the internal state, the commit clock or the recorder');
 select is(pg_get_function_result('public.my_signal_run_state()'::regprocedure),
   'TABLE(organization_id uuid, running boolean, late_live boolean, late_today boolean)',
   'C8 A5/A9: the team reader returns booleans only per organisation (no time stamp, count or person field)');
@@ -235,7 +250,10 @@ declare r jsonb;
 begin
   begin
     alter table private.signal_run_delays add constraint sig_run_health_211_refuse check (delay_count < 0) not valid;
+    -- Deferred as in production: the failing recorder runs at «commit» (set constraints immediate), which must not raise.
+    execute 'set constraints private.signal_evaluations_record_gap deferred';
     perform pg_temp.ev_a('2026-11-20 00:10:00+01');
+    execute 'set constraints private.signal_evaluations_record_gap immediate';
     r := jsonb_build_object(
       'evaluated_at', (select e.evaluated_at = timestamptz '2026-11-20 00:10:00+01' from private.signal_evaluations e
                        where e.organization_id = pg_temp.a()),
@@ -247,7 +265,8 @@ begin
 end $$;
 select is(pg_temp.recorder_broken(),
   jsonb_build_object('evaluated_at', true, 'rows', '2026-11-19=3/53608,2026-11-20=1/150'),
-  'R1: a failing recorder (warning only) does not abort the evaluation: evaluated_at is written, no delay row');
+  'R1: a failing recorder at commit (warning only) does not abort the evaluation: evaluated_at is written, no delay row');
+set constraints private.signal_evaluations_record_gap immediate;
 
 -- E. Equivalence (A1, A9, CGR-326 (8)): the same state and clock sequence through the unchanged evaluator, once with
 -- the live recorder and once with the recorder replaced by a no-op, each in a rolled-back subtransaction. Collected
@@ -307,6 +326,35 @@ select is(pg_temp.r('with') -> 'steps', pg_temp.r('without') -> 'steps',
   'E3 A1/A9: at every step the same signals, episodes, deliveries, escalations and outside results with and without the recorder');
 select is((select prosrc like '%signal_run_delays%' from pg_proc where oid = 'private.record_signal_gap()'::regprocedure), true,
   'E4 harness: the live recorder is back after the no-op run (the run was rolled back)');
+
+-- D. At commit, not at start (#2203 finding 1; A1 «last committed evaluation»). evaluated_at is the start of the
+-- evaluating transaction; the job evaluates every organisation in one transaction, so its signals become visible only at
+-- its commit. Here: A committed at 10:00:00; the next run starts on time at 10:01:00 and commits at 10:02:40.
+create function pg_temp.commit_of_a() returns text language sql as $$
+  select to_char(private.at_zurich(c.committed_at), 'HH24:MI:SS') from private.signal_evaluation_commits c
+  where c.organization_id = pg_temp.a()
+$$;
+select pg_temp.ev_a('2026-11-21 10:00:00+01');
+delete from private.signal_run_delays where organization_id = pg_temp.a() and day_zurich = '2026-11-21';
+set constraints private.signal_evaluations_record_gap deferred;
+select pg_temp.ev_a('2026-11-21 10:01:00+01');
+select is(pg_temp.commit_of_a() || ' ' || pg_temp.rows_of(pg_temp.a()), '10:00:00 2026-11-19=3/53608,2026-11-20=1/150',
+  'D1 A1: before the commit the recorder has not run (deferred): commit time and delay rows unchanged');
+select pg_temp.pin('2026-11-21 10:02:40+01');
+set constraints private.signal_evaluations_record_gap immediate;  -- the commit of the 10:01:00 run, at 10:02:40
+select is(pg_temp.rows_of(pg_temp.a()), '2026-11-19=3/53608,2026-11-20=1/150,2026-11-21=1/160',
+  'D2 A1: a run that started on time but committed 160 s after the previous commit records one delay of 160 s (start to start: 60 s)');
+select is(pg_temp.ops_span(904) || ' ' || pg_temp.commit_of_a(), '10:00:00–10:02:40 10:02:40',
+  'D3 A3: the span runs from commit to commit; the new commit time is kept');
+select pg_temp.pin('2026-11-21 10:04:10+01');
+select is(pg_temp.ops(904), '011:false/true/1',
+  'D4 A3: 90 s after the commit the line is not late live, although that run started 190 s ago (live measures from the commit too)');
+-- The first commit after the migration has no commit row: the previous evaluation's start is the lower bound.
+delete from private.signal_evaluation_commits where organization_id = pg_temp.a();
+select pg_temp.ev_a('2026-11-21 10:05:30+01');
+select is(pg_temp.rows_of(pg_temp.a()) || ' ' || pg_temp.commit_of_a(),
+  '2026-11-19=3/53608,2026-11-20=1/150,2026-11-21=2/270 10:05:30',
+  'D5: without a commit row the gap is measured from the previous start (10:01:00 → 10:05:30, 270 s), and the commit is kept');
 
 select * from finish();
 rollback;
