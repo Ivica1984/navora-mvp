@@ -68,3 +68,16 @@ Serves values 1–5 by aiming the team block at the steps that still need a disp
 ## PO status
 
 **2026-12-04 22:39 Europe/Zurich:** `approved`. `eng` may write it next to SIG-RUN-ISOLATE (docs-only role PR `eng/…`, merged under the role-PR conditions). It does not start feature code of block TEAM; that starts after SIG-RUN-ISOLATE is merged and `po` has written the first build contract from this inventory.
+
+**2026-12-05 00:39 Europe/Zurich (scheduled PO run): delivered, criteria met** (documentation package, no gate; not a block acceptance, no `ABNAHMEAKTE.md` entry). Inventory merged with #2217 → `3a3d4c62`. `po` read the file against the brief; `po` did not query `navora-staging` and did not run tests; staging counts are `eng`'s read-only reading.
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| T1 one row per step incl. planning sub-steps | met | §2 rows 1–13 and P1–P8 (automatic proposal P3, week P4, travel time P5, redistribution P7, cover P8) |
+| T2 click path, status, evidence, AI label | met | §2 columns; IMPLEMENTED on staging only with smoke path or rows (shift variant, paths 1–3) |
+| T3 what each gap waits for | met | §2 last column (founder, `clinical`, `lca`, D-41, `po` + `aia`/`cra`) |
+| T4 smoke coverage | met | §3 (paths 1–3 cover shifts; no path for the outpatient chain) |
+| T5 proposed order | met | §4 (TEAM-1, TEAM-2, TEAM-AUTOPLAN-0, -1..3, later) |
+| T6 documentation only | met | #2217 files: `docs/engineering/TEAM_FLOW_INVENTORY.md`, one journal file |
+
+**Decisions by `po` from it:** order TEAM-1 → TEAM-2 → TEAM-AUTOPLAN-0 (ADR + AIG1 question, docs, may run in parallel) → TEAM-AUTOPLAN-1..3. [`TEAM-1.md`](TEAM-1.md) approved. §5 (15 staging accounts with the public seed password): `po` reads the founder's standing order FE-086b (1) as covering the lock; founder sets the new `opsbs`/`assistbs` secrets himself. Step 1a (client's own care request) and the second Basel team (P8) are `po` decisions placed with TEAM-2. §6 deviation ADR-190 point 4 vs FE-086a (b): documented, nothing changed; `eng` may correct ADR-190's wording in a docs PR.
