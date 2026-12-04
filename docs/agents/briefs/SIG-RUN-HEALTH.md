@@ -86,7 +86,7 @@ Value 1 and 2 protected indirectly (P1 reaches the team on time, and a delay is 
 
 **Acceptance criteria (fixed):**
 
-- **A1 Measure (CGR-326):** lateness of an organisation = the gap since its last **committed evaluation** (`signal_evaluations.evaluated_at`, written by the cron run and by the page poll inside the evaluating transaction). A cancelled, failed or never-started run is therefore reported by construction; a lock-skip covered by a poll is not a gap. No separate «harmless skip» rule. `signal_scheduler_runs` and CR-077 («läuft nicht», 5 min) stay unchanged for «is the scheduled evaluator running». No change to how signals are computed, to cadence, thresholds, recipients, routing; `private.evaluate_signals` stays unchanged (pgTAP equivalence as in 209/210: same signals, deliveries, escalations with and without the recorder).
+- **A1 Measure (CGR-326):** lateness of an organisation = the gap since its last **committed evaluation**: the moment an evaluation by the cron run or by the page poll is committed, not when it starts (`signal_evaluations.evaluated_at` holds the start of the evaluating transaction and can lie earlier; it is not the measure point). *Wording corrected 2026-12-04 20:05, founder order; see «PO wording correction 2026-12-04 20:05» below.* A cancelled, failed or never-started run is therefore reported by construction; a lock-skip covered by a poll is not a gap. No separate «harmless skip» rule. `signal_scheduler_runs` and CR-077 («läuft nicht», 5 min) stay unchanged for «is the scheduled evaluator running». No change to how signals are computed, to cadence, thresholds, recipients, routing; `private.evaluate_signals` stays unchanged (pgTAP equivalence as in 209/210: same signals, deliveries, escalations with and without the recorder).
 - **A2 Limit and window (`cra`, PROVISIONAL technical limit):** **L_live = greater than 2 × `private.signal_evaluator_interval()`** (today > 120 s), as an expression, never a literal. **W = the current Europe/Zurich day.** The clinically tolerable P1 delay is UNKNOWN (owner `clinical`, D-27); this package sets no clinical number.
 - **A3 Live and after the fact (AUT-316, CGR-326):** the reader shows «verzögert» while the gap at read time exceeds L_live (no write); after the evaluator is back, «heute verzögert» stays for the rest of W with the time span (Operations/admin line), and clears by itself at the end of W. No acknowledgement, no new channel, push or e-mail (AUT-314).
 - **A4 State order (CGR-326; words by `uxa`):** «Status unbekannt» → «läuft nicht» (CR-077, unchanged) → «verzögert» → «heute verzögert» → normal. One line, one component per place (UXR-395 P-1); never two boxes for one evaluator.
@@ -106,3 +106,13 @@ Value 1 and 2 protected indirectly (P1 reaches the team on time, and a delay is 
 **Vision check:** value 1/2 protected (a P1 that may be late is visible to the people who act on it); value 4 (the team sees its own safety pipeline, no dispatcher relays it); value 5 (nobody reads `cron.job_run_details`). No money flow, no new personal data, no AI model.
 
 AI label: fixed, checkable rules; no model; no test substitute; synthetic data only; D-35 rule A unchanged.
+
+## PO wording correction 2026-12-04 20:05 (PO live session, founder order «ja korrigiere die fehlermeldung»)
+
+**Why:** `eng` (comment on #2203, 2026-12-04 18:39 UTC) reported that the parenthesis in A1 named `signal_evaluations.evaluated_at` as the committed evaluation, but in the code that field holds the **start** of the evaluating transaction (IMPLEMENTED fact as reported by `eng`, not re-checked by `po` in the database). Brief and code disagreed; the brief was wrong, not the code.
+
+**What changed:** only the parenthesis of A1. The measure stays the one A1 always named in bold: the gap since the last **committed** evaluation. The measure point is the commit, not the transaction start and not the field `evaluated_at`. HOW the commit time is captured is `eng`'s decision (FE-089). No other criterion changed; no criterion added; the fixed residual list A1–A10 stays closed (FE-089 (3)).
+
+**Not decided here:** whether commit-to-commit is the clinically intended measure of CGR-326 is `cra`'s question at the gate window (`eng` asked it on #2203); `po` does not answer it (D-27). The clinically tolerable P1 delay stays UNKNOWN (A2).
+
+AI label: documentation only; fixed, checkable rules; no model; no test substitute; synthetic data only; D-35 rule A unchanged.
