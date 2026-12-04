@@ -1,6 +1,6 @@
 # NAVORA design system
 
-**Owner:** UX/UI Design Architect (`uxa`, owner 2026-10-27) · **Version:** 157 (seeded by `po` 2026-10-27 10:40 CET as version 0; maintained by `uxa` from 2026-10-27 10:42 CET) · **Status of each part:** IMPLEMENTED (in code today), PLANNED (in an approved brief), OPEN (no brief yet).
+**Owner:** UX/UI Design Architect (`uxa`, owner 2026-10-27) · **Version:** 158 (seeded by `po` 2026-10-27 10:40 CET as version 0; maintained by `uxa` from 2026-10-27 10:42 CET) · **Status of each part:** IMPLEMENTED (in code today), PLANNED (in an approved brief), OPEN (no brief yet).
 
 **Companion build specification (2026-11-03, for M2 to M8, #832):** [`NAVORA_DESIGN_SYSTEM_V1.md`](NAVORA_DESIGN_SYSTEM_V1.md) (token values, CSS, components with states, phone and desktop systems, marketing extension), [`NAVORA_SCREEN_CATALOG.md`](NAVORA_SCREEN_CATALOG.md) (every screen), [`NAVORA_INFORMATION_ARCHITECTURE.md`](NAVORA_INFORMATION_ARCHITECTURE.md) (surfaces, roles, navigation, website sitemap). This file keeps the behaviour rules.
 
@@ -144,6 +144,7 @@ Status: the principle is binding from 2026-10-27. On `/field` it is PLANNED in U
 - **One spelling for a time span** (PROPOSED, `uxa` 2026-11-27 04:41, UXR-299; first case the HD-3s-F2 order flow, #1808 `fcfebf8d`): a clock span of one block is written «07:00–11:30» (en dash, no spaces); two blocks are joined by « und »; a spaced « – » is used only where one side holds a space (date with time, «Mo 22:00 – Di 07:00»; date spans «03.12. – 05.12.»). One formatter in the app and one helper in the database produce it, so a summary, an order sentence, a list card and a day card show the same string for the same fact. Today the app uses both forms (OPEN).
 
 - **A click-path guide names what the screen shows** (PROPOSED, `uxa` 2026-12-02 15:54, UXR-375; first case `docs/product/HEIM-DP_RUNDGANG.md`): a walk-through, help text or support answer names a control by its visible label and a field by its visible label («entfernen» next to the name, field «Personen»), never by its `aria-label` or an internal name; when a step repeats many times (cleanup), the guide says roughly how many times.
+- **A text that names a page uses its menu label** (PROPOSED, `uxa` 2026-12-04 21:50, UXR-404; extends «One label per page» to running text; first case the «läuft nicht» lines of the signal evaluator, CGR-329 (b)): a sentence that sends the reader to a page («solange … geöffnet ist») names it by its `PAGE_LABEL` («Dein Team», «Mein Tag», «Ausnahmen»), built from the constant, never by its path, an internal name («Operations», «Einsatz») or «eine NAVORA-Seite» when only some pages qualify. Substance of a safety text stays with `cra`.
 - **Examples never carry sensitive data** (PROPOSED, `uxa` 2026-11-13 16:20, UXR-192): sample text in wireframes, placeholders, hints and e2e fixtures contains no absence reason («Krankmeldung»), no diagnosis and no real-looking name; an absence is «Ausfall» or «1 Person fehlt». `lca` confirms.
 - **BK labels, one per action** (PROPOSED, `uxa` 2026-11-13 16:20, UXR-194; IMPLEMENTED labels win): «Einsatz starten» (not «Einchecken», code `features/field/rules.ts`); «Bestätigen & Absenden» (order summary); «Übernehmen» or «Schicht übernehmen» (OPEN, `po` picks one); «Ablehnen»; «Angebot für euer Team bis 14:45» (not «Exklusiv für euch»); «Freigeben & Signieren» (report). A wireframe or brief that uses another word is corrected to this list.
 
@@ -248,6 +249,7 @@ Status: the principle is binding from 2026-10-27. On `/field` it is PLANNED in U
 
 ## Change log
 
+- 2026-12-04 21:50 CET (`uxa`): version 158. §4 new PROPOSED rule «a text that names a page uses its menu label» (UXR-404, CGR-329 (b)). Version 157 (21:41) is published in this PR, not in #2206. No token change.
 - 2026-12-04 21:41 CET (`uxa`): version 157. §3 «technical condition of the signal system»: status after the `uxa` gate on #2203 `3d678c2d` (built on the branch); UXR-401 to UXR-403 OPEN. No token change.
 - 2026-12-04 18:01 CET (`uxa`): version 156. §3 «technical condition» rule: status PLANNED on draft #2203 (SIG-RUN-HEALTH A4–A7 adopt P-1 to P-4); two additions OPEN: a team-screen line names the next step without a time it does not show (UXR-396, UXR-397), and two retry buttons in one section have distinct accessible names (UXR-399). No token change.
 - 2026-12-04 15:24 CET (`uxa`): version 155. §3 new PROPOSED rule «a technical condition of the signal system is told apart from a patient signal» (UXR-394, UXR-395; draft SIG-RUN-HEALTH; benchmark IEC 60601-1-8 classes). UXR-389, UXR-390 closed (HEIM-VIEWS-F3 merged `af143315`); the §1 v153 retry label and §5 v152 layout (A) are IMPLEMENTED on `/heim`. No token change.
