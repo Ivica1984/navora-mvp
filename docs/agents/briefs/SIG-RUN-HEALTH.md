@@ -128,3 +128,15 @@ AI label: documentation only; fixed, checkable rules; no model; no test substitu
 **Recorded, not this package:** `eng` observation (journal 2026-12-04 21:20) that a second no-show of Testfall 08 on the same day breaks later plan saves of that case in `vis1`/`vis2` e2e (cause UNKNOWN); named follow-up **E2E-TF08-ORDER** for `eng` after the merge.
 
 AI label: fixed, checkable rules; no model; no test substitute; synthetic data only; D-35 rule A unchanged.
+
+## PO status 2026-12-04 22:39 (scheduled PO run; signal (b): both gate lines on `3d678c2d`)
+
+**Merged, not accepted.** `cra-gate: #2203 3d678c2d clear` ([7423719744](https://github.com/Ivica1984/navora-mvp/pull/2203#issuecomment-7423719744)) and `uxa-gate: #2203 3d678c2d clear` ([7423701656](https://github.com/Ivica1984/navora-mvp/pull/2203#issuecomment-7423701656), [7423728591](https://github.com/Ivica1984/navora-mvp/pull/2203#issuecomment-7423728591)); PO_MERGE_PROCESS §4 conditions 1–7 met ([record](https://github.com/Ivica1984/navora-mvp/pull/2203#issuecomment-7425008778)). #2203 merged on head `3d678c2d` → `9269f902`. Founder order FE-152 (build to the end, then to `po`) was already met on that head. PO did not run tests locally.
+
+**Open for acceptance (A10):** `ci` green on the merge commit; the `staging` job log shows 20261021000206 applied to `navora-staging`; full `staging-smoke` on the merge commit or later; `eng` reports Render app commit and database version; `ci-repeat` 10/10 (`db`, `e2e`) inside the ADR-198 window. Then evidence table and `ABNAHMEAKTE.md`.
+
+**Named follow-ups (no merge condition, FE-089 (3)):**
+- **SIG-RUN-HEALTH-F1** (CGR-328, advisory S3; before «released for real persons and data»): no false delay after one swallowed recorder error (`t_prev` from the later of commit and evaluation), and a recorder that failed on the last commit is visible on the Operations line; pgTAP as `cra` names it.
+- **SIG-RUN-HEALTH-F2** (wording and place; words `uxa`, safety `cra`): CGR-329 (a) = UXR-396, (b) name the pages that keep the evaluation running («Team, Einsatz oder Operations»); UXR-401 place of the amber items on `/operations` (`cra` decides the position of a safety signal); UXR-402 never-answering poll on `/team`; UXR-403 read time or poll on `/operations` and `/admin`.
+- **UXR-397, decided by `po`:** when the line reads «läuft nicht», the team's next step is to keep one of the pages Team, Einsatz or Operations open and to tell Operations of its organisation (`cra` CGR-329 (c)); `uxa` writes the words in F2. No new recipient, no new notification.
+- Clinically tolerable P1 delay stays UNKNOWN (owner `clinical`, D-27); the limit stays technical and PROVISIONAL (CR-295).
