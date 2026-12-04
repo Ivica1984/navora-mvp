@@ -76,3 +76,7 @@ More care time and continuity only indirectly: reliable signals at the same minu
 
 1. After step 1: which part dominates (rule read, kind mapping, untaken loop, outside delivery)? Name it in the measurement file before choosing 4.2/4.3.
 2. Does an overrunning pg_cron run (> 60 s) still deliver exactly once? Criterion (3) must show it.
+
+## PO status
+
+**2026-12-04 04:39 Europe/Zurich (scheduled PO run; signal (a) `Paket prüfbereit:` on #2185, head `2001e0f6`):** gate window open on `2001e0f6`; `cra` started ca. 04:40 (FE-091 (bg)). **Criterion (4), PO reading (clarification, no scope change):** the premise «`effective_exception_rules` and `signal_kind_of` drop from O(rows) to O(organisations)» was already true before this package (measurement file). Criterion (4) is read as: **O(rows) calls in one run drop to O(candidates/organisations), counted per function.** Bound: `order_member_step` calls ≤ candidate take visits (pgTAP 208: 61 → 1 on the CI seed); regression guard `effective_exception_rules` ≤ 3 per evaluation. Open question 1 answered by the measurement file (take branch dominates); open question 2 answered by `eng` (pg_cron 1.6.4, 0 overlapping runs in 24 h on `navora-staging`; pgTAP 210 B3, concurrency step) and put to `cra` as review question 3. Merge when `cra-gate: #2185 2001e0f6 clear` is posted and PO_MERGE_PROCESS §4 holds. PO status: **in-review** (not merged, not accepted). PO did not run tests locally.
