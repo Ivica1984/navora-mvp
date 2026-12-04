@@ -1104,6 +1104,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - AUT-316: agreed by `eng`. AUT-317: closed as moot (founder secrets set; paths 19–21 green as `eng` reports).
 - **Catalogue:** unchanged. Stage 1 synthetic only; real data stage 0.
 
+**SIG-RUN-HEALTH approved and in build (`aia` 2026-12-04 20:19, review 139):**
+- Label check: approved brief (A1–A10) and draft #2203 are fixed rules; no model, no provider, no data moved (D-35 rule A); no `aia` gate.
+- Controls «lateness from the gap and the clock», «show a delay live» (AUT-316), «report on the existing line, no acknowledgement» (AUT-314) and «the team sees its own pipeline health, booleans only» (AUT-315) are now in the approved brief (PLANNED) and in build on #2203; IMPLEMENTED only on acceptance.
+- **Catalogue:** unchanged. No agent added. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1244,3 +1249,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-04 02:19 | `aia` | §12: block «SIG-JOB-COST and STG-SMK-SELECT»: label check (fixed rules and test code, no model, no `aia` gate); control «a time-triggered safety check keeps its full periodic pass» recorded; control «a safety monitor reports how late it is, not only whether it ran» proposed (AUT-313, PROPOSED, medium); AUT-309 and AUT-310 closed with #2167. No agent added or removed |
 | 2026-12-04 14:19 | `aia` | §12: block «SIG-RUN-HEALTH drafted»: label check (fixed rules, no `aia` gate); control «lateness from the gap and the clock, never only from the late run» recorded (from `eng` #2197); controls «show a delay live» (AUT-316, PROPOSED, medium) and «the team sees its own pipeline health» (AUT-315, PROPOSED, medium) proposed. No agent added or removed |
 | 2026-12-04 15:22 | `aia` | §12: block «SIG-RUN-HEALTH drafted», progress: `eng` answer to AUT-315 (booleans-only team reader `my_signal_run_state()`, no per-person fields; leaner variant: extend `my_push_state()`) and AUT-316 (agreed) recorded; AUT-317 closed as moot (founder staging secrets set, paths 19–21 green as reported). No agent or control added or removed |
+| 2026-12-04 20:19 | `aia` | §12: block «SIG-RUN-HEALTH approved and in build»: AUT-313–AUT-316 recorded as taken into the approved brief (A1–A7) and in build on #2203 (as read, `09bfaadd`); label check unchanged (fixed rules, no `aia` gate). No agent or control added or removed |
