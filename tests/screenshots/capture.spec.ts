@@ -9,6 +9,8 @@ import {
   evaluateNow,
   holdEvaluationLock,
   restoreReaders,
+  restoreSchedulerRun,
+  schedulerRunAt,
   untilDelayRecorded,
   type HeldLock,
 } from "../e2e/support/sig-run-health";
@@ -234,7 +236,7 @@ for (const viewport of VIEWPORTS) {
 // (Operations), at 390 and 1440: «Status unbekannt», «verzögert», «heute verzögert», «läuft nicht». The states are
 // brought about through the real chain (fixtures in tests/e2e/support/sig-run-health.ts; this job's own stack) and
 // undone afterwards. Each capture waits for its state; «läuft nicht» is retried up to three times because the next cron
-// minute restores the scheduler's run. Same render-error and contrast rules as every other capture.
+// minute restores the scheduler's run; the run time taken before is put back at the end. Same render-error and contrast rules as every other capture.
 for (const viewport of VIEWPORTS) {
   test(`SIG-RUN-HEALTH: evaluator line states on /team and /operations at ${viewport.name}`, async ({ browser }) => {
     test.setTimeout(240_000);
@@ -254,6 +256,7 @@ for (const viewport of VIEWPORTS) {
       findings.push(...(await capture(ops, "/operations", fileName("operations", `/operations_lauf_${state}`, viewport.name), errors)));
     };
     let lock: HeldLock | null = null;
+    const ranAt = schedulerRunAt();
     try {
       clearTodayDelay();
       evaluateNow();
@@ -292,6 +295,8 @@ for (const viewport of VIEWPORTS) {
     } finally {
       await lock?.release();
       clearTodayDelay();
+      // The next test (the other viewport) starts within the same minute: «läuft» again before it.
+      restoreSchedulerRun(ranAt);
       await Promise.all(contexts.map((c) => c.close()));
     }
     reportContrast("sig-run-health", viewport.name, findings);

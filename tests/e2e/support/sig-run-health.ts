@@ -54,9 +54,23 @@ export const backdateEvaluation = () =>
           where organization_id = '${ORG_A}';
         commit;`);
 
+/** The scheduler's last run of organisation A as stored now (ISO text; '' when it has none). */
+export const schedulerRunAt = () =>
+  psql(`select coalesce(max(ran_at)::text, '') from private.signal_scheduler_runs where organization_id = '${ORG_A}';`);
+
 /** CR-077: the scheduler's last run of organisation A moved 10 minutes back («läuft nicht» until the next cron minute). */
 export const backdateSchedulerRun = () =>
   psql(`update private.signal_scheduler_runs set ran_at = now() - interval '10 minutes' where organization_id = '${ORG_A}';`);
+
+/**
+ * Undo `backdateSchedulerRun`: the run time taken before it (`schedulerRunAt`) comes back unless cron has written a
+ * newer one since. Without it a test started within the same minute would still read «läuft nicht».
+ */
+export const restoreSchedulerRun = (before: string) => {
+  if (!before) return;
+  psql(`update private.signal_scheduler_runs set ran_at = greatest(ran_at, '${before}'::timestamptz)
+          where organization_id = '${ORG_A}';`);
+};
 
 export type HeldLock = { release: () => Promise<void> };
 
