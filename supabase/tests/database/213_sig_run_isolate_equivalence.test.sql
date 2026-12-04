@@ -3,9 +3,10 @@
 -- evaluation time and scheduler-run time exactly as before. Pattern and fixture of pgTAP 210 (SIG-JOB-COST Part B): the
 -- same seeded state and the same private.now() sequence run three times through the scheduled entry point
 -- private.evaluate_all_signals(), each time in a subtransaction that is rolled back afterwards:
---   OLD    private.evaluate_all_signals re-created from its frozen 0064 body (lines 169–186, the whole create; the only
---          edit is a space in «private.evaluate_signals (org, true)», which PostgreSQL ignores, so the CGR-110 guard of
---          tests/unit does not read the frozen text as a call of this file);
+--   OLD    private.evaluate_all_signals re-created from its frozen pre-0207 definition: the 0064 body (lines 169–186) as
+--          migration 0067 (ADR-081) rewrote it, i.e. «now()» → «private.now()»; the only other edit is a space in
+--          «private.evaluate_signals (org, true)», which PostgreSQL ignores, so the CGR-110 guard of tests/unit does not
+--          read the frozen text as a call of this file;
 --   MUTANT the same frozen body that leaves organisation A out of the loop (proves the harness sees a difference);
 --   NEW    the live function (0207).
 -- After every step a page poll of A and S at the same minute must write nothing (no second delivery). Only A (…011)
@@ -70,7 +71,7 @@ create function pg_temp.v(p_name text) returns uuid language sql immutable as $$
 $$;
 
 
--- Frozen 0064 definition (lines 169–186), the whole create statement ------------------------------------------------
+-- Frozen pre-0207 definition (0064 lines 169–186 after the 0067 rewrite), the whole create statement--------------------------------------------
 create temp table frozen (name text primary key, def text);
 insert into frozen values (
   'old', $frozen$
@@ -85,7 +86,7 @@ begin
   for org in select o.id from public.organizations o order by o.id loop
     n := n + private.evaluate_signals (org, true);
     -- SIG2-11 (ADR-078): this run is the scheduled evaluator (page polls call evaluate_signals directly).
-    insert into private.signal_scheduler_runs (organization_id, ran_at) values (org, now())
+    insert into private.signal_scheduler_runs (organization_id, ran_at) values (org, private.now())
     on conflict (organization_id) do update set ran_at = excluded.ran_at;
   end loop;
   perform private.push_dispatch_kick();
@@ -289,7 +290,7 @@ create function pg_temp.at_step(p_at text, p_visit text) returns bigint language
 -- B7: the comparison ---------------------------------------------------------------------------------------------
 select ok(not (pg_temp.r('old') ->> 'live_body')::boolean and not (pg_temp.r('mutant') ->> 'live_body')::boolean
           and (pg_temp.r('new') ->> 'live_body')::boolean,
-          'B7 harness: OLD and MUTANT ran the frozen 0064 entry point, NEW the live 0207 entry point');
+          'B7 harness: OLD and MUTANT ran the frozen pre-0207 entry point, NEW the live 0207 entry point');
 select is(jsonb_array_length(pg_temp.r('new') -> 'steps'), 19, 'B7 harness: all 19 steps ran in every run');
 select is((select count(*) from jsonb_array_elements(pg_temp.r('old') -> 'steps') with ordinality o(s, i)
            join jsonb_array_elements(pg_temp.r('new') -> 'steps') with ordinality n(s, i) using (i)

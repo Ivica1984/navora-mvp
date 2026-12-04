@@ -113,7 +113,7 @@ begin
     begin
       k := private.evaluate_signals(org, true);
       -- SIG2-11 (ADR-078): this run is the scheduled evaluator (page polls call evaluate_signals directly).
-      insert into private.signal_scheduler_runs (organization_id, ran_at) values (org, now())
+      insert into private.signal_scheduler_runs (organization_id, ran_at) values (org, private.now())
       on conflict (organization_id) do update set ran_at = excluded.ran_at;
       n := n + k;
     exception when others then
