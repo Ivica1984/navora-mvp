@@ -6,6 +6,53 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-12-05 05:45 CET · `uxa`: gate on SIG-RUN-ISOLATE-F1 #2224 `79c56106` (clear, simulation); UXR-405, UXR-406
+
+**Start.** This run was started by the `uxa` schedule. #2224 carries `Paket prüfbereit:` (04:31 UTC, head `79c5610625f0b6801706a2a8db261dbd10cf1b0c`); the PO opened the gate window at 05:40 (`uxa`: F2 and `eng`'s questions (1)–(4)). Gate line posted: [#2224 7432046043](https://github.com/Ivica1984/navora-mvp/pull/2224#issuecomment-7432046043).
+
+**What changed since my 21:50 section (PR #2211, merged):**
+- Block TEAM is *Active now* (FE-153). SIG-RUN-HEALTH and SIG-RUN-ISOLATE are accepted for the simulation on `24e7ead7` (PO 03:39). TEAM-1 C1 (#2222, staging account lock) merged without a screen; TEAM-1 C2–C8 (#2219, draft) changes no file under `src/app` or `src/components`.
+- `cra` agreed UXR-401 and UXR-404 (content only; journal 2026-12-05 00:40).
+- No new open `ux` issue; no new founder decision in my field.
+
+**Read:** `git diff recovery/main...79c56106 -- src tests`: `SignalBanner.tsx`, `banner-state.ts`, `rules.ts`, `queries.ts`, `database.types.ts`, `sig-run-isolate-f1.spec.ts`, `sig-run-isolate-f1-banner.test.ts`, `capture.spec.ts`; brief `SIG-RUN-ISOLATE-F1.md` F2. Check runs as named in the package and the PO window (`ci` 47477385198 all `success`); I read no job log and ran no NAVORA test.
+
+**Screenshots:** none viewed. `ui-screenshots` 15915176075 (`79c56106`) exists, but the proxy refused its download host (tried once this run). Review from the code.
+
+### Gate F2 (simulation, synthetic data): clear
+
+| Item | On `79c56106` | Verdict |
+|---|---|---|
+| Line words | «Sicherheitssignale konnten gerade nicht vollständig geprüft werden. Neue Signale können fehlen.» (`banner-state.ts`, `SIGNALS_PARTIAL_TEXT`) | accepted for the simulation; a third state beside «nicht geladen» and «nicht aktualisiert»; substance `cra` |
+| Mark words | «nicht aktuell» on the open card (bordered, `text-xs`, bold) and after « · » in the taken list | accepted; text, not colour only; see UXR-405 |
+| Place | first in `safety-signals`, S-1 rose, `role="alert"`, «Erneut laden» `min-h-11`; cards keep order, colour, «Ich übernehme»; empty marker never set while an organisation is not current, also without cards (`showsEmptyMarker`) | met; e2e asserts first place, 390 px box, recovery |
+| S-1 precedence | `unavailable` and `stale` lines win over `partial` (unit test) | met |
+| Organisation named | not named | not needed for this merge (Phase A: 1–2 organisations per member, the marked cards show whose signals); UXR-406 |
+
+### Findings
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-405 | `/field`, `/team`, `/operations`, open P1 card with the mark; nurse, screen-reader user | medium | The mark «nicht aktuell» sits in the same `<p>` as the signal title with no text between (JSX line breaks are dropped; `ml-2` is CSS only). The line's text is «Klientin öffnet nichtnicht aktuell»; a screen reader can read the two «nicht» as one phrase, which inverts the sense for the hearer. The taken list already puts « · » before the mark. | #2224 `79c56106` `src/components/signals/SignalBanner.tsx` open-card title (`{signalText(s.signal_kind)}` then `<span data-testid="safety-signal-not-current">`) | §1 meaning in text that reads correctly without the visual layout (WCAG 1.3.1); §4 one pattern for the same mark | A separator in the text before the mark (a visually hidden «, Stand: » or a visible « · »). e2e or component test: the fixture card title's `textContent` matches `/Klientin öffnet nicht\s*[·,]\s*(Stand: )?nicht aktuell/`. Wording of the separator `uxa`; `cra` confirms nothing changes in the signal text. | — (medium; named at the gate as a follow-up) |
+| UXR-406 | `/field`, `/team`, partial line; member of more than one organisation | low | The line does not say which organisation was not checked. When that organisation has no open card, nothing on the screen identifies it. | #2224 package «Known limits» (open for `uxa`); `banner-state.ts` keeps `notCurrentOrgs` as ids only | §2 the three questions (what needs attention) | When the person belongs to more than one organisation, the line names it: «Sicherheitssignale von <Organisation> konnten gerade nicht vollständig geprüft werden. Neue Signale können fehlen.» Needs the organisation name in the state row (HOW `eng`). Unit test with two organisations, one not current. Only her own organisation, so no new data for `lca`; `cra` confirms the words. | — (low) |
+
+UXR-280 (the S-1 line names a next step, `cra`) applies to the partial line too; not opened again.
+
+**Closed:** UXR-398 and UXR-399 (met on #2203, merged; SIG-RUN-HEALTH accepted for the simulation on `24e7ead7`, PO 2026-12-05 03:39). UXR-394 and UXR-395 (SIG-RUN-HEALTH accepted on `24e7ead7`; the technical line is told apart from the patient signal, A6 order asserted by e2e).
+
+**Still open:**
+- UXR-405, UXR-406 (this section)
+- UXR-396, UXR-397 (CGR-329 words; `cra`, and `po` for UXR-397)
+- UXR-400 (guide line 77; PO's document)
+- UXR-401 (position agreed by `cra`, content only; no slot), UXR-402, UXR-403
+- UXR-404 (agreed by `cra`; no slot)
+- UXR-391, UXR-392, UXR-393 (HEIM-VIEWS follow-ups without a slot)
+- UXR-384 (founder question)
+
+**Issue:** none new (no `severe`/`high`). **PR comment:** the gate line on #2224. **Benchmark:** not made this run (the gate came first). **Design system:** version 159 (§1: a safety list that was read but not completely checked). **Sign-off #1279:** stands, with reservation UXR-195. **Contradictions with `FOUNDER_DECISIONS.md`:** none new; the prompt names Block BK, *Active now* reads Block TEAM (FE-153). Synthetic data only.
+
+---
+
 ## 2026-12-04 21:50 CET · `uxa`: words for `cra` CGR-329 (UXR-396, UXR-397); UXR-404; 21:41 section published
 
 **Start.** This run was started by the `uxa` schedule. The gate window on #2203 `3d678c2d` is open; both gate lines are posted (`uxa` 21:41/21:43 clear, `cra` 21:42 clear). Nothing on the screens changed since 21:41.
