@@ -10,6 +10,9 @@ set -euo pipefail
 : "${DB_URL:?DB_URL is required}"
 APPLY="${APPLY:-false}"
 case "$APPLY" in true|false) ;; *) echo "accounts-lock: APPLY must be true or false" >&2; exit 2 ;; esac
+# Only scripts/staging/accounts-lock-test.sh (local seed in CI) sets this; the staging workflow never does.
+LOCAL_SEED="${ACCOUNTS_LOCK_LOCAL_SEED:-false}"
+case "$LOCAL_SEED" in true|false) ;; *) echo "accounts-lock: ACCOUNTS_LOCK_LOCAL_SEED must be true or false" >&2; exit 2 ;; esac
 
 major="$(psql --version | sed -E 's/^[^0-9]*([0-9]+).*/\1/')"
 if [ "${major:-0}" -lt 16 ]; then
@@ -21,6 +24,7 @@ has_opsbs=false; [ -n "${STAGING_SMOKE_PW_OPSBS:-}" ] && has_opsbs=true
 has_assistbs=false; [ -n "${STAGING_SMOKE_PW_ASSISTBS:-}" ] && has_assistbs=true
 export STAGING_SMOKE_PW_OPSBS="${STAGING_SMOKE_PW_OPSBS:-}" STAGING_SMOKE_PW_ASSISTBS="${STAGING_SMOKE_PW_ASSISTBS:-}"
 
-echo "accounts-lock: apply=$APPLY, opsbs secret present=$has_opsbs, assistbs secret present=$has_assistbs"
+echo "accounts-lock: apply=$APPLY, local_seed=$LOCAL_SEED, opsbs secret present=$has_opsbs, assistbs secret present=$has_assistbs"
 psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v apply="$APPLY" -v has_opsbs="$has_opsbs" -v has_assistbs="$has_assistbs" \
+  -v local_seed="$LOCAL_SEED" \
   -f "$(dirname "$0")/accounts-lock.sql"

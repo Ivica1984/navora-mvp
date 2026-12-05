@@ -29,11 +29,26 @@ insert into lock_seed values ('navora-local-only');
 create temp table lock_keep (email text primary key, has_secret boolean not null) on commit drop;
 insert into lock_keep values ('opsbs.test@navora.test', :has_opsbs), ('assistbs.test@navora.test', :has_assistbs);
 
+-- Keep-list (PO 2026-12-05 02:39): the accounts every staging-smoke path signs in with (repository secrets
+-- STAGING_SMOKE_PW_PFLEGE, _PFLEGEBS, _KUNDEBS, _MITARBEIT, _STATIONSLEITUNG; stationsleitung2 shares the station
+-- secret). On navora-staging they already have their own passwords (read 2026-12-05 03:20), so the rule above never
+-- selects them. Should one of them still accept the seed password, the run aborts instead of banning it, so the lock
+-- can never break a smoke path or the founder's tour. Only the CI test against the local seed (where every seed account
+-- has the seed password) sets local_seed=true to let the rule run over them.
+create temp table lock_protect (email text primary key) on commit drop;
+insert into lock_protect values ('pflege.test@navora.test'), ('pflegebs.test@navora.test'),
+  ('kundebs.test@navora.test'), ('mitarbeit.test@navora.test'), ('stationsleitung.test@navora.test'),
+  ('stationsleitung2.test@navora.test');
+select set_config('accounts_lock.local_seed', :'local_seed', true) \g /dev/null
+
 -- Before: which accounts accept the seed password. A hash that is not bcrypt («$2…») cannot accept it (crypt() would
--- raise «invalid salt» on it), and an account without a hash cannot sign in with a password at all.
+-- raise «invalid salt» on it), and an account without a hash cannot sign in with a password at all. The bcrypt test is
+-- a CASE, never `like … and crypt(…)`: SQL does not promise the order in which AND operands or WHERE quals are
+-- evaluated, and navora-staging holds 15 `@navora.test` accounts with an empty hash (read 2026-12-05 03:20).
 create temp table lock_before on commit drop as
 select u.id, u.email, coalesce(u.encrypted_password like '$2%', false) as has_pw,
-       (u.encrypted_password like '$2%' and u.encrypted_password = extensions.crypt(s.pw, u.encrypted_password)) as seed_pw,
+       case when u.encrypted_password like '$2%'
+            then u.encrypted_password = extensions.crypt(s.pw, u.encrypted_password) else false end as seed_pw,
        (u.banned_until is not null and u.banned_until > now()) as banned
   from auth.users u cross join lock_seed s
  where u.email like '%@navora.test';
@@ -67,8 +82,8 @@ update auth.users set encrypted_password = extensions.crypt($1, extensions.gen_s
 create temp table lock_banned on commit drop as
 select u.id from auth.users u cross join lock_seed s
  where u.email like '%@navora.test'
-   and u.encrypted_password like '$2%'
-   and u.encrypted_password = extensions.crypt(s.pw, u.encrypted_password);
+   and case when u.encrypted_password like '$2%'
+            then u.encrypted_password = extensions.crypt(s.pw, u.encrypted_password) else false end;
 -- A kept account without its secret is banned even if its hash changed (fail closed: nobody holds its password).
 insert into lock_banned
 select u.id from auth.users u join lock_keep k on k.email = u.email
@@ -85,10 +100,17 @@ declare
   v_open int;
   v_sessions int;
   v_kept_banned int;
+  v_protected int;
 begin
+  select count(*) into v_protected from auth.users u join pg_temp.lock_protect p on p.email = u.email
+   where u.id in (select id from pg_temp.lock_banned);
+  if v_protected <> 0 and current_setting('accounts_lock.local_seed') <> 'true' then
+    raise exception 'accounts-lock: % keep-list account(s) still accept the seed password; nothing changed (give them their own password first)', v_protected;
+  end if;
   select count(*) into v_open from auth.users u cross join pg_temp.lock_seed s
-   where u.email like '%@navora.test' and u.encrypted_password like '$2%'
-     and u.encrypted_password = extensions.crypt(s.pw, u.encrypted_password)
+   where u.email like '%@navora.test'
+     and case when u.encrypted_password like '$2%'
+              then u.encrypted_password = extensions.crypt(s.pw, u.encrypted_password) else false end
      and (u.banned_until is null or u.banned_until <= now());
   if v_open <> 0 then
     raise exception 'accounts-lock: % account(s) still sign in with the seed password', v_open;
