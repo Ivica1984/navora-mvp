@@ -133,6 +133,12 @@ async function rememberNewAbsences(email: string, before: string[]) {
 const card = (page: Page, slot: DaySlot) =>
   page.getByRole("list", { name: "Einsätze" }).getByRole("article", { name: new RegExp(`${slot.from} – ${slot.to}.*${LAST}`) });
 
+// The /field day list is the team's day (field_visits: every visit of her teams); a card names who is responsible in
+// its «Verantwortlich» row: «du», «Teammitglied», or «noch niemand – im Team klären» (field-client.tsx Row).
+const RELEASED = "noch niemand – im Team klären";
+const responsibleRow = (page: Page, slot: DaySlot) =>
+  card(page, slot).locator("div").filter({ has: page.locator("dt", { hasText: /^Verantwortlich$/ }) }).locator("dd");
+
 async function openInTeam(page: Page) {
   const team = page.getByTestId("open-in-team");
   await expect(team).toBeVisible();
@@ -185,12 +191,14 @@ test("TEAM-2 A1 at 390 px: the care assistant's absence releases her visit once 
   const assistant = await phone(browser, ASSISTANT);
   await assistant.goto(`/field?datum=${slot.day}`);
   await expect(card(assistant, slot), "A1: the planned visit is in her day").toHaveCount(1);
+  await expect(responsibleRow(assistant, slot), "A1: she is responsible before").toHaveText("du");
 
   const before = await ownAbsenceIds(ASSISTANT);
   await recordOwnAbsence(assistant, ASSIST_BS, slot.day);
   await rememberNewAbsences(ASSISTANT, before);
   await assistant.reload();
-  await expect(card(assistant, slot), "A1: the absent care assistant no longer has the visit").toHaveCount(0);
+  // A1 «no longer has it»: the card stays in the team's day, no longer hers (the list is the team's day, not hers).
+  await expect(responsibleRow(assistant, slot), "A1: the absent care assistant is no longer responsible").toHaveText(RELEASED);
   const team = await openInTeam(assistant);
   // She may still see it as open for the team, but never with «Übernehmen» (she is absent at its time).
   await expect(openEntry(team, slot).getByRole("button", { name: "Übernehmen" })).toHaveCount(0);
@@ -212,7 +220,7 @@ test("TEAM-2 A1 at 390 px: the care assistant's absence releases her visit once 
   await entry.getByRole("button", { name: "Übernehmen" }).click();
   await expect(openEntry(open, slot), "A1: taken, no longer open").toHaveCount(0);
   await expect(open.getByTestId("command-error")).toHaveCount(0);
-  await expect(card(nurse, slot), "A1: the visit is now in her day").toHaveCount(1);
+  await expect(responsibleRow(nurse, slot), "A1: the visit is now hers").toHaveText("du");
   expect(await nurse.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await nurse.context().close();
   expect(await responsibleOf(nurseDb, id), "A1: stored as hers").toBe(PFLEGE_BS);
@@ -224,12 +232,12 @@ test("TEAM-2 A2/A3: a released A-minutes visit nobody takes stays open and flagg
   // kolleginbs records her own absence for the visit's day.
   const colleague = await phone(browser, COLLEAGUE);
   await colleague.goto(`/field?datum=${slot.day}`);
-  await expect(card(colleague, slot), "A2: the planned visit is in her day").toHaveCount(1);
+  await expect(responsibleRow(colleague, slot), "A2: she is responsible before").toHaveText("du");
   const before = await ownAbsenceIds(COLLEAGUE);
   await recordOwnAbsence(colleague, KOLLEGIN_BS, slot.day);
   await rememberNewAbsences(COLLEAGUE, before);
   await colleague.reload();
-  await expect(card(colleague, slot), "A2: the absent nurse no longer has the visit").toHaveCount(0);
+  await expect(responsibleRow(colleague, slot), "A2: the absent nurse is no longer responsible").toHaveText(RELEASED);
   await colleague.context().close();
 
   // A3 (QUAL1): the care assistant is not offered it on /field …
