@@ -370,3 +370,50 @@ export function stationSmokeAccounts(env: Env): Record<StationSmokeRole, { email
   for (const r of roles) out[r] = { email: STATION_SMOKE_EMAILS[r], password: (env[STATION_PASSWORD_VARS[r]] as string).trim() };
   return out;
 }
+
+// ── TEAM-1 path 23 (brief docs/agents/briefs/TEAM-1.md, C2–C4, C7): the outpatient chain of a self-organised team. ──
+
+/**
+ * TEAM-1 C1: the Operations account of Testorganisation S. Its password is set only by the founder as a repository
+ * secret (FE-086b (1)); until then path 23 is a precondition of its own (scripts/staging-smoke-preconditions.mjs).
+ */
+export const TEAM_FLOW_EMAILS = Object.freeze({ ops: "opsbs.test@navora.test" });
+export const TEAM_FLOW_PASSWORD_VARS = Object.freeze({ ops: "STAGING_SMOKE_PW_OPSBS" });
+export type TeamFlowRole = keyof typeof TEAM_FLOW_EMAILS;
+
+export function teamFlowAccounts(env: Env): Record<TeamFlowRole, { email: string; password: string }> {
+  const roles = Object.keys(TEAM_FLOW_PASSWORD_VARS) as TeamFlowRole[];
+  const missing = roles.filter((r) => !(env[TEAM_FLOW_PASSWORD_VARS[r]] ?? "").trim()).map((r) => TEAM_FLOW_PASSWORD_VARS[r]);
+  if (missing.length) throw new Error(`staging-smoke: missing secrets ${missing.join(", ")}`);
+  const out = {} as Record<TeamFlowRole, { email: string; password: string }>;
+  for (const r of roles) out[r] = { email: TEAM_FLOW_EMAILS[r], password: (env[TEAM_FLOW_PASSWORD_VARS[r]] as string).trim() };
+  return out;
+}
+
+/**
+ * TEAM-1 C3: the synthetic names of one path-23 run. Each run makes its own referral and client, so no row of another
+ * run or path is read back as its own: the run number, the attempt and the Zurich minute make the key; name fields get
+ * it as letters (a = 0 … j = 9, since a person's name holds no digits), the referral title as digits. Every name says
+ * «Test».
+ */
+export function path23Names(runNumber: number, attempt: number, nowMs: number): { title: string; first: string; last: string } {
+  const run = Number.isInteger(runNumber) && runNumber > 0 ? runNumber : 0;
+  const att = Number.isInteger(attempt) && attempt > 0 ? attempt : 1;
+  const key = `${run}${att}${zurichMinuteOfDay(nowMs).toString().padStart(4, "0")}`;
+  const letters = key.replace(/\d/g, (d) => String.fromCharCode(97 + Number(d)));
+  return { title: `Testlauf Teamablauf ${key}`, first: "Test", last: `Teamablauf${letters}` };
+}
+
+/**
+ * TEAM-1 (ADR-113, as BD-2 `durchgangSlots`): path 23 plans its two visits today and in the future and sets their
+ * times back by up to 120 minutes (F3, Q-BD-1 (A)), so it runs only between 02:20 and about 22:00 Zurich. Outside that
+ * window it refuses with this message (never a skip, never a false red that reads like a product break).
+ */
+export const PATH23_WINDOW_REFUSAL =
+  "staging-smoke path 23: Vorbedingung fehlt: zu nahe an Mitternacht (the visits and their time corrections must stay on one Zurich day; runs 02:20–22:00)";
+
+/** «12 abrechenbare Einsätze · A 45 min …» of the team's billing preview → 12; null when the line has no count. */
+export function billableVisitCount(text: string): number | null {
+  const m = /(\d+) abrechenbare Einsätze/.exec(text);
+  return m ? Number(m[1]) : null;
+}
