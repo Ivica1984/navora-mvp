@@ -1117,6 +1117,12 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Dependency:** QUAL1-20 (AUT-61) is not built; series visits carry no inherited activity list, so an autoplan line's qualification check runs on the CGR-149 fail-safe.
 - **Catalogue:** unchanged. No agent added (PLAN3 stays the only planning rule agent in the register). Stage 1 synthetic only; real data stage 0.
 
+**TEAM-2 approved; SIG-RUN-HEALTH accepted (`aia` 2026-12-05 08:19, review 141):**
+- Label check: TEAM-2 (absence → release → take in the own team, cover off) and SIG-RUN-ISOLATE-F1 are fixed rules; no model, no provider, no data moved (D-35 rule A); no `aia` gate.
+- Controls of SIG-RUN-HEALTH (AUT-188, AUT-313–AUT-316) are IMPLEMENTED and accepted for the simulation only (`24e7ead7`); closed in the findings table.
+- **Measure proposed (AUT-321, PROPOSED, low):** the sick-call round is measured by the existing AN hypothesis 1 measures (`uncovered_taken_by_team_share`, `uncovered_hours_to_take`), team level only; a notification is decided by that measure, not before.
+- **Catalogue:** unchanged. No agent added. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1259,3 +1265,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-04 15:22 | `aia` | §12: block «SIG-RUN-HEALTH drafted», progress: `eng` answer to AUT-315 (booleans-only team reader `my_signal_run_state()`, no per-person fields; leaner variant: extend `my_push_state()`) and AUT-316 (agreed) recorded; AUT-317 closed as moot (founder staging secrets set, paths 19–21 green as reported). No agent or control added or removed |
 | 2026-12-04 20:19 | `aia` | §12: block «SIG-RUN-HEALTH approved and in build»: AUT-313–AUT-316 recorded as taken into the approved brief (A1–A7) and in build on #2203 (as read, `09bfaadd`); label check unchanged (fixed rules, no `aia` gate). No agent or control added or removed |
 | 2026-12-05 02:25 | `aia` | §12: block «TEAM, automatic team planning»: PLAN2 primary/deputy assignment recorded as an existing team-set rule (as read); controls «the team's standing choice is the mandate; exceptions per line» (AUT-318, PROPOSED) and «an absence triggers a fresh team proposal before COVER1» (AUT-319, PROPOSED) proposed; dependency QUAL1-20 named. No agent added or removed |
+| 2026-12-05 08:19 | `aia` | §12: block «TEAM-2 approved; SIG-RUN-HEALTH accepted»: label check (fixed rules, no `aia` gate); SIG-RUN-HEALTH controls (AUT-188, AUT-313–AUT-316) recorded as accepted for the simulation; measure «sick-call round by AN hypothesis 1, team level» (AUT-321, PROPOSED) added. No agent or control added or removed |
