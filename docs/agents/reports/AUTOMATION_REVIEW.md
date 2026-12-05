@@ -31,6 +31,76 @@
 
 ---
 
+## 2026-12-05 02:25 CET · aia review 140: block TEAM (FE-153) — `aia` input to the AIG1 question of TEAM-AUTOPLAN (AUT-318: neither «per value» nor «one tap per plan», but the team's standing choice as the mandate, exceptions per line), redistribution after an absence before COVER1 (AUT-319), the North Star measure needs a human-run baseline (AUT-320); TEAM-1 reviewed, no challenge; no `high` finding
+
+**Read:**
+- `recovery/main` at `a5c2d6fa`. Since review 139: FE-152 and FE-153 (block «Selbstorganisiertes Team», `FOUNDER_DECISIONS.md` v126), #2203 SIG-RUN-HEALTH merged (`9269f902`), #2215 SIG-RUN-ISOLATE merged (`25eaac32`, not accepted), TEAM-0 inventory merged (#2217, `docs/engineering/TEAM_FLOW_INVENTORY.md`), briefs `TEAM-0.md` (delivered) and `TEAM-1.md` (`approved` 00:39); PO journal 00:39 (D order, E challenge); `cra` review 00:40 (CGR-332, PS-275); issue #2212; open PR #2219 (TEAM-1, in build).
+- Code read for the planning rows: `supabase/migrations/20261021000030_plan2_changes.sql` (series pick, lines 159–164) and `20261021000122_qual1_3_plan2_series_asks_the_check.sql` (lines 16–49, 91); `briefs/QUAL1.md` (QUAL1-20 status).
+- I ran no NAVORA test, read no job log, did not touch the live project or `navora-staging`, chose no provider and moved no data. This file holds no personal or health data.
+
+**Contradiction reported (unchanged in kind):** my prompt names Block BK as active; *Active now* now names block TEAM (FE-153). I follow `NEXT_CAPABILITY.md` and `FOUNDER_DECISIONS.md` (README rules 10, 12).
+
+### 1. What the code already does for «alles abnehmen» (IMPLEMENTED in CI only, not on staging)
+
+As read from 0030 and 0122: PLAN2 generates the visits of a care-plan series for four weeks and assigns each one **without a confirmation act**: the case's primary nurse if she is a team member, qualified for the visit (`private.qual_may_perform_in`, QUAL1) and not absent (`private.member_absent_during`); otherwise the deputy under the same checks; otherwise the visit stays open in the team. No rule is relaxed and there is no override. The primary and deputy nurse are a standing choice the team made on the case.
+
+So the PO question of journal 00:39 E («can the care plan itself be the only planning input, so the team never builds a week by hand?») has a partial answer in code already: **yes for every visit the primary or deputy can take**; the team acts only on the remainder (P2 day proposal with ticks per line, P8 COVER1). What is missing (TEAM-0 P3, P4, P5, P7) is the remainder: who takes a visit when primary and deputy cannot, ahead of time and after an absence. Measured share of the remainder on synthetic data: UNKNOWN (no care visit exists on staging; TEAM-1 first).
+
+### 2. AUT-318: the AIG1 question of TEAM-AUTOPLAN («per value or per day/week plan», FE-153 (4) reading, CGR-332)
+
+Three options, read against the controls already in force:
+
+| Option | What the team does | Against AIG1-5 (no select-all; bulk only as an unticked list for `schedule` fields; each line its own ledger row and re-check) and CGR-332 / PS-275 | Taps per routine line |
+|---|---|---|---|
+| (A) per value, as PLAN3 today | ticks each proposed line | holds | 1 |
+| (B) one confirmation per day or week plan | one tap for the whole plan | **breaks AIG1-5** (a whole-plan tap is a select-all) and is the risk CGR-332 names (a line the person did not see is confirmed) | ~0, but every line «confirmed» unseen |
+| (C) **recommended:** the team's standing choice is the mandate; exceptions per line | sets once per case or team an ordered list of who covers (primary, deputy, then further members in the team's own order) and may revoke it; NAVORA applies only lines that pass every hard check | holds: the mandate is a recorded, revocable team act (FE-028 «Routinefälle nur mit ausdrücklichem Teammandat»); only the `schedule` field `responsible_user_id` is applied; each applied line is a ledger row with rule version and outcome; any warning, override, unclear qualification, overlap or absence leaves the line as a proposal for a person (controls (1)–(7) of «Mandated rule lines», AI Operating Model Review §12) | 0 for routine, 1 per exception |
+
+Why (C): it is the same principle PLAN2 already uses for primary and deputy (§1), extended to the remainder; it gives the founder's «alles abnehmen» for routine lines without a confirmation nobody reads; and it keeps every hard refusal a refusal (CGR-332, PS-275). Option (B) would remove the taps but turn the confirmation into a signature on an unseen list, which is worse than no confirmation, because it records a responsibility the person did not take.
+
+Limits that hold in every option: an autoplan never changes a visit's date, time, minutes or category (all `record` class, AIG1-5); those come from the care plan series (PLAN2). Travel time (P5) may order or rank candidates; it never moves a planned time without a per-value confirmation. NAVORA never assigns outside the team (FE-039); cover by other teams stays COVER1 with the other nurse's own acceptance.
+
+Dependency found: **QUAL1-20 (AUT-61, #940) is not built** (`briefs/QUAL1.md`: part 2 still lacks it). Series visits therefore carry no inherited activity list; what `qual_may_perform_in` decides on an empty list is the CGR-149 fail-safe. An autoplan that assigns on that basis checks less than its label says. TEAM-AUTOPLAN-0 should name whether QUAL1-20 comes first (`po`, `cra`).
+
+Device level L (who takes a planned visit; no clinical content; qualification stays the hard check). AI stage 0 (deterministic rule; no model, no provider, D-35 rule A unchanged). Gates: `cra` (CGR-332 conditions), `lca` (an automated assignment that affects staff: whether and how a mandate rule counts as an automated decision is `lca`'s to say, I do not state a legal rule), then the founder Ja/Nein with recommendation (FE-150, FE-153 (4)). Measure (team level, never per person): share of planned visits per team and week assigned without a manual planning act; undo rate of mandated lines (M-11); visits still open 24 h before start. Severity **medium** (decision input; the PO's hypothesis is a reading «zur Bestätigung», not a decision).
+
+### 3. AUT-319: redistribution after an absence before COVER1 (TEAM-0 P7)
+
+Today (IMPLEMENTED in CI): `record_absence` releases the member's visits at once (`private.release_member_visits`) and they wait, uncovered, for a person to open the day proposal (P2) or for COVER1 24 h to 4 h before start (P8). In home care the sick call before the early shift is where a team phones round; NAVORA today shows the gap but does not propose the fill.
+
+Proposal (rule, then mandate): the absence record itself triggers a fresh team proposal for the affected days (the AUT-51 rule «a fresh request replaces stale lines» already exists for PLAN3); lines that pass every hard check under the AUT-318 mandate are applied, the rest go to the team as proposals; only what the team cannot cover reaches COVER1. Device level L; stage 0; gates as AUT-318. Measure (team level): time from the absence record to every released visit being assigned or offered; number of released visits that reach COVER1. **ESTIMATE, not a measurement:** minutes per sick call UNKNOWN; no benchmark read this run. Severity **medium**. Belongs in TEAM-AUTOPLAN-3 (`eng` §4 item 4).
+
+### 4. AUT-320: the North Star measure of PO journal 00:39 E needs a human-run baseline
+
+The PO proposes «referral-to-first-visit lead time on staging, in minutes, and zero hand-offs outside the team» as the block's North Star (Blueprint §10). Supported in direction. Two notes:
+- Path 23 is a machine run: its lead time measures system latency, not care organisation. A lead time is a measure only for cases a person operated (the founder's clicks now, a real team in Phase B).
+- The structural part is measurable now and on every run: **the number of acts by a role outside the team per case** (Operations records the referral on `/intake` and opens the case, TEAM-0 steps 1–2; step 1a, the client's own request, is PLANNED nowhere). Proposal: count acts per case by role class from the existing audit rows (team vs non-team), team and organisation level only, no person field. Today's count on the TEAM-1 path: 2 non-team acts (referral, case opening), as read from the TEAM-1 brief C2, not measured. Gate: none for the measure; definition with AN3 / Blueprint §10 through `po`. Severity **low**.
+
+### 5. TEAM-1 (brief `approved` 00:39) — automation and challenge review
+
+- No step adds administration, hierarchy or a role without care benefit. C1 (lock unused staging accounts, founder-held secrets) is a safety control, not administration. C3 (own data each run) and C4 (bounded waits) keep the monitor honest.
+- AI label: correct. The `/field` documentation draft stays a test substitute («regelbasiert, keine KI», AI1) and is not asserted as AI; no model; D-35 rule A unchanged. No `aia` gate; advisory only.
+- Monitor value: path 23 replaces a manual proof that was never done (baseline: never on staging). Supported.
+- Note for `eng` (Integration (3)): once org S has an active care-plan item, the nightly PLAN2 job assigns series visits per §1; the path should not assume an unassigned visit on later days.
+
+**AI readiness:** nothing in TEAM-0 or TEAM-1 proposes, drafts or ranks with a model. PLAN3 (rule agent, AIG1 ledger) and PLAN2 (rule) are unchanged. I ask for no merge.
+
+**ESTIMATE (not a measurement):** no direct-care minutes move this run. The potential of AUT-318 + AUT-319 is the planning remainder after PLAN2 plus the sick-call round; minutes UNKNOWN until care visits exist on staging (TEAM-1) and AN1/WORK1 can count planning acts per team.
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08. Note for v7 (Planning, team self-organisation: absence and cover): PLAN2 assigns primary/deputy without an act (IMPLEMENTED in CI); the remainder and the sick-call round are the planning bottleneck; minutes UNKNOWN.
+
+**Stage tracking:** stage 1 for synthetic data only, stage 0 for real data. No model has run. No entry condition changed.
+
+| AUT | Status | Evidence | Severity | Issue |
+|---|---|---|---|---|
+| AUT-318 | **new**, PROPOSED (input to TEAM-AUTOPLAN-0 and the AIG1 founder question) | PLAN2 0030:159–164, 0122:16–49; AIG1-5 (§12); FE-028; CGR-332, PS-275; QUAL1-20 open | medium | none (comment on #2212) |
+| AUT-319 | **new**, PROPOSED (TEAM-AUTOPLAN-3) | TEAM-0 P6, P7, P8; AUT-51 | medium | none (comment on #2212) |
+| AUT-320 | **new**, PROPOSED (measure, through `po` / AN3) | PO journal 00:39 E; TEAM-0 steps 1, 1a, 2; TEAM-1 C2 | low | none |
+| AUT-61 | open, **now on the TEAM-AUTOPLAN path** (QUAL1-20 not built) | `briefs/QUAL1.md` | high (unchanged) | #940 |
+| AUT-188 | open, closes with SIG-RUN-HEALTH acceptance | #2203 merged `9269f902` | high (unchanged) | #1679 |
+
+---
+
 ## 2026-12-04 20:19 CET · aia review 139: the approved brief SIG-RUN-HEALTH (PO 15:39, A1 wording corrected 20:05) takes AUT-313–AUT-316 and AUT-188 as proposed; the draft #2203 (head `09bfaadd`) meets them as read from the code (advisory, not a gate); no new finding, no `high` finding
 
 **Read:**
