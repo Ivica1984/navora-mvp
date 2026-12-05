@@ -83,6 +83,18 @@ Value 1 and 2 protected: the carer keeps seeing the open P1 she must act on, eve
 
 **2026-12-05 06:39 Europe/Zurich (scheduled PO run; signal (b)):** `uxa-gate: #2224 79c5610… clear` ([7432046043](https://github.com/Ivica1984/navora-mvp/pull/2224#issuecomment-7432046043)) and `cra-gate: #2224 79c5610 clear` ([7432068809](https://github.com/Ivica1984/navora-mvp/pull/2224#issuecomment-7432068809)) on the window head. PO_MERGE_PROCESS §4 conditions 1–7 hold (all six check runs `success`, `clean`, 0 review threads). **#2224 merged** on `79c5610` → `431ddf82` ([record](https://github.com/Ivica1984/navora-mvp/pull/2224#issuecomment-7432798250)), before #2219 (still a draft waiting for the founder's `opsbs` secret; no technical dependency). PO status: **merged, not accepted.** Open: `ci` on the merge commit, the `staging` job log for migration 20261021000208 on `navora-staging`, `eng`'s staging report (Render app commit, database version), full `staging-smoke` green, `ci-repeat` 10/10 inside the ADR-198 window.
 
+**2026-12-05 07:39 Europe/Zurich (scheduled PO run; signal (d), post-merge):** evidence (read by `po` from run and job conclusions and the `staging` log; `po` ran no tests):
+
+| criterion | result | evidence |
+|---|---|---|
+| `ci` on an integrated commit containing `431ddf82` | met | `ci` 47485069766 on `cb7694de`; 47486551889/47486556323 on `4f612116`: all jobs `success` (the merge commit's own run was cancelled by concurrency) |
+| migration 0208 on `navora-staging` | met | `staging` job 145568159403: «Applying migration 20261021000208_sig_run_isolate_f1_poll_per_organisation.sql», «migrations applied to navora-staging at cb7694de» |
+| `eng` staging report (Render commit, DB version) | met | [7433358088](https://github.com/Ivica1984/navora-mvp/pull/2224#issuecomment-7433358088): Render `4f612116`, DB 20261021000208 |
+| full `staging-smoke` green | met | 47485069820 on `cb7694de` `success` (22 passed / `FAILED_PATHS: 0` per `eng`); F1 fault path CI-only (honest limit) |
+| `ci-repeat` 10/10 (`db`, `e2e`) | open | requested from `eng` ([7433554459](https://github.com/Ivica1984/navora-mvp/pull/2224#issuecomment-7433554459)) |
+
+PO status: **merged, not accepted.**
+
 Evidence (gate «Simulation, synthetic data»; `po` ran no test locally):
 
 | Criterion | Result | Evidence |
