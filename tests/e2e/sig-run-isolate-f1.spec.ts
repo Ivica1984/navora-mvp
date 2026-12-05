@@ -34,9 +34,11 @@ test.describe("SIG-RUN-ISOLATE-F1: open safety signals stay visible when one org
     test(`${route} at ${width} px: the open P1 stays, marked «nicht aktuell», with one partial line; never «nothing open»`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await signIn(page, NURSE, /\/field$/);
-      openFixtureSignal();
+      // Fault first: from then on no evaluation of A (the scheduler's either) can end the fixture signal or move A's last
+      // evaluation forward before the page read.
       installFault();
       try {
+        openFixtureSignal();
         letNextReadEvaluate();
         await page.goto(route);
         await expect(page.getByTestId("safety-signals")).toBeVisible();

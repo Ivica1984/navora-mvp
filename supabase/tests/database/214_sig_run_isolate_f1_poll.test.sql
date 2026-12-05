@@ -234,9 +234,10 @@ insert into polls select 'fault_b_only', pg_temp.poll(pg_temp.p(903), 'write');
 create function pg_temp.r(p_name text) returns jsonb language sql as $$ select r from polls where name = p_name $$;
 -- Rows of one poll restricted to this file's visits (the seed has open signals of its own): «A1:false» = a signal row of
 -- organisation A for fixture visit 1 with not_current false; «A:state:true» = a state row. Sorted by text, because rows
--- with the same delivery time are ordered by their random signal id.
+-- with the same delivery time are ordered by their random signal id; byte order (collate "C"), as CI and local
+-- databases differ in their default collation.
 create function pg_temp.shape(p_name text) returns text language sql as $$
-  select coalesce(string_agg(t, ',' order by t), '') from (
+  select coalesce(string_agg(t, ',' order by t collate "C"), '') from (
     select case (x ->> 'organization_id')::uuid when pg_temp.a() then 'A' when pg_temp.b() then 'B' else '?' end
            || case when x ->> 'visit_id' is null then ':state:' else right(x ->> 'visit_id', 1) || ':' end
            || (x ->> 'not_current') as t
@@ -244,7 +245,7 @@ create function pg_temp.shape(p_name text) returns text language sql as $$
     where x ->> 'visit_id' is null or x ->> 'visit_id' like 'a2140000-%') q $$;
 -- The marker over all rows of one poll (seed signals included): organisation letter -> distinct not_current values.
 create function pg_temp.markers(p_name text) returns text language sql as $$
-  select coalesce(string_agg(t, ',' order by t), '') from (
+  select coalesce(string_agg(t, ',' order by t collate "C"), '') from (
     select distinct case (x ->> 'organization_id')::uuid when pg_temp.a() then 'A' when pg_temp.b() then 'B' else '?' end
            || '=' || (x ->> 'not_current') as t
     from jsonb_array_elements(pg_temp.r(p_name) -> 'rows') x where x ->> 'visit_id' is not null) q $$;

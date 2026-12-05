@@ -316,9 +316,9 @@ for (const viewport of VIEWPORTS) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await signIn(page, "pflege.test@navora.test");
     const findings: ContrastFinding[] = [];
-    openFixtureSignal();
     installFault();
     try {
+      openFixtureSignal();
       for (const route of ["/field", "/team"]) {
         letNextReadEvaluate();
         findings.push(...(await capture(page, route, fileName("nurse", `${route}_signale_nicht_aktuell`, viewport.name), errors)));
