@@ -1,0 +1,80 @@
+---
+id: SIG-RUN-ISOLATE-F1
+title: Open safety signals stay visible when one organisation's evaluation fails during the page poll
+author: po
+status: approved
+updated: 2026-12-05
+---
+
+# SIG-RUN-ISOLATE-F1 — open safety signals stay visible when one organisation's evaluation fails during the page poll
+
+**Contract by `po`, scheduled run 2026-12-05 03:39 Europe/Zurich; `approved`, synthetic data only, gate «Simulation, synthetic data».** Named safety follow-up of SIG-RUN-ISOLATE (accepted for the simulation in the same run, `ABNAHMEAKTE.md`). Inputs: `cra` CGR-331 (b) (S2, pre-existing) and CGR-330 (S3), `docs/agents/reports/CLINICAL_GOVERNANCE.md` 2026-12-05 00:40, rows CGR-330 and CGR-331; hazard H-73; PS-274. Place in the order of block TEAM set on 2026-12-05 00:39 (D): after TEAM-1; in parallel to TEAM-1 only if `eng` names no shared file. `eng` decides HOW; this contract fixes WHAT and the fixed residual list (FE-089 (3)). FE-138 (6): `eng` confirms this contract by comment before feature code.
+
+## Problem
+
+IMPLEMENTED today (read by `cra` on `recovery/main`, not re-read in the database by `po`): `public.my_signals` (migration 0080) evaluates every organisation of the caller with `perform private.evaluate_signals(org, false)` before it reads, with no exception handler. Since SIG-RUN-ISOLATE (0207) the scheduled run confines a fault to the failing organisation A; the page poll does not. The same deterministic fault makes the poll fail for A's members: the S-1 line shows «nicht geladen», and the signals **already open** for A are not shown either; a member of several organisations loses them in all of them. So the person who must act on an open P1 sees nothing of it exactly when the pipeline is degraded (H-73, PS-274).
+
+Second, the «never silent» property of SIG-RUN-ISOLATE B3 rests on a premise no test shows at a real commit: that A's deferred recorder event (0206) queued inside A's failed subtransaction is discarded and never advances A's committed-evaluation time (CGR-330). pgTAP 212 and `scripts/db-concurrency/sig-run-isolate.sh` both roll back.
+
+## Users and journey step
+
+Team members and carers who read their safety signals on `/team` (and wherever `my_signals` is read), Visit → Quality, signal SIG1. Operations is unchanged.
+
+## Outcome
+
+When one organisation's evaluation fails during the poll, every member still sees every open signal of every organisation they belong to; the signals of the failing organisation are shown as not current, never as current and never as «nothing open». The «never silent» premise of SIG-RUN-ISOLATE is proven at a real commit.
+
+## Acceptance criteria (fixed residual list F1–F8)
+
+- **F1 Open signals stay visible (CGR-331 (b)):** Given organisations A and B and a member of both, and a fault raised only in A's evaluation, when `public.my_signals` is called, then it returns without error the open signals of A and of B; A's rows carry a per-organisation marker «not current» (shape: `eng`), B's do not (pgTAP).
+- **F2 Shown as not current, never as current (words `uxa`):** on every screen that renders `my_signals`, A's open signals appear with the not-current marker in the S-1 pattern; the open P1 cards keep their order and colour; the S-1 read-failure line keeps its meaning (a failed read is still «nicht geladen», never an empty list). e2e with a seeded or stubbed fault at 390 × 844 and 1440; `ui-screenshots`.
+- **F3 Nothing half-written, others unaffected:** A's writes of the failed poll evaluation are rolled back completely; B's evaluation in the same call is identical to a call without the fault (pgTAP).
+- **F4 Statement timeout:** a `query_canceled` (57014) inside the poll is not turned into a silent success. Default: it ends the call as today (S-1 «nicht geladen»). If `eng` proposes another behaviour, `eng` names it before `Paket prüfbereit:` and it needs the `cra` gate line; never a silent omission.
+- **F5 Equivalence on the normal path:** with no fault, `my_signals` returns the same rows as today with the marker false; pgTAP 062, 064, 209–213 unchanged and green.
+- **F6 «Never silent» at commit (CGR-330):** one committing step in `scripts/db-concurrency/` (run in `ci` and `ci-repeat`): a scheduled run with the fault at the B2 point (after A's evaluation row is written) **commits**; then A's committed-evaluation time is unchanged, no gap record is written for A by that run, B's committed-evaluation time advanced, and afterwards `signal_run_state` for A reads `late_live` true under the test clock.
+- **F7 Guards and negative cases:** `security definer`, `search_path = ''`, grants and revokes unchanged and covered by a catalogue test, including the changed return type; `anon` cannot execute `my_signals`; a member never sees another organisation's rows or marker; no new reader of `private.signal_run_failures` in this package; canonical function files and `MANIFEST.json` updated with their guards.
+- **F8 Regression and staging:** `app`, `db`, `e2e`, `ui-screenshots` green on the head; after the merge, any migration via the `staging` job, a full `staging-smoke` on the merge commit or later, `eng` reports Render commit and database version; `ci-repeat` 10/10 (`db`, `e2e`) inside the ADR-198 window for the acceptance.
+
+Negative cases: a fault in A never hides B's open signals (F1); A's signals are never shown as current while A's evaluation fails (F2); no role reads the failure record (F7).
+
+## Rules and their input class
+
+No new threshold, no new signal rule. The marker states a technical fact (this organisation's evaluation in this call failed); input class *visit/schedule fact*. The clinically tolerable P1 delay stays UNKNOWN (owner `clinical`, D-27).
+
+## AI leverage
+
+No AI leverage, by reason: reliability of a deterministic safety pipeline. 1 Remove: a member no longer has to notice that her signal list went empty. 2 Rules: per-organisation isolation in the poll, fixed. 3 Monitor: the existing SIG-RUN-HEALTH gap rule. 4–7: no agent, no human decision changes, no signature. Data: synthetic only; D-35 rule A unchanged. AI must never decide whether a safety signal is shown or evaluated.
+
+## Integration (FE-136)
+
+1. Views changed: the safety-signal section wherever `my_signals` is rendered (today `/team`; `eng` names every caller); day, week, month, staff and management views unchanged.
+2. Shared records: `private.signal_evaluations`, signals and deliveries (unchanged meaning); no new table expected.
+3. Downstream: none new; deliveries and escalations as today.
+4. Notifications and audit: no new notification (outside notice is CGR-331 (a), out of scope); the existing failure count and gap record stay the audit.
+5. Deterministic rules and database checks: F1–F7.
+6. Staging path: full `staging-smoke`; the fault itself is provoked in CI only (honest limit, as SIG-RUN-ISOLATE).
+
+## Out of scope
+
+CGR-331 (a): an outside notice of a persistent one-organisation or kick failure to a named recipient and an Operations state «Signalprüfung fehlgeschlagen» (limit and recipient UNKNOWN, owner `clinical` and founder; on the later list, precondition before real persons). An Operations reader for `private.signal_run_failures`. SIG-RUN-HEALTH-F1 (CGR-328) and SIG-RUN-HEALTH-F2 (wording and place). Any change to signal rules, cadence, recipients or watched hours.
+
+## Constraints and references
+
+CGR-330, CGR-331, H-73, PS-274, CR-296; SIG-RUN-ISOLATE brief and migration 20261021000207; SIG-RUN-HEALTH (0206, CR-295); S-1 read-failure pattern (UXR-277, FE-112); SIG1, CGR-110 (lock); FE-089, FE-153; Handbook V2.2 (signal engine), Blueprint V3.2 §8.
+
+## Reviews
+
+Gate `cra` (F1, F3, F4, F6: nothing hidden, nothing half-written, never silent). Gate `uxa` (F2: marker words, place and weight on 390 and 1440). `aia` advisory. `lca` not needed (no personal data added).
+
+## Vision check (FE-070 (7), short)
+
+Value 1 and 2 protected: the carer keeps seeing the open P1 she must act on, even when her organisation's pipeline is degraded. Value 4: the team sees its own state directly, no relay. No hierarchy, no dispatcher, no money flow, no new data, no AI. Estimate: 1–2 `eng` runs (estimate, not measured).
+
+## Open questions for engineering
+
+1. Which screens and server reads call `my_signals` today, and does any other reader evaluate before reading without a handler?
+2. Can F6 reuse the two-session structure of `sig-run-isolate.sh`, or does the committing run need its own script?
+
+## PO status
+
+**2026-12-05 03:39 Europe/Zurich:** `approved`; written after the SIG-RUN-ISOLATE acceptance (no approved unstarted item remained, step G). Not in build; starts after TEAM-1 or in parallel when `eng` names no shared file.
