@@ -1,6 +1,6 @@
 # NAVORA design system
 
-**Owner:** UX/UI Design Architect (`uxa`, owner 2026-10-27) · **Version:** 158 (seeded by `po` 2026-10-27 10:40 CET as version 0; maintained by `uxa` from 2026-10-27 10:42 CET) · **Status of each part:** IMPLEMENTED (in code today), PLANNED (in an approved brief), OPEN (no brief yet).
+**Owner:** UX/UI Design Architect (`uxa`, owner 2026-10-27) · **Version:** 159 (seeded by `po` 2026-10-27 10:40 CET as version 0; maintained by `uxa` from 2026-10-27 10:42 CET) · **Status of each part:** IMPLEMENTED (in code today), PLANNED (in an approved brief), OPEN (no brief yet).
 
 **Companion build specification (2026-11-03, for M2 to M8, #832):** [`NAVORA_DESIGN_SYSTEM_V1.md`](NAVORA_DESIGN_SYSTEM_V1.md) (token values, CSS, components with states, phone and desktop systems, marketing extension), [`NAVORA_SCREEN_CATALOG.md`](NAVORA_SCREEN_CATALOG.md) (every screen), [`NAVORA_INFORMATION_ARCHITECTURE.md`](NAVORA_INFORMATION_ARCHITECTURE.md) (surfaces, roles, navigation, website sitemap). This file keeps the behaviour rules.
 
@@ -29,6 +29,8 @@ A screen that shows rules, codes or every fact at the same weight fails this tes
 **A whole page that cannot be read** (PLANNED: STG-DB-57014 #2158 `e05b1ab2`, `uxa` gate clear 2026-12-03 14:41 for the simulation; first case `/heim` «Der Plan konnte nicht geladen werden.»): nothing older or partial stands in for the page's content; the menu stays; one alert line and one retry button directly under it, outside the live region, `min-h-11`, disabled and `aria-busy` while the read runs, one read per press, never an automatic retry (IMPLEMENTED on the branch). The button reads «Erneut laden», the one retry label of NAVORA (v117); «Neu laden» on #2158 is a deviation (OPEN, UXR-390). A press that fails again changes the alert text (for example the time of the try), so it is seen and announced again, and the line says what is not visible while the page is missing (OPEN, UXR-391; that sentence is `cra`'s to confirm).
 
 **A safety list never reads as empty after a failed read** (PLANNED: S-1 #1677 `97d0256`, `uxa` gate clear 2026-11-22 02:43 for the simulation; from UXR-277, `eng` S-1; position and wording for `cra`): when the P1 signal read fails, the banner place shows one `role="alert"` line in the P1 colour with «Erneut laden» (`min-h-11`), never the empty state; the hidden empty marker is set only after a successful empty read. When a refresh fails, the last known cards stay, their controls stay usable, and the line above them says «… nicht aktualisiert werden. Stand HH:MM.» (absolute time, as in the §5 freshness rule). OPEN on the head: the line says that open signals may be missing and carries the shared call sentence (§5) (UXR-280, `cra` confirms), and the retry shows feedback (UXR-281).
+
+**A safety list that was read but not completely checked** (PLANNED: SIG-RUN-ISOLATE-F1 #2224 `79c56106`, `uxa` gate clear 2026-12-05 05:45 for the simulation; substance `cra`): when the read succeeds but one organisation's evaluation failed, the S-1 place shows one `role="alert"` line in the P1 colour with «Erneut laden», «Sicherheitssignale konnten gerade nicht vollständig geprüft werden. Neue Signale können fehlen.»; that organisation's cards keep order, colour and controls and carry the mark «nicht aktuell» (text, never colour alone); the empty marker is never set while any organisation is not current. The S-1 «nicht geladen» and «nicht aktualisiert» lines take precedence. OPEN: a separator in the text before the mark so that it never reads into the signal title (UXR-405); the line names the organisation for a member of more than one (UXR-406).
 
 Status: the principle is binding from 2026-10-27. On `/field` it is PLANNED in UX1 (UX1-6); for `/team`, `/operations`, `/work` and `/admin` it is OPEN (roadmap, medium term).
 
@@ -249,6 +251,7 @@ Status: the principle is binding from 2026-10-27. On `/field` it is PLANNED in U
 
 ## Change log
 
+- 2026-12-05 05:45 CET (`uxa`): version 159. §1 new line «A safety list that was read but not completely checked» (PLANNED on SIG-RUN-ISOLATE-F1 #2224, gate clear; UXR-405, UXR-406 OPEN). No token change.
 - 2026-12-04 21:50 CET (`uxa`): version 158. §4 new PROPOSED rule «a text that names a page uses its menu label» (UXR-404, CGR-329 (b)). Version 157 (21:41) is published in this PR, not in #2206. No token change.
 - 2026-12-04 21:41 CET (`uxa`): version 157. §3 «technical condition of the signal system»: status after the `uxa` gate on #2203 `3d678c2d` (built on the branch); UXR-401 to UXR-403 OPEN. No token change.
 - 2026-12-04 18:01 CET (`uxa`): version 156. §3 «technical condition» rule: status PLANNED on draft #2203 (SIG-RUN-HEALTH A4–A7 adopt P-1 to P-4); two additions OPEN: a team-screen line names the next step without a time it does not show (UXR-396, UXR-397), and two retry buttons in one section have distinct accessible names (UXR-399). No token change.
