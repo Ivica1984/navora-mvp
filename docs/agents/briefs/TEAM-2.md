@@ -1,0 +1,89 @@
+---
+id: TEAM-2
+title: Absence and release in the own team operable on staging (cover stays off)
+author: po
+status: approved
+updated: 2026-12-05
+---
+
+# TEAM-2 — absence and release in the own team run on staging
+
+**Contract by `po`, scheduled run 2026-12-05 06:39 Europe/Zurich; `approved`, synthetic data only, gate «Simulation, synthetic data».** Third package of block TEAM «Ganzer Team-Ablauf» (FE-153). Written from `eng`'s contract input [`docs/engineering/TEAM-2_CONTRACT_INPUT.md`](../../engineering/TEAM-2_CONTRACT_INPUT.md) (#2230, merged `cb7694de`) and the TEAM-0 inventory. **PO decision: option C** of that input (option A now as TEAM-2; cross-team cover as its own later package TEAM-COVER after the D-3 path is decided).
+
+## Problem
+
+IMPLEMENTED in CI only (`eng`, read from `recovery/main` `161acf68` and read-only from `navora-staging`): a nurse's absence on `/field` releases her planned visits in the period into «Offen im Team», where another member takes one in one tap. Parts of this are tested in `field.spec.ts`; the chain absence → release → take has never run as one path, and never on `navora-staging` (org S held 0 care visits before TEAM-1). Today a team that gets a sick call would have to phone round, which is exactly the dispatcher work NAVORA removes.
+
+Why not cross-team cover now (`eng` §1, IMPLEMENTED facts): cover is off per organisation until owner decision D-3 (migration 0029, default off; on staging 0 organisations enabled), and even with cover on, the covering nurse cannot perform the accepted visit (pgTAP 028; perform path PLANNED with D-3; CGR-28 PLANNED). A cover flow on staging would look finished and not be (FE-099 (3)).
+
+## Users and journey step
+
+The self-organised team and its nurses (`/field` 390 px, `/team`). Journey step Planning → Visit (absence, release, take-over inside one team), outpatient column of Phase A (`PRODUCT_BLOCKS.md` §5).
+
+## Outcome
+
+On `navora-staging`, one `staging-smoke` path proves that when a nurse is absent, her planned visits appear once as open in her own team, she no longer sees them, a colleague takes one in one tap, and a visit nobody takes stays visibly uncovered.
+
+## Acceptance criteria (fixed residual list A1–A7)
+
+- **A1 CI chain (e2e):** absence recorded on `/field` for a nurse with a planned care visit in the period → the visit appears exactly once in «Offen im Team» of the same team; the absent nurse no longer has it in her list; another member takes it in one tap at 390 px; the visit is then hers.
+- **A2 Uncovered stays visible:** a released visit nobody takes stays visible as uncovered for the team (existing OPS1 flag); the path asserts this, not only the happy path.
+- **A3 Negative cases:** a nurse of another organisation does not see the released visit; a member who may not perform that visit by the existing QUAL1 check (PROPOSED matrix, synthetic) is not offered it or is refused by the database; a care-assistant and a client account cannot take it.
+- **A4 New `staging-smoke` path** on org S for the same chain, using a care visit created by the path itself (or by path 23's own fixture of the same run), inside the day window with the TEAM-1-F1 class «ausserhalb Zeitfenster» (never green, never a silent skip); the synthetic absence and the visit are cleaned up or bounded (residue named in the PR).
+- **A5 Bounded and isolated:** every wait is bounded; the path runs alone through `STG-SMK-SELECT`; full `staging-smoke` green on the merge commit or later, `FAILED_PATHS: 0`.
+- **A6 No product change without cause:** product code changes only where the path finds a break; each such change is named with its reproducing evidence (red before, green after) and gets the gate the changed behaviour needs. No migration expected; if one is needed, `eng` names why.
+- **A7 Acceptance:** `ci` green on the merge commit; `staging` job log; full `staging-smoke` green including the new path without rerun; `ci-repeat` 10/10 (`db`, `e2e`) inside the ADR-198 window; `eng` names the Render app commit and database version.
+
+Negative case of the contract: a step reported as working on staging without a path assertion and a run id counts as UNKNOWN.
+
+## Rules and their input class
+
+None added. Existing fixed rules only: absence release (P6), «Offen im Team» take-over, QUAL1 (PROPOSED, synthetic), OPS1 uncovered flag, LEAVE1. All *visit/schedule fact*. No clinical content. Cover stays off (D-3 default, `po` 2026-10-24).
+
+## AI leverage
+
+1. **Remove:** phoning round after a sick call; the released visit is visible and taken in one tap.
+2. **Rules:** existing deterministic release and take-over rules.
+3. **Monitor:** the new staging path watches the chain on every `staging-smoke` run; an untaken visit stays flagged.
+4. **AI prepares:** none in this package (redistribution proposals are TEAM-AUTOPLAN-3).
+5.–7. The team members decide themselves who takes a visit; nobody assigns.
+
+Administrative step removed: manual re-distribution after an absence (baseline: phone calls, not measured; UNKNOWN). Gate: «Simulation, synthetic data». Data: synthetic only; D-35 rule A unchanged. The AI must never assign a visit or record an absence in this package.
+
+## Integration (FE-136)
+
+1. Views: `/field` (absence, «Offen im Team»), `/team` (open and uncovered visits); otherwise unchanged.
+2. Shared records: absences, visits of org S; one source of truth, no copy.
+3. Downstream: the released visit flows into the existing visit and report chain of TEAM-1 once taken.
+4. Notifications and audit: existing audit rows only; no new notification (honest limit).
+5. Database re-checks: RLS, QUAL1, VIS1, LEAVE1, existing release functions, unchanged.
+6. Staging path: A4.
+
+## Out of scope
+
+Cross-team cover and its perform path, CGR-28, CGR-21 covering-nurse part (TEAM-COVER, after the D-3 path); a second Basel team; switching cover on for any organisation; redistribution proposals (TEAM-AUTOPLAN-3); storing an absence reason beyond what exists today; real data.
+
+## Constraints and references
+
+FE-070/FE-071, FE-099 (3), FE-136, FE-138 (6), FE-153; D-3 (OPEN, owner; cover off until decided); COVER1 (accepted switched off 2026-10-22); ADR-190, ADR-198; TEAM-1 (planned care visits on staging; TEAM-1-F1 day window). No live production project; no real personal data.
+
+## Dependencies and start
+
+Feature code starts only after TEAM-1 (#2219) is merged (one package in build, PO_MERGE_PROCESS §4a (6)). Before that `eng` confirms this contract by comment and may open a red reproduction probe (unmerged).
+
+## Reviews
+
+`cra` gate at `Paket prüfbereit:` for A2 and A3 (an untaken visit must never disappear silently). `uxa` only if A6 changes a screen. `lca` not needed while no new absence data field is stored; if `eng` finds that the path records an absence reason, `lca` is named before the merge. `aia` advisory.
+
+## Vision check (FE-070 (7), short)
+
+Serves values 1, 2, 4 and 5: the team absorbs an absence itself, without a dispatcher; continuity is protected by the uncovered flag. No hierarchy added, no money flow through NAVORA. Estimate by `eng`: 1–2 runs.
+
+## Open questions for engineering
+
+1. Does an absence on `/field` today store anything beyond period and person (a reason or category)? Name it before the build.
+2. Can the new path reuse path 23's own visit of the same run, or must it create its own?
+
+## PO status
+
+**2026-12-05 06:39 Europe/Zurich:** `approved` (option C). Starts after #2219 is merged. TEAM-COVER is recorded as a later package; it needs the D-3 path (owner, after the DSFA) or an explicit `po` reading for synthetic org S plus `cra` and `lca` gates, and is not scheduled.
