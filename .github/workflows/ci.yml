@@ -207,6 +207,9 @@ jobs:
           scripts/ci-step.sh concurrency-sig-run-health scripts/db-concurrency/sig-run-health.sh
           # SIG-RUN-ISOLATE (B5; migration 0207): a run whose organisation A failed keeps A's lock; a page poll cannot take it mid-run.
           scripts/ci-step.sh concurrency-sig-run-isolate scripts/db-concurrency/sig-run-isolate.sh
+          # TEAM-1 C1: the staging account lock (scripts/staging/accounts-lock.sql) bans every seed-password account and
+          # keeps opsbs/assistbs only with a secret; dry runs against the local seed, nothing committed (check 4).
+          scripts/ci-step.sh staging-accounts-lock scripts/staging/accounts-lock-test.sh
           # CGR-201 (ADR-187, PO 06:39 point 3): «Zuordnen» racing a new case with the same legacy region, both orders.
           scripts/ci-step.sh concurrency-region-map scripts/db-concurrency/region-map-race.sh
           # CGR-203 (ADR-188, PO 09:40 point 2): «Zuordnen» racing the real «Fall eröffnen», incl. both deadlock outcomes.
