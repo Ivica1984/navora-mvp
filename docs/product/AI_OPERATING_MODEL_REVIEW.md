@@ -1109,6 +1109,14 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - Controls «lateness from the gap and the clock», «show a delay live» (AUT-316), «report on the existing line, no acknowledgement» (AUT-314) and «the team sees its own pipeline health, booleans only» (AUT-315) are now in the approved brief (PLANNED) and in build on #2203; IMPLEMENTED only on acceptance.
 - **Catalogue:** unchanged. No agent added. Stage 1 synthetic only; real data stage 0.
 
+**Block TEAM, automatic team planning (`aia` 2026-12-05 02:25, review 140):**
+- Label check: TEAM-0 and TEAM-1 are fixed rules; the `/field` documentation draft stays a test substitute (AI1); no model, no provider, no data moved (D-35 rule A); no `aia` gate.
+- **As read (IMPLEMENTED in CI only):** PLAN2 assigns series visits without a confirmation act to the primary, else the deputy nurse, each only if qualified (`qual_may_perform_in`) and not absent, else open in the team (0030, 0122). The team's standing choice on the case already works as a mandate for routine lines.
+- **Control proposed for TEAM-AUTOPLAN (AUT-318, PROPOSED, medium):** «the team's standing choice is the mandate; exceptions per line». No whole-plan confirmation (it is a select-all under AIG1-5 and the CGR-332 risk); routine lines that pass every hard check are applied under a recorded, revocable team mandate (FE-028; controls (1)–(7) of «Mandated rule lines» above); every other line stays a proposal per line; an autoplan never sets a visit's date, time, minutes or category. Founder Ja/Nein through `po` (FE-150), after `cra` and `lca`.
+- **Control proposed (AUT-319, PROPOSED, medium):** an absence record triggers a fresh team proposal for the affected days before COVER1 (AUT-51 rule reused).
+- **Dependency:** QUAL1-20 (AUT-61) is not built; series visits carry no inherited activity list, so an autoplan line's qualification check runs on the CGR-149 fail-safe.
+- **Catalogue:** unchanged. No agent added (PLAN3 stays the only planning rule agent in the register). Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1250,3 +1258,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-04 14:19 | `aia` | §12: block «SIG-RUN-HEALTH drafted»: label check (fixed rules, no `aia` gate); control «lateness from the gap and the clock, never only from the late run» recorded (from `eng` #2197); controls «show a delay live» (AUT-316, PROPOSED, medium) and «the team sees its own pipeline health» (AUT-315, PROPOSED, medium) proposed. No agent added or removed |
 | 2026-12-04 15:22 | `aia` | §12: block «SIG-RUN-HEALTH drafted», progress: `eng` answer to AUT-315 (booleans-only team reader `my_signal_run_state()`, no per-person fields; leaner variant: extend `my_push_state()`) and AUT-316 (agreed) recorded; AUT-317 closed as moot (founder staging secrets set, paths 19–21 green as reported). No agent or control added or removed |
 | 2026-12-04 20:19 | `aia` | §12: block «SIG-RUN-HEALTH approved and in build»: AUT-313–AUT-316 recorded as taken into the approved brief (A1–A7) and in build on #2203 (as read, `09bfaadd`); label check unchanged (fixed rules, no `aia` gate). No agent or control added or removed |
+| 2026-12-05 02:25 | `aia` | §12: block «TEAM, automatic team planning»: PLAN2 primary/deputy assignment recorded as an existing team-set rule (as read); controls «the team's standing choice is the mandate; exceptions per line» (AUT-318, PROPOSED) and «an absence triggers a fresh team proposal before COVER1» (AUT-319, PROPOSED) proposed; dependency QUAL1-20 named. No agent added or removed |
