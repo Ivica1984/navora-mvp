@@ -1,0 +1,62 @@
+# TEAM-1 C1 (brief docs/agents/briefs/TEAM-1.md; founder order FE-086b (1); TEAM-0 inventory §5): no navora-staging
+# test account may sign in with the seed password that is public in supabase/seed.sql. This workflow bans every such
+# account and ends its sessions; opsbs.test and assistbs.test instead get the password the founder chose, from the
+# repository secrets STAGING_SMOKE_PW_OPSBS and STAGING_SMOKE_PW_ASSISTBS (without a secret they are banned too).
+# Logic and checks: scripts/staging/accounts-lock.sql (one transaction; tested in the CI `db` job by
+# scripts/staging/accounts-lock-test.sh against the local seed, dry runs only). No row is deleted from auth.users; the
+# ban is reversible (banned_until = null). Not a schema change: ADR-190 (migrations only through the `ci` staging job)
+# is untouched; no seed. Never navora-prod or another project: STAGING_DB_URL must name navora-staging.
+#
+# Start (`eng`, after `po` merged this file; again after the founder sets or changes one of the two secrets): push a
+# branch `staging-accounts/<label>` pointing at a commit of recovery/main. workflow_dispatch is not used because it lists
+# only workflows of the default branch `main` (same reason as staging-smoke). The job first runs a dry run (rolled back),
+# then the real run; both print one row per account with its state, never a password or a hash.
+name: staging-accounts
+
+on:
+  push:
+    branches: ['staging-accounts/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-accounts
+  cancel-in-progress: false
+
+jobs:
+  lock:
+    name: staging accounts (lock the seed password)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      STAGING_PROJECT_REF: qpmdryxkktbqqkqpsnkj
+      STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+      STAGING_SMOKE_PW_OPSBS: ${{ secrets.STAGING_SMOKE_PW_OPSBS }}
+      STAGING_SMOKE_PW_ASSISTBS: ${{ secrets.STAGING_SMOKE_PW_ASSISTBS }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Only reviewed code touches staging accounts (commit must be on recovery/main)
+        run: |
+          git fetch --no-tags origin recovery/main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/recovery/main; then
+            echo "::error title=staging-accounts::commit $GITHUB_SHA is not on recovery/main; only reviewed code runs here"
+            exit 1
+          fi
+      - name: Secret present and pointing at navora-staging? (never printed)
+        run: |
+          if [ -z "$STAGING_DB_URL" ]; then
+            echo "::error title=staging-accounts::repository secret STAGING_DB_URL not set; nothing changed"; exit 1
+          fi
+          case "$STAGING_DB_URL" in
+            *"postgres.$STAGING_PROJECT_REF:"*|*"@db.$STAGING_PROJECT_REF.supabase.co"*) echo "::notice title=staging-accounts::project navora-staging" ;;
+            *) echo "::error title=staging-accounts::STAGING_DB_URL does not name the project navora-staging"; exit 1 ;;
+          esac
+          [ -n "$STAGING_SMOKE_PW_OPSBS" ] || echo "::warning title=staging-accounts::STAGING_SMOKE_PW_OPSBS not set: opsbs.test is banned until the founder sets it (TEAM-1 path 23 cannot run)"
+          [ -n "$STAGING_SMOKE_PW_ASSISTBS" ] || echo "::notice title=staging-accounts::STAGING_SMOKE_PW_ASSISTBS not set: assistbs.test is banned (TEAM-1 C5 stays OPEN)"
+      - name: Dry run (every change and check, rolled back)
+        run: DB_URL="$STAGING_DB_URL" APPLY=false scripts/staging/accounts-lock.sh
+      - name: Lock (commit)
+        run: DB_URL="$STAGING_DB_URL" APPLY=true scripts/staging/accounts-lock.sh
