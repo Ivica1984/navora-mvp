@@ -84,6 +84,14 @@ export type SignalRow = {
    * untaken: no name, time or qualification; the banner shows TAKE_ENDED.
    */
   taker_access_ended?: boolean | null;
+  /** SIG-RUN-ISOLATE-F1 (0208): the organisation of the signal (also set on a state row). */
+  organization_id?: string | null;
+  /**
+   * SIG-RUN-ISOLATE-F1 (0208, CGR-331 (b)): this organisation's evaluation failed in this read, so the row may be out of
+   * date and new signals of it may be missing. A row with `signal_id` null is such an organisation's state row, never a
+   * signal (banner-state.ts splits them off). Absent (database before 0208) reads as false.
+   */
+  not_current?: boolean | null;
 };
 
 /** LEAVE1-14: fixed text for a take whose taker's access has ended (no reason code, LEAVE1-8). */

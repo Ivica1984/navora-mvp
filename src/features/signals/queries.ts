@@ -18,6 +18,7 @@ export async function getMySignals(): Promise<SignalLoad> {
     logEvent("error", "signals.load_failed", errorFields(error));
     return signalsUnavailable();
   }
+  // SIG-RUN-ISOLATE-F1: signalsLoaded splits the state rows of a not-current organisation off the signal rows.
   return signalsLoaded((data ?? []) as SignalRow[]);
 }
 

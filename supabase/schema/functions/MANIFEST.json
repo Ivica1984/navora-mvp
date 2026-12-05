@@ -785,6 +785,20 @@
       ]
     },
     {
+      "name": "public.my_signals",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "access_ended",
+        "LEAVE1-3",
+        "is_org_member",
+        "recipient_id = uid",
+        "exception when others",
+        "not_current",
+        "unnest(failed)"
+      ]
+    },
+    {
       "name": "private.signal_run_failure_note",
       "required": [
         "SECURITY DEFINER",

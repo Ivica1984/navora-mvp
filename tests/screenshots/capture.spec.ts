@@ -14,6 +14,7 @@ import {
   untilDelayRecorded,
   type HeldLock,
 } from "../e2e/support/sig-run-health";
+import { installFault, letNextReadEvaluate, openFixtureSignal, restore as restoreF1 } from "../e2e/support/sig-run-isolate-f1";
 
 // UX1-14 (ADR-103): every protected route on the synthetic seed, at 390 × 844 and 1440 × 900, signed in with each
 // role that may open it. The routes per person come from the same table as the menu (src/lib/auth/nav.ts), plus the
@@ -300,5 +301,32 @@ for (const viewport of VIEWPORTS) {
       await Promise.all(contexts.map((c) => c.close()));
     }
     reportContrast("sig-run-health", viewport.name, findings);
+  });
+}
+
+// SIG-RUN-ISOLATE-F1 (brief F2; `uxa` gate): an organisation's evaluation fails during the page read. The nurse's open P1
+// stays on /field and /team, marked «nicht aktuell», with the partial line first in the signal section. The fault is
+// real (fixtures in tests/e2e/support/sig-run-isolate-f1.ts; this job's own stack), installed for this capture only and
+// removed in `finally`. Same render-error and contrast rules as every other capture.
+for (const viewport of VIEWPORTS) {
+  test(`SIG-RUN-ISOLATE-F1: open signals marked not current on /field and /team at ${viewport.name}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await signIn(page, "pflege.test@navora.test");
+    const findings: ContrastFinding[] = [];
+    installFault();
+    try {
+      openFixtureSignal();
+      for (const route of ["/field", "/team"]) {
+        letNextReadEvaluate();
+        findings.push(...(await capture(page, route, fileName("nurse", `${route}_signale_nicht_aktuell`, viewport.name), errors)));
+        await expect(page.getByTestId("safety-signals-not-current")).toBeVisible();
+      }
+    } finally {
+      restoreF1();
+    }
+    reportContrast("sig-run-isolate-f1", viewport.name, findings);
   });
 }
