@@ -1,0 +1,108 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { TIME_WINDOWS, grepInvert, missingPreconditions, outputLines, outsideWindows, zurichMinute } from "../../scripts/staging-smoke-preconditions.mjs";
+import { verdict } from "../../scripts/staging-smoke-verdict.mjs";
+import { durchgangSlots } from "../e2e/support/durchgang-time";
+
+// TEAM-1-F1 (PO 2026-12-05 02:39 on #2219): path 23 can run only between 02:20 and about 22:00 Zurich at its own start
+// (durchgangSlots). A full staging-smoke started at night ended red on the path's own guard, the same class as a broken
+// product. Now the window is read before the click paths: outside it, path 23 is left out by name and the verdict is
+// the own non-green state «ausserhalb Zeitfenster» (never green, never a silent skip, not a regression).
+
+const root = join(__dirname, "..", "..");
+const spec = readFileSync(join(root, "tests/staging-smoke/founder-click-paths.spec.ts"), "utf8");
+const workflow = readFileSync(join(root, ".github/workflows/staging-smoke.yml"), "utf8");
+const titles = [...spec.matchAll(/^test\("([^"]+)"/gm)].map((m) => m[1]);
+const secrets = Object.fromEntries(missingPreconditions({}).flatMap((m) => m.missing).map((s) => [s, "synthetic-not-a-password"]));
+const sha = "1aeb5459f0c3d2e1b4a5968778695a4b3c2d1e0f";
+/** A Zurich wall time on 2026-12-05 (UTC+1, winter) and on 2026-07-01 (UTC+2, summer). */
+const winter = (hhmm: string) => Date.parse(`2026-12-05T${hhmm}:00+01:00`);
+const summer = (hhmm: string) => Date.parse(`2026-07-01T${hhmm}:00+02:00`);
+
+describe("the day window table", () => {
+  it("path 23 has exactly one window 02:20–21:10, and its paths are the last tests of the serial file", () => {
+    expect(TIME_WINDOWS.map((w) => [w.paths, w.fromMinute, w.toMinute])).toEqual([[["path 23"], 140, 1270]]);
+    const paths = TIME_WINDOWS.flatMap((w) => w.paths);
+    expect(titles.slice(-paths.length).map((t) => t.split(":")[0])).toEqual(paths);
+  });
+  it("the window lies inside what durchgangSlots accepts, with ≥ 45 minutes left for paths 1–22 before its end", () => {
+    const [w] = TIME_WINDOWS;
+    expect(durchgangSlots(winter("02:19"))).toBeNull();
+    expect(durchgangSlots(winter("02:20"))).not.toBeNull();
+    const startOfLastSlot = winter(`${String(Math.floor(w.toMinute / 60)).padStart(2, "0")}:${String(w.toMinute % 60).padStart(2, "0")}`);
+    expect(durchgangSlots(startOfLastSlot + 45 * 60_000)).not.toBeNull();
+  });
+});
+
+describe("outsideWindows (Zurich time, both offsets)", () => {
+  it("reads the Zurich minute in winter and summer", () => {
+    expect(zurichMinute(winter("02:20"))).toBe(140);
+    expect(zurichMinute(summer("21:10"))).toBe(1270);
+  });
+  it("bounds are inclusive; before 02:20 and after 21:10 path 23 is outside", () => {
+    for (const t of ["02:20", "12:00", "21:10"]) {
+      expect(outsideWindows(winter(t)), t).toEqual([]);
+      expect(outsideWindows(summer(t)), t).toEqual([]);
+    }
+    for (const t of ["00:00", "02:19", "21:11", "23:59"]) {
+      const o = outsideWindows(winter(t));
+      expect(o, t).toHaveLength(1);
+      expect(o[0]).toMatchObject({ paths: ["path 23"], now: t, window: "02:20–21:10" });
+    }
+  });
+  it("fails closed on an invalid time", () => {
+    expect(() => outsideWindows(Number.NaN)).toThrow();
+  });
+});
+
+describe("output lines and the grep pattern", () => {
+  it("inside the window with every secret: nothing left out", () => {
+    expect(outputLines(secrets, winter("12:00"))).toEqual(["missing=", "paths=", "outside=", "grep_invert="]);
+  });
+  it("outside the window with every secret: only path 23 is left out (paths 1–22 still run)", () => {
+    const lines = outputLines(secrets, winter("23:30"));
+    expect(lines.slice(0, 3)).toEqual(["missing=", "paths=", "outside=path 23"]);
+    const re = new RegExp(lines[3].slice("grep_invert=".length));
+    expect(titles.filter((t) => re.test(t)).map((t) => t.split(":")[0])).toEqual(["path 23"]);
+  });
+  it("missing secret and outside the window name path 23 once in the pattern", () => {
+    const m = missingPreconditions({ ...secrets, STAGING_SMOKE_PW_OPSBS: "" });
+    const o = outsideWindows(winter("01:00"));
+    expect(grepInvert(m, o)).toBe("(path 23:)");
+  });
+});
+
+describe("verdict «ausserhalb Zeitfenster» (own non-green state)", () => {
+  it("everything that ran is green → «outside-window», never green, names the path", () => {
+    const v = verdict({ paths: "success", rerun: "", before: sha, after: sha, failed: 0, outside: "path 23" });
+    expect(v).toMatchObject({ green: false, state: "outside-window" });
+    expect(v.message).toMatch(/^ausserhalb Zeitfenster: path 23 not run/);
+    expect(v.message).toMatch(/not a regression/);
+  });
+  it("a path that ran is red → «red», the window is named too", () => {
+    const v = verdict({ paths: "failure", rerun: "skipped", before: sha, after: sha, failed: 1, outside: "path 23" });
+    expect(v).toMatchObject({ green: false, state: "red" });
+    expect(v.message).toMatch(/; also ausserhalb Zeitfenster: path 23/);
+  });
+  it("a missing precondition stays «precondition-missing» (the founder step is the more important message)", () => {
+    const v = verdict({ paths: "success", before: sha, after: sha, failed: 0, missing: "STAGING_SMOKE_PW_OPSBS", skipped: "path 23", outside: "path 23" });
+    expect(v).toMatchObject({ green: false, state: "precondition-missing" });
+    expect(v.message).toMatch(/also ausserhalb Zeitfenster/);
+  });
+  it("STG-SMK-SELECT: a selection without path 23 ignores the window; with path 23 it does not", () => {
+    expect(verdict({ paths: "success", before: sha, after: sha, failed: 0, outside: "path 23", selected: "path 5" }).state).toBe("green-selected");
+    expect(verdict({ paths: "success", before: sha, after: sha, failed: 0, outside: "path 23", selected: "path 23" }).state).toBe("outside-window");
+  });
+  it("without a window the verdict is unchanged", () => {
+    expect(verdict({ paths: "success", before: sha, after: sha, failed: 0, outside: "" }).state).toBe("green");
+  });
+});
+
+describe("workflow wiring", () => {
+  it("the verdict and the red report read the window class", () => {
+    expect(workflow).toContain("OUTSIDE_PATHS: ${{ steps.pre.outputs.outside }}");
+    expect(workflow).toContain("outside_paths: ${{ steps.pre.outputs.outside }}");
+    expect(workflow).toContain('elif [ "$VERDICT" = "outside-window" ]; then');
+  });
+});

@@ -15,8 +15,9 @@
 //   node scripts/staging-smoke-verdict.mjs count   → prints N (or nothing when unreadable)
 //   node scripts/staging-smoke-verdict.mjs         → env PATHS_OUTCOME, RERUN_OUTCOME, SERVED_BEFORE, SERVED_AFTER,
 //                                                     FAILED_PATHS, PRECONDITION_MISSING, PRECONDITION_PATHS,
-//                                                     SELECTED_PATHS; exits 1 unless green or green-selected; writes
-//                                                     state=<green|green-selected|red|precondition-missing>
+//                                                     OUTSIDE_PATHS, SELECTED_PATHS; exits 1 unless green or
+//                                                     green-selected; writes state=<green|green-selected|red|
+//                                                     precondition-missing|outside-window>
 //                                                     to GITHUB_OUTPUT
 // STG-SMK-PRE (PO 2026-12-02 22:39): a missing precondition (scripts/staging-smoke-preconditions.mjs: secrets of
 // accounts the founder makes by hand) is its own non-green state. The paths that need it did not run; the others
@@ -25,6 +26,10 @@
 // STG-SMK-SELECT (founder 2026-12-03): a manual run of selected paths (scripts/staging-smoke-select.mjs) ends in its
 // own state `green-selected` (job success; the message names the paths that ran and says it is not a full smoke) or
 // `red`. A precondition counts only when one of its paths was selected.
+// TEAM-1-F1 (PO 2026-12-05 02:39): a path left out because the click paths started outside its Zurich day window
+// (scripts/staging-smoke-preconditions.mjs TIME_WINDOWS) gives the own non-green state `outside-window` («ausserhalb
+// Zeitfenster») when everything that ran is green; a red path stays `red`, a missing precondition stays
+// `precondition-missing` (the founder step is the more important message); each message names the other class too.
 import { appendFileSync, readFileSync } from "node:fs";
 
 export const LAST_RUN = "test-results/staging-smoke/.last-run.json";
@@ -83,19 +88,23 @@ const list = (v) => (Array.isArray(v) ? v : String(v ?? "").split(",")).map((x) 
 
 /**
  * @param {{ paths: string, rerun?: string, before?: string, after?: string, failed?: number | string | null,
- *           missing?: string | string[], skipped?: string | string[], selected?: string | string[] }} input
+ *           missing?: string | string[], skipped?: string | string[], outside?: string | string[],
+ *           selected?: string | string[] }} input
  *   missing: secret names of an unmet precondition; skipped: the path labels that therefore did not run;
  *   selected: STG-SMK-SELECT, the path labels of a manual selection (empty = every path).
- * @returns {{ green: boolean, rerun: boolean, state: "green" | "green-selected" | "red" | "precondition-missing",
+ * @returns {{ green: boolean, rerun: boolean, state: "green" | "green-selected" | "red" | "precondition-missing" | "outside-window",
  *             message: string }}
  */
 export function verdict(input) {
   const base = baseVerdict(input);
   const selected = list(input.selected);
-  // STG-SMK-SELECT: in a selection, only a precondition of a selected path matters (the others were not asked for).
-  const skipped = selected.length ? list(input.skipped).filter((p) => selected.includes(p)) : list(input.skipped);
+  const pick = (v) => (selected.length ? list(v).filter((p) => selected.includes(p)) : list(v));
+  // STG-SMK-SELECT: in a selection, only a precondition or window of a selected path matters (the others were not asked for).
+  const skipped = pick(input.skipped);
   const missing = selected.length && !skipped.length ? [] : list(input.missing);
-  if (!missing.length && selected.length) {
+  const outside = pick(input.outside);
+  const win = outside.length ? `ausserhalb Zeitfenster: ${outside.join(", ")} not run (the click paths started outside the path's Zurich day window; not a regression)` : "";
+  if (!missing.length && !outside.length && selected.length) {
     if (!base.green) return { ...base, state: "red", message: `${base.message} (selection: only ${selected.join(", ")} and the sign-in check ran)` };
     return {
       ...base,
@@ -103,14 +112,24 @@ export function verdict(input) {
       message: `green for the selected paths only: ${selected.join(", ")} and the sign-in check (${base.message}). The other paths did not run: this is not a full staging-smoke.`,
     };
   }
-  if (!missing.length) return { ...base, state: base.green ? "green" : "red" };
+  if (!missing.length && !outside.length) return { ...base, state: base.green ? "green" : "red" };
+  if (!missing.length) {
+    if (!base.green) return { green: false, rerun: base.rerun, state: "red", message: `${base.message}; also ${win}` };
+    return {
+      green: false,
+      rerun: base.rerun,
+      state: "outside-window",
+      message: `${win}. Every path that ran: ${base.message}. Not green until a run started inside the window ran those paths.`,
+    };
+  }
   const pre = `Vorbedingung fehlt: ${skipped.length ? skipped.join(", ") : "paths with a precondition"} not run; missing secrets ${missing.join(", ")} (founder step)`;
-  if (!base.green) return { green: false, rerun: base.rerun, state: "red", message: `${base.message}; also ${pre}` };
+  const also = win ? `; also ${win}` : "";
+  if (!base.green) return { green: false, rerun: base.rerun, state: "red", message: `${base.message}; also ${pre}${also}` };
   return {
     green: false,
     rerun: base.rerun,
     state: "precondition-missing",
-    message: `${pre}. Every path that ran: ${base.message}. Not green until the precondition exists and those paths ran.`,
+    message: `${pre}${also}. Every path that ran: ${base.message}. Not green until the precondition exists and those paths ran.`,
   };
 }
 
@@ -134,6 +153,7 @@ function main(args) {
     failed: e.FAILED_PATHS === "" || e.FAILED_PATHS === undefined ? null : e.FAILED_PATHS,
     missing: e.PRECONDITION_MISSING ?? "",
     skipped: e.PRECONDITION_PATHS ?? "",
+    outside: e.OUTSIDE_PATHS ?? "",
     selected: e.SELECTED_PATHS ?? "",
   });
   const level = !v.green ? "error" : v.rerun ? "warning" : "notice";

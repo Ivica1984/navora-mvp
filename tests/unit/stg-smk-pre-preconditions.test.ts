@@ -21,6 +21,8 @@ const OPSBS = "STAGING_SMOKE_PW_OPSBS";
 const all = Object.fromEntries([...STATION, OPSBS].map((s) => [s, "synthetic-not-a-password"]));
 const before = "1aeb5459f0c3d2e1b4a5968778695a4b3c2d1e0f";
 const after = "de0d10f5a1b2c3d4e5f60718293a4b5c6d7e8f90";
+/** 2026-12-05 12:00 Zurich (UTC+1): inside every day window (TEAM-1-F1), so these tests do not depend on the clock. */
+const noon = Date.parse("2026-12-05T11:00:00Z");
 
 describe("the precondition table matches the click paths", () => {
   it("names exactly the station and TEAM-1 secrets the paths read (target.ts)", () => {
@@ -43,7 +45,7 @@ describe("missingPreconditions and the grep pattern", () => {
   it("nothing missing → no output, every path runs", () => {
     expect(missingPreconditions(all)).toEqual([]);
     expect(grepInvert([])).toBe("");
-    expect(outputLines(all)).toEqual(["missing=", "paths=", "grep_invert="]);
+    expect(outputLines(all, noon)).toEqual(["missing=", "paths=", "outside=", "grep_invert="]);
   });
   it("an empty or whitespace-only secret counts as missing; only the names are reported", () => {
     const env = { ...all, STAGING_SMOKE_PW_MITARBEIT: "  ", STAGING_SMOKE_PW_STATIONSLEITUNG2: "" };
@@ -54,7 +56,7 @@ describe("missingPreconditions and the grep pattern", () => {
   });
   it("no secret value ever reaches the output lines", () => {
     const env = { STAGING_SMOKE_PW_STATIONSLEITUNG: "synthetic-value-xyz" };
-    const out = outputLines(env).join("\n");
+    const out = outputLines(env, noon).join("\n");
     expect(out).not.toContain("synthetic-value-xyz");
     expect(out).toContain("missing=STAGING_SMOKE_PW_STATIONSLEITUNG2,STAGING_SMOKE_PW_MITARBEIT,STAGING_SMOKE_PW_OPSBS");
   });
