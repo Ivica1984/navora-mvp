@@ -1,11 +1,13 @@
 import { expect, test, type Locator, type Page, type Response } from "@playwright/test";
-import { minutesBack, zurichDay } from "../e2e/support/durchgang-time";
+import { ASSESSMENT_MINUTES, CARE_MINUTES, CORRECTION_BACK, durchgangSlots, minutesBack, zurichDay } from "../e2e/support/durchgang-time";
+import { TEAM_OFFERS_HEADING } from "@/features/field/todo";
+import { REFERENCE_NOT_VALIDATED } from "@/features/billing/rules";
 import { TAKE_HEADING } from "@/features/field/heading";
 import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { assertBelowRowCap, bodySettleBudget, settleBody, type HandChange, path18HandChange, busyFromOrderLines, freeDayOffset, mondaysOverlapping, monthCellCodes, orderDaysFromLines, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, stagingTarget, stationSmokeAccounts, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
+import { assertBelowRowCap, bodySettleBudget, settleBody, type HandChange, path18HandChange, busyFromOrderLines, freeDayOffset, mondaysOverlapping, monthCellCodes, orderDaysFromLines, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, stagingTarget, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
 // `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
@@ -1691,4 +1693,253 @@ test("path 21: station lead of Rhein 1 sees only Rhein 1; clean-up: absence remo
   await signInAs(page, s.staff);
   await page.goto("/heim");
   await expect(page.getByTestId("heim-no-institution")).toBeVisible();
+});
+
+// ── Path 23 (TEAM-1, brief docs/agents/briefs/TEAM-1.md C2–C4, C7; block TEAM, FE-153) ──────────────────────────────
+// The outpatient chain of a self-organised team, built from the CI run tests/e2e/durchgang-ambulant.spec.ts (BD-2):
+// Operations of Testorganisation S records a care referral and opens the case → a nurse of another organisation does
+// not see it, the client account cannot open /intake → the Basel nurse takes the case on /team → plans and runs the
+// needs-assessment visit on /field (390 px) → records the assessment (ASM1) and one care-plan item → plans the care
+// visit for the team, asks for the day proposal and confirms her line (AIG1, per value) → runs and signs it → creates
+// the billable facts. Then she retires the care-plan item and closes the case, so the nightly series job (PLAN2) plans
+// nothing from this run and the case leaves her active list.
+// Staging differences to BD-2, all because staging data grow with every run (C3): names and title are the run's own
+// (path23Names); counts other runs can change are read as «at least» or as a difference, never as an absolute; the
+// team's day-proposal switch is set only if it is off. Q-BD-1 (A): the visits' times are set back with the reason
+// «Testlauf: simulierte Einsatzdauer» (F3), as in CI. AI label: none; the /field report draft stays the rule-based test
+// substitute («regelbasiert, keine KI», AI1) and is not asserted as AI. Synthetic data only; D-35 rule A unchanged.
+const teamFlow = () => teamFlowAccounts(process.env);
+const F3_REASON = "Testlauf: simulierte Einsatzdauer";
+const NURSE_ID_S = "00000000-0000-4000-a000-0000000009e6"; //    pflegebs.test (seed id; read on navora-staging 2026-12-05)
+const INSTRUMENT_S = "00000000-0000-4000-a000-000000000974"; // «Testinstrument Bedarf 1.0» of org S (same)
+
+/** One visit on /field at 390 px: depart, start, finish; F3 corrections (Q-BD-1 (A)); then the report is signed. */
+async function path23Visit(page: Page, slot: { from: string; to: string }, client: string, back: { departed: number; started: number; completed?: number }, label: string) {
+  await page.goto("/field");
+  const cardName = new RegExp(`${slot.from} – ${slot.to}, ${client}`);
+  const card = page.getByRole("article", { name: cardName });
+  await expect(card, `path 23 ${label}: the planned visit is in her day`).toContainText("Geplant");
+  for (const [button, status] of [["Losfahren", "Unterwegs"], ["Einsatz starten", "Gestartet"], ["Einsatz abschliessen", "Abgeschlossen"]] as const) {
+    await clickAndSettle(page, card.getByRole("button", { name: button }), `${label} ${button}`);
+    await expect(card, `path 23 ${label}: ${button}`).toContainText(status);
+    await expect(card.getByTestId("command-error")).toHaveCount(0);
+  }
+  const now = Date.now();
+  await card.getByText("Zeiten ansehen und korrigieren").click();
+  const timeline = card.getByRole("list", { name: "Zeitverlauf" });
+  const steps: [string, number][] = [["Losgefahren", back.departed], ["Gestartet", back.started]];
+  if (back.completed !== undefined) steps.push(["Abgeschlossen", back.completed]);
+  for (const [event, minutes] of steps) {
+    const row = timeline.getByRole("listitem").filter({ hasText: event });
+    await clickAndSettle(page, row.getByRole("button", { name: "Korrigieren" }));
+    await row.getByLabel("Richtige Uhrzeit").fill(minutesBack(now, minutes));
+    await row.getByLabel("Begründung").fill(F3_REASON);
+    await clickAndSettle(page, row.getByRole("button", { name: "Korrektur speichern" }), `${label} correction ${event}`);
+    await expect(row.getByLabel("Richtige Uhrzeit"), `path 23 ${label}: ${event} correction saved`).toHaveCount(0);
+    await expect(row).toContainText("korrigiert");
+  }
+  await page.reload();
+  const report = page.getByRole("article", { name: cardName }).getByTestId("visit-report");
+  const review = report.getByRole("form", { name: "Bericht prüfen und unterschreiben" });
+  await expect(review.getByTestId("report-facts")).toContainText("Leistungen");
+  await review.getByLabel("Zusammenfassung (optional)").fill(`Synthetischer Bericht (${label}), staging-smoke Pfad 23.`);
+  await clickAndSettle(page, review.getByRole("button", { name: "Bericht unterschreiben" }), `${label} sign`);
+  await expect(report.getByTestId("report-status"), `path 23 ${label}: report final`).toHaveText("Bericht abgeschlossen");
+  await expect(report.getByTestId("command-error")).toHaveCount(0);
+}
+
+test("path 23: referral → case → the Basel team takes it → assessment → care plan → day proposal → care visit → report → billable facts, then the case is closed (390 px)", async ({ page }) => {
+  test.setTimeout(600_000);
+  const slots = durchgangSlots();
+  if (slots === null) throw new Error(PATH23_WINDOW_REFUSAL);
+  const { assessment, care } = slots;
+  const today = zurichDay();
+  const ops = teamFlow().ops;
+  const { title, first, last } = path23Names(Number(process.env.GITHUB_RUN_NUMBER ?? 0), Number(process.env.GITHUB_RUN_ATTEMPT ?? 1), Date.now());
+  const client = `${first} ${last}`;
+  const offerTitle = `Teamsuche: ${title}`;
+
+  // ── Step 1 (J1): Operations of org S records the referral and opens the case (desktop). ──────────────────────────
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signInAs(page, ops);
+  await page.goto("/intake");
+  const form = page.getByRole("form", { name: "Neue Anfrage" });
+  await form.getByLabel("Zuweisende Stelle").fill("Testspital Teamablauf");
+  await form.getByLabel(/^Dringlichkeit/).selectOption("mittel");
+  await form.getByLabel("Quelle der Dringlichkeit").selectOption({ label: "vom Zuweiser angegeben" });
+  await expect(form.getByLabel("Region").locator("option:not([disabled])")).toHaveText(["Basel-Stadt", "Basel-Landschaft"]);
+  await form.getByLabel("Region").selectOption("Basel-Stadt");
+  await form.getByLabel("Titel").fill(title);
+  await form.getByLabel("Bedarf (Zusammenfassung)").fill("Synthetischer Bedarf, staging-smoke Pfad 23.");
+  await form.getByLabel("Leistungen (mit Komma getrennt)").fill("Grundpflege");
+  await clickAndSettle(page, form.getByRole("button", { name: "Anfrage speichern" }), "referral");
+  const request = page.getByRole("article", { name: `Anfrage ${title}` });
+  await expect(request, "path 23: the referral is listed").toBeVisible();
+  await clickAndSettle(page, request.getByRole("button", { name: "Prüfen und in Fall überführen" }));
+  await request.getByLabel("Vorname").fill(first);
+  await request.getByLabel("Nachname").fill(last);
+  await request.getByLabel("Wohngemeinde").fill("Basel");
+  await request.getByLabel("Kanton").selectOption("BS");
+  await request.getByLabel("Krankenversicherer").fill("Testkasse");
+  await request.getByLabel("Versicherungsart").selectOption("KVG");
+  // A and C minutes only: no category-B minutes, so no medical order as of the visit date is needed (0051).
+  await request.getByLabel("Ärztliche Verordnung").selectOption("present");
+  await request.getByLabel("Verordnung gültig bis").fill(zurichDay(Date.now(), 90));
+  await request.getByLabel("Gewünschter Beginn").fill(today);
+  await request.getByLabel("Erwartete Stunden pro Woche").fill("4");
+  await request.getByRole("checkbox").check();
+  await clickAndSettle(page, request.getByRole("button", { name: "Fall eröffnen" }), "open case");
+  await expect(request, "path 23: the referral became a case").toHaveCount(0);
+
+  // ── C7 (negative, while the team search is open): the client account cannot open /intake; a nurse of another
+  // organisation (Testorganisation A) sees neither the offer nor the client, on /team and on /field. ───────────────
+  await signIn(page, "kunde");
+  await page.goto("/intake");
+  await expect(page.getByRole("form", { name: "Neue Anfrage" }), "path 23 C7: no intake form for the client account").toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText(title);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, "pflegeNord");
+  await page.goto("/team");
+  // The page has loaded for her (her own team's preview), so the absence below is read on a finished page.
+  await expect(page.getByRole("region", { name: "Abrechnungsvorschau" })).toBeVisible();
+  await expect(page.getByRole("article", { name: `Anfrage ${offerTitle}` }), "path 23 C7: no offer for another organisation").toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText(last);
+  await page.goto("/field");
+  await expect(page.getByTestId("tab-bar")).toBeVisible();
+  await expect(page.locator("body")).not.toContainText(title);
+  await expect(page.locator("body")).not.toContainText(last);
+
+  // ── Step 1 (J2): the Basel nurse sees the team offer first on /field, without the client's name, and takes it. ───
+  await signIn(page, "pflegeBs");
+  await page.goto("/field");
+  const cue = page.getByTestId("todo-links").getByTestId("todo-team-offers");
+  await expect(cue, "path 23: what she sees first is the team offer").toHaveText(new RegExp(`^${TEAM_OFFERS_HEADING} \\(\\d+\\)$`));
+  await expect(page.getByTestId("todo-links")).not.toContainText(last);
+  await clickAndSettle(page, cue);
+  await expect(page).toHaveURL(/\/team#anfragen$/);
+  const offer = page.getByRole("article", { name: `Anfrage ${offerTitle}` });
+  await expect(offer).toContainText("für Testteam Basel");
+  await clickAndSettle(page, offer.getByRole("button", { name: "Fall übernehmen" }), "take case");
+  await expect(offer).toHaveCount(0);
+
+  // ── Step 1b: the first visit is the needs assessment (B and C closed before it). ─────────────────────────────────
+  const teamCase = page.getByRole("article", { name: `Fall ${client}` });
+  await expect(teamCase).toContainText("Testteam Basel");
+  await expect(teamCase).toContainText("Bedarfsabklärung ausstehend");
+  await clickAndSettle(page, teamCase.getByRole("button", { name: "Abklärungsbesuch planen" }));
+  let plan = teamCase.getByRole("form", { name: "Einsatz planen" });
+  await expect(plan.getByLabel("B", { exact: true }), "path 23: no care visit before the assessment").toBeDisabled();
+  await plan.getByLabel("Datum").fill(today);
+  await plan.getByLabel("Von").fill(assessment.from);
+  await plan.getByLabel("Bis").fill(assessment.to);
+  await plan.getByLabel("A", { exact: true }).fill(String(ASSESSMENT_MINUTES));
+  await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan assessment");
+  await expect(plan, "path 23: the assessment visit is saved (no QUAL1 refusal)").toHaveCount(0);
+  await expect(teamCase.getByRole("list", { name: "Geplante Einsätze" })).toContainText(`${assessment.from}–${assessment.to}`);
+
+  await path23Visit(page, assessment, client, CORRECTION_BACK.assessment, "Abklärungsbesuch");
+
+  // ── ASM1 record and one care-plan item (synthetic values; no care rule asserted). ────────────────────────────────
+  await page.goto("/team");
+  await expect(teamCase).toContainText("Bedarfsabklärung erfolgt");
+  const assessmentSection = teamCase.getByRole("region", { name: "Bedarfsabklärung", exact: true });
+  await expect(assessmentSection).toContainText("Noch keine Bedarfsabklärung erfasst.");
+  await clickAndSettle(page, assessmentSection.getByRole("button", { name: "Bedarfsabklärung erfassen" }));
+  const asm1 = assessmentSection.getByRole("form", { name: "Bedarfsabklärung erfassen" });
+  await asm1.getByLabel("Datum der Abklärung").fill(today);
+  await asm1.getByLabel("Instrument").selectOption(INSTRUMENT_S);
+  await asm1.getByLabel("Abklärende Pflegefachperson").selectOption(NURSE_ID_S);
+  await asm1.getByLabel("Referenz der vollständigen Abklärung").fill("TEAM1-PFAD-23");
+  await asm1.getByLabel("Minuten C", { exact: true }).fill(String(CARE_MINUTES));
+  await asm1.getByLabel("Zeitraum C", { exact: true }).fill("pro Tag");
+  await clickAndSettle(page, asm1.getByRole("button", { name: "Bedarfsabklärung speichern" }), "assessment record");
+  const current = assessmentSection.getByTestId("assessment-current");
+  await expect(current, "path 23: the ASM1 record is saved").toContainText(`Bedarfsabklärung vom ${deDate(today)}`);
+  await expect(current.getByTestId("assessment-state")).toHaveText("Status: bestätigt");
+  await expect(assessmentSection.getByTestId("assessment-error")).toHaveCount(0);
+
+  const carePlan = teamCase.getByRole("region", { name: "Pflegeplan" });
+  await clickAndSettle(page, carePlan.getByRole("button", { name: "Leistung hinzufügen" }));
+  const item = carePlan.getByRole("form", { name: "Leistung hinzufügen" });
+  await item.getByLabel("Leistung", { exact: true }).fill("Grundpflege");
+  await item.getByLabel("Kategorie").selectOption("C");
+  await item.getByLabel("Minuten pro Einsatz").fill(String(CARE_MINUTES));
+  await item.getByLabel("Häufigkeit").fill("1x täglich");
+  await item.getByLabel("Überprüfung am").fill(zurichDay(Date.now(), 60));
+  await item.getByLabel(/Pflegeziel/).fill("Selbständig waschen am Lavabo");
+  await clickAndSettle(page, item.getByRole("button", { name: "Leistung speichern" }), "care-plan item");
+  await expect(carePlan).toContainText("Ziel: Selbständig waschen am Lavabo");
+  await expect(carePlan.getByTestId("plan-assessment").getByTestId("plan-basis")).toContainText("Bedarfsabklärung vom");
+
+  // ── Steps 3–4 (PLAN3, AIG1): the care visit for the team, nobody responsible; the day proposal; she confirms. ────
+  await clickAndSettle(page, teamCase.getByRole("button", { name: "Einsatz planen" }));
+  plan = teamCase.getByRole("form", { name: "Einsatz planen" });
+  await expect(plan.getByLabel("C", { exact: true })).toBeEnabled();
+  await plan.getByLabel("Datum").fill(today);
+  await plan.getByLabel("Von").fill(care.from);
+  await plan.getByLabel("Bis").fill(care.to);
+  await plan.getByLabel("C", { exact: true }).fill(String(CARE_MINUTES));
+  await plan.getByLabel(/^Verantwortlich/).selectOption({ label: "Team (noch niemand)" });
+  await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan care visit");
+  await expect(plan, "path 23: the care visit is saved").toHaveCount(0);
+  const planned = teamCase.getByRole("list", { name: "Geplante Einsätze" });
+  await expect(planned).toContainText(`${care.from}–${care.to}`);
+  await expect(planned).toContainText("noch niemand verantwortlich");
+
+  await clickAndSettle(page, page.getByRole("link", { name: "Tagesvorschlag", exact: true }));
+  await page.waitForURL(/\/team\/tagesplan/);
+  const switchState = page.getByTestId("day-plan-switch-state");
+  await expect(switchState).toBeVisible();
+  // Staging keeps the team's switch from an earlier run (PLAN3-10, a team act); it is set only while it is off.
+  if ((await switchState.textContent())?.includes("ausgeschaltet")) {
+    await clickAndSettle(page, page.getByTestId("day-plan-switch"), "day-plan switch");
+  }
+  await expect(switchState).toContainText("Tagesvorschlag eingeschaltet");
+  const ask = page.getByRole("form", { name: "Tag vorschlagen" });
+  await ask.getByLabel("Tag", { exact: true }).fill(today);
+  await clickAndSettle(page, ask.getByRole("button", { name: "Tag vorschlagen" }), "propose day");
+  await page.waitForURL(new RegExp(`datum=${today}`));
+  await expect(page.getByTestId("day-plan-error")).toHaveCount(0);
+  const line = page.getByRole("region", { name: /^Einsätze .+ \(du\)$/ }).getByTestId("day-plan-line").filter({ hasText: care.from });
+  await expect(line, "path 23: the care visit is proposed to her").toHaveCount(1);
+  await expect(line.getByTestId("day-plan-reason")).toHaveText("kennt Klient:in (1 Besuch)");
+  await expect(line.getByTestId("day-plan-tick")).not.toBeChecked();
+  await clickAndSettle(page, line.getByRole("button", { name: "Bestätigen", exact: true }), "confirm line");
+  await expect(line.getByTestId("day-plan-decision"), "path 23: the value is confirmed").toHaveText("bestätigt");
+  await expect(line.getByTestId("day-plan-refusal")).toHaveCount(0);
+
+  // ── Steps 5 and 8: the care visit at 390 px, F3 option (A), report signed. ──────────────────────────────────────
+  await path23Visit(page, care, client, CORRECTION_BACK.care, "Pflegeeinsatz");
+
+  // ── Step 9 (J5): the team creates the billable facts; the month preview counts at least the run's two visits more.
+  await page.goto("/team");
+  const preview = page.getByRole("region", { name: "Abrechnungsvorschau" });
+  await expect(preview.getByTestId("estimate-label")).toContainText("Schätzung – keine Rechnung");
+  const basel = preview.getByRole("article", { name: "Vorschau Testteam Basel" });
+  const before = billableVisitCount(await basel.innerText()) ?? 0;
+  await clickAndSettle(page, preview.getByRole("button", { name: "Abrechnungsfakten erzeugen" }), "billable facts");
+  const status = preview.getByRole("status");
+  await expect(status).toHaveText(/^\d+ neue Abrechnungsfakten erfasst\.$/);
+  const created = Number(/^(\d+)/.exec((await status.textContent()) ?? "")?.[1] ?? 0);
+  expect(created, "path 23: at least the run's two final reports became billable facts").toBeGreaterThanOrEqual(2);
+  await expect.poll(async () => billableVisitCount(await basel.innerText()) ?? 0, { message: "path 23: the month preview counts the two visits", timeout: 20_000 })
+    .toBeGreaterThanOrEqual(before + 2);
+  await expect(basel.getByTestId("reference-not-validated")).toHaveText(REFERENCE_NOT_VALIDATED);
+  await expect(basel.getByRole("list", { name: "Nicht abrechenbar" }).filter({ hasText: last })).toHaveCount(0);
+
+  // ── C3 clean-up: the care-plan item is retired (no nightly series from this run), then the case is closed. ──────
+  await clickAndSettle(page, carePlan.getByRole("button", { name: "Beenden", exact: true }));
+  const retire = carePlan.getByRole("form", { name: "Leistung beenden" });
+  await retire.getByLabel("Grund für das Beenden").fill("Testlauf beendet (staging-smoke Pfad 23)");
+  await clickAndSettle(page, retire.getByRole("button", { name: "Beenden" }), "retire item");
+  await expect(carePlan, "path 23: the care-plan item is retired").not.toContainText("Ziel: Selbständig waschen am Lavabo");
+  const lifecycle = teamCase.getByTestId("case-lifecycle");
+  await clickAndSettle(page, lifecycle.getByRole("button", { name: "Fall abschliessen" }));
+  const close = lifecycle.getByRole("form", { name: "Fall abschliessen" });
+  // The label wraps the select, so its name includes the options: the select is taken by its field name.
+  await close.locator("select[name=code]").selectOption("goal_reached");
+  await clickAndSettle(page, close.getByRole("button", { name: "Abschliessen" }), "close case");
+  await expect(teamCase, "path 23: the case left her active list").toHaveCount(0);
+  await expect(page.getByRole("article", { name: `Abgeschlossen ${client}` })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
