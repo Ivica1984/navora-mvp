@@ -80,3 +80,20 @@ Value 1 and 2 protected: the carer keeps seeing the open P1 she must act on, eve
 **2026-12-05 03:39 Europe/Zurich:** `approved`; written after the SIG-RUN-ISOLATE acceptance (no approved unstarted item remained, step G). Not in build; starts after TEAM-1 or in parallel when `eng` names no shared file.
 
 **2026-12-05 05:39 Europe/Zurich:** `Paket prüfbereit:` by `eng` on #2224 head `79c5610625f0b6801706a2a8db261dbd10cf1b0c` ([hand-over](https://github.com/Ivica1984/navora-mvp/pull/2224)); `ci` 47477385198 (`app`, `db`, `e2e`, `ui-screenshots`, `staging` dry run) and `codeql` 47477385200 `success`, `clean`, read by `po`. **Gate window open on `79c5610`:** `cra` (F1, F3, F4, F6) and `uxa` (F2) started ca. 05:41 by `fire_trigger` (FE-091 (bi)); `aia` advisory; `lca` not needed. Fixed residual list F1–F8; no new merge condition (FE-089 (3)). PO status: **in gates, not merged, not accepted**. Merge in the run in which both gate lines name `79c5610` clear and PO_MERGE_PROCESS §4 holds, in the order of *Active now* (after TEAM-1's next merge; if #2219 is still blocked by the founder's secret then, `po` decides in that run whether F1 goes first). `po` ran no tests.
+
+**2026-12-05 06:39 Europe/Zurich (scheduled PO run; signal (b)):** `uxa-gate: #2224 79c5610… clear` ([7432046043](https://github.com/Ivica1984/navora-mvp/pull/2224#issuecomment-7432046043)) and `cra-gate: #2224 79c5610 clear` ([7432068809](https://github.com/Ivica1984/navora-mvp/pull/2224#issuecomment-7432068809)) on the window head. PO_MERGE_PROCESS §4 conditions 1–7 hold (all six check runs `success`, `clean`, 0 review threads). **#2224 merged** on `79c5610` → `431ddf82` ([record](https://github.com/Ivica1984/navora-mvp/pull/2224#issuecomment-7432798250)), before #2219 (still a draft waiting for the founder's `opsbs` secret; no technical dependency). PO status: **merged, not accepted.** Open: `ci` on the merge commit, the `staging` job log for migration 20261021000208 on `navora-staging`, `eng`'s staging report (Render app commit, database version), full `staging-smoke` green, `ci-repeat` 10/10 inside the ADR-198 window.
+
+Evidence (gate «Simulation, synthetic data»; `po` ran no test locally):
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| F1 open signals stay visible, marked «nicht aktuell», never «nothing open» | met for the merge | `cra` (1); pgTAP 214 tests 10–15; e2e `sig-run-isolate-f1.spec.ts` in `e2e` 145540058527 |
+| F2 words and place of the line | met for the merge | `uxa` (1), (2); captures in `ui-screenshots` 145540058299 (not viewed by `uxa` or `po`) |
+| F3 fault after own insert | met | `cra` (2); pgTAP 214 tests 16–19 |
+| F4 57014 still ends the call | met | `cra` (3); pgTAP 214 test 20 |
+| F6 CGR-330 proven at a real commit | met | `cra` (4); `db` 145540058052 phase (c) |
+| F7 no failure row from the poll | accepted | `cra` (5); residual CGR-334 |
+| Acceptance | OPEN | merge-commit CI, staging, `ci-repeat` |
+
+**Named follow-ups (not merge conditions, FE-089 (3)):** UXR-405 (medium, accessibility: separator before «nicht aktuell»), UXR-406 (low: name the organisation for members of several), CGR-333 (S3: mark A not current while a failed run holds A's lock and A is late), CGR-334 (S3: app log `signals.partial`). Placed by `po` as one later safety follow-up package SIG-RUN-ISOLATE-F2 after TEAM-2; UXR-405 may ride in any package that touches `SignalBanner.tsx` earlier.
+
