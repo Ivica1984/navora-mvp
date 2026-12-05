@@ -16,6 +16,7 @@ import {
   type SignalRow,
 } from "@/features/signals/rules";
 import {
+  SIGNAL_NOT_CURRENT_LABEL,
   SIGNALS_RETRY_LABEL,
   bannerNotice,
   initialBannerState,
@@ -37,6 +38,9 @@ import {
 // interval). «Erneut laden» reads at once.
 // SIG-RUN-HEALTH (A6, UXR-395 P-3): `after` (the team's evaluator line) stands at the end of the section, after the open
 // P1 cards and never above or between them; without cards it stands alone in the section (the empty marker stays).
+// SIG-RUN-ISOLATE-F1 (F2): when one organisation's evaluation failed in a successful read, the line says the signals are
+// not completely checked (`partial`, first, as the S-1 line) and that organisation's cards keep their place and colour
+// with a «nicht aktuell» mark. State rows never become cards (banner-state.ts splits them off).
 export default function SignalBanner({ initial, onRows, after = null }: { initial: SignalLoad; onRows?: (rows: SignalRow[]) => void; after?: ReactNode }) {
   const [state, setState] = useState<BannerState>(() => initialBannerState(initial, Date.now()));
   const [pending, setPending] = useState<string | null>(null);
@@ -101,16 +105,25 @@ export default function SignalBanner({ initial, onRows, after = null }: { initia
   }
 
   const notice = bannerNotice(state);
-  const noticeLine = notice && (
-    <div role="alert" data-testid="safety-signals-unavailable" data-status={notice.status}
-         className="flex flex-wrap items-center gap-2 rounded-xl border-l-4 border-rose-700 bg-rose-50 p-3 font-semibold text-rose-900">
-      <span>{notice.text}</span>
-      <button type="button" onClick={retry} disabled={retrying}
-              className="min-h-11 rounded-lg border border-rose-800 px-3 font-bold text-rose-900 disabled:opacity-60">
-        {SIGNALS_RETRY_LABEL}
-      </button>
-    </div>
+  // SIG-RUN-ISOLATE-F1 (F2): the partial line uses the S-1 pattern (same place, colour and «Erneut laden»), its own test id.
+  const noticeClass = "flex flex-wrap items-center gap-2 rounded-xl border-l-4 border-rose-700 bg-rose-50 p-3 font-semibold text-rose-900";
+  const retryButton = (
+    <button type="button" onClick={retry} disabled={retrying}
+            className="min-h-11 rounded-lg border border-rose-800 px-3 font-bold text-rose-900 disabled:opacity-60">
+      {SIGNALS_RETRY_LABEL}
+    </button>
   );
+  const noticeLine = notice && (notice.status === "partial" ? (
+    <div role="alert" data-testid="safety-signals-not-current" data-status={notice.status} className={noticeClass}>
+      <span>{notice.text}</span>
+      {retryButton}
+    </div>
+  ) : (
+    <div role="alert" data-testid="safety-signals-unavailable" data-status={notice.status} className={noticeClass}>
+      <span>{notice.text}</span>
+      {retryButton}
+    </div>
+  ));
 
   const { open, taken } = splitSignals(rows);
   if (open.length === 0 && taken.length === 0) {
@@ -134,7 +147,15 @@ export default function SignalBanner({ initial, onRows, after = null }: { initia
           {open.map((s) => (
             <li key={s.signal_id} data-testid="safety-signal" data-kind={s.signal_kind} data-visit-date={s.visit_date}
                 className="rounded-xl border-l-4 border-rose-700 bg-rose-50 p-3">
-              <p className="font-bold text-rose-900">{signalText(s.signal_kind)}</p>
+              <p className="font-bold text-rose-900">
+                {signalText(s.signal_kind)}
+                {s.not_current && (
+                  <span data-testid="safety-signal-not-current"
+                        className="ml-2 rounded border border-rose-800 px-1.5 py-0.5 text-xs font-bold text-rose-900">
+                    {SIGNAL_NOT_CURRENT_LABEL}
+                  </span>
+                )}
+              </p>
               <p className="text-rose-900/80">
                 <Link href={signalHref(s)} className="underline">{signalWhen(s)}</Link>
                 {reasonText(s.reason, Boolean(s.outside_none)) ? ` · ${reasonText(s.reason, Boolean(s.outside_none))}` : ""}
@@ -168,6 +189,12 @@ export default function SignalBanner({ initial, onRows, after = null }: { initia
               <Link href={signalHref(s)} className="underline">{signalWhen(s)}</Link>
               {" · "}
               <span data-testid="safety-signal-taken-by">{takenText(s)}</span>
+              {s.not_current && (
+                <>
+                  {" · "}
+                  <span data-testid="safety-signal-not-current" className="font-bold">{SIGNAL_NOT_CURRENT_LABEL}</span>
+                </>
+              )}
             </li>
           ))}
         </ul>

@@ -15,6 +15,17 @@
 # this script and dropped on exit. Session 1 rolls back, so it commits nothing; session 2 writes nothing.
 # Session 1 retries the run (at most 20 times, 1 s apart) while the scheduler happens to hold A's lock, because then A is
 # skipped (as designed) and the fault cannot fire.
+#   (c) SIG-RUN-ISOLATE-F1 F6 (CGR-330), at a real COMMIT: a scheduled run with a fault in organisation A AFTER A's
+#       evaluation row is written (the B2 point: the deferred 0206 recorder event of A is queued by then) commits. Then
+#       no signal_evaluations, signal_evaluation_commits or signal_run_delays row of A was written by the run (A's
+#       committed-evaluation time is unchanged, no gap record for A by that run), B's commit row was (B advanced),
+#       and private.signal_run_state(A) reads late_live = true under a test clock at which B, committed by the run, is on
+#       time. pgTAP 212 and (a) roll back, so only this phase shows that the queued recorder event of A's failed
+#       subtransaction is discarded at commit. The pg_cron job navora-sig1-signals is paused for this phase only (and
+#       resumed on exit), so every write is attributable to the run; the run commits one evaluation of every other
+#       organisation and one failure count of A, as the scheduler itself would. «Written by the run» = xmin at or above
+#       the run's transaction id: its organisation blocks and the recorder's own handler are subtransactions with later
+#       ids, and with the job paused no other session writes these tables (fresh CI database, no wraparound).
 # Usage: DB_URL=... sig-run-isolate.sh
 set -euo pipefail
 DB_URL="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
@@ -25,7 +36,13 @@ HOLD_SECONDS=8
 
 cleanup() {
   psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -c "drop trigger if exists zz_ci_sri_fault on private.signal_evaluations" \
-    -c "drop function if exists private.zz_ci_sri_fault()" > /dev/null || true
+    -c "drop function if exists private.zz_ci_sri_fault()" \
+    -c "drop trigger if exists zz_ci_sri_fault_after on private.signal_evaluations" \
+    -c "drop function if exists private.zz_ci_sri_fault_after()" > /dev/null || true
+  # (c) resumes the scheduler job it paused (no-op where there is no pg_cron, e.g. a local developer database).
+  psql "$DB_URL" -X -q -c "do \$\$ begin if to_regclass('cron.job') is not null then
+    perform cron.alter_job(j.jobid, active := true) from cron.job j where j.jobname = 'navora-sig1-signals'; end if; end \$\$" \
+    > /dev/null || true
 }
 trap cleanup EXIT
 
@@ -113,4 +130,107 @@ rollback;
 SQL
 )
 grep -qx 'inner_only=0' <<< "$inner" && echo "ok - the inner-only lock is gone after the failed block" || { echo "not ok - $inner"; fail=1; }
+
+echo "(c) SIG-RUN-ISOLATE-F1 F6: «never silent» at a real commit (CGR-330)"
+ORG_B=00000000-0000-4000-b000-000000000012
+psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 <<SQL
+create or replace function private.zz_ci_sri_fault_after() returns trigger language plpgsql set search_path = '' as \$\$
+begin
+  if new.organization_id::text = current_setting('navora.ci_fault_after_org', true) then
+    raise exception 'SIG-RUN-ISOLATE-F1 CI: injected fault after the evaluation row of % was written', new.organization_id;
+  end if;
+  return new;
+end \$\$;
+revoke all on function private.zz_ci_sri_fault_after() from public, anon, authenticated, service_role;
+drop trigger if exists zz_ci_sri_fault_after on private.signal_evaluations;
+create trigger zz_ci_sri_fault_after after insert or update on private.signal_evaluations
+  for each row execute function private.zz_ci_sri_fault_after();
+SQL
+# Pause the scheduler job and wait until no run of it is in flight (at most 90 s), so every write below is the run's.
+paused=$(psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 <<SQL
+do \$\$ begin
+  if to_regclass('cron.job') is not null then
+    perform cron.alter_job(j.jobid, active := false) from cron.job j where j.jobname = 'navora-sig1-signals';
+  end if;
+end \$\$;
+create function pg_temp.job_state() returns text language plpgsql as \$\$
+declare r text;
+begin
+  if to_regclass('cron.job') is null then return 'no_cron'; end if;
+  execute \$q\$select coalesce(string_agg(j.active::text, ','), 'no_job') from cron.job j where j.jobname = 'navora-sig1-signals'\$q\$ into r;
+  return r;
+end \$\$;
+select pg_temp.job_state();
+SQL
+)
+echo "scheduler job active: $paused"
+for _ in $(seq 1 90); do
+  busy=$(psql "$DB_URL" -X -At -c "select count(*) from pg_locks l where l.locktype = 'advisory' and l.granted and l.objsubid = 2
+    and l.classid::text::bigint = (hashtext('navora.sig1')::bigint & 4294967295) and l.pid <> pg_backend_pid()")
+  [ "$busy" = "0" ] && break
+  sleep 1
+done
+[ "$busy" = "0" ] || { echo "not ok - a SIG1 evaluation was still in flight after 90 s ($busy locks)"; exit 1; }
+# One clean committed run first, as the paused scheduler would have done, so A and B both have a committed evaluation
+# (on a fresh local database the scheduler never ran); then 1 s, so the faulted run's commit time of B is later.
+psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 -c "select private.evaluate_all_signals()" > /dev/null
+sleep 1
+before=$(psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 -c "select coalesce((select committed_at::text from private.signal_evaluation_commits
+  where organization_id = '$ORG_A'), 'none') || '|' || coalesce((select committed_at::text from private.signal_evaluation_commits
+  where organization_id = '$ORG_B'), 'none')")
+out3=$(PGAPPNAME=sri-commit psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 <<SQL
+begin;
+set local navora.ci_fault_after_org = '$ORG_A';
+select 'tx=' || txid_current();
+select 'failures_before=' || coalesce(sum(f.failure_count), 0) from private.signal_run_failures f
+  where f.organization_id = '$ORG_A' and f.step = 'evaluate';
+select 'ran=' || (private.evaluate_all_signals() is not null);
+select 'failures_after=' || coalesce(sum(f.failure_count), 0) from private.signal_run_failures f
+  where f.organization_id = '$ORG_A' and f.step = 'evaluate';
+commit;
+SQL
+)
+echo "$out3"
+tx=$(sed -n 's/^tx=//p' <<< "$out3")
+fb=$(sed -n 's/^failures_before=//p' <<< "$out3"); fa=$(sed -n 's/^failures_after=//p' <<< "$out3")
+[ -n "$tx" ] && [ "$fa" = "$((fb + 1))" ] && echo "ok - the run committed with the fault fired once in organisation A (after its evaluation row was written)" \
+  || { echo "not ok - the fault did not fire once in A (before $fb, after $fa)"; fail=1; }
+after=$(psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 <<SQL
+select 'recorder_deferred=' || exists (select 1 from pg_trigger t where t.tgrelid = 'private.signal_evaluations'::regclass
+  and t.tgname = 'signal_evaluations_record_gap' and t.tgdeferrable and t.tginitdeferred);
+select 'a_rows_by_run=' || ((select count(*) from private.signal_evaluations where organization_id = '$ORG_A' and xmin::text::bigint >= $tx)
+  + (select count(*) from private.signal_evaluation_commits where organization_id = '$ORG_A' and xmin::text::bigint >= $tx)
+  + (select count(*) from private.signal_run_delays where organization_id = '$ORG_A' and xmin::text::bigint >= $tx));
+select 'a_commit=' || coalesce((select committed_at::text from private.signal_evaluation_commits where organization_id = '$ORG_A'), 'none');
+select 'b_commit_by_run=' || exists (select 1 from private.signal_evaluation_commits where organization_id = '$ORG_B' and xmin::text::bigint >= $tx);
+select 'b_commit=' || coalesce((select committed_at::text from private.signal_evaluation_commits where organization_id = '$ORG_B'), 'none');
+SQL
+)
+echo "$after"
+a_before=${before%%|*}; b_before=${before##*|}
+a_after=$(sed -n 's/^a_commit=//p' <<< "$after"); b_after=$(sed -n 's/^b_commit=//p' <<< "$after")
+grep -qx 'recorder_deferred=true' <<< "$after" && echo "ok - the 0206 recorder is a deferred trigger on the evaluation row (its event of A was queued)" \
+  || { echo "not ok - the 0206 recorder is not deferred on signal_evaluations"; fail=1; }
+grep -qx 'a_rows_by_run=0' <<< "$after" && [ "$a_after" = "$a_before" ] \
+  && echo "ok - organisation A: no evaluation, commit or gap row of the run; its committed-evaluation time is unchanged" \
+  || { echo "not ok - the failed run left a row of A or moved its commit time ($a_before -> $a_after)"; fail=1; }
+grep -qx 'b_commit_by_run=true' <<< "$after" && [ "$b_after" != "$b_before" ] \
+  && echo "ok - organisation B: the run committed B's evaluation (B's committed-evaluation time advanced)" \
+  || { echo "not ok - B was not committed by the run ($b_before -> $b_after)"; fail=1; }
+# Under a test clock past A's last commit + 2 x interval, while B (committed by the run) is still inside its limit.
+late=$(psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 <<SQL
+begin;
+select set_config('navora.test_now', (select (a.committed_at + 2 * private.signal_evaluator_interval()
+  + least(interval '1 second', (b.committed_at - a.committed_at) / 2))::text
+  from private.signal_evaluation_commits a, private.signal_evaluation_commits b
+  where a.organization_id = '$ORG_A' and b.organization_id = '$ORG_B'), true) is null;
+select 'a_late=' || (select s.late_live from private.signal_run_state('$ORG_A') s);
+select 'b_late=' || (select s.late_live from private.signal_run_state('$ORG_B') s);
+rollback;
+SQL
+)
+echo "$late"
+grep -qx 'a_late=true' <<< "$late" && grep -qx 'b_late=false' <<< "$late" \
+  && echo "ok - SIG-RUN-HEALTH reads A late_live = true (and B on time) under the test clock: never silent" \
+  || { echo "not ok - late_live of A/B under the test clock: $late"; fail=1; }
 exit $fail

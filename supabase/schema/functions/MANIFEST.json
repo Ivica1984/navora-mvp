@@ -792,7 +792,10 @@
         "access_ended",
         "LEAVE1-3",
         "is_org_member",
-        "recipient_id = uid"
+        "recipient_id = uid",
+        "exception when others",
+        "not_current",
+        "unnest(failed)"
       ]
     },
     {
