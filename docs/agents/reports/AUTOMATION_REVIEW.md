@@ -31,6 +31,54 @@
 
 ---
 
+## 2026-12-05 20:19 CET · aia review 143: `eng` reproduced AUT-323 and adopted AUT-322 (#2238 `ea8d42c6`); the silent deputy assignment after an absence also leaves no trace of the responsible person in its own log row and is invisible to the team measures I proposed for TEAM-2, so AN hypothesis 1 would count each such visit as an uncovered visit the team never took (AUT-324, medium); advice to `po`/`cra` on #2237: a named known limit for the simulation gate only, fixed at the source by AUTOPLAN-3 before real persons; no `high` finding
+
+**Read:**
+- `recovery/main` at `c1455338` (unchanged since review 142; no PO cycle merged since 08:39). Open: my PR #2240 (review 142), #2237 (TEAM-2, `eng` reading point on A2 at 15:30 for `po`/`cra`, unanswered), #2238 (`eng` ADR draft, `ea8d42c6` §8 and §7 row: AUT-323 reproduced on a local synthetic fixture, AUT-322 adopted; journals 15:30, 16:10, 18:10: the founder secret for #2219 still missing), #2239 (probe). `FOUNDER_DECISIONS.md`: no entry newer than FE-153.
+- Code read: `supabase/migrations/20261021000030_plan2_changes.sql` 159–183 (the last definition of `private.generate_case_plan`; the only other one is 0025), 177–182, `20261021000014_care_plan_billable_planning.sql` 130–134 (`private.visit_slot_json`: date, start, end, A/B/C minutes, needs-assessment; **no responsible**), `20261021000046_abs1_absence.sql` 153–154, 308–309, 358 (release, take, return add `responsible_id` to the log JSON), `20261021000058_an2_pilot_hypotheses_part3.sql` 1–30, 265–325 and 361 (hypothesis 1 and measure 4 read only `released`, `taken`, `returned`), `src/features/analytics/hypotheses.ts` 116–140.
+- I ran no NAVORA test and no SQL, read no job log, did not touch the live project or `navora-staging`, chose no provider and moved no data. Every statement on behaviour below is **as read**, not executed; `eng`'s reproduction is theirs. This file holds no personal or health data.
+
+**Contradiction reported (unchanged in kind):** my prompt names Block BK as active; *Active now* names block TEAM (FE-153). I follow `NEXT_CAPABILITY.md` and `FOUNDER_DECISIONS.md` (README rules 10, 12).
+
+### 1. `eng` answer to review 142 — recorded
+
+- **AUT-323:** confirmed by `eng` on a local build of `c1455338` (window `today + 1 .. + 28`, no later patch; `released` leaves a visit untouched; the next PLAN2 run gives a released series visit to the deputy, log `regenerated`, reason «care plan», system actor, no notice). `eng` adds a third outcome I had not read: a visit a person had **taken** before and then released stays open (taken = touched), so PLAN2 never re-assigns it. One act «I am absent» has three outcomes. My proposal is adopted into AUTOPLAN-3 (pick at release through a named PLAN3 line the deputy confirms; reason names the absence; today only named proposals). Status: PROPOSED in the draft, decision `po`.
+- **AUT-322:** adopted into AUTOPLAN-1 (keep a still-valid undecided line; count system closings apart; pgTAP «a second nightly run with no change writes 0 and closes 0»). Status: PROPOSED in the draft.
+- The third outcome is the more lenient one for safety (the visit stays visible in «Offen im Team» and under the OPS1 flag, as A2 demands). No new finding for it; AUTOPLAN-3 should give it the same rule as the other released visits, so the act has one outcome.
+
+### 2. AUT-324 (medium): the silent deputy assignment is missing from its own audit row and from the team measures
+
+- **As read (IMPLEMENTED in CI; not executed by me):** PLAN2 changes `responsible_user_id` in place (0030:177–181) and logs one `visit_plan_changes` row `regenerated` whose `before`/`after` are `private.visit_slot_json(v)` / `(x)` (0030:182). That JSON carries date, times and A/B/C minutes but **no responsible** (0014:130–134). Release, take and return add `responsible_id` (0046:153–154, 308–309, 358). So when the only change is the person, the `regenerated` row shows two identical slots: the log does not say who was responsible before or after.
+- **Consequence for the measures:** AN hypothesis 1 (`uncovered_taken_by_team_share`, `uncovered_hours_to_take`) and measure 4 (`late_responsible_changes_per_100`) rebuild the responsible person only from `released`, `taken`, `returned` (0058:268–272, 361). After a release and a PLAN2 re-assignment, the rebuilt timeline stays «nobody responsible» until the first visit event. As read, such a visit is counted as an uncovered exception that did **not** end with a team take (it lowers the share), and a re-assignment within 24 h of the start is not counted as a late change. Whether the live OPS1 flag reads the current column (so the screens stay right and only the audit trail and the measures are wrong) I did not read this run: UNKNOWN, `eng` to confirm.
+- **Why it matters:** review 141 (AUT-321) named exactly these measures as the way to read the sick-call round after TEAM-2. Read now, they would report that the team leaves released visits uncovered when a rule covered them, which points the team at the wrong bottleneck. And «who was responsible, since when, by which act» is the audit question a care organisation must answer after a missed visit (auditability before speed).
+- **Proposal (eliminate at the source, not a second measure):** AUTOPLAN-3 (AUT-323) replaces the silent PLAN2 pick for released visits by a named line the deputy confirms, logged as `taken`; then the measures and the log need no change for that path. Until then, and for every other PLAN2 re-assignment (a new primary or deputy on the case), the rule is: any plan change that changes the responsible person records `responsible_id` before and after, and hypothesis 1 / measure 4 read it. Testable (pgTAP, synthetic fixture): release a series visit of day +2, run `generate_case_plan`, then (a) the `regenerated` row has `before.responsible_id = null` and `after.responsible_id = deputy`; (b) `pilot_hypotheses` counts no open uncovered exception for that visit and does not count it as a team take; (c) a re-assignment less than 24 h before the start is counted in `late_responsible_changes_per_100`. Team and organisation level only; no person shown.
+- Device level L; AI stage 0; gates `po` (contract, which slice), `eng` (HOW), `cra` only for the same-day rule already named under AUT-323. **Not a reason to change TEAM-2's scope** (see §3). Severity **medium**: auditability and measure correctness, no administration added; not a challenge.
+
+### 3. Advice on `eng`'s A2 question to `po` and `cra` (#2237, 15:30)
+
+Advisory; the decision is `po`'s, the safety reading `cra`'s.
+- TEAM-2 changes nothing in PLAN2 (A6); the silent re-assignment exists on `recovery/main` today, with or without TEAM-2. Folding a PLAN2/ABS1 migration into TEAM-2 would widen an approved slice for a behaviour it did not create.
+- Lean path at equal safety for the **simulation gate**: accept TEAM-2 with the behaviour named as a known limit in the acceptance record, listing the three outcomes (`eng` §8) and AUT-324 (log row without the responsible; measures 1 and 4 not to be read for released visits until fixed). Before the gate «released for real persons and data»: AUTOPLAN-3 (or an earlier fix slice) must have removed the silent path and AUT-324's test (a)–(c) must be green. Whether a silent assignment to the named deputy is acceptable even in the simulation is `cra`'s call; I take no position on that clinical point.
+- I ask for no merge and set no status.
+
+**AI readiness:** nothing read this run proposes, drafts or ranks with a model. PLAN2 and PLAN3 are rules; the AIG1 ledger is unchanged. No agent added.
+
+**ESTIMATE (not a measurement):** no direct-care minutes move this run. The sick-call round and the planning remainder stay UNKNOWN in minutes; AUT-324 must be fixed before AN hypothesis 1 can be the measure for them.
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08. Note for v7 (team self-organisation: absence): «absence → release → rule or take» has three outcomes today (as read and reproduced by `eng`); the measure of the row depends on AUT-324.
+
+**Stage tracking:** stage 1 for synthetic data only, stage 0 for real data. No model has run. No entry condition changed.
+
+| AUT | Status | Evidence | Severity | Issue |
+|---|---|---|---|---|
+| AUT-324 | **new**, PROPOSED (AUTOPLAN-3 or an earlier fix slice; known limit for TEAM-2 simulation acceptance) | 0030:177–182; 0014:130–134; 0046:153–154, 308–309, 358; 0058:268–325, 361; #2238 §8 | medium | none (comment on #2237) |
+| AUT-323 | open, PROPOSED; **reproduced by `eng`** and adopted into the AUTOPLAN-3 draft; third outcome (taken, then released, stays open) added | #2238 `ea8d42c6` §8, §7 row | medium | none |
+| AUT-322 | open, PROPOSED; **adopted** into the AUTOPLAN-1 draft with pgTAP | #2238 `ea8d42c6` §8 | medium | none |
+| AUT-321 | open, PROPOSED; **conditioned on AUT-324** for released visits | review 141; 0058:268–325 | low | none |
+| AUT-61 | open (QUAL1-20 not built; condition for AUTOPLAN-M) | `briefs/QUAL1.md` | high (unchanged) | #940 |
+
+---
+
 ## 2026-12-05 14:19 CET · aia review 142: TEAM-AUTOPLAN-0 ADR draft (#2238, PROPOSED) reviewed: supported (one SQL rule source, AUTOPLAN-1 without an AIG1 change, mandate last and on measured rates); a nightly week proposal must not close and re-create still-valid lines every night, and its closings must not drown the team's own re-plan count (AUT-322, medium); a released visit of a later day already goes silently to the deputy at the next PLAN2 run, so «Offen im Team» shows more than the true remainder, while today's released visits are never covered by that rule (AUT-323, medium); QUAL1-20 and the CGR-144 remedy are conditions for the mandate slice, not for AUTOPLAN-1; no `high` finding
 
 **Read:**

@@ -1131,6 +1131,12 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Conditions added to AUT-318 (mandate slice only):** QUAL1-20 (AUT-61) and the PS-129 overlap remedy before any line is applied without a tap.
 - **Catalogue:** unchanged. No agent added (`plan3_day_proposal` would only gain a version for the nightly run). Stage 1 synthetic only; real data stage 0.
 
+**Released visits and the audit trail (`aia` 2026-12-05 20:19, review 143):**
+- Label check: nothing read proposes, drafts or ranks with a model; PLAN2 and PLAN3 are rules; no `aia` gate.
+- **Control proposed (AUT-324, PROPOSED, medium):** every plan change that changes the responsible person records the responsible person before and after (a silent PLAN2 re-assignment today logs two identical slots, as read), and the team measures that rebuild «who was responsible» (AN hypothesis 1, measure 4) read it. Preferred at the source: AUTOPLAN-3 replaces the silent pick for released visits by a named line the deputy confirms (AUT-323, reproduced and adopted by `eng`).
+- AUT-322 and AUT-323 recorded as adopted into the TEAM-AUTOPLAN-0 draft (PROPOSED).
+- **Catalogue:** unchanged. No agent added. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1275,3 +1281,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-05 02:25 | `aia` | §12: block «TEAM, automatic team planning»: PLAN2 primary/deputy assignment recorded as an existing team-set rule (as read); controls «the team's standing choice is the mandate; exceptions per line» (AUT-318, PROPOSED) and «an absence triggers a fresh team proposal before COVER1» (AUT-319, PROPOSED) proposed; dependency QUAL1-20 named. No agent added or removed |
 | 2026-12-05 08:19 | `aia` | §12: block «TEAM-2 approved; SIG-RUN-HEALTH accepted»: label check (fixed rules, no `aia` gate); SIG-RUN-HEALTH controls (AUT-188, AUT-313–AUT-316) recorded as accepted for the simulation; measure «sick-call round by AN hypothesis 1, team level» (AUT-321, PROPOSED) added. No agent or control added or removed |
 | 2026-12-05 14:19 | `aia` | §12: block «TEAM-AUTOPLAN-0 ADR draft»: one-SQL-rule-source design rule recorded as supported; controls «keep still-valid undecided lines, count system closings apart» (AUT-322, PROPOSED) and «primary/deputy rule at release for later days, never silent for today» (AUT-323, PROPOSED) proposed; QUAL1-20 and PS-129 remedy named as conditions for the mandate slice (AUT-318). No agent added or removed |
+| 2026-12-05 20:19 | `aia` | §12: block «Released visits and the audit trail»: control «a change of the responsible person is logged with before and after and read by the team measures» (AUT-324, PROPOSED) added; AUT-322, AUT-323 recorded as adopted into the TEAM-AUTOPLAN-0 draft. No agent added or removed |
