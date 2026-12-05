@@ -109,3 +109,13 @@ Evidence (gate «Simulation, synthetic data»; `po` ran no test locally):
 
 **Named follow-ups (not merge conditions, FE-089 (3)):** UXR-405 (medium, accessibility: separator before «nicht aktuell»), UXR-406 (low: name the organisation for members of several), CGR-333 (S3: mark A not current while a failed run holds A's lock and A is late), CGR-334 (S3: app log `signals.partial`). Placed by `po` as one later safety follow-up package SIG-RUN-ISOLATE-F2 after TEAM-2; UXR-405 may ride in any package that touches `SignalBanner.tsx` earlier.
 
+
+**2026-12-05 08:39 Europe/Zurich (scheduled PO run; signal (d): `eng` `ci-repeat` report [7434182670](https://github.com/Ivica1984/navora-mvp/pull/2224#issuecomment-7434182670)):** evidence read by `po` from the raw job logs (`po` ran no tests):
+
+| criterion | result | evidence |
+|---|---|---|
+| F8 `ci-repeat` 10/10 (`db`, `e2e`) inside the ADR-198 window | met | run 47492651513 on `f0f2fe4a` (contains `431ddf82`, `4f612116`), attempt 1, 22/22 `success`; verdict job 145593478686 «start 08:10, end 08:28»; `db` ×10 «Files=209, Tests=8814», «Result: PASS», 0 `# SKIP`; `e2e` ×10 «305 passed», 0 failed/flaky/skipped/did-not-run |
+| F8 full `staging-smoke` (re-read) | met | job 145568567228 on `cb7694de`: «22 passed (29.5m)», `FAILED_PATHS: 0`, `RERUN_OUTCOME: skipped` |
+| Acceptance | **met** | `ABNAHMEAKTE.md` §2 «SIG-RUN-ISOLATE-F1», commit `f0f2fe4a`, gate «Simulation, synthetic data» |
+
+PO status: **accepted** (simulation, synthetic data; not released for real persons and data). Follow-ups unchanged: SIG-RUN-ISOLATE-F2 (UXR-405, UXR-406, CGR-333, CGR-334) after TEAM-2.
