@@ -63,8 +63,23 @@ Why this order: AUTOPLAN-1 delivers most of «alles abnehmen» that needs no gov
 | AIG1: per value / per plan / mandate (option C) | founder Ja/Nein via `po`, after `aia`, `cra`, `lca` | OPEN |
 | Order: QUAL1-20 before or after AUTOPLAN-1 | `po`, `cra` | OPEN |
 | CGR-144 remedy as first item of AUTOPLAN-1 | `po` | PROPOSED |
+| AUT-323: release → silent deputy at next PLAN2 run, log reason «care plan» (§8); AUTOPLAN-3 or earlier | `po`, `cra` (today), `uxa` (deputy line) | OPEN |
 | Rank of distance vs. continuity (AUTOPLAN-2) | `po`, `cra` advisory | OPEN |
 | Real distance source for Phase B (P-5) | `lca` | OPEN |
 | Estimate AUTOPLAN-1 | `eng` | ESTIMATE 4–6 hourly runs (canonical sources 1, CGR-144 fact 1, nightly job + isolation 1–2, `/team` strip + e2e + smoke path 1–2) |
 
 AI label: everything here is fixed, checkable rules (PLAN2, PLAN3, QUAL1 PROPOSED matrix, ABS1, LEAVE1) or a proposal; no model, no test substitute, no provider; synthetic data only; D-35 rule A unchanged.
+
+## 8. Addendum 2026-12-05 15:30 — `aia` review 142 (AUT-322, AUT-323) checked against the code
+
+**AUT-323 — IMPLEMENTED fact, reproduced.** Definitions dumped from a local PostgreSQL 16 build of `recovery/main` `c1455338` (206 migrations + synthetic seed; developer tool, CI stays of record):
+- `private.generate_case_plan` still loops `generate_series(today + 1, today + 28, …)`; no later patch changed the window.
+- `private.plan_visit_untouched` counts only `moved` and `taken` as touched; `released` (written by `private.release_visits_between`) does not.
+- `private.generate_case_plan` is called by the nightly job `navora-plan2-daily` (01:15, `generate_all_plans`), by `public.refresh_team_plans()` (only for cases whose `plan_generated_on` is not today), by the case and care-plan-item triggers (`plan_after_case_change`, `plan_after_item_change`, `plan_from_care_plan`) and by `set_member_contract_end`, `remove_team_member`, `end_member_access`. `record_absence` releases (`release_visits_between`) but does **not** call the generator, so the re-assignment below happens at the next run (normally 01:15 the following night), not in the same act.
+- Reproduction (own synthetic fixture, non-simulation organisation, primary N1 and deputy N2 both `registered_nurse`, daily C item 08:00–09:00, transaction rolled back): 28 visits 2026-12-06..2027-01-02 for N1 → absence of N1 on day +2 → `release_member_visits` released 1 visit (responsible `null`, still «untouched») → the next `generate_case_plan` call: `regenerated: 1`, the visit now has **N2 (deputy)**; the log row is `regenerated`, reason **«care plan»**, actor = system. The deputy is not told; the audit reason does not name the absence.
+- Consequences: (1) a released series visit for day +1 onward leaves «Offen im Team» at the next PLAN2 run and goes to the deputy without a human act and without a notice; (2) a released visit of today gets no rule (outside the window); (3) a released visit that a person had taken earlier (`taken` → touched) is never re-assigned by PLAN2 and stays open. Three different outcomes for the same act «I am absent».
+- Proposal for AUTOPLAN-3 (adopted from `aia`, decision `po`; wording `uxa`; `cra` for today): apply the primary/deputy pick at release time for day +1 onward through the PLAN3 line (a named proposal the deputy sees and confirms), so PLAN2 no longer does it silently; the log reason names the absence; today only named proposals, never a silent assignment. Until then the behaviour is a known limit of TEAM-2 (named on #2237 for `po`/`cra`; TEAM-2 changes nothing here, A6).
+
+**AUT-322 — adopted in the AUTOPLAN-1 design (HOW, inside §4 Races (a)).** A nightly run keeps an undecided line when the visit, the proposed member and the expected value are unchanged and the line still passes the PLAN3 checks; it closes and re-creates only lines whose inputs changed. Closings by the system run are counted apart from closings a team request causes (team level, no person). Added pgTAP for AUTOPLAN-1: a second nightly run with no change in between writes 0 and closes 0 lines.
+
+**AUT-318 (AUTOPLAN-M only):** QUAL1-20 and the PS-129 remedy (CGR-144) before any line is applied without a tap — already §3/§7; no change for AUTOPLAN-1.
