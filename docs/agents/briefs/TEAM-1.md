@@ -1,0 +1,86 @@
+---
+id: TEAM-1
+title: Outpatient team flow operable on staging (referral to billable fact)
+author: po
+status: approved
+updated: 2026-12-05
+---
+
+# TEAM-1 — the outpatient team flow runs on staging, from referral to billable fact
+
+**Contract by `po`, scheduled run 2026-12-05 00:39 Europe/Zurich; `approved`, synthetic data only, gate «Simulation, synthetic data».** Second package of block TEAM «Ganzer Team-Ablauf» (FE-153). Written from the TEAM-0 inventory ([`docs/engineering/TEAM_FLOW_INVENTORY.md`](../../engineering/TEAM_FLOW_INVENTORY.md), merged `3a3d4c62`), package order proposal §4 item 1 by `eng`, taken by `po`.
+
+## Problem
+
+IMPLEMENTED in CI only (TEAM-0 §0, §2, read by `eng` from `recovery/main` and read-only from `navora-staging`): the whole outpatient chain referral → case → team decision → needs assessment → care plan → care visit → report with signature → billable fact runs end to end in the CI test `tests/e2e/durchgang-ambulant.spec.ts` (BD-2), but has **never run on `navora-staging`**: Testorganisation S holds 0 cases, 0 care-plan items, 0 care visits, 0 care referrals and 0 billable facts. On staging a team can today operate only the shift variant (`staging-smoke` paths 1–3). The founder cannot click the flow he named the most important block (FE-153 (1)).
+
+The first blocker is access, not code (TEAM-0 §0 (4), §5): step 1 needs an Operations account of Testorganisation S; `opsbs.test` signs in only with the seed password that is public in this repository, and 15 staging accounts, including administrator and Operations roles, still accept that password.
+
+## Users and journey step
+
+Operations of Testorganisation S (`/intake`), the self-organised team and its nurse (`/team`, `/field`, 390 px). Chain Referral → Case → Matching → Team Decision → Planning (series from the care plan) → Visit → Documentation → Billing (billable fact), outpatient column of Phase A (`PRODUCT_BLOCKS.md` §5).
+
+## Outcome
+
+On `navora-staging`, one `staging-smoke` path runs the outpatient chain of a self-organised team end to end with the founder's safe accounts, every run, and the founder can click the same path himself.
+
+## Acceptance criteria (fixed residual list C1–C8)
+
+- **C1 Staging access (precondition, FE-086b (1)):** the staging test accounts that are not used by a `staging-smoke` path or by the founder are locked by `eng` in one controlled step (ban, or a random password nobody keeps), with the list of accounts and the method in the PR or journal (no password in any file, issue or comment). `opsbs.test` (and, for C5, `assistbs.test`) get passwords that only the founder sets as repository secrets, as for the demo and station accounts. Evidence: read-only query on `navora-staging` after the step: no account signs in with the public seed password (state per account, never the value).
+- **C2 New `staging-smoke` path 23** (STAGING 3a), built from `durchgang-ambulant.spec.ts`: as Operations of org S, record a care referral on `/intake` and open the case; as `pflegebs.test`, take it in `/team`; record and confirm the needs assessment; add one care-plan item; plan today's visit; on `/field` (390 px) depart, start, finish, correct the times where the clock requires it (Q-BD-1 (A)); create, sign the report; generate the billable fact for the month. Each step asserts the visible result, not only the call.
+- **C3 Own data each run:** the path creates its own referral and case each run with synthetic names that say «Test»; it never reuses or edits rows of another path; residue is bounded (named in the PR: what stays on staging after a run, and how it is kept from growing without limit, or the honest limit).
+- **C4 Bounded and isolated:** every wait is bounded; the path can run alone through `STG-SMK-SELECT` (`paths` = `23`); it does not lengthen or break paths 1–22 (full `staging-smoke` green on the merge commit or later, `FAILED_PATHS: 0`).
+- **C5 Countersignature (if the founder sets the `assistbs` secret):** the care assistant signs, the registered nurse countersigns (F7). If the secret is not set, C5 is reported as OPEN and is no merge condition.
+- **C6 No product change without cause:** product code changes only where path 23 finds a staging-only break; each such change is named with its reproducing evidence (red before, green after) and gets the gate the changed behaviour needs.
+- **C7 Negative cases on staging:** a nurse of another organisation does not see the referral or the case (`pflege.test`, Testorganisation A); the client account `kundebs.test` cannot open `/intake`.
+- **C8 Acceptance:** `ci` green on the merge commit; `staging` job log; full `staging-smoke` green including path 23 without rerun; `ci-repeat` 10/10 (`db`, `e2e`) inside the ADR-198 window; `eng` names the Render app commit and database version.
+
+Negative case of the contract: a step reported as working on staging without a path-23 assertion or a run id counts as UNKNOWN.
+
+## Rules and their input class
+
+None added. All checks on the path are existing fixed rules (QUAL1 matrix, still PROPOSED and synthetic; J3, ADM2, VIS1, F6, J5). The assessment instruments and the qualification matrix stay synthetic; any real instrument, threshold or matrix content is `clinical` (D-27). CR-029 `below_minimum` stays UNVALIDATED (D-18).
+
+## AI leverage
+
+1. **Remove:** the founder no longer needs a developer or a CI log to see the outpatient flow; one path proves it on every staging run.
+2. **Rules:** the existing deterministic chain; nothing new.
+3. **Monitor:** path 23 in every `staging-smoke` run watches the whole chain continuously instead of a manual check.
+4. **AI prepares:** none in this package. The documentation draft on `/field` stays a test substitute («regelbasiert, keine KI», AI1) and is not asserted as AI.
+5.–7. The nurse reviews, decides and signs the report herself, as today.
+
+Administrative step removed: manual proof of the outpatient flow (baseline: never shown on staging). Gate: «Simulation, synthetic data». Data: synthetic only; D-35 rule A unchanged (no client or staff data to any AI service). The AI must never sign, assign or write a billable fact in this package.
+
+## Integration (FE-136)
+
+1. Views: unchanged (`/intake`, `/team`, `/field`, `/team` billing preview).
+2. Shared records: `partner_requests`, cases, assessments, care-plan items, visits, reports, billable facts of Testorganisation S on `navora-staging`; no duplicate planning data.
+3. Downstream: the nightly PLAN2 job sees an active care-plan item in org S for the first time; `eng` names what it then generates (or that it does not, and why).
+4. Notifications and audit: existing audit rows only; no new notification.
+5. Database re-checks: unchanged (RLS, QUAL1, VIS1, F6, J5).
+6. Staging path: path 23 (C2).
+
+## Out of scope
+
+Absence and cover (TEAM-2); automatic team planning (TEAM-AUTOPLAN); dictation and AI draft (D-41, AI1-F1); invoice draft for care visits (`lca`, founder); a client's own care request (step 1a, `po` later); real instruments and matrix (D-27); a second Basel team.
+
+## Constraints and references
+
+FE-039, FE-070/FE-071, FE-078, FE-086a (d), FE-086b (1), FE-138 (6), FE-153; ADR-190 (no seed on staging), ADR-198 (`ci-repeat` window); STAGING 3a; Q-BD-1 (A); BD-2; Blueprint V3.2 §3.1, §4.2; Handbook V2.2 §1. No live production project; no real personal data.
+
+## Reviews
+
+`cra` gate for C2, C6 and C7 when `Paket prüfbereit:` comes (the path asserts clinical documentation steps; any product change in C6). `uxa` only if C6 changes a screen. `lca` not needed (no tariff or legal rule touched). `aia` advisory (AI label of the draft).
+
+## Vision check (FE-070 (7), short)
+
+Serves values 1–5: the team flow without a dispatcher becomes visible and testable on the platform the founder uses; no hierarchy added, no money flow through NAVORA. Estimate by `eng`: 2–3 runs.
+
+## Open questions for engineering
+
+1. Can C1 be done without any change to the seed or migrations (staging-only, audited step)? Name the method.
+2. Path length on the throttled free-tier database: expected duration, and whether 23 must run in its own job.
+
+## PO status
+
+**2026-12-05 00:39 Europe/Zurich:** `approved`. `eng` confirms the contract by comment and may start now (SIG-RUN-ISOLATE merged `25eaac32`; FE-138 (6)). C1 locking follows the founder's standing order FE-086b (1) («sperre die übrigen ungenutzten Testkonten»); `po` reads it as covering the 15 accounts named in TEAM-0 §5. The founder sets the `opsbs` (and optionally `assistbs`) password and repository secret himself; until then path 23 cannot run on staging and C2/C8 stay open.
