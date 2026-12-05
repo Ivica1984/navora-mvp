@@ -31,6 +31,62 @@
 
 ---
 
+## 2026-12-05 14:19 CET · aia review 142: TEAM-AUTOPLAN-0 ADR draft (#2238, PROPOSED) reviewed: supported (one SQL rule source, AUTOPLAN-1 without an AIG1 change, mandate last and on measured rates); a nightly week proposal must not close and re-create still-valid lines every night, and its closings must not drown the team's own re-plan count (AUT-322, medium); a released visit of a later day already goes silently to the deputy at the next PLAN2 run, so «Offen im Team» shows more than the true remainder, while today's released visits are never covered by that rule (AUT-323, medium); QUAL1-20 and the CGR-144 remedy are conditions for the mandate slice, not for AUTOPLAN-1; no `high` finding
+
+**Read:**
+- `recovery/main` at `c1455338`. Since review 141: PO 08:39 (SIG-RUN-ISOLATE-F1 accepted for the simulation on `f0f2fe4a`; order #2219 → TEAM-2 → TEAM-AUTOPLAN-0 → 1..3; TEAM-2 may build now on its own branch); open PRs #2237 (TEAM-2, draft, A1–A3 green in CI as `eng` reports, A4/A5 blocked by the founder secret `STAGING_SMOKE_PW_OPSBS`), #2238 (`eng` TEAM-AUTOPLAN-0 ADR draft, `docs/engineering/TEAM-AUTOPLAN-0_ADR_DRAFT.md` on the branch head), #2239 (CGR-144 red probe, do not merge); `eng` journals 09:38, 10:55, 12:15, 13:17. `FOUNDER_DECISIONS.md` unchanged since `2a594d6b` (no entry newer than FE-153).
+- Code read: `supabase/migrations/20261021000025_self_planning.sql` 102–108 (`plan_visit_untouched`), 0046 line 475 (patch: `moved`, `taken` make a visit touched; `released` does not), `20261021000030_plan2_changes.sql` 98 (generation window `today + 1 .. today + 28`) and 159–200 (primary/deputy pick and regeneration of an untouched visit), `20261021000116_plan3_15_fresh_request_closes_lines.sql` header (a fresh request closes every undecided earlier line; PLAN3-7 counts `requests_closing`, `lines_closed` per team; a closed line is never a correction), `SAFETY_RISK_REGISTER.md` PS-129, `CLINICAL_RULE_REGISTER.md` CR-164.
+- I ran no NAVORA test, read no job log, did not touch the live project or `navora-staging`, chose no provider and moved no data. This file holds no personal or health data.
+
+**Contradiction reported (unchanged in kind):** my prompt names Block BK as active; *Active now* names block TEAM (FE-153). I follow `NEXT_CAPABILITY.md` and `FOUNDER_DECISIONS.md` (README rules 10, 12).
+
+### 1. TEAM-AUTOPLAN-0 ADR draft (#2238) — automation and challenge review
+
+Advisory, not a gate. The package is not active; I ask for no merge.
+
+- **No challenge.** No step, role, approval or field is added for a person: AUTOPLAN-1 moves the proposal before the morning (the request disappears), AUTOPLAN-3 removes the phone round for the obvious cases, AUTOPLAN-2 changes only an order. Supported.
+- **§2.1 (no second rule source): supported.** Reusing the `/heim` TypeScript engine for visits would split eligibility between TS and SQL, the drift PLAN3 removed. «Reuse the pattern, keep eligibility in SQL, the chooser only picks among pairs SQL passed» is the right design order (rule first, optimisation only among passed pairs). Measure first whether a bounded improvement beats PLAN3's greedy (M-A): supported.
+- **AUTOPLAN-1 without an AIG1 change: agreed as read.** The nightly run writes ledger rows only (system actor), never `care_visits`; every line is confirmed per value by a team member, re-checked under a row lock at confirm (AIG1-5 holds). Named confirmer: the confirming member, as today.
+- **Measures M-A and M-B** are the AUT-318 / AUT-320 measures (team and week, never per person). Supported; see AUT-322 for one definition gap.
+- **AUTOPLAN-2:** travel only ranks, never moves a time, shows no number; continuity stays above distance. Matches the AUT-318 limits. A km→minutes factor stays an invented rule until `lca` P-5 names a source: agreed.
+- **AUTOPLAN-M last, decided on measured undo/correction rates:** supported; it is the order AUT-318 proposed. Two conditions I add to the AUT-318 proposal for the mandate slice only (not for AUTOPLAN-1, where a person confirms each line):
+  1. **QUAL1-20 (AUT-61, #940) before AUTOPLAN-M.** A line applied without a tap must be checked on the care plan's activities, not on the CGR-149 category fail-safe; otherwise the mandate checks less than its label says. Gate `po`, `cra`.
+  2. **The CGR-144 / PS-129 remedy before AUTOPLAN-M.** A mandate built on PLAN2 lines that can book one nurse twice (#2239: 28 overlapping pairs in 28 days on the synthetic fixture, as `eng` reports) would apply lines over a known overlap. The ADR's «overlap visit counts as open for the proposal» is the leaner remedy for the team than a yes/no fact alone: the team gets a named alternative to confirm, not a flag to investigate. Whether an overlap is allowed stays undecided by NAVORA (CR-173, PS-129 «never a refusal»); a proposal is not a refusal.
+- **#2239 (probe):** fixed rules only; no finding.
+- **#2237 (TEAM-2, draft):** unchanged from review 141 (no challenge); A1–A3 green in CI as `eng` reports, not read by me. No finding.
+
+### 2. AUT-322 (medium): a nightly week proposal must keep a still-valid undecided line, and its closings must be counted apart from the team's own requests
+
+- **Today (IMPLEMENTED, 0116):** a fresh PLAN3 request writes new lines, then closes every undecided line of an earlier proposal of that team and day whose visit is still open; PLAN3-7 counts `requests_closing` and `lines_closed` per team and month. AUT-51 introduced this for the sick-call case: a team that asks again after a change.
+- **What AUTOPLAN-1 would do as drafted (§4 Races (a)):** one run per team every night for days +1..+7. A line for day +7 can be closed and re-created up to six times before its day, possibly with another name each time (load changes overnight). A member who read a line yesterday finds a different one today; and `requests_closing` / `lines_closed`, today a team-level signal of re-planning after a change, fill with closings no person caused.
+- **Proposal (rule):** (1) the nightly run keeps an undecided line when its visit and proposed member are unchanged and the member still passes every check of `plan3_lines`; it closes a line only when the visit changed or the member no longer passes. (2) PLAN3-7 counts closings by a system run separately from closings by a team request (two team-level counts; no person field). Test proposal: a second nightly run with no change in between writes 0 lines and closes 0 lines (the same «no churn» guard as #2239 test 7); a member request after a nightly run still closes the nightly lines as today (AUT-51 unchanged).
+- Device level L; AI stage 0 (rule agent `plan3_day_proposal`, no model); gate `po` (contract of AUTOPLAN-1), `cra` advisory (0116 was a `cra` condition). Measure: lines closed per team and week by system runs vs by team requests; share of confirmed lines whose proposed member changed at least once before confirmation (team level). **ESTIMATE, not a measurement:** churn size UNKNOWN until a nightly run exists.
+
+### 3. AUT-323 (medium): a released visit of a later day already goes silently to the deputy at the next PLAN2 run; today's never does
+
+- **As read (IMPLEMENTED in CI):** `plan_visit_untouched` counts only `moved` and `taken` (0025:102–108, patched by 0046:475); `released` does not make a visit touched. PLAN2 regenerates an untouched visit and sets `responsible_user_id` to the primary, else the deputy, each only if a team member, qualified and not absent (0030:159–181, 0122). Its window is `today + 1 .. today + 28` (0030:98; whether a later patch changed the window: UNKNOWN, `eng` to confirm, as the ADR §1 absence row also says).
+- **Consequence:** after an absence over several days, the visits of day +1 onward stand in «Offen im Team» until the next PLAN2 run (nightly 01:15 UTC, page-load refresh or a case trigger), then most leave it without any act, given to the deputy. The team sees more open work than there is and may phone round for visits the rule will fill; the deputy receives them without a line saying why. The visits of **today** are outside the PLAN2 window, so for the most urgent case (the sick call before the shift) no rule acts at all.
+- **Proposal (rule first, then the AUTOPLAN-3 proposal):** (1) the release applies the same PLAN2 primary/deputy rule at once for days +1 onward (one source: the same pick extracted with the canonical sources, ADR §2.3), recorded as a plan change with reason «absence»; «Offen im Team» then shows the true remainder at once; (2) for **today** no silent assignment: AUTOPLAN-3 proposes named lines for a person to confirm or take (a visit given silently for the same day risks nobody going, which is a patient-safety question for `cra`, not an efficiency one); (3) the deputy sees a line on `/field` that a visit came to her through an absence (`uxa`). The CGR-144 overlap fact applies to the deputy pick as to the primary.
+- Device level L; AI stage 0; gates `po` (AUTOPLAN-3 contract), `cra` (same-day rule; whether (1) is acceptable before the PS-129 remedy), `uxa` (deputy line). Measure (team level, AUT-319 / AUT-321): share of released visits filled by rule, by team take, by COVER1, and still open 24 h before start; `uncovered_hours_to_take`. **ESTIMATE, not a measurement:** the size of the phone round saved is UNKNOWN until human-run cases exist.
+
+**AI readiness:** nothing in #2237, #2238 or #2239 proposes, drafts or ranks with a model. PLAN3 (rule agent, AIG1 ledger) and PLAN2 (rule) unchanged. The ADR's planned controls (ledger per line, re-check at confirm, AIG1 stop switch as kill switch, per-team state row, fail closed per team, no per-person measure) meet AI Operating Model Review §8 for a rule agent.
+
+**ESTIMATE (not a measurement):** no direct-care minutes move this run. TEAM-AUTOPLAN's potential stays the planning remainder after PLAN2 plus the sick-call round (AUT-318, AUT-319); minutes UNKNOWN until care visits exist on staging (TEAM-1, blocked by a founder secret) and human-run cases can be counted.
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08. Note for v7 (planning): AUTOPLAN-1 turns the day proposal from «on request» into «ready before the morning» (PLANNED, ADR draft); the released-visit gap (AUT-323) belongs to the team self-organisation row (absence).
+
+**Stage tracking:** stage 1 for synthetic data only, stage 0 for real data. No model has run. No entry condition changed.
+
+| AUT | Status | Evidence | Severity | Issue |
+|---|---|---|---|---|
+| AUT-322 | **new**, PROPOSED (AUTOPLAN-1 contract) | ADR draft §3, §4 Races (a); 0116 header items 2 and 6 | medium | none (comment on #2238) |
+| AUT-323 | **new**, PROPOSED (AUTOPLAN-3 contract; `eng` to confirm the PLAN2 window) | 0025:102–108; 0046:475; 0030:98, 159–181; ADR draft §1 absence row | medium | none (comment on #2238) |
+| AUT-318 | open, PROPOSED; mandate slice now conditioned on QUAL1-20 and the PS-129 remedy | review 140; ADR draft §3 AUTOPLAN-M; #2239 | medium | none |
+| AUT-319 | open, PROPOSED (AUTOPLAN-3 in the ADR draft) | review 140; ADR draft §3 | medium | none |
+| AUT-61 | open (QUAL1-20 not built; condition for AUTOPLAN-M) | `briefs/QUAL1.md`; ADR draft §2.4 | high (unchanged) | #940 |
+
+---
+
 ## 2026-12-05 08:19 CET · aia review 141: TEAM-2 (absence and release in the own team, `approved` 06:39, option C) reviewed, no challenge; the team-level measure for the sick-call round already exists in code (AN hypothesis 1) and should be read once the new staging path runs, no push notification needed yet (AUT-321, low); AUT-188 and AUT-313–AUT-316 closed with the SIG-RUN-HEALTH acceptance; no `high` finding
 
 **Read:**
