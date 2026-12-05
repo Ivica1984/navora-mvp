@@ -1,0 +1,206 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { pollSignals, takeSignal } from "@/features/signals/commands";
+import {
+  SIGNAL_POLL_MS,
+  reasonText,
+  signalHref,
+  signalNextStep,
+  signalTakeable,
+  signalText,
+  signalWhen,
+  splitSignals,
+  takenText,
+  type SignalRow,
+} from "@/features/signals/rules";
+import {
+  SIGNAL_NOT_CURRENT_LABEL,
+  SIGNALS_RETRY_LABEL,
+  bannerNotice,
+  initialBannerState,
+  onReadFailed,
+  onReadOk,
+  onServerLoad,
+  showsEmptyMarker,
+  type BannerState,
+  type SignalLoad,
+} from "@/features/signals/banner-state";
+
+// SIG1-3 / SIG1-4: P1 safety signals of the signed-in person at the top of /field, /team and OPS1, refreshed every
+// 30 s without a reload. "Ich übernehme" records who takes it; the signal stays open until its cause ends (CR-041).
+// UX1-22 (ADR-109): `onRows` reports the rows on screen, so a list below that points up to a signal card ("Steht oben
+// als Sicherheitssignal") follows the cards as they are polled, never a card that is gone.
+// S-1 (banner-state.ts): a failed read never empties the banner and never looks like «no signal». Without any
+// successful read the banner shows one visible `role=alert` line; after one, the last known cards stay and the line
+// says they are not current. A poll still running when the next one is due counts as failed (no answer within one
+// interval). «Erneut laden» reads at once.
+// SIG-RUN-HEALTH (A6, UXR-395 P-3): `after` (the team's evaluator line) stands at the end of the section, after the open
+// P1 cards and never above or between them; without cards it stands alone in the section (the empty marker stays).
+// SIG-RUN-ISOLATE-F1 (F2): when one organisation's evaluation failed in a successful read, the line says the signals are
+// not completely checked (`partial`, first, as the S-1 line) and that organisation's cards keep their place and colour
+// with a «nicht aktuell» mark. State rows never become cards (banner-state.ts splits them off).
+export default function SignalBanner({ initial, onRows, after = null }: { initial: SignalLoad; onRows?: (rows: SignalRow[]) => void; after?: ReactNode }) {
+  const [state, setState] = useState<BannerState>(() => initialBannerState(initial, Date.now()));
+  const [pending, setPending] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inFlight = useRef(false);
+  const alive = useRef(true);
+  const rows = state.rows;
+
+  // A server refresh (router.refresh after a command) brings a new read (derived during render, not in an effect).
+  const [seen, setSeen] = useState(initial);
+  if (initial !== seen) {
+    setSeen(initial);
+    setState((s) => onServerLoad(s, initial, Date.now()));
+  }
+
+  const read = useCallback(async () => {
+    inFlight.current = true;
+    const r = await pollSignals().catch(() => ({ ok: false as const }));
+    inFlight.current = false;
+    if (!alive.current) return;
+    setState((s) => (r.ok ? onReadOk(r.rows, Date.now()) : onReadFailed(s)));
+  }, []);
+
+  useEffect(() => {
+    alive.current = true;
+    const tick = () => {
+      if (inFlight.current) {
+        setState((s) => onReadFailed(s));
+        return;
+      }
+      void read();
+    };
+    const id = setInterval(tick, SIGNAL_POLL_MS);
+    return () => {
+      alive.current = false;
+      clearInterval(id);
+    };
+  }, [read]);
+
+  useEffect(() => {
+    onRows?.(rows);
+  }, [rows, onRows]);
+
+  async function take(signalId: string) {
+    setPending(signalId);
+    setError(null);
+    const r = await takeSignal({ signalId, idempotencyKey: crypto.randomUUID() });
+    setPending(null);
+    if (!r.ok) {
+      setError(r.error);
+      return;
+    }
+    await read();
+  }
+
+  async function retry() {
+    if (inFlight.current) return;
+    setRetrying(true);
+    await read();
+    setRetrying(false);
+  }
+
+  const notice = bannerNotice(state);
+  // SIG-RUN-ISOLATE-F1 (F2): the partial line uses the S-1 pattern (same place, colour and «Erneut laden»), its own test id.
+  const noticeClass = "flex flex-wrap items-center gap-2 rounded-xl border-l-4 border-rose-700 bg-rose-50 p-3 font-semibold text-rose-900";
+  const retryButton = (
+    <button type="button" onClick={retry} disabled={retrying}
+            className="min-h-11 rounded-lg border border-rose-800 px-3 font-bold text-rose-900 disabled:opacity-60">
+      {SIGNALS_RETRY_LABEL}
+    </button>
+  );
+  const noticeLine = notice && (notice.status === "partial" ? (
+    <div role="alert" data-testid="safety-signals-not-current" data-status={notice.status} className={noticeClass}>
+      <span>{notice.text}</span>
+      {retryButton}
+    </div>
+  ) : (
+    <div role="alert" data-testid="safety-signals-unavailable" data-status={notice.status} className={noticeClass}>
+      <span>{notice.text}</span>
+      {retryButton}
+    </div>
+  ));
+
+  const { open, taken } = splitSignals(rows);
+  if (open.length === 0 && taken.length === 0) {
+    if (after && showsEmptyMarker(state)) {
+      return (
+        <>
+          <div data-testid="safety-signals-empty" hidden />
+          <section aria-label="Sicherheitssignale" data-testid="safety-signals" className="mb-4 grid gap-2 text-sm">{after}</section>
+        </>
+      );
+    }
+    if (showsEmptyMarker(state)) return <div data-testid="safety-signals-empty" hidden />;
+    return <section aria-label="Sicherheitssignale" data-testid="safety-signals" className="mb-4 grid gap-2 text-sm">{noticeLine}{after}</section>;
+  }
+
+  return (
+    <section aria-label="Sicherheitssignale" aria-live="polite" data-testid="safety-signals" className="mb-4 grid gap-2 text-sm">
+      {noticeLine}
+      {open.length > 0 && (
+        <ol aria-label="Offene Sicherheitssignale" className="grid gap-2">
+          {open.map((s) => (
+            <li key={s.signal_id} data-testid="safety-signal" data-kind={s.signal_kind} data-visit-date={s.visit_date}
+                className="rounded-xl border-l-4 border-rose-700 bg-rose-50 p-3">
+              <p className="font-bold text-rose-900">
+                {signalText(s.signal_kind)}
+                {s.not_current && (
+                  <span data-testid="safety-signal-not-current"
+                        className="ml-2 rounded border border-rose-800 px-1.5 py-0.5 text-xs font-bold text-rose-900">
+                    {SIGNAL_NOT_CURRENT_LABEL}
+                  </span>
+                )}
+              </p>
+              <p className="text-rose-900/80">
+                <Link href={signalHref(s)} className="underline">{signalWhen(s)}</Link>
+                {reasonText(s.reason, Boolean(s.outside_none)) ? ` · ${reasonText(s.reason, Boolean(s.outside_none))}` : ""}
+              </p>
+              {/* SIG1-C1: taken by a care assistant; the step to Operations still follows until a registered nurse takes it.
+                  LEAVE1-14: taken by a person whose access has ended; it stops nothing. */}
+              {(s.taken_awaits_rn || s.taker_access_ended) && (
+                <p data-testid="safety-signal-taken-by" className="font-semibold text-rose-900">{takenText(s)}</p>
+              )}
+              {/* BK-e1b / CGR-253 / UXR-245 (ADR-203 (18)): a kind nobody can take shows the next step, no button. */}
+              {signalNextStep(s) && (
+                <p data-testid="safety-signal-next-step" className="font-semibold text-rose-900">{signalNextStep(s)}</p>
+              )}
+              {signalTakeable(s) && (
+                <button type="button" disabled={pending === s.signal_id} onClick={() => take(s.signal_id)}
+                        className="mt-2 min-h-11 rounded-lg bg-rose-800 px-4 font-bold text-white disabled:opacity-60">
+                  Ich übernehme
+                </button>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+      {taken.length > 0 && (
+        <ul aria-label="Übernommene Sicherheitssignale" className="grid gap-1">
+          {taken.map((s) => (
+            <li key={s.signal_id} data-testid="safety-signal-taken" data-kind={s.signal_kind} data-visit-date={s.visit_date}
+                className="rounded-lg bg-stone-100 p-2">
+              <span className="font-semibold">{signalText(s.signal_kind)}</span>
+              {" · "}
+              <Link href={signalHref(s)} className="underline">{signalWhen(s)}</Link>
+              {" · "}
+              <span data-testid="safety-signal-taken-by">{takenText(s)}</span>
+              {s.not_current && (
+                <>
+                  {" · "}
+                  <span data-testid="safety-signal-not-current" className="font-bold">{SIGNAL_NOT_CURRENT_LABEL}</span>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>}
+      {after}
+    </section>
+  );
+}
