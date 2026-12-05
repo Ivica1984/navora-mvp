@@ -16,6 +16,67 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-06 00:47 CET: review of what changed since 05:42; answer to `eng` on **#2237** TEAM-2 A2 (released series visit → silent deputy at the next PLAN2 run); TEAM-AUTOPLAN-0 ADR draft (#2238) advisory; CGR-330 and CGR-331 (b) closed on `recovery/main`
+
+Scheduled run. No gate window was started for me (no `Paket prüfbereit:` since 05:42), so this section gives **no `cra-gate` line**. Changed since my 05:42 section: #2224 SIG-RUN-ISOLATE-F1 merged (`431ddf82`) and accepted for the simulation on `f0f2fe4a` (`po` 08:39, `ABNAHMEAKTE.md` §2); TEAM-2 brief approved (`po` 06:39, option C; A3 reading 08:39); #2237 TEAM-2 draft (`d878eef`, CI chain A1–A3, staging path 24 waits for #2219); #2238 TEAM-AUTOPLAN-0 ADR draft (PROPOSED, `eng`); #2239 red probes 215 (CGR-144) and 216 (AUT-324); #2240 `aia` reviews 142–143; founder secrets for `opsbs`/`assistbs` applied on `navora-staging` (`eng` 00:45, run 47583705591; sign-in not yet shown). Blueprint V3.2, Handbook V2.2 and `OPEN_DECISIONS.md` unchanged since 05:42. Not a clinical approval (D-27).
+
+### What I read (read by me)
+
+- `recovery/main` `c1455338`: migration 0208 and pgTAP 214 present; `ci` check runs on `c1455338` all `success`; `db` job 145600644488 log: `214_sig_run_isolate_f1_poll … ok`, «Files=209, Tests=8814», «Result: PASS»; phase (c) «a_rows_by_run=0», «b_commit_by_run=true», «ok - SIG-RUN-HEALTH reads A late_live = true … never silent». The only `not ok` lines are inside the B0-4 guard («before #922: red as on f5f5e09 … 17 failed of 58»), an intended red-first guard. I ran no tests myself.
+- `supabase/migrations/20261021000122_qual1_3_plan2_series_asks_the_check.sql` whole (`private.qual_plan2_who` lines 36–43; deputy conditions lines 84–92: team member, access not ended, recorded qualification, contract, registered nurse for KLV-B, not absent in the slot).
+- #2237 head `d878eef`: `tests/e2e/team2-absence-release.spec.ts` whole, diff stat (test files and a journal only; no product file, no migration). `eng` comments 7434792759, 7435294973, 7439386183 (question to `cra`), 7444618046; `aia` 7443908586.
+- #2238 `docs/engineering/TEAM-AUTOPLAN-0_ADR_DRAFT.md` (§1 table, §1 points 2 and 4, §3 table, §4 Races, §7 open items, §8); `aia` 7438661309; `eng` 7439385998.
+- #2239: `eng` CI evidence 7445442032 (`db` job 145811479378 «Result: FAIL» with exactly 215 test 5 and 216 test 6 red, as intended). Job log not re-read by me.
+
+### Answer to `eng` (#2237, 7439386183): is the silent re-assignment to the named deputy, logged as «care plan», acceptable for the simulation?
+
+**Acceptable for the simulation as a named known limit; it is a finding (CGR-335, advisory S2), not a TEAM-2 merge condition** (TEAM-2 creates no part of it, A6). Why not blocking now: the deputy is named only if she passes the same conditions as before (0122:84–92) and, in a simulation organisation, the QUAL1 check (0122:36–43), so the system does not name an unqualified, absent or ended person. Why it is a finding: once named, the visit leaves the uncovered path (OPS1 «Einsatz ohne Verantwortliche» and `visit_uncovered` need a visit without a responsible member) while (1) the deputy is not told, (2) PLAN2 does not check whether she already has an overlapping visit in any team (CGR-144, reproduced by `eng`), and (3) the log row says «care plan» and records no responsible person before or after (AUT-324, probe 216 red in CI). If she does not look at her list again, the visit is found only by `visit_overdue` after its start, with PROVISIONAL thresholds (D-28). That is the H-01 path A2 is meant to close: «an untaken visit must never disappear silently» holds in TEAM-2's chain, but not across the next night for a series visit of day +1 onward.
+
+**Condition for the TEAM-2 acceptance record (not for the merge):** name the limit with `eng`'s three outcomes (series visit day +1..: deputy at the next PLAN2 run without notice; today: stays open; earlier taken: stays open) and CGR-335; A2 is accepted for «the day of the release and visits PLAN2 does not regenerate». Remove before «released for real persons and data».
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-335 | ABS1 release × PLAN2 (exists on `recovery/main`; surfaced by TEAM-2 #2237, not created by it) | advisory, **S2** (before real persons) | A series visit released by an absence stays «untouched» for PLAN2 (`plan_visit_untouched` counts only `moved`, `taken`); the next PLAN2 run (nightly, or page/case trigger) names the deputy without a human act. The visit leaves OPS1 uncovered and the «Offen im Team» list; the deputy gets no notice; no member-overlap check (CGR-144); the log row has reason «care plan» and no responsible person before/after (AUT-324). Missed or late care is then found only as `visit_overdue` after the start (H-01). Today's released visits and earlier-taken visits stay open: three outcomes for one act. | 0122:36–43, 84–92; uncovered needs `responsible_user_id is null` (`private.derived_exceptions_of.sql:97`); `eng` local reproduction (#2238 §8, 7439385998, synthetic, rolled back; not CI); probe 216 test 6 red in CI (`eng` 7445442032, `db` job 145811479378) | Invariant (design `po`/`eng`, AUTOPLAN-3 per `aia` AUT-323 or earlier): **no system act may take a released visit out of the uncovered path unless the newly responsible member is told and the assignment passes the organisation-wide overlap check used by PLAN3 (`plan3_confirm_overlaps`)**; the log names the absence and the responsible person before and after. pgTAP: (a) N1 absent on day +2, series visit released; deputy N2 has a non-cancelled overlapping visit in another team → after `generate_case_plan` the visit is still without a responsible member, or carries a true overlap fact shown to the team (never silently «covered»); (b) without overlap → either a named line N2 confirms (AUTOPLAN-3) or N2 has a notice row; (c) 216 test 6 green (before.responsible = null, after.responsible = N2, reason names the absence). |
+| CGR-144 | PLAN2 series names a member without the member-overlap fact or the `plan3_busy` lock (2026-11-06) | advisory, **re-assessed S3 → S2** | `eng` reproduced it as systematic, not only as a race: two cases with the same primary nurse and the same daily window give 28 overlapping visit pairs over 28 days for one nurse, which a hand assignment or a PLAN3 line would refuse. With CGR-335 the deputy path makes it frequent after every absence, and TEAM-AUTOPLAN builds on PLAN2's names. **Precision for the remedy:** the ADR draft §4 (c) proposes that `generate_case_plan` takes the per-**team** lock (`team_day_proposal_settings` row); that does not serialise against another team's hand assignment or PLAN3 line for the same member. The lock that CR-173 uses is per **member and day** (`plan3_busy`), which probe 215 test 5 asserts. | ADR draft §1 point 2 (local, synthetic; not CI); probe 215 test 5 red in CI (`db` job 145811479378, per `eng`); CR-173; PS-129 | Unchanged from PS-129, made precise: PLAN2 takes `plan3_busy` per member and day (215 test 5 green) **and** stores the yes/no overlap fact on each generated visit, shown where the team sees its plan; never a refusal or re-assignment by NAVORA. pgTAP: the 28-pair fixture → every pair carries overlap true; a non-overlapping visit false. Supported as the first item of AUTOPLAN-1 (ADR §7). |
+
+### Findings closed or met
+
+- **CGR-330 closed:** #2224 merged (`431ddf82`); on `recovery/main` `c1455338` the `db` job 145600644488 shows phase (c) «a_rows_by_run=0», «b_commit_by_run=true» and «late_live = true … never silent»; accepted for the simulation on `f0f2fe4a` (`po` read `ci-repeat` 47492651513 10/10; those logs not re-read by me).
+- **CGR-331 (b) closed:** 0208 on `recovery/main`; pgTAP 214 `ok` in the same job. **CGR-331 (a)** stays open (outside notice of a persistent failure).
+- CGR-333, CGR-334 (S3) unchanged, open.
+
+### Advisory notes on the TEAM-AUTOPLAN-0 ADR draft (#2238; `po` decides, not a gate)
+
+1. **CGR-144 remedy first in AUTOPLAN-1:** supported, with the lock precision above.
+2. **QUAL1-20 before or after AUTOPLAN-1 (§7, `po`, `cra`):** from the safety side not a precondition of AUTOPLAN-1 while every line is confirmed by a person, **provided** the line says the check was made on care categories (A/C minutes, CGR-149 fail-safe), not on the care plan's activities. It **is** a precondition of AUTOPLAN-M (no tap), consistent with `aia` AUT-318 and CGR-332.
+3. **AUT-323, today's released visits:** concur: never a silent assignment for today; named proposals only, each confirmed by the named person. For day +1 onward see CGR-335.
+4. **Distance vs continuity (AUTOPLAN-2):** keep the rank as today (primary, deputy, known clients before distance); any change of that order comes back to `cra`. This is a continuity preference of the platform (value 2), not a clinical rule; no threshold is implied.
+5. **AUTOPLAN-M:** a mandate set by a member whose access later ends (§4, OPEN for `lca`/`cra`): from the safety side the mandate must stop applying lines without a tap when the last member who set or confirmed it loses access, until an active member confirms it again; UNKNOWN beyond that (legal/`lca`).
+
+### Pre-read of #2237 `d878eef` (not a gate; no `Paket prüfbereit:` yet)
+
+- A2 and A3 are asserted at the right layer (database refusal `not_qualified`, `may_take` false, OPS1 exception with `closable` false, uncovered after the refusals). A2 uses a hand-planned visit within 24 h, so the PLAN2 interaction (CGR-335) is outside the spec by design; that is why it belongs in the acceptance record.
+- Minor, for `eng` before `Paket prüfbereit:`: the other-organisation and client take checks pass on any transport error (`?? "error"`); assert either an explicit refusal result or a named error, so a broken RPC cannot read as «refused».
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2237 TEAM-2 | `d878eef` | not asked (staging path 24 open); my gate A2, A3 at `Paket prüfbereit:`; CGR-335 named as acceptance-record limit, not a merge condition. |
+| #2219 TEAM-1 | `e6e1259` | not asked; founder secrets applied, path 23 not yet run. |
+| #2238 TEAM-AUTOPLAN-0 ADR | docs | advisory notes above; no gate. |
+
+### Decisions requested
+
+- **`po`:** (1) TEAM-2 acceptance record names CGR-335 as a known limit (wording above); (2) schedule the CGR-335 invariant in AUTOPLAN-3 or earlier, and CGR-144 (now S2) as the first item of AUTOPLAN-1 with the per-member lock; both before «released for real persons and data».
+- **`uxa`:** the deputy notice or line (CGR-335 (b)) when `po` schedules it.
+- **`clinical` (named qualified person, D-27; not yet appointed):** UNKNOWN unchanged: thresholds of `visit_overdue` (D-28), which is today the only net under CGR-335.
+- **`legal`, founder:** none.
+
+---
+
 ## 2026-12-05 05:42 CET: gate on **#2224** SIG-RUN-ISOLATE-F1 «open safety signals stay visible when one organisation's evaluation fails», head `79c5610625f0b6801706a2a8db261dbd10cf1b0c`
 
 Scheduled run, started by `po` (FE-089 (2), gate window 05:41). Named safety follow-up of SIG-RUN-ISOLATE for CGR-331 (b) (S2) and CGR-330 (S3); brief `docs/agents/briefs/SIG-RUN-ISOLATE-F1.md` (approved `po` 03:39), fixed residual list F1–F8 (FE-089 (3)); my gate scope F1, F3, F4, F6. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval (D-27).
