@@ -441,3 +441,50 @@ export function path23DelegatedSlot(slots: { assessment: { from: string; to: str
   const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
   return min(slots.care.from) - min(slots.assessment.to) === DELEGATED_MINUTES ? { from: slots.assessment.to, to: slots.care.from } : null;
 }
+
+/**
+ * TEAM-2 A4 (brief docs/agents/briefs/TEAM-2.md, option C): the synthetic names of one path-24 run, built like
+ * path23Names (run number, attempt, Zurich minute; letters in the name fields) with its own words, so neither path ever
+ * reads the other's referral, case or client as its own. Every name says «Test».
+ */
+export function path24Names(runNumber: number, attempt: number, nowMs: number): { title: string; first: string; last: string } {
+  const { title, last } = path23Names(runNumber, attempt, nowMs);
+  return {
+    title: title.replace("Testlauf Teamablauf ", "Testlauf Teamabwesenheit "),
+    first: "Test",
+    last: last.replace(/^Teamablauf/, "Teamabwesenheit"),
+  };
+}
+
+/** TEAM-2 A4: the path-24 refusal outside its day window (never a skip; the verdict class is TEAM-1-F1's). */
+export const PATH24_WINDOW_REFUSAL =
+  "staging-smoke path 24: Vorbedingung fehlt: zu nahe an Mitternacht (the needs-assessment visit and its time corrections must stay on one Zurich day)";
+
+/**
+ * TEAM-2 A4: the released visit of path 24 is a 30-minute category-C visit at midday (C1 «E» for the care assistant and
+ * for the registered nurse in the PROPOSED, synthetic QUAL1 matrix; no rule set here). Midday keeps it clear of a night
+ * take (22:00–07:00) that began the evening before; a day on which the nurse holds any take is skipped (path24Days).
+ */
+export const PATH24_SLOT = Object.freeze({ from: "12:00", to: "12:30" });
+export const PATH24_MINUTES = 30;
+
+/**
+ * TEAM-2 A4: candidate days for the released visit, 2 to 12 days ahead: inside the 14 days «Offen im Team» lists from
+ * the shown day (0046), far enough ahead that OPS1's 24-hour uncovered rule and a late-cancellation exception at the
+ * clean-up (the case is closed, which cancels the planned visit) do not apply. The spec takes the first day on which the
+ * nurse holds no take, because a take overlapping the visit refuses her take-over (`member_take_window`, CGR-289 (c)).
+ */
+export function path24Days(nowMs: number): string[] {
+  return Array.from({ length: 11 }, (_, k) => zurichDay(nowMs, k + 2));
+}
+
+/**
+ * TEAM-2 A4 clean-up: «Mi., 09.12. 12:00 – Mi., 09.12. 12:30» (formatAbsencePeriod) of a path-24 absence matches; a
+ * whole-day absence or another time does not. Used to withdraw only this path's own absences (and those an aborted
+ * earlier run left), never another absence of the care assistant.
+ */
+export function isPath24AbsenceText(text: string): boolean {
+  const day = String.raw`(\d{2}\.\d{2}\.)`;
+  const m = new RegExp(`${day} ${PATH24_SLOT.from} – \\S+ ${day} ${PATH24_SLOT.to}`).exec(text);
+  return m !== null && m[1] === m[2];
+}
