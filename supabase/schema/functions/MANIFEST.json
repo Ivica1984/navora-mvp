@@ -1249,6 +1249,50 @@
         "SET search_path TO ''",
         "is_institution_member(p_institution_id, array['lead'])"
       ]
+    },
+    {
+      "name": "private.generate_case_plan",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "not private.access_ended(c.primary_nurse_id) /* LEAVE1-14 */",
+        "not private.access_ended(c.deputy_nurse_id) /* LEAVE1-14 */",
+        "/* ADM2-11 */",
+        "member_absent_during",
+        "/* QUAL1-10 PLAN2 */",
+        "private.plan_visit_untouched"
+      ]
+    },
+    {
+      "name": "private.release_visits_between",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "x.order_take_id is null",
+        "for update",
+        "'released'"
+      ]
+    },
+    {
+      "name": "private.plan_visit_untouched",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "change in ('moved', 'taken')"
+      ]
+    },
+    {
+      "name": "private.aig1_apply_visit_responsible",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "v.order_take_id is not null",
+        "private.aig1_record_open('care_visits', v.id)",
+        "/* QUAL1-10 */",
+        "private.adm2_in_contract",
+        "private.member_absent_during",
+        "'already_taken'"
+      ]
     }
   ]
 }
