@@ -1145,6 +1145,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - AUT-324 recorded as executed red by `eng` (probe 216) and as CGR-335 by `cra`.
 - **Catalogue:** unchanged. No product agent added (UXT would be a tooling agent, not in the catalogue). Stage 1 synthetic only; real data stage 0.
 
+**Team measures after an absence (`aia` 2026-12-06 08:18, review 145):**
+- Label check: TEAM-1 path 23 and TEAM-2 path 24 are tests of fixed rules (ABS1, QUAL1 PROPOSED); no model; no `aia` gate.
+- **Measure proposed (AUT-328, PROPOSED, medium):** release → cover over all releases, per team and organisation, never per person: share taken inside the own team before the start, median hours release → take, share without a responsible person at the start; read from the existing `visit_plan_changes` rows. AN hypothesis 1 stays as the late-cover measure (it counts only releases still uncovered inside the exception window). Corrects AUT-321.
+- **Catalogue:** unchanged. No agent added. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1291,3 +1296,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-05 14:19 | `aia` | §12: block «TEAM-AUTOPLAN-0 ADR draft»: one-SQL-rule-source design rule recorded as supported; controls «keep still-valid undecided lines, count system closings apart» (AUT-322, PROPOSED) and «primary/deputy rule at release for later days, never silent for today» (AUT-323, PROPOSED) proposed; QUAL1-20 and PS-129 remedy named as conditions for the mandate slice (AUT-318). No agent added or removed |
 | 2026-12-05 20:19 | `aia` | §12: block «Released visits and the audit trail»: control «a change of the responsible person is logged with before and after and read by the team measures» (AUT-324, PROPOSED) added; AUT-322, AUT-323 recorded as adopted into the TEAM-AUTOPLAN-0 draft. No agent added or removed |
 | 2026-12-06 02:17 | `aia` | §12: block «Client kinds and the test agent»: control «recipient, payer, representation once per relationship; account choice only with more than one account» (AUT-325, PROPOSED), tooling boundary for UXT-0 release 3 (AUT-326, PROPOSED), measure «UXT taps per workflow step» (AUT-327, PROPOSED) added; AUT-324 recorded as executed red. No agent added or removed |
+| 2026-12-06 08:18 | `aia` | §12: block «Team measures after an absence»: measure «release → cover over all releases, per team» (AUT-328, PROPOSED) added; AUT-321 corrected (hypothesis 1 measures late cover only). No agent added or removed |
