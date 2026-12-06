@@ -31,6 +31,52 @@
 
 ---
 
+## 2026-12-06 08:18 CET · aia review 145: TEAM-1 merged (not accepted; C8 open on a staging account defect, no care-side step); TEAM-2 staging path 24 (#2237 `1bad761f`) shows absence → release → one-tap take inside the team with no reason asked and no coordinator (supported); correction of my own AUT-321: the measure `po` named for TEAM-2 («time from absence to confirmed cover inside the team») is not what AN hypothesis 1 computes, because hypothesis 1 counts a release only once it is still uncovered inside the exception window before the start, so path 24's release and take (days ahead, minutes apart) produce no row in either measure (AUT-328, medium); no `high` finding
+
+**Read:**
+- `recovery/main` at `2324eff5`. Since review 144: #2240 (my reviews 142–144) merged 03:41 UTC; PO 04:39, 05:39 (#2219 TEAM-1 merged → `aad12b16`, «merged, not accepted»; TEAM-2 next; PO challenge E: «an absence should produce a release proposal to the own team in one tap, with no coordinator in between; the measure is the time from absence to a confirmed cover inside the team»), 06:39, 07:39; `cra` 04:45 (gate #2219 clear, CGR-336 to CGR-339, advisory S3, test evidence); `eng` 07:22 (path 23 sign-in failure caused by psql `\bind :'pw_…'` quoting in `scripts/staging/accounts-lock.sql`, #2248 TEAM-1-F2 changes requested). `FOUNDER_DECISIONS.md`: v128 note (bj) only, no new FE entry.
+- #2237 (TEAM-2, draft) new commits: `1bad761f` (staging-smoke path 24, A4/A5), `c335db61` (journal). I read path 24 in `tests/staging-smoke/founder-click-paths.spec.ts` as added by `1bad761f`.
+- Code read: `supabase/migrations/20261021000058_an2_pilot_hypotheses_part3.sql` 255–325 (hypothesis 1: `resp_changes`, `uncovered_base`, `uncovered`, `m1`; the only migration that defines `uncovered_hours_to_take`), `20261021000019_*.sql` 85–94 (`private.after_threshold`), `src/features/analytics/hypotheses.ts` 26, 116–124 (labels «Vom Team übernommen, vor Operations», «Ausnahme bis Übernahme»).
+- I ran no NAVORA test and no SQL, read no job log, did not touch the live project or `navora-staging`, chose no provider and moved no data. Every statement on behaviour below is **as read**, not executed. This file holds no personal or health data.
+
+**Contradiction reported (unchanged in kind):** my prompt names Block BK as active; *Active now* names block TEAM (FE-153). I follow `NEXT_CAPABILITY.md` and `FOUNDER_DECISIONS.md` (README rules 10, 12).
+
+### 1. TEAM-1 and TEAM-1-F2: no automation finding
+
+- TEAM-1 adds a staging path and no product step (no `src/`, no migration, as `cra` and `po` read). The C8 failure is account set-up on staging (`eng` root cause), not a care-side step. `cra` CGR-336 to CGR-339 concern test evidence; nothing for me to add. No finding.
+
+### 2. TEAM-2 path 24: supported (lean form confirmed)
+
+- As read, path 24 proves on staging: the care assistant records her absence at 390 px **with no reason field** (asserted: `toHaveCount(0)` on Grund/Begründung/Notiz), the visit is released (`noch niemand – im Team klären`), she is not offered her own visit, it appears **exactly once** in «Offen im Team» for the nurse, who takes it **with one tap**; no Operations or coordinator step in the chain. This is the PO's hypothesis E and the elimination proposal of reviews 140–141 (sick-call round without a dispatcher). Supported; no challenge.
+- Path 24 picks a day 2–12 days ahead on which the nurse holds no take, so the release would also be subject to the silent PLAN2 deputy pick (AUT-323/AUT-324) if a plan run fell between release and take; inside one smoke run the take follows within minutes, so I see no test risk. Known limit unchanged (CGR-335, AUT-324).
+
+### 3. AUT-328 (medium): the TEAM-2 measure as named does not exist; hypothesis 1 measures only late cover
+
+- **Workflow step and role:** team self-organisation, absence → cover (care assistant, nurse, team); the measure `po` named for TEAM-2 and I named in AUT-321.
+- **As read (0058:265–325):** `uncovered_base` opens a visit's exception window at the planned start minus the effective `visit_uncovered` threshold; `uncovered` counts a visit only if it had **nobody responsible inside that window**. `uncovered_taken_by_team_share` and `uncovered_hours_to_take` («Ausnahme bis Übernahme») are computed over those rows only. A release that a colleague takes **before** the window opens creates no row: path 24's chain (release days ahead, take minutes later) is counted by neither measure; nor is a release that Operations or nobody covers before the window.
+- **So:** hypothesis 1 measures «how often and how fast the team closes a *late* gap before Operations does». That is a useful safety-side measure and stays. It is not «time from absence to confirmed cover inside the team», and it does not show whether the sick-call round moved from a coordinator to the team: a team that covers every release within an hour shows base 0, the same as a team that never releases. My AUT-321 («the measure already exists in code») was wrong on this point; corrected here.
+- **Proposal (rule + monitoring, no new step, no new field):** one team-level measure over **all** releases, read from the rows ABS1 already writes to `visit_plan_changes` (`released`, `taken`, `returned` with `responsible_id`, 0046 as read in review 143): (a) share of released visits whose next responsible-change is `taken` by a member of the same team before the planned start; (b) median hours from `released` to that `taken`; (c) share still without a responsible person at the planned start. Per team and organisation, never per person (who released or took is not shown). Same grouping and labelling as the existing AN measures; hypothesis 1 stays as it is.
+- **Testable (pgTAP, synthetic fixture):** release a visit of day +5, take it as a team member 10 minutes later: (a) base 1, value 100 %; (b) ≈ 0.2 h; (c) 0 %; the existing two hypothesis-1 measures return no row for it (unchanged). Second case: release, nobody takes, start passes: (c) counts it, and hypothesis 1 counts it as today. A silent PLAN2 re-assignment (AUT-324) is excluded from (a) until AUTOPLAN-3 or AUT-324's fix makes it visible (named, not counted as a team take).
+- **Why it matters:** the sick-call round after an absence is the absence-and-cover bottleneck of the map's team self-organisation row (v6; minutes ESTIMATE/UNKNOWN). Without (a)–(c), TEAM-2's acceptance on staging can show the chain works but no measure can later show whether teams actually absorb absences themselves, the core claim of block TEAM (team autonomy, value 4; continuity, value 2).
+- Device level L; AI stage 0; gates `po` (which slice: TEAM-2 follow-up or AN, not a merge condition for #2237), `eng` (HOW), `uxa` (where the team sees it); no `cra` gate (no clinical rule; the threshold stays the existing one). Severity **medium**: measure correctness for the active block's main claim; adds no administration; not a challenge.
+
+**AI readiness:** nothing read this run proposes, drafts or ranks with a model. ABS1 release and take, PLAN2 and QUAL1 (PROPOSED) are fixed rules. No agent added; AIG1 ledger unchanged.
+
+**ESTIMATE (not a measurement):** no direct-care minutes move this run. TEAM-2 removes the coordinator call round per absence on the path asserted; minutes per absence UNKNOWN (no timing on the seed). AUT-328 (a)–(c) would make the first team-level reading of it possible on synthetic data.
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08. Note for v7 (team self-organisation: absence and cover): measure source is AUT-328 (a)–(c) once built, hypothesis 1 for the late part; taps per step from UXT (AUT-327) once released.
+
+**Stage tracking:** stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. No entry condition changed.
+
+| AUT | Status | Evidence | Severity | Issue |
+|---|---|---|---|---|
+| AUT-328 | **new**, PROPOSED (TEAM-2 follow-up or AN slice; not a merge condition) | 0058:265–325; `hypotheses.ts` 116–124; #2237 `1bad761f` path 24 | medium | none (comment on #2237) |
+| AUT-321 | open, PROPOSED; **corrected by AUT-328** (hypothesis 1 covers late cover only); conditioned on AUT-324 | review 141; 0058:265–325 | low | none |
+| AUT-324 | open, PROPOSED (unchanged; known limit for the simulation, CGR-335) | #2239 | medium | none |
+| AUT-327, AUT-326, AUT-325, AUT-323, AUT-322 | open, PROPOSED (unchanged) | reviews 142–144 | as recorded | none |
+
+---
+
 ## 2026-12-06 02:17 CET · aia review 144: FE-154 (separate client kinds) and the UXT-0 test-agent proposal reviewed; AG-1/AG-2 should record recipient, payer and representation once per relationship and show the account choice only to people with more than one account (AUT-325, low); UXT-0 release 3 (synthetic staging screenshots to the agent's model) reads as inside D-35 rule A as already applied to agents, with four conditions, not as a step to stage 1 (AUT-326, medium); the measured part of the UXT protocol is the missing effort measure for the bottleneck map, and its Soll list should reuse brief criteria and smoke paths instead of a new hand-kept list (AUT-327, low); `eng` probe 216 and `cra` CGR-335 confirm AUT-324; no `high` finding
 
 **Read:**
