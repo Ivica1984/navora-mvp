@@ -27,6 +27,18 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-06 / TEAM-1-F2 #2248, staging-smoke 47609359235 und 47609376041, `ci` 47615848325 `db` 145975664073] Gelernte Lektion: Wer ein Passwort setzt und wer sich damit anmeldet, normalisieren das Geheimnis gleich
+- **Was war das Fehlerbild?** Nach dem Merge von TEAM-1 blieb Pfad 23 auf `navora-staging` auf `/login` stehen (`founder-click-paths.spec.ts:1559`); Auth-Log `invalid_credentials` für `opsbs.test`, auch nach einem frischen `staging-accounts`-Lauf 47613165447, dessen eigene «Passwort gesetzt»-Prüfung grün war.
+- **Was war die technische Ursache?** `scripts/staging/accounts-lock.sh` setzte das Repository-Secret roh, `tests/staging-smoke/target.ts` (`teamFlowAccounts`) meldet sich mit `.trim()` davon an. Beide Prüfungen waren in sich grün, weil jede mit ihrem eigenen Wert prüfte. Ob das Secret wirklich Leerzeichen oder einen Zeilenumbruch enthält, ist nicht lesbar (UNKNOWN bis zur Logzeile nach dem Merge).
+- **Die verbindliche Lösungsregel ab jetzt:** Ein Wert, den ein Werkzeug schreibt und ein anderes liest (Passwort, Schlüssel, Name), wird an genau einer Stelle normalisiert, oder beide Seiten verwenden dieselbe Funktion (hier JavaScript `.trim()`); die schreibende Seite prüft mit dem Wert, den die lesende verwendet, nicht mit ihrem eigenen.
+- **Abgesichert durch:** `scripts/staging/accounts-lock-test.sh` Fall (6) (CI `db`): Secrets mit Leerraum werden ohne ihn gesetzt, ein leeres gilt als fehlend; rot auf `7e4dab25`, grün auf `d3057432`.
+
+### [2026-12-06 / Lauf session_011vs875TS5jbqdWifFb6Gwo] Gelernte Lektion (Arbeitsweise): LEARNINGS.md vor dem ersten Fix lesen, die Lektion gehört in den Fix-Branch
+- **Was war das Fehlerbild?** Der Fix TEAM-1-F2 wurde gemeldet (`Paket prüfbereit:` auf #2248 `d3057432`), bevor die Lektion eingetragen war; die Pflichtlektüre dieser Datei fehlte zu Beginn des Laufs, die Zeile «Lektionen:» fehlte in der Übergabe.
+- **Was war die technische Ursache?** Der Lauf folgte nur der Leseliste des geplanten Prompts, nicht zusätzlich der von `CLAUDE.md` (die diese Datei nennt).
+- **Die verbindliche Lösungsregel ab jetzt:** Zu Beginn jedes Laufs `CLAUDE.md`-Leseliste und Prompt-Leseliste vereinigen; vor `Paket prüfbereit:` steht die Lektion im Fix-Branch und die Übergabe hat die Zeile «Lektionen:».
+- **Abgesichert durch:** OPEN (Vorschlag LRN1).
+
 ### [2026-12-04 / SIG-JOB-COST #2185, `ci` 47251942950 `db` 144769804269] Gelernte Lektion: Ein Gleichheitsvergleich zweier Läufe sortiert jede Zeile nach ihrem ganzen Wert
 - **Was war das Fehlerbild?** pgTAP 210 B1 (OLD = NEW über 19 Zeitschritte) war lokal grün und in CI rot bei Schritt 15, ohne eine Zeile, die nur in einem Lauf vorkam.
 - **Was war die technische Ursache?** `jsonb_agg(… order by organisation, key, p1_at)`: zwei Episoden desselben Schlüssels mit gleicher `p1_at` (beendet und neu begonnen) hatten gleiche Sortierschlüssel; ihre Reihenfolge ist nicht festgelegt und war zwischen den Läufen verschieden. Zusätzlich (Lauf 47250991393, lokal gefunden): ein `visit_stuck`-Schlüssel enthält eine `visit_events`-Sequenz-ID, und Sequenzen werden beim Rollback nicht zurückgesetzt.
