@@ -9,7 +9,9 @@
 --   2. Exception: opsbs.test and assistbs.test get the founder's own password when the runner has the matching secret
 --      (STAGING_SMOKE_PW_OPSBS, STAGING_SMOKE_PW_ASSISTBS) and stay unbanned. Without a secret they are banned like the
 --      rest (fail closed). The password is read with \getenv and sent only as a bind parameter (\bind), so it is never
---      part of a statement text, a log line or this file.
+--      part of a statement text, a log line or this file. The argument is `\bind :pw_x`, never `\bind :'pw_x'`: in a
+--      meta-command argument `:'var'` stays a quoted literal, which stored «'<secret>'» on navora-staging and made path
+--      23 of staging-smoke fail to sign in (TEAM-1-F2; review 7452806071 on #2248; accounts-lock-test.sh case (7)).
 --   3. Checks inside the same transaction; any failure raises and rolls everything back.
 --   4. Commit only with -v apply=true; otherwise roll back (dry run; CI runs it twice against the local seed).
 -- Output: one row per account, local part of the e-mail and its state; never a hash or a password.
@@ -55,7 +57,7 @@ select u.id, u.email, coalesce(u.encrypted_password like '$2%', false) as has_pw
 
 -- 2. The founder's own passwords (bind parameter only; at least 12 characters, else the run fails and changes nothing).
 \if :has_opsbs
-select length($1) >= 12 as opsbs_long_enough \bind :'pw_opsbs' \gset
+select length($1) >= 12 as opsbs_long_enough \bind :pw_opsbs \gset
 \if :opsbs_long_enough
 \else
 \echo 'accounts-lock: the opsbs secret is shorter than 12 characters; nothing changed'
@@ -63,10 +65,10 @@ select 1/0;
 \endif
 update auth.users set encrypted_password = extensions.crypt($1, extensions.gen_salt('bf', 10)), banned_until = null,
        updated_at = now()
- where email = 'opsbs.test@navora.test' \bind :'pw_opsbs' \g /dev/null
+ where email = 'opsbs.test@navora.test' \bind :pw_opsbs \g /dev/null
 \endif
 \if :has_assistbs
-select length($1) >= 12 as assistbs_long_enough \bind :'pw_assistbs' \gset
+select length($1) >= 12 as assistbs_long_enough \bind :pw_assistbs \gset
 \if :assistbs_long_enough
 \else
 \echo 'accounts-lock: the assistbs secret is shorter than 12 characters; nothing changed'
@@ -74,7 +76,7 @@ select 1/0;
 \endif
 update auth.users set encrypted_password = extensions.crypt($1, extensions.gen_salt('bf', 10)), banned_until = null,
        updated_at = now()
- where email = 'assistbs.test@navora.test' \bind :'pw_assistbs' \g /dev/null
+ where email = 'assistbs.test@navora.test' \bind :pw_assistbs \g /dev/null
 \endif
 
 -- 1. Ban every account that still accepts the seed password (after step 2, so a kept account with a secret no longer
@@ -130,7 +132,7 @@ $check$;
 -- A kept account with a secret must now accept exactly that password (bind parameter; prints only true/false).
 \if :has_opsbs
 select coalesce(bool_and(encrypted_password = extensions.crypt($1, encrypted_password)), false) as opsbs_password_set
-  from auth.users where email = 'opsbs.test@navora.test' \bind :'pw_opsbs' \gset
+  from auth.users where email = 'opsbs.test@navora.test' \bind :pw_opsbs \gset
 \if :opsbs_password_set
 \else
 \echo 'accounts-lock: opsbs.test does not accept its secret after the update'
@@ -139,7 +141,7 @@ select 1/0;
 \endif
 \if :has_assistbs
 select coalesce(bool_and(encrypted_password = extensions.crypt($1, encrypted_password)), false) as assistbs_password_set
-  from auth.users where email = 'assistbs.test@navora.test' \bind :'pw_assistbs' \gset
+  from auth.users where email = 'assistbs.test@navora.test' \bind :pw_assistbs \gset
 \if :assistbs_password_set
 \else
 \echo 'accounts-lock: assistbs.test does not accept its secret after the update'

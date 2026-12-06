@@ -21,10 +21,10 @@ if [ "${major:-0}" -lt 16 ]; then
 fi
 
 # TEAM-1-F2: staging-smoke signs in with the secret's value after JavaScript `.trim()` (tests/staging-smoke/target.ts
-# teamFlowAccounts), and treats a blank secret as missing. The lock must set exactly that value: with the raw value, a
-# line break copied into the repository secret made every sign-in of path 23 fail on navora-staging (staging-smoke
-# 47609359235, 47609376041). The same `.trim()` is applied here by Node (preinstalled on the runner and in CI), so both
-# sides use one definition of whitespace. Only yes/no is printed, never a value or its length.
+# teamFlowAccounts), and treats a blank secret as missing. The lock sets exactly that value; the same `.trim()` is
+# applied here by Node (preinstalled on the runner and in CI), so both sides use one definition of whitespace. Only
+# yes/no is printed, never a value or its length. This is not what broke path 23 (staging-smoke 47609359235,
+# 47609376041): that was the quoted `\bind :'pw_…'` in accounts-lock.sql (review 7452806071 on #2248).
 trimmed() { V="$1" node -e 'process.stdout.write((process.env.V ?? "").trim())'; }
 command -v node > /dev/null || { echo "accounts-lock: node is needed to trim the secrets as staging-smoke does" >&2; exit 2; }
 raw_opsbs="${STAGING_SMOKE_PW_OPSBS:-}"; raw_assistbs="${STAGING_SMOKE_PW_ASSISTBS:-}"
