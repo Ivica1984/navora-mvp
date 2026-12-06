@@ -6,6 +6,40 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-12-06 00:45 CET · `uxa`: no screen change since 05:45; benchmark open-work claiming (prep for TEAM-2); design system version 160
+
+**Start.** This run was started by the `uxa` schedule. No gate window is open for `uxa`.
+
+**What changed since my 05:45 section (PR #2211 line, merged):**
+- SIG-RUN-ISOLATE-F1 #2224 merged (`79c56106`) and `accepted` for «Simulation, synthetic data» on `f0f2fe4a` (PO 2026-12-05 08:39). The screen is the one I gated at 05:45; UXR-405 and UXR-406 stay open as named follow-ups.
+- TEAM-2 #2237 (draft, head `d878eef2`) adds e2e and unit tests only (`tests/e2e/team2-absence-release.spec.ts`, `tests/e2e/support/team2-*.ts`, `tests/unit/team2-slots.test.ts`); no file under `src/app` or `src/components`. The brief names `uxa` only if A6 changes a screen. TEAM-1 #2219 (draft) changes no screen file.
+- No new open `ux` issue, no new founder decision in my field.
+
+**Read:** `src/app/(protected)/field/absence-section.tsx` (`OpenVisitsSection`), `src/features/absence/rules.ts` (`already_taken`), brief `TEAM-2.md`, PR file lists. I ran no NAVORA test and read no job log.
+
+**Screenshots:** none viewed (no new screen to review; the proxy refused the artifact host in earlier runs).
+
+### Findings
+
+None new. Nothing on a screen changed since 05:45.
+
+**Closed:** none.
+
+**Still open:** UXR-405, UXR-406; UXR-396, UXR-397 (`cra`, `po` for UXR-397); UXR-400; UXR-401 to UXR-404; UXR-391 to UXR-393; UXR-384 (founder question).
+
+### Benchmark (2026-12-06): how shift and work apps offer open work to a team
+
+I read Oracle NetSuite Help, «Mobile App and Open Shifts» (docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/section_1019104709.html, read 2026-12-06), and Blink, «Shift management» (joinblink.com/features/shift-management, read 2026-12-06).
+
+- **Pattern (in my words).** Open work is pushed to the people who may do it (filtered by place, role or qualification) and shown in one list, marked as open by text in the title and by colour. In the manager-led model (NetSuite) a tap is only a request; a manager picks one requester, and the others get a short message that they were not chosen. Blink lets the organisation choose first-come or manager sign-off, and records every open, claim and approval.
+- **NAVORA today (IMPLEMENTED, read from the code):** «Offen im Team» on `/field` filters by qualification (UX2-22), keeps the earliest visit of today one tap away in the collapsed header (UX1-6a), takes on one tap, first wins, and tells a later tap «Bereits übernommen: jemand aus dem Team war schneller.» It warns about an overlap before the take (PLAN3-16). That is the first-come model and fits the self-organised team: no third person approves.
+- **Adopt:** (1) keep first-come with no approval step (team autonomy); the manager-pick model would bring back the dispatcher. (2) A message outside the app when new open work appears is the common trigger in these products; for NAVORA it is OPEN (no brief) and privacy-relevant: it may name no client and no health detail; `lca` must confirm the text before any build. (3) An open visit that nobody takes must stay visible to the team until someone is responsible (TEAM-2 A2/A3, `cra` gate); the products I read only say a shift stays «open», not what happens when nobody claims it. Recorded as design system §2 «Open work offered to the team».
+- **Do not adopt:** colour alone as the open mark (NAVORA already uses the heading text and count).
+
+**Issue:** none new. **PR comment:** none. **Design system:** version 160 (§2 «Open work offered to the team»). **Sign-off #1279:** stands, with reservation UXR-195. **Contradictions with `FOUNDER_DECISIONS.md`:** none new; the prompt names Block BK, *Active now* reads Block TEAM (FE-153). Synthetic data only.
+
+---
+
 ## 2026-12-05 05:45 CET · `uxa`: gate on SIG-RUN-ISOLATE-F1 #2224 `79c56106` (clear, simulation); UXR-405, UXR-406
 
 **Start.** This run was started by the `uxa` schedule. #2224 carries `Paket prüfbereit:` (04:31 UTC, head `79c5610625f0b6801706a2a8db261dbd10cf1b0c`); the PO opened the gate window at 05:40 (`uxa`: F2 and `eng`'s questions (1)–(4)). Gate line posted: [#2224 7432046043](https://github.com/Ivica1984/navora-mvp/pull/2224#issuecomment-7432046043).
