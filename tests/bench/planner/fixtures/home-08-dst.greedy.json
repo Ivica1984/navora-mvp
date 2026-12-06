@@ -1,0 +1,2716 @@
+{
+ "result": "ok",
+ "rows": [
+  {
+   "date": "2027-03-01",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000002"
+  },
+  {
+   "date": "2027-03-01",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000004"
+  },
+  {
+   "date": "2027-03-01",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000001"
+  },
+  {
+   "date": "2027-03-01",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "staff_id": "00000000-0000-4000-b3b0-010300000007"
+  },
+  {
+   "date": "2027-03-02",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000004"
+  },
+  {
+   "date": "2027-03-02",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000003"
+  },
+  {
+   "date": "2027-03-02",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "staff_id": "00000000-0000-4000-b3b0-010300000007"
+  },
+  {
+   "date": "2027-03-03",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000001"
+  },
+  {
+   "date": "2027-03-03",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000005"
+  },
+  {
+   "date": "2027-03-03",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000006"
+  },
+  {
+   "date": "2027-03-03",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "staff_id": "00000000-0000-4000-b3b0-010300000002"
+  },
+  {
+   "date": "2027-03-04",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000001"
+  },
+  {
+   "date": "2027-03-04",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000005"
+  },
+  {
+   "date": "2027-03-04",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000006"
+  },
+  {
+   "date": "2027-03-05",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000001"
+  },
+  {
+   "date": "2027-03-05",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "staff_id": "00000000-0000-4000-b3b0-010300000007"
+  },
+  {
+   "date": "2027-03-06",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000002"
+  },
+  {
+   "date": "2027-03-06",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000001"
+  },
+  {
+   "date": "2027-03-06",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "staff_id": "00000000-0000-4000-b3b0-010300000007"
+  },
+  {
+   "date": "2027-03-07",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000001"
+  },
+  {
+   "date": "2027-03-08",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000004"
+  },
+  {
+   "date": "2027-03-08",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000005"
+  },
+  {
+   "date": "2027-03-08",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000006"
+  },
+  {
+   "date": "2027-03-08",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "staff_id": "00000000-0000-4000-b3b0-010300000007"
+  },
+  {
+   "date": "2027-03-08",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "staff_id": "00000000-0000-4000-b3b0-010300000002"
+  },
+  {
+   "date": "2027-03-09",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000004"
+  },
+  {
+   "date": "2027-03-09",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000005"
+  },
+  {
+   "date": "2027-03-09",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000001"
+  },
+  {
+   "date": "2027-03-09",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "staff_id": "00000000-0000-4000-b3b0-010300000007"
+  },
+  {
+   "date": "2027-03-10",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000002"
+  },
+  {
+   "date": "2027-03-10",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000004"
+  },
+  {
+   "date": "2027-03-10",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000001"
+  },
+  {
+   "date": "2027-03-11",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000002"
+  },
+  {
+   "date": "2027-03-11",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000001"
+  },
+  {
+   "date": "2027-03-12",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000001"
+  },
+  {
+   "date": "2027-03-12",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "staff_id": "00000000-0000-4000-b3b0-010300000007"
+  },
+  {
+   "date": "2027-03-13",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000001"
+  },
+  {
+   "date": "2027-03-13",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "staff_id": "00000000-0000-4000-b3b0-010300000004"
+  },
+  {
+   "date": "2027-03-14",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000006"
+  },
+  {
+   "date": "2027-03-15",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000004"
+  },
+  {
+   "date": "2027-03-15",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000005"
+  },
+  {
+   "date": "2027-03-15",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000003"
+  },
+  {
+   "date": "2027-03-15",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "staff_id": "00000000-0000-4000-b3b0-010300000007"
+  },
+  {
+   "date": "2027-03-15",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "staff_id": "00000000-0000-4000-b3b0-010300000001"
+  },
+  {
+   "date": "2027-03-16",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000004"
+  },
+  {
+   "date": "2027-03-16",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000005"
+  },
+  {
+   "date": "2027-03-16",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000003"
+  },
+  {
+   "date": "2027-03-16",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "staff_id": "00000000-0000-4000-b3b0-010300000007"
+  },
+  {
+   "date": "2027-03-16",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "staff_id": "00000000-0000-4000-b3b0-010300000001"
+  },
+  {
+   "date": "2027-03-17",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000001"
+  },
+  {
+   "date": "2027-03-17",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000004"
+  },
+  {
+   "date": "2027-03-17",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000006"
+  },
+  {
+   "date": "2027-03-17",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "staff_id": "00000000-0000-4000-b3b0-010300000007"
+  },
+  {
+   "date": "2027-03-18",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000001"
+  },
+  {
+   "date": "2027-03-18",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000006"
+  },
+  {
+   "date": "2027-03-18",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "staff_id": "00000000-0000-4000-b3b0-010300000007"
+  },
+  {
+   "date": "2027-03-18",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "staff_id": "00000000-0000-4000-b3b0-010300000004"
+  },
+  {
+   "date": "2027-03-19",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000001"
+  },
+  {
+   "date": "2027-03-19",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000003"
+  },
+  {
+   "date": "2027-03-20",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000003"
+  },
+  {
+   "date": "2027-03-21",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000001"
+  },
+  {
+   "date": "2027-03-22",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000004"
+  },
+  {
+   "date": "2027-03-22",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000005"
+  },
+  {
+   "date": "2027-03-22",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000006"
+  },
+  {
+   "date": "2027-03-22",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "staff_id": "00000000-0000-4000-b3b0-010300000007"
+  },
+  {
+   "date": "2027-03-23",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000002"
+  },
+  {
+   "date": "2027-03-23",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000004"
+  },
+  {
+   "date": "2027-03-23",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000003"
+  },
+  {
+   "date": "2027-03-23",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "staff_id": "00000000-0000-4000-b3b0-010300000007"
+  },
+  {
+   "date": "2027-03-24",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000002"
+  },
+  {
+   "date": "2027-03-24",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000004"
+  },
+  {
+   "date": "2027-03-24",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000006"
+  },
+  {
+   "date": "2027-03-24",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "staff_id": "00000000-0000-4000-b3b0-010300000007"
+  },
+  {
+   "date": "2027-03-25",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000003"
+  },
+  {
+   "date": "2027-03-25",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "staff_id": "00000000-0000-4000-b3b0-010300000007"
+  },
+  {
+   "date": "2027-03-27",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "staff_id": "00000000-0000-4000-b3b0-010300000007"
+  },
+  {
+   "date": "2027-03-27",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "staff_id": "00000000-0000-4000-b3b0-010300000004"
+  },
+  {
+   "date": "2027-03-29",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000002"
+  },
+  {
+   "date": "2027-03-29",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000004"
+  },
+  {
+   "date": "2027-03-29",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000006"
+  },
+  {
+   "date": "2027-03-29",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "staff_id": "00000000-0000-4000-b3b0-010300000007"
+  },
+  {
+   "date": "2027-03-30",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000002"
+  },
+  {
+   "date": "2027-03-30",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000004"
+  },
+  {
+   "date": "2027-03-30",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "staff_id": "00000000-0000-4000-b3b0-010300000006"
+  },
+  {
+   "date": "2027-03-30",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "staff_id": "00000000-0000-4000-b3b0-010300000007"
+  },
+  {
+   "date": "2027-03-31",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "staff_id": "00000000-0000-4000-b3b0-010300000004"
+  },
+  {
+   "date": "2027-03-31",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "staff_id": "00000000-0000-4000-b3b0-010300000007"
+  },
+  {
+   "date": "2027-03-31",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "staff_id": "00000000-0000-4000-b3b0-010300000002"
+  }
+ ],
+ "gaps": [
+  {
+   "date": "2027-03-01",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 4,
+    "absent": 0,
+    "busy": 3,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-02",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 3,
+    "absent": 0,
+    "busy": 1,
+    "rest": 1,
+    "consecutive": 0,
+    "pensum_full": 2,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-02",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "kind": "unfilled",
+   "missing_total": 0,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 1,
+    "rest": 1,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-02",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 4,
+    "absent": 0,
+    "busy": 1,
+    "rest": 1,
+    "consecutive": 0,
+    "pensum_full": 1,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-03",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "kind": "unfilled",
+   "missing_total": 0,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 2,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-04",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "kind": "unfilled",
+   "missing_total": 0,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 1,
+    "rest": 1,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-04",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 0,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 2,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-04",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 4,
+    "absent": 0,
+    "busy": 2,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 1,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-05",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "kind": "unfilled",
+   "missing_total": 2,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 1,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 1,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-05",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 4,
+    "absent": 0,
+    "busy": 1,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 2,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-06",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 2,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-07",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "kind": "unfilled",
+   "missing_total": 2,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 1,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 1,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-07",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 1,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 1,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-07",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 4,
+    "absent": 0,
+    "busy": 1,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 2,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-08",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "kind": "unfilled",
+   "missing_total": 0,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 1,
+    "rest": 0,
+    "consecutive": 1,
+    "pensum_full": 0,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-09",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 4,
+    "absent": 0,
+    "busy": 2,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 1,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-10",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 4,
+    "absent": 0,
+    "busy": 3,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-11",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 1,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 1,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-11",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 4,
+    "absent": 0,
+    "busy": 2,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 1,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-12",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "kind": "unfilled",
+   "missing_total": 2,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 1,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 1,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-12",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 4,
+    "absent": 0,
+    "busy": 1,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 2,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-13",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "kind": "unfilled",
+   "missing_total": 2,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 2,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-13",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 0,
+    "rest": 1,
+    "consecutive": 0,
+    "pensum_full": 1,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-14",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "kind": "unfilled",
+   "missing_total": 2,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 0,
+    "rest": 1,
+    "consecutive": 1,
+    "pensum_full": 0,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-14",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "kind": "unfilled",
+   "missing_total": 0,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 0,
+    "rest": 2,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-14",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 1,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 1,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-14",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 4,
+    "absent": 1,
+    "busy": 0,
+    "rest": 1,
+    "consecutive": 1,
+    "pensum_full": 0,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-15",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "kind": "unfilled",
+   "missing_total": 0,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 2,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-16",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "kind": "unfilled",
+   "missing_total": 0,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 2,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-17",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "kind": "unfilled",
+   "missing_total": 0,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 2,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-17",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 4,
+    "absent": 1,
+    "busy": 2,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-18",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 3,
+    "absent": 1,
+    "busy": 2,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 1,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-18",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "kind": "unfilled",
+   "missing_total": 0,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 2,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-19",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 3,
+    "absent": 1,
+    "busy": 1,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 2,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-19",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "kind": "unfilled",
+   "missing_total": 0,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 1,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 1,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-19",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 0,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 2,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-19",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 4,
+    "absent": 1,
+    "busy": 1,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 1,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-20",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "kind": "unfilled",
+   "missing_total": 2,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 0,
+    "rest": 0,
+    "consecutive": 1,
+    "pensum_full": 1,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-20",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "kind": "unfilled",
+   "missing_total": 0,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 0,
+    "rest": 1,
+    "consecutive": 0,
+    "pensum_full": 1,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-20",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 0,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 2,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-20",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 4,
+    "absent": 1,
+    "busy": 0,
+    "rest": 0,
+    "consecutive": 1,
+    "pensum_full": 1,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-21",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 3,
+    "absent": 0,
+    "busy": 2,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 2,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-21",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "kind": "unfilled",
+   "missing_total": 0,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 1,
+    "rest": 1,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-21",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 1,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 1,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-21",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 4,
+    "absent": 0,
+    "busy": 2,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 1,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-22",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "kind": "unfilled",
+   "missing_total": 0,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 1,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 1
+   }
+  },
+  {
+   "date": "2027-03-22",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 4,
+    "absent": 0,
+    "busy": 1,
+    "rest": 1,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 1
+   }
+  },
+  {
+   "date": "2027-03-23",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "kind": "unfilled",
+   "missing_total": 0,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 1,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 1
+   }
+  },
+  {
+   "date": "2027-03-23",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 4,
+    "absent": 0,
+    "busy": 2,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 1
+   }
+  },
+  {
+   "date": "2027-03-24",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "kind": "unfilled",
+   "missing_total": 0,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 1,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 1
+   }
+  },
+  {
+   "date": "2027-03-24",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 4,
+    "absent": 0,
+    "busy": 2,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 1
+   }
+  },
+  {
+   "date": "2027-03-25",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "kind": "unfilled",
+   "missing_total": 2,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 0,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 1,
+    "month_target_full": 1
+   }
+  },
+  {
+   "date": "2027-03-25",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "kind": "unfilled",
+   "missing_total": 0,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 0,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 1,
+    "month_target_full": 1
+   }
+  },
+  {
+   "date": "2027-03-25",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 4,
+    "absent": 0,
+    "busy": 0,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 2,
+    "month_target_full": 1
+   }
+  },
+  {
+   "date": "2027-03-26",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "kind": "unfilled",
+   "missing_total": 2,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 0,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 1,
+    "month_target_full": 1
+   }
+  },
+  {
+   "date": "2027-03-26",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 0,
+    "rest": 1,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 1
+   }
+  },
+  {
+   "date": "2027-03-26",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 1,
+    "rest": 0,
+    "consecutive": 1,
+    "pensum_full": 0,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-26",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 4,
+    "absent": 0,
+    "busy": 0,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 2,
+    "month_target_full": 1
+   }
+  },
+  {
+   "date": "2027-03-27",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "kind": "unfilled",
+   "missing_total": 2,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 1,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 1
+   }
+  },
+  {
+   "date": "2027-03-27",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 1,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 1
+   }
+  },
+  {
+   "date": "2027-03-28",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "kind": "unfilled",
+   "missing_total": 2,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 0,
+    "rest": 1,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 1
+   }
+  },
+  {
+   "date": "2027-03-28",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 0,
+    "rest": 1,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 1
+   }
+  },
+  {
+   "date": "2027-03-28",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 1,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 1,
+    "month_target_full": 0
+   }
+  },
+  {
+   "date": "2027-03-29",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "kind": "unfilled",
+   "missing_total": 0,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 1,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 1
+   }
+  },
+  {
+   "date": "2027-03-29",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 4,
+    "absent": 0,
+    "busy": 2,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 1
+   }
+  },
+  {
+   "date": "2027-03-30",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "kind": "unfilled",
+   "missing_total": 0,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 1,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 1
+   }
+  },
+  {
+   "date": "2027-03-30",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 4,
+    "absent": 0,
+    "busy": 2,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 1
+   }
+  },
+  {
+   "date": "2027-03-31",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 0,
+   "grade": null,
+   "pool_active": 8,
+   "blocked": {
+    "pensum_missing": 1,
+    "shift_model": 3,
+    "absent": 1,
+    "busy": 2,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 1
+   }
+  },
+  {
+   "date": "2027-03-31",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "kind": "unfilled",
+   "missing_total": 1,
+   "missing_grade": 1,
+   "grade": "nurse_hf_fh",
+   "pool_active": 3,
+   "blocked": {
+    "pensum_missing": 0,
+    "shift_model": 1,
+    "absent": 0,
+    "busy": 1,
+    "rest": 0,
+    "consecutive": 0,
+    "pensum_full": 0,
+    "month_target_full": 1
+   }
+  }
+ ],
+ "predicted": [
+  {
+   "date": "2027-03-01",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-01",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-01",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-01",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-02",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-02",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-02",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-02",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-03",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-03",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-03",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-03",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-04",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-04",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-04",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-04",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-05",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-05",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-05",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-05",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-06",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-06",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-06",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-06",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-07",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-07",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-07",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-07",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-08",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-08",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-08",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-08",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-09",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-09",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-09",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-09",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-10",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-10",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-10",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-10",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-11",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-11",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-11",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-11",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-12",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-12",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-12",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-12",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-13",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-13",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-13",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-13",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-14",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-14",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-14",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-14",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-15",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-15",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-15",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-15",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-16",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-16",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-16",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-16",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-17",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-17",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-17",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-17",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-18",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-18",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-18",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-18",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-19",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-19",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-19",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-19",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-20",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-20",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-20",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-20",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-21",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-21",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-21",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-21",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-22",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-22",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-22",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-22",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-23",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-23",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-23",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-23",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-24",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-24",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-24",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-24",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-25",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-25",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-25",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-25",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-26",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-26",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-26",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-26",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-27",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-27",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-27",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-27",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-28",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-28",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-28",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-28",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-29",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-29",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-29",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-29",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-30",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-30",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-30",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-30",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-31",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000001",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-31",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+   "status": "gap"
+  },
+  {
+   "date": "2027-03-31",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000003",
+   "status": "ok"
+  },
+  {
+   "date": "2027-03-31",
+   "station_id": "00000000-0000-4000-b3b0-010200000001",
+   "shift_type_id": "00000000-0000-4000-b3b0-010100000004",
+   "status": "ok"
+  }
+ ],
+ "wishes": {
+  "total": 10,
+  "met": 3,
+  "unmet": [
+   {
+    "staff_id": "00000000-0000-4000-b3b0-010300000002",
+    "date": "2027-03-02",
+    "kind": "work",
+    "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+    "reason": "rest"
+   },
+   {
+    "staff_id": "00000000-0000-4000-b3b0-010300000002",
+    "date": "2027-03-09",
+    "kind": "work",
+    "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+    "reason": "rest"
+   },
+   {
+    "staff_id": "00000000-0000-4000-b3b0-010300000003",
+    "date": "2027-03-09",
+    "kind": "work",
+    "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+    "reason": "month_target_full"
+   },
+   {
+    "staff_id": "00000000-0000-4000-b3b0-010300000002",
+    "date": "2027-03-16",
+    "kind": "work",
+    "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+    "reason": "absent"
+   },
+   {
+    "staff_id": "00000000-0000-4000-b3b0-010300000002",
+    "date": "2027-03-23",
+    "kind": "work",
+    "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+    "reason": "busy"
+   },
+   {
+    "staff_id": "00000000-0000-4000-b3b0-010300000002",
+    "date": "2027-03-30",
+    "kind": "work",
+    "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+    "reason": "busy"
+   },
+   {
+    "staff_id": "00000000-0000-4000-b3b0-010300000003",
+    "date": "2027-03-30",
+    "kind": "work",
+    "shift_type_id": "00000000-0000-4000-b3b0-010100000002",
+    "reason": "month_target_full"
+   }
+  ]
+ }
+}

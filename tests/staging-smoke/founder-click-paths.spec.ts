@@ -1,0 +1,2169 @@
+import { expect, test, type Locator, type Page, type Response } from "@playwright/test";
+import { ASSESSMENT_MINUTES, CARE_MINUTES, CORRECTION_BACK, durchgangSlots, minutesBack, zurichDay } from "../e2e/support/durchgang-time";
+import { TEAM_OFFERS_HEADING } from "@/features/field/todo";
+import { REFERENCE_NOT_VALIDATED } from "@/features/billing/rules";
+import { TAKE_HEADING } from "@/features/field/heading";
+import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
+import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
+import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
+import { chooseStation, openPersonEdit, openShift, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
+import { assertBelowRowCap, bodySettleBudget, settleBody, type HandChange, path18HandChange, busyFromOrderLines, freeDayOffset, mondaysOverlapping, monthCellCodes, orderDaysFromLines, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, stagingTarget, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
+
+// ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
+// `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
+//   1. client orders a day shift → another team never sees it → the demo nurse of Testteam Basel sees the offer and
+//      takes it naming herself → the client reads «Gedeckt» (the CI original is tests/e2e/bk-c2-take-status.spec.ts);
+//   2. client orders a 22:00–07:00 night → the nurse takes it → her /field day shows one «Übernommene Schicht» card
+//      22:00 – 07:00 (CI original tests/e2e/bk-e1b-take-card.spec.ts at 390 px).
+// Only what a person sees is asserted, never a person's name or a count of orders (staging data grow with every run;
+// the second Basel nurse of the CI seed does not exist on staging). Each run writes two synthetic orders and two takes
+// on staging, on the first days without any client order (freeDayOffset, read in the app); they are synthetic by construction (demo accounts, Testheim Rhein).
+// Path 3 (BK-f) below. Not here: the colleague and absence paths, BK-e1c after midnight (needs a started visit at night).
+
+const accounts = smokeAccounts(process.env);
+const offsets = smokeDayOffsets(Number(process.env.GITHUB_RUN_NUMBER ?? 0));
+const deDate = (iso: string) => iso.split("-").reverse().join(".");
+// R6: every server answer of this run with its duration; the slowest are summarised after each path.
+const actionLog: { label: string; ms: number; status: number }[] = [];
+test.afterEach(async ({}, info) => {
+  const mine = actionLog.splice(0);
+  if (mine.length === 0) return;
+  const slow = [...mine].sort((a, b) => b.ms - a.ms).slice(0, 3).map((a) => `${a.label} ${a.ms} ms (HTTP ${a.status})`);
+  console.log(`[smoke-action] ${info.title.slice(0, 7)}: ${mine.length} Server-Antworten, langsamste: ${slow.join("; ")}`);
+});
+
+async function signIn(page: Page, role: Role) {
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await page.getByLabel("E-Mail").fill(accounts[role].email);
+  await page.getByLabel("Passwort").fill(accounts[role].password);
+  await page.getByRole("button", { name: "Anmelden" }).click();
+  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+}
+
+/**
+ * Clicks a button that submits a server action and waits for that action's own response (LEARNINGS 2026-11-25, #1729:
+ * never wait only for the same message text the previous step already showed). Needed where one page submits the same
+ * kind of action several times in a row: on `/heim` the message sits in the URL, so «Aus dem Dienst entfernt.» of the
+ * previous removal satisfies the next wait at once, the next click lands on a page the previous redirect is replacing,
+ * and the click is lost (path 7 on 89fe091e, job 139582842069: 20 of 28 removals reached `navora-staging`).
+ * HEIM-DP-R R6 (founder 2026-12-01 ca. 21:40, «messen und bis 60 s warten»): the wait ends when the server's answer
+ * is complete (body included), at most ACTION_BUDGET_MS, and every answer is written to the job log with its duration,
+ * so a red path names «Server antwortete nach X s» or «keine Antwort» instead of only a missing text.
+ */
+async function submitAndWait(page: Page, button: Locator, label = "action") {
+  const started = Date.now();
+  const answered = page.waitForResponse((r) => isActionPost(r.request()), { timeout: ACTION_BUDGET_MS });
+  await button.click();
+  await finishAction(answered, started, label);
+}
+
+/**
+ * R6: a click that may or may not submit a server action (a submit button, a link, a <details> summary). If a POST to
+ * the app starts within ACTION_START_GRACE_MS, its complete answer is awaited (at most ACTION_BUDGET_MS) and logged;
+ * otherwise the click was not an action and the step goes on at once. No assertion is changed or skipped.
+ */
+async function clickAndSettle(page: Page, target: Locator, label = "click") {
+  const started = Date.now();
+  const request = page.waitForRequest((r) => isActionPost(r), { timeout: ACTION_START_GRACE_MS }).catch(() => null);
+  await target.click();
+  const req = await request;
+  if (!req) return;
+  const answered = page.waitForResponse((r) => r.request() === req, { timeout: Math.max(1_000, ACTION_BUDGET_MS - (Date.now() - started)) });
+  await finishAction(answered, started, label);
+}
+
+/** A POST to the app: a server action (header `next-action`) or the native form POST before hydration. */
+function isActionPost(r: { method(): string; url(): string }): boolean {
+  return r.method() === "POST" && new URL(r.url()).origin === new URL(stagingTarget(process.env)).origin;
+}
+
+async function finishAction(answered: Promise<Response>, started: number, label: string) {
+  let res: Response;
+  try {
+    res = await answered;
+  } catch {
+    const ms = Date.now() - started;
+    actionLog.push({ label, ms, status: 0 });
+    throw new Error(`staging-smoke: ${label}: keine Antwort des Servers nach ${ms} ms (Budget ${ACTION_BUDGET_MS} ms)`);
+  }
+  // R6 fix: the body's end is awaited only within bodySettleBudget (see settleBody); the step's own assertions decide.
+  const headerMs = Date.now() - started;
+  const body = await settleBody(res.finished(), bodySettleBudget(headerMs));
+  const ms = Date.now() - started;
+  actionLog.push({ label, ms, status: res.status() });
+  console.log(`[smoke-action] ${test.info().title.slice(0, 7)} ${label}: HTTP ${res.status()} nach ${ms} ms`
+    + (body === "open" ? ` (Kopf nach ${headerMs} ms, Inhalt nach ${ms - headerMs} ms nicht abgeschlossen; weiter mit der Prüfung)` : ""));
+  if (res.status() >= 500) throw new Error(`staging-smoke: ${label}: Server antwortete HTTP ${res.status()} nach ${ms} ms`);
+}
+
+/** #1642: the days the client already has an order on, read in the real app (/order) before choosing a day. */
+async function clientOrderDays(page: Page): Promise<Set<string>> {
+  await page.goto("/order");
+  return orderDaysFromLines(await clientOrderLines(page));
+}
+
+/** The client's /order lines, refused at the API row cap (STAB1-F4): a capped list would hide the latest orders. */
+async function clientOrderLines(page: Page): Promise<string[]> {
+  // The heading renders with an empty list too (an empty <ul> is not «visible» to Playwright).
+  await expect(page.getByRole("heading", { level: 2, name: /^Ihre Aufträge \(\d+\)$/ })).toBeVisible();
+  const lines = await page.getByTestId("client-orders").locator("li").allTextContents();
+  assertBelowRowCap(lines.length);
+  return lines;
+}
+
+async function order(page: Page, day: string, start: string, end: string) {
+  await page.goto("/order");
+  const form = page.getByRole("form", { name: "Auftrag" });
+  await form.getByLabel(/^Datum/).fill(deDate(day));
+  await form.getByLabel("Beginn", { exact: true }).fill(start);
+  await form.getByLabel("Ende", { exact: true }).fill(end);
+  await form.getByLabel("Einsatzort (Postleitzahl)").selectOption("4051");
+  await form.getByRole("radio", { name: "HF", exact: true }).check();
+  await form.getByRole("checkbox", { name: "Grundpflege", exact: true }).check();
+  await clickAndSettle(page, form.getByRole("button", { name: "Weiter zur Zusammenfassung" }));
+  await clickAndSettle(page, page.getByTestId("order-summary").getByRole("button", { name: "Bestätigen & Absenden" }));
+  await expect(page.getByTestId("order-done")).toContainText("Auftrag bestätigt");
+}
+
+async function takeAsHerself(page: Page, when: string) {
+  await page.goto("/team");
+  const card = page.getByTestId("shift-offer-card").filter({ hasText: when }).last();
+  await expect(card.getByTestId("shift-offer-tag")).toHaveText("Neues Angebot");
+  await expect(card.getByRole("radio", { name: "Ich (Pflegekraft)" })).toBeChecked();
+  await clickAndSettle(page, card.getByRole("button", { name: "Übernehmen mit Pflegekraft" }));
+  const taken = page.getByTestId("shift-offer-card").filter({ hasText: when }).last();
+  await expect(taken.getByTestId("shift-offer-tag")).toHaveText("Übernommen");
+  await expect(taken.getByTestId("shift-offer-line")).toHaveText(/^Ihr habt diese Schicht übernommen\. Es geht: \S/);
+}
+
+test.describe.configure({ mode: "serial" });
+
+test("staging is up and each demo account can sign in", async ({ page }) => {
+  // Wakes a sleeping Render instance (navigationTimeout 90 s in the config).
+  await page.goto("/login");
+  await expect(page.getByRole("button", { name: "Anmelden" })).toBeVisible();
+  for (const role of ["kunde", "pflegeBs", "pflegeNord"] as const) {
+    await signIn(page, role);
+    expect(new URL(page.url()).pathname).not.toMatch(/^\/login/);
+  }
+});
+
+test("path 1: client orders → another team never sees it → Basel nurse takes it → client reads «Gedeckt»", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await signIn(page, "kunde");
+  const now = Date.now();
+  const day = zurichDay(now, freeDayOffset(now, 40, await clientOrderDays(page)));
+  const when = `${deDate(day)} 07:00`;
+  await order(page, day, "07:00", "15:30");
+  const open = page.getByTestId("client-orders").locator("li", { hasText: when }).last();
+  await expect(open.getByTestId("order-cover-state")).toHaveText(/^Noch nicht gedeckt/);
+
+  await signIn(page, "pflegeNord");
+  await page.goto("/team");
+  await expect(page.getByTestId("shift-offers")).toBeVisible();
+  await expect(page.getByTestId("shift-offer-card").filter({ hasText: when })).toHaveCount(0);
+
+  await signIn(page, "pflegeBs");
+  await takeAsHerself(page, when);
+
+  await signIn(page, "kunde");
+  await page.goto("/order");
+  const covered = page.getByTestId("client-orders").locator("li", { hasText: when }).last();
+  await expect(covered.getByTestId("order-cover-state")).toHaveText(/^Gedeckt · Person benannt, geprüft für HF$/);
+  await expect(covered.getByTestId("order-cover-detail")).toHaveText(/^Team .+ · übernommen um \d\d:\d\d$/);
+});
+
+test("path 2: a 22:00–07:00 night taken by the nurse is one «Übernommene Schicht» card on her /field day (390 px)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, "kunde");
+  const now = Date.now();
+  const day = zurichDay(now, freeDayOffset(now, 75, await clientOrderDays(page), 2));
+  const when = `${deDate(day)} 22:00`;
+  await order(page, day, "22:00", "07:00");
+
+  await signIn(page, "pflegeBs");
+  await takeAsHerself(page, when);
+
+  await page.goto(`/field?datum=${day}`);
+  const cards = page.getByRole("article", { name: /22:00 – 07:00/ });
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first().getByRole("heading", { level: 2 })).toHaveText(TAKE_HEADING);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+// Path 3 (BK-f, PO amendment 2026-11-20 09:30 (1)): the nurse works a short shift today and signs it → the database
+// builds the invoice draft → the team sends it with one tap → the client reads it under «Rechnungen». On staging this
+// needs the team's price (set here through /team if none, synthetic 68.00 «Beispielwert, kein Tarif») and the time
+// tolerance row, which `lca` names at the BK-f gate and a reviewed migration ships; until that row is applied this path
+// is red with «Kein Rechnungsentwurf: Der Zeitabgleich ist noch nicht eingerichtet.» — a known limit, never a skip.
+test("path 3: nurse signs a worked shift → invoice draft → team sends it → client reads it under «Rechnungen» (390 px)", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  // STAB1-F3: the slot must not overlap any order of today (an earlier run's take blocks the nurse, CGR-224), so the
+  // client's own order list is read in the app first and the slot starts after every busy interval of today.
+  await signIn(page, "kunde");
+  await page.goto("/order");
+  const lines = await clientOrderLines(page);
+  const now = Date.now();
+  const { day, from, to } = smokePath3Slot(now, busyFromOrderLines(lines, zurichDay(now)));
+  const when = `${deDate(day)} ${from}`;
+
+  await order(page, day, from, to);
+
+  await signIn(page, "pflegeBs");
+  await page.goto("/team");
+  const price = page.getByTestId("team-price").first(); // the demo nurse has one team; staging names may differ
+  if ((await price.getByTestId("team-price-current").textContent())?.includes("noch keiner")) {
+    await price.getByLabel("Neuer Preis pro Stunde (CHF)").fill("68.00");
+    await clickAndSettle(page, price.getByTestId("team-price-save"));
+    await expect(price.getByTestId("team-price-current")).toHaveText("CHF 68.00");
+  }
+  await takeAsHerself(page, when);
+
+  await page.goto(`/field?datum=${day}`);
+  const card = page.getByRole("article", { name: new RegExp(`${from} – ${to}`) });
+  await expect(card).toHaveCount(1);
+  for (const [button, status] of [["Losfahren", "Unterwegs"], ["Einsatz starten", "Gestartet"], ["Einsatz abschliessen", "Abgeschlossen"]] as const) {
+    await clickAndSettle(page, card.getByRole("button", { name: button }));
+    await expect(card).toContainText(status);
+  }
+  const worked = Date.now();
+  await card.getByText("Zeiten ansehen und korrigieren").click();
+  const timeline = card.getByRole("list", { name: "Zeitverlauf" });
+  for (const [event, back] of [["Losgefahren", 14], ["Gestartet", 12], ["Abgeschlossen", 2]] as const) {
+    const row = timeline.getByRole("listitem").filter({ hasText: event });
+    await clickAndSettle(page, row.getByRole("button", { name: "Korrigieren" }));
+    await row.getByLabel("Richtige Uhrzeit").fill(minutesBack(worked, back));
+    await row.getByLabel("Begründung").fill("Testlauf: simulierte Einsatzdauer");
+    await clickAndSettle(page, row.getByRole("button", { name: "Korrektur speichern" }));
+    await expect(row.getByLabel("Richtige Uhrzeit")).toHaveCount(0);
+  }
+  await page.reload();
+  const report = page.getByRole("article", { name: new RegExp(`${from} – ${to}`) }).getByTestId("visit-report");
+  await clickAndSettle(page, report.getByRole("form", { name: "Bericht prüfen und unterschreiben" }).getByRole("button", { name: "Bericht unterschreiben" }));
+  await expect(report.getByTestId("report-status")).toHaveText("Bericht abgeschlossen");
+  await expect(report.getByTestId("report-invoice-line")).toHaveText("Rechnungsentwurf für das Team erstellt.");
+
+  await page.goto("/team");
+  const drafts = page.getByTestId("invoice-drafts");
+  await expect(drafts.getByTestId("invoice-label")).toHaveText(INVOICE_LABEL);
+  const draft = drafts.locator('[data-testid="invoice-draft"][data-state="draft"]').filter({ hasText: deDate(day) }).first();
+  await expect(draft.getByTestId("invoice-hours")).toHaveText("0.17 Std.");
+  await clickAndSettle(page, draft.getByRole("button", { name: SEND_BUTTON }));
+  await expect(drafts.locator('[data-testid="invoice-draft"][data-state="sent"]').filter({ hasText: deDate(day) }).first()).toBeVisible();
+
+  await signIn(page, "kunde");
+  await page.goto("/order");
+  const invoices = page.getByTestId("client-invoices");
+  await expect(invoices.getByTestId("invoice-label")).toHaveText(INVOICE_LABEL);
+  await expect(invoices.getByTestId("client-invoice").filter({ hasText: deDate(day) }).first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+// Path 4 (HD-1 / HD-2, founder 2026-11-20): the home plans its own staff on staging. The demo client is the lead of
+// «Testheim Rhein (synthetisch)» (migration 0159 backfill). If the home is still empty the run loads the synthetic
+// example once; then it plans one shift in a week of its own (offset by the run number), records an absence, reads the
+// gap in the week and in the month, and removes both again, so staging keeps no row of the run.
+test("path 4: the home assigns a person, records an absence, sees the gap in week and month, then removes both (390 px)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  let day = addDays(weekStart(zurichDay(Date.now(), 120 + 7 * (offsets.day - 40))), 2);
+  // HEIM-VIEWS: the opened shift (openShift opens it; a write returns to it).
+  const cellOf = () => shiftCell(page, day, "Rhein 2", "S");
+
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await clickAndSettle(page, page.getByTestId("heim-load-example"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+
+  // #1642: a run that failed before its clean-up (staging-smoke 44857264600: the Render deploy of d5107f3 went live
+  // at 02:54:02 UTC, inside path 4) leaves Gina Simul assigned on its day; a later run whose week lands there moves on
+  // by one week (at most 8) instead of failing on a person who is no longer free.
+  for (let tries = 0; ; tries++) {
+    await openShift(page, day, "Rhein 2", "S");
+    await expect(cellOf()).toBeVisible();
+    if ((await cellOf().getByTestId("heim-assigned").filter({ hasText: "Gina Simul" }).count()) === 0) break;
+    expect(tries, "staging-smoke path 4: Gina Simul is already assigned in 8 weeks in a row").toBeLessThan(8);
+    day = addDays(day, 7);
+  }
+  await expect(cellOf()).toHaveAttribute("data-status", "gap");
+  await cellOf().getByTestId("heim-assign-select").selectOption({ label: "Gina Simul (HF)" });
+  await clickAndSettle(page, cellOf().getByTestId("heim-assign"));
+  await expect(page.getByTestId("heim-message")).toHaveText("Eingeteilt.");
+  await expect(cellOf().getByTestId("heim-cell-status")).toHaveText("1 von 2 · Lücke: 1 fehlt");
+
+  await page.goto(`/heim?ansicht=personal&datum=${day}`);
+  await selectPerson(page, "Gina Simul");
+  const absence = page.getByTestId("heim-absence-form");
+  await absence.getByLabel("Abwesend von").fill(day);
+  await absence.getByLabel("bis").fill(day);
+  await clickAndSettle(page, absence.getByRole("button", { name: "Abwesenheit erfassen" }));
+  await expect(page.getByTestId("heim-message")).toHaveText("Abwesenheit erfasst. Betroffene Dienste zeigen jetzt die Lücke.");
+
+  await openShift(page, day, "Rhein 2", "S");
+  await expect(cellOf().getByTestId("heim-cell-status")).toHaveText("0 von 2 · Lücke: 2 fehlt, 1 HF fehlt");
+  await openStationPeriod(page, day, "Rhein 2", "monat");
+  const row = page.getByTestId("heim-month-row").filter({ hasText: "Gina Simul" });
+  await expect(row.locator("td").nth(Number(day.slice(8)) - 1)).toHaveText("A (S)");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  // Clean up: absence and assignment removed; the cell is a gap of the example requirement again.
+  await page.goto(`/heim?ansicht=personal&datum=${day}`);
+  await selectPerson(page, "Gina Simul");
+  // #1642: the absence of this run's day, not the first one listed (a failed earlier run may have left another).
+  await clickAndSettle(page, page.getByTestId("heim-absences").locator("li").filter({ hasText: `Abwesend ${dayLabel(day)}` }).first()
+    .getByRole("button", { name: "entfernen" }));
+  await expect(page.getByTestId("heim-message")).toHaveText("Abwesenheit entfernt.");
+  await openShift(page, day, "Rhein 2", "S");
+  await clickAndSettle(page, cellOf().getByTestId("heim-assigned").filter({ hasText: "Gina Simul" }).getByRole("button", { name: /entfernen/ }));
+  await expect(page.getByTestId("heim-message")).toHaveText("Aus dem Dienst entfernt.");
+  await expect(cellOf().getByTestId("heim-cell-status")).toHaveText("0 von 2 · Lücke: 2 fehlt, 1 HF fehlt");
+});
+
+// HD-2 (brief HD.md §6 (2); founder FE-109 (C)): the home turns a gap into an external order with one tap, checks and
+// sends it; the Basel nurse takes it in /team; the home's week and /order read «Gedeckt» for that cell (one source).
+// A sent order stays on staging (no withdraw command yet, PR #1641), so the path picks the first Rhein 2 Früh gap of its
+// week that has no order yet (weeks shared with path 4; path 4 uses Spät, never Früh) and on whose day the client has no
+// order at all: path 1's /order orders 07:00–15:30 move forward into these weeks and the Basel nurse holds their takes
+// (staging-smoke 45656894809, 45669102936: cell «K», no team eligible). No such day in the week → the next week.
+test("path 5: the home orders a gap externally, the Basel nurse takes it, the home's week reads «Gedeckt» (390 px)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await clickAndSettle(page, page.getByTestId("heim-load-example"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+  // The nurse must be free that day: any client order (a path-1 /order order is no gap order) excludes the day.
+  const used = await clientOrderDays(page);
+  // STG-SMK-P5: start at the first day free of client orders from the run-number offset (paths 1 and 2 fill days forward).
+  let week = weekStart(path5StartDay(Date.now(), 120 + 7 * (offsets.day - 40), used));
+  let pick: string | null = null;
+  for (let tries = 0; ; tries++) {
+    // HEIM-VIEWS: the Rhein 2 week; a gap without an order is a Früh box with status gap and no order mark.
+    await page.goto(`/heim?ansicht=woche&datum=${week}`);
+    await openStationWeek(page, week, "Rhein 2");
+    const candidates = await page.locator('[data-testid="heim-week-cell"][data-station="Rhein 2"][data-shift="F"][data-status="gap"]:not([data-order])')
+      .evaluateAll((els) => els.map((e) => e.getAttribute("data-date") ?? ""));
+    pick = path5GapDay(candidates, used);
+    if (pick) break;
+    expect(tries, `staging-smoke path 5: no Rhein 2 Früh gap free of client orders in ${PATH5_MAX_WEEKS} weeks`).toBeLessThan(PATH5_MAX_WEEKS - 1);
+    week = addDays(week, 7);
+  }
+  const day = pick;
+  const cellOf = () => shiftCell(page, day, "Rhein 2", "F");
+  await openShift(page, day, "Rhein 2", "F");
+  await clickAndSettle(page, cellOf().getByTestId("heim-prepare-order"));
+  await expect(page.getByTestId("heim-message")).toHaveText("Auftrag vorbereitet, noch nicht gesendet. Bitte prüfen und senden.");
+  const review = page.getByTestId("heim-order-review");
+  const postcode = review.getByTestId("heim-order-postcode");
+  if ((await postcode.inputValue()) === "") await postcode.selectOption("4051");
+  for (const box of await review.getByTestId("heim-order-tag").all()) if (await box.isChecked()) await box.uncheck();
+  await review.locator('[data-testid="heim-order-tag"][value="C1"]').check();
+  // STG-SMK-P5-GRADE (staging-smoke 47023833435 on 15cebcfd, root cause #2120 7367383920): the picked gap can be a
+  // headcount gap whose grade is already present; `institution_prepare_gap_order` (0183) then fixes no grade and the
+  // review shows an empty «Stufe» select, so «Prüfen» runs no preview and no «Senden» appears. The home chooses HF
+  // there, as paths 6 and 9 do; when the grade is fixed the review names it and it must be HF. Test code only.
+  const grade = review.getByTestId("heim-order-grade");
+  if ((await grade.count()) > 0) {
+    console.log(`staging-smoke path 5: ${day} Rhein 2 F has no fixed grade (headcount gap); the home chooses HF`);
+    await grade.selectOption("nurse_hf_fh");
+  } else {
+    await expect(review.getByTestId("heim-order-review-grade")).toHaveText(/^HF /);
+  }
+  await clickAndSettle(page, review.getByTestId("heim-order-check"));
+  // UXR-269: wait for the checked screen (its summary names C1 only) before «Senden».
+  await expect(review.getByTestId("heim-order-send-summary")).toHaveText(/Tätigkeiten: C1 · [^,]*$/);
+  await expect(review.getByTestId("heim-order-sentence")).toContainText("Schichtauftrag · HF · ");
+  await clickAndSettle(page, review.getByTestId("heim-order-send"));
+  await expect(page.getByTestId("heim-message")).toHaveText("Auftrag gesendet: Angebot an alle passenden Teams gleichzeitig.");
+  await openShift(page, day, "Rhein 2", "F");
+  await expect(cellOf().getByTestId("heim-cell-order")).toHaveAttribute("data-code", "A");
+  await expect(cellOf().getByTestId("heim-prepare-order")).toHaveCount(0);
+  const orderId = await cellOf().getByTestId("heim-cell-order").getAttribute("data-order-id");
+
+  await signIn(page, "pflegeBs");
+  await takeAsHerself(page, `${deDate(day)} 07:00`);
+
+  await signIn(page, "kunde");
+  await openShift(page, day, "Rhein 2", "F");
+  await expect(cellOf().getByTestId("heim-cell-order")).toHaveAttribute("data-code", "G");
+  await expect(cellOf().getByTestId("heim-cell-order-headline")).toHaveText("Externer Auftrag: Gedeckt · Person bestätigt, geprüft für HF");
+  await expect(cellOf().getByTestId("heim-cell-status")).toContainText("+ 1 extern von");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.goto("/order");
+  const covered = page.getByTestId("client-orders").locator(`li[data-order-id="${orderId}"]`);
+  await expect(covered.getByTestId("order-cover-state")).toHaveText(/^Gedeckt · Person benannt, geprüft für HF$/);
+});
+
+test("path 6: the home orders a gap externally and withdraws it; the gap stays and /order reads «Zurückgezogen» (390 px)", async ({ page }) => {
+  // HD-2 slice 5 (migration 0163). A late shift of the path-5 week; the order is never taken (no nurse step).
+  await page.setViewportSize({ width: 390, height: 900 });
+  const week = weekStart(zurichDay(Date.now(), 120 + 7 * (offsets.day - 40)));
+  await signIn(page, "kunde");
+  await page.goto(`/heim?ansicht=woche&datum=${week}`);
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  await openStationWeek(page, week, "Rhein 2");
+  const free = page.locator('[data-testid="heim-week-cell"][data-station="Rhein 2"][data-shift="S"][data-status="gap"]:not([data-order])').first();
+  const day = (await free.getAttribute("data-date"))!;
+  const cellOf = () => shiftCell(page, day, "Rhein 2", "S");
+  await openShift(page, day, "Rhein 2", "S");
+  await clickAndSettle(page, cellOf().getByTestId("heim-prepare-order"));
+  const review = page.getByTestId("heim-order-review");
+  const postcode = review.getByTestId("heim-order-postcode");
+  if ((await postcode.inputValue()) === "") await postcode.selectOption("4051");
+  for (const box of await review.getByTestId("heim-order-tag").all()) if (await box.isChecked()) await box.uncheck();
+  await review.locator('[data-testid="heim-order-tag"][value="C1"]').check();
+  const grade = review.getByTestId("heim-order-grade");
+  if (await grade.count()) await grade.selectOption("nurse_hf_fh");
+  await clickAndSettle(page, review.getByTestId("heim-order-check"));
+  // UXR-269 (#1656): a box ticked after «Prüfen» is not sent; the screen asks to check again and nothing goes out.
+  await expect(review.getByTestId("heim-order-send-summary")).toHaveText(/Tätigkeiten: C1 · [^,]*$/);
+  const extraCode = (await review.locator('[data-testid="heim-order-tag"]:not([value="C1"])').first().getAttribute("value"))!;
+  const extra = review.locator(`[data-testid="heim-order-tag"][value="${extraCode}"]`);
+  await extra.check();
+  await clickAndSettle(page, review.getByTestId("heim-order-send"));
+  await expect(page.getByTestId("heim-message")).toHaveText(
+    "Geändert nach dem Prüfen: Es wurde nichts gesendet. Bitte die Angaben unten erneut prüfen.");
+  await expect(extra).toBeChecked();
+  await extra.uncheck();
+  await clickAndSettle(page, review.getByTestId("heim-order-check"));
+  await expect(review.getByTestId("heim-order-send-summary")).toHaveText(/Tätigkeiten: C1 · [^,]*$/);
+  await clickAndSettle(page, review.getByTestId("heim-order-send"));
+  await expect(page.getByTestId("heim-message")).toHaveText("Auftrag gesendet: Angebot an alle passenden Teams gleichzeitig.");
+  await openShift(page, day, "Rhein 2", "S");
+  const orderId = await cellOf().getByTestId("heim-cell-order").getAttribute("data-order-id");
+  await clickAndSettle(page, cellOf().getByTestId("heim-order-withdraw"));
+  await expect(page.getByTestId("heim-message")).toHaveText("Auftrag zurückgezogen. Kein Team erhält das Angebot mehr; die Lücke bleibt.");
+  await openShift(page, day, "Rhein 2", "S");
+  await expect(cellOf().getByTestId("heim-cell-order")).toHaveCount(0);
+  await expect(cellOf()).toHaveAttribute("data-status", "gap");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.goto("/order");
+  const withdrawn = page.getByTestId("client-orders").locator(`li[data-order-id="${orderId}"]`);
+  await expect(withdrawn.getByTestId("order-cover-state")).toHaveText(/^Zurückgezogen · Beginn /);
+});
+
+// FE-128 (brief HD.md §5b, PO amendment 2026-11-25 10:39): staging holds the home's planning inputs empty (0171/0172
+// have no backfill). Path 7 fills only what is «nicht eingetragen», through the forms on /heim, with the example values
+// of the synthetic test home (`institution_load_example`, «Beispielwert des Heims»: rest 11 h, 6 days in a row, 42 h,
+// classes F/S/N, Pensum of the eight example persons). A value the home has entered is never changed; a person who is
+// not one of the eight example persons keeps «nicht eingetragen» (the draft then names her). Synthetic data only.
+const EXAMPLE_CLASS: Record<string, string> = { F: "early", S: "late", N: "night" };
+const EXAMPLE_PENSUM: Record<string, string> = {
+  "Anna Muster": "100", "Ben Beispiel": "80", "Carla Test": "100", "David Probe": "60",
+  "Eva Fiktiv": "100", "Felix Demo": "80", "Gina Simul": "90", "Hugo Platz": "100",
+};
+async function fillMissingPlanningInputs(page: Page) {
+  await page.goto("/heim?ansicht=einstellungen");
+  const limits = page.getByTestId("heim-limits-form");
+  if (((await limits.getByTestId("heim-limits-now").textContent()) ?? "").includes("nicht eingetragen")) {
+    if ((await limits.getByTestId("heim-limits-rest").inputValue()) === "") await limits.getByTestId("heim-limits-rest").fill("11");
+    if ((await limits.getByTestId("heim-limits-days").inputValue()) === "") await limits.getByTestId("heim-limits-days").fill("6");
+    if ((await limits.getByTestId("heim-limits-weekly").inputValue()) === "") {
+      await limits.getByTestId("heim-limits-weekly-value").check();
+      await limits.getByTestId("heim-limits-weekly").fill("42");
+    }
+    await clickAndSettle(page, limits.getByTestId("heim-limits-save"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Planungsgrenzen des Heims gespeichert.");
+    await expect(page.getByTestId("heim-limits-now")).not.toContainText("nicht eingetragen");
+  }
+  for (const [code, cls] of Object.entries(EXAMPLE_CLASS)) {
+    const type = page.locator(`[data-testid="heim-shift-type"][data-code="${code}"]`);
+    if ((await type.count()) !== 1 || (await type.getByTestId("heim-shift-class-now").textContent()) !== "Klasse: keine Klasse") continue;
+    await type.getByTestId("heim-shift-class").selectOption(cls);
+    // Several types in a row on one page with the same message: wait for this save itself, then for its new state.
+    await submitAndWait(page, type.getByTestId("heim-shift-class-save"));
+    await expect(page.getByTestId("heim-message")).toHaveText(/^Schichtklasse gespeichert\./);
+    await expect(type.getByTestId("heim-shift-class-now")).not.toHaveText("Klasse: keine Klasse");
+  }
+  await page.goto("/heim?ansicht=personal");
+  const missing: string[] = [];
+  for (const li of await page.getByTestId("heim-staff-list").locator("li").all()) {
+    const name = ((await li.getByTestId("heim-staff-link").textContent()) ?? "").trim();
+    if (name in EXAMPLE_PENSUM && (await li.getByTestId("heim-staff-no-pensum").count()) === 1) missing.push(name);
+  }
+  for (const name of missing) {
+    const pensum = EXAMPLE_PENSUM[name];
+    await page.goto("/heim?ansicht=personal");
+    await selectPerson(page, name);
+    const form = page.getByTestId("heim-staff-planning-form");
+    await form.getByTestId("heim-staff-pensum-value").check();
+    await form.getByTestId("heim-staff-pensum").fill(pensum);
+    await clickAndSettle(page, form.getByTestId("heim-staff-planning-save"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Pensum und Schichtmodell gespeichert.");
+    await expect(page.getByTestId("heim-staff-planning-now")).toHaveText(new RegExp(`^Pensum ${pensum} % · `));
+  }
+}
+
+// Path 7 (HD-3a, brief HD.md §5b «staging-smoke Pfad automatisch generieren → übernehmen → Lücke als Auftrag»): the
+// home asks for a plan of a week, takes it over, sees each shown person in her shown shift, prepares an external
+// order for a remaining gap and discards it (path 5 already sends one), then removes every row the take-over saved, so
+// staging keeps no row of the run. Weeks of its own, 400 days and more ahead (paths 4 to 6 use 120 to 330 days), offset
+// by the run number; a week a failed earlier run left planned (nothing new to propose) is skipped, at most 8 times.
+// Fixed, checkable rules, no AI.
+test("path 7: the home asks for a plan, takes it over, prepares an order for a remaining gap, then removes the plan (390 px)", async ({ page }) => {
+  // HEIM-VIEWS: each shift is opened before it is read or changed (one more page load per shift than before).
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  let week = weekStart(zurichDay(Date.now(), 400 + 7 * (offsets.day - 40)));
+
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await clickAndSettle(page, page.getByTestId("heim-load-example"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+  await fillMissingPlanningInputs(page);
+
+  const draft = page.getByTestId("heim-draft");
+  for (let tries = 0; ; tries++) {
+    await page.goto(`/heim?ansicht=woche&datum=${week}`);
+    await clickAndSettle(page, page.getByTestId("heim-draft-start"));
+    await expect(draft.getByTestId("heim-draft-summary")).toHaveText(/^\d+ Dienste? vorgeschlagen · /);
+    if ((await draft.getByTestId("heim-draft-row").count()) > 0) break;
+    expect(tries, "staging-smoke path 7: nothing to propose in 8 weeks in a row").toBeLessThan(8);
+    week = addDays(week, 7);
+  }
+  await expect(draft.getByTestId("heim-draft-mark")).toContainText("Optimierung (feste Regeln)");
+  await expect(draft.getByTestId("heim-draft-mark")).toContainText("Arbeitszeitgesetz nicht abschliessend geprüft");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  const shown: Array<{ date: string; station: string; shift: string; person: string }> = [];
+  for (const day of await draft.getByTestId("heim-draft-day").all()) {
+    const date = (await day.getAttribute("data-date")) as string;
+    for (const r of await day.getByTestId("heim-draft-row").all()) {
+      const person = (await r.getAttribute("data-person")) as string;
+      shown.push({ date, station: (await r.getAttribute("data-station")) as string, shift: (await r.getAttribute("data-shift")) as string, person });
+    }
+  }
+  const n = shown.length;
+  await clickAndSettle(page, draft.getByTestId("heim-draft-apply"));
+  await expect(page.getByTestId("heim-message")).toHaveText(`Vorschlag übernommen: ${n} ${n === 1 ? "Dienst" : "Dienste"} eingeteilt.`);
+  const cellOf = (s: { date: string; station: string; shift: string }) => shiftCell(page, s.date, s.station, s.shift);
+  // HEIM-VIEWS: one opened shift per cell, every shown person of that cell checked in it.
+  const byCell = new Map<string, typeof shown>();
+  for (const s of shown) byCell.set(`${s.date}|${s.station}|${s.shift}`, [...(byCell.get(`${s.date}|${s.station}|${s.shift}`) ?? []), s]);
+  for (const rows of byCell.values()) {
+    await openShift(page, rows[0].date, rows[0].station, rows[0].shift);
+    for (const s of rows) await expect(cellOf(s).getByTestId("heim-assigned").filter({ hasText: s.person })).toHaveCount(1);
+  }
+
+  // A remaining gap as an external order: prepared, checked on its review screen, discarded (nothing is sent).
+  await page.goto(`/heim?ansicht=woche&datum=${week}`);
+  const gapBox = page.locator('[data-testid="heim-week-cell"][data-status="gap"]:not([data-order])').first();
+  await expect(gapBox).toBeVisible();
+  await clickAndSettle(page, gapBox);
+  await expect(page.getByTestId("heim-shift-panel")).toBeVisible();
+  await clickAndSettle(page, page.getByTestId("heim-shift-panel").getByTestId("heim-prepare-order"));
+  await expect(page.getByTestId("heim-message")).toHaveText("Auftrag vorbereitet, noch nicht gesendet. Bitte prüfen und senden.");
+  await clickAndSettle(page, page.getByTestId("heim-order-discard"));
+  await expect(page.getByTestId("heim-message")).toHaveText("Entwurf verworfen. Die Lücke bleibt.");
+
+  // Clean up: every row the take-over saved, removed in the week; then the same week proposes the same count again.
+  // Each removal: its own server-action response, the message, and the person gone from exactly that cell, before the
+  // next click (from the second removal on, the message alone is already on screen from the previous one).
+  for (const rows of byCell.values()) {
+    await openShift(page, rows[0].date, rows[0].station, rows[0].shift);
+    for (const s of rows) {
+      const chip = cellOf(s).getByTestId("heim-assigned").filter({ hasText: s.person });
+      await submitAndWait(page, chip.getByRole("button", { name: `${s.person} entfernen` }));
+      await expect(page.getByTestId("heim-message")).toHaveText("Aus dem Dienst entfernt.");
+      await expect(chip).toHaveCount(0);
+    }
+  }
+  await page.goto(`/heim?ansicht=woche&datum=${week}`);
+  await clickAndSettle(page, page.getByTestId("heim-draft-start"));
+  await expect(draft.getByTestId("heim-draft-summary")).toHaveText(new RegExp(`^${n} Dienste? vorgeschlagen · `));
+});
+
+// HD-3s path 8 / HD-3s-F2 path 9: the home's one synthetic split shift type «GS» 07:00–11:30 und 16:00–20:00 with the
+// minimum staffing 1 on its first station («Beispielwert des Heims»), created once through the forms on /heim and never
+// changed afterwards. Shared, so path 9 does not depend on path 8 having run first.
+async function ensureSplitType(page: Page, CODE: string, TIMES: string) {
+  await page.goto("/heim?ansicht=einstellungen");
+  const type = page.locator(`[data-testid="heim-shift-type"][data-code="${CODE}"]`);
+  if ((await type.count()) === 0) {
+    const f = page.getByTestId("heim-split-form");
+    await f.getByTestId("heim-split-code").fill(CODE);
+    await f.getByTestId("heim-split-label").fill("Geteilt");
+    await f.getByTestId("heim-split-b1-starts").fill("07:00");
+    await f.getByTestId("heim-split-b1-ends").fill("11:30");
+    await f.getByTestId("heim-split-b2-starts").fill("16:00");
+    await f.getByTestId("heim-split-b2-ends").fill("20:00");
+    await submitAndWait(page, f.getByTestId("heim-split-save"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Geteilter Dienst gespeichert: ein Arbeitstag mit zwei Blöcken.");
+  }
+  await expect(type.getByTestId("heim-shift-times")).toHaveText(TIMES);
+  await expect(type.getByTestId("heim-shift-class-now")).toHaveText("Klasse: Geteilt");
+  const rule = page.locator(`[data-testid="heim-rule-form"][data-shift="${CODE}"]`).first();
+  if ((await rule.textContent())?.includes("keine Vorgabe")) {
+    await rule.locator('input[name="total"]').fill("1");
+    await submitAndWait(page, rule.getByRole("button", { name: "Speichern" }));
+    await expect(page.getByTestId("heim-message")).toHaveText("Vorgabe gespeichert.");
+  }
+}
+
+// Path 8 (HD-3s, brief HD-3s.md acceptance «geteilte Dienstart anlegen → Plan vorschlagen → übernehmen → Woche zeigt
+// einen Arbeitstag mit zwei Zeiten»): the home keeps one synthetic split shift type «GS» 07:00–11:30 und 16:00–20:00
+// with the minimum staffing 1 on its first station («Beispielwert des Heims»); the run creates both once, through the
+// forms on /heim, and never changes them afterwards (same times: the type stays usable while planned). Then it asks for
+// a plan of a week of its own (600 days and more ahead, offset by the run number; paths 4 to 7 use 120 to 400+ days),
+// takes it over, reads one working day with two times in the week, and removes every saved row again, so staging keeps no
+// plan row of the run. Known limit (HD-3s ready report): the eight example persons are fully used by the example's early,
+// late and night rules, and a split shift (07:00–20:00) overlaps early and late, so the draft may leave every split
+// cell a gap with its reason (fail closed, correct); then the path checks that gap line with both times instead of a
+// person. The e2e spec (tests/e2e/hd3s-split-shift.spec.ts) proves the take-over of a split row on a home with capacity.
+// Fixed, checkable rules, no AI.
+test("path 8: the home plans a split shift (two blocks), takes it over, the week shows two times, then removes the plan (390 px)", async ({ page }) => {
+  // HEIM-VIEWS: each shift is opened before it is read or changed (one more page load per shift than before).
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  const CODE = "GS";
+  const TIMES = "07:00–11:30 und 16:00–20:00";
+  let week = weekStart(zurichDay(Date.now(), 600 + 7 * (offsets.day - 40)));
+
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await clickAndSettle(page, page.getByTestId("heim-load-example"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+  await fillMissingPlanningInputs(page);
+
+  await ensureSplitType(page, CODE, TIMES);
+
+  const draft = page.getByTestId("heim-draft");
+  const splitLines = draft.locator(`[data-testid="heim-draft-row"][data-shift="${CODE}"], [data-testid="heim-draft-gap"][data-shift="${CODE}"]`);
+  for (let tries = 0; ; tries++) {
+    await page.goto(`/heim?ansicht=woche&datum=${week}`);
+    await clickAndSettle(page, page.getByTestId("heim-draft-start"));
+    await expect(draft.getByTestId("heim-draft-summary")).toHaveText(/^\d+ Dienste? vorgeschlagen · /);
+    if ((await draft.getByTestId("heim-draft-row").count()) > 0) break;
+    expect(tries, "staging-smoke path 8: nothing to propose in 8 weeks in a row").toBeLessThan(8);
+    week = addDays(week, 7);
+  }
+  // Every day of the week has the split cell (minimum 1): as a new row or as a gap with its reason, both with two times.
+  expect(await splitLines.count()).toBeGreaterThan(0);
+  for (const line of await splitLines.all()) await expect(line).toContainText(TIMES);
+  const shown: Array<{ date: string; station: string; shift: string; person: string }> = [];
+  for (const day of await draft.getByTestId("heim-draft-day").all()) {
+    const date = (await day.getAttribute("data-date")) as string;
+    for (const r of await day.getByTestId("heim-draft-row").all()) {
+      const person = (await r.getAttribute("data-person")) as string;
+      shown.push({ date, station: (await r.getAttribute("data-station")) as string, shift: (await r.getAttribute("data-shift")) as string, person });
+    }
+  }
+  const n = shown.length;
+  await clickAndSettle(page, draft.getByTestId("heim-draft-apply"));
+  await expect(page.getByTestId("heim-message")).toHaveText(`Vorschlag übernommen: ${n} ${n === 1 ? "Dienst" : "Dienste"} eingeteilt.`);
+  const cellOf = (s: { date: string; station: string; shift: string }) => shiftCell(page, s.date, s.station, s.shift);
+  const byCell = new Map<string, typeof shown>();
+  for (const s of shown) byCell.set(`${s.date}|${s.station}|${s.shift}`, [...(byCell.get(`${s.date}|${s.station}|${s.shift}`) ?? []), s]);
+  for (const rows of byCell.values()) {
+    await openShift(page, rows[0].date, rows[0].station, rows[0].shift);
+    for (const s of rows) await expect(cellOf(s).getByTestId("heim-assigned").filter({ hasText: s.person })).toHaveCount(1);
+  }
+  // HEIM-VIEWS: the week shows the split shift as one row with both blocks (one working day, two times), and an opened
+  // split shift names both blocks.
+  await page.goto(`/heim?ansicht=woche&datum=${week}`);
+  const splitRow = page.locator(`[data-testid="heim-week-shift"][data-shift="${CODE}"]`);
+  await expect(splitRow).toHaveCount(1);
+  await expect(splitRow).toContainText("Geteilt");
+  await expect(splitRow).toContainText(TIMES);
+  const splitBox = page.locator(`[data-testid="heim-week-cell"][data-shift="${CODE}"]`).first();
+  await clickAndSettle(page, splitBox);
+  await expect(page.getByTestId("heim-shift-panel").getByTestId("heim-cell-times")).toHaveText(`Geteilt ${TIMES}`);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  // Clean up: every row the take-over saved (as path 7), one opened shift per cell.
+  for (const rows of byCell.values()) {
+    await openShift(page, rows[0].date, rows[0].station, rows[0].shift);
+    for (const s of rows) {
+      const chip = cellOf(s).getByTestId("heim-assigned").filter({ hasText: s.person });
+      await submitAndWait(page, chip.getByRole("button", { name: `${s.person} entfernen` }));
+      await expect(page.getByTestId("heim-message")).toHaveText("Aus dem Dienst entfernt.");
+      await expect(chip).toHaveCount(0);
+    }
+  }
+});
+
+// Path 9 (HD-3s-F2, brief HD-3s-F2.md criterion «staging-smoke»): the home orders the gap of its split shift «GS» as ONE
+// external order with both blocks → the Basel nurse's offer card names both blocks → she takes it for herself → her
+// /field day shows two cards, each naming its block and both blocks → the home's week reads «Gedeckt» for the cell.
+// A taken order stays on staging (no withdraw after a take), so the path uses weeks of its own, 900 days and more ahead
+// (offset by the run number; paths 4 to 8 reach at most about 860 days), and a day on which the client has no order (the
+// nurse must be free). Fixed, checkable rules, no AI. Synthetic demo accounts only.
+test("path 9: the home orders a split gap as one order, the nurse takes it, /field shows two block cards (390 px)", async ({ page }) => {
+  // HEIM-VIEWS: the gap is searched per station (one page per station and week).
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  const CODE = "GS";
+  const TIMES = "07:00–11:30 und 16:00–20:00";
+  const BOTH = "07:00 – 11:30 und 16:00 – 20:00";
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await clickAndSettle(page, page.getByTestId("heim-load-example"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+  await ensureSplitType(page, CODE, TIMES);
+  const used = await clientOrderDays(page);
+  // STG-SMK-P5: the same forward start as path 5, so the path-9 weeks cannot fall behind the used front either.
+  let week = weekStart(path5StartDay(Date.now(), 900 + 7 * (offsets.day - 40), used));
+  let pick: string | null = null;
+  let station: string | null = null;
+  for (let tries = 0; ; tries++) {
+    // HEIM-VIEWS: the station week of each station; a split gap without an order is a GS box with status gap and no
+    // order mark (only the rule's station has the gap; e2e 140274278408).
+    await page.goto(`/heim?ansicht=woche&datum=${week}`);
+    const stations = await stationChoices(page);
+    for (const name of stations) {
+      await openStationWeek(page, week, name);
+      const candidates = await page.locator(`[data-testid="heim-week-cell"][data-station="${name}"][data-shift="${CODE}"][data-status="gap"]:not([data-order])`)
+        .evaluateAll((els) => els.map((e) => e.getAttribute("data-date") ?? ""));
+      pick = path5GapDay(candidates, used);
+      if (pick) { station = name; break; }
+    }
+    if (pick) break;
+    expect(tries, `staging-smoke path 9: no ${CODE} gap free of client orders in ${PATH5_MAX_WEEKS} weeks`).toBeLessThan(PATH5_MAX_WEEKS - 1);
+    week = addDays(week, 7);
+  }
+  const day = pick;
+  const at = station!;
+  const cellOf = () => shiftCell(page, day, at, CODE);
+  await openShift(page, day, at, CODE);
+  await expect(cellOf()).toHaveCount(1);
+  await expect(cellOf().getByTestId("heim-split-no-order")).toHaveCount(0);
+  await clickAndSettle(page, cellOf().getByTestId("heim-prepare-order"));
+  await expect(page.getByTestId("heim-message")).toHaveText("Auftrag vorbereitet, noch nicht gesendet. Bitte prüfen und senden.");
+  const review = page.getByTestId("heim-order-review");
+  await expect(review.getByTestId("heim-order-review-shift")).toContainText(TIMES);
+  const postcode = review.getByTestId("heim-order-postcode");
+  if ((await postcode.inputValue()) === "") await postcode.selectOption("4051");
+  const grade = review.getByTestId("heim-order-grade");
+  if ((await grade.count()) > 0) await grade.selectOption("nurse_hf_fh");
+  for (const box of await review.getByTestId("heim-order-tag").all()) if (await box.isChecked()) await box.uncheck();
+  await review.locator('[data-testid="heim-order-tag"][value="C1"]').check();
+  await clickAndSettle(page, review.getByTestId("heim-order-check"));
+  // UXR-269: «Senden» only on the checked screen (redirect with geprueft=1); with the tags prefilled by an earlier
+  // order a summary is already shown before «Prüfen» (e2e 140278327659: «Geändert nach dem Prüfen»).
+  await page.waitForURL(/[?&]geprueft=1/);
+  await expect(review.getByTestId("heim-order-prefill-hint")).toHaveCount(0);
+  await expect(review.getByTestId("heim-order-send-summary")).toHaveText(/Tätigkeiten: C1 · [^,]*$/);
+  await expect(review.getByTestId("heim-order-sentence")).toContainText(`${BOTH} (8 Std. 30 Min.)`);
+  await clickAndSettle(page, review.getByTestId("heim-order-send"));
+  await expect(page.getByTestId("heim-message")).toHaveText("Auftrag gesendet: Angebot an alle passenden Teams gleichzeitig.");
+  await openShift(page, day, at, CODE);
+  await expect(cellOf().getByTestId("heim-cell-order")).toHaveAttribute("data-code", "A");
+
+  await signIn(page, "pflegeBs");
+  await page.goto("/team");
+  const when = `${deDate(day)} 07:00`;
+  await expect(page.getByTestId("shift-offer-card").filter({ hasText: when }).last().getByTestId("shift-offer-sentence"))
+    .toContainText(`${BOTH} (8 Std. 30 Min.)`);
+  await takeAsHerself(page, when);
+  await page.goto(`/field?datum=${day}`);
+  // R6 fix (staging-smoke 46780992723): a take of an earlier run on the same day, ended when the R6 maintenance withdrew
+  // its order, still shows as «Nicht mehr deine Schicht» by design; only this run's active cards are counted (one each).
+  const activeCard = (name: RegExp) => page.getByRole("article", { name })
+    .filter({ hasNot: page.getByTestId("visit-status").filter({ hasText: TAKE_ENDED_STATUS }) });
+  const block1 = activeCard(/07:00 – 11:30/);
+  const block2 = activeCard(/16:00 – 20:00/);
+  await expect(block1).toHaveCount(1);
+  await expect(block2).toHaveCount(1);
+  await expect(block1.getByTestId("take-blocks")).toHaveText(`Teil 1 von 2 · Geteilter Dienst ${BOTH}`);
+  await expect(block2.getByTestId("take-blocks")).toHaveText(`Teil 2 von 2 · Geteilter Dienst ${BOTH}`);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  await signIn(page, "kunde");
+  await openShift(page, day, at, CODE);
+  await expect(cellOf().getByTestId("heim-cell-order")).toHaveAttribute("data-code", "G");
+});
+
+// HD-3a-F3 path 11 (brief docs/agents/briefs/HD-3a-F3.md, migration 0189; FE-099 (2)): the home lead enters a monthly
+// target for one synthetic person of Testheim Rhein, reads Soll · geplant · Rest from the database, then removes it again
+// with the explicit choice «kein Monatssoll». A month about 13 months ahead (no other path plans there); a run that failed
+// before its clean-up left a target behind: the path removes it first. Nothing else is written.
+test("path 11: the home enters a monthly target for a person, reads Soll, geplant and Rest, then removes it (390 px)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const month = monthStart(zurichDay(Date.now(), 400));
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await clickAndSettle(page, page.getByTestId("heim-load-example"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+  await page.goto(`/heim?ansicht=personal&datum=${month}`);
+  await page.getByTestId("heim-staff-link").first().click();
+  await openPersonEdit(page);
+  const box = page.getByTestId("heim-person-month-target-box");
+  await expect(box.getByTestId("heim-month-target-form"), "path 11 needs the home lead account (lead only)").toBeVisible();
+  const remove = async () => {
+    await box.getByTestId("heim-month-target-input").fill("");
+    await box.getByTestId("heim-month-target-none-choice").check();
+    await submitAndWait(page, box.getByTestId("heim-month-target-save"));
+    await expect(page.getByTestId("heim-message")).toHaveText(
+      "Monatssoll entfernt. Für diesen Monat gilt wieder das Wochenbudget (Pensum × Wochensoll).");
+  };
+  if (await box.getByTestId("heim-month-target-numbers").isVisible()) await remove();
+  await expect(box.getByTestId("heim-month-target-none")).toContainText("kein Monatssoll: Wochenbudget gilt");
+
+  await box.getByTestId("heim-month-target-value").check();
+  await box.getByTestId("heim-month-target-input").fill("40");
+  await submitAndWait(page, box.getByTestId("heim-month-target-save"));
+  await expect(page.getByTestId("heim-message")).toHaveText("Monatssoll gespeichert. Für diesen Monat gilt es statt des Wochenbudgets.");
+  await expect(box.getByTestId("heim-month-target-numbers")).toHaveText(/^Soll 40 h · geplant \d+(,\d{1,2})? h · Rest -?\d+(,\d{1,2})? h$/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  await remove();
+  await expect(box.getByTestId("heim-month-target-none")).toContainText("kein Monatssoll: Wochenbudget gilt");
+});
+
+// HD-PEN-HAND-F1-F1 path 12 (brief docs/agents/briefs/HD-PEN-HAND-F1-F1.md, staging choice A, PO amendment 2026-11-28
+// 23:45; closes STG-PH-1 for the HD-PEN-HAND family): the home lead assigns a person without Pensum, follows «Pensum
+// eintragen» from the warning box, saves a refused value (the assignment stays open), saves a valid one and assigns
+// with «Jetzt einteilen». A dedicated synthetic person of Testheim Rhein, created once through the app, never one of the
+// example persons; a week about 15 months ahead that no other path uses. It cleans up at both ends, so a crashed run
+// leaves nothing that the next run or the proposer sees: at the start it reactivates her, resets her Pensum and removes
+// her assignment of the test week; at the end it removes the assignment, resets the Pensum and sets her inactive.
+// Needs the home's Wochensoll (path 7 fills it when «nicht eingetragen»). HD-PEN-HAND-F1-F2 extends it: the gap line
+// names the week with its ISO year (UXR-326 (b)), and after the refused value she saves a Monatssoll from the box and
+// removes it again; each statement appears once (UXR-325). Her Monatssoll of that month is removed at both ends too.
+test("path 12: a person without Pensum: warning, «Pensum eintragen», refused value keeps it, valid value, «Jetzt einteilen» (390 px)", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  const NAME = "Smoke Pensum (synthetisch)";
+  const wed = addDays(weekStart(zurichDay(Date.now(), 470)), 2);
+  // HEIM-VIEWS: the opened shift (openShift opens it; a write returns to it).
+  const cellOf = () => shiftCell(page, wed, "Rhein 1", "F");
+  const mine = () => cellOf().getByTestId("heim-assigned").filter({ hasText: NAME });
+  const box = () => page.getByTestId("heim-rule-warning");
+  const sideScroll = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await clickAndSettle(page, page.getByTestId("heim-load-example"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+  const openPerson = async () => {
+    await page.goto(`/heim?ansicht=personal&datum=${wed}`);
+    await page.getByTestId("heim-staff-link").filter({ hasText: NAME }).first().click();
+    await expect(page.getByTestId("heim-person")).toBeVisible();
+    await openPersonEdit(page);
+  };
+  const resetPensum = async () => {
+    const form = page.getByTestId("heim-staff-planning-form");
+    if (await form.getByTestId("heim-staff-planning-now").textContent().then((t) => t?.includes("Pensum nicht eingetragen"))) return;
+    await form.getByTestId("heim-staff-pensum").fill("");
+    await form.getByTestId("heim-staff-pensum-none").check();
+    await submitAndWait(page, form.getByTestId("heim-staff-planning-save"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Pensum und Schichtmodell gespeichert.");
+  };
+  // HD-PEN-HAND-F1-F2: the step «Monatssoll entfernen» saves a monthly target for her month; a crashed run may leave it.
+  const resetMonthTarget = async () => {
+    const mt = page.getByTestId("heim-person-month-target-box");
+    if (!(await mt.getByTestId("heim-month-target-numbers").isVisible())) return;
+    await mt.getByTestId("heim-month-target-input").fill("");
+    await mt.getByTestId("heim-month-target-none-choice").check();
+    await submitAndWait(page, mt.getByTestId("heim-month-target-save"));
+    await expect(page.getByTestId("heim-message")).toHaveText(messageText("monthly_target_removed")!.text);
+  };
+  const removeMine = async () => {
+    await openShift(page, wed, "Rhein 1", "F");
+    await expect(cellOf()).toBeVisible();
+    while ((await mine().count()) > 0) {
+      await submitAndWait(page, mine().first().getByRole("button", { name: /entfernen/ }));
+      await expect(page.getByTestId("heim-message")).toHaveText("Aus dem Dienst entfernt.");
+    }
+  };
+
+  // Clean start: the person exists (created once through the app), is active, has no Pensum and no shift in the week.
+  await page.goto(`/heim?ansicht=personal&datum=${wed}`);
+  if ((await page.getByTestId("heim-staff-link").filter({ hasText: NAME }).count()) === 0) {
+    const add = page.getByTestId("heim-add-staff");
+    await add.getByLabel("Name (synthetisch)").fill(NAME);
+    await add.getByLabel("Stufe").selectOption({ label: "FaGe" });
+    await submitAndWait(page, add.getByRole("button", { name: "Hinzufügen" }));
+  }
+  await openPerson();
+  const reactivate = page.getByRole("button", { name: "Wieder aktiv" });
+  if (await reactivate.isVisible()) {
+    await submitAndWait(page, reactivate);
+    await openPerson();
+  }
+  await expect(page.getByRole("button", { name: "Nicht mehr aktiv" }), "path 12: the person must be active").toBeVisible();
+  await resetPensum();
+  await openPerson();
+  await resetMonthTarget();
+  await removeMine();
+
+  // CGR-293 (a): the week is named by its KW (never «in dieser Woche» for a future week). HD-PEN-HAND-F1-F2 UXR-326 (b):
+  // the week is about 15 months ahead, so always in another ISO year: «in KW n/JJJJ».
+  expect(isoWeekYear(wed)).not.toBe(isoWeekYear(zurichDay()));
+  await expect(page.getByTestId("heim-week-gaps")).toContainText(`in KW ${isoWeek(wed)}/${isoWeekYear(wed)}.`);
+  await expect(page.getByTestId("heim-week-gaps")).not.toContainText("in dieser Woche");
+  // HD-TXT-F1 (`uxa` UXR-328): the week title carries the same ISO year («KW n/JJJJ · …»).
+  await expect(page.getByTestId("heim-period")).toContainText(`KW ${isoWeek(wed)}/${isoWeekYear(wed)} · `);
+
+  // The warning: nothing saved, the cause is the missing Pensum only.
+  await cellOf().getByTestId("heim-assign-select").selectOption({ label: `${NAME} (FaGe)` });
+  await submitAndWait(page, cellOf().getByTestId("heim-assign"));
+  await expect(box().getByTestId("heim-rule-warning-state")).toHaveText("Noch nicht eingeteilt.");
+  await expect(box().getByTestId("heim-rule-hours-unknown"), "path 12 needs the home's Wochensoll (path 7)").toContainText("kein Monatssoll und kein Pensum eingetragen");
+  await expect(mine()).toHaveCount(0);
+  expect(await sideScroll()).toBeLessThanOrEqual(0);
+
+  // «Pensum eintragen» → a refused value: the message, and the assignment stays open (CGR-293 (b)).
+  await clickAndSettle(page, box().getByTestId("heim-rule-next-pensum"));
+  await expect(page).toHaveURL(/ansicht=personal/);
+  const form = () => page.getByTestId("heim-staff-planning-form");
+  await form().getByTestId("heim-staff-pensum-value").check();
+  await form().getByTestId("heim-staff-pensum").fill("8,5");
+  await submitAndWait(page, form().getByTestId("heim-staff-planning-save"));
+  await expect(page.getByTestId("heim-message")).toHaveText(messageText("pensum_not_whole")!.text);
+  await expect(page).toHaveURL(/warnung=/);
+  await expect(box().getByTestId("heim-rule-not-saved")).toHaveText(WARNING_RETURN_TEXT.not_saved);
+
+  // HD-PEN-HAND-F1-F2 UXR-325: «Monatssoll eintragen» from the box, save 40 h, then «Monatssoll entfernen»: the
+  // assignment stays open, and page message plus box say «entfernt» once and «erneut» once.
+  await clickAndSettle(page, box().getByTestId("heim-rule-next-month_target"));
+  const mt = () => page.getByTestId("heim-person-month-target-box");
+  await mt().getByTestId("heim-month-target-value").check();
+  await mt().getByTestId("heim-month-target-input").fill("40");
+  await submitAndWait(page, mt().getByTestId("heim-month-target-save"));
+  await expect(page.getByTestId("heim-message")).toHaveText(messageText("monthly_target_saved")!.text);
+  await expect(box().getByTestId("heim-rule-returned")).toHaveText(WARNING_RETURN_TEXT.saved);
+  await mt().getByTestId("heim-month-target-input").fill("");
+  await mt().getByTestId("heim-month-target-none-choice").check();
+  await submitAndWait(page, mt().getByTestId("heim-month-target-save"));
+  await expect(page.getByTestId("heim-message")).toHaveText(messageText("monthly_target_removed")!.text);
+  await expect(page).toHaveURL(/warnung=/);
+  await expect(box().getByTestId("heim-rule-returned")).toHaveText(WARNING_RETURN_TEXT.removed);
+  await expect(box().getByTestId("heim-rule-confirm")).toHaveCount(0);
+  const shown = `${await page.getByTestId("heim-message").innerText()} ${await box().innerText()}`;
+  expect(shown.match(/entfernt/g) ?? [], shown).toHaveLength(1);
+  expect(shown.match(/erneut/g) ?? [], shown).toHaveLength(1);
+
+  // A valid value → saved; the box says the warning can come again and offers «Jetzt einteilen» (no confirmation).
+  await form().getByTestId("heim-staff-pensum-value").check();
+  await form().getByTestId("heim-staff-pensum").fill("80");
+  await submitAndWait(page, form().getByTestId("heim-staff-planning-save"));
+  await expect(page.getByTestId("heim-message")).toHaveText("Pensum und Schichtmodell gespeichert.");
+  await expect(box().getByTestId("heim-rule-returned")).toHaveText(WARNING_RETURN_TEXT.saved);
+  await expect(box().getByTestId("heim-rule-again")).toHaveText(WARNING_RETURN_TEXT.again);
+  await expect(box().getByTestId("heim-rule-confirm")).toHaveCount(0);
+  expect(await sideScroll()).toBeLessThanOrEqual(0);
+  await submitAndWait(page, box().getByTestId("heim-rule-assign-again"));
+  await expect(page.getByTestId("heim-message")).toHaveText("Eingeteilt.");
+  await expect(page.getByTestId("heim-rule-warning")).toHaveCount(0);
+  await expect(mine()).toHaveCount(1);
+  await expect(mine().getByTestId("heim-assigned-warning")).toHaveCount(0);
+
+  // Clean end: assignment removed, Pensum reset, person inactive (the proposer and the count lines never see her).
+  await removeMine();
+  await openPerson();
+  await resetPensum();
+  await openPerson();
+  await resetMonthTarget();
+  await openPerson();
+  await submitAndWait(page, page.getByRole("button", { name: "Nicht mehr aktiv" }));
+  await openPerson();
+  await expect(page.getByRole("button", { name: "Wieder aktiv" })).toBeVisible();
+});
+
+// Path 13 (HD-3b, brief HD-3b.md acceptance «Staging»; STAGING 3a): on the home of path 7, «Plan vorschlagen» stores the
+// proposal (the URL carries only its id), a reload shows the same proposal, the home changes one row by hand (another
+// person the rules allow there, else removes it), takes it over and reads «1 Zeile von Hand geändert.»; then it removes
+// every row the take-over saved (as path 7), so staging keeps no plan row of the run. Weeks of its own, 900 days and more
+// ahead, offset by the run number (paths 7 and 8 use 400 to about 860 days). Fixed, checkable rules plus mathematical
+// optimization; no AI. Synthetic data only.
+test("path 13: the home changes one row of a stored proposal by hand, takes it over, then removes the plan (390 px)", async ({ page }) => {
+  // HEIM-VIEWS: each shift is opened before it is read or changed (one more page load per shift than before).
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  let week = weekStart(zurichDay(Date.now(), 900 + 7 * (offsets.day - 40)));
+
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await clickAndSettle(page, page.getByTestId("heim-load-example"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+  await fillMissingPlanningInputs(page);
+
+  const draft = page.getByTestId("heim-draft");
+  for (let tries = 0; ; tries++) {
+    await page.goto(`/heim?ansicht=woche&datum=${week}`);
+    await clickAndSettle(page, page.getByTestId("heim-draft-start"));
+    await expect(page).toHaveURL(/vorschlag=[0-9a-f-]{36}/);
+    await expect(draft.getByTestId("heim-draft-summary")).toHaveText(/^\d+ Dienste? vorgeschlagen · /);
+    if ((await draft.getByTestId("heim-draft-row").count()) > 0) break;
+    expect(tries, "staging-smoke path 13: nothing to propose in 8 weeks in a row").toBeLessThan(8);
+    week = addDays(week, 7);
+  }
+  await expect(draft.getByTestId("heim-draft-mark")).toContainText("Vorschlag laut App");
+  // HD-3b-F1 (UXR-339, UXR-335, UXR-334): the time of the proposal, the primary action before the list, and a select
+  // name with the day.
+  await expect(draft.getByTestId("heim-draft-made")).toHaveText(/^Vorgeschlagen am (Mo|Di|Mi|Do|Fr|Sa|So) \d{1,2}\.\d{1,2}\., \d{2}:\d{2}\. /);
+  await expect(draft.getByTestId("heim-draft-apply-top")).toBeVisible();
+  await expect(draft.getByTestId("heim-draft-row-select").first()).toHaveAttribute("aria-label", /^Person für (Mo|Di|Mi|Do|Fr|Sa|So) \d/);
+  const read = async () => {
+    const out: Array<{ date: string; station: string; shift: string; person: string }> = [];
+    for (const day of await draft.getByTestId("heim-draft-day").all()) {
+      const date = (await day.getAttribute("data-date")) as string;
+      for (const r of await day.getByTestId("heim-draft-row").all()) {
+        const person = (await r.getAttribute("data-person")) as string;
+        out.push({ date, station: (await r.getAttribute("data-station")) as string, shift: (await r.getAttribute("data-shift")) as string, person });
+      }
+    }
+    return out;
+  };
+  const shown = await read();
+  // Stored, not computed again: the reload shows the same rows.
+  await page.reload();
+  expect(await read()).toEqual(shown);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  const select = draft.getByTestId("heim-draft-row-select").first();
+  const options = await select.locator("option").evaluateAll((os) => os.map((o) => ({ value: (o as HTMLOptionElement).value, text: o.textContent ?? "" })));
+  const other = options.slice(1).find((o) => o.value !== "");
+  await select.selectOption(other ? other.value : "");
+  await submitAndWait(page, draft.getByTestId("heim-draft-apply"));
+  await expect(page.getByTestId("heim-message")).toHaveText(/^Vorschlag (teilweise )?übernommen: \d+ Dienste? eingeteilt/);
+  await expect(page.getByTestId("heim-hand-changes")).toHaveText(/^1 Zeile von Hand geändert\./);
+
+  // Clean up: every row now in the plan that the take-over saved (the changed first row with its new person, if saved).
+  const cellOf = (s: { date: string; station: string; shift: string }) => shiftCell(page, s.date, s.station, s.shift);
+  const saved = [...shown.slice(1)];
+  if (other) saved.push({ ...shown[0], person: other.text.replace(/\s*\([^)]*\)\s*$/, "").trim() });
+  await openShift(page, shown[0].date, shown[0].station, shown[0].shift);
+  await expect(cellOf(shown[0]).getByTestId("heim-assigned").filter({ hasText: shown[0].person })).toHaveCount(0);
+  // HEIM-VIEWS: one opened shift per cell, every saved person of that cell removed in it.
+  const byCell = new Map<string, typeof saved>();
+  for (const s of saved) byCell.set(`${s.date}|${s.station}|${s.shift}`, [...(byCell.get(`${s.date}|${s.station}|${s.shift}`) ?? []), s]);
+  for (const rows of byCell.values()) {
+    await openShift(page, rows[0].date, rows[0].station, rows[0].shift);
+    for (const s of rows) {
+      const chip = cellOf(s).getByTestId("heim-assigned").filter({ hasText: s.person });
+      if ((await chip.count()) === 0) continue; // refused by the database (stays a gap): nothing to remove
+      await submitAndWait(page, chip.getByRole("button", { name: `${s.person} entfernen` }));
+      await expect(page.getByTestId("heim-message")).toHaveText("Aus dem Dienst entfernt.");
+      await expect(chip).toHaveCount(0);
+    }
+  }
+});
+
+// Path 14 (HD-3c-0, brief docs/agents/briefs/HD-3c-0.md; ADR-239): the home writes a rule in its own words, confirms it in
+// the existing form, marks a second note «nicht als Regel abbildbar», reads it in the week view's list «Der Plan beachtet
+// diese Punkte nicht.» and deletes both notes. The confirmation re-writes a cell rule with exactly the values it already
+// has, so the staffing of Testheim Rhein does not change. Named limit: the existing command clears the cell's example
+// mark (`example = false`, values unchanged); the path prefers a cell that has no example mark, so at most one cell of
+// staging ever loses it. Only what a person sees is asserted; no row of the run stays.
+test("path 14: the home writes a rule in its own words, confirms it in the form, marks one not mappable, deletes both (390 px)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const mark = `Smoke ${process.env.GITHUB_RUN_ID ?? Date.now()}`;
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await clickAndSettle(page, page.getByTestId("heim-load-example"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+  await page.goto("/heim?ansicht=einstellungen");
+  // A cell that has a rule, without the example mark if there is one.
+  const ruled = page.locator('[data-testid="heim-rule-form"][data-rule="yes"]');
+  const plain = ruled.and(page.locator('[data-example="no"]'));
+  const cell = (await plain.count()) > 0 ? plain.first() : ruled.first();
+  await expect(cell).toBeVisible();
+  const st = (await cell.getAttribute("data-station-id")) ?? "";
+  const sh = (await cell.getAttribute("data-shift-id")) ?? "";
+  const total = await cell.locator('input[name="total"]').inputValue();
+  const count = await cell.locator('input[name="gradeCount"]').inputValue();
+  const grade = await cell.locator('select[name="grade"]').inputValue();
+
+  const add = async (text: string) => {
+    const form = page.getByTestId("heim-note-add");
+    await form.getByTestId("heim-note-text").fill(text);
+    await submitAndWait(page, form.getByTestId("heim-note-save"));
+    await expect(page.getByTestId("heim-message")).toHaveText(messageText("note_added")?.text ?? "");
+    return page.getByTestId("heim-note").filter({ hasText: text });
+  };
+  const ruleNote = await add(`${mark} Regel wie im Formular`);
+  await expect(ruleNote).toHaveAttribute("data-status", "draft");
+  await expect(ruleNote).toContainText("Keine KI. Formular selbst ausfüllen.");
+  const f = ruleNote.getByTestId("heim-note-staffing-form");
+  await f.getByTestId("heim-note-station").selectOption(st);
+  await f.getByTestId("heim-note-shift").selectOption(sh);
+  await f.getByTestId("heim-note-total").fill(total);
+  await f.getByTestId("heim-note-grade-count").fill(count);
+  await f.getByTestId("heim-note-grade").selectOption(grade);
+  await submitAndWait(page, f.getByTestId("heim-note-confirm-staffing"));
+  await expect(page.getByTestId("heim-message")).toHaveText(messageText("note_confirmed")?.text ?? "");
+  const confirmed = page.getByTestId("heim-note").filter({ hasText: `${mark} Regel wie im Formular` });
+  await expect(confirmed).toHaveAttribute("data-status", "confirmed");
+  await expect(confirmed.getByTestId("heim-note-state")).toHaveAttribute("data-effective", "yes");
+  // The cell rule is unchanged.
+  const after = page.locator(`[data-testid="heim-rule-form"][data-station-id="${st}"][data-shift-id="${sh}"]`);
+  await expect(after.locator('input[name="total"]')).toHaveValue(total);
+
+  const other = await add(`${mark} nicht abbildbar`);
+  await submitAndWait(page, other.getByTestId("heim-note-mark"));
+  await expect(page.getByTestId("heim-message")).toHaveText(messageText("note_marked")?.text ?? "");
+  await page.goto("/heim?ansicht=woche");
+  const list = page.getByTestId("heim-not-considered");
+  await expect(list).toContainText("Der Plan beachtet diese Punkte nicht.");
+  await expect(list.getByTestId("heim-not-considered-item").filter({ hasText: `${mark} nicht abbildbar` })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  await page.goto("/heim?ansicht=einstellungen");
+  for (const t of [`${mark} Regel wie im Formular`, `${mark} nicht abbildbar`]) {
+    await submitAndWait(page, page.getByTestId("heim-note").filter({ hasText: t }).getByTestId("heim-note-delete"));
+    await expect(page.getByTestId("heim-message")).toHaveText(messageText("note_deleted")?.text ?? "");
+    await expect(page.getByTestId("heim-note").filter({ hasText: t })).toHaveCount(0);
+  }
+});
+
+// Path 15 (HD-3d-0, founder decision 2026-11-30, #1994 7278483686; ADR-240): the home records an absence, opens «Ersatz
+// suchen» on the absent shift, picks the first checked option and the week shows the replacement instead of the absent
+// person. Rhein 1 Spät in weeks of its own (offset 1200 days plus the run number; no other path plans there). Clean up:
+// the absence and the replacement's shift are removed again, so staging keeps no plan row of the run (the audit events
+// stay, append-only, as in every path).
+test("path 15: the home records an absence, picks a checked replacement, the week shows it, then removes both (390 px)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  let day = addDays(weekStart(zurichDay(Date.now(), 1200 + 7 * (offsets.day - 40))), 2);
+  // HEIM-VIEWS: the opened shift (openShift opens it; a write returns to it).
+  const cellOf = () => shiftCell(page, day, "Rhein 1", "S");
+
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await clickAndSettle(page, page.getByTestId("heim-load-example"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+  // A failed earlier run may have left a row in this cell: move on by one week (at most 8), as path 4.
+  for (let tries = 0; ; tries++) {
+    await openShift(page, day, "Rhein 1", "S");
+    await expect(cellOf()).toBeVisible();
+    if ((await cellOf().getByTestId("heim-assigned").count()) === 0) break;
+    expect(tries, "staging-smoke path 15: Rhein 1 Spät is not empty in 8 weeks in a row").toBeLessThan(8);
+    day = addDays(day, 7);
+  }
+  await cellOf().getByTestId("heim-assign-select").selectOption({ label: "Eva Fiktiv (HF)" });
+  await submitAndWait(page, cellOf().getByTestId("heim-assign"));
+  await expect(page.getByTestId("heim-message")).toHaveText("Eingeteilt.");
+
+  await page.goto(`/heim?ansicht=personal&datum=${day}`);
+  await selectPerson(page, "Eva Fiktiv");
+  const absence = page.getByTestId("heim-absence-form");
+  await absence.getByLabel("Abwesend von").fill(day);
+  await absence.getByLabel("bis").fill(day);
+  await submitAndWait(page, absence.getByRole("button", { name: "Abwesenheit erfassen" }));
+  await expect(page.getByTestId("heim-message")).toHaveText("Abwesenheit erfasst. Betroffene Dienste zeigen jetzt die Lücke.");
+
+  await openShift(page, day, "Rhein 1", "S");
+  await clickAndSettle(page, cellOf().getByTestId("heim-assigned").filter({ hasText: "Eva Fiktiv" }).getByTestId("heim-find-replacement"));
+  const view = page.getByTestId("heim-replacement");
+  await expect(view.getByTestId("heim-replacement-head")).toContainText("Ersatz für Eva Fiktiv · Spät");
+  await expect(view).toContainText("Feste Regeln, keine KI.");
+  const first = view.getByTestId("heim-replacement-option").first();
+  await expect(first.getByTestId("heim-replacement-reason")).toContainText("Std. in dieser Woche geplant");
+  const name = ((await first.locator("p").first().textContent()) ?? "").replace(/^Option 1: /, "").trim();
+  expect(name, "staging-smoke path 15: no in-house option").not.toBe("");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await submitAndWait(page, first.getByTestId("heim-replacement-apply"));
+  await expect(page.getByTestId("heim-message")).toHaveText(messageText("replaced")?.text ?? "");
+  await expect(cellOf().getByTestId("heim-assigned").filter({ hasText: "Eva Fiktiv" })).toHaveCount(0);
+  await expect(cellOf().getByTestId("heim-assigned").filter({ hasText: name })).toHaveCount(1);
+
+  // Clean up: the replacement's shift and Eva's absence of this run's day.
+  await submitAndWait(page, cellOf().getByTestId("heim-assigned").filter({ hasText: name }).getByRole("button", { name: /entfernen/ }));
+  await expect(page.getByTestId("heim-message")).toHaveText("Aus dem Dienst entfernt.");
+  await expect(cellOf().getByTestId("heim-assigned")).toHaveCount(0);
+  await page.goto(`/heim?ansicht=personal&datum=${day}`);
+  await selectPerson(page, "Eva Fiktiv");
+  await submitAndWait(page, page.getByTestId("heim-absences").locator("li").filter({ hasText: `Abwesend ${dayLabel(day)}` }).first()
+    .getByRole("button", { name: "entfernen" }));
+  await expect(page.getByTestId("heim-message")).toHaveText("Abwesenheit entfernt.");
+});
+
+// HD-3b-F-MONAT path 16: the home proposes a whole month from the month view; the proposal is stored (reload shows the
+// same rows), grouped by day (days with a gap open), and the home goes back without taking it over (no assignment is
+// written on staging; one stored proposal row stays, as in paths 7 and 13).
+test("path 16: the home proposes a month, sees it stored and grouped by day, goes back without taking it over (390 px)", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  const month = monthStart(zurichDay(Date.now(), 1300 + 7 * (offsets.day - 40)));
+
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await clickAndSettle(page, page.getByTestId("heim-load-example"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+  await fillMissingPlanningInputs(page);
+
+  await page.goto(`/heim?ansicht=monat&datum=${month}`);
+  await clickAndSettle(page, page.getByTestId("heim-draft-start"));
+  await expect(page).toHaveURL(/bereich=monat/);
+  await expect(page).toHaveURL(/vorschlag=[0-9a-f-]{36}/);
+  const draft = page.getByTestId("heim-draft");
+  await expect(draft.getByTestId("heim-draft-summary")).toHaveText(/^\d+ Dienste? vorgeschlagen · /);
+  await expect(draft.getByTestId("heim-draft-mark")).toContainText("Vorschlag laut App");
+  const days = draft.getByTestId("heim-draft-day");
+  expect(await days.count()).toBeGreaterThan(0);
+  for (const day of await days.all()) {
+    const hasGap = (await day.getByTestId("heim-draft-gap").count()) > 0;
+    expect(await day.evaluate((d) => (d as HTMLDetailsElement).open)).toBe(hasGap);
+  }
+  const before = await draft.getByTestId("heim-draft-row").evaluateAll((rs) => rs.map((r) => `${r.getAttribute("data-station")}|${r.getAttribute("data-shift")}|${r.getAttribute("data-person")}`));
+  await page.reload();
+  expect(await draft.getByTestId("heim-draft-row").evaluateAll((rs) => rs.map((r) => `${r.getAttribute("data-station")}|${r.getAttribute("data-shift")}|${r.getAttribute("data-person")}`))).toEqual(before);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await clickAndSettle(page, draft.getByTestId("heim-draft-cancel"));
+  await expect(page).toHaveURL(/ansicht=monat/);
+});
+
+// HD-3c-0-S1 path 17 (CGR-309): the plain «Mindestbesetzung» form asks before it lowers. The home enters one person less
+// in a cell that has a rule, sees «bisher → neu» with nothing saved, and leaves with «Nicht senken». Nothing is written
+// on staging (the cell keeps its rule).
+test("path 17: the home lowers a minimum staffing in the form, is asked first, leaves without saving (390 px)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await clickAndSettle(page, page.getByTestId("heim-load-example"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+  await page.goto("/heim?ansicht=einstellungen");
+  // A cell with a rule of at least one person more than its grade count (one less stays a valid rule).
+  let form: Locator | null = null;
+  let before = { total: 0, count: 0 };
+  for (const f of await page.locator('[data-testid="heim-rule-form"][data-rule="yes"]').all()) {
+    const total = Number(await f.locator('input[name="total"]').inputValue());
+    const count = Number(await f.locator('input[name="gradeCount"]').inputValue());
+    if (total >= 1 && count <= total - 1) { form = f; before = { total, count }; break; }
+  }
+  expect(form, "staging-smoke path 17: no rule cell that can be lowered by one").not.toBeNull();
+  const st = (await form!.getAttribute("data-station-id")) as string;
+  const sh = (await form!.getAttribute("data-shift-id")) as string;
+  await form!.locator('input[name="total"]').fill(String(before.total - 1));
+  await submitAndWait(page, form!.getByRole("button", { name: "Speichern" }));
+  await expect(page.getByTestId("heim-message")).toHaveText(/^Nichts wurde gespeichert: Diese Werte senken die Mindestbesetzung an jedem Tag\./);
+  const box = page.getByTestId("heim-rule-lower");
+  await expect(box.getByTestId("heim-rule-lower-values")).toContainText(`bisher ${before.total} `);
+  await expect(box.getByTestId("heim-rule-lower-values")).toContainText(`→ neu ${before.total - 1} `);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await clickAndSettle(page, box.getByTestId("heim-rule-lower-cancel"));
+  await expect(page.getByTestId("heim-rule-lower")).toHaveCount(0);
+  const after = page.locator(`[data-testid="heim-rule-form"][data-station-id="${st}"][data-shift-id="${sh}"]`);
+  await expect(after.locator('input[name="total"]')).toHaveValue(String(before.total));
+});
+
+// HD-3b-F-MONAT-STG path 18 (brief docs/agents/briefs/HEIM-DP-R.md R1, FE-144 (1); setup, expected result and reset
+// documented before the first staging write in PR «R1 HD-3b-F-MONAT-STG»). Synthetic data only: the demo home account
+// «kunde» and its example home Testheim Rhein (the same as paths 7, 13, 16); a month of its own 1700 days and more
+// ahead (path 16 uses 1300 to about 1510 days), one month per run number, moved on by one month while the chosen month
+// already shows a shift (only a failed earlier reset can leave one; at most PATH18_MAX_MONTHS).
+//   Negative (migration 0199 on staging): month proposal A open in one tab, a newer week proposal B inside the month in a
+//   second tab; «übernehmen» of A with one row changed by hand is refused («nicht übernommen … nichts eingeteilt»), the
+//   app lands on B, and the month grid still shows no shift.
+//   Positive: a new month proposal C (newer than B), one row changed by hand, «übernehmen» → back in the month view,
+//   «1 Zeile von Hand geändert.», the month grid shows every taken-over shift and not the proposed person on the changed
+//   row. The hand change (PO decision variant (a), #2057 comment 7323236565, `path18HandChange`): another person the
+//   rules allow there if any row offers one (then that row stands in the grid with the new person); only otherwise row 0
+//   set to «— Dienst entfernen —» (then that row is not in the grid). The run log names which case ran.
+//   Reset: every shift the take-over saved is removed with the existing «entfernen» of the week view (as paths 7, 8, 13);
+//   a removal that does not happen fails the path. Then the month grid shows no shift at all, else the path is red.
+// What stays on staging by design (as paths 7, 13, 16): the three stored proposals A, B, C and their audit lines. The app
+// has no path that deletes a stored proposal (table `institution_draft_proposals`, no grant to `authenticated`, written
+// only by its security definer commands), and a stored proposal shows no shift in the month grid, so it never blocks the
+// setup loop (it counts only shifts in the grid, at most PATH18_MAX_MONTHS months). Older stored proposals of earlier
+// runs are older than A, B, C, so the 0199 supersede rule never refuses C because of them.
+// HEIM-VIEWS: the month is shown per station; the home's month is the union of the station months. A code marked «°»
+// is a shift on another station (it is read in that station's own month), so every shift is counted exactly once.
+const monthCells = async (page: Page, from: string, to: string) => {
+  await expect(page.getByTestId("heim-month")).toBeVisible();
+  const days = daysOfMonth(from, to);
+  const out = new Map<string, Map<string, string[]>>(); // person -> date -> codes
+  const stations = await stationChoices(page);
+  expect(stations.length, "staging-smoke path 18: the month view offers the home's stations").toBeGreaterThan(0);
+  for (const name of stations) {
+    // HEIM-VIEWS-F2 (UXR-381): the station select and «Zeigen» (a GET form, no server action to settle).
+    await chooseStation(page, name);
+    const grid = page.getByTestId("heim-month");
+    await expect(grid).toBeVisible();
+    for (const row of await grid.getByTestId("heim-month-row").all()) {
+      const person = ((await row.locator("th a").textContent()) ?? "").trim();
+      const cells = await row.locator("td").allTextContents();
+      // One cell per day, then «Std.»: a grid of another month or a changed layout fails here, never silently.
+      expect(cells.length, "staging-smoke path 18: the month grid has one cell per day and «Std.»").toBe(days.length + 1);
+      const byDay = out.get(person) ?? new Map<string, string[]>();
+      days.forEach((d, i) => byDay.set(d, [...(byDay.get(d) ?? []), ...monthCellCodes(cells[i]).filter((c) => !c.endsWith("°"))]));
+      out.set(person, byDay);
+    }
+  }
+  return out;
+};
+const daysOfMonth = (from: string, to: string) => {
+  const out: string[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  return out;
+};
+const shiftsShown = (cells: Map<string, Map<string, string[]>>) =>
+  [...cells.values()].reduce((n, byDay) => n + [...byDay.values()].reduce((m, codes) => m + codes.length, 0), 0);
+
+test("path 18: the home changes one row of a month proposal by hand, takes it over, an older overlapping one is refused, then the month is reset (390 px)", async ({ page }) => {
+  test.setTimeout(900_000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await clickAndSettle(page, page.getByTestId("heim-load-example"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+  await fillMissingPlanningInputs(page);
+
+  // Setup: a month in which the grid shows no shift.
+  let from = monthStart(zurichDay(Date.now(), path18FirstDayOffset(offsets.day)));
+  let to = "";
+  for (let tries = 0; ; tries++) {
+    to = addDays(monthStart(addDays(from, 31)), -1);
+    await page.goto(`/heim?ansicht=monat&datum=${from}`);
+    if (shiftsShown(await monthCells(page, from, to)) === 0) break;
+    expect(tries, `staging-smoke path 18: ${PATH18_MAX_MONTHS} months in a row already show shifts (earlier reset failed)`).toBeLessThan(PATH18_MAX_MONTHS - 1);
+    from = addDays(to, 1);
+  }
+  const draft = page.getByTestId("heim-draft");
+  const propose = async (p: Page, url: string, period: "monat" | "woche") => {
+    await p.goto(url);
+    await clickAndSettle(p, p.getByTestId("heim-draft-start"));
+    await expect(p).toHaveURL(new RegExp(`bereich=${period}`));
+    await expect(p).toHaveURL(/vorschlag=[0-9a-f-]{36}/);
+    await expect(p.getByTestId("heim-draft").getByTestId("heim-draft-summary")).toHaveText(/^\d+ Dienste? vorgeschlagen · /);
+    return /vorschlag=([0-9a-f-]{36})/.exec(p.url())![1];
+  };
+  type Row = { date: string; station: string; shift: string; person: string };
+  const read = async (): Promise<Row[]> => {
+    const out: Row[] = [];
+    for (const day of await draft.getByTestId("heim-draft-day").all()) {
+      const date = (await day.getAttribute("data-date")) as string;
+      for (const r of await day.getByTestId("heim-draft-row").all()) {
+        out.push({ date, station: (await r.getAttribute("data-station")) as string, shift: (await r.getAttribute("data-shift")) as string,
+                   person: (await r.getAttribute("data-person")) as string });
+      }
+    }
+    return out;
+  };
+  // One row by hand (PO decision variant (a), #2057 comment 7323236565): another person on the first row that offers
+  // one; only if no row offers one (the staging data of run 46721240050), row 0 is set to «— Dienst entfernen —», the
+  // same hand change as path 13's fallback. The run log names which case ran (one line, synthetic home only).
+  const changeOneRow = async (label: string): Promise<HandChange> => {
+    const selects = draft.getByTestId("heim-draft-row-select");
+    const options = await selects.evaluateAll((ss) => ss.map((s) => [...(s as HTMLSelectElement).options].map((o) => ({ value: o.value, text: o.textContent ?? "" }))));
+    const change = path18HandChange(options);
+    const row = draft.getByTestId("heim-draft-row").nth(change.index);
+    const day = row.locator("xpath=ancestor::details[1]");
+    if (!(await day.evaluate((d) => (d as HTMLDetailsElement).open))) await day.getByTestId("heim-draft-day-summary").click();
+    await row.getByTestId("heim-draft-row-select").selectOption(change.kind === "person" ? change.value : "");
+    console.log(`staging-smoke path 18 (${label}): hand change = ${change.kind === "person" ? "person changed on row " + change.index : "row 0 removed (no row offers another person)"}`);
+    return change;
+  };
+
+  // Negative: the older month proposal A, still open in this tab, is refused after a newer week proposal B in another tab.
+  const a = await propose(page, `/heim?ansicht=monat&datum=${from}`, "monat");
+  expect((await read()).length, "staging-smoke path 18: the month proposal has rows").toBeGreaterThan(0);
+  const other = await page.context().newPage();
+  await other.setViewportSize({ width: 390, height: 900 });
+  const b = await propose(other, `/heim?ansicht=woche&datum=${weekStart(addDays(from, 10))}`, "woche");
+  await other.close();
+  expect(b).not.toBe(a);
+  await changeOneRow("proposal A");
+  await submitAndWait(page, draft.getByTestId("heim-draft-apply-top"));
+  // HD-TXT-F4 (UXR-367): the newest proposal B is a week, so the message names that week and that nothing was saved.
+  const bWeek = weekStart(addDays(from, 10));
+  await expect(page.getByTestId("heim-message")).toHaveText(
+    messageText("proposal_superseded_other", { applied: 0, refused: 0, periodTitle: periodTitle("woche", bWeek, zurichDay(Date.now(), 0)) })!.text);
+  await expect(page).toHaveURL(new RegExp(`vorschlag=${b}`));
+  await page.goto(`/heim?ansicht=monat&datum=${from}`);
+  expect(shiftsShown(await monthCells(page, from, to)), "staging-smoke path 18: the refused take-over wrote a shift").toBe(0);
+
+  // Positive: a newer month proposal C, one row by hand, «übernehmen».
+  const c = await propose(page, `/heim?ansicht=monat&datum=${from}`, "monat");
+  expect(c).not.toBe(b);
+  await expect(draft.getByTestId("heim-draft-mark")).toContainText("Vorschlag laut App");
+  const shown = await read();
+  const changed = await changeOneRow("proposal C");
+  await submitAndWait(page, draft.getByTestId("heim-draft-apply-top"));
+  await expect(page).toHaveURL(/ansicht=monat/);
+  await expect(page).not.toHaveURL(/vorschlag=/);
+  const message = page.getByTestId("heim-message");
+  await expect(message).toHaveText(/^Vorschlag (teilweise )?übernommen: \d+ Dienste? eingeteilt/);
+  await expect(page.getByTestId("heim-hand-changes")).toHaveText(/^1 Zeile von Hand geändert\./);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  const applied = Number(/: (\d+) Dienste? eingeteilt/.exec((await message.textContent()) ?? "")![1]);
+  const cells = await monthCells(page, from, to);
+  const has = (r: Row) => (cells.get(r.person)?.get(r.date) ?? []).includes(r.shift);
+  const at = shown[changed.index];
+  // The proposed person does not hold the changed row in either case.
+  expect(has(at), `staging-smoke path 18: the proposed person still holds the changed row (${at.date} ${at.shift})`).toBe(false);
+  let expected: Row[];
+  if (changed.kind === "person") {
+    // The changed row stands in the grid with its new person.
+    expected = shown.map((r, i) => (i === changed.index ? { ...r, person: changed.to } : r));
+    expect(has(expected[changed.index]), `staging-smoke path 18: the changed row (${at.date} ${at.shift}) is not in the month grid with ${changed.to}`).toBe(true);
+  } else {
+    // The removed row is not taken over: every other row is expected, this one is not.
+    expected = shown.filter((_, i) => i !== changed.index);
+  }
+  // Every applied shift is in the grid; a refused one (database re-check, «teilweise») is not, so the counts agree.
+  const saved = expected.filter(has);
+  expect(saved.length, "staging-smoke path 18: the month grid shows as many taken-over shifts as the message names").toBe(applied);
+  expect(shiftsShown(cells), "staging-smoke path 18: the month grid shows a shift the take-over did not save").toBe(applied);
+
+  // Reset: remove every saved shift in the opened shifts of the month; a removal that does not happen fails the path.
+  const cellOf = (s: Row) => shiftCell(page, s.date, s.station, s.shift);
+  const byCell = new Map<string, Row[]>();
+  for (const s of saved) byCell.set(`${s.date}|${s.station}|${s.shift}`, [...(byCell.get(`${s.date}|${s.station}|${s.shift}`) ?? []), s]);
+  expect(mondaysOverlapping(from, to).length).toBeGreaterThan(0);
+  for (const rows of byCell.values()) {
+    await openShift(page, rows[0].date, rows[0].station, rows[0].shift);
+    for (const s of rows) {
+      const chip = cellOf(s).getByTestId("heim-assigned").filter({ hasText: s.person });
+      await expect(chip, `staging-smoke path 18 reset: ${s.date} ${s.station} ${s.shift} not found`).toHaveCount(1);
+      await submitAndWait(page, chip.getByRole("button", { name: `${s.person} entfernen` }));
+      await expect(page.getByTestId("heim-message")).toHaveText("Aus dem Dienst entfernt.");
+      await expect(chip).toHaveCount(0);
+    }
+  }
+  await page.goto(`/heim?ansicht=monat&datum=${from}`);
+  expect(shiftsShown(await monthCells(page, from, to)), "staging-smoke path 18 reset: the month still shows shifts").toBe(0);
+});
+
+
+// HEIM-VIEWS path 22 runs before 19–21: those need the station secrets and must stay the last tests (STG-SMK-PRE),
+// so leaving them out never leaves a later path unrun.
+// HEIM-VIEWS path 22 (founder order 2026-12-02, #1994 7356737606; brief docs/agents/briefs/HEIM-VIEWS.md criterion 10;
+// STAGING 3a): the views of the design canvas in the real staging app, read only. The home lead lands on the overview
+// (A1: «Zu erledigen», seven day fields per station), opens Rhein 2 (A2 week), opens one shift in the panel, switches to
+// the day (A3), opens a person's month (P1) and its A4 print (P2). Nothing is written on staging.
+test("path 22: the home lead reads the overview, opens a station, a shift and the day, then a person's month and its print (390 px)", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const day = addDays(weekStart(zurichDay(Date.now(), 1750 + 7 * (offsets.day - 40))), 2);
+
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await clickAndSettle(page, page.getByTestId("heim-load-example"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+  await expect(page.getByTestId("heim-overview")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Ansicht" }).getByTestId("heim-area-link"))
+    .toHaveText(["Übersicht", "Stationen", "Mitarbeitende", "Einstellungen"]);
+
+  // HEIM-VIEWS-F2 (criteria 3 and 4): «Zu erledigen» names its window, lists only today … today + 13, and (n) counts its
+  // items and the planner lines inside it. Read only.
+  const today = zurichDay();
+  const list = page.getByTestId("heim-todo-list");
+  await expect(list.getByRole("heading", { level: 3 })).toContainText("Zu erledigen · nächste 14 Tage");
+  for (const d of await list.getByTestId("heim-todo").evaluateAll((els) => els.map((e) => e.getAttribute("data-date") ?? ""))) {
+    expect(d >= today && d <= addDays(today, 13), `staging-smoke path 22: to-do on ${d} outside the 14 days`).toBe(true);
+  }
+  const lines = (await list.getByTestId("heim-hours-unknown-count").count())
+    + (await list.locator('[data-testid="heim-not-considered"], [data-testid="heim-not-considered-failed"]').count());
+  await expect(list.getByTestId("heim-todo-count")).toHaveText(`(${(await list.getByTestId("heim-todo").count()) + lines})`);
+
+  await page.goto(`/heim?ansicht=uebersicht&datum=${day}`);
+  await expect(page.getByTestId("heim-todo-list")).toBeVisible();
+  const card = page.getByTestId("heim-station-card").filter({ hasText: "Rhein 2" });
+  await expect(card.getByTestId("heim-day-field")).toHaveCount(7);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  await clickAndSettle(page, card.getByTestId("heim-station-open"));
+  await expect(page.getByTestId("heim-station-view")).toHaveAttribute("data-station", "Rhein 2");
+  await expect(page.getByTestId("heim-week-table").locator("form")).toHaveCount(0);
+  // HEIM-VIEWS-F2 criterion 5 (UXR-381): at 390 × 844 the gap line and the first shift of the week are in the first screen.
+  await expect(page.getByTestId("heim-week-gaps")).toBeInViewport();
+  await expect(page.getByTestId("heim-week-cell").first()).toBeInViewport();
+  // Criterion 1 (CGR-321 (a)): a rule sign in the week always carries its words (sign and words, never colour alone).
+  for (const sign of await page.getByTestId("heim-week-table").getByTestId("heim-rule-sign").all()) {
+    await expect(sign).toHaveText(/^⚠\s*(Regel verletzt, nicht bestätigt|Regelverletzung von Hand bestätigt)$/);
+  }
+  await clickAndSettle(page, weekCell(page, day, "Rhein 2", "F"));
+  await expect(shiftCell(page, day, "Rhein 2", "F")).toBeVisible();
+  // UXR-380: on the phone the opened shift is brought into view with the focus on its heading.
+  await expect(page.getByTestId("heim-shift-panel")).toBeInViewport();
+  await expect(page.getByTestId("heim-shift-panel-title")).toBeFocused();
+  await expect(shiftCell(page, day, "Rhein 2", "F").getByTestId("heim-cell-status")).toBeVisible();
+  // Criterion 6 (UXR-386): the opened shift names its time and its requirement once.
+  await expect(page.getByTestId("heim-shift-panel").getByTestId("heim-cell-times")).toHaveCount(1);
+  const req = ((await page.getByTestId("heim-shift-panel-requirement").innerText()).split(" · ").slice(1).join(" · ")).trim();
+  expect(req.length, "staging-smoke path 22: the opened shift names its requirement").toBeGreaterThan(0);
+  expect(await shiftCell(page, day, "Rhein 2", "F").innerText()).not.toContain(req);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  // Criterion 7 (UXR-387): «Dienst schliessen» returns the keyboard focus to the shift's box.
+  await clickAndSettle(page, page.getByTestId("heim-shift-close"));
+  await expect(page.getByTestId("heim-shift-panel")).toHaveCount(0);
+  await expect(weekCell(page, day, "Rhein 2", "F")).toBeFocused();
+
+  await clickAndSettle(page, page.getByRole("navigation", { name: "Zeitraum" }).getByRole("link", { name: "Tag" }));
+  await expect(page.getByTestId("heim-day-list")).toHaveAttribute("data-date", day);
+  await expect(page.getByTestId("heim-day-shift").first()).toBeVisible();
+
+  await page.goto(`/heim?ansicht=personal&datum=${day}`);
+  await page.getByTestId("heim-staff-link").filter({ hasText: "Anna Muster" }).first().click();
+  await expect(page.getByTestId("heim-person-days")).toBeVisible();
+  await expect(page.locator(`[data-testid="heim-person-day"][data-date="${day}"]`)).toBeVisible();
+  await clickAndSettle(page, page.getByTestId("heim-person-print"));
+  await expect(page.getByTestId("heim-print-person")).toContainText("Anna Muster");
+  expect(await page.getByTestId("heim-print-row").count()).toBeGreaterThanOrEqual(28);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+// HEIM-ACL paths 19–21 (founder decision FE-148, brief docs/agents/briefs/HEIM-ACL.md criterion 10): one path per new
+// role, with the three station accounts the founder made by hand on staging (FE-067) and their own passwords.
+//   19 station lead of Rhein 2: own login → only Rhein 2 → a forged command (assign form's station set to Rhein 1 in
+//      the browser) is refused by the database → she records a vacation for Ben Beispiel far ahead;
+//   20 staff member of Rhein 2: own login → only Rhein 2 → no form → Ben's vacation only as «abwesend», no kind;
+//   21 station lead of Rhein 1: own login → only Rhein 1; then the clean-up: Ben's absence removed, all three accesses
+//      withdrawn by the lead, and the staff member sees no home any more.
+// Paths run in this order (one worker). Each path gives the accesses it needs again (idempotent), so a red path does
+// not turn the next one red; 21 withdraws whatever is left. Writes on staging: three accesses and one absence, all
+// removed in 21.
+const station = () => stationSmokeAccounts(process.env);
+const heimAclDay = () => zurichDay(Date.now(), 1700 + 7 * (offsets.day - 40));
+
+async function signInAs(page: Page, who: { email: string; password: string }) {
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await page.getByLabel("E-Mail").fill(who.email);
+  await page.getByLabel("Passwort").fill(who.password);
+  await page.getByRole("button", { name: "Anmelden" }).click();
+  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+}
+
+async function heimAclGrant(page: Page, email: string, role: string, stationName: string) {
+  await page.goto("/heim?ansicht=einstellungen");
+  const row = page.getByTestId("heim-access-member").filter({ hasText: email });
+  if ((await row.count()) > 0 && (await row.innerText()).includes(`${role} · Station ${stationName}`)) return;
+  const form = page.getByTestId("heim-access-form");
+  await form.getByTestId("heim-access-email").fill(email);
+  await form.getByTestId("heim-access-role").selectOption({ label: role });
+  await form.getByTestId("heim-access-station").selectOption({ label: stationName });
+  await submitAndWait(page, form.getByTestId("heim-access-grant"), "grant");
+  await expect(page.getByTestId("heim-message")).toHaveText(messageText("access_granted")!.text);
+  await expect(row).toContainText(`${role} · Station ${stationName}`);
+}
+
+async function heimAclLeadSetup(page: Page) {
+  await signIn(page, "kunde");
+  await page.goto("/heim");
+  await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
+  if (await page.getByTestId("heim-empty").isVisible()) {
+    await clickAndSettle(page, page.getByTestId("heim-load-example"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
+  }
+  await expect(page.getByTestId("heim-scope")).toHaveText("Heimleitung · alle Stationen");
+  const s = station();
+  await heimAclGrant(page, s.stationLead.email, "Stationsleitung", "Rhein 2");
+  await heimAclGrant(page, s.staff.email, "Mitarbeitende", "Rhein 2");
+  await heimAclGrant(page, s.stationLeadB.email, "Stationsleitung", "Rhein 1");
+  const rhein1 = await page.getByTestId("heim-access-station").locator("option", { hasText: "Rhein 1" }).getAttribute("value");
+  expect(rhein1, "staging-smoke path 19: the id of Rhein 1 from the lead's form").toMatch(/^[0-9a-f-]{36}$/);
+  return rhein1 as string;
+}
+
+async function heimAclOnly(page: Page, stationName: string) {
+  // HEIM-VIEWS: the station week's boxes and the station switch.
+  await expect(page.locator('[data-testid="heim-week-cell"]').first()).toBeVisible();
+  await expect(page.locator(`[data-testid="heim-week-cell"]:not([data-station="${stationName}"])`)).toHaveCount(0);
+  await expect(page.getByTestId("heim-station-select").locator("option")).toHaveCount(1);
+  await expect(page.getByTestId("heim-station-select").locator("option")).toHaveText([stationName]);
+}
+
+test("path 19: station lead of Rhein 2 signs in, sees only Rhein 2, a forged command for Rhein 1 is refused (390 px)", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  const rhein1 = await heimAclLeadSetup(page);
+  const day = heimAclDay();
+  const week = `/heim?ansicht=woche&datum=${day}`;
+
+  await signInAs(page, station().stationLead);
+  await expect(page).toHaveURL(/\/heim/);
+  await expect(page.getByTestId("heim-scope")).toHaveText("Stationsleitung · Station Rhein 2");
+  // The plan's own view menu (the app shell has an account item «Einstellungen» for everyone).
+  await expect(page.getByRole("navigation", { name: "Ansicht" }).getByRole("link", { name: "Einstellungen" })).toHaveCount(0);
+  await page.goto(week);
+  await heimAclOnly(page, "Rhein 2");
+  const html = await (await page.request.get(week)).text();
+  expect(html, "staging-smoke path 19: the served page names Rhein 1").not.toContain("Rhein 1");
+  await openShift(page, day, "Rhein 2", "F");
+  const forged = shiftCell(page, day, "Rhein 2", "F").locator("form").filter({ has: page.getByTestId("heim-assign") });
+  await forged.getByTestId("heim-assign-select").selectOption({ label: "Ben Beispiel (FaGe)" });
+  await forged.locator('input[name="station"]').evaluate((el, id) => { (el as HTMLInputElement).value = id as string; }, rhein1);
+  await submitAndWait(page, forged.getByTestId("heim-assign"), "forged assign");
+  await expect(page.getByTestId("heim-message")).toHaveText(messageText("rejected")!.text);
+
+  await page.goto(`/heim?ansicht=personal&datum=${day}`);
+  await clickAndSettle(page, page.getByTestId("heim-staff-link").filter({ hasText: "Ben Beispiel" }));
+  if ((await page.locator(`[data-testid="heim-person-day"][data-date="${day}"]`).innerText()).includes("abwesend")) return;
+  await openPersonEdit(page);
+  const absence = page.getByTestId("heim-absence-form");
+  await absence.locator('input[name="from"]').fill(day);
+  await absence.locator('input[name="to"]').fill(day);
+  await absence.getByTestId("heim-absence-kind").selectOption({ label: "Ferien" });
+  await submitAndWait(page, absence.getByRole("button", { name: "Abwesenheit erfassen" }), "absence");
+  await expect(page.getByTestId("heim-message")).toHaveText(messageText("absence")!.text);
+});
+
+test("path 20: staff member of Rhein 2 signs in, sees only Rhein 2, changes nothing, the vacation only as «abwesend» (390 px)", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await heimAclLeadSetup(page);
+  const day = heimAclDay();
+
+  await signInAs(page, station().staff);
+  await expect(page).toHaveURL(/\/heim/);
+  await expect(page.getByTestId("heim-scope")).toHaveText("Mitarbeitende · Station Rhein 2");
+  await page.goto(`/heim?ansicht=woche&datum=${day}`);
+  await heimAclOnly(page, "Rhein 2");
+  // HEIM-VIEWS: an opened shift has no form that would write.
+  await openShift(page, day, "Rhein 2", "F");
+  await expect(page.getByTestId("heim-shift-panel").locator("form")).toHaveCount(0);
+  await expect(page.getByTestId("heim-assign")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /entfernen/ })).toHaveCount(0);
+  await page.goto(`/heim?ansicht=personal&datum=${day}`);
+  await clickAndSettle(page, page.getByTestId("heim-staff-link").filter({ hasText: "Ben Beispiel" }));
+  await expect(page.locator(`[data-testid="heim-person-day"][data-date="${day}"]`)).toContainText("abwesend");
+  await expect(page.getByTestId("heim-absence-form")).toHaveCount(0);
+  await expect(page.getByTestId("heim-person-edit")).toHaveCount(0);
+  expect(await (await page.request.get(page.url())).text(), "staging-smoke path 20: the kind of an absence reached the staff member").not.toContain("Ferien");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test("path 21: station lead of Rhein 1 sees only Rhein 1; clean-up: absence removed, all accesses withdrawn (390 px)", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await heimAclLeadSetup(page);
+  const day = heimAclDay();
+  const s = station();
+
+  await signInAs(page, s.stationLeadB);
+  await expect(page.getByTestId("heim-scope")).toHaveText("Stationsleitung · Station Rhein 1");
+  await page.goto(`/heim?ansicht=woche&datum=${day}`);
+  await heimAclOnly(page, "Rhein 1");
+  expect(await (await page.request.get(page.url())).text(), "staging-smoke path 21: the served page names Rhein 2").not.toContain("Rhein 2");
+
+  await signInAs(page, s.stationLead);
+  await page.goto(`/heim?ansicht=personal&datum=${day}`);
+  await clickAndSettle(page, page.getByTestId("heim-staff-link").filter({ hasText: "Ben Beispiel" }));
+  await openPersonEdit(page);
+  const own = page.getByTestId("heim-absences").locator("li").filter({ hasText: dayLabel(day) });
+  if ((await own.count()) > 0) {
+    await submitAndWait(page, own.getByRole("button", { name: "entfernen" }), "absence removed");
+    await expect(page.getByTestId("heim-message")).toHaveText(messageText("absence_removed")!.text);
+  }
+
+  await signIn(page, "kunde");
+  for (const who of [s.staff, s.stationLead, s.stationLeadB]) {
+    await page.goto("/heim?ansicht=einstellungen");
+    const row = page.getByTestId("heim-access-member").filter({ hasText: who.email });
+    if ((await row.count()) === 0) continue;
+    await submitAndWait(page, row.getByTestId("heim-access-revoke"), "revoke");
+    await expect(page.getByTestId("heim-message")).toHaveText(messageText("access_revoked")!.text);
+    await expect(row).toHaveCount(0);
+  }
+  await signInAs(page, s.staff);
+  await page.goto("/heim");
+  await expect(page.getByTestId("heim-no-institution")).toBeVisible();
+});
+
+// ── Path 23 (TEAM-1, brief docs/agents/briefs/TEAM-1.md C2–C4, C7; block TEAM, FE-153) ──────────────────────────────
+// The outpatient chain of a self-organised team, built from the CI run tests/e2e/durchgang-ambulant.spec.ts (BD-2):
+// Operations of Testorganisation S records a care referral and opens the case → a nurse of another organisation does
+// not see it, the client account cannot open /intake → the Basel nurse takes the case on /team → plans and runs the
+// needs-assessment visit on /field (390 px) → records the assessment (ASM1) and one care-plan item → plans the care
+// visit for the team, asks for the day proposal and confirms her line (AIG1, per value) → runs and signs it → creates
+// the billable facts. C5 (F7): before her care visit she plans a category-C visit for the team's care assistant
+// (`assistbs.test`), who runs and signs it; the nurse countersigns it from the request at the top of her day. Then she retires the care-plan item and closes the case, so the nightly series job (PLAN2) plans
+// nothing from this run and the case leaves her active list.
+// Staging differences to BD-2, all because staging data grow with every run (C3): names and title are the run's own
+// (path23Names); counts other runs can change are read as «at least» or as a difference, never as an absolute; the
+// team's day-proposal switch is set only if it is off. Q-BD-1 (A): the visits' times are set back with the reason
+// «Testlauf: simulierte Einsatzdauer» (F3), as in CI. AI label: none; the /field report draft stays the rule-based test
+// substitute («regelbasiert, keine KI», AI1) and is not asserted as AI. Synthetic data only; D-35 rule A unchanged.
+const teamFlow = () => teamFlowAccounts(process.env);
+const F3_REASON = "Testlauf: simulierte Einsatzdauer";
+const NURSE_ID_S = "00000000-0000-4000-a000-0000000009e6"; //    pflegebs.test (seed id; read on navora-staging 2026-12-05)
+const INSTRUMENT_S = "00000000-0000-4000-a000-000000000974"; // «Testinstrument Bedarf 1.0» of org S (same)
+const ASSISTANT_NAME_S = "Pflegekraft Assistenz Basel S"; //       assistbs.test display name (seed; read on navora-staging 2026-12-06)
+
+/** One visit on /field at 390 px: depart, start, finish; F3 corrections (Q-BD-1 (A)); then the report is signed (path 23; path 24's assessment). */
+async function path23Visit(page: Page, slot: { from: string; to: string }, client: string, back: { departed: number; started: number; completed?: number }, label: string, signed = "Bericht abgeschlossen", path = 23) {
+  await page.goto("/field");
+  const cardName = new RegExp(`${slot.from} – ${slot.to}, ${client}`);
+  const card = page.getByRole("article", { name: cardName });
+  await expect(card, `path ${path} ${label}: the planned visit is in her day`).toContainText("Geplant");
+  for (const [button, status] of [["Losfahren", "Unterwegs"], ["Einsatz starten", "Gestartet"], ["Einsatz abschliessen", "Abgeschlossen"]] as const) {
+    await clickAndSettle(page, card.getByRole("button", { name: button }), `${label} ${button}`);
+    await expect(card, `path ${path} ${label}: ${button}`).toContainText(status);
+    await expect(card.getByTestId("command-error")).toHaveCount(0);
+  }
+  const now = Date.now();
+  await card.getByText("Zeiten ansehen und korrigieren").click();
+  const timeline = card.getByRole("list", { name: "Zeitverlauf" });
+  const steps: [string, number][] = [["Losgefahren", back.departed], ["Gestartet", back.started]];
+  if (back.completed !== undefined) steps.push(["Abgeschlossen", back.completed]);
+  for (const [event, minutes] of steps) {
+    const row = timeline.getByRole("listitem").filter({ hasText: event });
+    await clickAndSettle(page, row.getByRole("button", { name: "Korrigieren" }));
+    await row.getByLabel("Richtige Uhrzeit").fill(minutesBack(now, minutes));
+    await row.getByLabel("Begründung").fill(F3_REASON);
+    await clickAndSettle(page, row.getByRole("button", { name: "Korrektur speichern" }), `${label} correction ${event}`);
+    await expect(row.getByLabel("Richtige Uhrzeit"), `path ${path} ${label}: ${event} correction saved`).toHaveCount(0);
+    await expect(row).toContainText("korrigiert");
+  }
+  await page.reload();
+  const report = page.getByRole("article", { name: cardName }).getByTestId("visit-report");
+  const review = report.getByRole("form", { name: "Bericht prüfen und unterschreiben" });
+  await expect(review.getByTestId("report-facts")).toContainText("Leistungen");
+  await review.getByLabel("Zusammenfassung (optional)").fill(`Synthetischer Bericht (${label}), staging-smoke Pfad ${path}.`);
+  await clickAndSettle(page, review.getByRole("button", { name: "Bericht unterschreiben" }), `${label} sign`);
+  await expect(report.getByTestId("report-status"), `path ${path} ${label}: ${signed}`).toHaveText(signed);
+  await expect(report.getByTestId("command-error")).toHaveCount(0);
+}
+
+test("path 23: referral → case → the Basel team takes it → assessment → care plan → day proposal → care visit → report → billable facts, then the case is closed (390 px)", async ({ page }) => {
+  test.setTimeout(600_000);
+  const slots = durchgangSlots();
+  if (slots === null) throw new Error(PATH23_WINDOW_REFUSAL);
+  const { assessment, care } = slots;
+  const delegated = path23DelegatedSlot(slots);
+  if (delegated === null) throw new Error("path 23 C5: no 15-minute gap between the assessment and the care visit");
+  const today = zurichDay();
+  const { ops, assist } = teamFlow();
+  const { title, first, last } = path23Names(Number(process.env.GITHUB_RUN_NUMBER ?? 0), Number(process.env.GITHUB_RUN_ATTEMPT ?? 1), Date.now());
+  const client = `${first} ${last}`;
+  const offerTitle = `Teamsuche: ${title}`;
+
+  // ── Step 1 (J1): Operations of org S records the referral and opens the case (desktop). ──────────────────────────
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signInAs(page, ops);
+  await page.goto("/intake");
+  const form = page.getByRole("form", { name: "Neue Anfrage" });
+  await form.getByLabel("Zuweisende Stelle").fill("Testspital Teamablauf");
+  await form.getByLabel(/^Dringlichkeit/).selectOption("mittel");
+  await form.getByLabel("Quelle der Dringlichkeit").selectOption({ label: "vom Zuweiser angegeben" });
+  await expect(form.getByLabel("Region").locator("option:not([disabled])")).toHaveText(["Basel-Stadt", "Basel-Landschaft"]);
+  await form.getByLabel("Region").selectOption("Basel-Stadt");
+  await form.getByLabel("Titel").fill(title);
+  await form.getByLabel("Bedarf (Zusammenfassung)").fill("Synthetischer Bedarf, staging-smoke Pfad 23.");
+  await form.getByLabel("Leistungen (mit Komma getrennt)").fill("Grundpflege");
+  await clickAndSettle(page, form.getByRole("button", { name: "Anfrage speichern" }), "referral");
+  const request = page.getByRole("article", { name: `Anfrage ${title}` });
+  await expect(request, "path 23: the referral is listed").toBeVisible();
+  await clickAndSettle(page, request.getByRole("button", { name: "Prüfen und in Fall überführen" }));
+  await request.getByLabel("Vorname").fill(first);
+  await request.getByLabel("Nachname").fill(last);
+  await request.getByLabel("Wohngemeinde").fill("Basel");
+  await request.getByLabel("Kanton").selectOption("BS");
+  await request.getByLabel("Krankenversicherer").fill("Testkasse");
+  await request.getByLabel("Versicherungsart").selectOption("KVG");
+  // A and C minutes only: no category-B minutes, so no medical order as of the visit date is needed (0051).
+  await request.getByLabel("Ärztliche Verordnung").selectOption("present");
+  await request.getByLabel("Verordnung gültig bis").fill(zurichDay(Date.now(), 90));
+  await request.getByLabel("Gewünschter Beginn").fill(today);
+  await request.getByLabel("Erwartete Stunden pro Woche").fill("4");
+  await request.getByRole("checkbox").check();
+  await clickAndSettle(page, request.getByRole("button", { name: "Fall eröffnen" }), "open case");
+  await expect(request, "path 23: the referral became a case").toHaveCount(0);
+
+  // ── C7 (negative, while the team search is open): the client account cannot open /intake; a nurse of another
+  // organisation (Testorganisation A) sees neither the offer nor the client, on /team and on /field. ───────────────
+  await signIn(page, "kunde");
+  await page.goto("/intake");
+  await expect(page.getByRole("form", { name: "Neue Anfrage" }), "path 23 C7: no intake form for the client account").toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText(title);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, "pflegeNord");
+  await page.goto("/team");
+  // The page has loaded for her (her own team's preview), so the absence below is read on a finished page.
+  await expect(page.getByRole("region", { name: "Abrechnungsvorschau" })).toBeVisible();
+  await expect(page.getByRole("article", { name: `Anfrage ${offerTitle}` }), "path 23 C7: no offer for another organisation").toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText(last);
+  await page.goto("/field");
+  await expect(page.getByTestId("tab-bar")).toBeVisible();
+  await expect(page.locator("body")).not.toContainText(title);
+  await expect(page.locator("body")).not.toContainText(last);
+
+  // ── Step 1 (J2): the Basel nurse sees the team offer first on /field, without the client's name, and takes it. ───
+  await signIn(page, "pflegeBs");
+  await page.goto("/field");
+  const cue = page.getByTestId("todo-links").getByTestId("todo-team-offers");
+  await expect(cue, "path 23: what she sees first is the team offer").toHaveText(new RegExp(`^${TEAM_OFFERS_HEADING} \\(\\d+\\)$`));
+  await expect(page.getByTestId("todo-links")).not.toContainText(last);
+  await clickAndSettle(page, cue);
+  await expect(page).toHaveURL(/\/team#anfragen$/);
+  const offer = page.getByRole("article", { name: `Anfrage ${offerTitle}` });
+  await expect(offer).toContainText("für Testteam Basel");
+  await clickAndSettle(page, offer.getByRole("button", { name: "Fall übernehmen" }), "take case");
+  await expect(offer).toHaveCount(0);
+
+  // ── Step 1b: the first visit is the needs assessment (B and C closed before it). ─────────────────────────────────
+  const teamCase = page.getByRole("article", { name: `Fall ${client}` });
+  await expect(teamCase).toContainText("Testteam Basel");
+  await expect(teamCase).toContainText("Bedarfsabklärung ausstehend");
+  await clickAndSettle(page, teamCase.getByRole("button", { name: "Abklärungsbesuch planen" }));
+  let plan = teamCase.getByRole("form", { name: "Einsatz planen" });
+  await expect(plan.getByLabel("B", { exact: true }), "path 23: no care visit before the assessment").toBeDisabled();
+  await plan.getByLabel("Datum").fill(today);
+  await plan.getByLabel("Von").fill(assessment.from);
+  await plan.getByLabel("Bis").fill(assessment.to);
+  await plan.getByLabel("A", { exact: true }).fill(String(ASSESSMENT_MINUTES));
+  await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan assessment");
+  await expect(plan, "path 23: the assessment visit is saved (no QUAL1 refusal)").toHaveCount(0);
+  await expect(teamCase.getByRole("list", { name: "Geplante Einsätze" })).toContainText(`${assessment.from}–${assessment.to}`);
+
+  await path23Visit(page, assessment, client, CORRECTION_BACK.assessment, "Abklärungsbesuch");
+
+  // ── ASM1 record and one care-plan item (synthetic values; no care rule asserted). ────────────────────────────────
+  await page.goto("/team");
+  await expect(teamCase).toContainText("Bedarfsabklärung erfolgt");
+  const assessmentSection = teamCase.getByRole("region", { name: "Bedarfsabklärung", exact: true });
+  await expect(assessmentSection).toContainText("Noch keine Bedarfsabklärung erfasst.");
+  await clickAndSettle(page, assessmentSection.getByRole("button", { name: "Bedarfsabklärung erfassen" }));
+  const asm1 = assessmentSection.getByRole("form", { name: "Bedarfsabklärung erfassen" });
+  await asm1.getByLabel("Datum der Abklärung").fill(today);
+  await asm1.getByLabel("Instrument").selectOption(INSTRUMENT_S);
+  await asm1.getByLabel("Abklärende Pflegefachperson").selectOption(NURSE_ID_S);
+  await asm1.getByLabel("Referenz der vollständigen Abklärung").fill("TEAM1-PFAD-23");
+  await asm1.getByLabel("Minuten C", { exact: true }).fill(String(CARE_MINUTES));
+  await asm1.getByLabel("Zeitraum C", { exact: true }).fill("pro Tag");
+  await clickAndSettle(page, asm1.getByRole("button", { name: "Bedarfsabklärung speichern" }), "assessment record");
+  const current = assessmentSection.getByTestId("assessment-current");
+  await expect(current, "path 23: the ASM1 record is saved").toContainText(`Bedarfsabklärung vom ${deDate(today)}`);
+  await expect(current.getByTestId("assessment-state")).toHaveText("Status: bestätigt");
+  await expect(assessmentSection.getByTestId("assessment-error")).toHaveCount(0);
+
+  const carePlan = teamCase.getByRole("region", { name: "Pflegeplan" });
+  await clickAndSettle(page, carePlan.getByRole("button", { name: "Leistung hinzufügen" }));
+  const item = carePlan.getByRole("form", { name: "Leistung hinzufügen" });
+  await item.getByLabel("Leistung", { exact: true }).fill("Grundpflege");
+  await item.getByLabel("Kategorie").selectOption("C");
+  await item.getByLabel("Minuten pro Einsatz").fill(String(CARE_MINUTES));
+  await item.getByLabel("Häufigkeit").fill("1x täglich");
+  await item.getByLabel("Überprüfung am").fill(zurichDay(Date.now(), 60));
+  await item.getByLabel(/Pflegeziel/).fill("Selbständig waschen am Lavabo");
+  await clickAndSettle(page, item.getByRole("button", { name: "Leistung speichern" }), "care-plan item");
+  await expect(carePlan).toContainText("Ziel: Selbständig waschen am Lavabo");
+  await expect(carePlan.getByTestId("plan-assessment").getByTestId("plan-basis")).toContainText("Bedarfsabklärung vom");
+
+  // ── C5: a category-C visit for the care assistant of the team (the registered nurse plans it, picking her by name). ─
+  await clickAndSettle(page, teamCase.getByRole("button", { name: "Einsatz planen" }));
+  plan = teamCase.getByRole("form", { name: "Einsatz planen" });
+  await plan.getByLabel("Datum").fill(today);
+  await plan.getByLabel("Von").fill(delegated.from);
+  await plan.getByLabel("Bis").fill(delegated.to);
+  await plan.getByLabel("C", { exact: true }).fill(String(DELEGATED_MINUTES));
+  const assistOption = plan.getByLabel(/^Verantwortlich/).locator("option", { hasText: ASSISTANT_NAME_S });
+  await expect(assistOption, "path 23 C5: the care assistant is offered as responsible").toHaveCount(1);
+  await plan.getByLabel(/^Verantwortlich/).selectOption((await assistOption.getAttribute("value")) ?? "");
+  await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan care-assistant visit");
+  await expect(plan, "path 23 C5: the care assistant's C visit is saved (no QUAL1 refusal)").toHaveCount(0);
+  await expect(teamCase.getByRole("list", { name: "Geplante Einsätze" })).toContainText(`${delegated.from}–${delegated.to}`);
+
+  // ── Steps 3–4 (PLAN3, AIG1): the care visit for the team, nobody responsible; the day proposal; she confirms. ────
+  await clickAndSettle(page, teamCase.getByRole("button", { name: "Einsatz planen" }));
+  plan = teamCase.getByRole("form", { name: "Einsatz planen" });
+  await expect(plan.getByLabel("C", { exact: true })).toBeEnabled();
+  await plan.getByLabel("Datum").fill(today);
+  await plan.getByLabel("Von").fill(care.from);
+  await plan.getByLabel("Bis").fill(care.to);
+  await plan.getByLabel("C", { exact: true }).fill(String(CARE_MINUTES));
+  await plan.getByLabel(/^Verantwortlich/).selectOption({ label: "Team (noch niemand)" });
+  await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan care visit");
+  await expect(plan, "path 23: the care visit is saved").toHaveCount(0);
+  const planned = teamCase.getByRole("list", { name: "Geplante Einsätze" });
+  await expect(planned).toContainText(`${care.from}–${care.to}`);
+  await expect(planned).toContainText("noch niemand verantwortlich");
+
+  await clickAndSettle(page, page.getByRole("link", { name: "Tagesvorschlag", exact: true }));
+  await page.waitForURL(/\/team\/tagesplan/);
+  const switchState = page.getByTestId("day-plan-switch-state");
+  await expect(switchState).toBeVisible();
+  // Staging keeps the team's switch from an earlier run (PLAN3-10, a team act); it is set only while it is off.
+  if ((await switchState.textContent())?.includes("ausgeschaltet")) {
+    await clickAndSettle(page, page.getByTestId("day-plan-switch"), "day-plan switch");
+  }
+  await expect(switchState).toContainText("Tagesvorschlag eingeschaltet");
+  const ask = page.getByRole("form", { name: "Tag vorschlagen" });
+  await ask.getByLabel("Tag", { exact: true }).fill(today);
+  await clickAndSettle(page, ask.getByRole("button", { name: "Tag vorschlagen" }), "propose day");
+  await page.waitForURL(new RegExp(`datum=${today}`));
+  await expect(page.getByTestId("day-plan-error")).toHaveCount(0);
+  const line = page.getByRole("region", { name: /^Einsätze .+ \(du\)$/ }).getByTestId("day-plan-line").filter({ hasText: care.from });
+  await expect(line, "path 23: the care visit is proposed to her").toHaveCount(1);
+  await expect(line.getByTestId("day-plan-reason")).toHaveText("kennt Klient:in (1 Besuch)");
+  await expect(line.getByTestId("day-plan-tick")).not.toBeChecked();
+  await clickAndSettle(page, line.getByRole("button", { name: "Bestätigen", exact: true }), "confirm line");
+  await expect(line.getByTestId("day-plan-decision"), "path 23: the value is confirmed").toHaveText("bestätigt");
+  await expect(line.getByTestId("day-plan-refusal")).toHaveCount(0);
+
+  // ── C5 (F7): the care assistant runs her visit at 390 px and signs; the report waits for a countersignature. ──────
+  await signInAs(page, assist);
+  await path23Visit(page, delegated, client, DELEGATED_BACK, "Assistenzeinsatz", "Unterschrieben – Gegenzeichnung offen");
+  // The registered nurse finds the request at the top of her day and countersigns: only now is the report final.
+  await signIn(page, "pflegeBs");
+  await page.goto("/field");
+  const request23 = page.getByTestId("countersign-queue").getByTestId("countersign-item").filter({ hasText: last });
+  await expect(request23, "path 23 C5: the countersignature request reaches the registered nurse").toHaveCount(1);
+  await clickAndSettle(page, request23.getByRole("link"));
+  await page.waitForURL(new RegExp(`datum=${today}`));
+  const countersign = page.getByRole("article", { name: new RegExp(`${delegated.from} – ${delegated.to}, ${client}`) }).getByTestId("visit-report");
+  await clickAndSettle(page, countersign.getByRole("button", { name: "Gegenzeichnen" }), "countersign");
+  await expect(countersign.getByTestId("report-status"), "path 23 C5: report final after the countersignature").toHaveText("Bericht abgeschlossen");
+  await expect(countersign.getByTestId("command-error")).toHaveCount(0);
+
+  // ── Steps 5 and 8: the care visit at 390 px, F3 option (A), report signed. ──────────────────────────────────────
+  await path23Visit(page, care, client, CORRECTION_BACK.care, "Pflegeeinsatz");
+
+  // ── Step 9 (J5): the team creates the billable facts; the month preview counts at least the run's two visits more.
+  await page.goto("/team");
+  const preview = page.getByRole("region", { name: "Abrechnungsvorschau" });
+  await expect(preview.getByTestId("estimate-label")).toContainText("Schätzung – keine Rechnung");
+  const basel = preview.getByRole("article", { name: "Vorschau Testteam Basel" });
+  const before = billableVisitCount(await basel.innerText()) ?? 0;
+  await clickAndSettle(page, preview.getByRole("button", { name: "Abrechnungsfakten erzeugen" }), "billable facts");
+  const status = preview.getByRole("status");
+  await expect(status).toHaveText(/^\d+ neue Abrechnungsfakten erfasst\.$/);
+  const created = Number(/^(\d+)/.exec((await status.textContent()) ?? "")?.[1] ?? 0);
+  expect(created, "path 23: at least the run's three final reports became billable facts").toBeGreaterThanOrEqual(3);
+  await expect.poll(async () => billableVisitCount(await basel.innerText()) ?? 0, { message: "path 23: the month preview counts the three visits", timeout: 20_000 })
+    .toBeGreaterThanOrEqual(before + 3);
+  await expect(basel.getByTestId("reference-not-validated")).toHaveText(REFERENCE_NOT_VALIDATED);
+  await expect(basel.getByRole("list", { name: "Nicht abrechenbar" }).filter({ hasText: last })).toHaveCount(0);
+
+  // ── C3 clean-up: the care-plan item is retired (no nightly series from this run), then the case is closed. ──────
+  await clickAndSettle(page, carePlan.getByRole("button", { name: "Beenden", exact: true }));
+  const retire = carePlan.getByRole("form", { name: "Leistung beenden" });
+  await retire.getByLabel("Grund für das Beenden").fill("Testlauf beendet (staging-smoke Pfad 23)");
+  await clickAndSettle(page, retire.getByRole("button", { name: "Beenden" }), "retire item");
+  await expect(carePlan, "path 23: the care-plan item is retired").not.toContainText("Ziel: Selbständig waschen am Lavabo");
+  const lifecycle = teamCase.getByTestId("case-lifecycle");
+  await clickAndSettle(page, lifecycle.getByRole("button", { name: "Fall abschliessen" }));
+  const close = lifecycle.getByRole("form", { name: "Fall abschliessen" });
+  // The label wraps the select, so its name includes the options: the select is taken by its field name.
+  await close.locator("select[name=code]").selectOption("goal_reached");
+  await clickAndSettle(page, close.getByRole("button", { name: "Abschliessen" }), "close case");
+  await expect(teamCase, "path 23: the case left her active list").toHaveCount(0);
+  await expect(page.getByRole("article", { name: `Abgeschlossen ${client}` })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+// TEAM-2 A4/A5 (brief docs/agents/briefs/TEAM-2.md, option C; PO 2026-12-05 08:39): absence → release → take-over
+// inside the own team, on navora-staging, as one chain. The CI chain with the negative cases (A1–A3) is
+// tests/e2e/team2-absence-release.spec.ts; this path proves the same chain against the real staging app:
+//   Operations of org S opens its own case (path 23's intake steps, own names) → the Basel nurse takes it and runs the
+//   needs-assessment visit today (a care visit needs it first, `assessment_first`) → she plans a 30-minute category-C
+//   visit 2–12 days ahead at midday with the team's care assistant responsible (QUAL1 C1 «E», PROPOSED, synthetic) →
+//   the care assistant records her absence for exactly that time on /field (390 px, no reason asked) → the visit is no
+//   longer hers and she is not offered it → it appears exactly once in «Offen im Team» of the nurse, who takes it with
+//   one tap → it is hers. Clean-up (A4): the care assistant withdraws the absence, the nurse closes the case, which
+//   cancels the planned visit (0031). Residue per run: one closed case with one signed assessment visit and one
+//   cancelled visit, one withdrawn absence (all synthetic, org S). Absences of this path's own time left by an aborted
+//   earlier run are withdrawn at the start (isPath24AbsenceText), nothing else of the care assistant is touched.
+// No product change (A6). AI label: none; fixed rules only (ABS1 release and take, QUAL1 PROPOSED matrix). Synthetic data.
+const RELEASED = "noch niemand – im Team klären"; // field-client.tsx Row: the card of a visit with nobody responsible
+
+/** The «Verantwortlich» value of a visit card on /field: «du», «Teammitglied» or RELEASED. */
+const responsibleOf = (card: Locator) =>
+  card.locator("div").filter({ has: card.page().locator("dt", { hasText: /^Verantwortlich$/ }) }).locator("dd");
+
+/** «Offen im Team» on /field, expanded (collapsed by default, UX1-6a). */
+async function openInTeam(page: Page): Promise<Locator> {
+  const team = page.getByTestId("open-in-team");
+  await expect(team, "path 24: «Offen im Team» is shown").toBeVisible();
+  const toggle = team.getByTestId("open-in-team-toggle");
+  if ((await toggle.count()) && (await toggle.getAttribute("aria-expanded")) === "false") await clickAndSettle(page, toggle);
+  return team;
+}
+
+/** The care assistant withdraws every one of her own absences of path 24's time (this run's, or an aborted run's). */
+async function withdrawPath24Absences(page: Page): Promise<number> {
+  await page.goto("/field");
+  await expect(page.getByTestId("tab-bar")).toBeVisible();
+  let withdrawn = 0;
+  for (let round = 0; round < 20; round++) {
+    const items = page.getByTestId("absence-list").getByRole("list", { name: "Abwesend im Team" }).getByRole("listitem");
+    const texts = await items.allTextContents();
+    const index = texts.findIndex((t) => t.startsWith("Du ·") && isPath24AbsenceText(t));
+    if (index < 0) return withdrawn;
+    const item = items.nth(index);
+    await clickAndSettle(page, item.getByRole("button", { name: "Zurückziehen" }), "withdraw absence");
+    await expect(page.getByTestId("absence-list").getByTestId("command-error")).toHaveCount(0);
+    await expect.poll(async () => (await items.allTextContents()).filter((t) => t.startsWith("Du ·") && isPath24AbsenceText(t)).length,
+      { message: "path 24: the absence is withdrawn", timeout: 20_000 }).toBeLessThan(texts.filter((t) => t.startsWith("Du ·") && isPath24AbsenceText(t)).length);
+    withdrawn++;
+  }
+  throw new Error("path 24: more than 20 absences of the path's time; clean-up stopped (named, never silent)");
+}
+
+test("path 24: the care assistant's absence releases her visit into «Offen im Team» once, the Basel nurse takes it with one tap; then the absence is withdrawn and the case closed (390 px)", async ({ page }) => {
+  test.setTimeout(600_000);
+  const slots = durchgangSlots();
+  if (slots === null) throw new Error(PATH24_WINDOW_REFUSAL);
+  const { assessment } = slots;
+  const today = zurichDay();
+  const { ops, assist } = teamFlow();
+  const { title, first, last } = path24Names(Number(process.env.GITHUB_RUN_NUMBER ?? 0), Number(process.env.GITHUB_RUN_ATTEMPT ?? 1), Date.now());
+  const client = `${first} ${last}`;
+  const slot = PATH24_SLOT;
+
+  // ── Operations of org S records the referral and opens the case (as path 23, desktop). ───────────────────────────
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signInAs(page, ops);
+  await page.goto("/intake");
+  const form = page.getByRole("form", { name: "Neue Anfrage" });
+  await form.getByLabel("Zuweisende Stelle").fill("Testspital Teamabwesenheit");
+  await form.getByLabel(/^Dringlichkeit/).selectOption("mittel");
+  await form.getByLabel("Quelle der Dringlichkeit").selectOption({ label: "vom Zuweiser angegeben" });
+  await form.getByLabel("Region").selectOption("Basel-Stadt");
+  await form.getByLabel("Titel").fill(title);
+  await form.getByLabel("Bedarf (Zusammenfassung)").fill("Synthetischer Bedarf, staging-smoke Pfad 24.");
+  await form.getByLabel("Leistungen (mit Komma getrennt)").fill("Grundpflege");
+  await clickAndSettle(page, form.getByRole("button", { name: "Anfrage speichern" }), "referral");
+  const request = page.getByRole("article", { name: `Anfrage ${title}` });
+  await expect(request, "path 24: the referral is listed").toBeVisible();
+  await clickAndSettle(page, request.getByRole("button", { name: "Prüfen und in Fall überführen" }));
+  await request.getByLabel("Vorname").fill(first);
+  await request.getByLabel("Nachname").fill(last);
+  await request.getByLabel("Wohngemeinde").fill("Basel");
+  await request.getByLabel("Kanton").selectOption("BS");
+  await request.getByLabel("Krankenversicherer").fill("Testkasse");
+  await request.getByLabel("Versicherungsart").selectOption("KVG");
+  await request.getByLabel("Ärztliche Verordnung").selectOption("present");
+  await request.getByLabel("Verordnung gültig bis").fill(zurichDay(Date.now(), 90));
+  await request.getByLabel("Gewünschter Beginn").fill(today);
+  await request.getByLabel("Erwartete Stunden pro Woche").fill("2");
+  await request.getByRole("checkbox").check();
+  await clickAndSettle(page, request.getByRole("button", { name: "Fall eröffnen" }), "open case");
+  await expect(request, "path 24: the referral became a case").toHaveCount(0);
+
+  // ── Residue of an aborted earlier run: the care assistant's absences of this path's time are withdrawn first. ──────
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signInAs(page, assist);
+  const leftover = await withdrawPath24Absences(page);
+  if (leftover > 0) console.log(`[smoke-residue] path 24: ${leftover} absence(s) of an earlier aborted run withdrawn`);
+
+  // ── The Basel nurse takes the case and runs the needs-assessment visit today (a care visit needs it first). ────────
+  await signIn(page, "pflegeBs");
+  await page.goto("/team#anfragen");
+  const offer = page.getByRole("article", { name: `Anfrage Teamsuche: ${title}` });
+  await expect(offer).toContainText("für Testteam Basel");
+  await clickAndSettle(page, offer.getByRole("button", { name: "Fall übernehmen" }), "take case");
+  await expect(offer).toHaveCount(0);
+  const teamCase = page.getByRole("article", { name: `Fall ${client}` });
+  await expect(teamCase).toContainText("Bedarfsabklärung ausstehend");
+  await clickAndSettle(page, teamCase.getByRole("button", { name: "Abklärungsbesuch planen" }));
+  let plan = teamCase.getByRole("form", { name: "Einsatz planen" });
+  await plan.getByLabel("Datum").fill(today);
+  await plan.getByLabel("Von").fill(assessment.from);
+  await plan.getByLabel("Bis").fill(assessment.to);
+  await plan.getByLabel("A", { exact: true }).fill(String(ASSESSMENT_MINUTES));
+  await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan assessment");
+  await expect(plan, "path 24: the assessment visit is saved").toHaveCount(0);
+  await path23Visit(page, assessment, client, CORRECTION_BACK.assessment, "Abklärungsbesuch", "Bericht abgeschlossen", 24);
+
+  // ── The day of the released visit: the first of 2–12 days ahead on which the nurse holds no take (member_take_window).
+  let day: string | null = null;
+  for (const candidate of path24Days(Date.now())) {
+    await page.goto(`/field?datum=${candidate}`);
+    await expect(page.getByTestId("tab-bar")).toBeVisible();
+    const takes = page.getByRole("article").filter({ has: page.getByRole("heading", { level: 2, name: TAKE_HEADING }) });
+    if ((await takes.count()) === 0) { day = candidate; break; }
+  }
+  if (day === null) throw new Error("path 24: the nurse holds a take on every day 2–12 days ahead; no day for the released visit");
+
+  // ── She plans the category-C visit for that day with the care assistant responsible. ────────────────────────────
+  await page.goto("/team");
+  await expect(teamCase).toContainText("Bedarfsabklärung erfolgt");
+  await clickAndSettle(page, teamCase.getByRole("button", { name: "Einsatz planen" }));
+  plan = teamCase.getByRole("form", { name: "Einsatz planen" });
+  await plan.getByLabel("Datum").fill(day);
+  await plan.getByLabel("Von").fill(slot.from);
+  await plan.getByLabel("Bis").fill(slot.to);
+  await plan.getByLabel("C", { exact: true }).fill(String(PATH24_MINUTES));
+  const assistOption = plan.getByLabel(/^Verantwortlich/).locator("option", { hasText: ASSISTANT_NAME_S });
+  await expect(assistOption, "path 24: the care assistant is offered as responsible").toHaveCount(1);
+  await plan.getByLabel(/^Verantwortlich/).selectOption((await assistOption.getAttribute("value")) ?? "");
+  await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan care-assistant visit");
+  await expect(plan, "path 24: the care assistant's C visit is saved (no QUAL1 refusal)").toHaveCount(0);
+  await expect(page.getByTestId("command-error")).toHaveCount(0);
+
+  // ── A1: the care assistant sees it as hers, records her absence for exactly its time, and no longer has it. ───────
+  const cardOf = (p: Page) => p.getByRole("article", { name: new RegExp(`${slot.from} – ${slot.to}, ${client}`) });
+  const openEntry = (team: Locator) => team.getByTestId("open-visit").filter({ hasText: `${slot.from}–${slot.to}` }).filter({ hasText: last });
+  await signInAs(page, assist);
+  await page.goto(`/field?datum=${day}`);
+  await expect(cardOf(page), "path 24: the planned visit is in her day").toHaveCount(1);
+  await expect(responsibleOf(cardOf(page)), "path 24: she is responsible before").toHaveText("du");
+  const absence = page.getByTestId("absence");
+  await clickAndSettle(page, absence.getByTestId("absence-open"));
+  const absenceForm = absence.getByRole("form", { name: "Abwesenheit erfassen" });
+  await absenceForm.locator("select[name=who]").selectOption({ label: "Ich · Testteam Basel" });
+  await expect(absenceForm.getByLabel(/Grund|Begründung|Notiz/), "path 24: no reason is asked").toHaveCount(0);
+  await absenceForm.getByLabel("Von", { exact: true }).fill(day);
+  await absenceForm.getByLabel("Bis", { exact: true }).fill(day);
+  await absenceForm.getByLabel("ab Uhrzeit (optional)").fill(slot.from);
+  await absenceForm.getByLabel("bis Uhrzeit (optional)").fill(slot.to);
+  await clickAndSettle(page, absenceForm.getByTestId("absence-save"), "record absence");
+  await expect(absence.getByTestId("command-error"), "path 24: the absence is stored").toHaveCount(0);
+  await expect(absenceForm).toHaveCount(0);
+  await page.reload();
+  await expect(responsibleOf(cardOf(page)), "path 24: the absent care assistant is no longer responsible").toHaveText(RELEASED);
+  const hers = await openInTeam(page);
+  await expect(openEntry(hers).getByRole("button", { name: "Übernehmen" }), "path 24: she is not offered her own released visit").toHaveCount(0);
+
+  // ── A1: the nurse finds it exactly once in «Offen im Team» and takes it with one tap; it is hers. ──────────────────
+  await signIn(page, "pflegeBs");
+  await page.goto(`/field?datum=${day}`);
+  const open = await openInTeam(page);
+  await expect(openEntry(open), "path 24: the released visit appears exactly once in «Offen im Team»").toHaveCount(1);
+  await clickAndSettle(page, openEntry(open).getByRole("button", { name: "Übernehmen" }), "take open visit");
+  await expect(open.getByTestId("command-error"), "path 24: the take is not refused").toHaveCount(0);
+  await expect(openEntry(open), "path 24: taken, no longer open").toHaveCount(0);
+  await expect(responsibleOf(cardOf(page)), "path 24: the visit is now hers").toHaveText("du");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  // ── Clean-up (A4): the care assistant withdraws the absence; the nurse closes the case (its planned visit is cancelled).
+  await signInAs(page, assist);
+  expect(await withdrawPath24Absences(page), "path 24: this run's absence is withdrawn").toBeGreaterThanOrEqual(1);
+  await signIn(page, "pflegeBs");
+  await page.goto("/team");
+  const lifecycle = teamCase.getByTestId("case-lifecycle");
+  await clickAndSettle(page, lifecycle.getByRole("button", { name: "Fall abschliessen" }));
+  const close = lifecycle.getByRole("form", { name: "Fall abschliessen" });
+  await close.locator("select[name=code]").selectOption("goal_reached");
+  await clickAndSettle(page, close.getByRole("button", { name: "Abschliessen" }), "close case");
+  await expect(teamCase, "path 24: the case left her active list").toHaveCount(0);
+  await expect(page.getByRole("article", { name: `Abgeschlossen ${client}` })).toBeVisible();
+  await page.goto(`/field?datum=${day}`);
+  await expect(cardOf(page).getByTestId("visit-status").filter({ hasText: /^Geplant$/ }), "path 24: no planned visit of the run is left").toHaveCount(0);
+});

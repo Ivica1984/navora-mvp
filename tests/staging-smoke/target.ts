@@ -1,0 +1,490 @@
+// ADR-205 (founder decision 2026-11-18 ca. 23:00, live to `eng`: «Variante b»): the staging smoke clicks the founder's
+// two paths in the real staging app with the three demo accounts (FE-086b). This module decides where it may run and
+// with which accounts. It never skips: a missing password or a wrong host fails the run, because a skipped smoke is
+// not a verification (FE-071 (4)). Passwords come only from the environment (GitHub repository secrets); they are
+// never written to a file, a log line, an artifact or a comment.
+
+import { hhmm, zurichDay, zurichMinuteOfDay } from "../e2e/support/durchgang-time";
+
+/** The only host the smoke may open. Changing it is a reviewed code change, not a setting. */
+export const STAGING_HOSTS = Object.freeze(["navora-staging.onrender.com"]);
+
+/** The live Supabase project (never touched by any agent or job). */
+const LIVE_PROJECT = "jwmfxrmougneeceldhsa";
+
+export type Env = Record<string, string | undefined>;
+
+/** The base URL of the staging app, or an error naming why the smoke must not run. */
+export function stagingTarget(env: Env): string {
+  const raw = (env.STAGING_SMOKE_BASE_URL ?? "").trim() || `https://${STAGING_HOSTS[0]}`;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error("staging-smoke: STAGING_SMOKE_BASE_URL is not a URL");
+  }
+  if (raw.includes(LIVE_PROJECT)) throw new Error("staging-smoke: the live project is never a target");
+  if (url.protocol !== "https:") throw new Error("staging-smoke: only https");
+  if (!STAGING_HOSTS.includes(url.hostname)) throw new Error(`staging-smoke: host ${url.hostname} is not a staging host`);
+  if (url.username || url.password) throw new Error("staging-smoke: no credentials in the URL");
+  return url.origin;
+}
+
+export type Role = "kunde" | "pflegeBs" | "pflegeNord";
+
+/** The three demo accounts on staging (FE-086b). E-mail addresses are the synthetic seed's; they are not secret. */
+export const SMOKE_EMAILS: Readonly<Record<Role, string>> = Object.freeze({
+  kunde: "kundebs.test@navora.test",
+  pflegeBs: "pflegebs.test@navora.test",
+  pflegeNord: "pflege.test@navora.test",
+});
+
+const PASSWORD_VARS: Readonly<Record<Role, string>> = Object.freeze({
+  kunde: "STAGING_SMOKE_PW_KUNDEBS",
+  pflegeBs: "STAGING_SMOKE_PW_PFLEGEBS",
+  pflegeNord: "STAGING_SMOKE_PW_PFLEGE",
+});
+
+/** E-mail and password per role. Throws, naming only the missing variable names (never a value). */
+export function smokeAccounts(env: Env): Record<Role, { email: string; password: string }> {
+  const missing = (Object.keys(PASSWORD_VARS) as Role[])
+    .filter((r) => !(env[PASSWORD_VARS[r]] ?? "").trim())
+    .map((r) => PASSWORD_VARS[r]);
+  if (missing.length) throw new Error(`staging-smoke: missing secrets ${missing.join(", ")}`);
+  const out = {} as Record<Role, { email: string; password: string }>;
+  for (const r of Object.keys(PASSWORD_VARS) as Role[]) {
+    out[r] = { email: SMOKE_EMAILS[r], password: (env[PASSWORD_VARS[r]] as string).trim() };
+  }
+  return out;
+}
+
+/**
+ * Run-number offsets (from today, Europe/Zurich). Since the #1642 follow-up only path 4 uses `day` (its week of its
+ * own); paths 1 and 2 take the first day free of client orders from 40 and 75 (`freeDayOffset`), because a run-number
+ * window repeats after 30 runs and a re-run keeps the run number.
+ */
+export function smokeDayOffsets(runNumber: number): { day: number; night: number } {
+  const n = Number.isFinite(runNumber) && runNumber > 0 ? Math.floor(runNumber) % 30 : 0;
+  return { day: 40 + n, night: 75 + n };
+}
+
+/**
+ * #1642 (root cause from raw data, staging-smoke 44858240792 attempt 2, job 136718352894): a re-run of a workflow run
+ * keeps GITHUB_RUN_NUMBER, so `smokeDayOffsets` gave attempt 2 the day of attempt 1 (27.01.2027). The demo nurse
+ * already held attempt 1's take 07:00–15:30 of that day, so the database correctly offered the new order to no team
+ * (overlap rule CGR-224) and the client read «Nicht gedeckt», not «Noch nicht gedeckt». So, as path 3 does since
+ * STAB1-F3, the day is read free in the real app: the first offset on whose days (`span` days from it, 2 for a night)
+ * the client has no order at all. Any order counts, taken or not, so the result is a superset-safe choice.
+ *
+ * #1642 follow-up (staging-smoke 44873616277 on 7128de1, job 136753359033): the cyclic window of 30 days of #1644 filled
+ * («every day of offsets 75–104 already holds a client order»), because no smoke order can be withdrawn in the app
+ * (no un-take of a self-named take, UXR-221; no client cancellation) and staging received 20 nights in 24 hours. So the
+ * search is no longer bounded by a window: it walks forward from `from` until the first free day. Repeated runs move
+ * the front of used days forward, they can no longer run out of days. `horizon` is only a sanity stop against a broken
+ * order list (it would throw, never skip); staging is capped earlier by the API row cap (`assertBelowRowCap`).
+ */
+export const SMOKE_HORIZON_DAYS = 3650;
+
+export function freeDayOffset(
+  nowMs: number,
+  from: number,
+  usedDays: ReadonlySet<string>,
+  span = 1,
+  horizon = SMOKE_HORIZON_DAYS,
+): number {
+  if (!Number.isInteger(from) || from < 1 || !Number.isInteger(span) || span < 1) {
+    throw new RangeError("freeDayOffset: from must be a whole day after today and span at least 1");
+  }
+  for (let offset = from; offset <= from + horizon; offset++) {
+    const days = Array.from({ length: span }, (_, k) => zurichDay(nowMs, offset + k));
+    if (days.every((d) => !usedDays.has(d))) return offset;
+  }
+  throw new Error(`staging-smoke: no free day in the ${horizon} days from offset ${from}; the order list looks broken`);
+}
+
+/**
+ * STAB1-F4 (checked in #1642): `client_orders()` is called through PostgREST, which returns at most `max_rows` rows
+ * (1000 in `supabase/config.toml`; 1000 is also the Supabase default, the staging value itself was not read: UNKNOWN).
+ * The function orders by `starts_at` ascending and keeps past orders, so a capped list drops the LATEST orders: the
+ * smoke would read occupied days as free, and even its own new order would be missing from /order. At the cap the
+ * smoke therefore refuses with this message instead of choosing on a truncated list (fail closed, never a skip).
+ */
+export const API_ROW_CAP = 1000;
+
+export function assertBelowRowCap(rows: number, cap = API_ROW_CAP): void {
+  if (!Number.isInteger(rows) || rows < 0) throw new RangeError("assertBelowRowCap: rows must be a count");
+  if (rows >= cap) {
+    throw new Error(
+      `staging-smoke: the client's order list shows ${rows} rows, the API row cap (${cap}); later orders may be hidden, so no day is chosen`,
+    );
+  }
+}
+
+/** Every calendar day (YYYY-MM-DD) touched by an order span of the client's /order lines (from day to end day). */
+export function orderDaysFromLines(lines: readonly string[]): Set<string> {
+  const out = new Set<string>();
+  for (const line of lines) {
+    const m = ORDER_SPAN.exec(line);
+    if (!m) continue;
+    const fromDay = `${m[3]}-${m[2]}-${m[1]}`;
+    const toDay = `${m[8]}-${m[7]}-${m[6]}`;
+    for (let d = fromDay, n = 0; d <= toDay && n < 400; n++) {
+      out.add(d);
+      const next = new Date(`${d}T00:00:00Z`);
+      next.setUTCDate(next.getUTCDate() + 1);
+      d = next.toISOString().slice(0, 10);
+    }
+  }
+  return out;
+}
+
+/** A busy interval of today in minutes of the Zurich day, [from, to); `to` may be 1440 (midnight). */
+export type BusyMinutes = [number, number];
+
+const SLOT_MINUTES = 10;
+const LAST_END = 23 * 60 + 50;
+
+/**
+ * Path 3 (BK-f) shift of one run: today (Europe/Zurich), 10 minutes long, starting at the first minute from 20 minutes
+ * after `nowMs` at which the slot overlaps no `busy` interval of today. Path 3 must run on today (the nurse works and
+ * signs the shift), so it cannot use a day offset of its own like paths 1 and 2.
+ *
+ * STAB1-F3 (root cause from raw data, staging 2026-11-20; journal 2026-11-20-2210-eng): two push-triggered runs are
+ * serialised by the concurrency group and reach path 3 about 4 minutes apart. The run on f7dfd2d0 ordered 18:20–18:30
+ * like the run on d3b2233d before it; the database correctly offered it to no team (order_exclusions
+ * «no_member_available»: the demo nurse already held the live take of the same slot, order_member_step step 3, overlap
+ * rule CGR-224), so the only «20.11.2026 18:20» card was the earlier, taken one. A merely different start (#1624 head
+ * 21f011ff) still overlaps for runs less than 10 minutes apart; only a slot after every busy interval is free.
+ * `busy` is read in the real app before ordering (the client's own orders of today, `busyFromOrderLines`).
+ * Throws outside 00:30–23:20 Zurich, or when no free slot is left today; a refusal, never a skip.
+ */
+export function smokePath3Slot(nowMs: number, busy: readonly BusyMinutes[]): { day: string; from: string; to: string } {
+  const minute = zurichMinuteOfDay(nowMs);
+  if (minute + 20 + SLOT_MINUTES > LAST_END || minute < 30) {
+    throw new Error("staging-smoke path 3: run it between 00:30 and 23:20 Zurich (the shift and its times stay on one day)");
+  }
+  let start = minute + 20;
+  for (let moved = true; moved; ) {
+    moved = false;
+    for (const [a, b] of busy) {
+      if (a < start + SLOT_MINUTES && b > start) {
+        start = b;
+        moved = true;
+      }
+    }
+  }
+  if (start + SLOT_MINUTES > LAST_END) {
+    throw new Error("staging-smoke path 3: no free 10-minute slot left today before 23:50 Zurich (earlier smoke orders fill it)");
+  }
+  return { day: zurichDay(nowMs), from: hhmm(start), to: hhmm(start + SLOT_MINUTES) };
+}
+
+const ORDER_SPAN = /(\d{2})\.(\d{2})\.(\d{4}) (\d{2}):(\d{2}) – \S+ (\d{2})\.(\d{2})\.(\d{4}) (\d{2}):(\d{2})/;
+
+/**
+ * Busy intervals of `day` (YYYY-MM-DD, Zurich) from the client's order sentences on /order (`client_orders().sentence`
+ * = the order's `request_title`, e.g. «Schichtauftrag · HF · Fr 20.11.2026 18:20 – Fr 20.11.2026 18:30 (…) · 4051 Basel»).
+ * A span from an earlier day starts at 0, one into a later day ends at 1440; lines without a span are ignored. Every
+ * order counts, taken or not: a superset of the nurse's live takes is safe (it only moves the slot later).
+ */
+export function busyFromOrderLines(lines: readonly string[], day: string): BusyMinutes[] {
+  const out: BusyMinutes[] = [];
+  for (const line of lines) {
+    const m = ORDER_SPAN.exec(line);
+    if (!m) continue;
+    const fromDay = `${m[3]}-${m[2]}-${m[1]}`;
+    const toDay = `${m[8]}-${m[7]}-${m[6]}`;
+    if (fromDay > day || toDay < day) continue;
+    const a = fromDay < day ? 0 : Number(m[4]) * 60 + Number(m[5]);
+    const b = toDay > day ? 24 * 60 : Number(m[9]) * 60 + Number(m[10]);
+    if (b > a) out.push([a, b]);
+  }
+  return out;
+}
+
+/**
+ * Path 5 (HD-2): the day of the week whose Rhein 2 Früh cell the home orders externally. `candidates` are the week's
+ * days (YYYY-MM-DD, in screen order) whose cell still shows «Auftrag vorbereiten»; `usedDays` the client's order days
+ * read in /order (`orderDaysFromLines`). Returns null when no candidate fits; the caller then tries the next week.
+ *
+ * staging-smoke 45656894809 and 45669102936 (raw staging rows read 2026-11-25): a /order order of path 1 (07:00–15:30)
+ * is not a gap order, so the home's Früh cell of that day still offers «vorbereiten»; but the Basel nurse holds its take,
+ * so the database correctly offers the path-5 order to no team (CGR-224, `no_member_available`) and the cell reads «K».
+ * Any order of the client on the day excludes it (superset-safe, as `freeDayOffset`).
+ */
+export function path5GapDay(candidates: readonly string[], usedDays: ReadonlySet<string>): string | null {
+  return candidates.find((d) => !usedDays.has(d)) ?? null;
+}
+
+/**
+ * STG-SMK-P5 (staging-smoke 46268765547 on d85b8c2f and 46268848386 on fd956028, path 5 red «no Rhein 2 Früh gap free
+ * of client orders in 26 weeks»): paths 1 and 2 take the first free day from 40 and 75 and so fill used days forward
+ * without a gap; no smoke order can be withdrawn after a take. On 2026-11-29 (read-only aggregate on navora-staging)
+ * every day from today + 120 to today + 330 held a client order (377 orders, first free day today + 344). The fixed
+ * run-number start of path 5 (120 + 7·n) and its 26 weeks lay wholly behind that front. So the search starts at the
+ * first day free of client orders from the run-number offset (`freeDayOffset`, unbounded, superset-safe) and walks its
+ * weeks from there. Returns that day (YYYY-MM-DD, Zurich); the caller takes its week. Test code only: no app change.
+ */
+export function path5StartDay(nowMs: number, from: number, usedDays: ReadonlySet<string>): string {
+  return zurichDay(nowMs, freeDayOffset(nowMs, from, usedDays));
+}
+
+/** Path 5 tries at most this many weeks in a row before it fails (never skips): a sanity stop, not a window. */
+export const PATH5_MAX_WEEKS = 26;
+
+/**
+ * HD-3b-F-MONAT-STG path 18 (brief HEIM-DP-R R1): the shift codes one cell of the month grid shows (`monthCode` in
+ * src/features/home-plan/rules.ts): «F», «(F)» (assigned, does not count), «F!» (rule warning), «F/N», «A» (absent),
+ * «A (F)». An empty cell has none. Read from what the home lead sees, never from the database.
+ */
+export function monthCellCodes(text: string): string[] {
+  const t = text.trim();
+  const inner = /^A(?:\s*\((.*)\))?$/.exec(t);
+  const codes = inner ? (inner[1] ?? "") : t;
+  if (codes === "") return [];
+  return codes.split("/").map((c) => c.trim().replace(/!$/, "").replace(/^\((.*)\)$/, "$1")).filter((c) => c !== "");
+}
+
+/** Path 18: months of its own, 1700 days and more ahead (path 16 uses 1300 to about 1510), one month per run number. */
+export const PATH18_FIRST_DAY = 1700;
+/** Path 18 moves on by one month while the chosen month already shows a shift (a failed earlier reset), at most this often. */
+export const PATH18_MAX_MONTHS = 6;
+
+export function path18FirstDayOffset(dayOffset: number): number {
+  if (!Number.isInteger(dayOffset) || dayOffset < 40) throw new RangeError("path18FirstDayOffset: a smokeDayOffsets day (40 or more)");
+  return PATH18_FIRST_DAY + 31 * (dayOffset - 40);
+}
+
+/** One option of a row's person select in the stored proposal: its value (a person id, "" = «— Dienst entfernen —»). */
+export type HandOption = { value: string; text: string };
+/** The hand change path 18 makes: another person on row `index` (`to` is the name the lead sees), else removal of row 0. */
+export type HandChange = { kind: "person"; index: number; value: string; to: string } | { kind: "removed"; index: number };
+
+/**
+ * HD-3b-F-MONAT-STG path 18 fix (PO decision variant (a), #2057 comment 7323236565): the one row path 18 changes by hand.
+ * The first option of a row is the proposed person (`handChoices` in src/features/home-plan/proposal.ts puts it first),
+ * "" is «— Dienst entfernen —». (1) If a row offers another person, the first such row gets that person (one with the
+ * grade the shift still needs first, i.e. without «·» after the name; else any other person). (2) Only if no row offers
+ * one, row 0 is removed by hand (always allowed, the same hand change as path 13's fallback). No rows: throws (the path
+ * asserts the proposal has rows before). Test code only.
+ */
+export function path18HandChange(rows: ReadonlyArray<ReadonlyArray<HandOption>>): HandChange {
+  if (rows.length === 0) throw new RangeError("path18HandChange: the proposal has no row");
+  for (let i = 0; i < rows.length; i++) {
+    const others = rows[i].slice(1).filter((o) => o.value !== "");
+    const other = others.find((o) => !o.text.includes("·")) ?? others[0];
+    if (other) return { kind: "person", index: i, value: other.value, to: other.text.replace(/\s*·.*$/, "").replace(/\s*\([^)]*\)\s*$/, "").trim() };
+  }
+  return { kind: "removed", index: 0 };
+}
+
+/** Path 18: the Mondays of every week that has at least one day in `from`..`to` (ISO dates, `from` <= `to`). */
+export function mondaysOverlapping(from: string, to: string): string[] {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) {
+    throw new RangeError("mondaysOverlapping: two ISO dates, from <= to");
+  }
+  const out: string[] = [];
+  for (let d = isoMonday(from); d <= to; d = isoAddDays(d, 7)) out.push(d);
+  return out;
+}
+
+function isoAddDays(date: string, n: number): string {
+  const t = new Date(`${date}T12:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().slice(0, 10);
+}
+
+function isoMonday(date: string): string {
+  const wd = new Date(`${date}T12:00:00Z`).getUTCDay(); // 0 = Sunday
+  return isoAddDays(date, wd === 0 ? -6 : 1 - wd);
+}
+
+/**
+ * HEIM-DP-R R6 (founder 2026-12-01 ca. 21:40, live to `eng`, «Ja, messen und bis 60 s warten»): the longest the smoke
+ * waits for the complete answer of one server action. Measured on `navora-staging` (Render plan free, CPU limit 0.15):
+ * a month proposal needs 6.1–7.4 s of solver time alone (app log `draft.proposed`, 2026-12-01 19:12–19:32 UTC), plus
+ * the database write and the page it renders; the former fixed 20 s on the next screen was shorter than that answer.
+ * A budget, not a retry: one click, one answer, its duration in the log; no assertion is relaxed.
+ */
+export const ACTION_BUDGET_MS = 60_000;
+
+/** R6: how long after a click a POST must have started to count as a server action (else the click was a link). */
+export const ACTION_START_GRACE_MS = 3_000;
+
+/**
+ * R6 fix (staging-smoke 46772397903, job 143091631933, path 1 on 636fde95): after the server's status line arrived
+ * (HTTP 200 after 585 ms), Playwright's `response.finished()` never settled and the path ran into its 180 s test
+ * timeout. The body of an answer can stay open when the page leaves it (the action redirects and the document is
+ * replaced), so its end is no proof of anything. The wait for the body is therefore bounded: at most BODY_SETTLE_MS
+ * and never past ACTION_BUDGET_MS. 2 s, not 15 s (staging-smoke 46780992723 on 1627b93b): 39 of 107 answers never
+ * closed their body, so each cost the whole bound (paths 7 and 8 took 3.3 and 3.9 min, a full run nears the 90 min job
+ * limit); the bodies that did close did so within 2.6 s; before R6 the smoke waited for the status line only, green. The status line is still required within the budget (else the path is red), and every
+ * assertion after the click still decides the step; nothing is skipped or relaxed.
+ */
+export const BODY_SETTLE_MS = 2_000;
+
+/** The time left for the body of one answer: BODY_SETTLE_MS, cut to what is left of ACTION_BUDGET_MS, never below 0. */
+export function bodySettleBudget(elapsedMs: number): number {
+  return Math.max(0, Math.min(BODY_SETTLE_MS, ACTION_BUDGET_MS - elapsedMs));
+}
+
+/**
+ * Waits for `finished` (Playwright `response.finished()`) at most `budgetMs`. «complete» when it settled (resolved or
+ * rejected: the status line is already known), «open» when the budget ran out first. Never waits longer than the budget.
+ */
+export async function settleBody(finished: Promise<unknown>, budgetMs: number): Promise<"complete" | "open"> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const open = new Promise<"open">((resolve) => {
+    timer = setTimeout(() => resolve("open"), Math.max(0, budgetMs));
+  });
+  const done = finished.then(() => "complete" as const, () => "complete" as const);
+  try {
+    return await Promise.race([done, open]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
+/**
+ * HEIM-ACL paths 19–21 (founder decision FE-148): the three station accounts the founder makes by hand on staging
+ * (FE-067; e-mail confirmed, own password). Their passwords come only from these two repository secrets. Like
+ * `smokeAccounts` it never skips: a missing secret fails the path and names only the variable names.
+ */
+export const STATION_SMOKE_EMAILS = Object.freeze({
+  stationLead: "stationsleitung.test@navora.test",
+  stationLeadB: "stationsleitung2.test@navora.test",
+  staff: "mitarbeit.test@navora.test",
+});
+export const STATION_PASSWORD_VARS = Object.freeze({
+  stationLead: "STAGING_SMOKE_PW_STATIONSLEITUNG",
+  stationLeadB: "STAGING_SMOKE_PW_STATIONSLEITUNG2",
+  staff: "STAGING_SMOKE_PW_MITARBEIT",
+});
+export type StationSmokeRole = keyof typeof STATION_SMOKE_EMAILS;
+
+export function stationSmokeAccounts(env: Env): Record<StationSmokeRole, { email: string; password: string }> {
+  const roles = Object.keys(STATION_PASSWORD_VARS) as StationSmokeRole[];
+  const missing = roles.filter((r) => !(env[STATION_PASSWORD_VARS[r]] ?? "").trim()).map((r) => STATION_PASSWORD_VARS[r]);
+  if (missing.length) throw new Error(`staging-smoke: missing secrets ${missing.join(", ")}`);
+  const out = {} as Record<StationSmokeRole, { email: string; password: string }>;
+  for (const r of roles) out[r] = { email: STATION_SMOKE_EMAILS[r], password: (env[STATION_PASSWORD_VARS[r]] as string).trim() };
+  return out;
+}
+
+// ── TEAM-1 path 23 (brief docs/agents/briefs/TEAM-1.md, C2–C4, C7): the outpatient chain of a self-organised team. ──
+
+/**
+ * TEAM-1 C1: the Operations account of Testorganisation S. Its password is set only by the founder as a repository
+ * secret (FE-086b (1)); until then path 23 is a precondition of its own (scripts/staging-smoke-preconditions.mjs).
+ */
+export const TEAM_FLOW_EMAILS = Object.freeze({ ops: "opsbs.test@navora.test", assist: "assistbs.test@navora.test" });
+// TEAM-1 C5 (founder set both secrets 2026-12-06 00:40, `staging-accounts` run 47583705591): the care assistant of
+// Testteam Basel signs one visit and the registered nurse countersigns it (F7). Both secrets are one precondition.
+export const TEAM_FLOW_PASSWORD_VARS = Object.freeze({ ops: "STAGING_SMOKE_PW_OPSBS", assist: "STAGING_SMOKE_PW_ASSISTBS" });
+export type TeamFlowRole = keyof typeof TEAM_FLOW_EMAILS;
+
+export function teamFlowAccounts(env: Env): Record<TeamFlowRole, { email: string; password: string }> {
+  const roles = Object.keys(TEAM_FLOW_PASSWORD_VARS) as TeamFlowRole[];
+  const missing = roles.filter((r) => !(env[TEAM_FLOW_PASSWORD_VARS[r]] ?? "").trim()).map((r) => TEAM_FLOW_PASSWORD_VARS[r]);
+  if (missing.length) throw new Error(`staging-smoke: missing secrets ${missing.join(", ")}`);
+  const out = {} as Record<TeamFlowRole, { email: string; password: string }>;
+  for (const r of roles) out[r] = { email: TEAM_FLOW_EMAILS[r], password: (env[TEAM_FLOW_PASSWORD_VARS[r]] as string).trim() };
+  return out;
+}
+
+/**
+ * TEAM-1 C3: the synthetic names of one path-23 run. Each run makes its own referral and client, so no row of another
+ * run or path is read back as its own: the run number, the attempt and the Zurich minute make the key; name fields get
+ * it as letters (a = 0 … j = 9, since a person's name holds no digits), the referral title as digits. Every name says
+ * «Test».
+ */
+export function path23Names(runNumber: number, attempt: number, nowMs: number): { title: string; first: string; last: string } {
+  const run = Number.isInteger(runNumber) && runNumber > 0 ? runNumber : 0;
+  const att = Number.isInteger(attempt) && attempt > 0 ? attempt : 1;
+  const key = `${run}${att}${zurichMinuteOfDay(nowMs).toString().padStart(4, "0")}`;
+  const letters = key.replace(/\d/g, (d) => String.fromCharCode(97 + Number(d)));
+  return { title: `Testlauf Teamablauf ${key}`, first: "Test", last: `Teamablauf${letters}` };
+}
+
+/**
+ * TEAM-1 (ADR-113, as BD-2 `durchgangSlots`): path 23 plans its two visits today and in the future and sets their
+ * times back by up to 120 minutes (F3, Q-BD-1 (A)), so it runs only between 02:20 and about 22:00 Zurich. Outside that
+ * window it refuses with this message (never a skip, never a false red that reads like a product break).
+ */
+export const PATH23_WINDOW_REFUSAL =
+  "staging-smoke path 23: Vorbedingung fehlt: zu nahe an Mitternacht (the visits and their time corrections must stay on one Zurich day; runs 02:20–22:00)";
+
+/** «12 abrechenbare Einsätze · A 45 min …» of the team's billing preview → 12; null when the line has no count. */
+export function billableVisitCount(text: string): number | null {
+  const m = /(\d+) abrechenbare Einsätze/.exec(text);
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * TEAM-1 C5: the care assistant's visit of path 23, category C only (by the PROPOSED QUAL1 matrix she may perform C1,
+ * not A1; synthetic, no rule set here). It is planned in the 15 minutes between the assessment and the care visit, so
+ * no slot of the run moves and the day window of TEAM-1-F1 stays as it is. Planned minutes = the slot = the corrected
+ * care time, so the billable minutes are not scaled and stay above the 10-minute minimum of `billing_rules`.
+ */
+export const DELEGATED_MINUTES = 15;
+
+/**
+ * F3 corrections of the care assistant's visit, set a few minutes after the assessment's corrections (T1 ≥ T0) and
+ * before the nurse's care visit's corrections (T2 ≥ T1): departure 60, start 55, completion 40 minutes back. In effective
+ * time the sequence is assessment (completed T0 − 65) → care assistant (T1 − 60 … T1 − 40) → care visit (from T2 − 40),
+ * so no two visits of the client overlap (CGR-180 (1) applied to three visits). Synthetic test values, no care rule.
+ */
+export const DELEGATED_BACK = Object.freeze({ departed: 60, started: 55, completed: 40 });
+
+/** The care assistant's slot: from the assessment's end to the care visit's start; null if that gap is not 15 min. */
+export function path23DelegatedSlot(slots: { assessment: { from: string; to: string }; care: { from: string; to: string } }): { from: string; to: string } | null {
+  const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  return min(slots.care.from) - min(slots.assessment.to) === DELEGATED_MINUTES ? { from: slots.assessment.to, to: slots.care.from } : null;
+}
+
+/**
+ * TEAM-2 A4 (brief docs/agents/briefs/TEAM-2.md, option C): the synthetic names of one path-24 run, built like
+ * path23Names (run number, attempt, Zurich minute; letters in the name fields) with its own words, so neither path ever
+ * reads the other's referral, case or client as its own. Every name says «Test».
+ */
+export function path24Names(runNumber: number, attempt: number, nowMs: number): { title: string; first: string; last: string } {
+  const { title, last } = path23Names(runNumber, attempt, nowMs);
+  return {
+    title: title.replace("Testlauf Teamablauf ", "Testlauf Teamabwesenheit "),
+    first: "Test",
+    last: last.replace(/^Teamablauf/, "Teamabwesenheit"),
+  };
+}
+
+/** TEAM-2 A4: the path-24 refusal outside its day window (never a skip; the verdict class is TEAM-1-F1's). */
+export const PATH24_WINDOW_REFUSAL =
+  "staging-smoke path 24: Vorbedingung fehlt: zu nahe an Mitternacht (the needs-assessment visit and its time corrections must stay on one Zurich day)";
+
+/**
+ * TEAM-2 A4: the released visit of path 24 is a 30-minute category-C visit at midday (C1 «E» for the care assistant and
+ * for the registered nurse in the PROPOSED, synthetic QUAL1 matrix; no rule set here). Midday keeps it clear of a night
+ * take (22:00–07:00) that began the evening before; a day on which the nurse holds any take is skipped (path24Days).
+ */
+export const PATH24_SLOT = Object.freeze({ from: "12:00", to: "12:30" });
+export const PATH24_MINUTES = 30;
+
+/**
+ * TEAM-2 A4: candidate days for the released visit, 2 to 12 days ahead: inside the 14 days «Offen im Team» lists from
+ * the shown day (0046), far enough ahead that OPS1's 24-hour uncovered rule and a late-cancellation exception at the
+ * clean-up (the case is closed, which cancels the planned visit) do not apply. The spec takes the first day on which the
+ * nurse holds no take, because a take overlapping the visit refuses her take-over (`member_take_window`, CGR-289 (c)).
+ */
+export function path24Days(nowMs: number): string[] {
+  return Array.from({ length: 11 }, (_, k) => zurichDay(nowMs, k + 2));
+}
+
+/**
+ * TEAM-2 A4 clean-up: «Mi., 09.12. 12:00 – Mi., 09.12. 12:30» (formatAbsencePeriod) of a path-24 absence matches; a
+ * whole-day absence or another time does not. Used to withdraw only this path's own absences (and those an aborted
+ * earlier run left), never another absence of the care assistant.
+ */
+export function isPath24AbsenceText(text: string): boolean {
+  const day = String.raw`(\d{2}\.\d{2}\.)`;
+  const m = new RegExp(`${day} ${PATH24_SLOT.from} – \\S+ ${day} ${PATH24_SLOT.to}`).exec(text);
+  return m !== null && m[1] === m[2];
+}
