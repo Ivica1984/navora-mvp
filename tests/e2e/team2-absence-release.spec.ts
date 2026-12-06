@@ -267,12 +267,15 @@ test("TEAM-2 A2/A3: a released A-minutes visit nobody takes stays open and flagg
   const otherDb = await asPerson(OTHER_ORG_NURSE);
   expect(await openRows(otherDb, slot.day, id), "A3: not in her open list").toHaveLength(0);
   const otherTake = await otherDb.rpc("take_open_visit", { p_visit_id: id, p_idempotency_key: crypto.randomUUID() });
-  expect((otherTake.data as { result?: string } | null)?.result ?? "error", "A3: another organisation is refused").not.toBe("ok");
+  // CGR-335 minor (cra 2026-12-06 00:47): an explicit refusal, never a transport error that merely is «not ok».
+  expect(otherTake.error, "A3: the call itself succeeds for another organisation").toBeNull();
+  expect((otherTake.data as { result?: string } | null)?.result, "A3: another organisation is rejected (not a member)").toBe("rejected");
 
   // A3: the client account cannot take it.
   const clientDb = await asPerson(CLIENT);
   const clientTake = await clientDb.rpc("take_open_visit", { p_visit_id: id, p_idempotency_key: crypto.randomUUID() });
-  expect((clientTake.data as { result?: string } | null)?.result ?? "error", "A3: the client account is refused").not.toBe("ok");
+  expect(clientTake.error, "A3: the call itself succeeds for the client account").toBeNull();
+  expect((clientTake.data as { result?: string } | null)?.result, "A3: the client account is rejected (not a member)").toBe("rejected");
 
   // Nothing above changed it: still nobody responsible.
   const nurseDb = await asPerson(NURSE);
