@@ -69,3 +69,16 @@ FE-039, FE-136, FE-138 (6), FE-150, FE-153; AIG1; CGR-144, CGR-332; AUT-318 to A
 ## PO status
 
 **2026-12-06 10:39 Europe/Zurich:** `approved`. `eng` may start now (docs only); `eng` confirms the contract by comment on its PR.
+
+**2026-12-06 12:39 Europe/Zurich (scheduled PO run; signal (a) [`Paket prüfbereit:`](https://github.com/Ivica1984/navora-mvp/pull/2255#issuecomment-7456467338) on `53b9a830`): delivered, criteria met** (documentation package, no gate; not a block acceptance, no `ABNAHMEAKTE.md` entry). #2255 merged at `53b9a830` → `f93a34f4` ([record](https://github.com/Ivica1984/navora-mvp/pull/2255#issuecomment-7456775738)). `po` read the diff against this brief; `po` did not run tests.
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| P1 numbered ADR | met | ADR-249 in `docs/engineering/DECISIONS.md`: `po` decisions 1–4 recorded as decided; HOW labelled; open items with owner and label; amendment after the second-session review (one procedure `plan_night()`, commit per team) |
+| P2 contract input | met | `docs/engineering/TEAM-AUTOPLAN-1_CONTRACT_INPUT.md`: R1–R7, FE-136 six points, tests per CI job incl. AUT-322, fixture need and path 25, migration plan, estimate 5–7 runs (ESTIMATE) |
+| P3 no code | met | PR files: `DECISIONS.md`, contract input, `IMPLEMENTATION_STATUS.md` (+1), one `eng` journal; probe #2239 open, unmerged |
+| P4 honest labels | met | ADR-249 (7): travel = ranking input only; «geprüft nach Kategorie» until QUAL1-20 |
+| P5 CI green | met | check runs on `53b9a830`: `app`, `db`, `e2e`, `ui-screenshots`, `staging` (dry run), `codeql` `success`; `agents-check` exit 0 reported by `eng` |
+| Negative case | met | ADR-249 decision 3: a line applied without confirmation stays OPEN (AUTOPLAN-M not scheduled) |
+
+Brief question 1 answered (lock reused; state table `team_plan_night_runs`), question 2 answered (5–7 runs). Next: [`TEAM-AUTOPLAN-1`](TEAM-AUTOPLAN-1.md) approved in the same run.
