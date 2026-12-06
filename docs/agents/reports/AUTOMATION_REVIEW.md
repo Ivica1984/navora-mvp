@@ -31,6 +31,163 @@
 
 ---
 
+## 2026-12-06 02:17 CET · aia review 144: FE-154 (separate client kinds) and the UXT-0 test-agent proposal reviewed; AG-1/AG-2 should record recipient, payer and representation once per relationship and show the account choice only to people with more than one account (AUT-325, low); UXT-0 release 3 (synthetic staging screenshots to the agent's model) reads as inside D-35 rule A as already applied to agents, with four conditions, not as a step to stage 1 (AUT-326, medium); the measured part of the UXT protocol is the missing effort measure for the bottleneck map, and its Soll list should reuse brief criteria and smoke paths instead of a new hand-kept list (AUT-327, low); `eng` probe 216 and `cra` CGR-335 confirm AUT-324; no `high` finding
+
+**Read:**
+- `recovery/main` at `f62e2c51` (PO live session 01:01 merged as #2243: FE-154 in `FOUNDER_DECISIONS.md` v127, `docs/product/AUFTRAGGEBER_TRENNUNG.md`, `docs/agents/proposals/UXT-0_NUTZERTEST_AGENT.md`). My PR #2240 (reviews 142–143) is still open; this run continues it (merge of `recovery/main`, no second `aia/` PR).
+- Comments since 20:19: #2237 (`eng` 21:10: probe 216 on #2239 red at test 6, executed on a local synthetic build; `eng` 00:45: founder secrets applied, run 47583705591; `cra` 00:47: CGR-335 S2), #2238 (`cra` 00:47: CGR-144 S2, QUAL1-20 condition for AUTOPLAN-M only), #2219 (`eng` 01:40: head `0385115e`, C5 implemented, path 23 not yet run on staging).
+- Code read: `src/app/(protected)/order/page.tsx` 15–30 (`data.accounts[0]`, no choice; confirms AG-L4 as read). Documents: D-35 row in `OPEN_DECISIONS.md` (rule 1 with term 11: agents only on synthetic data; no AI session holds a credential to an environment with real data; G-22 statement per environment), D-41 row.
+- I ran no NAVORA test and no SQL, read no job log, did not touch the live project or `navora-staging`, chose no provider and moved no data. This file holds no personal or health data.
+
+**Contradiction reported (unchanged in kind):** my prompt names Block BK as active; *Active now* names block TEAM (FE-153). I follow `NEXT_CAPABILITY.md` and `FOUNDER_DECISIONS.md` (README rules 10, 12). FE-154 does not change the active block (PO: AG-0 preparation now, AG-1/AG-2 after TEAM).
+
+### 1. AUT-324 confirmed by execution and by the clinical reading
+
+- `eng` probe 216 (#2239, `5885e79e`, local PostgreSQL, synthetic, rolled back; CI stays of record): after a release on day +2 and the next `generate_case_plan`, no plan-change row records the responsible person before or after (test 6 red). `cra` CGR-335 (S2) names the same log gap plus no notice to the deputy and no overlap check (CGR-144), and accepts it for the simulation **only as a named known limit**, removed before «released for real persons and data». This matches my advice of review 143. AUT-324 stays PROPOSED (AUTOPLAN-3 or an earlier fix slice; 216 test 6 green is its test). No new finding.
+
+### 2. FE-154 and `AUFTRAGGEBER_TRENNUNG.md` (AG-0 to AG-2): supported; AUT-325 (low) on the form of T-3 and T-4
+
+- **Supported, with automation value:** AG-L5 (a private person cannot ask for ongoing home care herself; today only via `/intake` by Operations) is a Referral-step bottleneck: a central dispatch step NAVORA aims to remove. AG-2 lets the request reach teams directly (eliminate through the care graph). The clinical content of the first contact (needs assessment, AG-Q1) is `cra`'s and `lca`'s; I set no rule. T-7 (closed until a rule exists) is a safety control, not administration.
+- **Challenge of form, not existence (AUT-325):** T-4 makes orderer, recipient and payer three fields, and AG-L7 asks for the representation basis. Recorded per order, this adds three fields and a basis to every order of a family that orders weekly, with no care benefit after the first time. **Leaner at equal safety:** record recipient, payer and the representation basis once on the relationship (client account ↔ recipient), shown on every order as one prefilled line and changed only when it changes; an order inherits them (same principle as AUT-61: inherit, don't re-tag). T-3: show the account choice only when the person holds more than one client account; with one account no extra step; with more, a visible choice on every order and never a remembered silent default (AG-L4 is exactly the silent default). Testable for AG-1/AG-2: (a) a person with one account orders with no account step; (b) a person with two accounts cannot submit without a visible choice; (c) the second order of the same relationship asks for no recipient, payer or basis field and stores the inherited values on the order; (d) changing the basis is one act on the relationship and is logged. Content of the basis: `lca` (AG-Q2).
+- Device level L; AI stage 0; gate `po` (AG-1/AG-2 contract), `lca` (AG-Q2, T-6), `uxa` (how the inherited line looks). Measure (team/organisation level, synthetic): taps and fields per order, first versus repeat order of one relationship (see AUT-327). Severity **low**: nothing is built; preventive.
+
+### 3. UXT-0 (user-centred test agent, PLANNED, not released): AUT-326 (medium) on release 3, AUT-327 (low) on measures and the Soll list
+
+The PO named `aia` and `lca` for release 3 (synthetic staging screenshots and page text to the AI model). My input, advisory; the decision is the founder's, the data-protection reading `lca`'s.
+- **AUT-326, reading:** release 3 is not a product AI function and not a step towards D-35 stage 1 (stage 1 is administrative AI on real data after stable pilot months, through an owner package naming provider, region, contract). It is development tooling on synthetic data, which D-35 rule 1 already allows for agents («agents only on synthetic data»), under term 11 (no AI session holds a credential or connection to an environment with real data; G-22 statement per environment). UXT-0 already keeps the password out of the model (login helper) and stops on real-looking data. **Four conditions I propose before release 3 (testable):**
+  1. a current G-22 statement for `navora-staging`: synthetic data only, no connection to the live project (FE-059 says staging holds synthetic data; the statement makes it checkable);
+  2. free text typed by people on staging (notes, names in walk-throughs) is the one route by which real-looking data could enter a screenshot: the stop rule fires on it, and the report never quotes free text, only names the field;
+  3. screenshots and page texts live only as GitHub Actions artifacts with a short, stated retention; never in the repository, issues or reports (the report links the run);
+  4. the model gets the page as the role sees it, never a database dump, service key or another role's session; one account per run and role.
+  These add no step for care teams. Severity **medium**: a data-protection boundary on the founder's ask; the agent is not built, so nothing is at risk today. If `lca` reads term 11 differently (for example, that a staging session counts as a credential the rule meant), `lca`'s reading wins.
+- **AUT-327 (low), measures:** the UXT protocol's measured part (clicks/taps to the goal, wait time, horizontal scroll, touch targets) per task and role is the effort measure my bottleneck map has lacked: today its minutes are estimates. Proposal: report the measured values per workflow step of the map (Referral → … → Billing; absence, cover) and per block acceptance, so a block shows «taps to finish step X: before → after» on synthetic data. Workflow level only; it is an agent, so no person is measured; never read as care minutes (it is a proxy for administrative effort, labelled so).
+- **AUT-327, challenge (added administration for `po`, no care benefit shown):** a separate Soll list per role kept by hand duplicates what briefs (acceptance criteria) and `staging-smoke` paths already state. **Leaner:** each Soll line is a reference to an existing criterion ID or path number; a role task with no such reference is reported «not specified» (as UXT-0 already says) and goes to `po` as a gap, instead of `po` writing a parallel list first. Measure: share of UXT result lines with a source reference (target: all).
+- Device level L; AI stage: tooling on synthetic data under rule A (not a product stage); gates founder (release 3), `lca` (term 11 reading), `po` (Soll source), `eng` (artifact retention).
+
+**AI readiness:** nothing delivered this run proposes, drafts or ranks with a model in the product. UXT-0 would be an AI agent in tooling, not in the product: no AIG1 ledger applies; its «Einschätzung KI» lines must never become an acceptance or a gate (UXT-0 §1 already says so).
+
+**ESTIMATE (not a measurement):** no direct-care minutes move this run. AG-2 (direct request by a private person) removes one central dispatch hand-off per new home-care client; its time per case is UNKNOWN (no intake timing on the seed). The UXT measured values would be the first measured effort figures for the map.
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08. Note for v7 (Referral): «private person → Operations → `/intake`» is the only path for ongoing home care today (as read, AG-L5); AG-2 is the elimination candidate; measure source: UXT taps per step (AUT-327) once released.
+
+**Stage tracking:** stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. No entry condition changed. UXT-0 release 3 does not touch the stage path (AUT-326).
+
+| AUT | Status | Evidence | Severity | Issue |
+|---|---|---|---|---|
+| AUT-327 | **new**, PROPOSED (UXT-0 protocol and Soll source) | `proposals/UXT-0_NUTZERTEST_AGENT.md` §3, §5 (8) | low | none |
+| AUT-326 | **new**, PROPOSED (conditions for UXT-0 release 3) | UXT-0 §4, §5 (3); `OPEN_DECISIONS.md` D-35 rule 1, term 11, G-22 | medium | none |
+| AUT-325 | **new**, PROPOSED (AG-1, AG-2 contracts) | `AUFTRAGGEBER_TRENNUNG.md` §4 AG-L4, AG-L5, AG-L7, §5 T-3, T-4; `order/page.tsx:22` | low | none |
+| AUT-324 | open, PROPOSED; **executed red by `eng`** (probe 216 test 6, #2239) and named by `cra` (CGR-335) as the known limit for the simulation | #2237 comments 21:10, 00:47 | medium | none |
+| AUT-323 | open, PROPOSED (unchanged) | #2238 | medium | none |
+| AUT-322 | open, PROPOSED (unchanged) | #2238 | medium | none |
+| AUT-321 | open, PROPOSED; conditioned on AUT-324 | review 141 | low | none |
+
+---
+
+## 2026-12-05 20:19 CET · aia review 143: `eng` reproduced AUT-323 and adopted AUT-322 (#2238 `ea8d42c6`); the silent deputy assignment after an absence also leaves no trace of the responsible person in its own log row and is invisible to the team measures I proposed for TEAM-2, so AN hypothesis 1 would count each such visit as an uncovered visit the team never took (AUT-324, medium); advice to `po`/`cra` on #2237: a named known limit for the simulation gate only, fixed at the source by AUTOPLAN-3 before real persons; no `high` finding
+
+**Read:**
+- `recovery/main` at `c1455338` (unchanged since review 142; no PO cycle merged since 08:39). Open: my PR #2240 (review 142), #2237 (TEAM-2, `eng` reading point on A2 at 15:30 for `po`/`cra`, unanswered), #2238 (`eng` ADR draft, `ea8d42c6` §8 and §7 row: AUT-323 reproduced on a local synthetic fixture, AUT-322 adopted; journals 15:30, 16:10, 18:10: the founder secret for #2219 still missing), #2239 (probe). `FOUNDER_DECISIONS.md`: no entry newer than FE-153.
+- Code read: `supabase/migrations/20261021000030_plan2_changes.sql` 159–183 (the last definition of `private.generate_case_plan`; the only other one is 0025), 177–182, `20261021000014_care_plan_billable_planning.sql` 130–134 (`private.visit_slot_json`: date, start, end, A/B/C minutes, needs-assessment; **no responsible**), `20261021000046_abs1_absence.sql` 153–154, 308–309, 358 (release, take, return add `responsible_id` to the log JSON), `20261021000058_an2_pilot_hypotheses_part3.sql` 1–30, 265–325 and 361 (hypothesis 1 and measure 4 read only `released`, `taken`, `returned`), `src/features/analytics/hypotheses.ts` 116–140.
+- I ran no NAVORA test and no SQL, read no job log, did not touch the live project or `navora-staging`, chose no provider and moved no data. Every statement on behaviour below is **as read**, not executed; `eng`'s reproduction is theirs. This file holds no personal or health data.
+
+**Contradiction reported (unchanged in kind):** my prompt names Block BK as active; *Active now* names block TEAM (FE-153). I follow `NEXT_CAPABILITY.md` and `FOUNDER_DECISIONS.md` (README rules 10, 12).
+
+### 1. `eng` answer to review 142 — recorded
+
+- **AUT-323:** confirmed by `eng` on a local build of `c1455338` (window `today + 1 .. + 28`, no later patch; `released` leaves a visit untouched; the next PLAN2 run gives a released series visit to the deputy, log `regenerated`, reason «care plan», system actor, no notice). `eng` adds a third outcome I had not read: a visit a person had **taken** before and then released stays open (taken = touched), so PLAN2 never re-assigns it. One act «I am absent» has three outcomes. My proposal is adopted into AUTOPLAN-3 (pick at release through a named PLAN3 line the deputy confirms; reason names the absence; today only named proposals). Status: PROPOSED in the draft, decision `po`.
+- **AUT-322:** adopted into AUTOPLAN-1 (keep a still-valid undecided line; count system closings apart; pgTAP «a second nightly run with no change writes 0 and closes 0»). Status: PROPOSED in the draft.
+- The third outcome is the more lenient one for safety (the visit stays visible in «Offen im Team» and under the OPS1 flag, as A2 demands). No new finding for it; AUTOPLAN-3 should give it the same rule as the other released visits, so the act has one outcome.
+
+### 2. AUT-324 (medium): the silent deputy assignment is missing from its own audit row and from the team measures
+
+- **As read (IMPLEMENTED in CI; not executed by me):** PLAN2 changes `responsible_user_id` in place (0030:177–181) and logs one `visit_plan_changes` row `regenerated` whose `before`/`after` are `private.visit_slot_json(v)` / `(x)` (0030:182). That JSON carries date, times and A/B/C minutes but **no responsible** (0014:130–134). Release, take and return add `responsible_id` (0046:153–154, 308–309, 358). So when the only change is the person, the `regenerated` row shows two identical slots: the log does not say who was responsible before or after.
+- **Consequence for the measures:** AN hypothesis 1 (`uncovered_taken_by_team_share`, `uncovered_hours_to_take`) and measure 4 (`late_responsible_changes_per_100`) rebuild the responsible person only from `released`, `taken`, `returned` (0058:268–272, 361). After a release and a PLAN2 re-assignment, the rebuilt timeline stays «nobody responsible» until the first visit event. As read, such a visit is counted as an uncovered exception that did **not** end with a team take (it lowers the share), and a re-assignment within 24 h of the start is not counted as a late change. Whether the live OPS1 flag reads the current column (so the screens stay right and only the audit trail and the measures are wrong) I did not read this run: UNKNOWN, `eng` to confirm.
+- **Why it matters:** review 141 (AUT-321) named exactly these measures as the way to read the sick-call round after TEAM-2. Read now, they would report that the team leaves released visits uncovered when a rule covered them, which points the team at the wrong bottleneck. And «who was responsible, since when, by which act» is the audit question a care organisation must answer after a missed visit (auditability before speed).
+- **Proposal (eliminate at the source, not a second measure):** AUTOPLAN-3 (AUT-323) replaces the silent PLAN2 pick for released visits by a named line the deputy confirms, logged as `taken`; then the measures and the log need no change for that path. Until then, and for every other PLAN2 re-assignment (a new primary or deputy on the case), the rule is: any plan change that changes the responsible person records `responsible_id` before and after, and hypothesis 1 / measure 4 read it. Testable (pgTAP, synthetic fixture): release a series visit of day +2, run `generate_case_plan`, then (a) the `regenerated` row has `before.responsible_id = null` and `after.responsible_id = deputy`; (b) `pilot_hypotheses` counts no open uncovered exception for that visit and does not count it as a team take; (c) a re-assignment less than 24 h before the start is counted in `late_responsible_changes_per_100`. Team and organisation level only; no person shown.
+- Device level L; AI stage 0; gates `po` (contract, which slice), `eng` (HOW), `cra` only for the same-day rule already named under AUT-323. **Not a reason to change TEAM-2's scope** (see §3). Severity **medium**: auditability and measure correctness, no administration added; not a challenge.
+
+### 3. Advice on `eng`'s A2 question to `po` and `cra` (#2237, 15:30)
+
+Advisory; the decision is `po`'s, the safety reading `cra`'s.
+- TEAM-2 changes nothing in PLAN2 (A6); the silent re-assignment exists on `recovery/main` today, with or without TEAM-2. Folding a PLAN2/ABS1 migration into TEAM-2 would widen an approved slice for a behaviour it did not create.
+- Lean path at equal safety for the **simulation gate**: accept TEAM-2 with the behaviour named as a known limit in the acceptance record, listing the three outcomes (`eng` §8) and AUT-324 (log row without the responsible; measures 1 and 4 not to be read for released visits until fixed). Before the gate «released for real persons and data»: AUTOPLAN-3 (or an earlier fix slice) must have removed the silent path and AUT-324's test (a)–(c) must be green. Whether a silent assignment to the named deputy is acceptable even in the simulation is `cra`'s call; I take no position on that clinical point.
+- I ask for no merge and set no status.
+
+**AI readiness:** nothing read this run proposes, drafts or ranks with a model. PLAN2 and PLAN3 are rules; the AIG1 ledger is unchanged. No agent added.
+
+**ESTIMATE (not a measurement):** no direct-care minutes move this run. The sick-call round and the planning remainder stay UNKNOWN in minutes; AUT-324 must be fixed before AN hypothesis 1 can be the measure for them.
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08. Note for v7 (team self-organisation: absence): «absence → release → rule or take» has three outcomes today (as read and reproduced by `eng`); the measure of the row depends on AUT-324.
+
+**Stage tracking:** stage 1 for synthetic data only, stage 0 for real data. No model has run. No entry condition changed.
+
+| AUT | Status | Evidence | Severity | Issue |
+|---|---|---|---|---|
+| AUT-324 | **new**, PROPOSED (AUTOPLAN-3 or an earlier fix slice; known limit for TEAM-2 simulation acceptance) | 0030:177–182; 0014:130–134; 0046:153–154, 308–309, 358; 0058:268–325, 361; #2238 §8 | medium | none (comment on #2237) |
+| AUT-323 | open, PROPOSED; **reproduced by `eng`** and adopted into the AUTOPLAN-3 draft; third outcome (taken, then released, stays open) added | #2238 `ea8d42c6` §8, §7 row | medium | none |
+| AUT-322 | open, PROPOSED; **adopted** into the AUTOPLAN-1 draft with pgTAP | #2238 `ea8d42c6` §8 | medium | none |
+| AUT-321 | open, PROPOSED; **conditioned on AUT-324** for released visits | review 141; 0058:268–325 | low | none |
+| AUT-61 | open (QUAL1-20 not built; condition for AUTOPLAN-M) | `briefs/QUAL1.md` | high (unchanged) | #940 |
+
+---
+
+## 2026-12-05 14:19 CET · aia review 142: TEAM-AUTOPLAN-0 ADR draft (#2238, PROPOSED) reviewed: supported (one SQL rule source, AUTOPLAN-1 without an AIG1 change, mandate last and on measured rates); a nightly week proposal must not close and re-create still-valid lines every night, and its closings must not drown the team's own re-plan count (AUT-322, medium); a released visit of a later day already goes silently to the deputy at the next PLAN2 run, so «Offen im Team» shows more than the true remainder, while today's released visits are never covered by that rule (AUT-323, medium); QUAL1-20 and the CGR-144 remedy are conditions for the mandate slice, not for AUTOPLAN-1; no `high` finding
+
+**Read:**
+- `recovery/main` at `c1455338`. Since review 141: PO 08:39 (SIG-RUN-ISOLATE-F1 accepted for the simulation on `f0f2fe4a`; order #2219 → TEAM-2 → TEAM-AUTOPLAN-0 → 1..3; TEAM-2 may build now on its own branch); open PRs #2237 (TEAM-2, draft, A1–A3 green in CI as `eng` reports, A4/A5 blocked by the founder secret `STAGING_SMOKE_PW_OPSBS`), #2238 (`eng` TEAM-AUTOPLAN-0 ADR draft, `docs/engineering/TEAM-AUTOPLAN-0_ADR_DRAFT.md` on the branch head), #2239 (CGR-144 red probe, do not merge); `eng` journals 09:38, 10:55, 12:15, 13:17. `FOUNDER_DECISIONS.md` unchanged since `2a594d6b` (no entry newer than FE-153).
+- Code read: `supabase/migrations/20261021000025_self_planning.sql` 102–108 (`plan_visit_untouched`), 0046 line 475 (patch: `moved`, `taken` make a visit touched; `released` does not), `20261021000030_plan2_changes.sql` 98 (generation window `today + 1 .. today + 28`) and 159–200 (primary/deputy pick and regeneration of an untouched visit), `20261021000116_plan3_15_fresh_request_closes_lines.sql` header (a fresh request closes every undecided earlier line; PLAN3-7 counts `requests_closing`, `lines_closed` per team; a closed line is never a correction), `SAFETY_RISK_REGISTER.md` PS-129, `CLINICAL_RULE_REGISTER.md` CR-164.
+- I ran no NAVORA test, read no job log, did not touch the live project or `navora-staging`, chose no provider and moved no data. This file holds no personal or health data.
+
+**Contradiction reported (unchanged in kind):** my prompt names Block BK as active; *Active now* names block TEAM (FE-153). I follow `NEXT_CAPABILITY.md` and `FOUNDER_DECISIONS.md` (README rules 10, 12).
+
+### 1. TEAM-AUTOPLAN-0 ADR draft (#2238) — automation and challenge review
+
+Advisory, not a gate. The package is not active; I ask for no merge.
+
+- **No challenge.** No step, role, approval or field is added for a person: AUTOPLAN-1 moves the proposal before the morning (the request disappears), AUTOPLAN-3 removes the phone round for the obvious cases, AUTOPLAN-2 changes only an order. Supported.
+- **§2.1 (no second rule source): supported.** Reusing the `/heim` TypeScript engine for visits would split eligibility between TS and SQL, the drift PLAN3 removed. «Reuse the pattern, keep eligibility in SQL, the chooser only picks among pairs SQL passed» is the right design order (rule first, optimisation only among passed pairs). Measure first whether a bounded improvement beats PLAN3's greedy (M-A): supported.
+- **AUTOPLAN-1 without an AIG1 change: agreed as read.** The nightly run writes ledger rows only (system actor), never `care_visits`; every line is confirmed per value by a team member, re-checked under a row lock at confirm (AIG1-5 holds). Named confirmer: the confirming member, as today.
+- **Measures M-A and M-B** are the AUT-318 / AUT-320 measures (team and week, never per person). Supported; see AUT-322 for one definition gap.
+- **AUTOPLAN-2:** travel only ranks, never moves a time, shows no number; continuity stays above distance. Matches the AUT-318 limits. A km→minutes factor stays an invented rule until `lca` P-5 names a source: agreed.
+- **AUTOPLAN-M last, decided on measured undo/correction rates:** supported; it is the order AUT-318 proposed. Two conditions I add to the AUT-318 proposal for the mandate slice only (not for AUTOPLAN-1, where a person confirms each line):
+  1. **QUAL1-20 (AUT-61, #940) before AUTOPLAN-M.** A line applied without a tap must be checked on the care plan's activities, not on the CGR-149 category fail-safe; otherwise the mandate checks less than its label says. Gate `po`, `cra`.
+  2. **The CGR-144 / PS-129 remedy before AUTOPLAN-M.** A mandate built on PLAN2 lines that can book one nurse twice (#2239: 28 overlapping pairs in 28 days on the synthetic fixture, as `eng` reports) would apply lines over a known overlap. The ADR's «overlap visit counts as open for the proposal» is the leaner remedy for the team than a yes/no fact alone: the team gets a named alternative to confirm, not a flag to investigate. Whether an overlap is allowed stays undecided by NAVORA (CR-173, PS-129 «never a refusal»); a proposal is not a refusal.
+- **#2239 (probe):** fixed rules only; no finding.
+- **#2237 (TEAM-2, draft):** unchanged from review 141 (no challenge); A1–A3 green in CI as `eng` reports, not read by me. No finding.
+
+### 2. AUT-322 (medium): a nightly week proposal must keep a still-valid undecided line, and its closings must be counted apart from the team's own requests
+
+- **Today (IMPLEMENTED, 0116):** a fresh PLAN3 request writes new lines, then closes every undecided line of an earlier proposal of that team and day whose visit is still open; PLAN3-7 counts `requests_closing` and `lines_closed` per team and month. AUT-51 introduced this for the sick-call case: a team that asks again after a change.
+- **What AUTOPLAN-1 would do as drafted (§4 Races (a)):** one run per team every night for days +1..+7. A line for day +7 can be closed and re-created up to six times before its day, possibly with another name each time (load changes overnight). A member who read a line yesterday finds a different one today; and `requests_closing` / `lines_closed`, today a team-level signal of re-planning after a change, fill with closings no person caused.
+- **Proposal (rule):** (1) the nightly run keeps an undecided line when its visit and proposed member are unchanged and the member still passes every check of `plan3_lines`; it closes a line only when the visit changed or the member no longer passes. (2) PLAN3-7 counts closings by a system run separately from closings by a team request (two team-level counts; no person field). Test proposal: a second nightly run with no change in between writes 0 lines and closes 0 lines (the same «no churn» guard as #2239 test 7); a member request after a nightly run still closes the nightly lines as today (AUT-51 unchanged).
+- Device level L; AI stage 0 (rule agent `plan3_day_proposal`, no model); gate `po` (contract of AUTOPLAN-1), `cra` advisory (0116 was a `cra` condition). Measure: lines closed per team and week by system runs vs by team requests; share of confirmed lines whose proposed member changed at least once before confirmation (team level). **ESTIMATE, not a measurement:** churn size UNKNOWN until a nightly run exists.
+
+### 3. AUT-323 (medium): a released visit of a later day already goes silently to the deputy at the next PLAN2 run; today's never does
+
+- **As read (IMPLEMENTED in CI):** `plan_visit_untouched` counts only `moved` and `taken` (0025:102–108, patched by 0046:475); `released` does not make a visit touched. PLAN2 regenerates an untouched visit and sets `responsible_user_id` to the primary, else the deputy, each only if a team member, qualified and not absent (0030:159–181, 0122). Its window is `today + 1 .. today + 28` (0030:98; whether a later patch changed the window: UNKNOWN, `eng` to confirm, as the ADR §1 absence row also says).
+- **Consequence:** after an absence over several days, the visits of day +1 onward stand in «Offen im Team» until the next PLAN2 run (nightly 01:15 UTC, page-load refresh or a case trigger), then most leave it without any act, given to the deputy. The team sees more open work than there is and may phone round for visits the rule will fill; the deputy receives them without a line saying why. The visits of **today** are outside the PLAN2 window, so for the most urgent case (the sick call before the shift) no rule acts at all.
+- **Proposal (rule first, then the AUTOPLAN-3 proposal):** (1) the release applies the same PLAN2 primary/deputy rule at once for days +1 onward (one source: the same pick extracted with the canonical sources, ADR §2.3), recorded as a plan change with reason «absence»; «Offen im Team» then shows the true remainder at once; (2) for **today** no silent assignment: AUTOPLAN-3 proposes named lines for a person to confirm or take (a visit given silently for the same day risks nobody going, which is a patient-safety question for `cra`, not an efficiency one); (3) the deputy sees a line on `/field` that a visit came to her through an absence (`uxa`). The CGR-144 overlap fact applies to the deputy pick as to the primary.
+- Device level L; AI stage 0; gates `po` (AUTOPLAN-3 contract), `cra` (same-day rule; whether (1) is acceptable before the PS-129 remedy), `uxa` (deputy line). Measure (team level, AUT-319 / AUT-321): share of released visits filled by rule, by team take, by COVER1, and still open 24 h before start; `uncovered_hours_to_take`. **ESTIMATE, not a measurement:** the size of the phone round saved is UNKNOWN until human-run cases exist.
+
+**AI readiness:** nothing in #2237, #2238 or #2239 proposes, drafts or ranks with a model. PLAN3 (rule agent, AIG1 ledger) and PLAN2 (rule) unchanged. The ADR's planned controls (ledger per line, re-check at confirm, AIG1 stop switch as kill switch, per-team state row, fail closed per team, no per-person measure) meet AI Operating Model Review §8 for a rule agent.
+
+**ESTIMATE (not a measurement):** no direct-care minutes move this run. TEAM-AUTOPLAN's potential stays the planning remainder after PLAN2 plus the sick-call round (AUT-318, AUT-319); minutes UNKNOWN until care visits exist on staging (TEAM-1, blocked by a founder secret) and human-run cases can be counted.
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08. Note for v7 (planning): AUTOPLAN-1 turns the day proposal from «on request» into «ready before the morning» (PLANNED, ADR draft); the released-visit gap (AUT-323) belongs to the team self-organisation row (absence).
+
+**Stage tracking:** stage 1 for synthetic data only, stage 0 for real data. No model has run. No entry condition changed.
+
+| AUT | Status | Evidence | Severity | Issue |
+|---|---|---|---|---|
+| AUT-322 | **new**, PROPOSED (AUTOPLAN-1 contract) | ADR draft §3, §4 Races (a); 0116 header items 2 and 6 | medium | none (comment on #2238) |
+| AUT-323 | **new**, PROPOSED (AUTOPLAN-3 contract; `eng` to confirm the PLAN2 window) | 0025:102–108; 0046:475; 0030:98, 159–181; ADR draft §1 absence row | medium | none (comment on #2238) |
+| AUT-318 | open, PROPOSED; mandate slice now conditioned on QUAL1-20 and the PS-129 remedy | review 140; ADR draft §3 AUTOPLAN-M; #2239 | medium | none |
+| AUT-319 | open, PROPOSED (AUTOPLAN-3 in the ADR draft) | review 140; ADR draft §3 | medium | none |
+| AUT-61 | open (QUAL1-20 not built; condition for AUTOPLAN-M) | `briefs/QUAL1.md`; ADR draft §2.4 | high (unchanged) | #940 |
+
+---
+
 ## 2026-12-05 08:19 CET · aia review 141: TEAM-2 (absence and release in the own team, `approved` 06:39, option C) reviewed, no challenge; the team-level measure for the sick-call round already exists in code (AN hypothesis 1) and should be read once the new staging path runs, no push notification needed yet (AUT-321, low); AUT-188 and AUT-313–AUT-316 closed with the SIG-RUN-HEALTH acceptance; no `high` finding
 
 **Read:**

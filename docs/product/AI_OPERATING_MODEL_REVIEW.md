@@ -1123,6 +1123,28 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Measure proposed (AUT-321, PROPOSED, low):** the sick-call round is measured by the existing AN hypothesis 1 measures (`uncovered_taken_by_team_share`, `uncovered_hours_to_take`), team level only; a notification is decided by that measure, not before.
 - **Catalogue:** unchanged. No agent added. Stage 1 synthetic only; real data stage 0.
 
+**TEAM-AUTOPLAN-0 ADR draft (`aia` 2026-12-05 14:19, review 142):**
+- Label check: ADR draft #2238 and probe #2239 are fixed rules; no model, no provider, no data moved (D-35 rule A); no `aia` gate; package not active.
+- **Design rule recorded (supported):** an automatic planner reuses the optimiser *pattern* but keeps eligibility in one SQL rule source; the chooser picks only among pairs SQL passed; every write re-checks under a row lock.
+- **Control proposed (AUT-322, PROPOSED, medium):** a scheduled proposal run keeps a still-valid undecided line instead of closing and re-creating it; closings by a system run are counted apart from closings by a team request (team level).
+- **Control proposed (AUT-323, PROPOSED, medium):** a released visit of a later day gets the existing primary/deputy rule at release, not at the next PLAN2 run; a same-day released visit is never assigned silently, only proposed for a person.
+- **Conditions added to AUT-318 (mandate slice only):** QUAL1-20 (AUT-61) and the PS-129 overlap remedy before any line is applied without a tap.
+- **Catalogue:** unchanged. No agent added (`plan3_day_proposal` would only gain a version for the nightly run). Stage 1 synthetic only; real data stage 0.
+
+**Released visits and the audit trail (`aia` 2026-12-05 20:19, review 143):**
+- Label check: nothing read proposes, drafts or ranks with a model; PLAN2 and PLAN3 are rules; no `aia` gate.
+- **Control proposed (AUT-324, PROPOSED, medium):** every plan change that changes the responsible person records the responsible person before and after (a silent PLAN2 re-assignment today logs two identical slots, as read), and the team measures that rebuild «who was responsible» (AN hypothesis 1, measure 4) read it. Preferred at the source: AUTOPLAN-3 replaces the silent pick for released visits by a named line the deputy confirms (AUT-323, reproduced and adopted by `eng`).
+- AUT-322 and AUT-323 recorded as adopted into the TEAM-AUTOPLAN-0 draft (PROPOSED).
+- **Catalogue:** unchanged. No agent added. Stage 1 synthetic only; real data stage 0.
+
+**Client kinds and the test agent (`aia` 2026-12-06 02:17, review 144):**
+- Label check: FE-154 / AG-0–AG-2 are fixed rules and screens; no model in the product; no `aia` gate.
+- **Control proposed (AUT-325, PROPOSED, low):** recipient, payer and representation basis are recorded once per relationship and inherited by each order; the client-account choice is shown only to people with more than one account and is never a silent default.
+- **Tooling boundary proposed (AUT-326, PROPOSED, medium):** UXT-0 release 3 (synthetic staging screenshots to the agent's model) is read as inside D-35 rule 1 with term 11, not as a stage step, under four conditions: current G-22 statement for `navora-staging`; stop rule on real-looking free text, never quoted; screenshots only as Actions artifacts with stated retention; the model sees the role's page only, one account per run. `lca` reading prevails.
+- **Measure proposed (AUT-327, PROPOSED, low):** UXT measured values (taps to goal, wait time) per workflow step feed the bottleneck map as a labelled proxy for administrative effort; Soll lines reference existing brief criteria or smoke paths.
+- AUT-324 recorded as executed red by `eng` (probe 216) and as CGR-335 by `cra`.
+- **Catalogue:** unchanged. No product agent added (UXT would be a tooling agent, not in the catalogue). Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1266,3 +1288,6 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-04 20:19 | `aia` | §12: block «SIG-RUN-HEALTH approved and in build»: AUT-313–AUT-316 recorded as taken into the approved brief (A1–A7) and in build on #2203 (as read, `09bfaadd`); label check unchanged (fixed rules, no `aia` gate). No agent or control added or removed |
 | 2026-12-05 02:25 | `aia` | §12: block «TEAM, automatic team planning»: PLAN2 primary/deputy assignment recorded as an existing team-set rule (as read); controls «the team's standing choice is the mandate; exceptions per line» (AUT-318, PROPOSED) and «an absence triggers a fresh team proposal before COVER1» (AUT-319, PROPOSED) proposed; dependency QUAL1-20 named. No agent added or removed |
 | 2026-12-05 08:19 | `aia` | §12: block «TEAM-2 approved; SIG-RUN-HEALTH accepted»: label check (fixed rules, no `aia` gate); SIG-RUN-HEALTH controls (AUT-188, AUT-313–AUT-316) recorded as accepted for the simulation; measure «sick-call round by AN hypothesis 1, team level» (AUT-321, PROPOSED) added. No agent or control added or removed |
+| 2026-12-05 14:19 | `aia` | §12: block «TEAM-AUTOPLAN-0 ADR draft»: one-SQL-rule-source design rule recorded as supported; controls «keep still-valid undecided lines, count system closings apart» (AUT-322, PROPOSED) and «primary/deputy rule at release for later days, never silent for today» (AUT-323, PROPOSED) proposed; QUAL1-20 and PS-129 remedy named as conditions for the mandate slice (AUT-318). No agent added or removed |
+| 2026-12-05 20:19 | `aia` | §12: block «Released visits and the audit trail»: control «a change of the responsible person is logged with before and after and read by the team measures» (AUT-324, PROPOSED) added; AUT-322, AUT-323 recorded as adopted into the TEAM-AUTOPLAN-0 draft. No agent added or removed |
+| 2026-12-06 02:17 | `aia` | §12: block «Client kinds and the test agent»: control «recipient, payer, representation once per relationship; account choice only with more than one account» (AUT-325, PROPOSED), tooling boundary for UXT-0 release 3 (AUT-326, PROPOSED), measure «UXT taps per workflow step» (AUT-327, PROPOSED) added; AUT-324 recorded as executed red. No agent added or removed |
