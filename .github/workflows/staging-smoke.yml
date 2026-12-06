@@ -65,9 +65,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90   # after a merge: up to 50 min for `ci`, up to 20 min for Render, then the click paths
     outputs:
-      verdict: ${{ steps.verdict.outputs.state }}            # green | green-selected | red | precondition-missing
+      verdict: ${{ steps.verdict.outputs.state }}            # green | green-selected | red | precondition-missing | outside-window
       precondition_missing: ${{ steps.pre.outputs.missing }} # secret NAMES only
       precondition_paths: ${{ steps.pre.outputs.paths }}
+      outside_paths: ${{ steps.pre.outputs.outside }}        # TEAM-1-F1: path labels outside their Zurich day window
     permissions:
       contents: read
       actions: read       # read the `ci` run and its `staging` job on the merge commit
@@ -114,12 +115,16 @@ jobs:
       # STG-SMK-PRE (PO 2026-12-02 22:39): a path whose accounts the founder has not made yet (their secrets missing)
       # is left out by name from a fixed table (scripts/staging-smoke-preconditions.mjs), every other path runs, and
       # the verdict is the own non-green state «Vorbedingung fehlt». Only secret NAMES reach the output, never a value.
+      # TEAM-1-F1: in the same step, a path whose Zurich day window does not contain this moment is left out too
+      # (verdict «ausserhalb Zeitfenster»); the step runs right before the click paths, after the deploy wait.
       - name: Preconditions of the click paths (secrets of accounts the founder makes by hand)
         id: pre
         env:
           STAGING_SMOKE_PW_STATIONSLEITUNG: ${{ secrets.STAGING_SMOKE_PW_STATIONSLEITUNG }}
           STAGING_SMOKE_PW_STATIONSLEITUNG2: ${{ secrets.STAGING_SMOKE_PW_STATIONSLEITUNG2 }}
           STAGING_SMOKE_PW_MITARBEIT: ${{ secrets.STAGING_SMOKE_PW_MITARBEIT }}
+          STAGING_SMOKE_PW_OPSBS: ${{ secrets.STAGING_SMOKE_PW_OPSBS }}
+          STAGING_SMOKE_PW_ASSISTBS: ${{ secrets.STAGING_SMOKE_PW_ASSISTBS }}
         run: node scripts/staging-smoke-preconditions.mjs >> "$GITHUB_OUTPUT"
       # STG-SMK-SELECT: a manual selection of paths. The input reaches the script only as an environment value (never
       # inside the shell text); a malformed or unknown path number fails the job before any path runs.
@@ -140,6 +145,8 @@ jobs:
           STAGING_SMOKE_PW_STATIONSLEITUNG: ${{ secrets.STAGING_SMOKE_PW_STATIONSLEITUNG }}
           STAGING_SMOKE_PW_STATIONSLEITUNG2: ${{ secrets.STAGING_SMOKE_PW_STATIONSLEITUNG2 }}
           STAGING_SMOKE_PW_MITARBEIT: ${{ secrets.STAGING_SMOKE_PW_MITARBEIT }}
+          STAGING_SMOKE_PW_OPSBS: ${{ secrets.STAGING_SMOKE_PW_OPSBS }}
+          STAGING_SMOKE_PW_ASSISTBS: ${{ secrets.STAGING_SMOKE_PW_ASSISTBS }}
         run: npx playwright test --config playwright.staging-smoke.config.ts ${GREP:+--grep "$GREP"} ${GREP_INVERT:+--grep-invert "$GREP_INVERT"}
       # ORDER-F1 (c) (STG-SMOKE-1-F1): on red, the screenshot of each failed test, so the cause of a red last step can be
       # read. PNG files only (a browser masks a password field); never a trace, a video or error-context.md, which may
@@ -179,6 +186,8 @@ jobs:
           STAGING_SMOKE_PW_STATIONSLEITUNG: ${{ secrets.STAGING_SMOKE_PW_STATIONSLEITUNG }}
           STAGING_SMOKE_PW_STATIONSLEITUNG2: ${{ secrets.STAGING_SMOKE_PW_STATIONSLEITUNG2 }}
           STAGING_SMOKE_PW_MITARBEIT: ${{ secrets.STAGING_SMOKE_PW_MITARBEIT }}
+          STAGING_SMOKE_PW_OPSBS: ${{ secrets.STAGING_SMOKE_PW_OPSBS }}
+          STAGING_SMOKE_PW_ASSISTBS: ${{ secrets.STAGING_SMOKE_PW_ASSISTBS }}
         run: npx playwright test --config playwright.staging-smoke.config.ts --last-failed ${GREP:+--grep "$GREP"} ${GREP_INVERT:+--grep-invert "$GREP_INVERT"}
       - name: Screenshots of the failed rerun
         if: steps.rerun.outcome == 'failure'
@@ -198,6 +207,7 @@ jobs:
           RERUN_OUTCOME: ${{ steps.rerun.outcome }}
           PRECONDITION_MISSING: ${{ steps.pre.outputs.missing }}
           PRECONDITION_PATHS: ${{ steps.pre.outputs.paths }}
+          OUTSIDE_PATHS: ${{ steps.pre.outputs.outside }}
           SELECTED_PATHS: ${{ steps.select.outputs.selected }}
         run: node scripts/staging-smoke-verdict.mjs
 
@@ -227,14 +237,19 @@ jobs:
           VERDICT: ${{ needs.smoke.outputs.verdict }}
           PRE_MISSING: ${{ needs.smoke.outputs.precondition_missing }}
           PRE_PATHS: ${{ needs.smoke.outputs.precondition_paths }}
+          OUTSIDE_PATHS: ${{ needs.smoke.outputs.outside_paths }}
         run: |
           failed=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" \
             --jq '[.jobs[] | select(.name|startswith("staging smoke")) | .steps[] | select(.conclusion=="failure") | .name] | join("; ")')
           # STG-SMK-PRE: the class of the non-green verdict, so «Vorbedingung fehlt» is not read as a regression.
           if [ "$VERDICT" = "precondition-missing" ]; then
             class="Vorbedingung fehlt (not a regression): every path that ran is green; ${PRE_PATHS} not run, missing secrets ${PRE_MISSING} (founder step). Not green and not a verification of those paths."
+          elif [ "$VERDICT" = "outside-window" ]; then
+            class="ausserhalb Zeitfenster (not a regression): every path that ran is green; ${OUTSIDE_PATHS} not run because the click paths started outside its Zurich day window (TEAM-1-F1). Not green and not a verification of those paths."
           elif [ -n "$PRE_MISSING" ]; then
             class="red (a path that ran failed); also Vorbedingung fehlt: ${PRE_PATHS} not run, missing secrets ${PRE_MISSING}."
+          elif [ -n "$OUTSIDE_PATHS" ]; then
+            class="red (a path that ran failed); also ausserhalb Zeitfenster: ${OUTSIDE_PATHS} not run."
           else
             class="red"
           fi
