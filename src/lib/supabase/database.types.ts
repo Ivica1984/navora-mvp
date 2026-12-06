@@ -4229,6 +4229,11 @@ isOneToOne: false
               "case_id": string,"client_name": string,"detail": string,"exception_key": string,"exception_type": string,"flags": (string)[],"label": string,"priority": string,"since": string,"taken": boolean,"team_id": string,"team_name": string,"visit_id": string
             }[]
                            },
+"team_visit_overlaps":
+{ Args: { "p_from": string,"p_team_id": string,"p_to": string }; Returns: {
+              "member_id": string,"member_name": string,"time_end": string,"time_start": string,"visit_date": string,"visit_id": string
+            }[]
+                           },
 "uncovered_visits":
 { Args: Record<PropertyKey, never>; Returns: {
               "team_id": string,"team_name": string,"time_start": string,"visit_date": string,"visit_id": string

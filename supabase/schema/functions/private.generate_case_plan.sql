@@ -174,6 +174,11 @@ begin
             update public.care_visits set responsible_user_id = private.qual_plan2_who(v.id, c.assigned_team_id, who, who_alt)
               where id = v.id; /* QUAL1-10 PLAN2 */
           end if;
+          -- TEAM-AUTOPLAN-1 R2 (CGR-144, PS-129, ADR-249): the per-member-and-day lock of every other assignment path, in
+          -- their order (visit row first, then the member locks). The overlap stays a fact for the team (team_visit_overlaps),
+          -- never a refusal or a re-assignment by NAVORA.
+          perform private.member_visit_overlap(x.id, x.responsible_user_id) from public.care_visits x
+            where x.id = v.id and x.responsible_user_id is not null;
           insert into public.visit_plan_changes (organization_id, visit_id, case_id, team_id, change, before, after, reason, actor_id)
           select x.organization_id, x.id, x.case_id, x.team_id, 'regenerated', private.visit_slot_json(v), private.visit_slot_json(x), 'care plan', p_actor
           from public.care_visits x where x.id = v.id;
@@ -194,6 +199,9 @@ begin
           update public.care_visits set responsible_user_id = private.qual_plan2_who(vid, c.assigned_team_id, who, who_alt)
             where id = vid; /* QUAL1-10 PLAN2 */
         end if;
+        -- TEAM-AUTOPLAN-1 R2 (CGR-144, PS-129, ADR-249): as above for a new visit.
+        perform private.member_visit_overlap(x.id, x.responsible_user_id) from public.care_visits x
+          where x.id = vid and x.responsible_user_id is not null;
         insert into public.visit_plan_changes (organization_id, visit_id, case_id, team_id, change, after, reason, actor_id)
         select x.organization_id, x.id, x.case_id, x.team_id, 'planned', private.visit_slot_json(x), 'care plan', p_actor
         from public.care_visits x where x.id = vid;
