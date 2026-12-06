@@ -64,6 +64,27 @@ begin
     reasons := array_append(reasons, 'items_without_schedule');
   end if;
 
+  -- TEAM-AUTOPLAN-1 R2-L1 (ADR-249 amendment, eng review 7458840433, probe #2263): every lock this run can need, up
+  -- front and in the order of the hand paths, so it never waits for a visit row while it holds a person lock:
+  -- case row (above) -> the case's future generated visit rows (the only rows this run updates or deletes), in the
+  -- (visit_date, time_start) order of release_visits_between and change_absence -> the person locks of every member this
+  -- run or its triggers (guard_take_window, recheck_takes_trigger) can attach or touch, sorted as in reschedule_visit
+  -- (CGR-255) -> per visit the plan3_busy day lock (member_visit_overlap below). Before this, the person lock came after
+  -- the first visit write (guard_take_window) and a reschedule of a later visit of the case deadlocked (40P01).
+  perform 1 from public.care_visits x
+    where x.case_id = c.id and x.plan_generated and (x.visit_date > today or x.plan_slot_date > today)
+    order by x.visit_date, x.time_start, x.id
+    for update;
+  perform pg_advisory_xact_lock(hashtextextended('order_take_member:' || p.u::text, 0))
+  from (select distinct u
+        from unnest(array[c.primary_nurse_id, c.deputy_nurse_id]
+                    || array(select x.responsible_user_id from public.care_visits x
+                             where x.case_id = c.id and x.plan_generated and (x.visit_date > today or x.plan_slot_date > today))
+                    || array(select x.covered_by from public.care_visits x
+                             where x.case_id = c.id and x.plan_generated and (x.visit_date > today or x.plan_slot_date > today))) u
+        where u is not null) p
+  order by p.u;
+
   for d in select g::date from generate_series(today + 1, today + 28, interval '1 day') g loop
     for slot in
       select i.window_start, max(i.window_end) as window_end,

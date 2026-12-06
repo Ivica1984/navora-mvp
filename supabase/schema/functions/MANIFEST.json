@@ -1261,7 +1261,8 @@
         "member_absent_during",
         "/* QUAL1-10 PLAN2 */",
         "private.plan_visit_untouched",
-        "perform private.member_visit_overlap(x.id, x.responsible_user_id)"
+        "perform private.member_visit_overlap(x.id, x.responsible_user_id)",
+        "order by x.visit_date, x.time_start, x.id\n    for update;"
       ]
     },
     {

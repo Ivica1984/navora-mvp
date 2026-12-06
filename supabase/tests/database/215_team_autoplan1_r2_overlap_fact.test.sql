@@ -8,7 +8,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(23);
+select plan(24);
 
 create function pg_temp.u(n int) returns uuid language sql immutable as $$
   select ('a2150000-0000-4000-a000-' || lpad(n::text, 12, '0'))::uuid $$;
@@ -122,6 +122,17 @@ select ok((select p.prosrc ~ '(plan3_busy|member_visit_overlap)'
 select ok((select p.prosrc !~ 'team_day_proposal_settings'
            from pg_proc p where p.oid = 'private.generate_case_plan(uuid, uuid)'::regprocedure),
   'lock order (ADR-249, eng finding on #2259): PLAN2 holds the case row and never takes the team row lock');
+select ok((select strpos(p.prosrc, 'from public.cases where id = p_case_id for update') > 0
+                  and strpos(p.prosrc, 'from public.cases where id = p_case_id for update')
+                      < strpos(p.prosrc, 'order by x.visit_date, x.time_start, x.id')
+                  and strpos(p.prosrc, 'order by x.visit_date, x.time_start, x.id')
+                      < strpos(p.prosrc, '''order_take_member:''')
+                  and strpos(p.prosrc, '''order_take_member:''')
+                      < strpos(p.prosrc, 'for d in select')
+                  and strpos(p.prosrc, 'for d in select')
+                      < strpos(p.prosrc, 'perform private.member_visit_overlap(')
+           from pg_proc p where p.oid = 'private.generate_case_plan(uuid, uuid)'::regprocedure),
+  'R2-L1 lock order (0210): case row, then the future generated visit rows, then the person locks, all before the first visit write (scripts/db-concurrency/plan2-member-lock-order.sh)');
 
 -- 3. The fact: one rule source, the same answer as the locking function ------------------------------------------------------
 select is((select count(*)::int from public.care_visits x
