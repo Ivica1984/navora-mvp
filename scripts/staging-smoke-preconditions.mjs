@@ -60,7 +60,7 @@ export const TIME_WINDOWS = Object.freeze([
     toMinute: 21 * 60 + 10,
   }),
   // TEAM-2 A4: path 24 runs its needs-assessment visit today with the same `durchgangSlots` (≤ about 22:00 at its own
-  // start) and starts after path 23. Paths 1–22 took 26.5 min on staging (run 47609359235, 05:55:51 → 06:22:50 UTC+1);
+  // start) and starts after path 23. Paths 1–22 took 27 min on staging (run 47609359235, 05:55:51 → 06:22:49 UTC+1);
   // path 23's own duration on staging is not yet measured (UNKNOWN; estimate ≤ 10 min from its 15 server actions), so
   // path 24 starts at most about 40 minutes after the click paths; its window ends 20 minutes before path 23's.
   Object.freeze({
