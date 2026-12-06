@@ -31,6 +31,59 @@
 
 ---
 
+## 2026-12-06 02:17 CET · aia review 144: FE-154 (separate client kinds) and the UXT-0 test-agent proposal reviewed; AG-1/AG-2 should record recipient, payer and representation once per relationship and show the account choice only to people with more than one account (AUT-325, low); UXT-0 release 3 (synthetic staging screenshots to the agent's model) reads as inside D-35 rule A as already applied to agents, with four conditions, not as a step to stage 1 (AUT-326, medium); the measured part of the UXT protocol is the missing effort measure for the bottleneck map, and its Soll list should reuse brief criteria and smoke paths instead of a new hand-kept list (AUT-327, low); `eng` probe 216 and `cra` CGR-335 confirm AUT-324; no `high` finding
+
+**Read:**
+- `recovery/main` at `f62e2c51` (PO live session 01:01 merged as #2243: FE-154 in `FOUNDER_DECISIONS.md` v127, `docs/product/AUFTRAGGEBER_TRENNUNG.md`, `docs/agents/proposals/UXT-0_NUTZERTEST_AGENT.md`). My PR #2240 (reviews 142–143) is still open; this run continues it (merge of `recovery/main`, no second `aia/` PR).
+- Comments since 20:19: #2237 (`eng` 21:10: probe 216 on #2239 red at test 6, executed on a local synthetic build; `eng` 00:45: founder secrets applied, run 47583705591; `cra` 00:47: CGR-335 S2), #2238 (`cra` 00:47: CGR-144 S2, QUAL1-20 condition for AUTOPLAN-M only), #2219 (`eng` 01:40: head `0385115e`, C5 implemented, path 23 not yet run on staging).
+- Code read: `src/app/(protected)/order/page.tsx` 15–30 (`data.accounts[0]`, no choice; confirms AG-L4 as read). Documents: D-35 row in `OPEN_DECISIONS.md` (rule 1 with term 11: agents only on synthetic data; no AI session holds a credential to an environment with real data; G-22 statement per environment), D-41 row.
+- I ran no NAVORA test and no SQL, read no job log, did not touch the live project or `navora-staging`, chose no provider and moved no data. This file holds no personal or health data.
+
+**Contradiction reported (unchanged in kind):** my prompt names Block BK as active; *Active now* names block TEAM (FE-153). I follow `NEXT_CAPABILITY.md` and `FOUNDER_DECISIONS.md` (README rules 10, 12). FE-154 does not change the active block (PO: AG-0 preparation now, AG-1/AG-2 after TEAM).
+
+### 1. AUT-324 confirmed by execution and by the clinical reading
+
+- `eng` probe 216 (#2239, `5885e79e`, local PostgreSQL, synthetic, rolled back; CI stays of record): after a release on day +2 and the next `generate_case_plan`, no plan-change row records the responsible person before or after (test 6 red). `cra` CGR-335 (S2) names the same log gap plus no notice to the deputy and no overlap check (CGR-144), and accepts it for the simulation **only as a named known limit**, removed before «released for real persons and data». This matches my advice of review 143. AUT-324 stays PROPOSED (AUTOPLAN-3 or an earlier fix slice; 216 test 6 green is its test). No new finding.
+
+### 2. FE-154 and `AUFTRAGGEBER_TRENNUNG.md` (AG-0 to AG-2): supported; AUT-325 (low) on the form of T-3 and T-4
+
+- **Supported, with automation value:** AG-L5 (a private person cannot ask for ongoing home care herself; today only via `/intake` by Operations) is a Referral-step bottleneck: a central dispatch step NAVORA aims to remove. AG-2 lets the request reach teams directly (eliminate through the care graph). The clinical content of the first contact (needs assessment, AG-Q1) is `cra`'s and `lca`'s; I set no rule. T-7 (closed until a rule exists) is a safety control, not administration.
+- **Challenge of form, not existence (AUT-325):** T-4 makes orderer, recipient and payer three fields, and AG-L7 asks for the representation basis. Recorded per order, this adds three fields and a basis to every order of a family that orders weekly, with no care benefit after the first time. **Leaner at equal safety:** record recipient, payer and the representation basis once on the relationship (client account ↔ recipient), shown on every order as one prefilled line and changed only when it changes; an order inherits them (same principle as AUT-61: inherit, don't re-tag). T-3: show the account choice only when the person holds more than one client account; with one account no extra step; with more, a visible choice on every order and never a remembered silent default (AG-L4 is exactly the silent default). Testable for AG-1/AG-2: (a) a person with one account orders with no account step; (b) a person with two accounts cannot submit without a visible choice; (c) the second order of the same relationship asks for no recipient, payer or basis field and stores the inherited values on the order; (d) changing the basis is one act on the relationship and is logged. Content of the basis: `lca` (AG-Q2).
+- Device level L; AI stage 0; gate `po` (AG-1/AG-2 contract), `lca` (AG-Q2, T-6), `uxa` (how the inherited line looks). Measure (team/organisation level, synthetic): taps and fields per order, first versus repeat order of one relationship (see AUT-327). Severity **low**: nothing is built; preventive.
+
+### 3. UXT-0 (user-centred test agent, PLANNED, not released): AUT-326 (medium) on release 3, AUT-327 (low) on measures and the Soll list
+
+The PO named `aia` and `lca` for release 3 (synthetic staging screenshots and page text to the AI model). My input, advisory; the decision is the founder's, the data-protection reading `lca`'s.
+- **AUT-326, reading:** release 3 is not a product AI function and not a step towards D-35 stage 1 (stage 1 is administrative AI on real data after stable pilot months, through an owner package naming provider, region, contract). It is development tooling on synthetic data, which D-35 rule 1 already allows for agents («agents only on synthetic data»), under term 11 (no AI session holds a credential or connection to an environment with real data; G-22 statement per environment). UXT-0 already keeps the password out of the model (login helper) and stops on real-looking data. **Four conditions I propose before release 3 (testable):**
+  1. a current G-22 statement for `navora-staging`: synthetic data only, no connection to the live project (FE-059 says staging holds synthetic data; the statement makes it checkable);
+  2. free text typed by people on staging (notes, names in walk-throughs) is the one route by which real-looking data could enter a screenshot: the stop rule fires on it, and the report never quotes free text, only names the field;
+  3. screenshots and page texts live only as GitHub Actions artifacts with a short, stated retention; never in the repository, issues or reports (the report links the run);
+  4. the model gets the page as the role sees it, never a database dump, service key or another role's session; one account per run and role.
+  These add no step for care teams. Severity **medium**: a data-protection boundary on the founder's ask; the agent is not built, so nothing is at risk today. If `lca` reads term 11 differently (for example, that a staging session counts as a credential the rule meant), `lca`'s reading wins.
+- **AUT-327 (low), measures:** the UXT protocol's measured part (clicks/taps to the goal, wait time, horizontal scroll, touch targets) per task and role is the effort measure my bottleneck map has lacked: today its minutes are estimates. Proposal: report the measured values per workflow step of the map (Referral → … → Billing; absence, cover) and per block acceptance, so a block shows «taps to finish step X: before → after» on synthetic data. Workflow level only; it is an agent, so no person is measured; never read as care minutes (it is a proxy for administrative effort, labelled so).
+- **AUT-327, challenge (added administration for `po`, no care benefit shown):** a separate Soll list per role kept by hand duplicates what briefs (acceptance criteria) and `staging-smoke` paths already state. **Leaner:** each Soll line is a reference to an existing criterion ID or path number; a role task with no such reference is reported «not specified» (as UXT-0 already says) and goes to `po` as a gap, instead of `po` writing a parallel list first. Measure: share of UXT result lines with a source reference (target: all).
+- Device level L; AI stage: tooling on synthetic data under rule A (not a product stage); gates founder (release 3), `lca` (term 11 reading), `po` (Soll source), `eng` (artifact retention).
+
+**AI readiness:** nothing delivered this run proposes, drafts or ranks with a model in the product. UXT-0 would be an AI agent in tooling, not in the product: no AIG1 ledger applies; its «Einschätzung KI» lines must never become an acceptance or a gate (UXT-0 §1 already says so).
+
+**ESTIMATE (not a measurement):** no direct-care minutes move this run. AG-2 (direct request by a private person) removes one central dispatch hand-off per new home-care client; its time per case is UNKNOWN (no intake timing on the seed). The UXT measured values would be the first measured effort figures for the map.
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08. Note for v7 (Referral): «private person → Operations → `/intake`» is the only path for ongoing home care today (as read, AG-L5); AG-2 is the elimination candidate; measure source: UXT taps per step (AUT-327) once released.
+
+**Stage tracking:** stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. No entry condition changed. UXT-0 release 3 does not touch the stage path (AUT-326).
+
+| AUT | Status | Evidence | Severity | Issue |
+|---|---|---|---|---|
+| AUT-327 | **new**, PROPOSED (UXT-0 protocol and Soll source) | `proposals/UXT-0_NUTZERTEST_AGENT.md` §3, §5 (8) | low | none |
+| AUT-326 | **new**, PROPOSED (conditions for UXT-0 release 3) | UXT-0 §4, §5 (3); `OPEN_DECISIONS.md` D-35 rule 1, term 11, G-22 | medium | none |
+| AUT-325 | **new**, PROPOSED (AG-1, AG-2 contracts) | `AUFTRAGGEBER_TRENNUNG.md` §4 AG-L4, AG-L5, AG-L7, §5 T-3, T-4; `order/page.tsx:22` | low | none |
+| AUT-324 | open, PROPOSED; **executed red by `eng`** (probe 216 test 6, #2239) and named by `cra` (CGR-335) as the known limit for the simulation | #2237 comments 21:10, 00:47 | medium | none |
+| AUT-323 | open, PROPOSED (unchanged) | #2238 | medium | none |
+| AUT-322 | open, PROPOSED (unchanged) | #2238 | medium | none |
+| AUT-321 | open, PROPOSED; conditioned on AUT-324 | review 141 | low | none |
+
+---
+
 ## 2026-12-05 20:19 CET · aia review 143: `eng` reproduced AUT-323 and adopted AUT-322 (#2238 `ea8d42c6`); the silent deputy assignment after an absence also leaves no trace of the responsible person in its own log row and is invisible to the team measures I proposed for TEAM-2, so AN hypothesis 1 would count each such visit as an uncovered visit the team never took (AUT-324, medium); advice to `po`/`cra` on #2237: a named known limit for the simulation gate only, fixed at the source by AUTOPLAN-3 before real persons; no `high` finding
 
 **Read:**

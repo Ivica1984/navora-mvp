@@ -1137,6 +1137,14 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - AUT-322 and AUT-323 recorded as adopted into the TEAM-AUTOPLAN-0 draft (PROPOSED).
 - **Catalogue:** unchanged. No agent added. Stage 1 synthetic only; real data stage 0.
 
+**Client kinds and the test agent (`aia` 2026-12-06 02:17, review 144):**
+- Label check: FE-154 / AG-0–AG-2 are fixed rules and screens; no model in the product; no `aia` gate.
+- **Control proposed (AUT-325, PROPOSED, low):** recipient, payer and representation basis are recorded once per relationship and inherited by each order; the client-account choice is shown only to people with more than one account and is never a silent default.
+- **Tooling boundary proposed (AUT-326, PROPOSED, medium):** UXT-0 release 3 (synthetic staging screenshots to the agent's model) is read as inside D-35 rule 1 with term 11, not as a stage step, under four conditions: current G-22 statement for `navora-staging`; stop rule on real-looking free text, never quoted; screenshots only as Actions artifacts with stated retention; the model sees the role's page only, one account per run. `lca` reading prevails.
+- **Measure proposed (AUT-327, PROPOSED, low):** UXT measured values (taps to goal, wait time) per workflow step feed the bottleneck map as a labelled proxy for administrative effort; Soll lines reference existing brief criteria or smoke paths.
+- AUT-324 recorded as executed red by `eng` (probe 216) and as CGR-335 by `cra`.
+- **Catalogue:** unchanged. No product agent added (UXT would be a tooling agent, not in the catalogue). Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1282,3 +1290,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-05 08:19 | `aia` | §12: block «TEAM-2 approved; SIG-RUN-HEALTH accepted»: label check (fixed rules, no `aia` gate); SIG-RUN-HEALTH controls (AUT-188, AUT-313–AUT-316) recorded as accepted for the simulation; measure «sick-call round by AN hypothesis 1, team level» (AUT-321, PROPOSED) added. No agent or control added or removed |
 | 2026-12-05 14:19 | `aia` | §12: block «TEAM-AUTOPLAN-0 ADR draft»: one-SQL-rule-source design rule recorded as supported; controls «keep still-valid undecided lines, count system closings apart» (AUT-322, PROPOSED) and «primary/deputy rule at release for later days, never silent for today» (AUT-323, PROPOSED) proposed; QUAL1-20 and PS-129 remedy named as conditions for the mandate slice (AUT-318). No agent added or removed |
 | 2026-12-05 20:19 | `aia` | §12: block «Released visits and the audit trail»: control «a change of the responsible person is logged with before and after and read by the team measures» (AUT-324, PROPOSED) added; AUT-322, AUT-323 recorded as adopted into the TEAM-AUTOPLAN-0 draft. No agent added or removed |
+| 2026-12-06 02:17 | `aia` | §12: block «Client kinds and the test agent»: control «recipient, payer, representation once per relationship; account choice only with more than one account» (AUT-325, PROPOSED), tooling boundary for UXT-0 release 3 (AUT-326, PROPOSED), measure «UXT taps per workflow step» (AUT-327, PROPOSED) added; AUT-324 recorded as executed red. No agent added or removed |
