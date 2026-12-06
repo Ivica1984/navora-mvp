@@ -997,7 +997,7 @@
         "SET search_path TO ''",
         "order_take_member:",
         "plan3_busy:",
-        "member_take_window"
+        "return private.visit_overlap_fact(p_visit_id, p_user)"
       ]
     },
     {
@@ -1260,7 +1260,8 @@
         "/* ADM2-11 */",
         "member_absent_during",
         "/* QUAL1-10 PLAN2 */",
-        "private.plan_visit_untouched"
+        "private.plan_visit_untouched",
+        "perform private.member_visit_overlap(x.id, x.responsible_user_id)"
       ]
     },
     {
@@ -1292,6 +1293,28 @@
         "private.adm2_in_contract",
         "private.member_absent_during",
         "'already_taken'"
+      ]
+    },
+    {
+      "name": "private.visit_overlap_fact",
+      "required": [
+        "STABLE SECURITY DEFINER",
+        "SET search_path TO ''",
+        "x.visit_date between v.visit_date - 1 and v.visit_date + 1",
+        "x.status <> 'cancelled'",
+        "private.visit_interval(x) && private.visit_interval(v)",
+        "private.member_take_window(p_user, private.visit_interval(v), v.order_take_id)"
+      ]
+    },
+    {
+      "name": "public.team_visit_overlaps",
+      "required": [
+        "STABLE SECURITY DEFINER",
+        "SET search_path TO ''",
+        "not private.access_ended((select auth.uid()))",
+        "private.is_org_member(t.organization_id) and private.is_team_member(t.id)",
+        "p_to - p_from <= 13",
+        "private.visit_overlap_fact(x.id, x.responsible_user_id)"
       ]
     }
   ]
