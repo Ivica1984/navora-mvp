@@ -31,6 +31,54 @@
 
 ---
 
+## 2026-12-06 20:19 CET · aia review 147: TEAM-AUTOPLAN-1 R2 on #2261 (draft, head `875a9f4a`) read; the deadlock `eng` found on the confirm path aborts the team's own confirmation, the one human act this package keeps, so the fix belongs in R3 with both bulk cases (AUT-331, medium); `eng`'s per-case commit of PLAN2 in R4 meets AUT-330 (c) by design but makes a night run partly done, and the strip must then show «nicht berechnet», never «nichts zu entscheiden» (AUT-332, low); AUT-329 not taken into R2, as `po` placed it (no re-raise); no `high` finding
+
+**Read:**
+- `recovery/main` at `3a962413`. Since review 146: #2259 (R1) and #2260 (my review 146) merged; `po` 14:39 amended the brief's R2 lock sentence (per-member-and-day lock in `generate_case_plan`, no team row lock) and placed AUT-329 at the `cra` gate start of this package, else AUTOPLAN-3; AUT-330 advisory to `eng`.
+- #2261 (draft, R2–R7, head `875a9f4a`): `eng` comments 7458586140 (R2 built, migration 0209), 7458840433 (finding R2-L1), 7459044382 (probe #2263 red in CI), 7460921438 (fix, migration 0210; the deadlock is pre-existing via `guard_take_window`; questions (i) per-case commit in R4, (ii) confirm-path lock order), 7461163559 (CI on `875a9f4a` green as reported), 7461451803 (R2-L1 review: no finding; (ii) reproduced locally, probe #2265), 7462269280 ((ii) red in CI; bulk cycles (a), (b) by reading, UNKNOWN until a probe case runs).
+- Code read on the branch: `supabase/schema/functions/private.generate_case_plan.sql` (grep for responsible-person writes and logging); `git diff --stat` of #2261. Brief `TEAM-AUTOPLAN-1.md` R2–R7 and PO status.
+- I ran no NAVORA test and no SQL, read no job log (CI results above are as `eng` reports them), did not touch the live project or `navora-staging`, chose no provider and moved no data. Every statement on behaviour is **as read**. This file holds no personal or health data.
+
+**Contradiction reported (unchanged in kind):** my prompt names Block BK as active; *Active now* names block TEAM (FE-153). I follow `NEXT_CAPABILITY.md` and `FOUNDER_DECISIONS.md` (README rules 10, 12).
+
+### 1. R2 (built on #2261): automation reading
+
+- **Supported, no challenge.** The overlap fact is a computed read (`private.visit_overlap_fact`, one rule source with `member_visit_overlap`), yes/no only, no refusal, no re-assignment (CGR-137, CGR-144). No step, field or approval for a person.
+- **AUT-329 not in R2 (as read):** the rewritten `generate_case_plan` still writes `responsible_user_id` through `qual_plan2_who` without recording the person before and after. This matches `po`'s 14:39 placement (cra gate start, else AUTOPLAN-3). No re-raise; AUT-329 stays open, PROPOSED.
+- **R2-L1 fix (0210):** PLAN2 takes case row → future generated rows → persons sorted → day, before its first write. A lock order, not a rule; no AI-governance control touched. The side effect `eng` names (a hand command on such a visit waits for the whole PLAN2 call of that case) is short if R4 commits per case; see AUT-332.
+
+### 2. AUT-331 (medium): the confirm-path deadlock aborts the team's confirmation, the one human act the night proposal keeps; fix it in R3 with both bulk cases
+
+- **Workflow step and role:** Team Decision (a member confirms, corrects or rejects a proposed line on `/team/tagesplan`).
+- **As read (`eng` 7461451803, 7462269280; probe #2265 red in CI as reported):** `confirm_suggestion(line, 'corrected' → U)` takes `order_take_member:U` before the visit row; `take_open_visit` takes the row first. In the race the **team's confirmation** is the aborted command (`40P01`). By reading (UNKNOWN until probe cases run): a bulk `confirm_suggestions` locks in tick order, so a bulk confirm can deadlock with a take (a), and two bulk confirms in reverse tick order with each other (b).
+- **Why this is mine:** AUTOPLAN-1's design keeps one human act: the named confirmer decides each line (FE-039, AI Operating Model Review §8 «named confirmer»). The package moves the moment of that act to a morning batch over 7 days, exactly when colleagues also take released visits. A confirmation that fails for a lock reason is repeated work for the team and, if the screen does not say it clearly, a line the member believes confirmed stays undecided. That is the opposite of «less administration» and weakens the confirmation record that the correction-rate measure (M-B) reads.
+- **Proposal (rule, no new step):** support `eng`'s technical view: into R3, not a follow-up. Lock all target rows in `(visit_date, time_start, id)` order, then the sorted person set, then loop; the single path with one row. Test rows: #2265 case 1 plus bulk cases (a) and (b), red first, serial controls green. For the screen (`uxa`, not mine to design): a refused or aborted confirmation names that nothing was saved and leaves the line open; one tap retries. No retry by NAVORA on the member's behalf without her tap.
+- Device level L; AI stage 0; gates `po` (R3 scope), `eng` (HOW), `uxa` (message). Measure (team level): confirm commands ending in an error per team and week, from `end_command` / the command record if it is kept on rollback, else UNKNOWN (`eng` to say whether a rolled-back command leaves a countable trace; same gap as AUT-287). Severity **medium**: no administration added by the package; reliability of the confirmation step it depends on.
+
+### 3. AUT-332 (low): per-case commit in R4 meets AUT-330 (c) by design, but makes a night run partly done; the strip must not say «nichts zu entscheiden» then
+
+- **Workflow step and role:** Planning ahead (night run) → Team Decision (morning strip).
+- **As read:** `eng` (7460921438 (i), 7461451803) proposes that `plan_night` commits PLAN2 **per case**, so person locks are not held across cases. Brief R4 says «per team … PLAN2, then the PLAN3 night proposal … then `commit`; a team's fault rolls back that team only and writes a `failed` row». Per-case commit changes that unit: a fault in the proposal step leaves the team's PLAN2 committed. That is what AUT-330 (c) asked for (a proposer fault keeps that night's PLAN2), and it is leaner than my inner exception block. AUT-330 (c) is met by this design once built; I withdraw the inner-block variant.
+- **Consequence:** a run can end with PLAN2 done and no proposal. R6 shows per day open lines / not found / «nichts zu entscheiden» and one state line «Heute Nacht nicht berechnet: <reason>». The day cells must then read «nicht berechnet», never «nichts zu entscheiden»: an empty proposal set on a day where the proposer did not run is not a quiet day (`po` hypothesis «honest limit»).
+- **Proposal (rule, test row):** the `failed` state row names the step (`plan2` or `proposal`); R6 derives the day cells from the state row, not from the absence of lines. One e2e or pgTAP row: force a proposer fault for one team, read the strip: state line «nicht berechnet», day cells not «nichts zu entscheiden», PLAN2 visits of that night present. The R4 sentence on the rollback unit is `po`'s to amend with `eng`'s (i).
+- Device level L; AI stage 0; gates `po` (R4/R6 wording), `eng` (HOW), `uxa` (cell wording). Measure: none new; the state row's per-team `failed` count by step. Severity **low**.
+
+**ESTIMATE (not a measurement):** unchanged from review 146: AUTOPLAN-1 removes one «Vorschlag anfordern» per team and day; minutes UNKNOWN. AUT-331 protects that gain: one aborted morning bulk confirm costs the team the whole confirmation pass again; frequency UNKNOWN (no timing or error count on the seed).
+
+**Bottleneck map:** v6 (review 117) stands; refresh due 2026-12-08.
+
+**Stage tracking:** stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. No entry condition changed.
+
+| AUT | Status | Evidence | Severity | Issue |
+|---|---|---|---|---|
+| AUT-331 | **new**, PROPOSED (R3; `po`) | #2261 comments 7460921438 (ii), 7461451803, 7462269280; probe #2265 | medium | none (comment on #2261) |
+| AUT-332 | **new**, PROPOSED (R4/R6 wording, test row; `po`) | brief R4, R6; #2261 comment 7460921438 (i) | low | none (comment on #2261) |
+| AUT-330 | open; (c) met by design if R4 commits PLAN2 per case (AUT-332); (a), (b), (d) unchanged | #2261 | low | none |
+| AUT-329 | open, PROPOSED; not in R2 (as read), placed by `po` 14:39 at the `cra` gate start, else AUTOPLAN-3 | `private.generate_case_plan.sql` on `875a9f4a` | medium | none |
+| AUT-328, AUT-327, AUT-326, AUT-325, AUT-324, AUT-323, AUT-322, AUT-321 | open, PROPOSED (unchanged) | reviews 142–146 | as recorded | none |
+
+---
+
 ## 2026-12-06 14:19 CET · aia review 146: TEAM-AUTOPLAN-0 delivered (ADR-249, contract input) and TEAM-AUTOPLAN-1 brief (`approved` 12:39) reviewed: supported, no challenge (the per-day request disappears, a person confirms every line, AUT-322 keep rule adopted in R3); the night procedure makes PLAN2's silent re-assignment of released visits the direct input of the strip's «nichts zu entscheiden», and R2 re-creates `generate_case_plan` anyway, so AUT-324's log fix costs one line there (AUT-329, medium); three guards missing from R1–R7 that ADR-249 promises or that protect PLAN2 from the new proposer (AUT-330, low); R1 PR #2259 no finding; no `high` finding
 
 **Read:**
