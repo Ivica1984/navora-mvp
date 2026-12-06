@@ -27,6 +27,37 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-06 / TEAM-1-F2 #2248, Köpfe `5a159ff1` und `faefb814`] Gelernte Lektion (Arbeitsweise): Zweite Wiederholung der Statuszeile ohne neun Zellen; der Push hängt am Exit-Code des Checks
+- **Was war das Fehlerbild?** Zwei Pushes mit rotem `agents-check`: zuerst «row "TEAM-1-F2" has 4 cells, expected 9» (wie Lektion 2026-11-28 HD-PEN-HAND-F1), dann «origin po but neither in NEXT_CAPABILITY.md nor in briefs/» (ein Fix-Paket ohne eigenen Brief hat die Herkunft `eng-proposal`).
+- **Was war die technische Ursache?** Der Check lief, aber im Befehl mit `;` statt `&&` vor `git commit && git push`; der Exit-Code 1 hielt den Push nicht auf. Die neue Zeile war nicht aus einer bestehenden kopiert.
+- **Die verbindliche Lösungsregel ab jetzt:** `node scripts/agents-check.mjs && git commit … && git push …` in einer `&&`-Kette; nie `;` zwischen Check und Push. Neue Zeile: bestehende Zeile kopieren, jede der neun Zellen ersetzen; Herkunft `po` nur mit Brief oder Queue-Zeile.
+- **Abgesichert durch:** `agents-check` im `app`-Job und `tests/unit/agents-layer.test.ts` (fangen den Fehler in CI); die Push-Disziplin selbst: OPEN (Vorschlag LRN1).
+
+### [2026-12-06 / TEAM-1-F2 #2248, Review 7452806071, `ci` 47621658011 `db` 145993878051] Gelernte Lektion: Eine Selbstprüfung, die denselben Weg wie das Schreiben nimmt, beweist nichts; `\bind :'var'` bindet die Anführungszeichen mit
+- **Was war das Fehlerbild?** Pfad 23 von `staging-smoke` scheiterte auf `navora-staging` mit `invalid_credentials` für `opsbs.test`, obwohl `staging-accounts` jedes Mal «own password» und `opsbs_password_set = t` meldete; ein erster Fix (`.trim()`, Lektion unten) war grün, hätte den Pfad aber nicht repariert.
+- **Was war die technische Ursache?** In `scripts/staging/accounts-lock.sql` standen die Passwörter als `\bind :'pw_opsbs'`. In einem psql-Metabefehl wird `:'var'` als SQL-Literal eingesetzt und nicht wieder entquotet: gebunden und gespeichert wurde `'<secret>'` (zwei Zeichen länger, innere `'` verdoppelt; lokal mit psql 16.15 reproduziert). Die Prüfung nach dem Update nutzte dasselbe `\bind :'pw_opsbs'` und war deshalb zirkulär grün; die 12-Zeichen-Grenze zählte die zwei Anführungszeichen mit (ein 11-Zeichen-Secret ging durch).
+- **Die verbindliche Lösungsregel ab jetzt:** In `\bind` stehen psql-Variablen ohne Anführung (`\bind :pw_x`); `:'x'` nur in SQL-Text. Ein gespeicherter Wert wird auf einem **unabhängigen** Weg geprüft (anderer Ausdruck, z. B. Literal im SQL-Text oder echte Anmeldung), nie mit demselben Codepfad, der ihn geschrieben hat; ein Test, der auf dem Fehler grün bleibt, ist kein Rot-Beleg.
+- **Abgesichert durch:** `scripts/staging/accounts-lock-test.sh` Fall (7) mit `scripts/staging/accounts-lock-verify.sql` (CI `db`): Hash-Vergleich im SQL-Text, Sonderzeichen `' \ : $ "` und Leerzeichen im synthetischen Secret, 11 Zeichen müssen scheitern; rot auf `075dab3d` (`ci` 47621658011, `db` 145993878051), grün auf dem Fix-Commit.
+
+### [2026-12-06 / TEAM-1-F2 #2248, Review 7452806071 unbeantwortet] Gelernte Lektion (Arbeitsweise): Vor `Paket prüfbereit:` jede offene Review-Feststellung auf dem PR beantworten
+- **Was war das Fehlerbild?** Zwei Übergaben (06:27 und 06:48 UTC) nannten Leerraum als Ursache, obwohl die `eng`-Review 7452806071 (06:11 UTC) eine reproduzierte andere Ursache nannte; der PO lehnte den Merge ab (7453136701).
+- **Was war die technische Ursache?** Die schreibende Sitzung las vor der Übergabe die neuen PR-Kommentare nicht.
+- **Die verbindliche Lösungsregel ab jetzt:** Unmittelbar vor `Paket prüfbereit:` die PR-Kommentare seit dem letzten eigenen Push lesen; jede Feststellung im Code beantworten oder begründet widerlegen und in der Übergabe verlinken.
+- **Abgesichert durch:** OPEN (Vorschlag LRN1).
+
+### [2026-12-06 / TEAM-1-F2 #2248, staging-smoke 47609359235 und 47609376041, `ci` 47615848325 `db` 145975664073] Gelernte Lektion: Wer ein Passwort setzt und wer sich damit anmeldet, normalisieren das Geheimnis gleich
+- **Was war das Fehlerbild?** Nach dem Merge von TEAM-1 blieb Pfad 23 auf `navora-staging` auf `/login` stehen (`founder-click-paths.spec.ts:1559`); Auth-Log `invalid_credentials` für `opsbs.test`, auch nach einem frischen `staging-accounts`-Lauf 47613165447, dessen eigene «Passwort gesetzt»-Prüfung grün war.
+- **Was war die technische Ursache?** `scripts/staging/accounts-lock.sh` setzte das Repository-Secret roh, `tests/staging-smoke/target.ts` (`teamFlowAccounts`) meldet sich mit `.trim()` davon an. Beide Prüfungen waren in sich grün, weil jede mit ihrem eigenen Wert prüfte. Ob das Secret wirklich Leerzeichen oder einen Zeilenumbruch enthält, ist nicht lesbar (UNKNOWN bis zur Logzeile nach dem Merge).
+- **Die verbindliche Lösungsregel ab jetzt:** Ein Wert, den ein Werkzeug schreibt und ein anderes liest (Passwort, Schlüssel, Name), wird an genau einer Stelle normalisiert, oder beide Seiten verwenden dieselbe Funktion (hier JavaScript `.trim()`); die schreibende Seite prüft mit dem Wert, den die lesende verwendet, nicht mit ihrem eigenen.
+- **Abgesichert durch:** `scripts/staging/accounts-lock-test.sh` Fall (6) (CI `db`): Secrets mit Leerraum werden ohne ihn gesetzt, ein leeres gilt als fehlend; rot auf `7e4dab25`, grün auf `d3057432`.
+- **Nachtrag 2026-12-06 08:40:** Leerraum war **nicht** die Ursache von Pfad 23 (Review 7452806071, bestätigt): die Ursache ist `\bind :'pw_…'` (Lektion oben). Die Regel dieser Lektion bleibt richtig, der `.trim()` bleibt als gemeinsame Definition mit dem Smoke.
+
+### [2026-12-06 / Lauf session_011vs875TS5jbqdWifFb6Gwo] Gelernte Lektion (Arbeitsweise): LEARNINGS.md vor dem ersten Fix lesen, die Lektion gehört in den Fix-Branch
+- **Was war das Fehlerbild?** Der Fix TEAM-1-F2 wurde gemeldet (`Paket prüfbereit:` auf #2248 `d3057432`), bevor die Lektion eingetragen war; die Pflichtlektüre dieser Datei fehlte zu Beginn des Laufs, die Zeile «Lektionen:» fehlte in der Übergabe.
+- **Was war die technische Ursache?** Der Lauf folgte nur der Leseliste des geplanten Prompts, nicht zusätzlich der von `CLAUDE.md` (die diese Datei nennt).
+- **Die verbindliche Lösungsregel ab jetzt:** Zu Beginn jedes Laufs `CLAUDE.md`-Leseliste und Prompt-Leseliste vereinigen; vor `Paket prüfbereit:` steht die Lektion im Fix-Branch und die Übergabe hat die Zeile «Lektionen:».
+- **Abgesichert durch:** OPEN (Vorschlag LRN1).
+
 ### [2026-12-04 / SIG-JOB-COST #2185, `ci` 47251942950 `db` 144769804269] Gelernte Lektion: Ein Gleichheitsvergleich zweier Läufe sortiert jede Zeile nach ihrem ganzen Wert
 - **Was war das Fehlerbild?** pgTAP 210 B1 (OLD = NEW über 19 Zeitschritte) war lokal grün und in CI rot bei Schritt 15, ohne eine Zeile, die nur in einem Lauf vorkam.
 - **Was war die technische Ursache?** `jsonb_agg(… order by organisation, key, p1_at)`: zwei Episoden desselben Schlüssels mit gleicher `p1_at` (beendet und neu begonnen) hatten gleiche Sortierschlüssel; ihre Reihenfolge ist nicht festgelegt und war zwischen den Läufen verschieden. Zusätzlich (Lauf 47250991393, lokal gefunden): ein `visit_stuck`-Schlüssel enthält eine `visit_events`-Sequenz-ID, und Sequenzen werden beim Rollback nicht zurückgesetzt.
