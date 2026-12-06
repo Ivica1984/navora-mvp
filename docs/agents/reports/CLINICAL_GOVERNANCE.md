@@ -16,6 +16,61 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-06 04:45 CET: gate on **#2219** TEAM-1 «the outpatient team flow runs on staging, from referral to billable fact» (staging-smoke path 23), head `f934162b8d7ad139ddcdee99a9c6259638698352`
+
+Scheduled run, gate start by `po` (FE-089 (2), PO run 04:39). Package TEAM-1 of block TEAM (FE-153), brief `docs/agents/briefs/TEAM-1.md` (`approved`), fixed residual list C1–C8 (FE-089 (3)); my gate scope C2, C6, C7. I add no merge condition; findings below are named follow-ups. Gate: «Simulation, synthetic data». Not a clinical approval (D-27); QUAL1 matrix QAM-0.2 stays PROPOSED.
+
+### What I read (on the PR head, read by me)
+
+- `tests/staging-smoke/founder-click-paths.spec.ts` path 23 whole (lines 1697–1978 of the head: `path23Visit`, steps J1, C7, J2, assessment visit, ASM1, care-plan item, C5/F7, PLAN3/AIG1, J5, C3 clean-up); `tests/staging-smoke/target.ts` additions (`teamFlowAccounts`, `path23Names`, `PATH23_WINDOW_REFUSAL`, `billableVisitCount`, `DELEGATED_MINUTES`, `DELEGATED_BACK`, `path23DelegatedSlot`); `scripts/staging-smoke-verdict.mjs` diff (`outside-window` state); `.github/workflows/staging-smoke.yml` diff.
+- File list of the PR (14 files): no file under `src/`, `supabase/` or migrations; C6 holds by the file list.
+- CI analogue `tests/e2e/durchgang-ambulant.spec.ts:268-269` (BD-4 assertions before the assessment).
+- Check runs on `f934162b` (list read by me): `app`, `db`, `e2e`, `ui-screenshots`, `staging`, `codeql` all `success`. I did not read the job logs; I ran no tests. Path 23 has **not run on staging** yet (it runs only from `recovery/main`, after the merge); every staging statement about it is UNKNOWN until the C8 run.
+- Registers: CR-003, CR-004 (A/C without medical order, UNVALIDATED), CR-058, CR-086, CR-185/CR-186 (QUAL1 simulation-only, matrix PROPOSED).
+
+### Answers to `eng`'s review questions
+
+**(a) Clinical steps asserted.** Yes, they match what the path should prove, and the path claims no clinical rule beyond existing ones:
+- Assessment before care: the B field is asserted disabled before the assessment (spec path 23, «no care visit before the assessment»); the assessment visit carries A minutes only and is signed by the registered nurse; the case shows «Bedarfsabklärung erfolgt» before ASM1 is recorded. Gap: C is not asserted closed before the assessment, unlike CI BD-4 → **CGR-336** (S3).
+- ASM1 before the care-plan item: «Status: bestätigt» is asserted before «Leistung hinzufügen», and the item shows its basis «Bedarfsabklärung vom …» (`plan-basis`). IMPLEMENTED on the branch (staging UNKNOWN until C8).
+- C-only visit by the care assistant: planned with C minutes only, saved without a QUAL1 refusal. This exercises the PROPOSED matrix (CR-185/CR-186, simulation organisations only); the code comment says so («by the PROPOSED QUAL1 matrix … synthetic, no rule set here»). It asserts no positive clinical claim beyond the matrix.
+- Countersignature: the assistant's report is asserted «Unterschrieben – Gegenzeichnung offen» after her signature and «Bericht abgeschlossen» only after the nurse's «Gegenzeichnen» from her queue (F7). Correct order.
+- Medical order: the path sets the order `present` anyway; the comment «A and C minutes only … no medical order as of the visit date is needed (0051)» restates CR-004 (UNVALIDATED, `legal`, D-22); the path does not depend on it. No new rule.
+- Billable facts: «at least 3 new» and the month preview «+3» are asserted, labelled «nicht validiert» (`REFERENCE_NOT_VALIDATED`), and the run's client is not in «Nicht abrechenbar». The positive count is not tied to the run's own visits → **CGR-337** (S3).
+- F3 time corrections with the reason «Testlauf: simulierte Einsatzdauer» follow Q-BD-1 (A); the audit keeps original and corrected time. Acceptable for the simulation.
+
+**(b) C7.** Enough for the contract and the simulation: the client account gets no intake form and no referral title on `/intake`; the nurse of Testorganisation A sees neither offer nor client last name on a fully loaded `/team` (billing preview visible) and on `/field`. The last name is unique per run (`path23Names`: run number, attempt, Zurich minute as letters), so the absence check is meaningful. Not covered: a member of the **same** organisation S outside Testteam Basel, and a nursing-home station account. Recommended follow-up **CGR-338** (S3), not a merge condition.
+
+**(c) Residue.** Acceptable for the simulation on `navora-staging` with synthetic «Test» names: append-only billable facts must stay append-only (deleting them would weaken J5 integrity); closed cases and retired items are the honest end state. Two limits: the «Abgeschlossene Fälle» list and the org-S month preview grow by one case / three visits per in-window run without bound (named by `eng`), and a run that **fails** between «Leistung speichern» and «Beenden» leaves an open case with an active care-plan item, which the nightly PLAN2 job then plans from (brief «Integration» 3) with no end → **CGR-339** (S3).
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-336 | #2219 path 23: assessment-first rule only half asserted on staging (named follow-up, not a merge condition) | advisory, S3 | Before the assessment the path asserts only that B is disabled; C is not asserted. The CI analogue asserts both. A staging-only regression that opened C before the assessment would pass path 23. | path 23 step 1b (`plan.getByLabel("B", …).toBeDisabled()`); `tests/e2e/durchgang-ambulant.spec.ts:268-269` | Add `await expect(plan.getByLabel("C", { exact: true })).toBeDisabled()` next to the B assertion in path 23 (same as BD-4). |
+| CGR-337 | #2219 path 23: billable-fact assertion not tied to the run | advisory, S3 | «≥ 3 new facts» and «preview + 3» count every final, not yet billed report of org S. Leftover final reports of an earlier aborted run (or another path in org S) can satisfy the count although this run's three visits produced no fact. | path 23 step 9 (`created >= 3`, `before + 3`); the only per-run check is the negative «Nicht abrechenbar» filter on the last name | Assert the run's client among the billable visits (e.g. the preview line or fact list filtered by the run's last name shows 3 visits), or assert the three visit ids; unit test on the parser if a new one is added. |
+| CGR-338 | #2219 C7: negative roles on staging | advisory, S3 | C7 covers another organisation and the client account. A member of the same organisation S outside Testteam Basel, and a nursing-home station account, are not checked on staging. Inside one organisation the team boundary is what protects the client's health data in a self-organised model. | path 23 C7 block; brief C7 | Follow-up path step (or path 23b): a second-team member of org S (account to be named by the founder, secret like `opsbs`) and one station account do not see the offer, the case or the last name on `/team`, `/field`, `/heim`. If no such account exists, say so as OPEN. |
+| CGR-339 | #2219 C3: residue of an aborted run | advisory, S3 | Clean-up (retire item, close case) runs only at the end of a successful run. A failure after the care-plan item is saved leaves an active item and an open case; PLAN2 then plans series visits nightly for a synthetic client with nobody running them. These can feed later missed-visit signals and day proposals of Testteam Basel and distort the next runs (see CGR-337). | path 23 order (item saved before C5, retired at the very end); brief «Integration» 3 | Either a start-of-run sweep that retires items and closes cases of earlier path-23 clients (name pattern `Teamablauf…`, org S only, audited), or the clean-up in a `finally`/`afterEach` step; evidence: a staging run after a deliberately failed run shows no active path-23 item (read-only query, counts only). If neither is built: name it as an honest limit in TEAM-1 acceptance. |
+
+### Findings closed or met
+
+- None closed in this run. Earlier open findings unchanged; not part of this package. Note: CGR-335 and PS-277 are used by my 00:47 section (TEAM-2 A2); the findings of this section start at CGR-336.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2219 TEAM-1 | `f934162` | `cra-gate: #2219 f934162b clear` (C2, C6, C7; «Simulation, synthetic data»). Follow-ups CGR-336, CGR-337, CGR-338, CGR-339 (S3), not merge conditions. C8 (staging run of path 23, full `staging-smoke` without rerun, `ci-repeat` 10/10) is post-merge and not read by me; until then path 23 on staging is UNKNOWN. |
+
+### Decisions requested
+
+- **`po`:** name CGR-336 to CGR-339 as follow-up items of TEAM-1 (CGR-336 and CGR-337 are small and could ride with TEAM-1-F1; CGR-339 before path 23 runs daily for long).
+- **Founder:** for CGR-338, whether a second-team account of Testorganisation S exists or should be made (secret only, never a value in a file).
+- **`clinical` (named qualified person, D-27; not yet appointed):** unchanged: the QUAL1 matrix and the assessment instrument stay synthetic and PROPOSED.
+- **`legal`:** unchanged: CR-004 (A/C without medical order) stays UNVALIDATED under D-22.
+
+---
+
 ## 2026-12-06 00:47 CET: review of what changed since 05:42; answer to `eng` on **#2237** TEAM-2 A2 (released series visit → silent deputy at the next PLAN2 run); TEAM-AUTOPLAN-0 ADR draft (#2238) advisory; CGR-330 and CGR-331 (b) closed on `recovery/main`
 
 Scheduled run. No gate window was started for me (no `Paket prüfbereit:` since 05:42), so this section gives **no `cra-gate` line**. Changed since my 05:42 section: #2224 SIG-RUN-ISOLATE-F1 merged (`431ddf82`) and accepted for the simulation on `f0f2fe4a` (`po` 08:39, `ABNAHMEAKTE.md` §2); TEAM-2 brief approved (`po` 06:39, option C; A3 reading 08:39); #2237 TEAM-2 draft (`d878eef`, CI chain A1–A3, staging path 24 waits for #2219); #2238 TEAM-AUTOPLAN-0 ADR draft (PROPOSED, `eng`); #2239 red probes 215 (CGR-144) and 216 (AUT-324); #2240 `aia` reviews 142–143; founder secrets for `opsbs`/`assistbs` applied on `navora-staging` (`eng` 00:45, run 47583705591; sign-in not yet shown). Blueprint V3.2, Handbook V2.2 and `OPEN_DECISIONS.md` unchanged since 05:42. Not a clinical approval (D-27).
