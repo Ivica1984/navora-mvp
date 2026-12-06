@@ -34,11 +34,12 @@ export const PRECONDITIONS = Object.freeze([
   }),
   // TEAM-1 (brief docs/agents/briefs/TEAM-1.md C1, C2, C5): path 23 starts as Operations of Testorganisation S, and the
   // care assistant of Testteam Basel signs one visit (C5); the founder sets both passwords himself as repository secrets
-  // (FE-086b (1)).
+  // (FE-086b (1)). TEAM-2 A4: path 24 needs the same two accounts (Operations opens its case, the care assistant records
+  // her absence), so it is one more path of the same precondition.
   Object.freeze({
     id: "team-1-operations-account",
-    label: "TEAM-1 Operations and care-assistant accounts of Testorganisation S (FE-086b (1), TEAM-1 C1, C5)",
-    paths: Object.freeze(["path 23"]),
+    label: "TEAM-1 Operations and care-assistant accounts of Testorganisation S (FE-086b (1), TEAM-1 C1, C5; TEAM-2 A4)",
+    paths: Object.freeze(["path 23", "path 24"]),
     secrets: Object.freeze(["STAGING_SMOKE_PW_OPSBS", "STAGING_SMOKE_PW_ASSISTBS"]),
   }),
 ]);
@@ -57,6 +58,17 @@ export const TIME_WINDOWS = Object.freeze([
     paths: Object.freeze(["path 23"]),
     fromMinute: 2 * 60 + 20,
     toMinute: 21 * 60 + 10,
+  }),
+  // TEAM-2 A4: path 24 runs its needs-assessment visit today with the same `durchgangSlots` (≤ about 22:00 at its own
+  // start) and starts after path 23. Paths 1–22 took 26.5 min on staging (run 47609359235, 05:55:51 → 06:22:50 UTC+1);
+  // path 23's own duration on staging is not yet measured (UNKNOWN; estimate ≤ 10 min from its 15 server actions), so
+  // path 24 starts at most about 40 minutes after the click paths; its window ends 20 minutes before path 23's.
+  Object.freeze({
+    id: "team-2-path-24-day-window",
+    label: "TEAM-2 path 24 day window 02:20–20:50 Zurich at the start of the click paths (TEAM-1-F1 class)",
+    paths: Object.freeze(["path 24"]),
+    fromMinute: 2 * 60 + 20,
+    toMinute: 20 * 60 + 50,
   }),
 ]);
 

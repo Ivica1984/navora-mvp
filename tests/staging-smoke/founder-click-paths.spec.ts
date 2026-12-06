@@ -7,7 +7,7 @@ import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { assertBelowRowCap, bodySettleBudget, settleBody, type HandChange, path18HandChange, busyFromOrderLines, freeDayOffset, mondaysOverlapping, monthCellCodes, orderDaysFromLines, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, stagingTarget, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
+import { assertBelowRowCap, bodySettleBudget, settleBody, type HandChange, path18HandChange, busyFromOrderLines, freeDayOffset, mondaysOverlapping, monthCellCodes, orderDaysFromLines, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, stagingTarget, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
 // `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
@@ -1715,15 +1715,15 @@ const NURSE_ID_S = "00000000-0000-4000-a000-0000000009e6"; //    pflegebs.test (
 const INSTRUMENT_S = "00000000-0000-4000-a000-000000000974"; // «Testinstrument Bedarf 1.0» of org S (same)
 const ASSISTANT_NAME_S = "Pflegekraft Assistenz Basel S"; //       assistbs.test display name (seed; read on navora-staging 2026-12-06)
 
-/** One visit on /field at 390 px: depart, start, finish; F3 corrections (Q-BD-1 (A)); then the report is signed. */
-async function path23Visit(page: Page, slot: { from: string; to: string }, client: string, back: { departed: number; started: number; completed?: number }, label: string, signed = "Bericht abgeschlossen") {
+/** One visit on /field at 390 px: depart, start, finish; F3 corrections (Q-BD-1 (A)); then the report is signed (path 23; path 24's assessment). */
+async function path23Visit(page: Page, slot: { from: string; to: string }, client: string, back: { departed: number; started: number; completed?: number }, label: string, signed = "Bericht abgeschlossen", path = 23) {
   await page.goto("/field");
   const cardName = new RegExp(`${slot.from} – ${slot.to}, ${client}`);
   const card = page.getByRole("article", { name: cardName });
-  await expect(card, `path 23 ${label}: the planned visit is in her day`).toContainText("Geplant");
+  await expect(card, `path ${path} ${label}: the planned visit is in her day`).toContainText("Geplant");
   for (const [button, status] of [["Losfahren", "Unterwegs"], ["Einsatz starten", "Gestartet"], ["Einsatz abschliessen", "Abgeschlossen"]] as const) {
     await clickAndSettle(page, card.getByRole("button", { name: button }), `${label} ${button}`);
-    await expect(card, `path 23 ${label}: ${button}`).toContainText(status);
+    await expect(card, `path ${path} ${label}: ${button}`).toContainText(status);
     await expect(card.getByTestId("command-error")).toHaveCount(0);
   }
   const now = Date.now();
@@ -1737,16 +1737,16 @@ async function path23Visit(page: Page, slot: { from: string; to: string }, clien
     await row.getByLabel("Richtige Uhrzeit").fill(minutesBack(now, minutes));
     await row.getByLabel("Begründung").fill(F3_REASON);
     await clickAndSettle(page, row.getByRole("button", { name: "Korrektur speichern" }), `${label} correction ${event}`);
-    await expect(row.getByLabel("Richtige Uhrzeit"), `path 23 ${label}: ${event} correction saved`).toHaveCount(0);
+    await expect(row.getByLabel("Richtige Uhrzeit"), `path ${path} ${label}: ${event} correction saved`).toHaveCount(0);
     await expect(row).toContainText("korrigiert");
   }
   await page.reload();
   const report = page.getByRole("article", { name: cardName }).getByTestId("visit-report");
   const review = report.getByRole("form", { name: "Bericht prüfen und unterschreiben" });
   await expect(review.getByTestId("report-facts")).toContainText("Leistungen");
-  await review.getByLabel("Zusammenfassung (optional)").fill(`Synthetischer Bericht (${label}), staging-smoke Pfad 23.`);
+  await review.getByLabel("Zusammenfassung (optional)").fill(`Synthetischer Bericht (${label}), staging-smoke Pfad ${path}.`);
   await clickAndSettle(page, review.getByRole("button", { name: "Bericht unterschreiben" }), `${label} sign`);
-  await expect(report.getByTestId("report-status"), `path 23 ${label}: ${signed}`).toHaveText(signed);
+  await expect(report.getByTestId("report-status"), `path ${path} ${label}: ${signed}`).toHaveText(signed);
   await expect(report.getByTestId("command-error")).toHaveCount(0);
 }
 
@@ -1975,4 +1975,195 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   await expect(teamCase, "path 23: the case left her active list").toHaveCount(0);
   await expect(page.getByRole("article", { name: `Abgeschlossen ${client}` })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+// TEAM-2 A4/A5 (brief docs/agents/briefs/TEAM-2.md, option C; PO 2026-12-05 08:39): absence → release → take-over
+// inside the own team, on navora-staging, as one chain. The CI chain with the negative cases (A1–A3) is
+// tests/e2e/team2-absence-release.spec.ts; this path proves the same chain against the real staging app:
+//   Operations of org S opens its own case (path 23's intake steps, own names) → the Basel nurse takes it and runs the
+//   needs-assessment visit today (a care visit needs it first, `assessment_first`) → she plans a 30-minute category-C
+//   visit 2–12 days ahead at midday with the team's care assistant responsible (QUAL1 C1 «E», PROPOSED, synthetic) →
+//   the care assistant records her absence for exactly that time on /field (390 px, no reason asked) → the visit is no
+//   longer hers and she is not offered it → it appears exactly once in «Offen im Team» of the nurse, who takes it with
+//   one tap → it is hers. Clean-up (A4): the care assistant withdraws the absence, the nurse closes the case, which
+//   cancels the planned visit (0031). Residue per run: one closed case with one signed assessment visit and one
+//   cancelled visit, one withdrawn absence (all synthetic, org S). Absences of this path's own time left by an aborted
+//   earlier run are withdrawn at the start (isPath24AbsenceText), nothing else of the care assistant is touched.
+// No product change (A6). AI label: none; fixed rules only (ABS1 release and take, QUAL1 PROPOSED matrix). Synthetic data.
+const RELEASED = "noch niemand – im Team klären"; // field-client.tsx Row: the card of a visit with nobody responsible
+
+/** The «Verantwortlich» value of a visit card on /field: «du», «Teammitglied» or RELEASED. */
+const responsibleOf = (card: Locator) =>
+  card.locator("div").filter({ has: card.page().locator("dt", { hasText: /^Verantwortlich$/ }) }).locator("dd");
+
+/** «Offen im Team» on /field, expanded (collapsed by default, UX1-6a). */
+async function openInTeam(page: Page): Promise<Locator> {
+  const team = page.getByTestId("open-in-team");
+  await expect(team, "path 24: «Offen im Team» is shown").toBeVisible();
+  const toggle = team.getByTestId("open-in-team-toggle");
+  if ((await toggle.count()) && (await toggle.getAttribute("aria-expanded")) === "false") await clickAndSettle(page, toggle);
+  return team;
+}
+
+/** The care assistant withdraws every one of her own absences of path 24's time (this run's, or an aborted run's). */
+async function withdrawPath24Absences(page: Page): Promise<number> {
+  await page.goto("/field");
+  await expect(page.getByTestId("tab-bar")).toBeVisible();
+  let withdrawn = 0;
+  for (let round = 0; round < 20; round++) {
+    const items = page.getByTestId("absence-list").getByRole("list", { name: "Abwesend im Team" }).getByRole("listitem");
+    const texts = await items.allTextContents();
+    const index = texts.findIndex((t) => t.startsWith("Du ·") && isPath24AbsenceText(t));
+    if (index < 0) return withdrawn;
+    const item = items.nth(index);
+    await clickAndSettle(page, item.getByRole("button", { name: "Zurückziehen" }), "withdraw absence");
+    await expect(page.getByTestId("absence-list").getByTestId("command-error")).toHaveCount(0);
+    await expect.poll(async () => (await items.allTextContents()).filter((t) => t.startsWith("Du ·") && isPath24AbsenceText(t)).length,
+      { message: "path 24: the absence is withdrawn", timeout: 20_000 }).toBeLessThan(texts.filter((t) => t.startsWith("Du ·") && isPath24AbsenceText(t)).length);
+    withdrawn++;
+  }
+  throw new Error("path 24: more than 20 absences of the path's time; clean-up stopped (named, never silent)");
+}
+
+test("path 24: the care assistant's absence releases her visit into «Offen im Team» once, the Basel nurse takes it with one tap; then the absence is withdrawn and the case closed (390 px)", async ({ page }) => {
+  test.setTimeout(600_000);
+  const slots = durchgangSlots();
+  if (slots === null) throw new Error(PATH24_WINDOW_REFUSAL);
+  const { assessment } = slots;
+  const today = zurichDay();
+  const { ops, assist } = teamFlow();
+  const { title, first, last } = path24Names(Number(process.env.GITHUB_RUN_NUMBER ?? 0), Number(process.env.GITHUB_RUN_ATTEMPT ?? 1), Date.now());
+  const client = `${first} ${last}`;
+  const slot = PATH24_SLOT;
+
+  // ── Operations of org S records the referral and opens the case (as path 23, desktop). ───────────────────────────
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signInAs(page, ops);
+  await page.goto("/intake");
+  const form = page.getByRole("form", { name: "Neue Anfrage" });
+  await form.getByLabel("Zuweisende Stelle").fill("Testspital Teamabwesenheit");
+  await form.getByLabel(/^Dringlichkeit/).selectOption("mittel");
+  await form.getByLabel("Quelle der Dringlichkeit").selectOption({ label: "vom Zuweiser angegeben" });
+  await form.getByLabel("Region").selectOption("Basel-Stadt");
+  await form.getByLabel("Titel").fill(title);
+  await form.getByLabel("Bedarf (Zusammenfassung)").fill("Synthetischer Bedarf, staging-smoke Pfad 24.");
+  await form.getByLabel("Leistungen (mit Komma getrennt)").fill("Grundpflege");
+  await clickAndSettle(page, form.getByRole("button", { name: "Anfrage speichern" }), "referral");
+  const request = page.getByRole("article", { name: `Anfrage ${title}` });
+  await expect(request, "path 24: the referral is listed").toBeVisible();
+  await clickAndSettle(page, request.getByRole("button", { name: "Prüfen und in Fall überführen" }));
+  await request.getByLabel("Vorname").fill(first);
+  await request.getByLabel("Nachname").fill(last);
+  await request.getByLabel("Wohngemeinde").fill("Basel");
+  await request.getByLabel("Kanton").selectOption("BS");
+  await request.getByLabel("Krankenversicherer").fill("Testkasse");
+  await request.getByLabel("Versicherungsart").selectOption("KVG");
+  await request.getByLabel("Ärztliche Verordnung").selectOption("present");
+  await request.getByLabel("Verordnung gültig bis").fill(zurichDay(Date.now(), 90));
+  await request.getByLabel("Gewünschter Beginn").fill(today);
+  await request.getByLabel("Erwartete Stunden pro Woche").fill("2");
+  await request.getByRole("checkbox").check();
+  await clickAndSettle(page, request.getByRole("button", { name: "Fall eröffnen" }), "open case");
+  await expect(request, "path 24: the referral became a case").toHaveCount(0);
+
+  // ── Residue of an aborted earlier run: the care assistant's absences of this path's time are withdrawn first. ──────
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signInAs(page, assist);
+  const leftover = await withdrawPath24Absences(page);
+  if (leftover > 0) console.log(`[smoke-residue] path 24: ${leftover} absence(s) of an earlier aborted run withdrawn`);
+
+  // ── The Basel nurse takes the case and runs the needs-assessment visit today (a care visit needs it first). ────────
+  await signIn(page, "pflegeBs");
+  await page.goto("/team#anfragen");
+  const offer = page.getByRole("article", { name: `Anfrage Teamsuche: ${title}` });
+  await expect(offer).toContainText("für Testteam Basel");
+  await clickAndSettle(page, offer.getByRole("button", { name: "Fall übernehmen" }), "take case");
+  await expect(offer).toHaveCount(0);
+  const teamCase = page.getByRole("article", { name: `Fall ${client}` });
+  await expect(teamCase).toContainText("Bedarfsabklärung ausstehend");
+  await clickAndSettle(page, teamCase.getByRole("button", { name: "Abklärungsbesuch planen" }));
+  let plan = teamCase.getByRole("form", { name: "Einsatz planen" });
+  await plan.getByLabel("Datum").fill(today);
+  await plan.getByLabel("Von").fill(assessment.from);
+  await plan.getByLabel("Bis").fill(assessment.to);
+  await plan.getByLabel("A", { exact: true }).fill(String(ASSESSMENT_MINUTES));
+  await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan assessment");
+  await expect(plan, "path 24: the assessment visit is saved").toHaveCount(0);
+  await path23Visit(page, assessment, client, CORRECTION_BACK.assessment, "Abklärungsbesuch", "Bericht abgeschlossen", 24);
+
+  // ── The day of the released visit: the first of 2–12 days ahead on which the nurse holds no take (member_take_window).
+  let day: string | null = null;
+  for (const candidate of path24Days(Date.now())) {
+    await page.goto(`/field?datum=${candidate}`);
+    await expect(page.getByTestId("tab-bar")).toBeVisible();
+    const takes = page.getByRole("article").filter({ has: page.getByRole("heading", { level: 2, name: TAKE_HEADING }) });
+    if ((await takes.count()) === 0) { day = candidate; break; }
+  }
+  if (day === null) throw new Error("path 24: the nurse holds a take on every day 2–12 days ahead; no day for the released visit");
+
+  // ── She plans the category-C visit for that day with the care assistant responsible. ────────────────────────────
+  await page.goto("/team");
+  await expect(teamCase).toContainText("Bedarfsabklärung erfolgt");
+  await clickAndSettle(page, teamCase.getByRole("button", { name: "Einsatz planen" }));
+  plan = teamCase.getByRole("form", { name: "Einsatz planen" });
+  await plan.getByLabel("Datum").fill(day);
+  await plan.getByLabel("Von").fill(slot.from);
+  await plan.getByLabel("Bis").fill(slot.to);
+  await plan.getByLabel("C", { exact: true }).fill(String(PATH24_MINUTES));
+  const assistOption = plan.getByLabel(/^Verantwortlich/).locator("option", { hasText: ASSISTANT_NAME_S });
+  await expect(assistOption, "path 24: the care assistant is offered as responsible").toHaveCount(1);
+  await plan.getByLabel(/^Verantwortlich/).selectOption((await assistOption.getAttribute("value")) ?? "");
+  await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan care-assistant visit");
+  await expect(plan, "path 24: the care assistant's C visit is saved (no QUAL1 refusal)").toHaveCount(0);
+  await expect(page.getByTestId("command-error")).toHaveCount(0);
+
+  // ── A1: the care assistant sees it as hers, records her absence for exactly its time, and no longer has it. ───────
+  const cardOf = (p: Page) => p.getByRole("article", { name: new RegExp(`${slot.from} – ${slot.to}, ${client}`) });
+  const openEntry = (team: Locator) => team.getByTestId("open-visit").filter({ hasText: `${slot.from}–${slot.to}` }).filter({ hasText: last });
+  await signInAs(page, assist);
+  await page.goto(`/field?datum=${day}`);
+  await expect(cardOf(page), "path 24: the planned visit is in her day").toHaveCount(1);
+  await expect(responsibleOf(cardOf(page)), "path 24: she is responsible before").toHaveText("du");
+  const absence = page.getByTestId("absence");
+  await clickAndSettle(page, absence.getByTestId("absence-open"));
+  const absenceForm = absence.getByRole("form", { name: "Abwesenheit erfassen" });
+  await absenceForm.locator("select[name=who]").selectOption({ label: "Ich · Testteam Basel" });
+  await expect(absenceForm.getByLabel(/Grund|Begründung|Notiz/), "path 24: no reason is asked").toHaveCount(0);
+  await absenceForm.getByLabel("Von", { exact: true }).fill(day);
+  await absenceForm.getByLabel("Bis", { exact: true }).fill(day);
+  await absenceForm.getByLabel("ab Uhrzeit (optional)").fill(slot.from);
+  await absenceForm.getByLabel("bis Uhrzeit (optional)").fill(slot.to);
+  await clickAndSettle(page, absenceForm.getByTestId("absence-save"), "record absence");
+  await expect(absence.getByTestId("command-error"), "path 24: the absence is stored").toHaveCount(0);
+  await expect(absenceForm).toHaveCount(0);
+  await page.reload();
+  await expect(responsibleOf(cardOf(page)), "path 24: the absent care assistant is no longer responsible").toHaveText(RELEASED);
+  const hers = await openInTeam(page);
+  await expect(openEntry(hers).getByRole("button", { name: "Übernehmen" }), "path 24: she is not offered her own released visit").toHaveCount(0);
+
+  // ── A1: the nurse finds it exactly once in «Offen im Team» and takes it with one tap; it is hers. ──────────────────
+  await signIn(page, "pflegeBs");
+  await page.goto(`/field?datum=${day}`);
+  const open = await openInTeam(page);
+  await expect(openEntry(open), "path 24: the released visit appears exactly once in «Offen im Team»").toHaveCount(1);
+  await clickAndSettle(page, openEntry(open).getByRole("button", { name: "Übernehmen" }), "take open visit");
+  await expect(open.getByTestId("command-error"), "path 24: the take is not refused").toHaveCount(0);
+  await expect(openEntry(open), "path 24: taken, no longer open").toHaveCount(0);
+  await expect(responsibleOf(cardOf(page)), "path 24: the visit is now hers").toHaveText("du");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  // ── Clean-up (A4): the care assistant withdraws the absence; the nurse closes the case (its planned visit is cancelled).
+  await signInAs(page, assist);
+  expect(await withdrawPath24Absences(page), "path 24: this run's absence is withdrawn").toBeGreaterThanOrEqual(1);
+  await signIn(page, "pflegeBs");
+  await page.goto("/team");
+  const lifecycle = teamCase.getByTestId("case-lifecycle");
+  await clickAndSettle(page, lifecycle.getByRole("button", { name: "Fall abschliessen" }));
+  const close = lifecycle.getByRole("form", { name: "Fall abschliessen" });
+  await close.locator("select[name=code]").selectOption("goal_reached");
+  await clickAndSettle(page, close.getByRole("button", { name: "Abschliessen" }), "close case");
+  await expect(teamCase, "path 24: the case left her active list").toHaveCount(0);
+  await expect(page.getByRole("article", { name: `Abgeschlossen ${client}` })).toBeVisible();
+  await page.goto(`/field?datum=${day}`);
+  await expect(cardOf(page).getByTestId("visit-status").filter({ hasText: /^Geplant$/ }), "path 24: no planned visit of the run is left").toHaveCount(0);
 });

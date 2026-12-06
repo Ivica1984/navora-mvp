@@ -21,8 +21,8 @@ const winter = (hhmm: string) => Date.parse(`2026-12-05T${hhmm}:00+01:00`);
 const summer = (hhmm: string) => Date.parse(`2026-07-01T${hhmm}:00+02:00`);
 
 describe("the day window table", () => {
-  it("path 23 has exactly one window 02:20–21:10, and its paths are the last tests of the serial file", () => {
-    expect(TIME_WINDOWS.map((w) => [w.paths, w.fromMinute, w.toMinute])).toEqual([[["path 23"], 140, 1270]]);
+  it("path 23 has one window 02:20–21:10 and path 24 (TEAM-2) one 02:20–20:50; their paths are the last tests of the serial file", () => {
+    expect(TIME_WINDOWS.map((w) => [w.paths, w.fromMinute, w.toMinute])).toEqual([[["path 23"], 140, 1270], [["path 24"], 140, 1250]]);
     const paths = TIME_WINDOWS.flatMap((w) => w.paths);
     expect(titles.slice(-paths.length).map((t) => t.split(":")[0])).toEqual(paths);
   });
@@ -40,15 +40,21 @@ describe("outsideWindows (Zurich time, both offsets)", () => {
     expect(zurichMinute(winter("02:20"))).toBe(140);
     expect(zurichMinute(summer("21:10"))).toBe(1270);
   });
-  it("bounds are inclusive; before 02:20 and after 21:10 path 23 is outside", () => {
-    for (const t of ["02:20", "12:00", "21:10"]) {
+  it("bounds are inclusive; before 02:20 and after 21:10 path 23 is outside; path 24 already after 20:50", () => {
+    for (const t of ["02:20", "12:00", "20:50"]) {
       expect(outsideWindows(winter(t)), t).toEqual([]);
       expect(outsideWindows(summer(t)), t).toEqual([]);
     }
+    for (const t of ["20:51", "21:10"]) {
+      const o = outsideWindows(winter(t));
+      expect(o.map((w) => w.paths), t).toEqual([["path 24"]]);
+      expect(o[0]).toMatchObject({ now: t, window: "02:20–20:50" });
+    }
     for (const t of ["00:00", "02:19", "21:11", "23:59"]) {
       const o = outsideWindows(winter(t));
-      expect(o, t).toHaveLength(1);
+      expect(o, t).toHaveLength(2);
       expect(o[0]).toMatchObject({ paths: ["path 23"], now: t, window: "02:20–21:10" });
+      expect(o[1]).toMatchObject({ paths: ["path 24"], now: t, window: "02:20–20:50" });
     }
   });
   it("fails closed on an invalid time", () => {
@@ -60,16 +66,22 @@ describe("output lines and the grep pattern", () => {
   it("inside the window with every secret: nothing left out", () => {
     expect(outputLines(secrets, winter("12:00"))).toEqual(["missing=", "paths=", "outside=", "grep_invert="]);
   });
-  it("outside the window with every secret: only path 23 is left out (paths 1–22 still run)", () => {
+  it("outside both windows with every secret: only paths 23 and 24 are left out (paths 1–22 still run)", () => {
     const lines = outputLines(secrets, winter("23:30"));
-    expect(lines.slice(0, 3)).toEqual(["missing=", "paths=", "outside=path 23"]);
+    expect(lines.slice(0, 3)).toEqual(["missing=", "paths=", "outside=path 23,path 24"]);
     const re = new RegExp(lines[3].slice("grep_invert=".length));
-    expect(titles.filter((t) => re.test(t)).map((t) => t.split(":")[0])).toEqual(["path 23"]);
+    expect(titles.filter((t) => re.test(t)).map((t) => t.split(":")[0])).toEqual(["path 23", "path 24"]);
   });
-  it("missing secret and outside the window name path 23 once in the pattern", () => {
+  it("between 20:51 and 21:10 only path 24 is left out; path 23 still runs", () => {
+    const lines = outputLines(secrets, winter("21:00"));
+    expect(lines.slice(0, 3)).toEqual(["missing=", "paths=", "outside=path 24"]);
+    const re = new RegExp(lines[3].slice("grep_invert=".length));
+    expect(titles.filter((t) => re.test(t)).map((t) => t.split(":")[0])).toEqual(["path 24"]);
+  });
+  it("missing secret and outside the windows name paths 23 and 24 once each in the pattern", () => {
     const m = missingPreconditions({ ...secrets, STAGING_SMOKE_PW_OPSBS: "" });
     const o = outsideWindows(winter("01:00"));
-    expect(grepInvert(m, o)).toBe("(path 23:)");
+    expect(grepInvert(m, o)).toBe("(path 23:|path 24:)");
   });
 });
 
