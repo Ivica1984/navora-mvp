@@ -27,6 +27,12 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-06 / TEAM-1-F2 #2248, Köpfe `5a159ff1` und `faefb814`] Gelernte Lektion (Arbeitsweise): Zweite Wiederholung der Statuszeile ohne neun Zellen; der Push hängt am Exit-Code des Checks
+- **Was war das Fehlerbild?** Zwei Pushes mit rotem `agents-check`: zuerst «row "TEAM-1-F2" has 4 cells, expected 9» (wie Lektion 2026-11-28 HD-PEN-HAND-F1), dann «origin po but neither in NEXT_CAPABILITY.md nor in briefs/» (ein Fix-Paket ohne eigenen Brief hat die Herkunft `eng-proposal`).
+- **Was war die technische Ursache?** Der Check lief, aber im Befehl mit `;` statt `&&` vor `git commit && git push`; der Exit-Code 1 hielt den Push nicht auf. Die neue Zeile war nicht aus einer bestehenden kopiert.
+- **Die verbindliche Lösungsregel ab jetzt:** `node scripts/agents-check.mjs && git commit … && git push …` in einer `&&`-Kette; nie `;` zwischen Check und Push. Neue Zeile: bestehende Zeile kopieren, jede der neun Zellen ersetzen; Herkunft `po` nur mit Brief oder Queue-Zeile.
+- **Abgesichert durch:** `agents-check` im `app`-Job und `tests/unit/agents-layer.test.ts` (fangen den Fehler in CI); die Push-Disziplin selbst: OPEN (Vorschlag LRN1).
+
 ### [2026-12-06 / TEAM-1-F2 #2248, Review 7452806071, `ci` 47621658011 `db` 145993878051] Gelernte Lektion: Eine Selbstprüfung, die denselben Weg wie das Schreiben nimmt, beweist nichts; `\bind :'var'` bindet die Anführungszeichen mit
 - **Was war das Fehlerbild?** Pfad 23 von `staging-smoke` scheiterte auf `navora-staging` mit `invalid_credentials` für `opsbs.test`, obwohl `staging-accounts` jedes Mal «own password» und `opsbs_password_set = t` meldete; ein erster Fix (`.trim()`, Lektion unten) war grün, hätte den Pfad aber nicht repariert.
 - **Was war die technische Ursache?** In `scripts/staging/accounts-lock.sql` standen die Passwörter als `\bind :'pw_opsbs'`. In einem psql-Metabefehl wird `:'var'` als SQL-Literal eingesetzt und nicht wieder entquotet: gebunden und gespeichert wurde `'<secret>'` (zwei Zeichen länger, innere `'` verdoppelt; lokal mit psql 16.15 reproduziert). Die Prüfung nach dem Update nutzte dasselbe `\bind :'pw_opsbs'` und war deshalb zirkulär grün; die 12-Zeichen-Grenze zählte die zwei Anführungszeichen mit (ein 11-Zeichen-Secret ging durch).
