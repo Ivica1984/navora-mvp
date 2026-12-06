@@ -36,7 +36,19 @@ has_opsbs=false; [ -n "$STAGING_SMOKE_PW_OPSBS" ] && has_opsbs=true
 has_assistbs=false; [ -n "$STAGING_SMOKE_PW_ASSISTBS" ] && has_assistbs=true
 export STAGING_SMOKE_PW_OPSBS STAGING_SMOKE_PW_ASSISTBS
 
+# TEAM-1-F2: test hook. accounts-lock-test.sh passes a check file that runs inside the transaction, before the rollback,
+# and compares the stored hash with the expected value in plain SQL, i.e. independently of the \bind path it tests.
+# Allowed only for a dry run against the local seed, so it can never run in the staging workflow or next to a commit.
+verify=()
+if [ -n "${ACCOUNTS_LOCK_VERIFY_SQL:-}" ]; then
+  if [ "$APPLY" != false ] || [ "$LOCAL_SEED" != true ]; then
+    echo "accounts-lock: ACCOUNTS_LOCK_VERIFY_SQL is allowed only with APPLY=false and ACCOUNTS_LOCK_LOCAL_SEED=true" >&2
+    exit 2
+  fi
+  verify=(-v verify_sql="$ACCOUNTS_LOCK_VERIFY_SQL")
+fi
+
 echo "accounts-lock: apply=$APPLY, local_seed=$LOCAL_SEED, opsbs secret present=$has_opsbs (surrounding whitespace removed: $ws_opsbs), assistbs secret present=$has_assistbs (surrounding whitespace removed: $ws_assistbs)"
 psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v apply="$APPLY" -v has_opsbs="$has_opsbs" -v has_assistbs="$has_assistbs" \
-  -v local_seed="$LOCAL_SEED" \
+  -v local_seed="$LOCAL_SEED" "${verify[@]}" \
   -f "$(dirname "$0")/accounts-lock.sql"

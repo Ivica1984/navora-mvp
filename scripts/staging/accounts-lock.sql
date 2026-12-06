@@ -147,6 +147,11 @@ select 1/0;
 \endif
 \endif
 
+-- Test hook (TEAM-1-F2; set only by accounts-lock.sh for a local dry run, see there): independent check before rollback.
+\if :{?verify_sql}
+\i :verify_sql
+\endif
+
 -- Evidence: state per account, never a value.
 \pset format aligned
 select split_part(u.email, '@', 1) as account,

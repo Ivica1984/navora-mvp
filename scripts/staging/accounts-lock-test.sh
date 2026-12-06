@@ -6,8 +6,11 @@
 #   (3) a secret shorter than 12 characters: non-zero exit, nothing committed
 #   (4) without ACCOUNTS_LOCK_LOCAL_SEED: the keep-list guard aborts (the smoke accounts accept the seed password
 #       locally), non-zero exit, nothing committed — the staging workflow never sets the flag
-#   (5) after (1)–(4) and (6): the database is as before (bans, seed passwords, sessions, refresh tokens)
+#   (5) after (1)–(4), (6) and (7): the database is as before (bans, seed passwords, sessions, refresh tokens)
 #   (6) TEAM-1-F2: whitespace around a secret is removed before it is set (as staging-smoke trims it)
+#   (7) TEAM-1-F2 root cause: the stored password is exactly the secret, checked in plain SQL independently of \bind
+#       (accounts-lock-verify.sql), also with quote, backslash, colon, dollar and space in it; an 11-character secret
+#       fails the 12-character minimum
 # (1)–(3) set ACCOUNTS_LOCK_LOCAL_SEED=true: in the local seed every account, the smoke accounts included, has the seed
 # password, which navora-staging no longer has for the keep-list.
 # Usage: DB_URL=... accounts-lock-test.sh
@@ -64,6 +67,25 @@ if DB_URL="$DB_URL" ACCOUNTS_LOCK_LOCAL_SEED=true APPLY=false STAGING_SMOKE_PW_O
   fail "(6) a whitespace-only secret counts as present (staging-smoke reads it as missing)"
 fi
 echo "accounts-lock-test (6) ok: the password set is the trimmed secret staging-smoke signs in with"
+
+# (7) TEAM-1-F2 root cause (review 7452806071 on #2248): `\bind :'pw_opsbs'` bound the secret wrapped in single
+# quotes, so navora-staging stored «'<secret>'» and refused the sign-in of path 23, while the script's own check (same
+# \bind) passed. This case checks the stored hash in plain SQL, not via \bind, inside the dry-run transaction.
+pw3="ci-$(openssl rand -hex 8) a'b\\c:d\$e\"f"; pw4="ci-$(openssl rand -hex 12)"
+out="$(DB_URL="$DB_URL" ACCOUNTS_LOCK_LOCAL_SEED=true APPLY=false STAGING_SMOKE_PW_OPSBS="$pw3" STAGING_SMOKE_PW_ASSISTBS="$pw4" \
+  ACCOUNTS_LOCK_VERIFY_SQL="$(cd "$HERE" && pwd)/accounts-lock-verify.sql" ACCOUNTS_LOCK_EXPECT_OPSBS="$pw3" ACCOUNTS_LOCK_EXPECT_ASSISTBS="$pw4" \
+  "$HERE/accounts-lock.sh")" || fail "(7) dry run with the verification hook failed"
+grep -q 'accounts-lock-verify: opsbs exact= t  quoted= f  assistbs exact= t  quoted= f' <<<"$out" \
+  || fail "(7) the stored password is not exactly the secret (independent check: $(grep 'accounts-lock-verify:' <<<"$out" || echo 'no verify line'))"
+if DB_URL="$DB_URL" ACCOUNTS_LOCK_LOCAL_SEED=true APPLY=false STAGING_SMOKE_PW_OPSBS="ci-$(openssl rand -hex 4)" "$HERE/accounts-lock.sh" > /dev/null 2>&1; then
+  fail "(7) an 11-character secret passed the 12-character minimum"
+fi
+# The hook must be refused next to a commit before any connection (unreachable URL: nothing can be committed here).
+if out="$(DB_URL=postgresql://hook-check.invalid/none ACCOUNTS_LOCK_LOCAL_SEED=true APPLY=true ACCOUNTS_LOCK_VERIFY_SQL=/dev/null "$HERE/accounts-lock.sh" 2>&1)" \
+  || ! grep -q 'ACCOUNTS_LOCK_VERIFY_SQL is allowed only with APPLY=false' <<<"$out"; then
+  fail "(7) the verification hook was not refused next to APPLY=true"
+fi
+echo "accounts-lock-test (7) ok: the stored password is exactly the secret (checked without \\bind); 11 characters fail"
 
 after="$(psql "$DB_URL" -X -At -c "$STATE")"
 [ "$before" = "$after" ] || fail "(5) database changed: before $before, after $after (banned/seed/sessions/tokens)"
