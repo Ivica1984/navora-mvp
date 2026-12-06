@@ -377,8 +377,10 @@ export function stationSmokeAccounts(env: Env): Record<StationSmokeRole, { email
  * TEAM-1 C1: the Operations account of Testorganisation S. Its password is set only by the founder as a repository
  * secret (FE-086b (1)); until then path 23 is a precondition of its own (scripts/staging-smoke-preconditions.mjs).
  */
-export const TEAM_FLOW_EMAILS = Object.freeze({ ops: "opsbs.test@navora.test" });
-export const TEAM_FLOW_PASSWORD_VARS = Object.freeze({ ops: "STAGING_SMOKE_PW_OPSBS" });
+export const TEAM_FLOW_EMAILS = Object.freeze({ ops: "opsbs.test@navora.test", assist: "assistbs.test@navora.test" });
+// TEAM-1 C5 (founder set both secrets 2026-12-06 00:40, `staging-accounts` run 47583705591): the care assistant of
+// Testteam Basel signs one visit and the registered nurse countersigns it (F7). Both secrets are one precondition.
+export const TEAM_FLOW_PASSWORD_VARS = Object.freeze({ ops: "STAGING_SMOKE_PW_OPSBS", assist: "STAGING_SMOKE_PW_ASSISTBS" });
 export type TeamFlowRole = keyof typeof TEAM_FLOW_EMAILS;
 
 export function teamFlowAccounts(env: Env): Record<TeamFlowRole, { email: string; password: string }> {
@@ -416,4 +418,26 @@ export const PATH23_WINDOW_REFUSAL =
 export function billableVisitCount(text: string): number | null {
   const m = /(\d+) abrechenbare Einsätze/.exec(text);
   return m ? Number(m[1]) : null;
+}
+
+/**
+ * TEAM-1 C5: the care assistant's visit of path 23, category C only (by the PROPOSED QUAL1 matrix she may perform C1,
+ * not A1; synthetic, no rule set here). It is planned in the 15 minutes between the assessment and the care visit, so
+ * no slot of the run moves and the day window of TEAM-1-F1 stays as it is. Planned minutes = the slot = the corrected
+ * care time, so the billable minutes are not scaled and stay above the 10-minute minimum of `billing_rules`.
+ */
+export const DELEGATED_MINUTES = 15;
+
+/**
+ * F3 corrections of the care assistant's visit, set a few minutes after the assessment's corrections (T1 ≥ T0) and
+ * before the nurse's care visit's corrections (T2 ≥ T1): departure 60, start 55, completion 40 minutes back. In effective
+ * time the sequence is assessment (completed T0 − 65) → care assistant (T1 − 60 … T1 − 40) → care visit (from T2 − 40),
+ * so no two visits of the client overlap (CGR-180 (1) applied to three visits). Synthetic test values, no care rule.
+ */
+export const DELEGATED_BACK = Object.freeze({ departed: 60, started: 55, completed: 40 });
+
+/** The care assistant's slot: from the assessment's end to the care visit's start; null if that gap is not 15 min. */
+export function path23DelegatedSlot(slots: { assessment: { from: string; to: string }; care: { from: string; to: string } }): { from: string; to: string } | null {
+  const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  return min(slots.care.from) - min(slots.assessment.to) === DELEGATED_MINUTES ? { from: slots.assessment.to, to: slots.care.from } : null;
 }

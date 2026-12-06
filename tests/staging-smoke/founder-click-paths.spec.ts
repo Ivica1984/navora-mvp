@@ -7,7 +7,7 @@ import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { assertBelowRowCap, bodySettleBudget, settleBody, type HandChange, path18HandChange, busyFromOrderLines, freeDayOffset, mondaysOverlapping, monthCellCodes, orderDaysFromLines, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, stagingTarget, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
+import { assertBelowRowCap, bodySettleBudget, settleBody, type HandChange, path18HandChange, busyFromOrderLines, freeDayOffset, mondaysOverlapping, monthCellCodes, orderDaysFromLines, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, stagingTarget, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
 // `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
@@ -1701,7 +1701,8 @@ test("path 21: station lead of Rhein 1 sees only Rhein 1; clean-up: absence remo
 // not see it, the client account cannot open /intake → the Basel nurse takes the case on /team → plans and runs the
 // needs-assessment visit on /field (390 px) → records the assessment (ASM1) and one care-plan item → plans the care
 // visit for the team, asks for the day proposal and confirms her line (AIG1, per value) → runs and signs it → creates
-// the billable facts. Then she retires the care-plan item and closes the case, so the nightly series job (PLAN2) plans
+// the billable facts. C5 (F7): before her care visit she plans a category-C visit for the team's care assistant
+// (`assistbs.test`), who runs and signs it; the nurse countersigns it from the request at the top of her day. Then she retires the care-plan item and closes the case, so the nightly series job (PLAN2) plans
 // nothing from this run and the case leaves her active list.
 // Staging differences to BD-2, all because staging data grow with every run (C3): names and title are the run's own
 // (path23Names); counts other runs can change are read as «at least» or as a difference, never as an absolute; the
@@ -1712,9 +1713,10 @@ const teamFlow = () => teamFlowAccounts(process.env);
 const F3_REASON = "Testlauf: simulierte Einsatzdauer";
 const NURSE_ID_S = "00000000-0000-4000-a000-0000000009e6"; //    pflegebs.test (seed id; read on navora-staging 2026-12-05)
 const INSTRUMENT_S = "00000000-0000-4000-a000-000000000974"; // «Testinstrument Bedarf 1.0» of org S (same)
+const ASSISTANT_NAME_S = "Pflegekraft Assistenz Basel S"; //       assistbs.test display name (seed; read on navora-staging 2026-12-06)
 
 /** One visit on /field at 390 px: depart, start, finish; F3 corrections (Q-BD-1 (A)); then the report is signed. */
-async function path23Visit(page: Page, slot: { from: string; to: string }, client: string, back: { departed: number; started: number; completed?: number }, label: string) {
+async function path23Visit(page: Page, slot: { from: string; to: string }, client: string, back: { departed: number; started: number; completed?: number }, label: string, signed = "Bericht abgeschlossen") {
   await page.goto("/field");
   const cardName = new RegExp(`${slot.from} – ${slot.to}, ${client}`);
   const card = page.getByRole("article", { name: cardName });
@@ -1744,7 +1746,7 @@ async function path23Visit(page: Page, slot: { from: string; to: string }, clien
   await expect(review.getByTestId("report-facts")).toContainText("Leistungen");
   await review.getByLabel("Zusammenfassung (optional)").fill(`Synthetischer Bericht (${label}), staging-smoke Pfad 23.`);
   await clickAndSettle(page, review.getByRole("button", { name: "Bericht unterschreiben" }), `${label} sign`);
-  await expect(report.getByTestId("report-status"), `path 23 ${label}: report final`).toHaveText("Bericht abgeschlossen");
+  await expect(report.getByTestId("report-status"), `path 23 ${label}: ${signed}`).toHaveText(signed);
   await expect(report.getByTestId("command-error")).toHaveCount(0);
 }
 
@@ -1753,8 +1755,10 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   const slots = durchgangSlots();
   if (slots === null) throw new Error(PATH23_WINDOW_REFUSAL);
   const { assessment, care } = slots;
+  const delegated = path23DelegatedSlot(slots);
+  if (delegated === null) throw new Error("path 23 C5: no 15-minute gap between the assessment and the care visit");
   const today = zurichDay();
-  const ops = teamFlow().ops;
+  const { ops, assist } = teamFlow();
   const { title, first, last } = path23Names(Number(process.env.GITHUB_RUN_NUMBER ?? 0), Number(process.env.GITHUB_RUN_ATTEMPT ?? 1), Date.now());
   const client = `${first} ${last}`;
   const offerTitle = `Teamsuche: ${title}`;
@@ -1871,6 +1875,20 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   await expect(carePlan).toContainText("Ziel: Selbständig waschen am Lavabo");
   await expect(carePlan.getByTestId("plan-assessment").getByTestId("plan-basis")).toContainText("Bedarfsabklärung vom");
 
+  // ── C5: a category-C visit for the care assistant of the team (the registered nurse plans it, picking her by name). ─
+  await clickAndSettle(page, teamCase.getByRole("button", { name: "Einsatz planen" }));
+  plan = teamCase.getByRole("form", { name: "Einsatz planen" });
+  await plan.getByLabel("Datum").fill(today);
+  await plan.getByLabel("Von").fill(delegated.from);
+  await plan.getByLabel("Bis").fill(delegated.to);
+  await plan.getByLabel("C", { exact: true }).fill(String(DELEGATED_MINUTES));
+  const assistOption = plan.getByLabel(/^Verantwortlich/).locator("option", { hasText: ASSISTANT_NAME_S });
+  await expect(assistOption, "path 23 C5: the care assistant is offered as responsible").toHaveCount(1);
+  await plan.getByLabel(/^Verantwortlich/).selectOption((await assistOption.getAttribute("value")) ?? "");
+  await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan care-assistant visit");
+  await expect(plan, "path 23 C5: the care assistant's C visit is saved (no QUAL1 refusal)").toHaveCount(0);
+  await expect(teamCase.getByRole("list", { name: "Geplante Einsätze" })).toContainText(`${delegated.from}–${delegated.to}`);
+
   // ── Steps 3–4 (PLAN3, AIG1): the care visit for the team, nobody responsible; the day proposal; she confirms. ────
   await clickAndSettle(page, teamCase.getByRole("button", { name: "Einsatz planen" }));
   plan = teamCase.getByRole("form", { name: "Einsatz planen" });
@@ -1908,6 +1926,21 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   await expect(line.getByTestId("day-plan-decision"), "path 23: the value is confirmed").toHaveText("bestätigt");
   await expect(line.getByTestId("day-plan-refusal")).toHaveCount(0);
 
+  // ── C5 (F7): the care assistant runs her visit at 390 px and signs; the report waits for a countersignature. ──────
+  await signInAs(page, assist);
+  await path23Visit(page, delegated, client, DELEGATED_BACK, "Assistenzeinsatz", "Unterschrieben – Gegenzeichnung offen");
+  // The registered nurse finds the request at the top of her day and countersigns: only now is the report final.
+  await signIn(page, "pflegeBs");
+  await page.goto("/field");
+  const request23 = page.getByTestId("countersign-queue").getByTestId("countersign-item").filter({ hasText: last });
+  await expect(request23, "path 23 C5: the countersignature request reaches the registered nurse").toHaveCount(1);
+  await clickAndSettle(page, request23.getByRole("link"));
+  await page.waitForURL(new RegExp(`datum=${today}`));
+  const countersign = page.getByRole("article", { name: new RegExp(`${delegated.from} – ${delegated.to}, ${client}`) }).getByTestId("visit-report");
+  await clickAndSettle(page, countersign.getByRole("button", { name: "Gegenzeichnen" }), "countersign");
+  await expect(countersign.getByTestId("report-status"), "path 23 C5: report final after the countersignature").toHaveText("Bericht abgeschlossen");
+  await expect(countersign.getByTestId("command-error")).toHaveCount(0);
+
   // ── Steps 5 and 8: the care visit at 390 px, F3 option (A), report signed. ──────────────────────────────────────
   await path23Visit(page, care, client, CORRECTION_BACK.care, "Pflegeeinsatz");
 
@@ -1921,9 +1954,9 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   const status = preview.getByRole("status");
   await expect(status).toHaveText(/^\d+ neue Abrechnungsfakten erfasst\.$/);
   const created = Number(/^(\d+)/.exec((await status.textContent()) ?? "")?.[1] ?? 0);
-  expect(created, "path 23: at least the run's two final reports became billable facts").toBeGreaterThanOrEqual(2);
-  await expect.poll(async () => billableVisitCount(await basel.innerText()) ?? 0, { message: "path 23: the month preview counts the two visits", timeout: 20_000 })
-    .toBeGreaterThanOrEqual(before + 2);
+  expect(created, "path 23: at least the run's three final reports became billable facts").toBeGreaterThanOrEqual(3);
+  await expect.poll(async () => billableVisitCount(await basel.innerText()) ?? 0, { message: "path 23: the month preview counts the three visits", timeout: 20_000 })
+    .toBeGreaterThanOrEqual(before + 3);
   await expect(basel.getByTestId("reference-not-validated")).toHaveText(REFERENCE_NOT_VALIDATED);
   await expect(basel.getByRole("list", { name: "Nicht abrechenbar" }).filter({ hasText: last })).toHaveCount(0);
 

@@ -32,13 +32,14 @@ export const PRECONDITIONS = Object.freeze([
     paths: Object.freeze(["path 19", "path 20", "path 21"]),
     secrets: Object.freeze(["STAGING_SMOKE_PW_STATIONSLEITUNG", "STAGING_SMOKE_PW_STATIONSLEITUNG2", "STAGING_SMOKE_PW_MITARBEIT"]),
   }),
-  // TEAM-1 (brief docs/agents/briefs/TEAM-1.md C1, C2): path 23 starts as Operations of Testorganisation S; the founder
-  // sets that account's password himself as a repository secret (FE-086b (1)).
+  // TEAM-1 (brief docs/agents/briefs/TEAM-1.md C1, C2, C5): path 23 starts as Operations of Testorganisation S, and the
+  // care assistant of Testteam Basel signs one visit (C5); the founder sets both passwords himself as repository secrets
+  // (FE-086b (1)).
   Object.freeze({
     id: "team-1-operations-account",
-    label: "TEAM-1 Operations account of Testorganisation S (FE-086b (1), TEAM-1 C1)",
+    label: "TEAM-1 Operations and care-assistant accounts of Testorganisation S (FE-086b (1), TEAM-1 C1, C5)",
     paths: Object.freeze(["path 23"]),
-    secrets: Object.freeze(["STAGING_SMOKE_PW_OPSBS"]),
+    secrets: Object.freeze(["STAGING_SMOKE_PW_OPSBS", "STAGING_SMOKE_PW_ASSISTBS"]),
   }),
 ]);
 
