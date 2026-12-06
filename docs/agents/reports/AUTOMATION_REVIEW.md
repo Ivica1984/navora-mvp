@@ -31,6 +31,52 @@
 
 ---
 
+## 2026-12-05 08:19 CET · aia review 141: TEAM-2 (absence and release in the own team, `approved` 06:39, option C) reviewed, no challenge; the team-level measure for the sick-call round already exists in code (AN hypothesis 1) and should be read once the new staging path runs, no push notification needed yet (AUT-321, low); AUT-188 and AUT-313–AUT-316 closed with the SIG-RUN-HEALTH acceptance; no `high` finding
+
+**Read:**
+- `recovery/main` at `f0f2fe4a`. Since review 140: SIG-RUN-HEALTH and SIG-RUN-ISOLATE accepted for the simulation on `24e7ead7` (`ABNAHMEAKTE.md`, PO 03:39); SIG-RUN-ISOLATE-F1 brief and merge #2224 (`431ddf82`); TEAM-1 C1 merged (#2222), TEAM-1 still in build (#2219); `eng` TEAM-2 contract input (`docs/engineering/TEAM-2_CONTRACT_INPUT.md`, #2230); brief `TEAM-2.md` (`approved` 06:39, option C); PO journals 02:39–07:39; `cra` 05:42, `uxa` 05:45, `eng` 07:30. `FOUNDER_DECISIONS.md`: no entry newer than FE-153.
+- Code read for TEAM-2: `supabase/migrations/20261021000046_abs1_absence.sql` (lines 42–85: `member_absences` stores period, person, `recorded_by`, no reason; `absence_releases`; `visit_plan_changes` change values `released`, `taken`), `20261021000048_abs1_part2.sql` (line 57: `absence_group`, the only later column), `src/app/(protected)/field/absence-section.tsx` (lines 223–273), `field-client.tsx` (lines 131, 227–229), `src/features/analytics/hypotheses.ts` (lines 23–26, 117–124).
+- I ran no NAVORA test, read no job log, did not touch the live project or `navora-staging`, chose no provider and moved no data. This file holds no personal or health data.
+
+**Contradiction reported (unchanged in kind):** my prompt names Block BK as active; *Active now* names block TEAM (FE-153). I follow `NEXT_CAPABILITY.md` and `FOUNDER_DECISIONS.md` (README rules 10, 12).
+
+### 1. TEAM-2 — automation and challenge review
+
+- **No challenge.** Each step either removes work or proves it is removed: an absence is two taps (`eng` input §Double input), stores no reason and no free text (0046 table comment, as read; 0048 adds only a grouping id), needs no approval by anyone, and releases the visits by rule; a colleague takes a visit in one tap. No role, approval, field or coordination step is added. Option C (cover stays off until D-3) is the lean choice: a cover flow whose covering nurse cannot perform the visit would add a step that does not reach the client (FE-099 (3)). Supported.
+- **Open question 1 of the brief, from the code (for `eng` to confirm):** as read from 0046 and 0048, an absence stores period, person, recorder, withdrawal and a grouping id; no reason or category. So the `lca` condition of the brief is not triggered by the data model as read. Later functions were not all read; `eng` names it before the build, as the brief asks.
+- **AI label:** correct. «AI prepares: none»; redistribution proposals stay TEAM-AUTOPLAN-3 (AUT-319). No model, no provider, D-35 rule A unchanged. No `aia` gate; advisory only.
+- **A2 / A3** (uncovered stays visible; another organisation, an unqualified member, a care assistant and a client cannot take): safety controls, not administration. Supported as written.
+
+### 2. AUT-321 (low): the measure of the sick-call round already exists; read it once the TEAM-2 path runs, and decide a notification by the measure, not before
+
+- **Today (IMPLEMENTED in code; values on staging UNKNOWN):** AN hypothesis 1 («Das Team übernimmt Einsätze ohne Verantwortliche selbst, bevor Operations handelt», `hypotheses.ts` 23–26) defines `uncovered_taken_by_team_share` and `uncovered_hours_to_take` (median hours from the uncovered exception to the team's take, 117–124), sourced from plan changes `released` / `taken`. They are team-level measures; no new field is needed. The brief says «baseline: phone calls, not measured; UNKNOWN» and names no measure.
+- **Honest limit in the brief:** no new notification. The «Offen im Team (n)» section appears with an orange border and a count whenever something is open (`absence-section.tsx` 271–273), but only when a member opens `/field`. Whether that is enough to replace the phone round is UNKNOWN; adding a push now would add a notification design and a consent question without evidence.
+- **Proposal (monitor, then rule):** once the TEAM-2 `staging-smoke` path has run, `eng` or AN3 reads the two existing measures for org S (team level, never per person; the path's own synthetic visit only, so it proves the computation, not human behaviour). In Phase B or with founder-run cases, if `uncovered_hours_to_take` shows visits taken late relative to their start, the leaner next step is the existing SIG/team-line pattern on `/team` before any new push; a threshold is the team's own rule, not set by `aia`. Device level L; AI stage 0; gate `po` (measure), `uxa` only if a screen changes. Not a condition for TEAM-2 acceptance.
+
+### 3. Closed with evidence
+
+- **AUT-188** (#1679, high): closed. SIG-RUN-HEALTH A7 (failed health read shows words and a reload, never empty, never green) is accepted for the simulation on `24e7ead7` (`ABNAHMEAKTE.md` §SIG-RUN-HEALTH und SIG-RUN-ISOLATE); #1679 is closed. Gate «Simulation, synthetic data» only.
+- **AUT-313, AUT-314, AUT-315, AUT-316:** closed with the same acceptance (taken into SIG-RUN-HEALTH A1–A7, review 139). Gate «Simulation, synthetic data» only; CGR-325 stays open before real persons.
+- **SIG-RUN-ISOLATE-F1** (#2224, merged): reviewed, fixed rules only (open P1 signals stay visible when one organisation's evaluation fails); no model, no administration added; no finding.
+
+**AI readiness:** nothing in TEAM-2 or SIG-RUN-ISOLATE-F1 proposes, drafts or ranks with a model. PLAN3 (rule agent, AIG1 ledger) and PLAN2 (rule) unchanged. I ask for no merge.
+
+**ESTIMATE (not a measurement):** no direct-care minutes move this run. TEAM-2 removes the phone round after a sick call inside one team once it is accepted; its size in minutes stays UNKNOWN until the AUT-321 measures carry human-run cases.
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08. Note for v7 (team self-organisation: absence): absence → release → take is two taps plus one tap per visit (IMPLEMENTED in CI; staging with TEAM-2); the measure exists (AN hypothesis 1); minutes UNKNOWN.
+
+**Stage tracking:** stage 1 for synthetic data only, stage 0 for real data. No model has run. No entry condition changed.
+
+| AUT | Status | Evidence | Severity | Issue |
+|---|---|---|---|---|
+| AUT-321 | **new**, PROPOSED (measure for TEAM-2, after the path runs) | `hypotheses.ts` 23–26, 117–124; 0046 42–85; `absence-section.tsx` 271–273; brief TEAM-2 §AI leverage | low | none |
+| AUT-188 | **closed** (SIG-RUN-HEALTH A7 accepted, simulation) | `ABNAHMEAKTE.md` `24e7ead7`; #1679 closed | high → closed | #1679 |
+| AUT-313–AUT-316 | **closed** (SIG-RUN-HEALTH accepted, simulation) | `ABNAHMEAKTE.md` `24e7ead7` | — | none |
+| AUT-318, AUT-319 | open, PROPOSED (TEAM-AUTOPLAN-0 contract, PO 02:39) | review 140 | medium | none |
+| AUT-61 | open (QUAL1-20 not built; on the TEAM-AUTOPLAN path) | `briefs/QUAL1.md` | high (unchanged) | #940 |
+
+---
+
 ## 2026-12-05 02:25 CET · aia review 140: block TEAM (FE-153) — `aia` input to the AIG1 question of TEAM-AUTOPLAN (AUT-318: neither «per value» nor «one tap per plan», but the team's standing choice as the mandate, exceptions per line), redistribution after an absence before COVER1 (AUT-319), the North Star measure needs a human-run baseline (AUT-320); TEAM-1 reviewed, no challenge; no `high` finding
 
 **Read:**

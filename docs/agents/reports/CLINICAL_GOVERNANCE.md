@@ -16,6 +16,62 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-05 05:42 CET: gate on **#2224** SIG-RUN-ISOLATE-F1 «open safety signals stay visible when one organisation's evaluation fails», head `79c5610625f0b6801706a2a8db261dbd10cf1b0c`
+
+Scheduled run, started by `po` (FE-089 (2), gate window 05:41). Named safety follow-up of SIG-RUN-ISOLATE for CGR-331 (b) (S2) and CGR-330 (S3); brief `docs/agents/briefs/SIG-RUN-ISOLATE-F1.md` (approved `po` 03:39), fixed residual list F1–F8 (FE-089 (3)); my gate scope F1, F3, F4, F6. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval (D-27).
+
+### What I read (on the PR head, read by me)
+
+- Migration `20261021000208_sig_run_isolate_f1_poll_per_organisation.sql` whole (drop + create of `public.my_signals`, per-organisation `begin … exception when others` around `private.evaluate_signals(org, false)`, `organization_id` and `not_current` added at the end of the return type, one state row per failed organisation filtered by `private.is_org_member`, revoke/grant repeated); canonical file `public.my_signals.sql`; `private.evaluate_signals.sql:20` (lock try, returns 0 on a held lock); 0207 `evaluate_all_signals` (run-level lock before the block, kept after a failed block).
+- `src/features/signals/banner-state.ts` (`splitRead`: state rows never become signal rows; `showsEmptyMarker` false while an organisation is not current; `partial` notice), `SignalBanner.tsx` (partial line in the S-1 pattern, mark on open and taken cards; `onRows` receives the split rows), `queries.ts`, `commands.ts` (`pollSignals` returns the raw read, split in `onReadOk`). Callers of `my_signals`: `queries.ts:16`, `commands.ts:16` only.
+- pgTAP `214_sig_run_isolate_f1_poll.test.sql` (plan 28) whole; `157` diff; `scripts/db-concurrency/sig-run-isolate.sh` phase (c) whole.
+- CI `ci` 47477385198 on the head: six check runs `success` (check-run list, read by me). `db` job 145540058052 log read by me: `062`, `064`, `157`, `210`–`214` ok; «Files=209, Tests=8814», «Result: PASS»; phase (c): «scheduler job active: false», `tx=4362`, «failures_before=0 / failures_after=1», «recorder_deferred=true», «a_rows_by_run=0», A's commit time unchanged, «b_commit_by_run=true», «ok - SIG-RUN-HEALTH reads A late_live = true (and B on time) under the test clock». I ran no tests myself; `e2e`, `ui-screenshots` logs not read (F2 is `uxa`'s); `ci-repeat` 10/10 and F8 staging are for the acceptance.
+
+### Result per criterion (my scope)
+
+- **F1 IMPLEMENTED on the head:** a fault in A's evaluation no longer aborts the read; A's open signals (fixture and seed) return with `not_current` true, B's unmarked, one state row for A after every signal row, also when A has nothing open (214 tests 9–15, control test 14). Client side: state rows split off in one place, the hidden «no open signal» marker is never set while an organisation is not current (unit `sig-run-isolate-f1-banner.test.ts`, read as code, not as a log).
+- **F3 IMPLEMENTED:** with the fault after A inserted a signal, A's signal, evaluation row and deliveries are rolled back; B's signals, deliveries and evaluation time equal the call without the fault (214 tests 16–19).
+- **F4 IMPLEMENTED:** `OTHERS` does not match `query_canceled`; a 57014 in A ends the whole read with no partial list (214 tests 20–21).
+- **F6 IMPLEMENTED:** a scheduled run with the fault at the B2 point **commits**; no evaluation, commit or gap row of A by the run, A's committed-evaluation time unchanged, B's advanced, `late_live` A true / B false (script phase (c), `db` log above). This proves CGR-330.
+- F5, F7 (read, not my gate): equivalence with the frozen 0080 body (214 tests 3–8), guards and negative case (214 tests 22–28, 157).
+
+### Answers to `eng`'s review questions
+
+1. **«not current» mark + one state row + line enough?** Yes, for the simulation: no path reads «nothing open» for A while its poll evaluation fails (state row even with no open signal, empty marker suppressed, line in the S-1 pattern). One residual window: while a scheduled run that has already failed A still holds A's lock (0207 B5), the poll skips A without error and A reads as current until the next poll after the run commits. Open signals stay visible; only the mark is missing. Follow-up **CGR-333** (S3).
+2. **F3 strongest case?** Yes. A fault after A's own signal insert is the latest point at which A has written in the pgTAP path (evaluation row, signal); everything A wrote is rolled back and B is unchanged.
+3. **F4 keep 57014 ending the call?** Yes. A timeout is a platform state, not one organisation's; S-1 «nicht geladen» is the honest answer and never an empty list.
+4. **F6 phase (c) proves CGR-330?** Yes. Real commit, scheduler paused and drained, attribution by `xmin >= txid` sound because `txid_current()` assigns the top-level id first and every subtransaction id is later. Caveat accepted: attribution assumes no other writer (paused job, fresh CI database).
+5. **Poll writes no failure row?** Acceptable for the simulation: the same deterministic fault is counted by the scheduled run. A fault seen only in the poll path leaves no server trace at all (no row, no app log; `queries.ts` and `commands.ts` log only a failed read). Follow-up **CGR-334** (S3); no new reader of `private.signal_run_failures` needed.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-333 | #2224 SIG-RUN-ISOLATE-F1 lock-skip window (named follow-up, not a merge condition) | advisory, S3 | While a scheduled run that has failed organisation A keeps A's SIG1 lock for the rest of the run, `private.evaluate_signals(A, false)` returns 0 without error, so `my_signals` marks A's rows current. The window lasts as long as the remaining run (seconds in the simulation; UNKNOWN with many organisations). Open signals stay visible; the not-current mark and the line are missing. Disclosed by `eng` (known limit). | `private.evaluate_signals.sql:20`; 0207 lines 104–108; 0208 comment «Known limit» | Also mark an organisation not current when its last committed evaluation is late (`private.signal_run_state(org).late_live`, CR-295), or when the poll skipped it on a lock and its last commit is older than one interval. pgTAP: session 2 holds A's lock after a failed run; at a test clock past 2 × interval the poll marks A not current. |
+| CGR-334 | #2224 poll-side partial failure leaves no server trace | advisory, S3 | A failure of one organisation's evaluation in the page poll is swallowed by design (F7: no failure row) and the app logs nothing for a successful read with `not_current` rows. A fault that occurs only in the poll path (e.g. caller-dependent) is invisible to Operations and to the gap rule if the scheduled run succeeds. | 0208 handler body (`failed := failed || org` only); `queries.ts:14-22`, `commands.ts:14-24` | App-side `logEvent("warn", "signals.partial", { orgs: n })` (count and organisation ids only, no personal or health data) when `notCurrentOrgs` is non-empty; unit test on `getMySignals`/`pollSignals`. Belongs with CGR-331 (a). |
+
+### Findings closed or met
+
+- **CGR-330 met on the head (closes on merge):** «never silent» at a real commit shown by `sig-run-isolate.sh` phase (c), `db` job 145540058052.
+- **CGR-331 (b) met on the head (closes on merge):** open signals stay visible with a per-organisation not-current mark; 214 tests 9–15. **CGR-331 (a)** (outside notice of a persistent failure) stays open, out of scope of this package.
+- **CGR-327** closed: #2215 merged and SIG-RUN-ISOLATE accepted for the simulation on `24e7ead7` (`ABNAHMEAKTE.md`, `po` 03:39; I did not re-read the job logs of that acceptance).
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2224 SIG-RUN-ISOLATE-F1 | `79c5610` | `cra-gate: #2224 79c5610 clear` (F1, F3, F4, F6; «Simulation, synthetic data»). Follow-ups CGR-333, CGR-334 (S3), not merge conditions. Acceptance needs F2 (`uxa`), F8 (staging migration, full `staging-smoke`, `ci-repeat` 10/10); not read by me. |
+| #2219 TEAM-1 | `e6e1259` | not asked; no gate from me in this run. |
+
+### Decisions requested
+
+- **`po`:** name CGR-333 and CGR-334 as follow-up items (before «released for real persons and data»); CGR-334 can join the CGR-331 (a) item.
+- **`clinical` (named qualified person, D-27; not yet appointed):** UNKNOWN unchanged: tolerable delay of a stopped P1 evaluation (CGR-331 (a)).
+- **`uxa`:** whether the line names the organisation for members of several organisations (`eng` question 3): from the safety side naming it is better, because the member then knows which team's cards may be missing new signals; not a condition.
+- **`legal`, founder:** none.
+
+---
+
 ## 2026-12-05 00:40 CET: gate on **#2215** SIG-RUN-ISOLATE «one organisation's error no longer stops the safety-signal run of every organisation», head `eba3f37eaa58ce1f92cdca25d0ee79dc0c48ab8e`; specification note on TEAM-0 / TEAM-AUTOPLAN
 
 Scheduled run. `Paket prüfbereit:` on #2215 (23:15). Named safety package CGR-327 / PS-272 (S2), brief `docs/agents/briefs/SIG-RUN-ISOLATE.md` (approved `po` 22:39), fixed residual list B1–B9 (FE-089 (3)); my gate scope B1–B7. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval (D-27).
