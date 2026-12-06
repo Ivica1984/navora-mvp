@@ -20,11 +20,23 @@ if [ "${major:-0}" -lt 16 ]; then
   exit 2
 fi
 
-has_opsbs=false; [ -n "${STAGING_SMOKE_PW_OPSBS:-}" ] && has_opsbs=true
-has_assistbs=false; [ -n "${STAGING_SMOKE_PW_ASSISTBS:-}" ] && has_assistbs=true
-export STAGING_SMOKE_PW_OPSBS="${STAGING_SMOKE_PW_OPSBS:-}" STAGING_SMOKE_PW_ASSISTBS="${STAGING_SMOKE_PW_ASSISTBS:-}"
+# TEAM-1-F2: staging-smoke signs in with the secret's value after JavaScript `.trim()` (tests/staging-smoke/target.ts
+# teamFlowAccounts), and treats a blank secret as missing. The lock must set exactly that value: with the raw value, a
+# line break copied into the repository secret made every sign-in of path 23 fail on navora-staging (staging-smoke
+# 47609359235, 47609376041). The same `.trim()` is applied here by Node (preinstalled on the runner and in CI), so both
+# sides use one definition of whitespace. Only yes/no is printed, never a value or its length.
+trimmed() { V="$1" node -e 'process.stdout.write((process.env.V ?? "").trim())'; }
+command -v node > /dev/null || { echo "accounts-lock: node is needed to trim the secrets as staging-smoke does" >&2; exit 2; }
+raw_opsbs="${STAGING_SMOKE_PW_OPSBS:-}"; raw_assistbs="${STAGING_SMOKE_PW_ASSISTBS:-}"
+STAGING_SMOKE_PW_OPSBS="$(trimmed "$raw_opsbs")"; STAGING_SMOKE_PW_ASSISTBS="$(trimmed "$raw_assistbs")"
+ws_opsbs=no; [ "$STAGING_SMOKE_PW_OPSBS" = "$raw_opsbs" ] || ws_opsbs=yes
+ws_assistbs=no; [ "$STAGING_SMOKE_PW_ASSISTBS" = "$raw_assistbs" ] || ws_assistbs=yes
+unset raw_opsbs raw_assistbs
+has_opsbs=false; [ -n "$STAGING_SMOKE_PW_OPSBS" ] && has_opsbs=true
+has_assistbs=false; [ -n "$STAGING_SMOKE_PW_ASSISTBS" ] && has_assistbs=true
+export STAGING_SMOKE_PW_OPSBS STAGING_SMOKE_PW_ASSISTBS
 
-echo "accounts-lock: apply=$APPLY, local_seed=$LOCAL_SEED, opsbs secret present=$has_opsbs, assistbs secret present=$has_assistbs"
+echo "accounts-lock: apply=$APPLY, local_seed=$LOCAL_SEED, opsbs secret present=$has_opsbs (surrounding whitespace removed: $ws_opsbs), assistbs secret present=$has_assistbs (surrounding whitespace removed: $ws_assistbs)"
 psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v apply="$APPLY" -v has_opsbs="$has_opsbs" -v has_assistbs="$has_assistbs" \
   -v local_seed="$LOCAL_SEED" \
   -f "$(dirname "$0")/accounts-lock.sql"
