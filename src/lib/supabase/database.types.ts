@@ -2887,6 +2887,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"team_plan_night_runs": {
+                  Row: {
+                    "cases_failed": number,"cases_planned": number,"created_at": string,"days": number,"duration_ms": number,"failed_sqlstate": string | null,"failed_step": string | null,"finished_at": string,"first_day": string,"id": string,"lines_closed": number,"lines_kept": number,"lines_written": number,"not_found": number,"organization_id": string,"run_id": string,"started_at": string,"status": string,"team_id": string,"trigger": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cases_failed": number,"cases_planned": number,"created_at"?: string,"days": number,"duration_ms": number,"failed_sqlstate"?: string | null,"failed_step"?: string | null,"finished_at": string,"first_day": string,"id"?: string,"lines_closed": number,"lines_kept": number,"lines_written": number,"not_found": number,"organization_id": string,"run_id": string,"started_at": string,"status": string,"team_id": string,"trigger": string
+                  }
+                  Update: {
+                    "cases_failed"?: number,"cases_planned"?: number,"created_at"?: string,"days"?: number,"duration_ms"?: number,"failed_sqlstate"?: string | null,"failed_step"?: string | null,"finished_at"?: string,"first_day"?: string,"id"?: string,"lines_closed"?: number,"lines_kept"?: number,"lines_written"?: number,"not_found"?: number,"organization_id"?: string,"run_id"?: string,"started_at"?: string,"status"?: string,"team_id"?: string,"trigger"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "team_plan_night_runs_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "team_plan_night_runs_team_id_fkey"
+      columns: ["team_id"]
+isOneToOne: false
+      referencedRelation: "teams"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"team_prices": {
                   Row: {
                     "currency": string,"id": string,"note": string | null,"organization_id": string,"price_per_hour": number,"set_at": string,"set_by": string,"team_id": string
@@ -4209,6 +4235,11 @@ isOneToOne: false
 "team_order_offers":
 { Args: Record<PropertyKey, never>; Returns: {
               "acknowledged_at": string,"activity_tags": (string)[],"caller_free": boolean,"distance_km": number,"duration_minutes": number,"ends_at": string,"grade": string,"latest_cover_at": string,"limit_km": number,"offer_state": string,"order_id": string,"place_name": string,"postcode": string,"reasons": (string)[],"release_kind": string,"released_member_id": string,"required_tags": (string)[],"sentence": string,"starts_at": string,"taken_at": string,"taken_by": string,"taken_member_id": string,"team_id": string
+            }[]
+                           },
+"team_plan_night_state":
+{ Args: { "p_team_id": string }; Returns: {
+              "days": number,"failed_step": string,"finished_at": string,"first_day": string,"lines_closed": number,"lines_kept": number,"lines_written": number,"not_found": number,"status": string,"trigger": string
             }[]
                            },
 "team_plan_status":
