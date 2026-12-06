@@ -1329,6 +1329,28 @@
         "p_to - p_from <= 13",
         "private.visit_overlap_fact(x.id, x.responsible_user_id)"
       ]
+    },
+    {
+      "name": "private.plan_night_propose",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.plan3_propose(p_team_id, today + d, false, 'night')",
+        "when sqlstate 'NVR40' then",
+        "when others then",
+        "coalesce(p_cases_failed, 0) > 0",
+        "insert into public.team_plan_night_runs",
+        "set_config('navora.command'"
+      ]
+    },
+    {
+      "name": "public.team_plan_night_state",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "not private.access_ended((select auth.uid()))",
+        "private.is_org_member(t.organization_id) and private.is_team_member(t.id)"
+      ]
     }
   ]
 }
