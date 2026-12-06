@@ -169,6 +169,8 @@ jobs:
           scripts/ci-step.sh concurrency-take-visit scripts/db-concurrency/take-visit.sh
           # TEAM-AUTOPLAN-1 R2-L1 (ADR-249 amendment, migration 0210): a care plan save (PLAN2) racing a reschedule of a later visit.
           scripts/ci-step.sh concurrency-plan2-lock-order scripts/db-concurrency/plan2-member-lock-order.sh
+          # TEAM-AUTOPLAN-1 R3 (ADR-249 (6), migration 0211): the night mode of the PLAN3 writer racing a member's request for the same team and day.
+          scripts/ci-step.sh concurrency-plan3-night-vs-request scripts/db-concurrency/plan3-night-vs-request.sh
           # CGR-110 (ADR-137): a concurrent SIG1 evaluation lock makes evaluate_signals skip; 062 now waits for it.
           scripts/ci-step.sh concurrency-sig1-lock scripts/db-concurrency/sig1-evaluation-lock.sh
           # SIG-RUN-HEALTH (A8, A9; migration 0206): a lock-held skip is reported live and recorded on return; 0206 reapplies as a no-op.

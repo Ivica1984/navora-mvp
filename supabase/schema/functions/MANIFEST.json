@@ -1083,18 +1083,30 @@
       ]
     },
     {
+      "name": "private.plan3_propose",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "aig1_check(org, agent)",
+        "for update",
+        "team_off",
+        "date_out_of_range",
+        "private.plan3_lines(p_team_id, p_date, p_include_assigned)",
+        "dl.proposal_id = pid and dl.visit_id = x.id",
+        "'held_by_take', hb",
+        "dl.suggestion_id <> all (kept)",
+        "and dl.include_assigned = p_include_assigned"
+      ]
+    },
+    {
       "name": "public.propose_day_plan",
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "begin_command",
         "is_team_member(p_team_id)",
-        "aig1_check(org, agent)",
-        "for update",
-        "date_out_of_range",
-        "private.plan3_lines(p_team_id, p_date, p_include_assigned)",
-        "dl.proposal_id = pid and dl.visit_id = x.id",
-        "'held_by_take', hb"
+        "private.plan3_propose(p_team_id, p_date, p_include_assigned, 'request')",
+        "private.end_command(r ->> 'result')"
       ]
     },
     {
