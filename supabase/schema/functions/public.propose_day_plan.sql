@@ -11,17 +11,7 @@ AS $function$
 declare
   uid   uuid := (select auth.uid());
   org   uuid;
-  today date;
-  st    text;
-  pid   uuid;
-  sid   uuid;
-  l     record;
-  n     integer := 0;
-  nf    integer := 0;
-  cl    integer := 0;
-  hb    integer := 0;
-  agent constant text := 'plan3_day_proposal';
-  ver   text;
+  r     jsonb;
 begin
   if uid is null then return jsonb_build_object('result', 'rejected'); end if;
   if p_team_id is null or p_date is null or p_include_assigned is null then
@@ -35,72 +25,10 @@ begin
   if org is null or not private.is_org_member(org) or not private.is_team_member(p_team_id) then
     raise exception 'this team is outside your access (PLAN3-8)' using errcode = '42501';
   end if;
-  st := private.aig1_check(org, agent);
-  if st <> 'on' then
-    return jsonb_build_object('result', private.end_command('refused'),
-                              'reason', case st when 'stopped' then 'agent_stopped' else 'agent_off' end);
-  end if;
-  -- PLAN3-15: one request of a team at a time (two members asking together never leave two lists for one visit).
-  perform 1 from public.team_day_proposal_settings s where s.team_id = p_team_id for update;
-  if not coalesce((select s.enabled from public.team_day_proposal_settings s where s.team_id = p_team_id), false) then
-    return jsonb_build_object('result', private.end_command('refused'), 'reason', 'team_off');
-  end if;
-  today := (private.at_zurich(private.now()))::date;
-  if p_date < today or p_date > today + 14 then
-    return jsonb_build_object('result', private.end_command('refused'), 'reason', 'date_out_of_range');
-  end if;
-
-  select d.version into ver from public.ai_agent_definitions d where d.key = agent;
-  pid := gen_random_uuid();
-  for l in select * from private.plan3_lines(p_team_id, p_date, p_include_assigned) loop
-    insert into public.ai_suggestions (proposal_id, organization_id, team_id, case_id, agent_key, agent_version, field,
-                                       entity_type, entity_id, input_refs, not_found, proposed_value)
-    values (pid, org, p_team_id, l.case_id, agent, ver, 'responsible_user_id', 'care_visits', l.visit_id,
-            jsonb_build_array(jsonb_build_object('table', 'care_visits', 'id', l.visit_id),
-                              jsonb_build_object('table', 'cases', 'id', l.case_id),
-                              jsonb_build_object('table', 'teams', 'id', p_team_id)),
-            l.member_id is null, case when l.member_id is null then null else to_jsonb(l.member_id::text) end)
-    returning id into sid;
-    insert into public.day_plan_lines (suggestion_id, proposal_id, organization_id, team_id, visit_id, plan_date,
-                                       include_assigned, reason, known_visits, not_found_reason, assigned_before)
-    values (sid, pid, org, p_team_id, l.visit_id, p_date, p_include_assigned, l.reason, l.known_visits,
-            l.not_found_reason, l.assigned_before);
-    n := n + 1;
-    if l.member_id is null then nf := nf + 1; end if;
-  end loop;
-  -- HD-TXT-F2 (UXR-323; `cra` CLINICAL_GOVERNANCE 2026-11-29 answer 5, CGR-137): the number of the team's visits of
-  -- that day that the run left out only because they belong to a take (plan3_visit_open: order_take_id is null). They
-  -- stay with the taking person (CR-266, BK-E1B-A); the app says so in one status line. Counted after the lines, the
-  -- lines are unchanged; a visit that got a line in this proposal is never counted (disjoint even if a take was
-  -- written in between). Only the number leaves: no person, take, order, client or time.
-  select count(*)::int into hb
-  from public.care_visits x
-  where x.team_id = p_team_id and x.visit_date = p_date and x.order_take_id is not null
-    and x.status = 'planned' and x.suspended_at is null and x.covered_by is null
-    and (x.responsible_user_id is null or p_include_assigned)
-    and not exists (select 1 from public.day_plan_lines dl where dl.proposal_id = pid and dl.visit_id = x.id);
-  if n = 0 then
-    -- Nothing new to propose: the earlier lines, if any, stay as they are (nothing replaces them).
-    return jsonb_build_object('result', private.end_command('nothing_open'))
-           || case when hb > 0 then jsonb_build_object('held_by_take', hb) else '{}'::jsonb end;
-  end if;
-  -- PLAN3-15: the earlier proposals' undecided lines of still-open visits are closed with their own outcome. Decided
-  -- lines (confirmed, corrected, rejected, not_found) are never closed; nothing is deleted; care_visits is not written.
-  insert into public.day_plan_line_closures (suggestion_id, organization_id, team_id, plan_date, closed_by_proposal_id)
-  select dl.suggestion_id, dl.organization_id, dl.team_id, dl.plan_date, pid
-  from public.day_plan_lines dl
-  join public.care_visits v on v.id = dl.visit_id
-  where dl.team_id = p_team_id and dl.plan_date = p_date and dl.proposal_id <> pid
-    and not exists (select 1 from public.ai_confirmations c where c.suggestion_id = dl.suggestion_id)
-    and not exists (select 1 from public.day_plan_line_closures x where x.suggestion_id = dl.suggestion_id)
-    and v.status = 'planned' and v.suspended_at is null and v.covered_by is null
-  order by dl.created_at, dl.suggestion_id;
-  get diagnostics cl = row_count;
-  -- `closed` only when a line was closed, so a first request returns exactly 0109's result.
-  return jsonb_build_object('result', private.end_command('ok'), 'proposal_id', pid, 'lines', n, 'not_found', nf)
-         || case when cl > 0 then jsonb_build_object('closed', cl) else '{}'::jsonb end
-         -- HD-TXT-F2: `held_by_take` only when at least 1, so a request without a take returns exactly the 0116 result.
-         || case when hb > 0 then jsonb_build_object('held_by_take', hb) else '{}'::jsonb end;
+  -- TEAM-AUTOPLAN-1 R3: the body moved unchanged into the one writer (mode request); same checks in the same order
+  -- (agent, PLAN3-15 team lock, switch, date range), same lines, closures and result (pgTAP 217 against the frozen body).
+  r := private.plan3_propose(p_team_id, p_date, p_include_assigned, 'request');
+  return r || jsonb_build_object('result', private.end_command(r ->> 'result'));
 end;
 $function$;
 
