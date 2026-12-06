@@ -6,7 +6,8 @@
 #   (3) a secret shorter than 12 characters: non-zero exit, nothing committed
 #   (4) without ACCOUNTS_LOCK_LOCAL_SEED: the keep-list guard aborts (the smoke accounts accept the seed password
 #       locally), non-zero exit, nothing committed — the staging workflow never sets the flag
-#   (5) after (1)–(4): the database is as before (bans, seed passwords, sessions, refresh tokens)
+#   (5) after (1)–(4) and (6): the database is as before (bans, seed passwords, sessions, refresh tokens)
+#   (6) TEAM-1-F2: whitespace around a secret is removed before it is set (as staging-smoke trims it)
 # (1)–(3) set ACCOUNTS_LOCK_LOCAL_SEED=true: in the local seed every account, the smoke accounts included, has the seed
 # password, which navora-staging no longer has for the keep-list.
 # Usage: DB_URL=... accounts-lock-test.sh
@@ -47,6 +48,22 @@ if out="$(DB_URL="$DB_URL" APPLY=false STAGING_SMOKE_PW_OPSBS="$pw1" "$HERE/acco
 fi
 grep -q 'keep-list account(s) still accept the seed password' <<<"$out" || fail "(4) aborted, but not by the keep-list guard"
 echo "accounts-lock-test (4) ok: the keep-list guard aborts before a smoke account is banned"
+
+# (6) TEAM-1-F2: a secret with surrounding whitespace (a line break copied into the repository secret) is set without
+# it, exactly as staging-smoke signs in (target.ts teamFlowAccounts: `.trim()`). Before the fix the raw value was set,
+# so navora-staging refused every sign-in of path 23 (staging-smoke 47609359235 and 47609376041: «Invalid login
+# credentials» for opsbs.test, after a fresh staging-accounts run 47613165447). The SQL's own check then proves the
+# account accepts the trimmed value; the script names the normalisation (yes/no only, never a value).
+out="$(DB_URL="$DB_URL" ACCOUNTS_LOCK_LOCAL_SEED=true APPLY=false STAGING_SMOKE_PW_OPSBS=" $pw1"$'\n' STAGING_SMOKE_PW_ASSISTBS="$pw2"$'\t\n' "$HERE/accounts-lock.sh")" \
+  || fail "(6) dry run with whitespace around the secrets failed"
+grep -q 'opsbs secret present=true (surrounding whitespace removed: yes), assistbs secret present=true (surrounding whitespace removed: yes)' <<<"$out" \
+  || fail "(6) the surrounding whitespace of the secrets is not removed before the password is set"
+grep -Eq '^ *opsbs\.test +\|.*\| own password *$' <<<"$out" || fail "(6) opsbs.test is not «own password»"
+if DB_URL="$DB_URL" ACCOUNTS_LOCK_LOCAL_SEED=true APPLY=false STAGING_SMOKE_PW_OPSBS=$' \n ' STAGING_SMOKE_PW_ASSISTBS="$pw2" "$HERE/accounts-lock.sh" 2>/dev/null \
+  | grep -q 'opsbs secret present=true'; then
+  fail "(6) a whitespace-only secret counts as present (staging-smoke reads it as missing)"
+fi
+echo "accounts-lock-test (6) ok: the password set is the trimmed secret staging-smoke signs in with"
 
 after="$(psql "$DB_URL" -X -At -c "$STATE")"
 [ "$before" = "$after" ] || fail "(5) database changed: before $before, after $after (banned/seed/sessions/tokens)"
