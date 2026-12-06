@@ -13,6 +13,14 @@
 #           T2 waits for U: a cycle, 40P01 expected while the confirm path keeps its order.
 #   case 1s: serial control (fresh line, both commands one after the other).
 # Expected after a fix: no `deadlock detected`; one command assigns, the other is refused (first wins).
+#
+# Finding (iii) (#2261 review of R3, 21:20): a confirmation and a closure of the SAME line can both commit.
+#   T1 confirm_suggestion(line S3, 'corrected' → U) by L: begin_command → plan3_line_closed(S3) = false → aig1_apply
+#        → queues on order_take_member:U (held by T0)
+#   T2 propose_day_plan(team, day) by L (a fresh request, PLAN3-15): team row FOR UPDATE → new line for V3 → closes
+#        S3 (`not exists ai_confirmations` sees nothing yet) → commits
+#   T0 releases → T1 assigns U and inserts its confirmation; it never re-reads the closure.
+#   case 3: expected after a fix: S3 has a confirmation XOR a closure. Today (red): both.
 # Commits its own synthetic fixture rows (fixed ids) and removes them again. Synthetic data only.
 # Usage: DB_URL=... plan3-confirm-lock-order.sh
 set -euo pipefail
@@ -24,6 +32,7 @@ T=a2c00000-0000-4000-a000-000000000011
 C=a2c00000-0000-4000-c000-000000000001
 V1=a2c00000-0000-4000-e000-000000000001
 V2=a2c00000-0000-4000-e000-000000000002
+V3=a2c00000-0000-4000-e000-000000000003
 psql_q() { psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 "$@"; }
 psql_a() { psql "$DB_URL" -X -At -v ON_ERROR_STOP=1 "$@"; }
 START=$(psql_a -c "select clock_timestamp()")
@@ -132,5 +141,31 @@ S2=$(sug "$V2"); [ -n "$S2" ] || { echo "fixture: no day-plan line for V2"; exit
 ( set +e; confirm "$S2" > "$tmp/s1" 2>&1; echo $? > "$tmp/s1.rc" )
 ( set +e; take "$V2" > "$tmp/s2" 2>&1; echo $? > "$tmp/s2.rc" )
 check "case 1s (serial control)" "$tmp/s1" "$tmp/s2" "$V2"
+
+# Case 3, finding (iii): confirm of line S3 waits after its closed check while a fresh request closes S3.
+[ "$(fresh_line "$V3" 12:00 13:00)" = ok ] || { echo "fixture: day proposal not ok"; exit 1; }
+S3=$(sug "$V3"); [ -n "$S3" ] || { echo "fixture: no day-plan line for V3"; exit 1; }
+( gate 4 > "$tmp/t0c" 2>&1 ) &
+sleep 0.5
+( set +e; confirm "$S3" > "$tmp/c1" 2>&1; echo $? > "$tmp/c1.rc" ) &
+sleep 1.5
+( set +e; as "$L" "select public.propose_day_plan('$T', (private.at_zurich(private.now()))::date + 1, false, gen_random_uuid())::text" \
+    > "$tmp/c2" 2>&1; echo $? > "$tmp/c2.rc" ) &
+wait
+nconf=$(psql_a -c "select count(*) from public.ai_confirmations where suggestion_id = '$S3'")
+nclos=$(psql_a -c "select count(*) from public.day_plan_line_closures where suggestion_id = '$S3'")
+resp=$(psql_a -c "select coalesce(responsible_user_id::text, 'null') from public.care_visits where id = '$V3'")
+if grep -q "deadlock detected" "$tmp/c1" "$tmp/c2"; then
+  echo "FAIL case 3: 40P01 deadlock detected"; grep -h -A2 "deadlock detected" "$tmp/c1" "$tmp/c2" | head -6; fail=1
+elif [ "$(cat "$tmp/c1.rc")" != 0 ] || [ "$(cat "$tmp/c2.rc")" != 0 ]; then
+  echo "FAIL case 3: confirm rc=$(cat "$tmp/c1.rc"), request rc=$(cat "$tmp/c2.rc")"; cat "$tmp/c1" "$tmp/c2"; fail=1
+elif [ "$nconf" -gt 0 ] && [ "$nclos" -gt 0 ]; then
+  echo "FAIL case 3 (finding iii): line S3 is confirmed AND closed (confirmations=$nconf, closures=$nclos, responsible=$resp;" \
+       "confirm=$(tail -1 "$tmp/c1"), request=$(tail -1 "$tmp/c2"))"; fail=1
+elif [ "$nconf" -eq 0 ] && [ "$nclos" -eq 0 ]; then
+  echo "FAIL case 3: line S3 neither confirmed nor closed (confirm=$(tail -1 "$tmp/c1"), request=$(tail -1 "$tmp/c2"))"; fail=1
+else
+  echo "ok case 3: one outcome only (confirmations=$nconf, closures=$nclos, responsible=$resp, confirm=$(tail -1 "$tmp/c1"))"
+fi
 
 exit $fail
