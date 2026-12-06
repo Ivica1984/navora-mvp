@@ -1150,6 +1150,13 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Measure proposed (AUT-328, PROPOSED, medium):** release → cover over all releases, per team and organisation, never per person: share taken inside the own team before the start, median hours release → take, share without a responsible person at the start; read from the existing `visit_plan_changes` rows. AN hypothesis 1 stays as the late-cover measure (it counts only releases still uncovered inside the exception window). Corrects AUT-321.
 - **Catalogue:** unchanged. No agent added. Stage 1 synthetic only; real data stage 0.
 
+**Night proposal per team (`aia` 2026-12-06 14:19, review 146):**
+- Label check: TEAM-AUTOPLAN-1 (approved) runs `plan3_day_proposal`, a fixed-rule proposer, nightly per team (version bump, system actor; R5 with the member as actor); no model; `aia` gate on the ready head (version, actor, kill switch, label).
+- **Controls as read in the contract (PLANNED):** ledger line per proposal, confirm per line under a row lock with every check re-run, no accept-all, AIG1 stop as kill switch with an `agent_stopped` state row, state row per team and run without person, visit or client.
+- **Control proposed (AUT-330 (b), (c), PROPOSED, low):** the kill switch stops the proposer only, never PLAN2; PLAN2's case set inside the night procedure equals `generate_all_plans`; a proposer fault does not roll back that night's PLAN2 for the team.
+- **Control proposed (AUT-329, PROPOSED, medium):** the PLAN2 `regenerated` row records the responsible person before and after (AUT-324 (a)), cheapest in the R2 rewrite of `generate_case_plan`; otherwise the morning strip's «nichts zu entscheiden» hides a silent re-assignment after an absence.
+- **Catalogue:** unchanged (`plan3_day_proposal` gains a version, no new agent). Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1297,3 +1304,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-05 20:19 | `aia` | §12: block «Released visits and the audit trail»: control «a change of the responsible person is logged with before and after and read by the team measures» (AUT-324, PROPOSED) added; AUT-322, AUT-323 recorded as adopted into the TEAM-AUTOPLAN-0 draft. No agent added or removed |
 | 2026-12-06 02:17 | `aia` | §12: block «Client kinds and the test agent»: control «recipient, payer, representation once per relationship; account choice only with more than one account» (AUT-325, PROPOSED), tooling boundary for UXT-0 release 3 (AUT-326, PROPOSED), measure «UXT taps per workflow step» (AUT-327, PROPOSED) added; AUT-324 recorded as executed red. No agent added or removed |
 | 2026-12-06 08:18 | `aia` | §12: block «Team measures after an absence»: measure «release → cover over all releases, per team» (AUT-328, PROPOSED) added; AUT-321 corrected (hypothesis 1 measures late cover only). No agent added or removed |
+| 2026-12-06 14:19 | `aia` | §12: block «Night proposal per team»: AUTOPLAN-1 controls recorded as PLANNED; kill-switch scope and PLAN2 isolation (AUT-330, PROPOSED), responsible person before/after on PLAN2 re-assignment in the R2 rewrite (AUT-329, PROPOSED). No agent added or removed |

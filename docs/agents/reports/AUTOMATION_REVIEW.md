@@ -31,6 +31,60 @@
 
 ---
 
+## 2026-12-06 14:19 CET · aia review 146: TEAM-AUTOPLAN-0 delivered (ADR-249, contract input) and TEAM-AUTOPLAN-1 brief (`approved` 12:39) reviewed: supported, no challenge (the per-day request disappears, a person confirms every line, AUT-322 keep rule adopted in R3); the night procedure makes PLAN2's silent re-assignment of released visits the direct input of the strip's «nichts zu entscheiden», and R2 re-creates `generate_case_plan` anyway, so AUT-324's log fix costs one line there (AUT-329, medium); three guards missing from R1–R7 that ADR-249 promises or that protect PLAN2 from the new proposer (AUT-330, low); R1 PR #2259 no finding; no `high` finding
+
+**Read:**
+- `recovery/main` at `595d8db5`. Since review 145: #2251 (my review 145) merged; TEAM-1-F2 #2248 and TEAM-2 #2237 merged (TEAM-1 and TEAM-2 «merged, not accepted»: C8/A7 wait for a first-pass green `staging-smoke`; `ci-repeat` 22/22 on `991ffca7` as `eng` reports, not read by me); `cra` 09:41 (gate #2237 clear, CGR-340, CGR-341); TEAM-AUTOPLAN-0 #2255 merged (`f93a34f4`, delivered as a documentation package); brief `TEAM-AUTOPLAN-1.md` `approved` (PO 12:39); open PR #2259 (AUTOPLAN-1 R1 only, head `9d7a1511`). `FOUNDER_DECISIONS.md`: no entry newer than FE-154.
+- Documents read: `docs/agents/briefs/TEAM-AUTOPLAN-1.md` whole; `docs/engineering/TEAM-AUTOPLAN-1_CONTRACT_INPUT.md` whole; ADR-249 in `docs/engineering/DECISIONS.md` (context, decisions incl. the 11:35 amendment, safety, trade-offs, way back); #2259 description.
+- Code read: `supabase/migrations/20261021000025_self_planning.sql` 305–340 (`generate_all_plans`: every active case with `assigned_team_id` and a structured item, one transaction, cron `navora-plan2-daily` 01:15 UTC).
+- I ran no NAVORA test and no SQL, read no job log, did not touch the live project or `navora-staging`, chose no provider and moved no data. Every statement on behaviour below is **as read**, not executed. This file holds no personal or health data.
+
+**Contradiction reported (unchanged in kind):** my prompt names Block BK as active; *Active now* names block TEAM (FE-153). I follow `NEXT_CAPABILITY.md` and `FOUNDER_DECISIONS.md` (README rules 10, 12).
+
+### 1. TEAM-AUTOPLAN-0 (delivered) and TEAM-AUTOPLAN-1 (approved): automation and challenge review
+
+Advisory. My gate on AUTOPLAN-1 is on the ready head (brief, *Reviews*: agent version bump, system actor, kill switch, AI label); this is the early reading, not the gate.
+
+- **No challenge.** No step, field, role or approval is added for a person. The per-day «Vorschlag anfordern» disappears (one request per team and day today); R5 «Woche jetzt vorschlagen» is optional and replaces asking someone after an afternoon change; the state line is monitoring that needs no act. Supported (values 4, 5).
+- **AUT-322 adopted (R3):** keep an unchanged undecided line; a second night run with no change writes 0 and closes 0. Part (2) of AUT-322 (count night closings apart from the team's own re-plan requests in PLAN3-7) is not named in R1–R7; see AUT-330 (d).
+- **Overlap visits as re-plan lines:** ADR-249 decision «open set» puts PLAN2 visits in a member overlap into the night proposal as a re-plan line with `assigned_before`, never an overwrite. This is the leaner remedy I proposed in review 142 (a named alternative to confirm, not a flag to investigate). Supported; but R2/R3/R7 test only the yes/no fact, not the line; see AUT-330 (a).
+- **Honest limit accepted by `po`:** on a quiet day the strip says «nichts zu entscheiden»; it must not pad. Supported. AUT-329 names the one case in which that sentence is incomplete.
+- **AI readiness (early reading for my gate, AI Operating Model Review §8, rule agent):** suggestion ledger per line (AIG1, `plan3_day_proposal`, version bump); named confirmer = the confirming member, re-checked under a row lock at confirm (nothing trusted from the night run); system actor for night lines, the member as actor for R5 (who asked stays visible); no accept-all; kill switch = AIG1 stop with an `agent_stopped` state row; correction rate per agent = M-B (AUT-318, follow-up, `po` decision 2); state row team-level only, no person, no visit, no client. All present in the contract as read. The kill switch's **scope** is not stated; see AUT-330 (b).
+- **#2259 (R1, canonical sources, no behaviour change):** no product step, no finding.
+
+### 2. AUT-329 (medium): the night procedure turns PLAN2's silent re-assignment into the input of «nichts zu entscheiden»; R2 re-creates `generate_case_plan`, so record the responsible person before and after there
+
+- **Workflow step and role:** Planning ahead → Team Decision, after an absence (team, deputy).
+- **As read:** R4 runs, per team, PLAN2 and then the PLAN3 night proposal with `include_assigned = false`. A series visit of day +1..+7 released after an absence is untouched (`released` does not make it touched; AUT-323), so PLAN2 gives it to the deputy in the same night (AUT-323, reproduced by `eng`), logged as `regenerated` with two identical slots and no responsible person (AUT-324, probe 216 red). The PLAN3 step then sees the visit as assigned and writes no line. In the morning the strip says «nichts zu entscheiden» for that day, the deputy has a visit she did not take and no line says why, and the team log cannot answer «who was responsible, since when, by which act».
+- **Not new behaviour:** `navora-plan2-daily` does the same today. What changes is that the morning strip now presents the result as the team's complete decision list. AUTOPLAN-3 removes the silent pick for released visits (AUT-323, out of scope here).
+- **Proposal (rule, no new step):** R2 already re-creates `generate_case_plan` from its new canonical file (contract §6). In that rewrite, the `regenerated` row records `responsible_id` before and after when the person changes (AUT-324 (a)). Cost as I read it: one field pair in one function the package already changes, one pgTAP case (release a series visit of day +2, run `plan_night` for the team: the row has `before.responsible_id = null`, `after.responsible_id = deputy`). Whether it goes into AUTOPLAN-1 or stays with AUTOPLAN-3 is `po`'s call; I ask for no widening if `po` prefers AUTOPLAN-3. Whether the strip should show «N Einsätze heute Nacht durch Regel zugeteilt» (team-level count from the state row, no person) is a question for `uxa`, not a proposal.
+- Device level L; AI stage 0; gates `po` (contract), `eng` (HOW), `cra` (AUT-323 question already asked at this package's gate). Measure (team level): released visits re-assigned by PLAN2 per team and week, read from the corrected rows; AN hypothesis 1 and measure 4 become readable for released visits (AUT-324 (b), (c)). Severity **medium**: auditability and the honesty of the strip; no administration added; not a challenge.
+
+### 3. AUT-330 (low): four guards for R3, R4 and R7
+
+Each is a test row, not a new feature; each follows from ADR-249 or protects an existing rule from the new proposer.
+- **(a) Overlap line (ADR-249 «open set»):** pgTAP: a PLAN2 visit in a member overlap gets, in mode `night`, exactly one re-plan line with `assigned_before` = the overlapping member; the visit's `responsible_user_id` is unchanged until a confirmation. Today R2 tests the fact only, so the line ADR-249 promises could be missing and R1–R7 would still be met.
+- **(b) PLAN2 coverage and kill-switch scope:** pgTAP or the procedure script: the set of cases `plan_night` regenerates equals the set of `generate_all_plans` (0025:312–314), including teams without a `team_day_proposal_settings` row, teams switched off and teams whose `plan3_day_proposal` agent is stopped. The AIG1 stop stops the proposer, never PLAN2.
+- **(c) A proposer fault does not undo PLAN2:** as decided, a team's fault rolls back that team's PLAN2 **and** PLAN3. Leaner at equal safety: an inner `begin … exception` around the PLAN3 step inside `plan_night_team`, so a PLAN3 fault keeps that night's PLAN2 regeneration and writes a `failed` row naming the step. Effect today is small (28-day window, page-load refresh, triggers keep it), hence low; but a new proposer should never make an existing rule fail silently for a team. If `eng` keeps the decided form, name it as a limit in the ready report.
+- **(d) AUT-322 (2):** PLAN3-7 `requests_closing` / `lines_closed` count only closings by a team request (mode `request`); night closings are read from the state row's `closed` count (trigger `night` / `member`). pgTAP: a night run that closes one changed line leaves PLAN3-7's counts unchanged.
+- Device level L; AI stage 0; gate `po` (whether these rows join R3/R4/R7), `eng` (HOW). Measure: none new; (d) keeps the existing team-level re-plan signal readable.
+
+**ESTIMATE (not a measurement):** AUTOPLAN-1 removes one «Vorschlag anfordern» per team and day plus the wait for it; minutes UNKNOWN (no timing on the seed; UXT taps per step, AUT-327, once released). Because PLAN2 already holds most series visits, the direct-care time recoverable here is small on a quiet day; the larger share sits in absences (AUTOPLAN-3), as `po` hypothesis E says.
+
+**Bottleneck map:** v6 (review 117) stands; next refresh 2026-12-08. Note for v7 (planning): «proposal on request» → «ready before the morning» moves from PLANNED (ADR) to approved (AUTOPLAN-1 brief); measure source M-A/M-B once the night run exists.
+
+**Stage tracking:** stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. No entry condition changed.
+
+| AUT | Status | Evidence | Severity | Issue |
+|---|---|---|---|---|
+| AUT-329 | **new**, PROPOSED (AUTOPLAN-1 R2 rewrite or AUTOPLAN-3; `po`) | brief R2, R4; contract §6; ADR-249 «open set»; 0030:177–182; 0014:130–134; #2239 probe 216 | medium | none (comment on #2259) |
+| AUT-330 | **new**, PROPOSED (test rows for R3, R4, R7) | ADR-249 «open set», amendment 11:35, «Isolation»; 0025:305–319; 0116 header | low | none (comment on #2259) |
+| AUT-322 | open; part (1) **adopted** in brief R3; part (2) carried by AUT-330 (d) | brief R3 | medium | none |
+| AUT-324 | open, PROPOSED; cheapest place named by AUT-329 | #2239 | medium | none |
+| AUT-328, AUT-327, AUT-326, AUT-325, AUT-323, AUT-321 | open, PROPOSED (unchanged) | reviews 142–145 | as recorded | none |
+
+---
+
 ## 2026-12-06 08:18 CET · aia review 145: TEAM-1 merged (not accepted; C8 open on a staging account defect, no care-side step); TEAM-2 staging path 24 (#2237 `1bad761f`) shows absence → release → one-tap take inside the team with no reason asked and no coordinator (supported); correction of my own AUT-321: the measure `po` named for TEAM-2 («time from absence to confirmed cover inside the team») is not what AN hypothesis 1 computes, because hypothesis 1 counts a release only once it is still uncovered inside the exception window before the start, so path 24's release and take (days ahead, minutes apart) produce no row in either measure (AUT-328, medium); no `high` finding
 
 **Read:**
