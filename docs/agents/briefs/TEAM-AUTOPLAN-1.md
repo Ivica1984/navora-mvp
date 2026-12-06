@@ -25,7 +25,7 @@ A member opens `/team/tagesplan` in the morning and sees, for the next 7 days, h
 ## Acceptance criteria (fixed residual list R1–R7)
 
 - **R1 Canonical sources, no behaviour change (first commit, TESTS 6):** `generate_case_plan`, `release_visits_between`, `plan_visit_untouched`, `aig1_apply_visit_responsible` under `supabase/schema/functions/` and in `MANIFEST.json`; drift check and pgTAP 157 green; no migration in that commit.
-- **R2 Overlap fact (CGR-144):** each future visit with a responsible member shows the yes/no fact «überschneidet sich mit einem anderen Einsatz derselben Person» where the team sees its plan. No refusal and no re-assignment by NAVORA. `generate_case_plan` takes the per-team lock as ADR-249 (6). Probe #2239 file 215 test 5 green inside this package (the probe stays unmerged). `po`: a computed read is preferred; a new column on `care_visits` only with a reason in the PR.
+- **R2 Overlap fact (CGR-144):** each future visit with a responsible member shows the yes/no fact «überschneidet sich mit einem anderen Einsatz derselben Person» where the team sees its plan. No refusal and no re-assignment by NAVORA. ~~`generate_case_plan` takes the per-team lock as ADR-249 (6).~~ **Amended by `po` 2026-12-06 14:39 (eng finding 7457200110, lock-order cycle; matches `cra` CGR-144 precision):** `generate_case_plan` takes the per-member-and-day lock (PS-129, `plan3_busy`) and no team row lock; the team lock is taken by the PLAN3 phase of `plan_night` only. Evidence inside R2: pgTAP catalogue check (no `team_day_proposal_settings` lock in `generate_case_plan`) and a `scripts/db-concurrency/` case «case save during the team's night run» without `40P01`; ADR-249 amendment in the package PR. Probe #2239 file 215 test 5 green inside this package (the probe stays unmerged). `po`: a computed read is preferred; a new column on `care_visits` only with a reason in the PR.
 - **R3 One writer, two modes:** `private.plan3_propose(…, mode)`; `propose_day_plan` keeps signature, member check (PLAN3-8), idempotency and results (pgTAP against the frozen bodies). Mode `night` keeps unchanged undecided lines and closes only changed ones; **a second run with no change writes 0 and closes 0** (AUT-322).
 - **R4 Night run:** one procedure `private.plan_night()` replaces the `navora-plan2-daily` command under a fixed job name at the same time; per team in `team_id` order PLAN2, then the PLAN3 night proposal for days +1..+7 if `enabled` (re-read after the lock), then `commit`; a team's fault rolls back that team only and writes a `failed` row; system actor; state table `team_plan_night_runs` (one row per run, team-level counts, no person, no visit, no client; RLS on, no grant to `authenticated`/`anon`, `security definer` reader for active members, LEAVE1, audit trigger). Way back as ADR-249.
 - **R5 «Woche jetzt vorschlagen» (team feature, `po` decision below):** an active member runs mode `night` for her own team now; same writer, lock and checks; her id is ledger and audit actor; state row with trigger `member`.
@@ -78,3 +78,14 @@ Serves values 1, 2, 4, 5: a team starts the day knowing what is open, without a 
 ## PO status
 
 **2026-12-06 12:39 Europe/Zurich:** `approved`. `eng` confirms the contract by comment on its PR and may start feature code now.
+
+**2026-12-06 14:39 Europe/Zurich (scheduled run, signal (a) on #2259):** **R1 delivered and merged** (#2259, head `9d7a1511` → `718c5685`; [merge record](https://github.com/Ivica1984/navora-mvp/pull/2259#issuecomment-7458356306)). R2 wording amended (lock order, above); not a new residual item. `aia` review 146: AUT-329 is asked to `cra` in this package's gate start together with AUT-323 and scheduled for AUTOPLAN-3 unless `cra` rates it a substantial safety defect of the agreed flow; AUT-330 test rows advisory. Status stays `approved` (in build, R2–R7 on #2261).
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| R1 four canonical sources + `MANIFEST.json` | met | #2259 files `supabase/schema/functions/private.{generate_case_plan,release_visits_between,plan_visit_untouched,aig1_apply_visit_responsible}.sql`, MANIFEST +44 |
+| R1 drift check and pgTAP 157 green | met | `ci` 47649851172 on `9d7a1511`: `db` job 146083134822 success (per `eng` report: «123 definitions in 122 files match the database», PASS) |
+| R1 no migration | met | diff contains no `supabase/migrations/` file |
+
+The PO did not run tests locally; evidence is the CI check runs (all six `success` on the head, read 14:4x).
+
