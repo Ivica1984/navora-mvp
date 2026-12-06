@@ -11,7 +11,14 @@
 //   node scripts/staging-smoke-preconditions.mjs   → env (the secrets) → GITHUB_OUTPUT lines
 //     missing=<comma-separated secret names or empty>
 //     paths=<comma-separated path labels not run or empty>
-//     grep_invert=<Playwright --grep-invert pattern built from this table only, or empty>
+//     outside=<comma-separated path labels outside their Zurich day window now, or empty> (TEAM-1-F1)
+//     grep_invert=<Playwright --grep-invert pattern built from these tables only, or empty>
+//
+// TEAM-1-F1 (PO 2026-12-05 02:39, #2219): a path that can run only in a part of the Zurich day (path 23 plans today's
+// visits and sets their times back, so it needs 02:20 … about 22:00 at its own start) is left out by name when the
+// click paths start outside its window, and the verdict is the own non-green state «ausserhalb Zeitfenster»: never
+// green, never a silent skip, not reported as a regression. The window is read once, right before the click paths
+// start; the path's own guard (PATH23_WINDOW_REFUSAL) stays and still refuses red if a run takes longer than the margin.
 
 /**
  * Fixed table. `paths` are the exact title prefixes in tests/staging-smoke/founder-click-paths.spec.ts; these paths
@@ -25,7 +32,52 @@ export const PRECONDITIONS = Object.freeze([
     paths: Object.freeze(["path 19", "path 20", "path 21"]),
     secrets: Object.freeze(["STAGING_SMOKE_PW_STATIONSLEITUNG", "STAGING_SMOKE_PW_STATIONSLEITUNG2", "STAGING_SMOKE_PW_MITARBEIT"]),
   }),
+  // TEAM-1 (brief docs/agents/briefs/TEAM-1.md C1, C2, C5): path 23 starts as Operations of Testorganisation S, and the
+  // care assistant of Testteam Basel signs one visit (C5); the founder sets both passwords himself as repository secrets
+  // (FE-086b (1)).
+  Object.freeze({
+    id: "team-1-operations-account",
+    label: "TEAM-1 Operations and care-assistant accounts of Testorganisation S (FE-086b (1), TEAM-1 C1, C5)",
+    paths: Object.freeze(["path 23"]),
+    secrets: Object.freeze(["STAGING_SMOKE_PW_OPSBS", "STAGING_SMOKE_PW_ASSISTBS"]),
+  }),
 ]);
+
+/**
+ * TEAM-1-F1: fixed table of day windows, in minutes of the Zurich day, read at the start of the click paths. `paths`
+ * follow the same rule as PRECONDITIONS (last tests of the serial file).
+ * path 23: `durchgangSlots` (tests/e2e/support/durchgang-time.ts) needs ≥ 02:20 (earliest correction 120 min back stays
+ * on the day) and ≤ about 22:00 at the path's own start (care visit ends by 23:40). Paths 1–22 take about 30 minutes
+ * on staging (run 47448644422: 23:58:19 → 00:28:07 UTC+1), so the start must be ≤ 21:10 (50 min margin).
+ */
+export const TIME_WINDOWS = Object.freeze([
+  Object.freeze({
+    id: "team-1-path-23-day-window",
+    label: "TEAM-1 path 23 day window 02:20–21:10 Zurich at the start of the click paths (TEAM-1-F1)",
+    paths: Object.freeze(["path 23"]),
+    fromMinute: 2 * 60 + 20,
+    toMinute: 21 * 60 + 10,
+  }),
+]);
+
+const ZURICH = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Zurich", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** Minute of the Zurich day (0–1439) of an instant. */
+export function zurichMinute(nowMs) {
+  const parts = Object.fromEntries(ZURICH.formatToParts(new Date(nowMs)).map((p) => [p.type, p.value]));
+  return Number(parts.hour) * 60 + Number(parts.minute);
+}
+
+const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+/** Windows the instant lies outside of (inclusive bounds): { id, label, paths, now, window } (no secret involved). */
+export function outsideWindows(nowMs, table = TIME_WINDOWS) {
+  if (!Number.isFinite(nowMs)) throw new Error("staging-smoke-preconditions: no valid time");
+  const m = zurichMinute(nowMs);
+  return table
+    .filter((w) => m < w.fromMinute || m > w.toMinute)
+    .map((w) => ({ id: w.id, label: w.label, paths: [...w.paths], now: hhmm(m), window: `${hhmm(w.fromMinute)}–${hhmm(w.toMinute)}` }));
+}
 
 const present = (env, name) => typeof env[name] === "string" && env[name].trim() !== "";
 
@@ -41,30 +93,36 @@ export function missingPreconditions(env, table = PRECONDITIONS) {
 
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Playwright --grep-invert pattern for the paths not to run, or "" when nothing is missing. */
-export function grepInvert(missing) {
-  const paths = missing.flatMap((m) => m.paths);
+/** Playwright --grep-invert pattern for the paths not to run, or "" when nothing is missing or outside its window. */
+export function grepInvert(missing, outside = []) {
+  const paths = [...new Set([...missing, ...outside].flatMap((m) => m.paths))];
   if (!paths.length) return "";
   // A title is «path 19: …»; the colon keeps «path 1» from matching «path 19».
   return `(${paths.map((p) => `${escape(p)}:`).join("|")})`;
 }
 
 /** The GITHUB_OUTPUT lines (no value of any secret can reach them: only names from the table). */
-export function outputLines(env, table = PRECONDITIONS) {
+export function outputLines(env, nowMs, table = PRECONDITIONS, windows = TIME_WINDOWS) {
   const m = missingPreconditions(env, table);
+  const o = outsideWindows(nowMs, windows);
   return [
     `missing=${m.flatMap((x) => x.missing).join(",")}`,
     `paths=${m.flatMap((x) => x.paths).join(",")}`,
-    `grep_invert=${grepInvert(m)}`,
+    `outside=${o.flatMap((x) => x.paths).join(",")}`,
+    `grep_invert=${grepInvert(m, o)}`,
   ];
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const lines = outputLines(process.env);
+  const now = Date.now();
+  const lines = outputLines(process.env, now);
   const m = missingPreconditions(process.env);
   for (const x of m) {
     // stderr: stdout is the GITHUB_OUTPUT file; the runner reads workflow commands from both streams.
     console.error(`::warning title=staging-smoke precondition::Vorbedingung fehlt: ${x.label}: missing secrets ${x.missing.join(", ")}; ${x.paths.join(", ")} will not run, and the verdict cannot be green`);
+  }
+  for (const x of outsideWindows(now)) {
+    console.error(`::warning title=staging-smoke day window::ausserhalb Zeitfenster: ${x.label}: start ${x.now} Zurich outside ${x.window}; ${x.paths.join(", ")} will not run, and the verdict cannot be green`);
   }
   process.stdout.write(lines.join("\n") + "\n");
 }
