@@ -1375,6 +1375,48 @@
         "day_plan_line_closures",
         "cross join scope"
       ]
+    },
+    {
+      "name": "public.confirm_suggestion",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "begin_command",
+        "private.is_team_member(s.team_id)",
+        "private.plan3_line_closed(s.id)",
+        "private.aig1_record_open(s.entity_type, s.entity_id)",
+        "(AIG1-4)",
+        "(AIG1-C1)",
+        "private.aig1_apply(s, val, uid)",
+        "private.end_command"
+      ]
+    },
+    {
+      "name": "public.confirm_suggestions",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "begin_command",
+        "private.is_team_member(s.team_id)",
+        "(AIG1-5)",
+        "(AIG1-4)",
+        "(AIG1-13)",
+        "(ADR-120)",
+        "private.plan3_line_closed(s.id)",
+        "private.aig1_apply(s, s.proposed_value, uid)",
+        "private.audit_command",
+        "private.end_command"
+      ]
+    },
+    {
+      "name": "private.aig1_apply",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.plan3_confirm_overlaps(p_s.entity_id, u)",
+        "private.aig1_apply_visit_responsible(p_s.entity_id, u, (prev #>> '{}')::uuid, p_actor)",
+        "(AIG1-3)"
+      ]
     }
   ]
 }
