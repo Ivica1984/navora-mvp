@@ -16,11 +16,90 @@ import { psql, ORG_A } from "./sig-run-health";
 //     the transaction-local setting navora.e2e_f1_pass.
 // Each use installs the fault for seconds only and removes it in `finally`; `restore` then evaluates A once, committed,
 // so A's commit time is fresh again (no gap over 2 × the interval is recorded, no «verzögert» for later specs).
+//   • SIG-RUN-ISOLATE-F1-FLAKE (`po` 2026-12-07 20:39): the scheduler (pg_cron `navora-sig1-signals`, every minute) keeps
+//     A's SIG1 lock at run level after A's evaluation failed, until its whole run ends (SIG-RUN-ISOLATE B5). A page read
+//     in that window skips A (evaluate_signals: pg_try_advisory_xact_lock) and returns A's rows as current, so the
+//     partial line the spec waits for is not there (`ci` 47897030367 on 3ac02c11: the /field case started at the minute
+//     boundary). So `installFault` first pauses the scheduler job and waits until no scheduler run is in flight and no
+//     other session holds A's SIG1 lock; `restore` resumes the job. The pattern of scripts/db-concurrency/sig-run-isolate.sh.
+//     The page read alone then meets the fault, every time. Nothing in the product or the assertions changes.
 const NURSE_ID = "00000000-0000-4000-a000-000000000902";
 const FAULT_FN = "private.zz_e2e_f1_fault";
 const FAULT_TRIGGER = "zz_e2e_f1_fault";
 
+const SCHEDULER_JOB = "navora-sig1-signals";
+let schedulerPaused = false;
+
+/** Sets the scheduler job active or not (a no-op where pg_cron or the job does not exist). */
+function setSchedulerActive(active: boolean): void {
+  psql(`do $d$ begin
+          if to_regclass('cron.job') is not null then
+            perform cron.alter_job(j.jobid, active := ${active}) from cron.job j where j.jobname = '${SCHEDULER_JOB}';
+          end if;
+        end $d$;`);
+}
+
+/**
+ * Pauses the scheduler job, then waits (at most 20 s) until no scheduler run is in flight and no other session holds
+ * organisation A's SIG1 lock (key of private.evaluate_signals: hashtext('navora.sig1'), hashtext(org)). Throws when
+ * that does not happen in time: the check then fails with this message, it is never skipped.
+ */
+export function pauseScheduler(): void {
+  setSchedulerActive(false);
+  schedulerPaused = true;
+  psql(`do $d$
+        declare
+          busy text;
+          deadline timestamptz := clock_timestamp() + interval '20 seconds';
+        begin
+          loop
+            perform pg_stat_clear_snapshot();
+            busy := null;
+            if exists (select 1 from pg_locks l
+                       where l.locktype = 'advisory' and l.granted and l.objsubid = 2 and l.pid <> pg_backend_pid()
+                         and l.classid::text::bigint = (hashtext('navora.sig1')::bigint & 4294967295)
+                         and l.objid::text::bigint = (hashtext('${ORG_A}')::bigint & 4294967295)) then
+              busy := 'a session holds the SIG1 lock of organisation A';
+            elsif exists (select 1 from pg_stat_activity a
+                          where a.pid <> pg_backend_pid() and a.state <> 'idle'
+                            and a.query like '%private.evaluate_all_signals()%') then
+              busy := 'a scheduler run is in flight';
+            elsif to_regclass('cron.job_run_details') is not null then
+              execute $q$select case when exists (
+                         select 1 from cron.job_run_details r join cron.job j on j.jobid = r.jobid
+                         where j.jobname = '${SCHEDULER_JOB}' and r.status in ('starting', 'running')
+                           and coalesce(r.start_time, now()) > now() - interval '2 minutes')
+                       then 'a scheduler run is starting or running' end$q$ into busy;
+            end if;
+            exit when busy is null;
+            if clock_timestamp() > deadline then
+              raise exception 'SIG-RUN-ISOLATE-F1 e2e: scheduler paused, but after 20 s %', busy;
+            end if;
+            perform pg_sleep(0.2);
+          end loop;
+        end $d$;`);
+}
+
+/** Resumes the scheduler job if this fixture paused it. */
+export function resumeScheduler(): void {
+  if (!schedulerPaused) return;
+  setSchedulerActive(true);
+  schedulerPaused = false;
+}
+
 export function installFault(): void {
+  // F1-FLAKE: no scheduler run may hold A's lock during the page read (see the header). On any error here the job is
+  // resumed before the error is passed on (callers call restore only once the fault is installed).
+  try {
+    pauseScheduler();
+    installFaultTrigger();
+  } catch (e) {
+    resumeScheduler();
+    throw e;
+  }
+}
+
+function installFaultTrigger(): void {
   psql(`create or replace function ${FAULT_FN}() returns trigger language plpgsql set search_path = '' as $f$
         begin
           if new.organization_id = '${ORG_A}' and coalesce(current_setting('navora.e2e_f1_pass', true), '') <> 'on' then
@@ -62,15 +141,22 @@ export function letNextReadEvaluate(): void {
         commit;`);
 }
 
-/** Removes the fault, then one committed evaluation of A (it ends the fixture signal; A's commit time is fresh again). */
+/**
+ * Removes the fault, then one committed evaluation of A (it ends the fixture signal; A's commit time is fresh again),
+ * then resumes the scheduler job (also when the evaluation throws).
+ */
 export function restore(): void {
-  psql(`drop trigger if exists ${FAULT_TRIGGER} on private.signal_evaluations;
-        drop function if exists ${FAULT_FN}();`);
-  // Waits for the organisation's SIG1 lock (a scheduler run in flight), so this evaluation never skips.
-  psql(`begin;
-        select pg_advisory_xact_lock(hashtext('navora.sig1'), hashtext('${ORG_A}'));
-        select private.evaluate_signals('${ORG_A}', true);
-        commit;`);
+  try {
+    psql(`drop trigger if exists ${FAULT_TRIGGER} on private.signal_evaluations;
+          drop function if exists ${FAULT_FN}();`);
+    // Waits for the organisation's SIG1 lock (a scheduler run in flight), so this evaluation never skips.
+    psql(`begin;
+          select pg_advisory_xact_lock(hashtext('navora.sig1'), hashtext('${ORG_A}'));
+          select private.evaluate_signals('${ORG_A}', true);
+          commit;`);
+  } finally {
+    resumeScheduler();
+  }
 }
 
 /** Whether a fixture signal is still open (false once an evaluation of A has ended them). */
