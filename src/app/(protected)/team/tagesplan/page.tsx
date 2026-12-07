@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { PAGE_LABEL } from "@/lib/auth/nav";
 import { todayInZurich } from "@/features/field/rules";
 import { getDayPlan, getDayPlanState, getDayPlanTeams, getWeekStripData } from "@/features/planning/day-plan-queries";
-import { buildWeekStrip } from "@/features/planning/week-strip";
+import { buildWeekStrip, overlapsOn } from "@/features/planning/week-strip";
 import { dayPlanDateBounds, isDayPlanDate } from "@/features/planning/day-plan-view";
 import { getPlanTeamMeasures } from "@/features/ai/queries";
 import { monthParam } from "@/features/ai/labels";
@@ -28,9 +28,11 @@ export default async function DayPlanPage({ searchParams }: PageProps<"/team/tag
     // PLAN3-7 (2) (ADR-155): the same reader as Operations, current Zurich month; null when the read failed.
     selected ? getPlanTeamMeasures(monthParam(undefined)) : Promise.resolve(null),
     // TEAM-AUTOPLAN-1 R6: the coming week (counts per day) and the newest night / member run; null when a read failed.
-    selected ? getWeekStripData(selected.team_id) : Promise.resolve(null),
+    selected ? getWeekStripData(selected.team_id, today) : Promise.resolve(null),
   ]);
-  const week = weekData ? buildWeekStrip(weekData.week, weekData.runs, today) : null;
+  const week = weekData ? buildWeekStrip(weekData.week, weekData.runs, today, weekData.overlaps) : null;
+  // R2 (CGR-144): the chosen day's overlapping visits of the team (yes/no fact; the other visit is never named).
+  const dayOverlaps = weekData && date ? overlapsOn(weekData.overlaps, date) : [];
   // Only the selected team's row reaches the client (a coordinator's read also returns other teams).
   const ownMeasure = selected && measures ? (measures.find((m) => m.team_id === selected.team_id) ?? null) : null;
   return (
@@ -62,6 +64,7 @@ export default async function DayPlanPage({ searchParams }: PageProps<"/team/tag
               measureFailed={measures === null}
               week={week}
               weekFailed={selected !== null && weekData === null}
+              overlaps={dayOverlaps}
             />
           </HeldByTakeProvider>
         ) : (

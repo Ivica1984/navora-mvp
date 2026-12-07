@@ -16,7 +16,7 @@ import {
 import { proposeDayPlan, setTeamDayProposal } from "@/features/planning/day-plan-commands";
 import { useHeldByTake } from "./held-by-take";
 import WeekStrip from "./week-strip";
-import { QUAL1_CATEGORY_LABEL, type WeekStrip as WeekStripModel } from "@/features/planning/week-strip";
+import { OVERLAP_FACT, QUAL1_CATEGORY_LABEL, type OverlapRow, type WeekStrip as WeekStripModel } from "@/features/planning/week-strip";
 import {
   confirmButtonLabel,
   dayPlanRefusalText,
@@ -58,6 +58,8 @@ type Props = {
   /** TEAM-AUTOPLAN-1 R6: the week strip model, or null when its read failed (`weekFailed`). */
   week: WeekStripModel | null;
   weekFailed: boolean;
+  /** TEAM-AUTOPLAN-1 R2 (CGR-144): the chosen day's planned visits whose responsible member overlaps another visit. */
+  overlaps: OverlapRow[];
 };
 
 function addOneDay(iso: string): string {
@@ -76,7 +78,20 @@ function hrefFor(teamId: string, date: string | null): string {
  * PLAN3-9 (CGR-78 (b)): ask for a day, see the proposal per member with reasons and minutes, confirm per line or by a
  * list she ticked. Every line starts unticked; each box ticks its own line; no "select all"; the button names its count.
  */
-export default function DayPlanClient({ teams, team, state, date, bounds, lines, load, measure, measureFailed, week, weekFailed }: Props) {
+export default function DayPlanClient({
+  teams,
+  team,
+  state,
+  date,
+  bounds,
+  lines,
+  load,
+  measure,
+  measureFailed,
+  week,
+  weekFailed,
+  overlaps,
+}: Props) {
   const agentOn = state?.agent_state === "on";
   const teamOn = state?.team_enabled === true;
   return (
@@ -107,8 +122,37 @@ export default function DayPlanClient({ teams, team, state, date, bounds, lines,
       ) : teamOn ? (
         <AskForm teamId={team.team_id} date={date} bounds={bounds} />
       ) : null}
+      {date && overlaps.length > 0 && <DayOverlaps overlaps={overlaps} />}
       {date && <Proposal key={lines.map((l) => l.suggestion_id).join(",") || "none"} team={team} date={date} lines={lines} load={load} />}
     </>
+  );
+}
+
+/**
+ * TEAM-AUTOPLAN-1 R2 (CGR-144, PS-129): where the team sees its plan, each planned visit whose responsible member has
+ * another visit or her take at that time carries the yes/no fact. NAVORA refuses nothing and re-assigns nothing; the
+ * other visit is never named. The visit opens for the team to decide.
+ */
+function DayOverlaps({ overlaps }: { overlaps: OverlapRow[] }) {
+  return (
+    <section aria-label="Überschneidungen" data-testid="day-plan-overlaps" className="grid gap-2 rounded-2xl bg-white p-3 text-sm shadow-sm">
+      <h3 className="font-bold">Überschneidungen</h3>
+      <ul className="grid gap-1">
+        {overlaps.map((o) => (
+          <li key={o.visit_id} data-testid="day-plan-overlap" className="grid gap-0.5 rounded-lg border border-amber-300 p-2">
+            <span className="font-semibold">
+              {hhmm(o.time_start)}
+              {o.time_end ? `–${hhmm(o.time_end)}` : ""}
+              {o.member_name ? ` · ${o.member_name}` : ""}
+            </span>
+            <span className="text-amber-900">{OVERLAP_FACT}</span>
+            <Link href={`/visits/${o.visit_id}`} className="flex min-h-11 items-center font-semibold underline underline-offset-4">
+              Einsatz öffnen
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

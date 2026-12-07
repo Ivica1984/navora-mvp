@@ -6,7 +6,8 @@ import { zurichDay } from "./support/durchgang-time";
 // sees the week strip of her team, switches the day proposal on, presses «Woche jetzt vorschlagen», reads the open line
 // on its day, opens the day list, confirms the line and reads «nichts zu entscheiden»; a second press within a minute
 // is refused (`too_soon`); switched off, the strip offers no button. No person on the state line; 390 px without
-// horizontal scroll. A person of another organisation reads none of it. Fixed, checkable rules (PLAN3), no model.
+// horizontal scroll. R2 (CGR-144): an overlapping second visit of the same person shows the yes/no fact on the strip and
+// the day list. A person of another organisation reads none of it. Fixed, checkable rules (PLAN3), no model.
 // Fixture (local database only): an own small team per width in Testorganisation S («Testteam Woche <width>», with
 // pflegebs and kolleginbs), a case copied from seed case …208 with kolleginbs as primary nurse, and one open visit at
 // 05:10 on day +5 (390) or +6 (1440), a day and time no other spec uses for these two. Own team per width, so no other
@@ -117,6 +118,22 @@ for (const [width, offset] of [[1440, 6], [390, 5]] as const) {
     expect(responsible()).toBe(COLLEAGUE);
     await expect(target.getByTestId("week-strip-day-text")).toHaveText("nichts zu entscheiden");
     await expect(target).toHaveAttribute("aria-current", "date");
+    await noSideScroll(page);
+
+    // 4b. R2 (CGR-144): a second visit of the same person at an overlapping time (planned by hand, synthetic) makes both
+    // visits carry the yes/no fact on the strip and on the day list; NAVORA refuses and re-assigns nothing.
+    psql(`insert into public.care_visits (organization_id, case_id, team_id, visit_date, time_start, time_end, services_provided,
+            billable, status, planned_minutes_a, responsible_user_id)
+          values ('${ORG}', '${caseOf(width)}', '${teamOf(width)}', '${day}', '05:20', '05:50', array['Grundpflege'], false, 'planned', 30,
+            '${COLLEAGUE}')`);
+    await page.reload();
+    await expect(target.getByTestId("week-strip-day-text")).toHaveText("nichts zu entscheiden · 2 Überschneidungen");
+    const overlaps = page.getByTestId("day-plan-overlap");
+    await expect(overlaps).toHaveCount(2);
+    await expect(overlaps.first()).toContainText("05:10–05:40");
+    await expect(overlaps.first()).toContainText("überschneidet sich mit einem anderen Einsatz derselben Person");
+    expect(psql(`select count(*) from public.care_visits where case_id = '${caseOf(width)}' and responsible_user_id = '${COLLEAGUE}'
+                   and status = 'planned'`)).toBe("2");
     await noSideScroll(page);
 
     // 5. Switched off: the strip stays readable and offers no button.

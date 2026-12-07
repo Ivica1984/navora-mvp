@@ -15,6 +15,11 @@ import type { Database } from "@/lib/supabase/database.types";
 type Fn = Database["public"]["Functions"];
 export type WeekPlanRow = Fn["team_week_plan"]["Returns"][number];
 export type NightStateRow = Fn["team_plan_night_state"]["Returns"][number];
+/** R2 (CGR-144): a planned visit of the team whose responsible member overlaps another visit or her take (yes/no). */
+export type OverlapRow = Fn["team_visit_overlaps"]["Returns"][number];
+
+/** R2 (CGR-144, brief R2): the fact as the team reads it; the other visit is never named. */
+export const OVERLAP_FACT = "überschneidet sich mit einem anderen Einsatz derselben Person";
 
 export type WeekDay = {
   date: string;
@@ -23,9 +28,11 @@ export type WeekDay = {
   open: number;
   notFound: number;
   decided: number;
-  /** The day's line: «2 offen · 1 ohne Vorschlag», «nichts zu entscheiden» or «kein Vorschlag». */
+  /** R2: planned visits of the team that day whose responsible member overlaps another visit (a fact, no decision). */
+  overlaps: number;
+  /** The day's line: «2 offen · 1 ohne Vorschlag», «nichts zu entscheiden» or «kein Vorschlag», then the overlaps. */
   text: string;
-  /** Something for the team to look at (an open or a «kein Vorschlag» line). */
+  /** Something for the team to look at (an open or a «kein Vorschlag» line, or an overlap). */
   attention: boolean;
 };
 
@@ -93,22 +100,30 @@ export function weekState(runs: readonly NightStateRow[], today: string): { line
   return { line: `Heute Nacht nicht berechnet: ${NOT_COMPUTED[key] ?? NOT_COMPUTED["failed:proposal"]}`, current: false };
 }
 
-function dayText(open: number, notFound: number, current: boolean): string {
+function dayText(open: number, notFound: number, overlaps: number, current: boolean): string {
   const parts: string[] = [];
   if (open > 0) parts.push(`${open} offen`);
   if (notFound > 0) parts.push(`${notFound} ohne Vorschlag`);
-  if (parts.length > 0) return parts.join(" · ");
-  return current ? "nichts zu entscheiden" : "kein Vorschlag";
+  if (parts.length === 0) parts.push(current ? "nichts zu entscheiden" : "kein Vorschlag");
+  if (overlaps > 0) parts.push(`${overlaps} ${overlaps === 1 ? "Überschneidung" : "Überschneidungen"}`);
+  return parts.join(" · ");
 }
 
 /**
  * The seven days from tomorrow. A day the reader did not return (it returns every day for a member) reads as zero; an
  * empty reader result (no member of the team, or the read refused) gives no days at all.
  */
-export function buildWeekStrip(week: readonly WeekPlanRow[], runs: readonly NightStateRow[], today: string): WeekStrip {
+export function buildWeekStrip(
+  week: readonly WeekPlanRow[],
+  runs: readonly NightStateRow[],
+  today: string,
+  overlaps: readonly OverlapRow[] = [],
+): WeekStrip {
   const { line, current } = weekState(runs, today);
   if (week.length === 0) return { stateLine: line, current, days: [] };
   const byDate = new Map(week.map((r) => [r.plan_date, r]));
+  const overlapsByDate = new Map<string, number>();
+  for (const o of overlaps) overlapsByDate.set(o.visit_date, (overlapsByDate.get(o.visit_date) ?? 0) + 1);
   const days: WeekDay[] = [];
   for (let i = 1; i <= 7; i++) {
     const date = addDays(today, i);
@@ -116,9 +131,24 @@ export function buildWeekStrip(week: readonly WeekPlanRow[], runs: readonly Nigh
     const open = r?.open_lines ?? 0;
     const notFound = r?.not_found ?? 0;
     const decided = r?.decided ?? 0;
-    days.push({ date, label: dayLabel(date), open, notFound, decided, text: dayText(open, notFound, current), attention: open + notFound > 0 });
+    const ov = overlapsByDate.get(date) ?? 0;
+    days.push({
+      date,
+      label: dayLabel(date),
+      open,
+      notFound,
+      decided,
+      overlaps: ov,
+      text: dayText(open, notFound, ov, current),
+      attention: open + notFound + ov > 0,
+    });
   }
   return { stateLine: line, current, days };
+}
+
+/** R2: the overlapping visits of one day, in time order (the reader orders them), for the day list. */
+export function overlapsOn(overlaps: readonly OverlapRow[], date: string): OverlapRow[] {
+  return overlaps.filter((o) => o.visit_date === date);
 }
 
 /**

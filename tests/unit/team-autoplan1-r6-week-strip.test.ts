@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   buildWeekStrip,
   dayLabel,
+  OVERLAP_FACT,
+  overlapsOn,
   QUAL1_CATEGORY_LABEL,
   weekRunLine,
   weekState,
   type NightStateRow,
+  type OverlapRow,
   type WeekPlanRow,
 } from "@/features/planning/week-strip";
 
@@ -126,6 +129,36 @@ describe("TEAM-AUTOPLAN-1 R6 days", () => {
     expect(dayLabel("2026-12-31")).toBe("Do 31.12.");
     expect(dayLabel("2027-01-01")).toBe("Fr 01.01.");
     expect(buildWeekStrip(week([]), [], "2026-12-28").days).toEqual([]);
+  });
+});
+
+describe("TEAM-AUTOPLAN-1 R2 overlap fact on the strip and the day (CGR-144)", () => {
+  const ov = (date: string, id: string): OverlapRow => ({
+    visit_id: id,
+    visit_date: date,
+    time_start: "08:00:00",
+    time_end: "08:30:00",
+    member_id: "m1",
+    member_name: "Pflegekraft Test",
+  });
+  it("counts the overlapping visits per day as a fact next to the decisions, never instead of them", () => {
+    const s = buildWeekStrip(
+      week([[0, 0, 1], [1, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]]),
+      [run({})],
+      today,
+      [ov("2026-12-08", "v1"), ov("2026-12-09", "v2"), ov("2026-12-09", "v3"), ov("2026-12-07", "v0"), ov("2026-12-20", "v9")],
+    );
+    expect(s.days.slice(0, 3).map((d) => [d.text, d.overlaps, d.attention])).toEqual([
+      ["nichts zu entscheiden · 1 Überschneidung", 1, true],
+      ["1 offen · 2 Überschneidungen", 2, true],
+      ["nichts zu entscheiden", 0, false],
+    ]);
+  });
+  it("lists one day's overlaps for the day list; the fact names no other visit", () => {
+    const all = [ov("2026-12-08", "v1"), ov("2026-12-09", "v2")];
+    expect(overlapsOn(all, "2026-12-09").map((o) => o.visit_id)).toEqual(["v2"]);
+    expect(overlapsOn(all, "2026-12-10")).toEqual([]);
+    expect(OVERLAP_FACT).toBe("überschneidet sich mit einem anderen Einsatz derselben Person");
   });
 });
 
