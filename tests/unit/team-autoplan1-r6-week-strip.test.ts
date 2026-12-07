@@ -117,6 +117,20 @@ describe("TEAM-AUTOPLAN-1 R6 days", () => {
     expect(s.days.slice(1).every((d) => d.text === "kein Vorschlag")).toBe(true);
   });
 
+  it("finding R6-1: without a current run a fully decided day reads «alles entschieden», not «kein Vorschlag»", () => {
+    const failed = [run({ status: "failed", failed_step: "plan2", days: 0 })];
+    const s = buildWeekStrip(week([[0, 0, 2], [0, 0, 0], [1, 0, 1], [0, 1, 3], [0, 0, 0], [0, 0, 0], [0, 0, 0]]), failed, today);
+    expect(s.current).toBe(false);
+    expect(s.days.slice(0, 4).map((d) => [d.text, d.attention])).toEqual([
+      ["alles entschieden", false],
+      ["kein Vorschlag", false],
+      ["1 offen", true],
+      ["1 ohne Vorschlag", true],
+    ]);
+    // With a current run the decided day keeps «nichts zu entscheiden» (unchanged wording).
+    expect(buildWeekStrip(week([[0, 0, 2]]), [run({})], today).days[0].text).toBe("nichts zu entscheiden");
+  });
+
   it("a day the reader did not return reads as zero; an empty read gives no days", () => {
     expect(buildWeekStrip(week([[1, 0, 0]]), [run({})], today).days.map((d) => d.text)).toEqual([
       "1 offen",

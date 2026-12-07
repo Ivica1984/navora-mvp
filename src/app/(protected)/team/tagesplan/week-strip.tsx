@@ -15,7 +15,8 @@ function dayHref(teamId: string, date: string): string {
 /**
  * TEAM-AUTOPLAN-1 R6: the coming week of the team at a glance (390 px first, one row per day, no horizontal scroll).
  * One state line without a person; per day the open and «ohne Vorschlag» lines, else «nichts zu entscheiden» (only
- * when a run of today proposed the week) or «kein Vorschlag». A day opens its list below. R5 «Woche jetzt vorschlagen»
+ * when a run of today proposed the week), «alles entschieden» (decided lines, no current run; finding R6-1) or
+ * «kein Vorschlag». A day opens its list below. R5 «Woche jetzt vorschlagen»
  * for a member when the team and the agent are on (the database decides again and refuses with a reason).
  */
 export default function WeekStrip({

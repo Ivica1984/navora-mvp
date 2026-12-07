@@ -7,7 +7,8 @@
  * Reading rule (AUT-335): a run is current when its first day is tomorrow (Zurich), i.e. it ran today. The newest
  * current run that proposed (`ok`) gives the state line; without one, the line names why last night's run did not
  * propose. A day with no current lines reads «nichts zu entscheiden» only when a current run proposed the week;
- * otherwise «kein Vorschlag», so an empty day is never read as a decided one.
+ * without a current run it reads «alles entschieden» when it has decided lines (finding R6-1), otherwise
+ * «kein Vorschlag», so an empty day is never read as a decided one.
  * Wording: Engineering's texts, open for `uxa` at the gate window.
  */
 import type { Database } from "@/lib/supabase/database.types";
@@ -30,7 +31,7 @@ export type WeekDay = {
   decided: number;
   /** R2: planned visits of the team that day whose responsible member overlaps another visit (a fact, no decision). */
   overlaps: number;
-  /** The day's line: «2 offen · 1 ohne Vorschlag», «nichts zu entscheiden» or «kein Vorschlag», then the overlaps. */
+  /** The day's line: «2 offen · 1 ohne Vorschlag», «nichts zu entscheiden», «alles entschieden» or «kein Vorschlag», then the overlaps. */
   text: string;
   /** Something for the team to look at (an open or a «kein Vorschlag» line, or an overlap). */
   attention: boolean;
@@ -100,11 +101,16 @@ export function weekState(runs: readonly NightStateRow[], today: string): { line
   return { line: `Heute Nacht nicht berechnet: ${NOT_COMPUTED[key] ?? NOT_COMPUTED["failed:proposal"]}`, current: false };
 }
 
-function dayText(open: number, notFound: number, overlaps: number, current: boolean): string {
+/**
+ * `eng` review finding R6-1 (#2261 comment 7472470197): a day whose lines are all decided reads «alles entschieden»
+ * even when no run of today proposed (night failed, stopped or off, no member run), so the team does not plan an
+ * already confirmed day again by hand. «kein Vorschlag» stays for a day with no lines at all and no current run.
+ */
+function dayText(open: number, notFound: number, decided: number, overlaps: number, current: boolean): string {
   const parts: string[] = [];
   if (open > 0) parts.push(`${open} offen`);
   if (notFound > 0) parts.push(`${notFound} ohne Vorschlag`);
-  if (parts.length === 0) parts.push(current ? "nichts zu entscheiden" : "kein Vorschlag");
+  if (parts.length === 0) parts.push(current ? "nichts zu entscheiden" : decided > 0 ? "alles entschieden" : "kein Vorschlag");
   if (overlaps > 0) parts.push(`${overlaps} ${overlaps === 1 ? "Überschneidung" : "Überschneidungen"}`);
   return parts.join(" · ");
 }
@@ -139,7 +145,7 @@ export function buildWeekStrip(
       notFound,
       decided,
       overlaps: ov,
-      text: dayText(open, notFound, ov, current),
+      text: dayText(open, notFound, decided, ov, current),
       attention: open + notFound + ov > 0,
     });
   }
