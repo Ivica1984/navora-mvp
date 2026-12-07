@@ -32,10 +32,13 @@ test.describe("SIG-RUN-ISOLATE-F1: open safety signals stay visible when one org
 
   for (const [route, width, height] of [["/field", 390, 844], ["/team", 390, 844], ["/team", 1440, 900]] as const) {
     test(`${route} at ${width} px: the open P1 stays, marked «nicht aktuell», with one partial line; never «nothing open»`, async ({ page }) => {
+      // F1-FLAKE: installFault waits up to 20 s for an in-flight scheduler run to end (fixture header); room for it.
+      test.setTimeout(60_000);
       await page.setViewportSize({ width, height });
       await signIn(page, NURSE, /\/field$/);
       // Fault first: from then on no evaluation of A (the scheduler's either) can end the fixture signal or move A's last
-      // evaluation forward before the page read.
+      // evaluation forward before the page read. installFault also pauses the scheduler job and waits until no run of it
+      // holds A's SIG1 lock (F1-FLAKE): such a run keeps the lock after A failed, and the page read would skip A.
       installFault();
       try {
         openFixtureSignal();
