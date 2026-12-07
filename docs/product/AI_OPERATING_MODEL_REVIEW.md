@@ -1157,6 +1157,24 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control proposed (AUT-329, PROPOSED, medium):** the PLAN2 `regenerated` row records the responsible person before and after (AUT-324 (a)), cheapest in the R2 rewrite of `generate_case_plan`; otherwise the morning strip's «nichts zu entscheiden» hides a silent re-assignment after an absence.
 - **Catalogue:** unchanged (`plan3_day_proposal` gains a version, no new agent). Stage 1 synthetic only; real data stage 0.
 
+**Night proposal per team, R2 built (`aia` 2026-12-06 20:19, review 147):**
+- **Control proposed (AUT-331, PROPOSED, medium):** the named confirmer's act must not fail for a lock reason: single and bulk confirm lock rows first (date, time, id), then persons sorted (`eng` design on #2261); a failed confirmation says nothing was saved and leaves the line open; no retry by NAVORA without the member's tap.
+- **Control proposed (AUT-332, PROPOSED, low):** with PLAN2 committed per case in the night run, a proposer fault keeps PLAN2 (AUT-330 (c) met by design); the strip derives its day cells from the state row and shows «nicht berechnet», never «nichts zu entscheiden», when the proposer did not run.
+- **Catalogue:** unchanged. Stage 1 synthetic only; real data stage 0.
+
+**Night proposal per team, R3–R5 built (`aia` 2026-12-07 02:19, review 148):**
+- **Control proposed (AUT-333, PROPOSED, medium):** a confirmed line is never also closed and re-proposed: the confirm path takes the team row `for share` before its closed check (single and bulk), visit rows before persons; fix placed before the package ready report, since R5 runs the closing step during the day.
+- **Control proposed (AUT-334, PROPOSED, medium):** a fail-closed rule after a PLAN2 case fault holds for every trigger (night, member week run, day request) or for none (`cra` decides A or B); operator signal on consecutive failed nights per team.
+- **Measure proposed (AUT-335, AUT-336, PROPOSED, low):** member runs per team after a night `ok`; share of teams with an `ok` night row before their first shift. Team level only.
+- **Provenance:** the team-wide refusal after a PLAN2 case fault (0212) is `eng`'s fail-closed choice, not AUT-332.
+- **Catalogue:** unchanged. Stage 1 synthetic only; real data stage 0.
+
+**Night proposal per team, R6 and R7 built (`aia` 2026-12-07 08:17, review 149):**
+- **Control met (AUT-335, IMPLEMENTED on #2261 as read, not merged):** the week strip shows team-level counts only, names no person, reads «current» only for a run of today, and never reports counts for a `too_soon` or `duplicate` press.
+- **Control proposed (AUT-339, PROPOSED, low):** a failed PLAN2 case stays visible on the strip after a member run (with the `cra` choice of AUT-334).
+- **Control proposed (AUT-337, PROPOSED, medium):** a one-tap write command (taking a case, «Woche jetzt vorschlagen», confirming a line) is never lost before the page is ready: native form post with an idempotency key; the smoke fails at once when a write step sends no request.
+- **Catalogue:** unchanged. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1305,3 +1323,6 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-06 02:17 | `aia` | §12: block «Client kinds and the test agent»: control «recipient, payer, representation once per relationship; account choice only with more than one account» (AUT-325, PROPOSED), tooling boundary for UXT-0 release 3 (AUT-326, PROPOSED), measure «UXT taps per workflow step» (AUT-327, PROPOSED) added; AUT-324 recorded as executed red. No agent added or removed |
 | 2026-12-06 08:18 | `aia` | §12: block «Team measures after an absence»: measure «release → cover over all releases, per team» (AUT-328, PROPOSED) added; AUT-321 corrected (hypothesis 1 measures late cover only). No agent added or removed |
 | 2026-12-06 14:19 | `aia` | §12: block «Night proposal per team»: AUTOPLAN-1 controls recorded as PLANNED; kill-switch scope and PLAN2 isolation (AUT-330, PROPOSED), responsible person before/after on PLAN2 re-assignment in the R2 rewrite (AUT-329, PROPOSED). No agent added or removed |
+| 2026-12-06 20:19 | `aia` | §12: block «Night proposal per team, R2 built»: confirmation must not fail for a lock reason (AUT-331, PROPOSED), strip honest after a partial night run (AUT-332, PROPOSED); AUT-330 (c) met by design with per-case commit. No agent added or removed |
+| 2026-12-07 02:19 | `aia` | §12: block «Night proposal per team, R3–R5 built»: confirmed line never also closed (AUT-333, PROPOSED), one fail-closed rule for every trigger after a PLAN2 case fault (AUT-334, PROPOSED), team-level measures for the strip and night scale (AUT-335, AUT-336, PROPOSED); provenance of the 0212 refusal corrected. No agent added or removed |
+| 2026-12-07 08:17 | `aia` | §12: block «Night proposal per team, R6 and R7 built»: strip reading rule met as built (AUT-335, closed), failed case visible after a member run (AUT-339, PROPOSED), one-tap writes never lost before the page is ready (AUT-337, PROPOSED). No agent added or removed |
