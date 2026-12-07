@@ -161,6 +161,13 @@ done
 cstatus=0
 out=$(psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 2>&1 <<SQL
 begin;
+-- The fix: before anything else (the fingerprint included), take every table lock the re-apply needs, in the order every
+-- writer takes them (signal_evaluations, then at commit signal_evaluation_commits, then signal_run_delays) and in the
+-- strongest mode the migration takes (alter table, drop trigger). The re-apply then waits, holding nothing, until a
+-- running evaluation has committed; no evaluation can start writing until it rolls back. The migration itself and the
+-- fingerprint are unchanged.
+lock table private.signal_evaluations, private.signal_evaluation_commits, private.signal_run_delays
+  in access exclusive mode;
 create function pg_temp.fp() returns text language sql as \$\$
   select md5(concat_ws('|',
     (select string_agg(pg_get_functiondef(p.oid) || coalesce(p.proacl::text, '') || coalesce(obj_description(p.oid, 'pg_proc'), ''),
