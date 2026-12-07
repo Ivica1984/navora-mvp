@@ -8,7 +8,7 @@
 /** The bounded time between the end of the click and the first write request. The smoke harness grace (3 s). */
 export const WRITE_REQUEST_WITHIN_MS = 3_000;
 
-export type RequestLike = { method(): string; url(): string; headers(): Record<string, string> };
+export type RequestLike = { method(): string; url(): string; headers(): Record<string, string>; postData(): string | null };
 
 type PageLike<R extends RequestLike> = {
   on(event: "request", listener: (r: R) => void): unknown;
@@ -18,6 +18,23 @@ type PageLike<R extends RequestLike> = {
 /** A server action POST (header `next-action`). */
 export function isServerActionPost(r: RequestLike): boolean {
   return r.method() === "POST" && Boolean(r.headers()["next-action"]);
+}
+
+/**
+ * The body Next.js sends for a server action called without arguments (React `encodeReply([])`; pinned for the
+ * installed Next.js in tests/unit/write-tap.test.ts). /team and /field poll `pollSignals()` and `pollSignalRunState()`
+ * every 30 s this way; every guarded write takes an argument object (TEAM-1-F3 review F3-R1, #2272 7481635252).
+ */
+export const NO_ARGUMENT_ACTION_BODY = "[]";
+
+/** A POST that can be the write of a tap: not a server action without arguments (a poll). */
+export function isNotArgumentlessAction(r: RequestLike): boolean {
+  return !(r.headers()["next-action"] && r.postData() === NO_ARGUMENT_ACTION_BODY);
+}
+
+/** A server action POST that carries arguments: the write a button sends, never a background poll. */
+export function isWriteActionPost(r: RequestLike): boolean {
+  return isServerActionPost(r) && isNotArgumentlessAction(r);
 }
 
 export class LostWriteTapError extends Error {
@@ -40,7 +57,7 @@ export async function tapWrite<R extends RequestLike>(
   opts: { withinMs?: number; isWrite?: (r: R) => boolean } = {},
 ): Promise<R> {
   const withinMs = opts.withinMs ?? WRITE_REQUEST_WITHIN_MS;
-  const isWrite = opts.isWrite ?? isServerActionPost;
+  const isWrite = opts.isWrite ?? isWriteActionPost;
   let first: R | null = null;
   let wake: (() => void) | null = null;
   const onRequest = (r: R) => {

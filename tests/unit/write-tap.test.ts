@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { LostWriteTapError, isServerActionPost, tapWrite, type RequestLike } from "../e2e/support/write-tap";
+import { LostWriteTapError, NO_ARGUMENT_ACTION_BODY, isServerActionPost, isWriteActionPost, tapWrite, type RequestLike } from "../e2e/support/write-tap";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 
 // TEAM-1-F3: F3-3 (harness fails at once on a lost write tap) and F3-2 (A) (server HTML renders the button disabled).
@@ -16,8 +16,12 @@ function fakePage() {
     count: () => listeners.size,
   };
 }
-const req = (method: string, headers: Record<string, string> = {}): RequestLike => ({ method: () => method, url: () => "http://app.test/team", headers: () => headers });
-const action = req("POST", { "next-action": "abc123" });
+const req = (method: string, headers: Record<string, string> = {}, body: string | null = null): RequestLike => ({
+  method: () => method, url: () => "http://app.test/team", headers: () => headers, postData: () => body,
+});
+const action = req("POST", { "next-action": "abc123" }, '[{"caseId":"c1","idempotencyKey":"k1"}]');
+// pollSignals() / pollSignalRunState(): server actions without arguments, every 30 s on /team and /field.
+const poll = req("POST", { "next-action": "poll99" }, "[]");
 
 describe("tapWrite (F3-3)", () => {
   it("returns the server action POST that leaves after the click", async () => {
@@ -55,10 +59,37 @@ describe("tapWrite (F3-3)", () => {
     await expect(got).resolves.toBe(nativePost);
   });
 
+  it("F3-R1: a 30-second poll (server action without arguments) never stands in for a lost write tap", async () => {
+    const page = fakePage();
+    const got = tapWrite(page, { click: async () => { setTimeout(() => page.emit(poll), 10); } }, "take case", { withinMs: 80 });
+    await expect(got).rejects.toBeInstanceOf(LostWriteTapError);
+  });
+
+  it("F3-R1: a poll leaving during the click is skipped; the write after it is returned", async () => {
+    const page = fakePage();
+    const got = tapWrite(page, { click: async () => { page.emit(poll); setTimeout(() => page.emit(action), 20); } }, "take case", { withinMs: 500 });
+    await expect(got).resolves.toBe(action);
+  });
+
   it("recognises a server action POST by its next-action header only", () => {
     expect(isServerActionPost(action)).toBe(true);
     expect(isServerActionPost(req("POST"))).toBe(false);
     expect(isServerActionPost(req("GET", { "next-action": "abc" }))).toBe(false);
+  });
+
+  it("a write is a server action POST with arguments; a poll without arguments is not", () => {
+    expect(isWriteActionPost(action)).toBe(true);
+    expect(isWriteActionPost(poll)).toBe(false);
+    expect(isWriteActionPost(req("POST", { "next-action": "abc" }, "multipart body"))).toBe(true);
+  });
+
+  it("pins the installed Next.js encoding: a server action without arguments sends the body «[]», with an object not", async () => {
+    // Both bundlers' client encoders as shipped with the installed Next.js (production build uses one of them).
+    for (const mod of ["next/dist/compiled/react-server-dom-webpack/client.edge", "next/dist/compiled/react-server-dom-turbopack/client.edge"]) {
+      const { encodeReply } = (await import(mod)) as { encodeReply: (v: unknown[]) => Promise<unknown> };
+      expect(await encodeReply([]), mod).toBe(NO_ARGUMENT_ACTION_BODY);
+      expect(await encodeReply([{ caseId: "c1", idempotencyKey: "k1" }]), mod).not.toBe(NO_ARGUMENT_ACTION_BODY);
+    }
   });
 });
 

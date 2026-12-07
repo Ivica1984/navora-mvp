@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Request, type Response } from "@playwright/test";
-import { LostWriteTapError, tapWrite } from "../e2e/support/write-tap";
+import { LostWriteTapError, isNotArgumentlessAction, tapWrite } from "../e2e/support/write-tap";
 import { ASSESSMENT_MINUTES, CARE_MINUTES, CORRECTION_BACK, durchgangSlots, minutesBack, zurichDay } from "../e2e/support/durchgang-time";
 import { TEAM_OFFERS_HEADING } from "@/features/field/todo";
 import { REFERENCE_NOT_VALIDATED } from "@/features/billing/rules";
@@ -84,7 +84,8 @@ async function tapWriteAndSettle(page: Page, target: Locator, label: string) {
   const started = Date.now();
   let req: Request;
   try {
-    req = await tapWrite<Request>(page, target, label, { withinMs: ACTION_START_GRACE_MS, isWrite: isActionPost });
+    // F3-R1: a 30-second poll (server action without arguments) is never taken for the write.
+    req = await tapWrite<Request>(page, target, label, { withinMs: ACTION_START_GRACE_MS, isWrite: (r) => isActionPost(r) && isNotArgumentlessAction(r) });
   } catch (e) {
     if (!(e instanceof LostWriteTapError)) throw e;
     actionLog.push({ label, ms: Date.now() - started, status: 0 });
