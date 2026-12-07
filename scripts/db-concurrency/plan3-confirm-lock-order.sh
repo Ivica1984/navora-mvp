@@ -64,6 +64,7 @@ delete from public.cases where id = '$C';
 delete from public.team_memberships where team_id = '$T';
 delete from public.teams where id = '$T';
 delete from public.organization_memberships where organization_id = '$ORG';
+delete from public.region_legacy_values where organization_id = '$ORG';
 delete from public.organizations where id = '$ORG';
 delete from auth.users where id in ('$L', '$U');
 delete from public.audit_events where occurred_at >= timestamptz '$START' and (organization_id = '$ORG' or actor_id in ('$L', '$U'));

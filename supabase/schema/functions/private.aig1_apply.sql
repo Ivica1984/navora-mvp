@@ -30,6 +30,11 @@ begin
     exception when invalid_text_representation then
       raise exception 'the value must be a member id' using errcode = '22023';
     end;
+    -- TEAM-AUTOPLAN-1 R8 (AUT-333 (ii), 0215): the visit row before any person lock (the overlap check below takes
+    -- order_take_member:<u>), as take_open_visit, every hand path and PLAN2 (0210); before 0215 the person lock came
+    -- first and a take of the same visit by that member aborted the team's confirmation with 40P01. A no-op when the
+    -- caller already holds the row (private.plan3_confirm_lock).
+    perform 1 from public.care_visits x where x.id = p_s.entity_id for update;
     -- PLAN3-14 (2, 0110): a day-plan line is refused when the member is busy at that time by now, in any team.
     if dpl and private.plan3_confirm_overlaps(p_s.entity_id, u) then
       return 'overlap';

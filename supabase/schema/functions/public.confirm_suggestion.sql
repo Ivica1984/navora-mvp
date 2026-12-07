@@ -25,6 +25,10 @@ begin
   if not found or not private.is_org_member(s.organization_id) or not private.is_team_member(s.team_id) then
     return jsonb_build_object('result', private.end_command('rejected'));
   end if;
+  -- TEAM-AUTOPLAN-1 R8 (AUT-333 (ii)+(iii), 0215): after the member check, before any read that decides: the team's
+  -- writer row (shared; the PLAN3 writer holds it for update, so a closing run and this confirmation never overlap and
+  -- each sees the other's commit), then the visit row before any person lock.
+  perform private.plan3_confirm_lock(array[s.id], false);
   -- PLAN3-15: a line closed by a fresh request is not decided, whatever the outcome (no confirmation row).
   if private.plan3_line_closed(s.id) then
     return jsonb_build_object('result', private.end_command('refused'), 'reason', 'replaced');

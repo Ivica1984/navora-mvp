@@ -55,6 +55,10 @@ begin
       raise exception 'bulk confirm refused: the agent is not on; confirm one by one (ADR-120)' using errcode = '42501';
     end if;
   end loop;
+  -- TEAM-AUTOPLAN-1 R8 (AUT-333 (ii)+(iii), 0215): every lock of the ticked list up front, after all eligibility
+  -- checks and before the first decision: the teams' writer rows (shared), all visit rows in PLAN2's order, then the
+  -- person locks sorted. Before 0215 each line took its person lock before its visit row, one line after the other.
+  perform private.plan3_confirm_lock(p_suggestion_ids, true);
   foreach i in array p_suggestion_ids loop
     select * into s from public.ai_suggestions x where x.id = i;
     -- PLAN3-15: a closed line in a ticked list is returned with its reason; the other values are set.
