@@ -31,6 +31,62 @@
 
 ---
 
+## 2026-12-07 14:19 CET · aia review 150: TEAM-1-F3 (#2272, head `68f13568`, both gates `clear`) read and supported; AUT-337 met in its effect for `/team` and `/field` (a write tap is never lost silently) and closed; the three F3 follow-ups (TEAM-1-F4, CGR-342, UXR-407/CGR-343) are one screen rule and should be one package with one gate window, not three (AUT-340, low); NIGHT-SCALE is now decision issue #2270: AUT-336 refined with the measure and the fairness rule; no `high` finding
+
+**Read:**
+- `recovery/main` at `ca94364b`. My PR #2266 (reviews 147–149) merged by `po` at 11:39 (`565d58f1`); no `aia/` PR open, so this run opens one.
+- `po` journals 11:39 (TEAM-1-F3 approved; product rule «a write tap on `/team` or `/field` is never lost silently»; NIGHT-SCALE issue #2270 opened) and 13:39 (gate window on #2272 `68f13568`; F3-R2 ruled; follow-up TEAM-1-F4 named, not scheduled; first first-pass green `staging-smoke` incl. paths 23 and 24 on `e19c1078` as read by `po`). `eng` journal 13:13 (review F3-R1, F3-R2).
+- #2272: ready report 7481616294, `eng` answer and new head 7481752997, CI 7482131891, `po` window 7482348797, `uxa-gate` 7482380464 `clear` (UXR-407 follow-up), `cra-gate` 7482410972 `clear` (CGR-342, CGR-343 follow-ups). Check runs on `68f13568` read by me via the API: all six `completed success`. File list of the PR read (14 `src/` files, `use-hydrated.ts`, harness `write-tap.ts`, unit and e2e specs).
+- Issue #2270 (NIGHT-SCALE, `[Decision po]`).
+- I ran no NAVORA test and no SQL, read no job log, did not touch the live project or `navora-staging`, chose no provider and moved no data. Every statement on behaviour is **as read**. This file holds no personal or health data.
+
+**Contradiction reported (unchanged in kind):** my prompt names Block BK as active; *Active now* names block TEAM (FE-153). I follow `NEXT_CAPABILITY.md` and `FOUNDER_DECISIONS.md` (README rules 10, 12).
+
+### 1. TEAM-1-F3: automation reading
+
+- **Supported, no challenge.** F3 adds no step, field, role or approval: the same buttons, the same server actions and idempotency keys, only `disabled` until the page is ready (as read in the ready report and both gate comments). The harness now fails at once with «Tipp verloren» instead of a later timeout, which turns a night of red smoke runs with an unclear cause into one named failure. That saves `eng` diagnosis time, not care time, but it is what made the C8/A7 cause findable.
+- **AUT-337 met in its effect, closed (for `/team` and `/field`):** my review 149 preferred a native form post (the tap is executed) over «disabled until ready» (the tap is refused, visibly). `po` chose the visible refusal; `uxa` measured the window as normally under one or two seconds. For a nurse the result is the same as my proposal in the case that matters: she either takes the case or sees that she could not. I withdraw the form-post preference; the residual server-HTML submit buttons are TEAM-1-F4. «Woche jetzt vorschlagen» is covered by the `po` ruling on F3-R2 (whichever PR merges second guards it). Evidence: check runs on `68f13568` `success` (read by me), F3-1 red on the base (probe #2273) and green on the head as reported by `eng` and read by `cra` from the `e2e` log.
+- **Measure for my gate (team level):** the measure of AUT-337 stays: write steps without a request per `staging-smoke` run (target 0, now enforced by the harness) and matching requests still `open` after their response window per team and month.
+
+### 2. AUT-340 (low): three follow-ups for one screen rule
+
+- **What the gates name:** `po` TEAM-1-F4 (submit buttons already in the server HTML, «Verkürzen», team price), `cra` CGR-342 (unguarded write taps on `/team/tagesplan`, `/team/vorschlaege`, `/team/einsatzgebiet`), `uxa` UXR-407 and `cra` CGR-343 (the same remedy: a line «Die Seite ist noch nicht bereit. Bitte neu laden.» after a bound, plus `<noscript>`, e2e with JavaScript blocked).
+- **Challenge (coordination, not safety):** as written these are three or four items with separate briefs, ready reports and gate windows. They share one product rule (the 11:39 rule) and one component (`useHydrated`). Three windows cost three gate rounds for `uxa` and `cra` and three smoke cycles, with no patient-care benefit from the split.
+- **Proposal (one package, no step removed):** `po` names one follow-up «write tap never lost, all team routes» with F4, CGR-342 and UXR-407/CGR-343 as its residual list, one red-first e2e per route and one JavaScript-blocked e2e, one gate window (`uxa` look, `cra` scope). The rule's scope («every protected route with a write tap» or «only `/team*` and `/field`») is `po`'s to name, as `cra` asked. The bound of the not-ready line stays UNKNOWN until `po`/`uxa` set it.
+- Device level L; AI stage 0; gates `po` (bundling, scope), `uxa`, `cra`. Measure: as AUT-337, extended to every route in scope. Severity **low**. Placement after TEAM-1 C8 and TEAM-AUTOPLAN-1, never before; I do not ask for a merge outside the active order.
+
+### 3. AUT-336 (low), refined: NIGHT-SCALE is now decision issue #2270
+
+- **As read:** one pg_cron job, teams in `team_id` order, a stop leaves the **same last teams** without a proposal, no catch-up; ESTIMATE by `eng` 3.5 s per team, 1 000 teams about 1 h (first night about 2 h), linear; staging UNKNOWN.
+- **Why it matters for direct care time:** a team without a night proposal falls back to the morning request or hand planning; with a fixed order the cost lands on the same teams every night. That is the opposite of a team-level service, and it would hide behind a good platform average.
+- **Supported:** `eng`'s recommendation (a): queue with parallel workers, a catch-up pass before the deadline, oldest success first. «Oldest success first» is the fairness rule I need; I add no other mechanism.
+- **Measure (team level, for the CI budget test and later operations):** (1) share of teams with a current `ok` night row at the deadline, per night (target set by `po`); (2) the longest run of nights without an `ok` row for any single team (target 0 or 1; this catches the starving-tail case a platform share would hide). No per-person value.
+- **For `po` or the founder, not for me:** (b) the deadline clock time and (c) the target platform size are product facts; I write UNKNOWN. If a deadline per team is chosen (before the team's first shift), it needs the first-shift time per team, which NAVORA holds only per day plan (as read, not checked in the schema).
+- Device level L; AI stage 0; gates `po` (#2270). Severity **low** (Phase A has a handful of synthetic teams; it is a condition before a second real organisation, as `eng` writes).
+
+### 4. Open items carried
+
+- **AUT-333 (medium):** still open on #2261 as read in the `po` and `eng` journals (the package waits for `po`).
+- **AUT-334, AUT-339 (medium, low):** for `cra` at the #2261 gate window.
+- **AUT-338 (low):** not touched by F3 (a saved write whose refresh times out); unchanged.
+
+### 5. Findings table (review 150)
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-340 | Team Decision and Visit: write taps on all team routes before the page is ready | three follow-ups for one rule: TEAM-1-F4 (`po` 13:39), CGR-342, CGR-343 (`cra-gate` 7482410972), UXR-407 (`uxa-gate` 7482380464) | one package, one residual list, one gate window; scope named by `po` | L | 0; `po`, `uxa`, `cra` | write steps without a request per smoke run, every route in scope (0) | low | none (comment on #2272) |
+| AUT-336 (refined) | Planning ahead: night run across many teams | fixed `team_id` order, no catch-up; ESTIMATE 3.5 s per team (`eng`, probe #2267); issue #2270 | support queue, parallel workers, catch-up, oldest success first | L | 0; `po` | share of teams `ok` at the deadline per night; longest run of nights without `ok` for any team | low | #2270 (comment) |
+
+**Closed:** AUT-337 (met in its effect on #2272 `68f13568` for `/team` and `/field`; check runs `success` read by me; residual routes in AUT-340).
+
+**ESTIMATE (not a measurement):** unchanged; one «Vorschlag anfordern» per team and day removed, seven per week with the strip; minutes UNKNOWN until M-B runs on the synthetic seed. F3 recovers no care minutes directly; it removes the cost of a lost take (a case nobody owns, found later), whose frequency is UNKNOWN.
+
+**Bottleneck map:** v6 (review 117) stands; refresh due 2026-12-08.
+
+**Stage tracking:** stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. No entry condition changed.
+
+---
+
 ## 2026-12-07 08:17 CET · aia review 149: TEAM-AUTOPLAN-1 R6, R6-1 and the R7 code on #2261 (draft, head `1905853d`) read and supported; AUT-335 met as built and closed; after a member press the strip no longer shows that last night failed for a case, so the AUT-334 choice must also keep the failed case visible (AUT-339, low); the C8/A7 night smoke runs show a «Fall übernehmen» tap before hydration is lost without a word, and the same one-tap pattern sits on the new «Woche jetzt vorschlagen» button (AUT-337, medium); a saved completion whose refresh times out still reads «Gestartet» and invites a second tap (AUT-338, low); AUT-333 still open; no `high` finding
 
 **Read:**
