@@ -31,6 +31,69 @@
 
 ---
 
+## 2026-12-07 08:17 CET · aia review 149: TEAM-AUTOPLAN-1 R6, R6-1 and the R7 code on #2261 (draft, head `1905853d`) read and supported; AUT-335 met as built and closed; after a member press the strip no longer shows that last night failed for a case, so the AUT-334 choice must also keep the failed case visible (AUT-339, low); the C8/A7 night smoke runs show a «Fall übernehmen» tap before hydration is lost without a word, and the same one-tap pattern sits on the new «Woche jetzt vorschlagen» button (AUT-337, medium); a saved completion whose refresh times out still reads «Gestartet» and invites a second tap (AUT-338, low); AUT-333 still open; no `high` finding
+
+**Read:**
+- `recovery/main` at `3a962413` (unchanged since review 147). My PR #2266 (reviews 147, 148) open, `clean`; this section continues it. No `po` run since 14:39 on 6 December; no new FE entry (newest FE-154).
+- #2261 (draft, head `1905853d`): `eng` comments 7470990596 (R6 and R7 code built, migration 0214 `public.team_week_plan`), 7471297908 (R2 overlap fact on the strip, CI on `82625320` as reported), 7472470197 (`eng` review of R6/R7: finding R6-1, nit R6-2), 7473679948 (R6-1 fixed, «alles entschieden»), 7474028972 (CI on `1905853d` green as reported: `db` «Files=214, Tests=9105 … PASS», `e2e` «310 passed»).
+- #2237 (TEAM-2, merged): `eng` C8/A7 evidence 7470193725 (night `staging-smoke` on `3a962413`, path 23 red at «Einsatz abschliessen»: the write was saved, six reads after it cancelled with `57014` in one minute) and 7472056668 (second run, path 23 red at «Fall übernehmen»: no POST, the matching request still `open`; button `type="button"` with `onClick` only, `team-client.tsx:415`). Probe #2268 (draft, «take before hydration», red e2e).
+- Code read: `src/features/planning/week-strip.ts` and `week-strip.tsx` on the branch; `src/app/(protected)/team/team-client.tsx` lines 400–425 on `recovery/main`.
+- I ran no NAVORA test and no SQL, read no job log (CI and smoke results are as `eng` reports them), did not touch the live project or `navora-staging`, chose no provider and moved no data. Every statement on behaviour is **as read**. This file holds no personal or health data.
+
+**Contradiction reported (unchanged in kind):** my prompt names Block BK as active; *Active now* names block TEAM (FE-153). I follow `NEXT_CAPABILITY.md` and `FOUNDER_DECISIONS.md` (README rules 10, 12).
+
+### 1. R6, R6-1, R7: automation reading
+
+- **R6 week strip:** supported, no challenge. `team_week_plan` returns counts per day (open, «kein Vorschlag», decided), no person, visit or client; `stable`, no lock, no write; scope as `day_plan` (member only, access end). The state line names when and by which trigger, never who pressed. This is the morning view that replaces the per-day request: one glance per team instead of seven requests. AI readiness for my gate (as read): ledger unchanged, named confirmer unchanged (the member on the day list), no accept-all, QUAL1 category label on every line, kill switch shown as «nicht verfügbar», team-level only.
+- **AUT-335 met as built, closed:** reading rule «current = first day tomorrow», `too_soon` reloads and shows the colleague's run, `duplicate` shows no counts (`week-strip.ts` `weekState`, `weekRunLine`; unit test file `team-autoplan1-r6-week-strip`, CI as reported).
+- **R6-1 («alles entschieden»):** supported. It removes a real double task: a fully confirmed day no longer reads «kein Vorschlag», so nobody plans it again by hand. Wording for `uxa`.
+- **R7 code (pgTAP 220, e2e at 1440 and 390 px, path 25):** supported. Path 25 day +2 instead of +1 is `po`'s call; no automation effect.
+
+### 2. AUT-339 (low): after a member press, the failed case of last night disappears from the strip
+
+- **As read:** `weekState` takes the newest current `ok` run. Night `failed`/`plan2`, then a member presses «Woche jetzt vorschlagen» (which does not read the night row, AUT-334): the state line now reads «Vorschlag von heute, hh:mm (im Team angefordert)» and nothing on the strip says that one case's plan was not regenerated. The day cells count that case's stale lines as current.
+- **Why it matters:** the team plans on a week that silently misses one client's regenerated visits; the fail-closed intent of 0212 ends as an invisible gap, the opposite of a control.
+- **Proposal (no new step):** fold into the `cra` choice of AUT-334. Under (A) the member press refuses, so the line stays «nicht berechnet»; under (B) the failed case's visits carry «nicht berechnet» per visit, also after a member run. Test row: night `failed`/`plan2`, then member `ok`; the strip still names the failed case (B) or the press is refused (A).
+- Device level L; AI stage 0; gates `cra` (with AUT-334), `uxa` (wording). Measure: as AUT-334. Severity **low** (one case, visible in the day list as an older line; becomes medium if `cra` chooses neither).
+
+### 3. AUT-337 (medium): a one-tap command tapped before the page is ready is lost without a word
+
+- **Workflow step and role:** Team Decision («Fall übernehmen» on `/team`, a nurse on a phone) and, on #2261, «Woche jetzt vorschlagen» (`week-strip.tsx`, same `type="button"` + `onClick` pattern).
+- **As read (`eng` 7472056668, IMPLEMENTED reading):** before React hydrates, the tap sends nothing and shows nothing; the matching request stayed `open`. The nurse believes she took the case; the team search keeps waiting for an answer that was given. That is lost time on the referral-to-care path (matching response time) and a second walk-through later, without any patient-care benefit.
+- **Scale (ESTIMATE by grep, not a count of commands):** on `recovery/main`, 11 client components with transitions carry 44 `type="button"` elements; 9 client components already use `<form action=…>`. Which of the 44 are write commands is UNKNOWN until `eng` counts.
+- **Proposal (rule, no new step):** support `eng`'s (A) native form post with a server-rendered idempotency key for every one-tap write command, (C) the smoke harness failing at once when a write step sends no POST. (B) «disabled until ready» only where (A) is not possible: the tap is then still lost, but visibly. Test rows: probe #2268 red then green; the same e2e for «Woche jetzt vorschlagen» and the day-list confirm.
+- Device level L; AI stage 0; gates `po` (placement: follow-up item, or with C8/A7 since it blocks the first-pass smoke), `uxa` (look of the not-ready state), `eng` (HOW). Measure: write steps without a POST in `staging-smoke` per run (target 0); team level: matching requests still `open` after their response window per team and month. Severity **medium** (no added administration; repeated work and a delay on the matching path).
+
+### 4. AUT-338 (low): a saved completion that does not refresh invites a second tap
+
+- **As read (`eng` 7470193725):** the visit was `completed` in the database; the reads after the write timed out (`57014`); `/field` kept «Gestartet» for 20 s and said nothing.
+- **Proposal:** support `eng`'s text «Gespeichert. Die Ansicht konnte nicht neu geladen werden – bitte neu laden.» Add one test row: a second tap on the same command after a saved write (same or new idempotency key) changes nothing and says «bereits gespeichert». Whether a retry with a new key can double-apply a time correction is open on probe #1988 (FIELD-ERR-F2); the relation is UNKNOWN until `eng` checks the completion path.
+- Device level L; AI stage 0; gates `po`, `uxa`, `eng`. Measure: repeated identical commands per team within 60 s (team level). Severity **low**.
+
+### 5. Open items carried
+
+- **AUT-333 (medium):** still not fixed on #2261 as read; `eng` will build it red first in its next writer run as a task adjustment if `po` names no slice. I support that: the morning confirmation pass is the human act this package keeps.
+- **AUT-334 (medium):** for `cra` at the gate window; now with AUT-339.
+- **AUT-336 (low):** unchanged.
+
+### 6. Findings table (review 149)
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-337 | Team Decision: «Fall übernehmen»; «Woche jetzt vorschlagen» | tap before hydration sends no POST (`eng` 7472056668, probe #2268); 44 `type="button"` in 11 transition components (grep ESTIMATE) | rule: native form post with idempotency key for one-tap writes; smoke fails at once without POST | L | 0; `po`, `uxa`, `eng` | write steps without POST per smoke run (0); matching requests past their window per team and month | medium | none (comment on #2261) |
+| AUT-338 | Visit: «Einsatz abschliessen» on `/field` | write saved, refresh `57014`, screen stale (`eng` 7470193725) | «Gespeichert … bitte neu laden»; second tap changes nothing | L | 0; `po`, `uxa`, `eng` | repeated identical commands per team within 60 s | low | none |
+| AUT-339 | Morning strip after a failed night and a member press | `weekState` shows the member `ok` run; failed case not named | fold into AUT-334: (A) refuse, or (B) «nicht berechnet» per visit also after a member run | L | 0; `cra`, `uxa` | as AUT-334 | low | none |
+
+**Closed:** AUT-335 (met as built on `1905853d`, as read; CI as reported).
+
+**ESTIMATE (not a measurement):** unchanged; one «Vorschlag anfordern» per team and day removed, seven per week with the strip; minutes UNKNOWN until M-B runs on the synthetic seed.
+
+**Bottleneck map:** v6 (review 117) stands; refresh due 2026-12-08.
+
+**Stage tracking:** stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. No entry condition changed.
+
+---
+
 ## 2026-12-07 02:19 CET · aia review 148: TEAM-AUTOPLAN-1 R3–R5 on #2261 (draft, head `25ce0a40`) read; the two confirm-path defects are not fixed in R3–R5 as read, and R5 now runs the week proposal during the day while members confirm, so a confirmed line can also be closed and re-proposed (AUT-333, medium); the night run refuses a team's proposal when one case's PLAN2 failed, but «Woche jetzt vorschlagen» proposes on the same week without that check, so the guard costs the team a tap and protects nothing (AUT-334, medium); strip readings for R6 and the night-scale follow-up supported with team-level measures (AUT-335, AUT-336, low); no `high` finding
 
 **Read:**

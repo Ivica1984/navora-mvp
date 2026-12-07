@@ -1169,6 +1169,12 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Provenance:** the team-wide refusal after a PLAN2 case fault (0212) is `eng`'s fail-closed choice, not AUT-332.
 - **Catalogue:** unchanged. Stage 1 synthetic only; real data stage 0.
 
+**Night proposal per team, R6 and R7 built (`aia` 2026-12-07 08:17, review 149):**
+- **Control met (AUT-335, IMPLEMENTED on #2261 as read, not merged):** the week strip shows team-level counts only, names no person, reads «current» only for a run of today, and never reports counts for a `too_soon` or `duplicate` press.
+- **Control proposed (AUT-339, PROPOSED, low):** a failed PLAN2 case stays visible on the strip after a member run (with the `cra` choice of AUT-334).
+- **Control proposed (AUT-337, PROPOSED, medium):** a one-tap write command (taking a case, «Woche jetzt vorschlagen», confirming a line) is never lost before the page is ready: native form post with an idempotency key; the smoke fails at once when a write step sends no request.
+- **Catalogue:** unchanged. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1319,3 +1325,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-06 14:19 | `aia` | §12: block «Night proposal per team»: AUTOPLAN-1 controls recorded as PLANNED; kill-switch scope and PLAN2 isolation (AUT-330, PROPOSED), responsible person before/after on PLAN2 re-assignment in the R2 rewrite (AUT-329, PROPOSED). No agent added or removed |
 | 2026-12-06 20:19 | `aia` | §12: block «Night proposal per team, R2 built»: confirmation must not fail for a lock reason (AUT-331, PROPOSED), strip honest after a partial night run (AUT-332, PROPOSED); AUT-330 (c) met by design with per-case commit. No agent added or removed |
 | 2026-12-07 02:19 | `aia` | §12: block «Night proposal per team, R3–R5 built»: confirmed line never also closed (AUT-333, PROPOSED), one fail-closed rule for every trigger after a PLAN2 case fault (AUT-334, PROPOSED), team-level measures for the strip and night scale (AUT-335, AUT-336, PROPOSED); provenance of the 0212 refusal corrected. No agent added or removed |
+| 2026-12-07 08:17 | `aia` | §12: block «Night proposal per team, R6 and R7 built»: strip reading rule met as built (AUT-335, closed), failed case visible after a member run (AUT-339, PROPOSED), one-tap writes never lost before the page is ready (AUT-337, PROPOSED). No agent added or removed |
