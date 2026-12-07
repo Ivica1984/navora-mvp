@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page, type Response } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Request, type Response } from "@playwright/test";
+import { LostWriteTapError, tapWrite } from "../e2e/support/write-tap";
 import { ASSESSMENT_MINUTES, CARE_MINUTES, CORRECTION_BACK, durchgangSlots, minutesBack, zurichDay } from "../e2e/support/durchgang-time";
 import { TEAM_OFFERS_HEADING } from "@/features/field/todo";
 import { REFERENCE_NOT_VALIDATED } from "@/features/billing/rules";
@@ -70,6 +71,33 @@ async function clickAndSettle(page: Page, target: Locator, label = "click") {
   const req = await request;
   if (!req) return;
   const answered = page.waitForResponse((r) => r.request() === req, { timeout: Math.max(1_000, ACTION_BUDGET_MS - (Date.now() - started)) });
+  await finishAction(answered, started, label);
+}
+
+/**
+ * TEAM-1-F3 F3-3 (PO decision #2269 7479443051): an `onClick` write button on /team or /field. The click must send its
+ * POST within ACTION_START_GRACE_MS after the click has returned (the button is disabled until hydration, and
+ * Playwright's click waits for it); otherwise the step fails at once with «Tipp verloren», never as a timeout of a later
+ * text or row assertion (path 23 step 1 on 3a962413). Then the answer is awaited and logged as in clickAndSettle.
+ */
+async function tapWriteAndSettle(page: Page, target: Locator, label: string) {
+  const started = Date.now();
+  let req: Request;
+  try {
+    req = await tapWrite<Request>(page, target, label, { withinMs: ACTION_START_GRACE_MS, isWrite: isActionPost });
+  } catch (e) {
+    if (!(e instanceof LostWriteTapError)) throw e;
+    actionLog.push({ label, ms: Date.now() - started, status: 0 });
+    throw new Error(`staging-smoke: ${label}: Tipp verloren, keine Anfrage innerhalb ${ACTION_START_GRACE_MS} ms nach dem Klick (TEAM-1-F3)`);
+  }
+  const budget = Math.max(1_000, ACTION_BUDGET_MS - (Date.now() - started));
+  const answered = new Promise<Response>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("budget")), budget);
+    req.response().then(
+      (res) => { clearTimeout(timer); if (res) resolve(res); else reject(new Error("no response")); },
+      (err) => { clearTimeout(timer); reject(err); },
+    );
+  });
   await finishAction(answered, started, label);
 }
 
@@ -225,7 +253,7 @@ test("path 3: nurse signs a worked shift → invoice draft → team sends it →
   const card = page.getByRole("article", { name: new RegExp(`${from} – ${to}`) });
   await expect(card).toHaveCount(1);
   for (const [button, status] of [["Losfahren", "Unterwegs"], ["Einsatz starten", "Gestartet"], ["Einsatz abschliessen", "Abgeschlossen"]] as const) {
-    await clickAndSettle(page, card.getByRole("button", { name: button }));
+    await tapWriteAndSettle(page, card.getByRole("button", { name: button }), button);
     await expect(card).toContainText(status);
   }
   const worked = Date.now();
@@ -1722,7 +1750,7 @@ async function path23Visit(page: Page, slot: { from: string; to: string }, clien
   const card = page.getByRole("article", { name: cardName });
   await expect(card, `path ${path} ${label}: the planned visit is in her day`).toContainText("Geplant");
   for (const [button, status] of [["Losfahren", "Unterwegs"], ["Einsatz starten", "Gestartet"], ["Einsatz abschliessen", "Abgeschlossen"]] as const) {
-    await clickAndSettle(page, card.getByRole("button", { name: button }), `${label} ${button}`);
+    await tapWriteAndSettle(page, card.getByRole("button", { name: button }), `${label} ${button}`);
     await expect(card, `path ${path} ${label}: ${button}`).toContainText(status);
     await expect(card.getByTestId("command-error")).toHaveCount(0);
   }
@@ -1823,7 +1851,7 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   await expect(page).toHaveURL(/\/team#anfragen$/);
   const offer = page.getByRole("article", { name: `Anfrage ${offerTitle}` });
   await expect(offer).toContainText("für Testteam Basel");
-  await clickAndSettle(page, offer.getByRole("button", { name: "Fall übernehmen" }), "take case");
+  await tapWriteAndSettle(page, offer.getByRole("button", { name: "Fall übernehmen" }), "take case");
   await expect(offer).toHaveCount(0);
 
   // ── Step 1b: the first visit is the needs assessment (B and C closed before it). ─────────────────────────────────
@@ -1937,7 +1965,7 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   await clickAndSettle(page, request23.getByRole("link"));
   await page.waitForURL(new RegExp(`datum=${today}`));
   const countersign = page.getByRole("article", { name: new RegExp(`${delegated.from} – ${delegated.to}, ${client}`) }).getByTestId("visit-report");
-  await clickAndSettle(page, countersign.getByRole("button", { name: "Gegenzeichnen" }), "countersign");
+  await tapWriteAndSettle(page, countersign.getByRole("button", { name: "Gegenzeichnen" }), "countersign");
   await expect(countersign.getByTestId("report-status"), "path 23 C5: report final after the countersignature").toHaveText("Bericht abgeschlossen");
   await expect(countersign.getByTestId("command-error")).toHaveCount(0);
 
@@ -1950,7 +1978,7 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   await expect(preview.getByTestId("estimate-label")).toContainText("Schätzung – keine Rechnung");
   const basel = preview.getByRole("article", { name: "Vorschau Testteam Basel" });
   const before = billableVisitCount(await basel.innerText()) ?? 0;
-  await clickAndSettle(page, preview.getByRole("button", { name: "Abrechnungsfakten erzeugen" }), "billable facts");
+  await tapWriteAndSettle(page, preview.getByRole("button", { name: "Abrechnungsfakten erzeugen" }), "billable facts");
   const status = preview.getByRole("status");
   await expect(status).toHaveText(/^\d+ neue Abrechnungsfakten erfasst\.$/);
   const created = Number(/^(\d+)/.exec((await status.textContent()) ?? "")?.[1] ?? 0);
@@ -2016,7 +2044,7 @@ async function withdrawPath24Absences(page: Page): Promise<number> {
     const index = texts.findIndex((t) => t.startsWith("Du ·") && isPath24AbsenceText(t));
     if (index < 0) return withdrawn;
     const item = items.nth(index);
-    await clickAndSettle(page, item.getByRole("button", { name: "Zurückziehen" }), "withdraw absence");
+    await tapWriteAndSettle(page, item.getByRole("button", { name: "Zurückziehen" }), "withdraw absence");
     await expect(page.getByTestId("absence-list").getByTestId("command-error")).toHaveCount(0);
     await expect.poll(async () => (await items.allTextContents()).filter((t) => t.startsWith("Du ·") && isPath24AbsenceText(t)).length,
       { message: "path 24: the absence is withdrawn", timeout: 20_000 }).toBeLessThan(texts.filter((t) => t.startsWith("Du ·") && isPath24AbsenceText(t)).length);
@@ -2077,7 +2105,7 @@ test("path 24: the care assistant's absence releases her visit into «Offen im T
   await page.goto("/team#anfragen");
   const offer = page.getByRole("article", { name: `Anfrage Teamsuche: ${title}` });
   await expect(offer).toContainText("für Testteam Basel");
-  await clickAndSettle(page, offer.getByRole("button", { name: "Fall übernehmen" }), "take case");
+  await tapWriteAndSettle(page, offer.getByRole("button", { name: "Fall übernehmen" }), "take case");
   await expect(offer).toHaveCount(0);
   const teamCase = page.getByRole("article", { name: `Fall ${client}` });
   await expect(teamCase).toContainText("Bedarfsabklärung ausstehend");
@@ -2146,7 +2174,7 @@ test("path 24: the care assistant's absence releases her visit into «Offen im T
   await page.goto(`/field?datum=${day}`);
   const open = await openInTeam(page);
   await expect(openEntry(open), "path 24: the released visit appears exactly once in «Offen im Team»").toHaveCount(1);
-  await clickAndSettle(page, openEntry(open).getByRole("button", { name: "Übernehmen" }), "take open visit");
+  await tapWriteAndSettle(page, openEntry(open).getByRole("button", { name: "Übernehmen" }), "take open visit");
   await expect(open.getByTestId("command-error"), "path 24: the take is not refused").toHaveCount(0);
   await expect(openEntry(open), "path 24: taken, no longer open").toHaveCount(0);
   await expect(responsibleOf(cardOf(page)), "path 24: the visit is now hers").toHaveText("du");

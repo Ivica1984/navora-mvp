@@ -21,6 +21,7 @@ import {
   stateLabel,
   VOID_AFTER_SEND_TEXT,
 } from "@/features/invoices/rules";
+import { useHydrated } from "@/lib/ui/use-hydrated";
 
 function day(iso: string | null) {
   if (!iso) return "";
@@ -55,6 +56,7 @@ export default function InvoiceDraftsSection({ rows, prices = [] }: { rows: Team
 }
 
 function InvoiceDraftCard({ row }: { row: TeamInvoiceRow }) {
+  const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -97,7 +99,7 @@ function InvoiceDraftCard({ row }: { row: TeamInvoiceRow }) {
           <button
             type="button"
             data-testid="invoice-send"
-            disabled={busy}
+            disabled={busy || !hydrated}
             onClick={() => run(() => sendTeamInvoiceDraft({ draftId: row.id, idempotencyKey: crypto.randomUUID() }))}
             className="min-h-11 rounded-lg bg-emerald-800 px-4 font-semibold text-white disabled:opacity-60"
           >
@@ -110,7 +112,7 @@ function InvoiceDraftCard({ row }: { row: TeamInvoiceRow }) {
         <button
           type="button"
           data-testid="invoice-retry"
-          disabled={busy}
+          disabled={busy || !hydrated}
           onClick={() => run(() => rebuildTeamInvoiceDraft({ reportId: row.report_id, idempotencyKey: crypto.randomUUID() }))}
           className="min-h-11 justify-self-start rounded-lg border border-emerald-800 px-4 font-semibold text-emerald-900 disabled:opacity-60"
         >

@@ -8,6 +8,7 @@ import type { FieldQuality, QualityEventType } from "@/features/quality/queries"
 import { HOLD_CONSEQUENCE } from "@/features/field/rules";
 import { fieldStateKey, runFieldStep, type FieldStepKind, type StepInterruption } from "@/features/field/action-failure";
 import InterruptedAlert from "./interrupted-alert";
+import { useHydrated } from "@/lib/ui/use-hydrated";
 
 /** AUT-256 / FIELD-ERR-F2: submit without a form action, so a throw or refusal never resets the typed text. */
 const onSubmitForm = (handle: (form: FormData) => void) => (event: React.FormEvent<HTMLFormElement>) => {
@@ -182,6 +183,7 @@ function EventRow({
   onRun: (kind: FieldStepKind, call: () => Promise<{ ok: boolean; error?: string }>) => void;
   pending: boolean;
 }) {
+  const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const [closing, setClosing] = useState(false);
   return (
     <div data-testid="quality-event" className={`rounded-lg p-2 ${isSerious(event.severity) ? "bg-rose-50" : "bg-stone-50"}`}>
@@ -193,13 +195,13 @@ function EventRow({
       {event.status !== "closed" && !closing && (
         <div className="mt-1 flex gap-2">
           {event.status === "open" && (
-            <button type="button" disabled={pending} className="min-h-10 px-2 font-semibold underline underline-offset-4"
+            <button type="button" disabled={pending || !hydrated} className="min-h-10 px-2 font-semibold underline underline-offset-4 disabled:opacity-60"
               onClick={() => onRun("quality_status", () => setQualityEventStatus({ eventId: event.id, status: "in_review", note: "", idempotencyKey: crypto.randomUUID() }))}>
               In Prüfung nehmen
             </button>
           )}
           {canTakeOver(event) && (
-            <button type="button" disabled={pending} data-testid="event-take-over" className="min-h-10 px-2 font-semibold underline underline-offset-4"
+            <button type="button" disabled={pending || !hydrated} data-testid="event-take-over" className="min-h-10 px-2 font-semibold underline underline-offset-4 disabled:opacity-60"
               onClick={() => onRun("quality_status", () => setQualityEventStatus({ eventId: event.id, status: "in_review", note: "", idempotencyKey: crypto.randomUUID() }))}>
               Übernehmen
             </button>

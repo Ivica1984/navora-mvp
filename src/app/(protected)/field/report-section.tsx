@@ -25,6 +25,7 @@ import {
 } from "@/features/field/action-failure";
 import type { TakeInvoiceState } from "@/features/invoices/queries";
 import { fieldInvoiceLine } from "@/features/invoices/rules";
+import { useHydrated } from "@/lib/ui/use-hydrated";
 
 const TONE_CLASS = {
   open: "border-amber-500 bg-amber-50",
@@ -58,6 +59,7 @@ export default function ReportSection({
   visitStatus: string | null;
   report: FieldReport | null;
 }) {
+  const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const router = useRouter();
   const [mode, setMode] = useState<"idle" | "edit" | "correct" | "withdraw" | "return">("idle");
   const [pending, setPending] = useState(false);
@@ -369,7 +371,7 @@ export default function ReportSection({
           {view.actions.includes("countersign") && (
             <button
               type="button"
-              disabled={pending}
+              disabled={pending || !hydrated}
               onClick={() => run("countersign", () => countersignReport({ reportId: report.report_id, idempotencyKey: crypto.randomUUID() }))}
               className="col-span-2 min-h-11 rounded-lg bg-blue-800 font-bold text-white disabled:opacity-60"
             >

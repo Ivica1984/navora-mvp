@@ -12,6 +12,7 @@ import { earliestTakeableToday, formatDayLabel, formatTime } from "@/features/fi
 import { OPEN_VISITS_UNQUALIFIED_TEXT, splitOpenVisits } from "@/features/field/qualification";
 import { fieldStateKey, runFieldStep, type StepInterruption } from "@/features/field/action-failure";
 import InterruptedAlert from "./interrupted-alert";
+import { useHydrated } from "@/lib/ui/use-hydrated";
 
 function useAbsenceRun() {
   const router = useRouter();
@@ -179,6 +180,7 @@ export function AbsenceControl({ today, colleagues }: { today: string; colleague
  * shorten it. UX1-6 (ADR-104): below her visits of the day, unchanged in content.
  */
 export function AbsenceList({ today, absences }: { today: string; absences: TeamAbsence[] }) {
+  const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const { pending, error, run } = useAbsenceRun();
   const mine = absences.filter((a) => a.is_me);
   if (absences.length === 0) return null;
@@ -206,7 +208,7 @@ export function AbsenceList({ today, absences }: { today: string; absences: Team
                 <input type="date" name="until" required min={today} aria-label="Neues Ende" className="min-h-11 rounded-lg border border-stone-300 bg-white px-2" />
                 <input type="time" name="untilTime" aria-label="Neues Ende Uhrzeit (optional)" className="min-h-11 rounded-lg border border-stone-300 bg-white px-2" />
                 <button type="submit" disabled={pending} className="min-h-11 rounded-lg border border-sky-800 px-3 font-semibold">Verkürzen</button>
-                <button type="button" disabled={pending} className="min-h-11 rounded-lg border border-sky-800 px-3 font-semibold"
+                <button type="button" disabled={pending || !hydrated} className="min-h-11 rounded-lg border border-sky-800 px-3 font-semibold disabled:opacity-60"
                   onClick={() => void run(() => changeAbsence({ absenceId: a.absence_id, withdraw: true, until: null, untilTime: null, idempotencyKey: crypto.randomUUID() }))}>
                   Zurückziehen
                 </button>
@@ -225,6 +227,7 @@ export function AbsenceList({ today, absences }: { today: string; absences: Team
  * not an assignment. A care assistant is not offered category B or needs-assessment visits.
  */
 export function OpenVisitsSection({ open: all, today, unqualifiedTeams = [] }: { open: OpenVisit[]; today: string; unqualifiedTeams?: string[] }) {
+  const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const router = useRouter();
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -288,7 +291,7 @@ export function OpenVisitsSection({ open: all, today, unqualifiedTeams = [] }: {
           <p className="font-semibold">
             Heute · {formatTime(first.time_start) ?? "Zeit offen"}{first.time_end ? `–${formatTime(first.time_end)}` : ""} · {first.client_name ?? "Klient:in"}
           </p>
-          <button type="button" disabled={pending !== null} onClick={() => take(first.visit_id, false)}
+          <button type="button" disabled={pending !== null || !hydrated} onClick={() => take(first.visit_id, false)}
             className="min-h-11 shrink-0 rounded-lg bg-orange-700 px-3 font-bold text-white disabled:opacity-60">
             {pending === first.visit_id ? "Wird gespeichert …" : "Übernehmen"}
           </button>
@@ -309,7 +312,7 @@ export function OpenVisitsSection({ open: all, today, unqualifiedTeams = [] }: {
                 <p className="text-xs font-semibold text-amber-800">überschneidet sich mit deinem Einsatz {formatTime(o.overlaps_my_visit)}</p>
               )}
               {o.may_take ? (
-                <button type="button" disabled={pending !== null} onClick={() => take(o.visit_id, Boolean(o.overlaps_my_visit))}
+                <button type="button" disabled={pending !== null || !hydrated} onClick={() => take(o.visit_id, Boolean(o.overlaps_my_visit))}
                   className="min-h-11 rounded-lg bg-orange-700 font-bold text-white disabled:opacity-60">
                   {pending === o.visit_id ? "Wird gespeichert …" : "Übernehmen"}
                 </button>

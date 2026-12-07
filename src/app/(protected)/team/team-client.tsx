@@ -76,6 +76,7 @@ import OutsideWatchedVisits from "@/components/signals/OutsideWatchedVisits";
 import { GP_CHANNELS, GP_CHANNEL_LABEL, GP_MESSAGES, gpInformedText, informedOnProblem, latestNoticeByCase, type GpNotice } from "@/features/gp/rules";
 import { TEAM_OFFERS_ANCHOR, TEAM_OFFERS_HEADING } from "@/features/field/todo";
 import HintsUnavailableNotice from "@/components/visits/HintsUnavailableNotice";
+import { useHydrated } from "@/lib/ui/use-hydrated";
 
 function hoursSince(iso: string) {
   return Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 3_600_000));
@@ -324,6 +325,7 @@ function VisitAlerts({ alerts, openSignals }: { alerts: TeamVisitAlert[]; openSi
 }
 
 function OfferCard({ offer }: { offer: TeamOffer }) {
+  const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const router = useRouter();
   const [pending, setPending] = useState<"accept" | "decline" | null>(null);
   const [declining, setDeclining] = useState(false);
@@ -415,7 +417,7 @@ function OfferCard({ offer }: { offer: TeamOffer }) {
           <button
             type="button"
             onClick={() => decide("accept")}
-            disabled={pending !== null}
+            disabled={pending !== null || !hydrated}
             className="min-h-12 rounded-xl bg-emerald-800 font-bold text-white disabled:opacity-60"
           >
             {pending === "accept" ? "Wird gespeichert …" : "Fall übernehmen"}
@@ -637,6 +639,7 @@ function CaseCard({ teamCase, continuity, lifecycle, planStatus, gpNotice, asses
 // RET1: non-blocking task after a resumed pause; the team decides and closes it.
 // COND2-4 (ADR-102): the returning referral's level with its source and the referrer's date, shown only (no order).
 function ReviewTask({ caseId, reason, facts }: { caseId: string; reason: string | null; facts: ReturnReferralFacts | null }) {
+  const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -659,7 +662,7 @@ function ReviewTask({ caseId, reason, facts }: { caseId: string; reason: string 
           </span>
         </span>
       )}
-      <button type="button" onClick={done} disabled={pending} className="justify-self-start min-h-11 px-1 font-semibold underline underline-offset-4 disabled:opacity-60">
+      <button type="button" onClick={done} disabled={pending || !hydrated} className="justify-self-start min-h-11 px-1 font-semibold underline underline-offset-4 disabled:opacity-60">
         {pending ? "Wird gespeichert …" : "Entschieden – erledigt"}
       </button>
       {error && <ErrorText message={error} />}

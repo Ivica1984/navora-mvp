@@ -29,6 +29,7 @@ import {
 import { memberLabel } from "@/features/team/rules";
 import AssessmentVoidForm from "./assessment-void-form";
 import { ErrorText } from "./error-text";
+import { useHydrated } from "@/lib/ui/use-hydrated";
 
 type Member = { user_id: string; qualification: string | null; me: boolean; name?: string | null };
 
@@ -62,6 +63,7 @@ export default function AssessmentSection({
   /** ASM1-C6 (6): offered to a registered nurse of the team (provisional set; the database decides). */
   canVoid?: boolean;
 }) {
+  const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const router = useRouter();
   const [mode, setMode] = useState<{ kind: "new" } | { kind: "supersede"; record: AssessmentRecord } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -180,7 +182,7 @@ export default function AssessmentSection({
           {r.assessor_is_me && r.state === "unconfirmed" && !r.superseded_by && (
             <button
               type="button"
-              disabled={pending}
+              disabled={pending || !hydrated}
               onClick={() => confirm(r.id)}
               className="min-h-11 rounded-lg bg-emerald-800 px-3 font-bold text-white disabled:opacity-60"
             >

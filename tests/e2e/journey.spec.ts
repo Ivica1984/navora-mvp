@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { TEAM_OFFERS_HEADING } from "@/features/field/todo";
 import { ORG_A_TEAM_REGION } from "./support/regions";
+import { tapWrite } from "./support/write-tap";
 
 // Care journey front half: referral (J1) → team decision (J2). Synthetic local-only accounts.
 const OPS = "ops.test@navora.test"; //    org A, operations
@@ -93,7 +94,8 @@ test("referral → case → team takes it over → team plans a visit → it is 
   await expect(facts.first()).not.toHaveText("nicht erfasst");
   await expect(page.getByText("Journeytest")).toHaveCount(0);
 
-  await offer.getByRole("button", { name: "Fall übernehmen" }).click();
+  // TEAM-1-F3 F3-3: the write tap fails at once if it sends no request.
+  await tapWrite(page, offer.getByRole("button", { name: "Fall übernehmen" }), "take case");
   await expect(offer).toHaveCount(0);
 
   // J3 (PO brief): the first visit is the needs assessment (category A, registered nurse).
