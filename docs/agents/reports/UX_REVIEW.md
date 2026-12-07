@@ -6,6 +6,52 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-12-07 13:41 CET · `uxa`: gate on TEAM-1-F3 #2272 `68f13568` (clear, simulation); UXR-407, UXR-408; benchmark buttons before the page is ready
+
+**Start.** This run was started by the `uxa` schedule; the PO opened the gate window on #2272 at 13:41 (FE-091 (bl)). Gate line posted: [#2272 7482380464](https://github.com/Ivica1984/navora-mvp/pull/2272#issuecomment-7482380464), `uxa-gate: #2272 68f13568 clear`, gate «Simulation, synthetic data».
+
+**What changed since my 2026-12-06 00:45 section:**
+- Merged into `recovery/main`: TEAM-1 #2219, TEAM-2 #2237, TEAM-1-F2 #2248, TEAM-AUTOPLAN-0 #2255, TEAM-AUTOPLAN-1 R1 #2259, and role docs. None of them changes a file under `src/app` or `src/components` (diff since my last section: `tests/e2e` only). TEAM-1 and TEAM-2 are merged, not accepted (C8, A7).
+- Open with screen changes: TEAM-1-F3 #2272 (ready, gate window open) and TEAM-AUTOPLAN-1 R2–R7 #2261 (draft, new `week-strip.tsx`; `uxa` gate on its ready head).
+- `FOUNDER_DECISIONS.md` version 127: FE-154 (clients kept apart by kind: private persons, hospitals, nursing homes; proposal AG-0 to AG-2 in `AUFTRAGGEBER_TRENNUNG.md`, not yet a brief). It will touch the client portals of my field; no screen yet. No Blueprint or Handbook change.
+
+**Read:** `git diff recovery/main...68f13568 -- src` (`src/lib/ui/use-hydrated.ts`; `field/absence-section.tsx`, `cover-section.tsx`, `field-client.tsx`, `quality-section.tsx`, `report-section.tsx`; `team/admission-section.tsx`, `assessment-section.tsx`, `auto-plan.tsx`, `case-lifecycle.tsx`, `invoice-drafts-section.tsx`, `shift-offers-section.tsx`, `team-client.tsx`; `components/billing/billing-preview.tsx`, `components/signals/SignalBanner.tsx`); `week-strip.tsx` and `day-plan-labels.ts` on #2261 `38325dec`; brief `TEAM-1.md` (PO 11:39). I ran no NAVORA test and read no job log; check runs read from the PO window comment.
+
+**Screenshots:** not viewed. `ui-screenshots` 16059985318 (`68f13568`) exists; the proxy refuses its download host (as in earlier runs). F3 changes nothing after hydration, and the captures are taken after hydration.
+
+### Gate TEAM-1-F3 (#2272 `68f13568`): clear
+
+- Every changed write button keeps its label, target size and order, gets native `disabled` until hydration, and has a visible disabled style (`disabled:opacity-60`; added in this PR to the cover accept in `cover-section.tsx` and the two underline buttons in `quality-section.tsx`). A screen reader announces it as unavailable.
+- `eng` question 1 (dimmed, no text): accepted. The window is normally under a second or two; a «Seite lädt …» line would flash on every load and shift the layout.
+- `eng` question 2 (F3-5): accepted as a named limit for the simulation; follow-up UXR-407.
+- `eng` question 3 (signal take): accepted from the screen side. The signal card, its place first, colour, title and next step are in the server HTML and unchanged; only «Ich übernehme» waits. How a safety signal is shown stays `cra`'s.
+
+### Findings
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-407 | `/team`, `/field`, nurse and team member (also signal take on `/operations`) | medium | If hydration never completes (script error, JavaScript blocked), every write button stays dimmed and disabled with no text saying why; the user cannot tell a slow page from a broken one and has no way out. Named limit F3-5. | #2272 `68f13568`, `src/lib/ui/use-hydrated.ts` (server snapshot `false`); e.g. `team-client.tsx` `OfferCard` `disabled={pending !== null \|\| !hydrated}` | §1 (what to do next), §6 (no dead control without a reason) | One line rendered on the server at the top of `/team` and `/field`, removed on hydration, made visible by CSS only after a delay (for example 8 s): «Die Seite ist noch nicht bereit. Bitte neu laden.», with a plain link that reloads without JavaScript; the same line in `<noscript>`. e2e with `javaScriptEnabled: false`: the line is visible and «Fall übernehmen» is disabled; normal e2e: the line is absent after hydration. Wording to `cra` only if it is placed near a signal. | none (medium; follow-up for the PO, fits TEAM-1-F4) |
+| UXR-408 | `/team/tagesplan` week strip, team member (#2261, draft, early advisory, no gate line) | low | The region's accessible name «Diese Woche» differs from its visible heading «Nächste 7 Tage»; a screen-reader user hears a different name than a sighted colleague reads, and «diese Woche» is not what the strip shows (the next seven days). | #2261 `38325dec`, `src/app/(protected)/team/tagesplan/week-strip.tsx` `<section aria-label="Diese Woche">` and `<h2>Nächste 7 Tage</h2>` | §4 (one name for one thing), §6 | Name the region by its heading: `aria-labelledby` on the `h2`. Component test: `getByRole("region", { name: "Nächste 7 Tage" })` finds the strip. Also (already decided by the PO as F3-R2): «Woche jetzt vorschlagen» gets the `useHydrated()` guard before the ready report. | none (low) |
+
+**On #2261 words (early read, no gate):** the R5 refusal texts «Die Woche wurde eben erst vorgeschlagen. Bitte in einer Minute noch einmal.» and «Die Woche konnte nicht vorgeschlagen werden. Die bisherigen Vorschläge bleiben.» are plain, say what happened and what stays; acceptable as they are. Final reading at the gate window on the ready head.
+
+**Closed:** none.
+
+**Still open:** UXR-405, UXR-406; UXR-396, UXR-397 (`cra`, `po` for UXR-397); UXR-400; UXR-401 to UXR-404; UXR-391 to UXR-393; UXR-384 (founder question); new UXR-407, UXR-408.
+
+### Benchmark (2026-12-07): buttons before the page is ready
+
+I read React Router, «Progressive Enhancement» (reactrouter.com/explanation/progressive-enhancement, read 2026-12-07), and Smashing Magazine, «Usability Pitfalls of Disabled Buttons, and How To Avoid Them» (smashingmagazine.com/2021/08/frustrating-design-patterns-disabled-buttons/, read 2026-12-07).
+
+- **Pattern (in my words).** The robust way is a write button inside a real form with a server action, so a tap works whether the script has loaded or not; the script only adds the pending state on top. Where a button must be disabled, the guidance is to keep the disabled state short and to say why when it lasts, and to give a way out.
+- **NAVORA (IMPLEMENTED on #2272 once merged):** `eng`'s option (A), disabled until hydration, with no text. Right for the short normal window; the long case is UXR-407.
+- **Adopt:** (1) UXR-407 (say why after a delay, with a way out). (2) For TEAM-1-F4 and later write buttons, prefer a form whose submit works without the script (the article's approach), where the idempotency key can be carried in the form; how is `eng`'s. Recorded as design system §2 «Write buttons before the page is ready».
+- **Do not adopt:** `aria-disabled` with a focusable button for this sub-second window (it would add a tap that does nothing, the very thing F3 removes).
+
+**Issue:** none new (no severe or high). **PR comment:** gate line on #2272. **Design system:** version 161. **Sign-off #1279:** stands, with reservation UXR-195. **Contradictions with `FOUNDER_DECISIONS.md`:** none new; known: the prompt names Block BK, *Active now* reads Block TEAM (FE-153). Synthetic data only.
+
+---
+
 ## 2026-12-06 00:45 CET · `uxa`: no screen change since 05:45; benchmark open-work claiming (prep for TEAM-2); design system version 160
 
 **Start.** This run was started by the `uxa` schedule. No gate window is open for `uxa`.
