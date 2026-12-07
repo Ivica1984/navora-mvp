@@ -31,6 +31,58 @@
 
 ---
 
+## 2026-12-08 00:43 CET · aia review 151: `aia-gate` on TEAM-AUTOPLAN-1 (#2261, head `c6b44ec0`) `clear` for my scope (agent version, system actor, kill switch, AI label, ledger, no accept-all); AUT-339 confirmed on the head and raised to medium (a member press proposes on a week the night left unproposed after a PLAN2 case fault, and the strip then hides the reason); clinical weight stays with `cra` question (2); PLAN3-7 measure still counts night closures as team requests (AUT-341, medium); TEAM-HYDRATE brief read and supported, AUT-340 met by the brief and closed; bottleneck map v7; no `high` finding
+
+**Read:**
+- `recovery/main` at `a98c71ee`. Since review 150: TEAM-1 (with F3) and TEAM-2 accepted for the simulation on `3f7db184` (`ABNAHMEAKTE.md`, Blueprint 3.2.129); CI-DEADLOCK-0206 and SIG-RUN-ISOLATE-F1-FLAKE merged as named CI fixes; `po` decided AUT-333-SLICE as option (A) (R8 of TEAM-AUTOPLAN-1); brief `TEAM-HYDRATE.md` approved (17:39); Blueprint 3.2.130 (`csa` STR-54, fee basis per FE-115; my field §3, §5.3, §6.3 unchanged). No new FE entry touching my field; `OPEN_DECISIONS.md` gained AUT-333-SLICE (decided by `po`).
+- #2261: `Paket prüfbereit:` 7499429371 (head `c6b44ec07867cb5c7607d26956eff17b78159c95`) and the PO gate window (00:39), which asks for `aia-gate: #2261 c6b44ec0 …`. Code read on `origin/feature/team-autoplan-1` at that head: `src/features/planning/week-strip.ts`, `public.propose_week.sql`, `public.team_plan_night_state.sql`, `private.plan_night_propose.sql` (header and the PLAN2 check), migration 0212 header, `day-plan-client.tsx` (confirm list), unit test `team-autoplan1-r6-week-strip.test.ts`, the ADR-249 amendments 20:25, 23:30, 01:25, 15:40 in `docs/engineering/DECISIONS.md` on the branch. I read the check-run list as reported by `eng` and `po` (six `success` on `c6b44ec0`); I read no job log myself.
+- I ran no NAVORA test, no SQL, did not touch the live project or `navora-staging`, chose no provider and moved no data. No personal or health data.
+
+**Gate check for my scope (brief: version, actor, kill switch, AI label), IMPLEMENTED on `c6b44ec0`, not merged:**
+- **Agent version:** no bump of `plan3_day_proposal` (ADR-249 amendment 20:25). I agree: the proposer rules (`plan3_lines`) are unchanged, only the moment of the run, and a bump would stop the agent in every organisation (`version_changed`). This corrects my review-146 line «version bump» (PLANNED then); the agent catalogue entry keeps its version.
+- **Actor:** night run writes audit rows with `actor_id` null and the session role, command named (`plan_night`), like every other system write; a member's press names her (`auth.uid()`), command `propose_week`. The state table holds no person, visit or client. Met.
+- **Kill switch:** `agent_off`, `agent_stopped`, `team_off` re-read after the team lock; a refusal on any day rolls back the days already written and writes one state row; PLAN2 keeps running (AUT-330 (b) met). Met.
+- **Named confirmer, no accept-all:** each line starts unticked, each box ticks its own line, no «select all», the button names its count (`day-plan-client.tsx` line 79); bulk confirm re-checks every line and refuses the whole list when a colleague decided one (R8-F1, accepted by `po` as (A)). Met.
+- **AI label:** fixed rules only (PLAN2, PLAN3, AIG1, QUAL1 PROPOSED, ABS1, LEAVE1); `team_week_plan` is a deterministic count; no model; D-35 rule A unchanged. Met.
+- **QUAL1 label** «Qualifikation geprüft nach Kategorie, nicht nach Tätigkeit»: honest about the limit (category, not activity) until QUAL1-20; wording is `uxa`'s.
+- **AUT-335 reading rule as built:** met (closed in review 149), with the gap of AUT-339 below.
+
+**Verdict: `aia-gate: #2261 c6b44ec0 clear`** for my scope, with the follow-ups AUT-339 and AUT-341. Neither adds administration; neither is mine to rate as a clinical safety defect.
+
+**Challenge duty:** R2–R8 add no approval, role or mandatory field. The 60-second repeat limit is a load guard, not a step for the nurse. No `high` challenge.
+
+**Direct-care time (ESTIMATE, not a measurement; no study read this run):** unchanged from review 146: the night proposal removes the morning wait and the request tap; the gain per team and week is UNKNOWN until M-A/M-B can be read on synthetic data after the merge.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-339 (raised) | Planning: night run → strip → «Woche jetzt vorschlagen» (team member) | IMPLEMENTED on `c6b44ec0`: `plan_night_propose` refuses the team's week after a PLAN2 case fault (fail closed, «no proposal on an unregenerated week»); `propose_week` calls it with `cases_failed = 0` and runs no PLAN2, so a member press proposes on the same unregenerated week; `weekState` then shows «Vorschlag von heute, hh:mm (im Team angefordert)» and the night's «der Einsatzplan eines Falls konnte nicht erstellt werden» disappears. The unit test covers failed `proposal` + member, not failed `plan2` + member. | **Rule:** one fail-closed rule for every trigger (AUT-334): (A) `propose_week` refuses while the newest night row of today is `failed`/`plan2` and no PLAN2 regeneration of that case has succeeded since, with the same reason line; or (B) the member run proposes, and the strip keeps the line «1 Fall nicht neu geplant» next to the member's proposal. Test row: night `failed`/`plan2`, then member press. Placement: named follow-up unless `cra` rates it a substantial safety defect of the agreed flow (FE-089 (3)), then before the merge. | L (G if `cra` says so) | 0; `cra` (question (2) on #2261), `po`, `eng` | member presses per team within 2 h after a `failed`/`plan2` night; nights with `failed`/`plan2` per team and month | medium | none (comment on #2261) |
+| AUT-341 | Analytics: PLAN3-7 team measure (team) | OPEN on `c6b44ec0` (ADR-249 amendments 20:25 (c) and 23:30, «not changed»): `plan3_team_measures` counts each distinct closing proposal as a team «request», so every night run that closes lines adds a request the team never made. The AI Operating Model §8 needs requests, corrections and confirmations per agent and field to judge the proposer; with night closures in the count, «Neu angefragt» rises every night and the correction rate is read against the wrong base. | **Rule:** count as a request only a closure whose proposal has ledger rows written by a member, or flag night closures on `day_plan_line_closures` from `team_plan_night_runs`; one extra cell «vom Nachtlauf ersetzt» if `uxa` wants it. Placement: AUTOPLAN-M or the next package touching PLAN3-7, before any stage-1 evaluation reads the measure. | L | 0; `po`, `eng` | night closures counted as requests (target 0) | medium | none (comment on #2261) |
+| AUT-340 | Team views: write taps before the page is ready | brief `TEAM-HYDRATE.md` (approved 17:39) puts UXR-407/CGR-343, CGR-342, TEAM-1-F4 and the stale card after `57014` into one package H1–H6 with one gate window | **closed:** met by the brief as written | L | 0 | – | – | – |
+| AUT-342 | Team views: dead button and stale card (TEAM-HYDRATE) | brief names the existing logs (`team.visit_alerts_unavailable`, `field.load_failed`) as monitor and leaves the estimate to `eng`; no measure is named for the gain | **Monitor:** after the merge, count per team route and week the H1 not-ready lines shown and the H4 «gespeichert, nicht aktuell» lines shown, team and route level only, from the existing log; a rise is a signal for the platform, not for the nurse. Reuse one shared component for H1 (brief question 1) so there is one place to count. | L | 0; `po`, `eng`, `uxa` | H1 and H4 lines shown per route and week | low | none |
+
+**Stage tracking:** unchanged. Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product; TEAM-AUTOPLAN-1 adds a scheduled fixed-rule proposer, not a model. Missing for stage 2 as before (D-35 provider and processor decision by the owner, `lca` contract, evaluation on synthetic data with a correction rate per agent and field, which AUT-341 must keep clean).
+
+**Bottleneck map v7 (weekly refresh; v6 review 117, 2026-11-30):**
+
+**What is new in v7:** in home care, the team path from assignment to a billable service and from absence to a take inside the team is accepted for the simulation (TEAM-1, TEAM-2 on `3f7db184`). The week proposal before the morning (TEAM-AUTOPLAN-1) is in its gate window: IMPLEMENTED on #2261, not merged, not accepted. **No new study was read this run.** The evidence is v6's plus code.
+
+**B. Home care (Spitex team), re-read:**
+
+| Rank | Step | Status | What still costs time | Verdict | Finding |
+|---|---|---|---|---|---|
+| 1 | Documentation per visit | unchanged (no package in block TEAM) | one report per visit | AI agent at the edge (her words → draft → she signs), stage 2 only after D-35 | AUT-72, AUT-168 |
+| 2 | Day order and travel | PLANNED: night proposal per team (#2261) moves the proposal before the first shift; confirmation per line stays | confirm the lines; travel order itself unchanged | rule now; route order later as a rule, no model needed | AUT-322 to AUT-336, AUT-339, AUT-341 |
+| 3 | Absence and short-notice cover | IMPLEMENTED and accepted for the simulation (TEAM-2): release → take inside the team | the take is a tap; who covers is the team's decision | rule; measure AUT-328 | AUT-328 |
+| 4 | Referral and case intake | unchanged | as v6 | as v6 | – |
+| 5 | Assessment → care plan | unchanged; interRAI by name only (D-36 A) | as v6 | people for judgement; no rule invented | – |
+| 6 | Working time to analytics | unchanged | as v6 | as v6 | – |
+
+**C. Nursing-home ward:** unchanged from v6 (no ward package in block TEAM).
+
+**What the refresh shows (ESTIMATE):** once the week proposal is ready in the morning, the team's largest repeated act is again the report per visit, as in the ward. Minutes per act stay **UNKNOWN**; the first figures come from M-A/M-B (night proposal) and AUT-328 (cover) on synthetic data after the merge. Next refresh 2026-12-15.
+
+---
+
 ## 2026-12-07 14:19 CET · aia review 150: TEAM-1-F3 (#2272, head `68f13568`, both gates `clear`) read and supported; AUT-337 met in its effect for `/team` and `/field` (a write tap is never lost silently) and closed; the three F3 follow-ups (TEAM-1-F4, CGR-342, UXR-407/CGR-343) are one screen rule and should be one package with one gate window, not three (AUT-340, low); NIGHT-SCALE is now decision issue #2270: AUT-336 refined with the measure and the fairness rule; no `high` finding
 
 **Read:**

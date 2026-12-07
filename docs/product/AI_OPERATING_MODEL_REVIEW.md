@@ -1181,6 +1181,12 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Measure refined (AUT-336, PROPOSED, low):** night run at scale: share of teams with an `ok` night row at the deadline, and the longest run of nights without `ok` for any single team. Team level only.
 - **Catalogue:** unchanged. Stage 1 synthetic only; real data stage 0.
 
+**Night proposal per team, gate on the ready head (`aia` 2026-12-08 00:43, review 151; `aia-gate: #2261 c6b44ec0 clear`):**
+- **Controls met (IMPLEMENTED on #2261 `c6b44ec0` as read, not merged):** no version bump of `plan3_day_proposal` (rules unchanged; a bump would stop the agent everywhere), so the review-146 line «version bump» is corrected; night audit rows with a null actor and the command named, member runs with her id; kill switch (`agent_off`, `agent_stopped`, `team_off`) rolls back the days written and leaves PLAN2 running; every line unticked, no «select all», bulk confirm refuses the whole list when a colleague decided one line.
+- **Control proposed (AUT-339, PROPOSED, raised to medium):** the fail-closed rule after a PLAN2 case fault holds for the member's week press too, or the strip keeps the failed case visible next to the member's proposal; `cra` rates the clinical weight.
+- **Measure proposed (AUT-341, PROPOSED, medium):** PLAN3-7 counts only member requests; night closures counted apart, so the correction rate per agent and field (§8) is read against the right base before any stage-1 evaluation.
+- **Catalogue:** unchanged; `plan3_day_proposal` keeps its version (no new agent). Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1333,3 +1339,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-07 02:19 | `aia` | §12: block «Night proposal per team, R3–R5 built»: confirmed line never also closed (AUT-333, PROPOSED), one fail-closed rule for every trigger after a PLAN2 case fault (AUT-334, PROPOSED), team-level measures for the strip and night scale (AUT-335, AUT-336, PROPOSED); provenance of the 0212 refusal corrected. No agent added or removed |
 | 2026-12-07 08:17 | `aia` | §12: block «Night proposal per team, R6 and R7 built»: strip reading rule met as built (AUT-335, closed), failed case visible after a member run (AUT-339, PROPOSED), one-tap writes never lost before the page is ready (AUT-337, PROPOSED). No agent added or removed |
 | 2026-12-07 14:19 | `aia` | §12: block «Write taps before the page is ready, F3 read»: AUT-337 met as built on #2272 (closed), one package for the F3 follow-ups (AUT-340, PROPOSED), night-scale measures refined (AUT-336). No agent added or removed |
+| 2026-12-08 00:43 | `aia` | §12: block «Night proposal per team, gate on the ready head»: controls met on #2261 `c6b44ec0` (version, actor, kill switch, no accept-all, label), review-146 «version bump» corrected, failed PLAN2 case visible after a member press (AUT-339, raised to medium), PLAN3-7 counts member requests only (AUT-341, PROPOSED). No agent added or removed |
