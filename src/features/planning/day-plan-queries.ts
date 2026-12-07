@@ -8,6 +8,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import { requireUser } from "@/lib/auth/session";
 import { errorFields, logEvent } from "@/lib/log";
 import type { DayPlanLine, DayPlanLoadRow, DayPlanRosterEntry } from "./day-plan-view";
+import type { NightStateRow, WeekPlanRow } from "./week-strip";
 
 type Fn = Database["public"]["Functions"];
 export type DayPlanState = Fn["team_day_proposal_state"]["Returns"][number];
@@ -74,4 +75,22 @@ export async function getDayPlan(teamId: string, date: string): Promise<{ lines:
     throw new Error("Der Vorschlag konnte nicht geladen werden.");
   }
   return { lines: lines.data ?? [], load: load.data ?? [] };
+}
+
+/**
+ * TEAM-AUTOPLAN-1 R6: the week strip's two reads, `team_week_plan` (counts per day +1..+7, migration 0214) and
+ * `team_plan_night_state` (newest night and member run, 0212); active members of the team only, counts only, no person.
+ * Null when a read failed: the page says so on the strip and the day list stays usable.
+ */
+export async function getWeekStripData(teamId: string): Promise<{ week: WeekPlanRow[]; runs: NightStateRow[] } | null> {
+  const { supabase } = await requireUser();
+  const [week, runs] = await Promise.all([
+    supabase.rpc("team_week_plan", { p_team_id: teamId }),
+    supabase.rpc("team_plan_night_state", { p_team_id: teamId }),
+  ]);
+  if (week.error || runs.error) {
+    logEvent("error", "plan3.week_strip_failed", errorFields((week.error ?? runs.error)!));
+    return null;
+  }
+  return { week: week.data ?? [], runs: runs.data ?? [] };
 }

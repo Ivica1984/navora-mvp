@@ -4268,6 +4268,11 @@ isOneToOne: false
               "member_id": string,"member_name": string,"time_end": string,"time_start": string,"visit_date": string,"visit_id": string
             }[]
                            },
+"team_week_plan":
+{ Args: { "p_team_id": string }; Returns: {
+              "decided": number,"not_found": number,"open_lines": number,"plan_date": string
+            }[]
+                           },
 "uncovered_visits":
 { Args: Record<PropertyKey, never>; Returns: {
               "team_id": string,"team_name": string,"time_start": string,"visit_date": string,"visit_id": string

@@ -15,6 +15,8 @@ import {
 } from "@/features/ai/labels";
 import { proposeDayPlan, setTeamDayProposal } from "@/features/planning/day-plan-commands";
 import { useHeldByTake } from "./held-by-take";
+import WeekStrip from "./week-strip";
+import { QUAL1_CATEGORY_LABEL, type WeekStrip as WeekStripModel } from "@/features/planning/week-strip";
 import {
   confirmButtonLabel,
   dayPlanRefusalText,
@@ -53,6 +55,9 @@ type Props = {
   /** PLAN3-7 (2): the selected team's row of `plan3_team_measures` this month, or null (no row). */
   measure: PlanTeamMeasure | null;
   measureFailed: boolean;
+  /** TEAM-AUTOPLAN-1 R6: the week strip model, or null when its read failed (`weekFailed`). */
+  week: WeekStripModel | null;
+  weekFailed: boolean;
 };
 
 function addOneDay(iso: string): string {
@@ -71,7 +76,7 @@ function hrefFor(teamId: string, date: string | null): string {
  * PLAN3-9 (CGR-78 (b)): ask for a day, see the proposal per member with reasons and minutes, confirm per line or by a
  * list she ticked. Every line starts unticked; each box ticks its own line; no "select all"; the button names its count.
  */
-export default function DayPlanClient({ teams, team, state, date, bounds, lines, load, measure, measureFailed }: Props) {
+export default function DayPlanClient({ teams, team, state, date, bounds, lines, load, measure, measureFailed, week, weekFailed }: Props) {
   const agentOn = state?.agent_state === "on";
   const teamOn = state?.team_enabled === true;
   return (
@@ -93,6 +98,7 @@ export default function DayPlanClient({ teams, team, state, date, bounds, lines,
       <TeamSwitch teamId={team.team_id} teamName={team.team_name} teamOn={teamOn} since={state?.enabled_since ?? null}>
         <TeamMeasures measure={measure} failed={measureFailed} />
       </TeamSwitch>
+      <WeekStrip teamId={team.team_id} strip={week} failed={weekFailed} selectedDate={date} canPropose={agentOn && teamOn} />
       {!agentOn ? (
         // PLAN3-6: with the agent off or stopped every team plans by hand, whatever its own switch.
         <p data-testid="day-plan-unavailable" className="rounded-2xl border border-stone-300 bg-white p-4 text-sm font-semibold">
@@ -439,6 +445,12 @@ function Line({
       <span className="block" data-testid="day-plan-reason">
         {notFound ? lineNotFoundText(l.not_found_reason) : (lineReasonText(l.reason, l.known_visits) ?? "")}
       </span>
+      {/* ADR-249 (7) / P4: until QUAL1-20 the qualification check reads categories, not activities. */}
+      {!notFound && (
+        <span className="block text-xs text-secondary" data-testid="day-plan-qual-label">
+          {QUAL1_CATEGORY_LABEL}
+        </span>
+      )}
       {lineFlags(l).map((f) => (
         <span key={f} className="block text-xs font-semibold" data-testid="day-plan-flag">
           {f}

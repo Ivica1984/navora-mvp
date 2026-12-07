@@ -1364,6 +1364,17 @@
         "private.plan_night_propose(gen_random_uuid(), p_team_id, 'member', clock_timestamp(), 0, 0, null)",
         "private.end_command("
       ]
+    },
+    {
+      "name": "public.team_week_plan",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "not private.access_ended((select auth.uid()))",
+        "private.is_org_member(t.organization_id) and private.is_team_member(t.id)",
+        "day_plan_line_closures",
+        "cross join scope"
+      ]
     }
   ]
 }

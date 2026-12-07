@@ -2,7 +2,8 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { PAGE_LABEL } from "@/lib/auth/nav";
 import { todayInZurich } from "@/features/field/rules";
-import { getDayPlan, getDayPlanState, getDayPlanTeams } from "@/features/planning/day-plan-queries";
+import { getDayPlan, getDayPlanState, getDayPlanTeams, getWeekStripData } from "@/features/planning/day-plan-queries";
+import { buildWeekStrip } from "@/features/planning/week-strip";
 import { dayPlanDateBounds, isDayPlanDate } from "@/features/planning/day-plan-view";
 import { getPlanTeamMeasures } from "@/features/ai/queries";
 import { monthParam } from "@/features/ai/labels";
@@ -21,12 +22,15 @@ export default async function DayPlanPage({ searchParams }: PageProps<"/team/tag
   const teams = await getDayPlanTeams();
   const selected = teams.find((t) => t.team_id === team) ?? teams[0] ?? null;
   const date = typeof datum === "string" && isDayPlanDate(datum, today) ? datum : null;
-  const [state, plan, measures] = await Promise.all([
+  const [state, plan, measures, weekData] = await Promise.all([
     selected ? getDayPlanState(selected.team_id) : Promise.resolve(null),
     selected && date ? getDayPlan(selected.team_id, date) : Promise.resolve(null),
     // PLAN3-7 (2) (ADR-155): the same reader as Operations, current Zurich month; null when the read failed.
     selected ? getPlanTeamMeasures(monthParam(undefined)) : Promise.resolve(null),
+    // TEAM-AUTOPLAN-1 R6: the coming week (counts per day) and the newest night / member run; null when a read failed.
+    selected ? getWeekStripData(selected.team_id) : Promise.resolve(null),
   ]);
+  const week = weekData ? buildWeekStrip(weekData.week, weekData.runs, today) : null;
   // Only the selected team's row reaches the client (a coordinator's read also returns other teams).
   const ownMeasure = selected && measures ? (measures.find((m) => m.team_id === selected.team_id) ?? null) : null;
   return (
@@ -56,6 +60,8 @@ export default async function DayPlanPage({ searchParams }: PageProps<"/team/tag
               load={plan?.load ?? []}
               measure={ownMeasure}
               measureFailed={measures === null}
+              week={week}
+              weekFailed={selected !== null && weekData === null}
             />
           </HeldByTakeProvider>
         ) : (

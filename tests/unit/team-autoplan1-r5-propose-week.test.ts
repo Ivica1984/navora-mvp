@@ -33,7 +33,7 @@ describe("TEAM-AUTOPLAN-1 R5 proposeWeek", () => {
   it("calls propose_week with the team and the key only", async () => {
     rpcResult = { data: { result: "ok", days: 7, lines: 4, kept: 2, closed: 1, not_found: 1 }, error: null };
     const { proposeWeek } = await import("@/features/planning/day-plan-commands");
-    expect(await proposeWeek(input)).toEqual({ ok: true, days: 7, lines: 4, kept: 2, notFound: 1 });
+    expect(await proposeWeek(input)).toEqual({ ok: true, duplicate: false, days: 7, lines: 4, kept: 2, notFound: 1 });
     expect(calls).toEqual([{ fn: "propose_week", args: { p_team_id: input.teamId, p_idempotency_key: input.idempotencyKey } }]);
     expect(revalidated).toContain("/team/tagesplan");
   });
@@ -41,7 +41,7 @@ describe("TEAM-AUTOPLAN-1 R5 proposeWeek", () => {
   it("treats a duplicate key as done", async () => {
     rpcResult = { data: { result: "duplicate" }, error: null };
     const { proposeWeek } = await import("@/features/planning/day-plan-commands");
-    expect(await proposeWeek(input)).toEqual({ ok: true, days: 0, lines: 0, kept: 0, notFound: 0 });
+    expect(await proposeWeek(input)).toEqual({ ok: true, duplicate: true, days: 0, lines: 0, kept: 0, notFound: 0 });
   });
 
   it("maps every refusal code to its text and keeps the code", async () => {
@@ -50,7 +50,8 @@ describe("TEAM-AUTOPLAN-1 R5 proposeWeek", () => {
       rpcResult = { data: { result: code, days: 0 }, error: null };
       expect(await proposeWeek(input)).toEqual({ ok: false, error: weekRefusalText(code), reason: code });
     }
-    expect(revalidated).toEqual([]);
+    // Only too_soon re-reads the page (a colleague's run is there); the other refusals changed nothing to show.
+    expect(revalidated).toEqual(["/team/tagesplan"]);
   });
 
   it("says «only in your own team» for 42501 and rejects bad input without calling the database", async () => {

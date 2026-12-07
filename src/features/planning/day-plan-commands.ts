@@ -95,7 +95,7 @@ export async function proposeDayPlan(input: unknown): Promise<ProposeResult> {
  * that did work per 60 seconds). Counts only reach the screen; no person.
  */
 export type ProposeWeekResult =
-  | { ok: true; days: number; lines: number; kept: number; notFound: number }
+  | { ok: true; duplicate: boolean; days: number; lines: number; kept: number; notFound: number }
   | { ok: false; error: string; reason?: string };
 
 export async function proposeWeek(input: unknown): Promise<ProposeWeekResult> {
@@ -115,8 +115,10 @@ export async function proposeWeek(input: unknown): Promise<ProposeWeekResult> {
   if (r.result === "ok" || r.result === "duplicate") {
     revalidatePath("/team/tagesplan");
     revalidatePath("/team/vorschlaege");
+    // AUT-335 / `eng` R5 review finding 2: a duplicate key reports no counts of its own; the screen shows the state row.
     return {
       ok: true,
+      duplicate: r.result === "duplicate",
       days: Number(r.days ?? 0),
       lines: Number(r.lines ?? 0),
       kept: Number(r.kept ?? 0),
@@ -124,6 +126,8 @@ export async function proposeWeek(input: unknown): Promise<ProposeWeekResult> {
     };
   }
   if (typeof r.result === "string" && WEEK_REFUSAL_CODES.includes(r.result)) {
+    // `eng` R5 review finding 1: after `too_soon` a colleague's run is there; the week pages show it on the next read.
+    if (r.result === "too_soon") revalidatePath("/team/tagesplan");
     return { ok: false, error: weekRefusalText(r.result), reason: r.result };
   }
   return { ok: false, error: r.result === "rejected" ? MESSAGES.rejected : MESSAGES.failed };
