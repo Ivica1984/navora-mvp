@@ -140,6 +140,19 @@ Updated by `csa` 2026-10-27 13:55 CET. Month 0 = the partner's letter of intent 
 | **Clinical rule approval (D-43)** | Unchanged: owner target 2027-01-15. HD-1 and HD-2 rely on a PROPOSED qualification matrix for the simulation (HD §3, FE-108 note (6)). | as stated | every rule stays PROPOSED; Phase B cannot start |
 | **Fee (D-14), B2B price** | Unchanged: amount OPEN; no B2B module price exists. HEIM-DP makes the B2B stream the first visible one (BM-17). | after the Phase A cost measurement (FE-023) | none before Phase B |
 
+**Update `csa` 2026-12-07 18:40 CET (FE-114 to FE-154).** Rows above are kept as written; where they conflict, this update wins. Dates are PO or founder targets unless marked as a `csa` estimate.
+
+| Track | Change | When it must happen | Cost of each month of delay |
+|---|---|---|---|
+| **Delivery (block rule)** | Block HEIM-DP accepted by `po` for the simulation (2026-12-02, parts to 2026-12-04). Active block **TEAM** since 2026-12-04 (FE-153): TEAM-1 and TEAM-2 accepted on `3f7db184` (2026-12-07); queue TEAM-AUTOPLAN-1 → TEAM-HYDRATE → AUTOPLAN-3 → AUTOPLAN-2 → SIG-RUN-ISOLATE-F2 → BK-g, BK-d. Blueprint §8 diagram still shows HEIM-DP active (STR-59). | BK-g latest start 2027-02-15 (`csa` estimate, STR-52) for M9 2027-03-12 | every week of TEAM growth moves BK-g; M9 needs both flows and the BK run-through |
+| **Client types (FE-154)** | Households, hospitals and homes become separate clients with own accounts, views and order paths (`AUFTRAGGEBER_TRENNUNG.md`); AG-0 now (no code), AG-1 and AG-2 after the TEAM acceptance. `csa`: AG-2 without Operations on the normal path (STR-55). | AG-Q1, AG-Q5 answered before AG-2 is written (`csa` proposal: during TEAM) | each month without AG-2 keeps the last central intake step for household and hospital referrals |
+| **AI path** | No model has run in the product (`aia` 2026-12-07). AI1 merged 2026-11-24, not accepted; AI1-F1 not queued. My target «AI1 accepted before M4 2026-12-18» will be missed (STR-57). FE-122 IE-2 (model extraction) and BK-d depend on it. | `csa` proposal: AI1-F1 as a slot in block TEAM after TEAM-HYDRATE, measured before M9 | without it, H-1 and H-4 reach the Phase B decision with no model measurement |
+| **Fee (D-14)** | **Basis decided (FE-115):** F3 per active member, FTE-weighted; F1 and F2 forbidden; surplus 100 % with the team, S1 (reserves) now, S4 (payout) only after `lca` (1), (2), D-12 and legal advice. Amount OPEN until the Phase A cost measurement; `lca` L-14 OPEN. | amount after the Phase A cost measurement (FE-023) | none before Phase B; no amount in any external text |
+| **Planning know-how (FE-141)** | The optimizer is built for `/heim` and named NAVORA's core know-how; the repository stays public for now; GEHEIM-1 (protection) OPEN, «before Phase B or an external demonstration». The team plan uses a fixed-rule proposer (TEAM-AUTOPLAN-0). | `csa` proposal: GEHEIM-1 dated before the first external demonstration (STR-58) | every public push adds to what can be copied |
+| **Clinical rule approval (D-43)** | Unchanged: owner target 2027-01-15, five weeks away; frozen package. | as stated | every rule stays PROPOSED; Phase B cannot start |
+| **Cooperative (C path), adviser mandate** | Unchanged in the repository: FE-050 named quotes by December 2026; no record of requested quotes found in this run (UNKNOWN). | quotes in December 2026 (FE-050) | `csa` estimate: a missed Q1 2027 mandate moves the first real cooperative by a year |
+| **interRAI** | Unchanged: set aside (FE-085 (1)); STR-44 trigger unanswered. | before D-42 is drafted | unchanged |
+
 ## 5 Business model hypotheses (OPEN)
 
 Each hypothesis names the evidence it needs. `csa` sets no price and no amount.
@@ -183,6 +196,13 @@ Each hypothesis names the evidence it needs. `csa` sets no price and no amount.
 
 **Status note 2026-11-24:** H-4 gets its first measurement path with AI1 (AUT-168: minutes from visit end to signed report, typed characters, rule against model, per team); the handgrip ratchet still lacks the role `pflege_nach_schicht` (STR-50). BM-10 (GM-1 larger than GM-2) is now the measure for the supplier-drift watch item (`STRATEGIC_ALIGNMENT_REVIEW.md` 2026-11-24 §2 (4)). No amount in this file is a price, fee or wage proposal.
 
+| # | Hypothesis | Status | Evidence needed | Source of evidence |
+|---|---|---|---|---|
+| BM-19 | (2026-12-07) A team accepts most of a night-proposed week unchanged, so confirming the plan costs the team minutes per week, not a planning session (team-side analogue of FE-125's «80 %» for `/heim`) | hypothesis, `csa` | share of night-proposed lines confirmed unchanged per team and week; undo and correction rates (M-A, M-B); confirm taps and minutes per team and week | TEAM-AUTOPLAN-1 on staging (synthetic); Phase B |
+| BM-20 | (2026-12-07) A self-organised team on NAVORA needs fewer coordination minutes per visit than a centrally coordinated digital provider that automates its coordinators (benchmark Cera, §7), because the coordination layer is removed rather than automated | hypothesis, `csa`; no figure | M-15 admin minutes per visit and M-12 Operations interventions per order on NAVORA; a published, independent figure for the comparator (none found: UNKNOWN) | Phase A synthetic; Phase B; comparator UNKNOWN |
+
+**Status note 2026-12-07:** BM-1 and BM-7: basis **decided** by FE-115 (F3, FTE-weighted; F1, F2 forbidden); amount OPEN. BM-4: S1 now, S4 only after legal advice, decided in direction by FE-115; the payout stays OPEN. BM-3 (team-size band) is not part of FE-115 and stays a `csa` proposal for brief FEE1 only. No amount in this file is a price, fee or wage proposal.
+
 ## 6 Open strategic questions for `csa`
 
 1. **How fast can the pilot move from the partner (B) to a team-owned provider (C) without a gap in licence or admission?** *Partial answer, 2026-10-27:* not by a licence transfer, which `lca` reads as impossible (D-12 note 3); only by a new licence and a new OKP admission, two procedures of about 8 weeks each, plus each client's consent to move. Earliest admission about month 4-5 if the file is complete at month 0; latest safe file date about month 7 for the 12-month sunset (§4). What is still unknown is written as STR-15.
@@ -218,7 +238,24 @@ Each hypothesis names the evidence it needs. `csa` sets no price and no amount.
 19. **New 2026-11-24:** can BK-d and BK-g still be accepted before M9 while HEIM-DP and HD-3 run first? *Partial answer:* yes by count (recent packages took under one to about two days), no margin if HD-3 grows; `csa` proposes a latest start date for BK-g (STR-52). OPEN; `po`.
 20. ~~**New 2026-11-24:** may staff of a BS or BL nursing home roster themselves?~~ Withdrawn 11:56 with STR-47 (founder clarification); it served only PKG-STR-47.
 
+*Update to question 19 (2026-12-07):* block TEAM was inserted before BK-g (FE-153); the earlier PO estimate (BK-g KW 3–4 2027) predates it. Still OPEN; STR-59 asks the PO for a new estimate against M9.
+
+21. **New 2026-12-07:** may a team confirm a night-proposed day or week plan in one action for the lines without a warning, while lines with a warning stay per line (AIG1 form)? OPEN; founder Ja/Nein after `aia`, `cra`, `lca` and measured undo rates (STR-56).
+22. **New 2026-12-07:** does the planning optimizer, named NAVORA's core know-how (FE-141), become the engine of the team plan as well, always as a proposal the team confirms? OPEN; `po` (STR-58).
+
 ## 7 Benchmarks (one per `csa` run, newest first)
+
+### 2026-12-07 · Cera (UK digital-first home-care provider with AI agents)
+
+**What it is (my words, from the source):** Cera is a UK home-care provider that runs on its own software. In January 2026 it announced about 1,000 AI agents across a workforce of about 10,000 staff. An «AI Care Coordinator Agent» organises last-minute cover; a «Field Care Supervisor Agent» summarises clinical data for supervision, spot checks and quality reviews; a retention agent flags staff at risk of leaving and routes them to wellbeing or rostering changes; a recruitment agent runs first interviews. The claims (call and admin time for cover «halved», recruitment volume «doubled») are the company's own; the article cites no independent evaluation. Who holds decision authority over the agents' outputs is not described.
+
+**Source:** Digital Health News, «Cera launches AI agents to automate home care», 2026-01-08, https://www.digitalhealth.net/2026/01/cera-launches-ai-agents-to-automate-home-care (read 2026-12-07).
+
+**Where NAVORA must exceed it:**
+1. **Remove the coordinator layer, not automate it.** Cera keeps coordinators, supervisors and a wellbeing team and gives them agents. NAVORA's cover runs inside the team (TEAM-2, COVER1); Operations handles exceptions only. NAVORA must show fewer coordination minutes per visit (BM-20, M-15, M-12), otherwise a centrally coordinated provider with good AI is the simpler offer.
+2. **AI must actually run.** Cera has agents in daily operation; NAVORA has none in the product (STR-57). Fixed rules carry NAVORA's safety case, but the vision's AI dimension needs a first measured step before M9.
+3. **No retention scoring of individuals.** A model that flags «staff at risk of leaving» is individual scoring of the kind Blueprint §10 excludes («je Team und nie je Person») and FE-136 (13) forbids as punitive metrics; it also needs personal data that D-35 rule A keeps from any AI service. NAVORA must achieve retention through income and autonomy (H-5, H-6), not surveillance.
+4. **Decision rights stated.** The source does not say who decides on an agent's output; NAVORA's FE-039 does (the team confirms). This is a selling point and must stay visible in the TEAM views.
 
 ### 2026-11-24 · Self-rostering of nursing staff (systematic review 2024; NHS Royal Free London case)
 
