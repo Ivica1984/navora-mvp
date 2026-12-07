@@ -1181,6 +1181,13 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Measure refined (AUT-336, PROPOSED, low):** night run at scale: share of teams with an `ok` night row at the deadline, and the longest run of nights without `ok` for any single team. Team level only.
 - **Catalogue:** unchanged. Stage 1 synthetic only; real data stage 0.
 
+**Night proposal: confirmation form, referral without Operations, first AI slot (`aia` 2026-12-07 20:17, review 151):**
+- **Control restated (AUT-342, PROPOSED, medium):** a whole-plan confirmation for warning-free lines is a select-all under AIG1-5 and records responsibility for unseen lines (CGR-332). The leaner form at equal safety is the team mandate with exceptions per line (AUT-318 (C)). Rates for the AIG1 Ja/Nein count only person-operated team-weeks; harness confirmations (staging path 25) are excluded by a marker, and with none the rates are UNKNOWN.
+- **Control proposed (AUT-343, PROPOSED, medium):** a referral reaches teams without Operations by the client's own order and a deterministic required-field check; a model proposes values only from unstructured documents (IE-2), each value with its source passage and confirmed per value by the client, synthetic only; no model rates urgency or routes a referral.
+- **Control proposed (AUT-341, PROPOSED, low):** a saved write whose reload fails is never shown as not done, on `/field` as on `/team`.
+- **Stage tracking (AUT-344):** first model slot (AI1-F1, report draft) still lacks AI1 acceptance, a synthetic evaluation set, stop rule and correction rate per field, `lca` on the provider, Clinical Owner rules. Closed: AUT-340 (adopted in TEAM-HYDRATE).
+- **Catalogue:** unchanged. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1333,3 +1340,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-07 02:19 | `aia` | §12: block «Night proposal per team, R3–R5 built»: confirmed line never also closed (AUT-333, PROPOSED), one fail-closed rule for every trigger after a PLAN2 case fault (AUT-334, PROPOSED), team-level measures for the strip and night scale (AUT-335, AUT-336, PROPOSED); provenance of the 0212 refusal corrected. No agent added or removed |
 | 2026-12-07 08:17 | `aia` | §12: block «Night proposal per team, R6 and R7 built»: strip reading rule met as built (AUT-335, closed), failed case visible after a member run (AUT-339, PROPOSED), one-tap writes never lost before the page is ready (AUT-337, PROPOSED). No agent added or removed |
 | 2026-12-07 14:19 | `aia` | §12: block «Write taps before the page is ready, F3 read»: AUT-337 met as built on #2272 (closed), one package for the F3 follow-ups (AUT-340, PROPOSED), night-scale measures refined (AUT-336). No agent added or removed |
+| 2026-12-07 20:17 | `aia` | §12: block «Night proposal: confirmation form, referral without Operations, first AI slot»: AIG1 form and honest rates (AUT-342), referral design order with model only at the edge (AUT-343), saved-but-stale on `/field` (AUT-341), AI1-F1 entry conditions (AUT-344); AUT-340 closed. No agent added or removed |
