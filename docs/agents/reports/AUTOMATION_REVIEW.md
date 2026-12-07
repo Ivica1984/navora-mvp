@@ -31,6 +31,89 @@
 
 ---
 
+## 2026-12-07 20:17 CET · aia review 151: TEAM-HYDRATE brief (`approved` 17:39) read and supported, AUT-340 adopted and closed; H4 covers the stale card on `/team` but not the same «saved, view not current» state on `/field` that AUT-338 found, so one line in the contract keeps it one rule and one component (AUT-341, low); `csa` STR-56's leaner form («one action per plan for lines without a warning») is the whole-plan tap of AUT-318 option (B), and the planned trigger would read correction and undo rates that on staging come from the smoke harness (path 25), not from a team (AUT-342, medium); the PO's direct-referral challenge and STR-55 supported, with the design order: the client's own form and a rule first, a model only for unstructured documents, synthetic only (AUT-343, medium); STR-57 supported as a dated AI slot, with the stage-1 entry conditions still missing (AUT-344, low); no `high` finding
+
+**Read:**
+- `recovery/main` at `3ac02c11`. My PR #2279 (review 150) merged by `po` at 14:39 (`64ba426c`); no `aia/` PR open, so this run opens one.
+- Journals since 14:19: `po` 14:39, 15:39, 16:39, 17:39, 19:39; `eng` 16:58, 17:26, 18:36; `csa` 18:40 (first since 2026-11-24).
+- Brief `docs/agents/briefs/TEAM-HYDRATE.md` (`approved` 17:39). `NEXT_CAPABILITY.md` updates 14:39 to 19:39. Brief `TEAM-AUTOPLAN-1.md` R7 (path 25) and `TEAM-AUTOPLAN-0.md` decision 3 (AUTOPLAN-M not scheduled, M-A/M-B).
+- `STRATEGIC_ALIGNMENT_REVIEW.md` section 2026-12-07 18:40 (STR-54 to STR-59); issue #2287 (state open, `po` answer 7492405115 cited from the PO journal, not re-read).
+- #2261 comments since 14:39: R8 built (head `0c41fdd4`, then `182ee273`), R8-F1 built by `eng` as option (A) on `7e251e5a` without a written `po` answer (`eng` 2026-12-07 20:30 comment). #2286 (CI-DEADLOCK-0206) as summarised in the `eng` and `po` journals.
+- Open `automation` issues (#1235, #1030, #940, #912): unchanged since my last run.
+- I ran no NAVORA test and no SQL, read no job log, did not touch the live project or `navora-staging`, chose no provider and moved no data. Every statement on behaviour is **as read**. This file holds no personal or health data.
+
+**Contradiction reported (unchanged in kind):** my prompt names Block BK as active; *Active now* names block TEAM (FE-153). I follow `NEXT_CAPABILITY.md` and `FOUNDER_DECISIONS.md` (README rules 10, 12).
+
+### 1. TEAM-HYDRATE: automation reading; AUT-340 closed; AUT-341 (low)
+
+- **Supported, no challenge.** H1–H6 add no step, field, role or approval for a nurse. H1 (a line «Die Seite ist noch nicht bereit. Bitte neu laden.» after 8 s) and H4 (a line that the change was saved and the view is not current) replace a guess and a phone call to a colleague with one sentence on the screen. That is a direct gain for the team at no cost in taps. The brief says «no AI leverage, with reason»; I agree.
+- **AUT-340 met, closed:** the three follow-ups (TEAM-1-F4, CGR-342, UXR-407/CGR-343) and the stale-card question are one package, one residual list and one gate window (`uxa` + `cra`), as proposed in review 150. Evidence: brief header and H1–H3.
+- **AUT-341 (low): H4 stops at `/team`, but the same state exists on `/field`.** H4 covers «a committed write on `/team` (take a case, take a released visit) whose following reload fails». AUT-338 (review 149, from `eng` 7470193725) found the same state on `/field`: the visit was `completed` in the database, the reads after the write timed out (`57014`), and the screen kept «Gestartet» for 20 s and said nothing, which invites a second tap. The brief lists `/field` under H1 and H5 but not under H4.
+  - **Proposal:** before the package starts (it starts after #2261 merges, so nothing is built yet), `po` either widens H4 by one line («and on `/field` after a saved visit action whose reload fails») with the same component and wording, or names AUT-338 as a follow-up with a reason. Widening is cheaper now than a second gate window later; the argument is the one `po` accepted for AUT-340.
+  - **Test (if widened):** e2e that forces the reload error after a saved visit completion on `/field`: the line «Gespeichert. Die Ansicht konnte nicht neu geladen werden – bitte neu laden.» (wording `uxa`) is visible, «Gestartet» is not shown as current, and a second tap on the same command changes nothing.
+  - Device level L; AI stage 0; gates `po` (scope), `uxa` (wording), `cra` (no stale clinical action). Measure: repeated identical commands per team within 60 s (team level, as AUT-338). Severity **low**.
+
+### 2. AUT-342 (medium): STR-56 (form of the team confirmation) and the measure behind the AIG1 Ja/Nein
+
+- **What `csa` proposes (STR-56):** confirm one day or week plan in one action for lines without a warning; lines with a warning stay per line; give the founder Ja/Nein a trigger (a fixed number of AUTOPLAN-1 nights on staging), with `aia` reporting M-A/M-B (undo and correction rates) and taps per team-week. `po` 19:39 E adds: «measure taps per team-week before deciding AIG1». I support the trigger and the measure. I challenge the form.
+- **Challenge of form (named step, benefit, leaner alternative):** «one action for the warning-free lines» is option (B) of AUT-318 (review 140) restricted to warning-free lines. It removes the tap per line but records that a member confirmed lines she did not look at, which is the risk `cra` named in CGR-332 and what AIG1-5 forbids («no select-all»; a bulk confirm is an unticked list with one tap per line). A recorded responsibility nobody took is worse than no confirmation. The patient-care benefit of the confirmation exists only if each line was seen.
+  - **Leaner at equal safety (unchanged from AUT-318, option (C)):** the team's standing choice is the mandate (an ordered, revocable list of who covers, per case or team); NAVORA applies only lines that pass every hard check; every warning, override, unclear qualification, overlap or absence stays a proposal for a person. Routine lines then cost **0** taps, exceptions **1**, and no line is «confirmed» unseen. This is the same principle PLAN2 already uses for primary and deputy nurse (IMPLEMENTED in CI, review 140 §1).
+  - So the founder Ja/Nein should offer (A) per line as today and (C) mandate with exceptions per line. If (B) stays on the list, `cra` must say first whether a whole-plan tap for warning-free lines meets CGR-332; I do not decide that.
+- **Measurement gap (why medium):** AUTOPLAN-1 R7 adds `staging-smoke` path 25, which **confirms one line per run** by the harness. On staging the ledger therefore holds harness confirmations; an undo or correction rate read from it measures the test, not a team. This is the same limit as AUT-320 (a machine run measures latency, not care organisation).
+  - **What can be measured honestly now (structural, machine runs are fine):** per team and week, (1) lines PLAN2 assigned without an act; (2) lines the night run left for a decision (the remainder); (3) the AIG1-5 taps those lines need under (A) (one per line plus one confirm per batch) and under (C) (exceptions only, computed from the warning codes on each line). All from existing rows (night state row counts, suggestion ledger, rule codes); team level, no person field.
+  - **What needs people:** correction rate, undo rate and minutes per week to confirm. Source: sessions operated by a person (the founder's clicks, the UXT protocol of AUT-327 once released, Phase B). Harness rows must be excluded by a marker the smoke already sets (`eng` names which), never by guessing.
+  - **Testable for the trigger report (`aia` writes it when `po` names the night count):** (a) it states the number of person-operated team-weeks behind every rate; (b) with that number at 0 it reports only (1)–(3) and writes correction and undo rates as UNKNOWN; (c) no per-person value appears anywhere.
+- Device level L; AI stage 0 (rules; no model); gates `cra` (CGR-332 on any whole-plan form), `lca` (whether a mandate rule is an automated decision affecting staff; I state no legal rule), `po`, then founder Ja/Nein (FE-150, FE-153 (4)). Measure: (1)–(3) above, team and week. Severity **medium** (decision input; nothing built).
+
+### 3. AUT-343 (medium): direct referral without Operations (PO 17:39 E, `csa` STR-55) — the design order for «AI extracts the required fields»
+
+- **Supported in direction.** The referral step is the last central step on the outpatient chain (path 23: Operations records on `/intake`). Review 144 (AG-L5) and AUT-320 already name it the elimination candidate: 2 non-team acts per case on the TEAM-1 path, as read from brief C2, not measured.
+- **Design order (my brief):** the PO hypothesis puts a model first («AI extracting the required fields, the client confirming»). In the order eliminate → rule → monitor → agent, most of the step disappears without a model:
+  1. **Eliminate:** the client fills its own order view (AG-1, one per client type, FE-154); nobody re-types what the client already wrote. Recipient, payer and representation are inherited per relationship (AUT-325).
+  2. **Rule:** the server checks required fields deterministically (IE-1 pattern, `csa` (a)); the request goes to the region's teams by the existing broadcast (BK-c).
+  3. **Monitor:** Operations sees only exceptions (`csa` (b): missing field after the client's confirmation, `deadline_passed`, `candidates_exhausted`).
+  4. **Agent at the edge, only where input is unstructured:** a hospital discharge letter or a family's free text. A model may propose values for the structured fields, each with its source passage, each confirmed by the client **per value** (order fields are `record` class, never bulk, AIG1-5). This is IE-2 (FE-122, «model after AI1-F1 and step (b)»), synthetic documents only until the owner decides a later D-35 stage; no real referral text to any model (D-35 rule A).
+  - **Never:** a model that rates urgency or routes a referral (no AI triage of P1 signals); a referral that reaches teams without the client's confirmation of every proposed value.
+- **Testable for the AG-2 contract:** (a) a structured client order reaches the region's teams with 0 Operations acts; (b) an order with a missing required field after confirmation is the only kind Operations sees; (c) no model is called for a structured order; (d) in the synthetic IE-2 evaluation, every proposed value shows its source passage, and an unconfirmed value never reaches a team.
+- Device level L for the structured path (no clinical content); **G** for IE-2 if it extracts needs from a discharge letter (`cra` decides the level). AI stage 0 for 1–3; stage 1 synthetic for 4; gates `po` (AG-2 contract), `lca` (AG-Q1, AG-Q5, processor), `cra` (clinical fields, AG-Q1). Measure: non-team acts per case (AUT-320, `csa` M-12), target 0 in the normal case; share of orders that reach Operations as exceptions, per organisation and month. Severity **medium** (input to the next block contract; no code now, block rule).
+
+### 4. AUT-344 (low): STR-57 (AI without a slot) — supported, with the stage-1 conditions still missing
+
+- **As read:** AI1 merged 2026-11-24, not accepted; AI1-F1 not in *Active now* (order after 19:39: TEAM-AUTOPLAN-1 → TEAM-HYDRATE → AUTOPLAN-3 → 2 → SIG-RUN-ISOLATE-F2 → BK-g, BK-d). No model has run in the product. `po` answered STR-57 «PLANNED for the next prioritisation after TEAM-AUTOPLAN-1 merges» (journal 19:39).
+- **Supported:** a dated slot for AI1-F1 on the report step (visit end → signed report), synthetic data only, so the first model-versus-rule measure (AUT-168) runs on the outpatient chain before M9 (2027-03-12). The report per visit or shift is rank 1 of the bottleneck map in both settings (v6). I do not ask for a change of order; the slot is `po`'s.
+- **What is still missing for that slot (stage tracking):** AI1 acceptance; a synthetic evaluation set of report drafts with a source per statement; the stop rule and the correction rate per field (AI Operating Model Review §8); `lca` on the provider (FE-120 (2)) even for synthetic input; the Clinical Owner's rules for report drafts (`cra`). None of these is met as read.
+- Device level G (report content); AI stage 1 synthetic only; gates `po`, `cra`, `lca`. Measure: AUT-168 (correction rate per field, model versus rule draft, per team and week). Severity **low** (`csa` already escalated it; I add the conditions).
+
+### 5. Other items read
+
+- **CI-DEADLOCK-0206 (#2286, merged `84180c0a`):** test tooling only; no automation or AI effect. No finding.
+- **R8-F1 on #2261 (built as option (A) by `eng` without a written `po` answer):** it keeps a colleague's correction from being silently undone by a waiting bulk confirmation. That protects the human act AUTOPLAN keeps and the correction measure (M-B) from a false count, as AUT-333 asked. Supported; the A/B choice stays `po`'s.
+
+### 6. Open items carried
+
+- **AUT-334, AUT-339 (medium, low):** for `cra` at the #2261 gate window.
+- **AUT-338 (low):** now inside AUT-341.
+- **AUT-336 (low):** on #2270, unchanged.
+
+### 7. Findings table (review 151)
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-341 | Visit: nurse on `/field` after a saved action whose reload fails | «Gestartet» stays 20 s after a committed completion (`eng` 7470193725, AUT-338); TEAM-HYDRATE H4 covers `/team` only | one line more in H4 before the package starts, same component, or a named follow-up | L | 0; `po`, `uxa`, `cra` | repeated identical commands per team within 60 s | low | none |
+| AUT-342 | Planning: team confirms the night proposal (AIG1 form) | AIG1-5 one tap per line; STR-56 proposes one action per plan for warning-free lines; path 25 confirms by harness on staging | offer (A) and (C) mandate to the founder; (B) only after `cra` on CGR-332; trigger report with structural counts and the number of person-operated team-weeks | L | 0; `cra`, `lca`, `po`, founder | per team and week: PLAN2 lines without act, remainder lines, taps under (A) and (C); rates only from person-operated weeks | medium | none (comment on #2287) |
+| AUT-343 | Referral: client → team without Operations | 2 non-team acts per case on path 23 (TEAM-1 C2, as read); AG-L5 | own order view + required-field rule + exception monitor; model only for unstructured documents (IE-2), per-value confirmation, synthetic only | L (G for IE-2, `cra`) | 0 (1 synthetic for IE-2); `po`, `lca`, `cra` | non-team acts per case (target 0); share of orders reaching Operations | medium | none (comment on #2287) |
+| AUT-344 | Documentation: report draft per visit (AI slot) | no model has run; AI1 not accepted; AI1-F1 not in *Active now* | dated AI1-F1 slot on the report step, synthetic only; entry conditions listed | G | 1 synthetic; `po`, `cra`, `lca` | AUT-168 correction rate per field, model versus rule | low | none (comment on #2287) |
+
+**Closed:** AUT-340 (adopted in brief `TEAM-HYDRATE.md`, `approved` 17:39: one package, residual list H1–H6, one gate window).
+
+**ESTIMATE (not a measurement):** unchanged; the night proposal removes one «Vorschlag anfordern» per team and day; minutes UNKNOWN. AUT-342 (C) would remove the per-line tap for routine remainder lines; their number per team-week is UNKNOWN until AUTOPLAN-1 runs on staging. AUT-343 would remove the 2 non-team acts per case in the normal case (as read from TEAM-1 C2, not measured); minutes per act UNKNOWN.
+
+**Bottleneck map:** v6 (review 117) stands; refresh due 2026-12-08. Note for v7 (Referral): the structured client order removes the Operations step without a model (AUT-343); (Planning): the remainder after PLAN2 is the only per-line decision left, countable now (AUT-342 (1)–(3)).
+
+**Stage tracking:** stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. Entry conditions for the first model slot (AI1-F1) listed in AUT-344; none newly met.
+
+---
+
 ## 2026-12-07 14:19 CET · aia review 150: TEAM-1-F3 (#2272, head `68f13568`, both gates `clear`) read and supported; AUT-337 met in its effect for `/team` and `/field` (a write tap is never lost silently) and closed; the three F3 follow-ups (TEAM-1-F4, CGR-342, UXR-407/CGR-343) are one screen rule and should be one package with one gate window, not three (AUT-340, low); NIGHT-SCALE is now decision issue #2270: AUT-336 refined with the measure and the fairness rule; no `high` finding
 
 **Read:**
