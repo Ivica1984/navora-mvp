@@ -35,11 +35,12 @@ export const PRECONDITIONS = Object.freeze([
   // TEAM-1 (brief docs/agents/briefs/TEAM-1.md C1, C2, C5): path 23 starts as Operations of Testorganisation S, and the
   // care assistant of Testteam Basel signs one visit (C5); the founder sets both passwords himself as repository secrets
   // (FE-086b (1)). TEAM-2 A4: path 24 needs the same two accounts (Operations opens its case, the care assistant records
-  // her absence), so it is one more path of the same precondition.
+  // her absence), so it is one more path of the same precondition. TEAM-AUTOPLAN-1 R7: path 25 needs the Operations
+  // account (it opens its own case); it joins the same precondition, whose secrets are set on staging.
   Object.freeze({
     id: "team-1-operations-account",
-    label: "TEAM-1 Operations and care-assistant accounts of Testorganisation S (FE-086b (1), TEAM-1 C1, C5; TEAM-2 A4)",
-    paths: Object.freeze(["path 23", "path 24"]),
+    label: "TEAM-1 Operations and care-assistant accounts of Testorganisation S (FE-086b (1), TEAM-1 C1, C5; TEAM-2 A4; TEAM-AUTOPLAN-1 R7)",
+    paths: Object.freeze(["path 23", "path 24", "path 25"]),
     secrets: Object.freeze(["STAGING_SMOKE_PW_OPSBS", "STAGING_SMOKE_PW_ASSISTBS"]),
   }),
 ]);
@@ -69,6 +70,16 @@ export const TIME_WINDOWS = Object.freeze([
     paths: Object.freeze(["path 24"]),
     fromMinute: 2 * 60 + 20,
     toMinute: 20 * 60 + 50,
+  }),
+  // TEAM-AUTOPLAN-1 R7: path 25 runs its needs-assessment visit today with the same `durchgangSlots` and starts after
+  // path 24 (path 24's own duration on staging is not yet measured; estimate ≤ 10 min as path 23's), so its window ends
+  // 20 minutes before path 24's.
+  Object.freeze({
+    id: "team-autoplan-1-path-25-day-window",
+    label: "TEAM-AUTOPLAN-1 path 25 day window 02:20–20:30 Zurich at the start of the click paths (TEAM-1-F1 class)",
+    paths: Object.freeze(["path 25"]),
+    fromMinute: 2 * 60 + 20,
+    toMinute: 20 * 60 + 30,
   }),
 ]);
 
