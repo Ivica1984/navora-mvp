@@ -1407,7 +1407,8 @@
         "private.aig1_apply(s, s.proposed_value, uid)",
         "private.audit_command",
         "private.end_command",
-        "private.plan3_confirm_lock(p_suggestion_ids, true)"
+        "private.plan3_confirm_lock(p_suggestion_ids, true)",
+        "where c.suggestion_id = any (p_suggestion_ids)"
       ]
     },
     {

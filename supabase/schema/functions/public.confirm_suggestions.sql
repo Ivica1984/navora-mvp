@@ -59,6 +59,13 @@ begin
   -- checks and before the first decision: the teams' writer rows (shared), all visit rows in PLAN2's order, then the
   -- person locks sorted. Before 0215 each line took its person lock before its visit row, one line after the other.
   perform private.plan3_confirm_lock(p_suggestion_ids, true);
+  -- R8-F1 (0216): AIG1-13 again after the locks. A colleague's single decision on a ticked line that committed while
+  -- this list waited for the visit row is seen now (new statement, new snapshot); the list is refused as above, so a
+  -- correction is never confirmed over and no second confirmation row is written.
+  if exists (select 1 from public.ai_confirmations c where c.suggestion_id = any (p_suggestion_ids)) then
+    raise exception 'bulk confirm refused: a value already decided (a look-back line included) is confirmed one by one (AIG1-13)'
+      using errcode = '42501';
+  end if;
   foreach i in array p_suggestion_ids loop
     select * into s from public.ai_suggestions x where x.id = i;
     -- PLAN3-15: a closed line in a ticked list is returned with its reason; the other values are set.
