@@ -64,7 +64,7 @@ export function dayLabel(isoDate: string): string {
 
 /** hh:mm in Zurich. */
 export function zurichTime(iso: string): string {
-  return new Intl.DateTimeFormat("de-CH", { timeZone: "Europe/Zurich", hour: "2-digit", minute: "2-digit", hour12: false }).format(
+  return new Intl.DateTimeFormat("de-CH", { timeZone: "Europe/Zurich", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(
     new Date(iso),
   );
 }

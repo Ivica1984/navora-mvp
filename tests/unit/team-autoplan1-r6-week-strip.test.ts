@@ -80,6 +80,10 @@ describe("TEAM-AUTOPLAN-1 R6 state line (AUT-335)", () => {
     expect(s.current).toBe(false);
   });
 
+  it("a run just after midnight reads 00:mm, never 24:mm", () => {
+    expect(weekState([run({ finished_at: "2026-12-06T23:05:00Z" })], today).line).toBe("Vorschlag von heute Nacht, 00:05");
+  });
+
   it("no state line carries a person or an error code", () => {
     const rows = [run({}), run({ status: "failed", failed_step: "plan2" }), run({ trigger: "member" })];
     for (const r of rows) {
