@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { proposeWeek } from "@/features/planning/day-plan-commands";
+import { useHydrated } from "@/lib/ui/use-hydrated";
 import { weekRunLine, type WeekStrip as WeekStripModel } from "@/features/planning/week-strip";
 
 const button = "min-h-11 rounded-lg px-3 text-sm font-semibold disabled:opacity-60";
@@ -33,6 +34,7 @@ export default function WeekStrip({
   canPropose: boolean;
 }) {
   const router = useRouter();
+  const hydrated = useHydrated(); // F3-R2 (TEAM-1-F3): a tap before hydration would be lost silently
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -93,7 +95,7 @@ export default function WeekStrip({
         <button
           type="button"
           data-testid="week-propose"
-          disabled={pending}
+          disabled={pending || !hydrated}
           onClick={proposeNow}
           className={`${button} border border-stone-400 bg-white`}
         >
