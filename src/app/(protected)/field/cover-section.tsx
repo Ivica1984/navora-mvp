@@ -9,12 +9,14 @@ import { formatDayLabel, formatTime } from "@/features/field/rules";
 import { QUALIFICATION_LABEL } from "@/features/team/rules";
 import { fieldStateKey, runFieldStep, type StepInterruption } from "@/features/field/action-failure";
 import InterruptedAlert from "./interrupted-alert";
+import { useHydrated } from "@/lib/ui/use-hydrated";
 
 /**
  * COVER1 on /field: visits a neighbouring team could not cover, offered without client identity,
  * and the covers this nurse accepted. Running an accepted cover in the app waits for D-3.
  */
 export default function CoverSection({ offers, mine }: { offers: CoverOffer[]; mine: MyCover[] }) {
+  const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const router = useRouter();
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +50,7 @@ export default function CoverSection({ offers, mine }: { offers: CoverOffer[]; m
                 <p className="font-semibold">{slot(o.visit_date, o.time_start, o.time_end)}</p>
                 <p>{o.area ?? "Ort offen"} · Team {o.team_name} · {o.services?.join(", ") ?? "–"} · {offerMinutes(o.minutes_a, o.minutes_b, o.minutes_c)}</p>
                 {o.required_qualification && <p className="text-xs">nur {QUALIFICATION_LABEL[o.required_qualification]}</p>}
-                <button type="button" disabled={pending !== null} onClick={() => accept(o.visit_id)}
+                <button type="button" disabled={pending !== null || !hydrated} onClick={() => accept(o.visit_id)}
                   className="min-h-11 rounded-lg bg-violet-800 font-bold text-white disabled:opacity-60">
                   {pending === o.visit_id ? "Wird gespeichert …" : "Einsatz übernehmen"}
                 </button>

@@ -78,6 +78,7 @@ import CoverSection from "./cover-section";
 import { AbsenceControl, AbsenceList, OpenVisitsSection } from "./absence-section";
 import type { OpenVisit, TeamAbsence, TeamColleague } from "@/features/absence/queries";
 import SinceLastSection from "./since-last-section";
+import { useHydrated } from "@/lib/ui/use-hydrated";
 import { groupSinceLast, type SinceLast } from "@/features/handover/rules";
 import type { SinceLastRowDb } from "@/features/field/queries";
 import QualitySection from "./quality-section";
@@ -469,6 +470,7 @@ function VisitCard({
   alerts: SafetyAlert[];
   history: SafetyAlertHistoryEntry[];
 }) {
+  const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const router = useRouter();
   const [pending, setPending] = useState<FieldAction | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -694,7 +696,7 @@ function VisitCard({
               key={action}
               type="button"
               onClick={() => run(action)}
-              disabled={pending !== null}
+              disabled={pending !== null || !hydrated}
               className={`min-h-12 rounded-xl text-base font-bold disabled:opacity-60 ${
                 index === 0
                   ? action === "complete"

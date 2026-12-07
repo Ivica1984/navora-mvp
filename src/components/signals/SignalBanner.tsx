@@ -27,6 +27,7 @@ import {
   type BannerState,
   type SignalLoad,
 } from "@/features/signals/banner-state";
+import { useHydrated } from "@/lib/ui/use-hydrated";
 
 // SIG1-3 / SIG1-4: P1 safety signals of the signed-in person at the top of /field, /team and OPS1, refreshed every
 // 30 s without a reload. "Ich übernehme" records who takes it; the signal stays open until its cause ends (CR-041).
@@ -42,6 +43,7 @@ import {
 // not completely checked (`partial`, first, as the S-1 line) and that organisation's cards keep their place and colour
 // with a «nicht aktuell» mark. State rows never become cards (banner-state.ts splits them off).
 export default function SignalBanner({ initial, onRows, after = null }: { initial: SignalLoad; onRows?: (rows: SignalRow[]) => void; after?: ReactNode }) {
+  const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const [state, setState] = useState<BannerState>(() => initialBannerState(initial, Date.now()));
   const [pending, setPending] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
@@ -170,7 +172,7 @@ export default function SignalBanner({ initial, onRows, after = null }: { initia
                 <p data-testid="safety-signal-next-step" className="font-semibold text-rose-900">{signalNextStep(s)}</p>
               )}
               {signalTakeable(s) && (
-                <button type="button" disabled={pending === s.signal_id} onClick={() => take(s.signal_id)}
+                <button type="button" disabled={pending === s.signal_id || !hydrated} onClick={() => take(s.signal_id)}
                         className="mt-2 min-h-11 rounded-lg bg-rose-800 px-4 font-bold text-white disabled:opacity-60">
                   Ich übernehme
                 </button>

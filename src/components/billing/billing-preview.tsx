@@ -5,6 +5,7 @@ import { useState } from "react";
 import { generateBillableFacts } from "@/features/billing/commands";
 import { REFERENCE_NOT_VALIDATED, formatChf, notBillableText, parseNotBillable } from "@/features/billing/rules";
 import type { BillingPreviewRow } from "@/features/billing/queries";
+import { useHydrated } from "@/lib/ui/use-hydrated";
 
 /**
  * J5: monthly billing preview per team. An ESTIMATE from billable facts — never an invoice.
@@ -12,6 +13,7 @@ import type { BillingPreviewRow } from "@/features/billing/queries";
  * CSR1 / CGR-08: unvalidated rates or minimums are labelled "nicht validiert".
  */
 export default function BillingPreview({ rows, month }: { rows: BillingPreviewRow[]; month: string }) {
+  const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -34,7 +36,7 @@ export default function BillingPreview({ rows, month }: { rows: BillingPreviewRo
             Schätzung – keine Rechnung. Nur abgeschlossene, unterschriebene Einsätze ohne Abrechnungssperre zählen.
           </p>
         </div>
-        <button type="button" onClick={generate} disabled={pending}
+        <button type="button" onClick={generate} disabled={pending || !hydrated}
           className="min-h-11 rounded-lg border-2 border-emerald-800 bg-white px-3 font-semibold disabled:opacity-60">
           {pending ? "Wird erfasst …" : "Abrechnungsfakten erzeugen"}
         </button>

@@ -27,6 +27,18 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-07 / TEAM-1-F3 #2272, Review 7481635252 (F3-R1)] Gelernte Lektion: «Die erste Anfrage nach dem Klick» ist nicht die Schreibanfrage, solange die Seite im Hintergrund pollt
+- **Was war das Fehlerbild?** `tapWrite` (F3-3) nahm die erste POST mit Kopf `next-action` nach dem Klick als die Schreibanfrage, die Smoke-Variante sogar jede POST an die App. Auf `/team` und `/field` laufen `pollSignals()` und `pollSignalRunState()` alle 30 s als Server Actions. Ein verlorener Tipp wäre bei einer Poll-Anfrage im 3-s-Fenster nicht sofort gemeldet worden (Schätzung des Reviews: bis etwa 20 %). Gefunden durch das Review einer zweiten `eng`-Sitzung, nicht durch einen Test.
+- **Was war die technische Ursache?** Das Prädikat unterschied «eine Anfrage» nicht von «die Anfrage dieses Knopfs». Die Polls haben keine Argumente; Next.js sendet dann den Körper `[]` (`encodeReply([])`, für die installierte Version gemessen).
+- **Die verbindliche Lösungsregel ab jetzt:** Ein Harness, das eine Wirkung einem Klick zuordnet, schliesst alle Hintergrundanfragen der Seite aus (Polls, Prefetch) und hat dafür einen Unit-Test mit einer Störanfrage im Fenster. Hier: eine Server Action ohne Argumente (`[]`) zählt nie als Schreibanfrage.
+- **Abgesichert durch:** `tests/unit/write-tap.test.ts` (Poll im Fenster → `LostWriteTapError`; Poll vor der Schreibanfrage wird übersprungen; die Kodierung `[]` ist für beide Bundler von Next.js festgenagelt, ein Upgrade mit anderer Kodierung macht den Test rot).
+
+### [2026-12-07 / TEAM-1-F3 #2272, `ci` 47811994065 `app` 146604585990] Gelernte Lektion (Arbeitsweise): Dritte Wiederholung der Statuszeile, und LEARNINGS zu Laufbeginn nicht gelesen
+- **Was war das Fehlerbild?** Kopf `bf463929` mit rotem `app`-Job: «TEAM-1-F3: origin po but neither in NEXT_CAPABILITY.md nor in briefs/» und «PR "#2273 (probe)" must look like #23». Dieselben Fehler wie in den Lektionen 2026-12-06 (TEAM-1-F2) und 2026-11-28 (HD-PEN-HAND-F1).
+- **Was war die technische Ursache?** `agents-check` lief lokal vor der Änderung an `IMPLEMENTATION_STATUS.md`, nicht danach. Die Lektionen dazu standen hier, aber der Lauf hat `LEARNINGS.md` zu Beginn nicht gelesen, und der Ready-Report hatte keine Zeile «Lektionen:».
+- **Die verbindliche Lösungsregel ab jetzt:** Jeder Lauf liest zuerst die einschlägigen Lektionen dieser Datei. Jeder Push, der `docs/agents/` ändert, geht als Kette `node scripts/agents-check.mjs && git commit … && git push`. Eine neue Statuszeile eines Fix-Pakets ohne eigenen Brief hat die Herkunft `eng-proposal`; die Spalte PRs enthält nur `#Nummer`-Werte.
+- **Abgesichert durch:** `agents-check` im `app`-Job und `tests/unit/agents-layer.test.ts`; die Lese- und Push-Disziplin selbst: OPEN (Vorschlag LRN1).
+
 ### [2026-12-06 / TEAM-1-F2 #2248, Köpfe `5a159ff1` und `faefb814`] Gelernte Lektion (Arbeitsweise): Zweite Wiederholung der Statuszeile ohne neun Zellen; der Push hängt am Exit-Code des Checks
 - **Was war das Fehlerbild?** Zwei Pushes mit rotem `agents-check`: zuerst «row "TEAM-1-F2" has 4 cells, expected 9» (wie Lektion 2026-11-28 HD-PEN-HAND-F1), dann «origin po but neither in NEXT_CAPABILITY.md nor in briefs/» (ein Fix-Paket ohne eigenen Brief hat die Herkunft `eng-proposal`).
 - **Was war die technische Ursache?** Der Check lief, aber im Befehl mit `;` statt `&&` vor `git commit && git push`; der Exit-Code 1 hielt den Push nicht auf. Die neue Zeile war nicht aus einer bestehenden kopiert.
