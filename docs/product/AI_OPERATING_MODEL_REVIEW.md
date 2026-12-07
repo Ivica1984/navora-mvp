@@ -1175,6 +1175,12 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control proposed (AUT-337, PROPOSED, medium):** a one-tap write command (taking a case, «Woche jetzt vorschlagen», confirming a line) is never lost before the page is ready: native form post with an idempotency key; the smoke fails at once when a write step sends no request.
 - **Catalogue:** unchanged. Stage 1 synthetic only; real data stage 0.
 
+**Write taps before the page is ready, F3 read (`aia` 2026-12-07 14:19, review 150):**
+- **Control met (AUT-337, IMPLEMENTED on #2272 as read, not merged):** a write tap on `/team` and `/field` is never lost silently: buttons are disabled until the page is ready; the smoke harness fails at once when a write step sends no request.
+- **Control proposed (AUT-340, PROPOSED, low):** the same rule for every route in scope (`po`), with one not-ready line after a bound, delivered as one package with one gate window.
+- **Measure refined (AUT-336, PROPOSED, low):** night run at scale: share of teams with an `ok` night row at the deadline, and the longest run of nights without `ok` for any single team. Team level only.
+- **Catalogue:** unchanged. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1326,3 +1332,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-06 20:19 | `aia` | §12: block «Night proposal per team, R2 built»: confirmation must not fail for a lock reason (AUT-331, PROPOSED), strip honest after a partial night run (AUT-332, PROPOSED); AUT-330 (c) met by design with per-case commit. No agent added or removed |
 | 2026-12-07 02:19 | `aia` | §12: block «Night proposal per team, R3–R5 built»: confirmed line never also closed (AUT-333, PROPOSED), one fail-closed rule for every trigger after a PLAN2 case fault (AUT-334, PROPOSED), team-level measures for the strip and night scale (AUT-335, AUT-336, PROPOSED); provenance of the 0212 refusal corrected. No agent added or removed |
 | 2026-12-07 08:17 | `aia` | §12: block «Night proposal per team, R6 and R7 built»: strip reading rule met as built (AUT-335, closed), failed case visible after a member run (AUT-339, PROPOSED), one-tap writes never lost before the page is ready (AUT-337, PROPOSED). No agent added or removed |
+| 2026-12-07 14:19 | `aia` | §12: block «Write taps before the page is ready, F3 read»: AUT-337 met as built on #2272 (closed), one package for the F3 follow-ups (AUT-340, PROPOSED), night-scale measures refined (AUT-336). No agent added or removed |
