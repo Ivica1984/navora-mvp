@@ -23,6 +23,7 @@ import {
   takeShiftOrder,
   type OfferCommandResult,
 } from "@/features/orders/team-commands";
+import { useHydrated } from "@/lib/ui/use-hydrated";
 
 export const SHIFT_OFFERS_UNAVAILABLE = "Schichtangebote konnten nicht geladen werden, bitte neu laden.";
 
@@ -97,6 +98,7 @@ function ConfirmStep({ words, busy, onConfirm, onBack }: { words: ConfirmStepWor
 }
 
 function ShiftOfferCard({ offer, onNotice }: { offer: TeamShiftOffer; onNotice: (text: string) => void }) {
+  const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const router = useRouter();
   const { row, view } = offer;
   const [pending, setPending] = useState<string | null>(null);
@@ -169,7 +171,7 @@ function ShiftOfferCard({ offer, onNotice }: { offer: TeamShiftOffer; onNotice: 
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                disabled={pending !== null}
+                disabled={pending !== null || !hydrated}
                 aria-busy={pending === "ack"}
                 onClick={() => run("ack", () => acknowledgeShiftTake({ orderId: row.order_id, idempotencyKey: crypto.randomUUID() }))}
                 className="min-h-11 rounded-lg bg-emerald-900 px-4 font-semibold text-white disabled:opacity-60"
@@ -227,7 +229,7 @@ function ShiftOfferCard({ offer, onNotice }: { offer: TeamShiftOffer; onNotice: 
           {view.chooseLabel !== null && (
             <button
               type="button"
-              disabled={pending !== null || !chosen}
+              disabled={pending !== null || !chosen || !hydrated}
               aria-busy={pending === "take"}
               onClick={() =>
                 chosen && run("take", () => takeShiftOrder({ orderId: row.order_id, teamId: row.team_id, memberId: chosen, idempotencyKey: crypto.randomUUID() }))

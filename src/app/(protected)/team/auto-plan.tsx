@@ -5,6 +5,7 @@ import { useState } from "react";
 import { planFromCarePlan, setAutoPlanning, setCarePlanSchedule } from "@/features/planning/commands";
 import type { PlanStatus } from "@/features/planning/queries";
 import { BLOCKED_LABEL, WEEKDAYS, describeSchedule, orderNotice, scheduleError, type Schedule } from "@/features/planning/rules";
+import { useHydrated } from "@/lib/ui/use-hydrated";
 
 export type ScheduledItem = Schedule & { id: string; service: string; category: string; minutes: number };
 
@@ -15,6 +16,7 @@ const field = "min-h-11 rounded-lg border border-stone-300 bg-white px-2";
  * per service, plans now, or switches the series off. Team changes to single visits are never overwritten.
  */
 export default function AutoPlan({ caseId, status, items }: { caseId: string; status: PlanStatus | null; items: ScheduledItem[] }) {
+  const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,7 +80,7 @@ export default function AutoPlan({ caseId, status, items }: { caseId: string; st
       {!toggling ? (
         <div className="flex flex-wrap gap-2">
           {on && (
-            <button type="button" disabled={pending} className="min-h-11 rounded-lg bg-emerald-800 px-3 font-bold text-white disabled:opacity-60"
+            <button type="button" disabled={pending || !hydrated} className="min-h-11 rounded-lg bg-emerald-800 px-3 font-bold text-white disabled:opacity-60"
               onClick={() => run(() => planFromCarePlan({ caseId, idempotencyKey: crypto.randomUUID() }))}>
               Jetzt planen
             </button>

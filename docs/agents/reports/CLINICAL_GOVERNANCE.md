@@ -16,6 +16,51 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-07 13:43 CET: gate on **#2272** TEAM-1-F3 «a write tap on /team or /field is never lost silently» (named C6 fix inside TEAM-1), head `68f13568f58ec7fc2d02060fbeb20181a32a1758`
+
+Scheduled run, gate start by `po` (PO run 13:39, BK BUILD PHASE 2 / FE-091 (bl)). Package TEAM-1-F3, PO decision [#2269 7479443051](https://github.com/Ivica1984/navora-mvp/pull/2269#issuecomment-7479443051), fixed residual list F3-1 to F3-5 in brief `docs/agents/briefs/TEAM-1.md` (entry 2026-12-07 11:39). I close against that list and add no merge condition (BK BUILD PHASE 3); other points are named follow-ups. Gate: «Simulation, synthetic data». Not a clinical approval (D-27); QUAL1 matrix stays PROPOSED. Changed since my 2026-12-06 09:41 section: #2237 TEAM-2 merged (not accepted, A7 open); #2255 TEAM-AUTOPLAN-0 (docs: ADR and contract input, 4 files) and #2259 TEAM-AUTOPLAN-1 R1 (canonical source copies of four PLAN2 functions plus pgTAP guard 157, no migration, by the file list) merged; `aia` reviews 146–149, `eng` journals and PO cycles merged; #2261 (TEAM-AUTOPLAN-1 R2–R7) still draft, not reviewed in this run (its gate comes with its ready report). No change to Blueprint V3.2 or Handbook V2.2 named in the journals.
+
+### What I read (on the PR head, read by me)
+
+- The whole `src/` diff `recovery/main...68f13568` (14 product files + `src/lib/ui/use-hydrated.ts`): every change is `disabled={… || !hydrated}` on a listed button, plus `disabled:opacity-60` where it was missing. No server action, idempotency key, label, RLS or migration changed (F3-4). IMPLEMENTED (as code on the branch).
+- `src/lib/ui/use-hydrated.ts` whole: `useSyncExternalStore`, server snapshot `false`, client snapshot `true`; so the server HTML and the hydration pass render the buttons disabled and a component mounted later reads `true` at once.
+- `tests/e2e/support/write-tap.ts` whole (F3-3): listener before the click, 3 s bound after the click returns, `LostWriteTapError` at once; argument-less server-action polls (`"[]"` body) excluded (F3-R1 fix).
+- My own sweep of `onClick` buttons that call a server command on `/team` and `/field` (`team-client.tsx`, `field-client.tsx`, the section components, `src/components/signals`, `src/components/door`, `src/components/lifecycle`, `visit-lifecycle.tsx`): see answer (2).
+- Check runs on `68f13568` (list read by me): `app` 146626788023, `db` 146626787592, `e2e` 146626788165, `ui-screenshots` 146626787844, `staging` 146634984488, `codeql` 146626786231, all `success`. **`e2e` job log read by me:** «[team1-f3] button when the offer is first visible: {"readyState":"loading","hydrated":false,"disabled":true}», «✓ 253 … team1-f3-write-tap-before-hydration.spec.ts:36:5», «308 passed (10.8m)». Red on the base: probe #2273 (`86ed43eb`) `e2e` = `failure` (conclusion read; log not opened by me). F3-1 holds as evidence. I ran no tests.
+
+### Answers to `eng`'s review questions
+
+**(1) Is «not tappable until ready» right for «Fall übernehmen» and «Gegenzeichnen»?** Yes; clinically it is the safer state. Before the fix the failure was silent: a nurse who tapped «Fall übernehmen» believed she owned a case that nobody owned (continuity: first visit unplanned, nobody answerable), and a nurse who tapped «Gegenzeichnen» believed a report was countersigned that was not (documentation integrity; the report stays outside the countersigned set for billing). A visibly dimmed button turns this into a visible wait; the write itself is unchanged and server-side. Two residual points, neither a merge condition: (a) the dimmed state before hydration looks the same as «already busy», without words; acceptable for the normal case (well under a second; the CI run shows the precondition, its duration on phones is UNKNOWN); (b) if hydration never completes, the buttons stay dimmed with no explanation and no pointer to the fallback (named limit F3-5) → **CGR-343**.
+
+**(2) Is a clinical write on /team or /field missing from the list?** For the `/team` and `/field` views themselves: **no gap found**. Every `onClick` that calls a server command in the server HTML is guarded; the remaining command buttons are opened by a tap first (safety-alert form, visit no-show / interruption / outcome forms, interruption follow-up, admission objection reasons, decline, report correction), are reads (`SignalRunLine` «Erneut laden» calls `pollSignalRunState` only; `HintsUnavailableNotice` refresh), or are form submits (named limit in the PR body). The shared «Ich übernehme» on `SignalBanner` is guarded on `/operations` too. **Outside the listed views but under `/team`:** the sub-routes `/team/tagesplan` (`day-plan-client.tsx:178` switch, `:353` «confirm ticked», `:485`, `:490`, `:496` decisions), `/team/vorschlaege` (`suggestions-client.tsx:136`, `:235`, `:240`, `:251`) and `/team/einsatzgebiet` (`reach-client.tsx:147`) carry unguarded `onClick` writes; plus «Woche jetzt vorschlagen» on #2261 (`eng` F3-R2). Whether a tap is lost there before hydration is not measured (UNKNOWN; same mechanism by construction) → **CGR-342**, named follow-up; I read F3-2 as the `/team` and `/field` views, as `eng` and `po` did.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-342 | TEAM-1-F3 follow-up: write taps on `/team` sub-routes (named follow-up, not a merge condition) | advisory, S2 | The product rule «a write tap is never lost silently» (PO 2026-12-07) is enforced on the `/team` and `/field` views only. The day plan and the suggestions page confirm, reject or change planned assignments with `onClick` buttons that are in the server HTML and not guarded; a lost confirm leaves a nurse believing an assignment is settled that is still a proposal or still open (continuity). The rule is not yet stated for other routes with care writes. | `src/app/(protected)/team/tagesplan/day-plan-client.tsx:178,353,485,490,496`; `src/app/(protected)/team/vorschlaege/suggestions-client.tsx:136,235,240,251`; `src/app/(protected)/team/einsatzgebiet/reach-client.tsx:147`; `eng` F3-R2 (#2261 7481637952) | `po` names the scope of the rule for all routes with a care or planning write; the same `useHydrated()` guard on those buttons; one e2e per route with a throttled link asserting `disabled` before hydration and `tapWrite` after (as F3-1). |
+| CGR-343 | TEAM-1-F3 F3-5: hydration never completes (named limit) | advisory, S2 | If the page script fails or is blocked, every guarded button stays dimmed with no text. For «Ich übernehme» on a P1 signal, «Fall übernehmen» and «Gegenzeichnen» the nurse gets no cue that the app cannot act and that she must use the agreed fallback (reload, or reach the team another way). How often this happens on staging or real phones is UNKNOWN. | `use-hydrated.ts` (server snapshot `false`, no timeout); PR body «Named limits» | After a bound (value UNKNOWN; owner `po` with `uxa`) a visible line next to the dimmed buttons: page not ready, reload; the fallback wording for urgent cases is a `clinical`/organisation decision (UNKNOWN, not invented here). Evidence: e2e with JavaScript blocked asserts the line appears. |
+
+### Findings closed or met
+
+- F3-1 to F3-5 of the fixed residual list: met on `68f13568` for my scope (F3-1 red on base #2273 / green on head; F3-2 list complete for the two views; F3-3 `tapWrite` with poll exclusion; F3-4 no server change, `e2e` and `ui-screenshots` `success`; F3-5 limit named in the PR). These had no CGR ID.
+- No numbered CGR finding closed in this run. CGR-144, CGR-335 (S2) and CGR-336 to CGR-341 unchanged, open.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2272 TEAM-1-F3 | `68f13568` | `cra-gate: #2272 68f13568 clear` («Simulation, synthetic data»). Follow-ups CGR-342, CGR-343 (S2, before real persons), not merge conditions. TEAM-1 stays merged, not accepted: C8 (full `staging-smoke` incl. paths 23 and 24 without rerun, `ci-repeat` 10/10) is post-merge and not read by me. |
+
+### Decisions requested
+
+- **`po`:** (1) name CGR-342 and CGR-343 as follow-up items of TEAM-1-F3; (2) state the scope of the product rule «a write tap is never lost silently» for every route with a care or planning write (CGR-342); (3) TEAM-1 acceptance record names CGR-343 as a known limit until built.
+- **`uxa`:** wording and bound for the «page not ready» line (CGR-343), with `po`.
+- **`clinical` (named qualified person, D-27; not yet appointed) / organisation:** the fallback for urgent takes when the app cannot act (CGR-343); unchanged: QUAL1 matrix PROPOSED, `visit_overdue` thresholds (D-28) PROVISIONAL.
+- **`legal`, founder:** none.
+
+---
+
 ## 2026-12-06 09:41 CET: gate on **#2237** TEAM-2 «absence and release inside the own team» (A2, A3; CI chain and staging-smoke path 24), head `a994bbe93b47bff4f0b3cde8be9fe6044c9eba57`
 
 Scheduled run, gate start by `po` (FE-089 (2), FE-097, PO run 09:39). Package TEAM-2 of block TEAM (FE-153), brief `docs/agents/briefs/TEAM-2.md` (`approved`, option C), fixed residual list A1–A7 (FE-089 (3)); my gate scope A2, A3 (brief «Reviews»). I add no merge condition; findings below are named follow-ups. Gate: «Simulation, synthetic data». Not a clinical approval (D-27); QUAL1 matrix QAM-0.2 stays PROPOSED. Changed since my 04:45 section: #2219 TEAM-1 merged (`aad12b16`, not accepted, C8 open), #2248 TEAM-1-F2 merged (`185cf227`), role docs #2245–#2251 merged; no change to Blueprint V3.2, Handbook V2.2 or `OPEN_DECISIONS.md` named in the journals.

@@ -5,10 +5,12 @@ import { useState } from "react";
 import { closeCase, pauseCase, reopenCase, resumeCase } from "@/features/lifecycle/commands";
 import { CLOSE_REASONS, PAUSE_REASONS, REASON_LABEL, reasonError } from "@/features/lifecycle/rules";
 import type { CaseLifecycle } from "@/features/lifecycle/queries";
+import { useHydrated } from "@/lib/ui/use-hydrated";
 
 /** C1 on the /team case card: pause, resume, close (with reasons). Closed cases are listed separately for reopening. */
 /** `operations`: Operations closes (and, in the closed list, reopens); pausing stays with the team. */
 export default function CaseLifecycleControls({ item, operations = false }: { item: CaseLifecycle; operations?: boolean }) {
+  const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const router = useRouter();
   const [mode, setMode] = useState<"idle" | "pause" | "close">("idle");
   const [pending, setPending] = useState(false);
@@ -40,7 +42,7 @@ export default function CaseLifecycleControls({ item, operations = false }: { it
             <button type="button" onClick={() => setMode("pause")} className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold">Pausieren</button>
           )}
           {item.lifecycle === "paused" && !operations && (
-            <button type="button" disabled={pending} onClick={() => run(() => resumeCase({ caseId: item.case_id, idempotencyKey: crypto.randomUUID() }))}
+            <button type="button" disabled={pending || !hydrated} onClick={() => run(() => resumeCase({ caseId: item.case_id, idempotencyKey: crypto.randomUUID() }))}
               className="min-h-11 rounded-lg bg-emerald-800 px-3 font-bold text-white disabled:opacity-60">Fortsetzen</button>
           )}
           <button type="button" onClick={() => setMode("close")} className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold">Fall abschliessen</button>

@@ -11,6 +11,7 @@ import {
   type Decision, type ObjectionReason, type TeamProposal,
 } from "@/features/admission/rules";
 import { QUALIFICATION_LABEL } from "@/features/team/rules";
+import { useHydrated } from "@/lib/ui/use-hydrated";
 
 const field = "min-h-11 rounded-lg border border-stone-300 bg-white px-2";
 const primary = "min-h-11 rounded-lg bg-emerald-900 px-3 text-sm font-semibold text-white disabled:opacity-60";
@@ -109,6 +110,7 @@ const DECISION_LABEL: Record<Decision, string> = {
 };
 
 function ProposalCard({ proposal: p }: { proposal: TeamProposal }) {
+  const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [objecting, setObjecting] = useState(false);
@@ -146,7 +148,7 @@ function ProposalCard({ proposal: p }: { proposal: TeamProposal }) {
       {p.my_stance === "objection" && p.my_reason && <p className="text-xs">Dein Einwand: {OBJECTION_LABEL[p.my_reason]}</p>}
       <div className="flex flex-wrap gap-2">
         {availableDecisions(p).map((d) => (
-          <button key={d} type="button" disabled={pending}
+          <button key={d} type="button" disabled={pending || !hydrated}
             className={d === "consent" ? primary : secondary}
             onClick={() => (d === "objection" ? setObjecting(true) : decide(d))}>
             {DECISION_LABEL[d]}
