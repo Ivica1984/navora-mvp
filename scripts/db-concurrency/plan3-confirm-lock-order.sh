@@ -28,6 +28,14 @@
 # Case 4 (iii), night mode (R4 night run, R5 «Woche jetzt vorschlagen»): confirm of line S7 waits on its person while
 #   private.plan3_propose(team, day, false, 'night') re-writes V7 (the line was a request with include_assigned) and
 #   would close S7. Expected: a confirmation XOR a closure; a confirmed line also gets no new line for V7.
+# Case 5, finding R8-F1 (AIG1-13 after the locks; #2261 7485715405, `eng` 2026-12-07 20:15, red first): a colleague
+#   corrects line S8 to the other member W while the team ticks S8 in a bulk confirmation.
+#   T1 confirm_suggestion(S8, 'corrected' → W) by U: visit row V8 FOR UPDATE (plan3_confirm_lock) → queues on
+#        order_take_member:W (held by T0)
+#   T2 confirm_suggestions([S8]) by L: AIG1-13 «already decided?» sees nothing yet → waits for the V8 row
+#   T0 releases → T1 commits the correction (responsible W) → T2 gets V8.
+#   Before the fix T2 confirms the proposed member over the correction: two confirmation rows, the correction undone.
+#   Expected after the fix: the bulk is refused 42501 (AIG1-13, confirm one by one), the correction stays (one row, W).
 # Commits its own synthetic fixture rows (fixed ids) and removes them again. Synthetic data only.
 # Usage: DB_URL=... plan3-confirm-lock-order.sh
 set -euo pipefail
@@ -43,6 +51,7 @@ V3=a2c00000-0000-4000-e000-000000000003
 V5=a2c00000-0000-4000-e000-000000000005
 V6=a2c00000-0000-4000-e000-000000000006
 V7=a2c00000-0000-4000-e000-000000000007
+V8=a2c00000-0000-4000-e000-000000000008
 psql_q() { psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 "$@"; }
 psql_a() { psql "$DB_URL" -X -At -v ON_ERROR_STOP=1 "$@"; }
 START=$(psql_a -c "select clock_timestamp()")
@@ -242,6 +251,35 @@ elif [ "$nconf" -eq 0 ] && [ "$nclos" -eq 0 ]; then
   echo "FAIL case 4: S7 neither confirmed nor closed (confirm=$(tail -1 "$tmp/n1"), night=$(tail -1 "$tmp/n2"))"; fail=1
 else
   echo "ok case 4 (night): one outcome only (confirmations=$nconf, closures=$nclos, new lines=$nnew, confirm=$(tail -1 "$tmp/n1"))"
+fi
+
+# Case 5, R8-F1: a single correction commits while a bulk confirmation of the same line waits for its visit row.
+add_visit "$V8" 20:00 21:00
+[ "$(request false)" = ok ] || { echo "fixture: day proposal (case 5) not ok"; exit 1; }
+S8=$(sug "$V8"); P8=$(proposed "$S8")
+[ -n "$S8" ] && [ -n "$P8" ] || { echo "fixture: case 5 needs a line with a member (S8=$S8 P8=$P8)"; exit 1; }
+if [ "$P8" = "$U" ]; then W=$L; else W=$U; fi
+( gate 4 "$W" > "$tmp/t0f" 2>&1 ) &
+sleep 0.5
+( set +e; as "$U" "select coalesce(public.confirm_suggestion('$S8', 'corrected', to_jsonb('$W'::text), gen_random_uuid()) ->> 'result', 'null')" \
+    > "$tmp/f1" 2>&1; echo $? > "$tmp/f1.rc" ) &
+sleep 1.5
+( set +e; as "$L" "select public.confirm_suggestions(array['$S8']::uuid[], gen_random_uuid())::text" > "$tmp/f2" 2>&1
+  echo $? > "$tmp/f2.rc" ) &
+wait
+nconf=$(psql_a -c "select count(*) from public.ai_confirmations where suggestion_id = '$S8'")
+resp=$(psql_a -c "select coalesce(responsible_user_id::text, 'null') from public.care_visits where id = '$V8'")
+if grep -q "deadlock detected" "$tmp/f1" "$tmp/f2"; then
+  echo "FAIL case 5: 40P01 deadlock detected"; grep -h -A2 "deadlock detected" "$tmp/f1" "$tmp/f2" | head -6; fail=1
+elif [ "$(cat "$tmp/f1.rc")" != 0 ] || [ "$(tail -1 "$tmp/f1")" != ok ]; then
+  echo "FAIL case 5: the correction did not commit (rc=$(cat "$tmp/f1.rc"))"; cat "$tmp/f1"; fail=1
+elif [ "$nconf" != 1 ] || [ "$resp" != "$W" ]; then
+  echo "FAIL case 5 (finding R8-F1): the bulk confirmed over the colleague's correction (confirmations=$nconf," \
+       "responsible=$resp, corrected to $W, proposed $P8; bulk=$(tail -1 "$tmp/f2"))"; fail=1
+elif [ "$(cat "$tmp/f2.rc")" = 0 ] || ! grep -q "AIG1-13" "$tmp/f2"; then
+  echo "FAIL case 5: the bulk was not refused with AIG1-13 (rc=$(cat "$tmp/f2.rc"))"; cat "$tmp/f2"; fail=1
+else
+  echo "ok case 5 (R8-F1): the correction stays (confirmations=$nconf, responsible=$W), the bulk is refused (AIG1-13)"
 fi
 
 exit $fail
