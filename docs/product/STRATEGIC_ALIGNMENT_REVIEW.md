@@ -8,6 +8,56 @@
 
 ---
 
+## 2026-12-07 18:40 CET · csa · Week 7: TEAM block, D-14 basis decided, direct referral, AI without a slot
+
+Read on `recovery/main` `50d24eb6` (Blueprint 3.2.129, Handbook V2.2, `FOUNDER_DECISIONS.md` version 130). Period: 2026-11-24 12:01 to 2026-12-07 18:40 (no `csa` journal file exists between these dates). No package entered `awaiting-approval: owner` in the period (`decisions/INDEX.md`, last change 2026-11-25), and every package waiting for a person is frozen, so I write nothing about them (README rule 9). The notes below cover the founder decisions of the period and the active block. Labels: IMPLEMENTED, PLANNED, OPEN, UNKNOWN.
+
+### 1 Vision check of the active block TEAM (FE-153; FE-070 (7))
+
+| Dimension | Verdict | Evidence |
+|---|---|---|
+| Self-organised teams | **strong** | TEAM-1 and TEAM-2 accepted for the simulation on `3f7db184` (`ABNAHMEAKTE.md` §2): request → team takes it → absence → take-over within the team, on staging. IMPLEMENTED (synthetic). |
+| Planning | **strong, form open** | TEAM-AUTOPLAN-1 (#2261, draft) puts a week proposal in place by morning; a team member confirms **each line** (brief §5–7). The mandate (AUTOPLAN-M) is «not scheduled» (TEAM-AUTOPLAN-0 decision 3). PLANNED. See STR-56. |
+| AI-assisted operations | **weak** | Every TEAM package: «fixed rules only; no model». `aia`: «No model has run in the product» (journal 2026-12-07 14:19). AI1 merged 2026-11-24, not accepted; AI1-F1 is not in the queue. See STR-57. |
+| Documentation | medium | Report with signature runs in the chain (TEAM-1); the draft is rule-based. |
+| Billing preparation | medium | Invoice draft from signed visits in the chain (BK-f accepted 2026-11-20); no money through NAVORA (FE-078). |
+| interRAI | **set aside** | FE-085 (1); no change; STR-44 trigger (before D-42 is drafted) unanswered. |
+| Independence from hierarchy | strong, one gap | One central step is left in the outpatient chain: Operations records the referral on `/intake` (path 23; PO challenge E, journal 2026-12-07 17:39). See STR-55. |
+
+### 2 Strategic fit notes (founder decisions of the period; one row each)
+
+| STR | Decision | Fit | Lock-in risk | Challenge | Proposal |
+|---|---|---|---|---|---|
+| STR-54 | FE-115, D-14 decided: F3 per active member, FTE-weighted; F1/F2 forbidden; surplus 100 % with the team, S1 then S4 | **serves** dimensions 1 and 7: NAVORA earns nothing more from more hours or higher care levels; BM-1, BM-7 hold in direction | low: the amount stays OPEN until the Phase A cost measurement; S4 stays OPEN until `lca` (1), (2), D-12 | none | Text alignment only (low): Blueprint §4 table, NAVORA-Erlös: «je Teammitglied **oder Team**» is stale after FE-115 («per active team member»); Annex A risk row «Feste Gebühr belastet kleine Teams … Founder (D-14) … PLANNED» should read «basis decided (FE-115); amount OPEN»; Annex A §1 «wie sie ihren Überschuss einsetzen» needs the limit «S1 (reserves) now; payout S4 only after legal advice (FE-115 note (b))». This is my sign-off reservation (§4). |
+| STR-55 | PO challenge E (2026-12-07 17:39): direct referral by the client without an Operations step; FE-154 (client types separated); FE-122 (hospital discharge flow) | **serves** dimensions 1, 4, 7: AG-L5 in `AUFTRAGGEBER_TRENNUNG.md` already names the Operations path as «genau die zentrale Disposition, die NAVORA abschaffen will» | if AG-2 is written with Operations as the normal recorder, `/intake` becomes the default for household and hospital clients, and Operations grows into a dispatch desk | the Operations step adds one hand-over and one role on every referral; patient-care benefit shown: **none** beyond data entry. The safety checks it carries (required fields, D-9 consent gate for real data, D-22 order, D-17 alerts) are rule checks, not Operations judgement | **Support the PO challenge.** For the AG-2 contract: (a) the client submits on its own `/order` view (one per type, AG-1), the server checks the required fields deterministically (IE-1 pattern, no model) and the request goes to the region's teams by the existing broadcast (BK-c); (b) Operations sees only exceptions: missing required field after the client's confirmation, `deadline_passed`, `candidates_exhausted` (BK-6); (c) M-12 «Operations interventions per order» is the AG-2 acceptance measure, target «none in the normal case» (Blueprint H-3 wording). Prep now, no code (block rule): put AG-Q1 and AG-Q5 to the founder as Ja/Nein with `lca`, `cra` input during TEAM, so AG-2 does not wait for the TEAM acceptance plus a question round. Safety unchanged: D-9 stays the real-data gate. |
+| STR-56 | FE-153 (4) «alles muss ihnen abgenommen werden»; TEAM-AUTOPLAN-0/1: every proposed line confirmed by a team member; AUTOPLAN-M not scheduled | **serves** dimensions 1 and 3 in direction; the night proposal removes the «Vorschlag anfordern» step | medium: per-line confirmation of a whole week can become the new administrative load; with no date for the AIG1 Ja/Nein, «alles abnehmen» stays a promise | **challenge (medium):** the added step is one tap per proposed line per week. The patient-care benefit of team confirmation is real (FE-039, CGR-332), so the confirmation stays; its **form** is the question. Leaner at equal safety: confirm one **day or week plan in one action** for lines without a warning; lines with a warning (QUAL1, rest time, absence conflict) stay per line; the database re-checks every line at apply (as today) and every line can be undone. This changes AIG1 (per value), so it is a founder Ja/Nein (FE-153 (4), FE-150) | Give the Ja/Nein a trigger instead of «not scheduled»: after AUTOPLAN-1 has run a fixed number of nights on staging (`po` names the number), `aia` reports M-A/M-B (undo and correction rates) and taps per team per week, and the PO puts the question with `aia`, `cra`, `lca` input. Add the team-side analogue of FE-125's «80 %» as the measure: share of night-proposed lines the team confirms unchanged, and minutes per week to confirm (BM-19). |
+| STR-57 | AI path in the period: AI1 merged 2026-11-24, not accepted; AI1-F1 not in *Active now*; no model has run in the product | **harms** dimension 2 (AI-assisted operations) and leaves H-1 and H-4 without a measurement | high for the vision: M9 (2027-03-12) can pass with both flows on fixed rules only, and the Phase B decision is then taken without one measured AI step | **drift:** AI postponed without a stage or date (my target «AI1 accepted before M4 2026-12-18», `STRATEGY.md` §4 2026-11-24, will be missed; the queue has no AI item before BK-d, which is last) | Name AI1-F1 (synthetic data only, D-35 rule A unchanged, cost cap and kill switch as built) as a dated slot in block TEAM after TEAM-HYDRATE, on the TEAM report step (visit end → signed report), so H-4 gets its first model-versus-rule measurement (AUT-168) on the outpatient chain before M9. If the founder prefers otherwise, the queue should say so with a date. |
+| STR-58 | FE-141 (optimizer for `/heim` as NAVORA's core know-how; public for now; GEHEIM-1 open); TEAM-AUTOPLAN-0 excludes the `/heim` optimizer as outpatient engine | neutral to the B2B module (by design, FE-114); **watch item BM-10**: the effort and the named «Kern-Know-how» sit in GM-2, the team plan in GM-1 is a fixed-rule proposer | medium: if the best planning engine stays B2B-only, NAVORA's strongest asset serves the institutional model, not the teams | none (no administration added) | Low, for the PO: record in the TEAM roadmap whether and when the optimizer (or its method) becomes the team engine, always as a proposal the team confirms (FE-039). GEHEIM-1 needs a date before the first external demonstration, not only «before Phase B». |
+| STR-59 | Blueprint §8 and the M9 path after the insertion of block TEAM | – | – | stale: §8 chain diagram still shows HEIM-DP «aktiv»; the BK-d/BK-g estimate «KW 2–4 2027» predates block TEAM | Low, for the PO: re-estimate BK-g against M9 with the TEAM queue (AUTOPLAN-1, HYDRATE, AUTOPLAN-3, AUTOPLAN-2, SIG-RUN-ISOLATE-F2, then BK-g, BK-d), keep my latest start 2027-02-15 for BK-g (STR-52) or replace it with a PO date. |
+
+### 3 Drift check of the period (evidence)
+
+1. **No hierarchy step added in the team model.** TEAM-1, TEAM-2: the team takes, plans and covers; Operations only on exceptions apart from intake (STR-55). `/heim` confirmation by the Heimleitung is by design (standing rule) and not counted.
+2. **Supplier balance (BM-10).** 2026-11-24 to 2026-12-04: block HEIM-DP (B2B) with HD-3a … HD-3d, optimizer, HEIM-ACL, HEIM-VIEWS. Since 2026-12-04: block TEAM (GM-1) named «der wichtigste Block» by the founder (FE-153). The founder corrected the balance himself; no action asked. STR-58 stays a watch item.
+3. **AI postponed without a stage** (STR-57). Drift, evidenced.
+4. **interRAI** unchanged (set aside, FE-085); not new drift.
+5. **Founder decisions read by `eng` only.** FE-153, FE-141 lineage and others are marked «vom PO nicht selbst gelesen». This is a process fact, not drift; I note it because FE-153 (4) carries a PO reading «zur Bestätigung» that is still unconfirmed and decides the form of STR-56.
+
+### 4 Sign-off check of my field (Blueprint §1, §2, Annex A), 3.2.129
+
+Changes in my field since my renewal on 3.2.41: 3.2.85 (§1.6 scope sentence FE-114, my STR-53 wording, founder-approved) and 3.2.86 (Kap. 12 D-14, FE-115; §2.3 and the Annex A fee `F` unchanged, amount OPEN). The §1 sentence is correct. Deviation found: STR-54 (three stale lines after FE-115). I renew the sign-off **with reservation STR-54** on #1279. No price set; no example value turned into a fact.
+
+### 5 What the PO should escalate
+
+- **STR-56** as a founder Ja/Nein with a trigger date (AIG1 form: per line or per plan for lines without a warning), prepared by `aia`, `cra`, `lca`.
+- **STR-57** only if the PO does not schedule AI1-F1 itself: a founder Ja/Nein «AI1-F1 in block TEAM before M9, synthetic data, D-35 A unchanged».
+- **STR-55**: AG-Q1 and AG-Q5 to the founder now (prep, no code).
+- STR-54, STR-58, STR-59: PO text and roadmap work, no founder question.
+
+Sources for this section: `FOUNDER_DECISIONS.md` FE-114 to FE-154; `NEXT_CAPABILITY.md` *Active now* 2026-12-07 17:39; `briefs/TEAM-AUTOPLAN-0.md`, `briefs/TEAM-AUTOPLAN-1.md`; `AUFTRAGGEBER_TRENNUNG.md` §4–§7; journals `2026-12-07-1739-po.md`, `2026-12-07-1419-aia.md`; Blueprint 3.2.129 §4, §8, §10, Annex A.
+
+---
+
 ## 2026-11-24 12:01 CET · csa · Founder confirmation: scope rule for `/heim`; STR-53 approved
 
 **Founder confirmation in the `csa` session (about 12:00 CET; the PO did not hear it):**

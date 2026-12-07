@@ -105,9 +105,69 @@ echo "$out" | grep -qx 'b_rows_after_return=1/121' && echo "$out" | grep -qx 'b_
   && echo "ok - (b) the next evaluation of B records exactly one delay of 121 s; the line shows «heute verzögert»" \
   || { echo "not ok - (b) expected b_rows_after_return=1/121 and b_line_after=false/true/1"; fail=1; }
 
-echo "(c) migration 0206 applied a second time changes nothing"
-out=$(psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 <<SQL
+echo "(c) migration 0206 applied a second time changes nothing, while a scheduled evaluation is between its write and its commit"
+# CI-DEADLOCK-0206 (`po` 2026-12-07 17:39, ci 47861418903 job 146776221397): in CI the minute cron navora-sig1-signals runs
+# in the same database. Its transaction writes private.signal_evaluations (RowExclusiveLock) and, at commit, the deferred
+# recorder reads private.signal_evaluation_commits (AccessShareLock). The re-apply takes AccessExclusiveLock on
+# signal_run_delays and signal_evaluation_commits (alter table … enable row level security) before it reaches
+# «drop trigger … on private.signal_evaluations» (line 151): opposite order, deadlock. The writer below is a stand-in for
+# that cron transaction with the same lock sequence (write signal_evaluations, then commit through the deferred recorder),
+# on a synthetic id that is no organisation (never evaluated by the job, read by no reader), so the interleaving is forced
+# instead of left to the minute clock: the writer commits only once the re-apply is waiting for an AccessExclusiveLock on
+# private.signal_evaluations.
+ORG_W=d2060000-0000-4000-8000-000000000002
+writer_session() {
+  psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 <<SQL
+delete from private.signal_evaluations where organization_id = '$ORG_W';
+delete from private.signal_evaluation_commits where organization_id = '$ORG_W';
+delete from private.signal_run_delays where organization_id = '$ORG_W';
 begin;
+insert into private.signal_evaluations (organization_id, evaluated_at) values ('$ORG_W', pg_catalog.now())
+on conflict (organization_id) do update set evaluated_at = excluded.evaluated_at;
+create function pg_temp.wait_for_exclusive_waiter() returns boolean language plpgsql as \$\$
+begin
+  for i in 1..200 loop  -- at most 10 s
+    if exists (select 1 from pg_catalog.pg_locks l
+               where l.relation = 'private.signal_evaluations'::regclass and l.mode = 'AccessExclusiveLock'
+                 and not l.granted and l.pid <> pg_catalog.pg_backend_pid()) then
+      return true;
+    end if;
+    perform pg_catalog.pg_sleep(0.05);
+  end loop;
+  return false;
+end \$\$;
+select 'w_saw_waiter=' || pg_temp.wait_for_exclusive_waiter();
+commit;
+select 'w_committed=' || exists (select 1 from private.signal_evaluation_commits where organization_id = '$ORG_W');
+delete from private.signal_evaluations where organization_id = '$ORG_W';
+delete from private.signal_evaluation_commits where organization_id = '$ORG_W';
+delete from private.signal_run_delays where organization_id = '$ORG_W';
+select 'w_left=' || ((select count(*) from private.signal_evaluations where organization_id = '$ORG_W')
+                     + (select count(*) from private.signal_evaluation_commits where organization_id = '$ORG_W')
+                     + (select count(*) from private.signal_run_delays where organization_id = '$ORG_W'));
+SQL
+}
+wout_file=$(mktemp)
+writer_session > "$wout_file" 2>&1 &
+writer=$!
+for _ in $(seq 1 50); do  # until the writer holds its row lock on signal_evaluations (at most 10 s)
+  held=$(psql "$DB_URL" -X -At -c "select count(*) from pg_locks l join pg_stat_activity a on a.pid = l.pid
+    where l.relation = 'private.signal_evaluations'::regclass and l.mode = 'RowExclusiveLock' and l.granted
+      and a.query like '%wait_for_exclusive_waiter()%'")
+  [ "$held" != "0" ] && break
+  sleep 0.2
+done
+[ "$held" != "0" ] || { echo "not ok - (c) the writer session never wrote private.signal_evaluations"; exit 1; }
+cstatus=0
+out=$(psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 2>&1 <<SQL
+begin;
+-- The fix: before anything else (the fingerprint included), take every table lock the re-apply needs, in the order every
+-- writer takes them (signal_evaluations, then at commit signal_evaluation_commits, then signal_run_delays) and in the
+-- strongest mode the migration takes (alter table, drop trigger). The re-apply then waits, holding nothing, until a
+-- running evaluation has committed; no evaluation can start writing until it rolls back. The migration itself and the
+-- fingerprint are unchanged.
+lock table private.signal_evaluations, private.signal_evaluation_commits, private.signal_run_delays
+  in access exclusive mode;
 create function pg_temp.fp() returns text language sql as \$\$
   select md5(concat_ws('|',
     (select string_agg(pg_get_functiondef(p.oid) || coalesce(p.proacl::text, '') || coalesce(obj_description(p.oid, 'pg_proc'), ''),
@@ -136,8 +196,18 @@ select 'before=' || pg_temp.fp();
 select 'after=' || pg_temp.fp();
 rollback;
 SQL
-)
+) || cstatus=$?
+wait "$writer" || true
+wout=$(cat "$wout_file"); rm -f "$wout_file"
 echo "$out"
+echo "$wout"
+[ "$cstatus" = "0" ] \
+  && echo "ok - (c) the re-apply ran to its end next to the writer (no deadlock, no error)" \
+  || { echo "not ok - (c) the re-apply failed (psql exit $cstatus)"; fail=1; }
+echo "$wout" | grep -qx 'w_saw_waiter=true' && echo "$wout" | grep -qx 'w_committed=true' \
+  && echo "$wout" | grep -qx 'w_left=0' \
+  && echo "ok - (c) the writer committed after the re-apply waited for signal_evaluations, its recorder ran, its rows are removed" \
+  || { echo "not ok - (c) expected w_saw_waiter=true, w_committed=true and w_left=0 from the writer"; fail=1; }
 before=$(echo "$out" | sed -n 's/^before=//p')
 after=$(echo "$out" | sed -n 's/^after=//p')
 if [ -n "$before" ] && [ "$before" = "$after" ]; then

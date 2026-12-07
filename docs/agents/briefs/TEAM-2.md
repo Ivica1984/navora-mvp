@@ -3,7 +3,7 @@ id: TEAM-2
 title: Absence and release in the own team operable on staging (cover stays off)
 author: po
 status: approved
-updated: 2026-12-05
+updated: 2026-12-07
 ---
 
 # TEAM-2 — absence and release in the own team run on staging
@@ -95,3 +95,21 @@ Serves values 1, 2, 4 and 5: the team absorbs an absence itself, without a dispa
 **2026-12-06 10:39 Europe/Zurich (scheduled PO run; signal (b) [`cra-gate: #2237 a994bbe9 clear`](https://github.com/Ivica1984/navora-mvp/pull/2237#issuecomment-7454591344)):** **merged** at `a994bbe9` → `ef7ca484` ([record](https://github.com/Ivica1984/navora-mvp/pull/2237#issuecomment-7455289813); §4 conditions 1–7 met). PO status: **merged, not accepted.** Open for A7 (signal (d)): `ci` on `ef7ca484`; full `staging-smoke` incl. paths 23 and 24 without rerun (`staging-accounts` ran at `5f555aa5`, run 47631659550 `success`); Render app commit and database version (no migration); `ci-repeat` 10/10 inside the ADR-198 window. Named limits for the acceptance record: CGR-335 (S2, PLAN2 series path), AUT-328 (OPS1 only inside 24 h), AUT-323 (silent deputy at the next PLAN2 run); follow-ups CGR-340, CGR-341 (S3, test hardening; may go together with CGR-339). No merge condition added.
 
 **2026-12-06 11:39 Europe/Zurich (scheduled PO run; signal (d)):** A7 part 1 met: `ci` push 47634384640 on `ef7ca484` `success`. Open: full `staging-smoke` incl. paths 23 and 24 without rerun (`5f555aa5`: green only after rerun, path 18 first; `7cf90bc3` attempt 1 red at path 3), Render app commit and DB version, `ci-repeat` 10/10 ([PO reading](https://github.com/Ivica1984/navora-mvp/pull/2237#issuecomment-7456030704)). PO status: **merged, not accepted.**
+
+**2026-12-07 17:39 Europe/Zurich (scheduled PO run; signal (d): `ci-repeat` on `3f7db184` finished, `eng` report on #2272):** **A7 met; package `accepted`** for the simulation (gate «Simulation, synthetic data»; not released for real persons and data) on the named integrated commit **`3f7db184`**. Record: `docs/product/ABNAHMEAKTE.md` §2. PO did not run tests locally; every result below is read from the raw job logs or check runs.
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| A1 CI chain (e2e) | met | #2237 merged `ef7ca484`; `e2e` 10/10 in `ci-repeat` |
+| A2 uncovered stays visible | met | `cra-gate` clear [7454591344](https://github.com/Ivica1984/navora-mvp/pull/2237#issuecomment-7454591344) on `a994bbe9` |
+| A3 negative cases | met | same gate; QUAL1 matrix PROPOSED |
+| A4 staging path 24 | met | green in 47846266900 («take case» HTTP 200) |
+| A5 bounded and isolated | met | full `staging-smoke` 24/24, `FAILED_PATHS: 0` |
+| A6 no product change without cause | met | no screen changed in #2237; the F3 change is TEAM-1 C6 |
+| `ci` green on the merge commit | met | `ci` push 47846266892 on `3f7db184`: `app`, `db`, `e2e`, `ui-screenshots`, `staging` `success` |
+| `staging` job log | met | job 146736724069: «Remote database is up to date» (no migration in this package) |
+| full `staging-smoke` incl. the new path without rerun | met | 47846266900 on `3f7db184`, job 146726859812: «24 passed (40.0m)», `FAILED_PATHS: 0`, `RERUN_OUTCOME: skipped`; paths 23 and 24 included |
+| `ci-repeat` 10/10 (`db`, `e2e`) inside the ADR-198 window | met | 47859087838 on `3f7db184`, attempt 1, 22/22; window 16:51–17:19; `db` ×10 «Files=209, Tests=8866 … Result: PASS», `e2e` ×10 «308 passed», no failed, flaky or skipped line (all 20 raw logs read by `po`) |
+| Render app commit and database version | met | `staging-version` 47846266842: Render 0 commits behind `recovery/main`, «app and database match (migration 20261021000208)»; `eng` report [7488498794](https://github.com/Ivica1984/navora-mvp/pull/2272#issuecomment-7488498794) |
+
+AI label: fixed rules only; no model, no test substitute; synthetic data; D-35 rule A unchanged. Named follow-ups (no condition): TEAM-HYDRATE (brief written this run), CGR-335–CGR-339, AUT-328, TEAM-1-F1 window class.
