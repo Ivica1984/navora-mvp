@@ -68,14 +68,24 @@ test("C8 probe: «Fall übernehmen» tapped before hydration is not lost", async
     await route.continue();
   });
   await page.goto("/team#anfragen", { waitUntil: "commit" });
-  const timer = setTimeout(release, HOLD_MS);
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const offer = page.getByRole("article", { name: `Anfrage Teamsuche: ${TITLE}` });
     await expect(offer).toBeVisible();
     const take = offer.getByRole("button", { name: "Fall übernehmen" });
-    // Precondition of the probe: the button is painted but not yet hydrated (no React props on the element).
+    // Precondition of the probe: no JS chunk has loaded yet, so React has no root listener at all (a tap inside a
+    // still-dehydrated Suspense boundary *with* JS loaded is replayed by React; run 1 of this probe hit that case
+    // because the hold timer started at `commit`). The hold starts only now that the offer is painted.
+    // The App Router hydrates on `document`, so the container key is looked for there as well as on every element.
+    const reactLoaded = await page.evaluate(() =>
+      [document as object, ...Array.from(document.querySelectorAll("*"))].some((el) =>
+        Object.keys(el).some((k) => k.startsWith("__reactContainer$")),
+      ),
+    );
+    expect(reactLoaded, "probe precondition: no React root before the tap").toBe(false);
     const hydratedBefore = await take.evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps$")));
     expect(hydratedBefore, "probe precondition: the tap lands before hydration").toBe(false);
+    timer = setTimeout(release, HOLD_MS);
 
     await take.click();
     await page.waitForLoadState("load");
@@ -89,7 +99,7 @@ test("C8 probe: «Fall übernehmen» tapped before hydration is not lost", async
       await expect(offer).toHaveCount(0);
     }
   } finally {
-    clearTimeout(timer);
+    if (timer) clearTimeout(timer);
     release();
     await page.unroute(/\/_next\/static\/chunks\//);
   }
