@@ -25,6 +25,9 @@ function psql(sql: string): string {
   return execFileSync("psql", [DB_URL, "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" }).trim();
 }
 
+// AUT-337: the pre-hydration case gets its own team (key 3900, day +4), so its run and its line touch no other case.
+const HYDRATION = 3900;
+const HOLD_MS = 3_000;
 const teamOf = (width: number) => `00000000-0000-4000-8214-00000000${String(width).padStart(4, "0")}`;
 const caseOf = (width: number) => `00000000-0000-4000-8214-00000001${String(width).padStart(4, "0")}`;
 
@@ -47,7 +50,7 @@ function fixture(day: string, width: number) {
         where not exists (select 1 from public.care_visits where case_id = '${caseOf(width)}');`);
 }
 function cleanup() {
-  for (const width of [1440, 390]) {
+  for (const width of [1440, 390, HYDRATION]) {
     psql(`update public.care_visits set status = 'cancelled' where case_id = '${caseOf(width)}' and status = 'planned'`);
   }
 }
@@ -143,6 +146,68 @@ for (const [width, offset] of [[1440, 6], [390, 5]] as const) {
     await expect(days).toHaveCount(7);
   });
 }
+
+// AUT-337 (`aia` review 149; same pattern as the «Fall übernehmen» finding 7472056668, probe #2268): on a slow phone the
+// server HTML is painted before React has hydrated the strip. A tap on «Woche jetzt vorschlagen» in that window must not be
+// lost silently: the week is proposed (the tap posts natively) and the state line says so. The JS chunks are held back
+// until the tap has landed, which makes the window deterministic (technique of probe #2268).
+test("TEAM-AUTOPLAN-1 R5 at 390 px: «Woche jetzt vorschlagen» tapped before hydration is not lost (AUT-337)", async ({ page }) => {
+  test.setTimeout(120_000);
+  const day = zurichDay(Date.now(), 4);
+  fixture(day, HYDRATION);
+  const url = `/team/tagesplan?team=${teamOf(HYDRATION)}`;
+  const memberRuns = () =>
+    psql(`select count(*) from public.team_plan_night_runs where team_id = '${teamOf(HYDRATION)}' and trigger = 'member'`);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, VIEWER);
+  await page.goto(url);
+  await expect(page.getByRole("heading", { name: `Testteam Woche ${HYDRATION}` })).toBeVisible();
+  await page.getByTestId("day-plan-switch").click();
+  await expect(page.getByTestId("week-propose")).toBeVisible();
+  expect(memberRuns()).toBe("0");
+
+  let release!: () => void;
+  const released = new Promise<void>((r) => (release = r));
+  await page.route(/\/_next\/static\/chunks\//, async (route) => {
+    await released;
+    await route.continue();
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await page.goto(url, { waitUntil: "commit" });
+    const propose = page.getByTestId("week-propose");
+    await expect(propose).toBeVisible();
+    // Precondition: no React root yet, so the tap lands before hydration (probe #2268).
+    const reactLoaded = await page.evaluate(() =>
+      [document as object, ...Array.from(document.querySelectorAll("*"))].some((el) =>
+        Object.keys(el).some((k) => k.startsWith("__reactContainer$")),
+      ),
+    );
+    expect(reactLoaded, "precondition: no React root before the tap").toBe(false);
+    timer = setTimeout(release, HOLD_MS);
+
+    await propose.click();
+    await page.waitForLoadState("load");
+
+    // The rule: the tap is carried out. One member run exists and the state line names it; the line waits on its day.
+    await expect.poll(memberRuns, { message: "the tap on «Woche jetzt vorschlagen» was lost silently", timeout: 15_000 }).toBe("1");
+    const strip = page.getByTestId("week-strip");
+    await expect(strip.getByTestId("week-strip-state")).toHaveText(/^Vorschlag von heute, \d{2}:\d{2} \(im Team angefordert\)$/);
+    await expect(strip.locator(`[data-testid="week-strip-day"][data-date="${day}"]`).getByTestId("week-strip-day-text")).toHaveText("1 offen");
+    await noSideScroll(page);
+  } finally {
+    if (timer) clearTimeout(timer);
+    release();
+    await page.unroute(/\/_next\/static\/chunks\//);
+  }
+
+  // AUT-338: a second tap with the same page (same server-rendered key, or a new one within the minute) writes no second run.
+  await page.reload();
+  await page.getByTestId("week-propose").click();
+  await expect(page.getByTestId("week-propose-error")).toHaveText("Die Woche wurde eben erst vorgeschlagen. Bitte in einer Minute noch einmal.");
+  expect(memberRuns()).toBe("1");
+});
 
 test("TEAM-AUTOPLAN-1 R6: a person of another organisation reads none of the team's week (PLAN3-8)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
