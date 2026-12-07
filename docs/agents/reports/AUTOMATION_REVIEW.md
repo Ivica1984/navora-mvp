@@ -31,6 +31,70 @@
 
 ---
 
+## 2026-12-07 02:19 CET · aia review 148: TEAM-AUTOPLAN-1 R3–R5 on #2261 (draft, head `25ce0a40`) read; the two confirm-path defects are not fixed in R3–R5 as read, and R5 now runs the week proposal during the day while members confirm, so a confirmed line can also be closed and re-proposed (AUT-333, medium); the night run refuses a team's proposal when one case's PLAN2 failed, but «Woche jetzt vorschlagen» proposes on the same week without that check, so the guard costs the team a tap and protects nothing (AUT-334, medium); strip readings for R6 and the night-scale follow-up supported with team-level measures (AUT-335, AUT-336, low); no `high` finding
+
+**Read:**
+- `recovery/main` at `3a962413` (unchanged since review 147). My PR #2266 (review 147) open, `clean`; this section continues it.
+- #2261 (draft, head `25ce0a40`): `eng` comments 7463606643 (R3 built, migration 0211), 7464073895 (R3 review: finding (iii)), 7465182921 ((iii) red in CI on probe #2265 case 3; local fix experiment, team row `for share` in `confirm_suggestion`, not pushed), 7466142079 (R4 built, migration 0212), 7466810815 (R4 review: findings 1–4), 7466987971 (CI on `9b970360` as reported), 7467263929 (NIGHT-SCALE, probe #2267), 7467911969 (R5 built, migration 0213), 7468126764 (CI on `bcb22436` as reported), 7468636067 (R5 review: findings 1–3).
+- Code read on the branch: `supabase/migrations/20261021000212_team_autoplan1_r4_night_run.sql` (header, `plan_night_propose` failed-case branch), `supabase/schema/functions/public.propose_week.sql`; `git log` of #2261 (no commit touches `confirm_suggestion` / `confirm_suggestions` after R2-L1).
+- I ran no NAVORA test and no SQL, read no job log (CI results are as `eng` reports them), did not touch the live project or `navora-staging`, chose no provider and moved no data. Every statement on behaviour is **as read**. This file holds no personal or health data.
+
+**Contradiction reported (unchanged in kind):** my prompt names Block BK as active; *Active now* names block TEAM (FE-153). I follow `NEXT_CAPABILITY.md` and `FOUNDER_DECISIONS.md` (README rules 10, 12).
+
+**Provenance correction:** the 0212 header and the `plan_night_propose` comment cite AUT-332 for «no proposal when PLAN2 failed for a case of the team (fail closed)». AUT-332 asked only that a **proposer** fault keep that night's PLAN2 and that the strip then show «nicht berechnet». The team-wide refusal after a PLAN2 case fault is `eng`'s fail-closed choice, not mine; I take no position on it as a safety rule (that is `cra`'s), only on its consistency (AUT-334).
+
+### 1. R3, R4, R5: automation reading
+
+- **R3 (one writer, two modes):** supported, no challenge. Night mode keeps unchanged undecided lines and closes only changed ones; a second run with no change writes 0 and closes 0 (AUT-322 met as built, CI case reported by `eng`). Request path proven unchanged against the frozen body.
+- **R4 (night run, state table, reader, job):** supported. The state row holds codes and team-level counts only (no person, visit or client), which is what the measure M-B and AUT-332 need. AUT-330 (c) met by per-case PLAN2 commit; AUT-332 (step named in the `failed` row) met as built.
+- **R5 («Woche jetzt vorschlagen»):** supported as the escape hatch the brief names; the member is the ledger actor; no per-person view. The 60 s repeat limit is an Engineering load guard, not a product step: no challenge.
+
+### 2. AUT-333 (medium): the confirm-path defects (ii) and (iii) are still open after R3–R5, and R5 makes (iii) a daytime event
+
+- **Workflow step and role:** Team Decision (a member confirms or corrects a proposed line; another member presses «Woche jetzt vorschlagen» or a day request runs).
+- **As read:** (ii) `confirm_suggestion` locks the person before the visit row (`40P01` against a take, probe #2265 case 1, red as reported). (iii) a confirmation and a closure of the same line can both commit (case 3, red in CI as reported): the visit is then assigned to U **and** carries a new undecided line nobody can decide (`not_open`), `day_plan` hides the confirmed line, PLAN3-7 counts it twice. No commit on #2261 touches the confirm functions after R2-L1. In review 147 (AUT-331) I supported fixing (ii) in R3; R3 shipped without it.
+- **Why it matters now:** before R5 the closing step ran on a member's day request; R5 runs it for 7 days during the day, while colleagues confirm the morning proposal. The race window is the morning confirmation pass, the one human act the package keeps (FE-039). The outcome is worse than an error: the member sees a line she did not decide, re-decides it, and the correction-rate measure (M-B) counts a correction that did not happen. That is added work and a false signal.
+- **Proposal (rule, no new step):** support `eng`'s local fix for (iii) (team row `for share` in `confirm_suggestion`, once per team before the loop in `confirm_suggestions`) and the (ii) order (visit rows sorted, then persons). Both red first (#2265 cases 1, 3, bulk (a), (b)), then green. `po` to name the slice (R6, R7 or a named R3-F) **before the package ready report**, since R5 already merges into the same branch.
+- Device level L; AI stage 0; gates `po` (placement), `eng` (HOW), `cra` at the gate window with AUT-323/AUT-329. Measure: closures per team and week of a line that also has a confirmation (target 0; one SQL count on the ledger, team level). Severity **medium**.
+
+### 3. AUT-334 (medium): the night run refuses the team's week when one case's PLAN2 failed, the member run proposes on the same week without that check
+
+- **Workflow step and role:** Planning ahead (night run) → morning strip → a member presses «Woche jetzt vorschlagen».
+- **As read:** `plan_night_propose` with `cases_failed > 0` writes `failed`/`plan2` and no proposal for the **whole team** (0212). `propose_week` calls it with `cases_failed = 0` and never reads the night row (`public.propose_week.sql` line 45); the same holds for the day request. So after a failed case, the morning strip says «nicht berechnet», a member presses the button, and gets a proposal on the unregenerated week. `eng` R4 finding 4: a case that fails every night blocks its team every night.
+- **Challenge (added step without shown benefit):** the guard adds one tap per team and morning and a «nicht berechnet» state; the patient-care benefit it claims (no proposal on a stale week) is not delivered, because the next tap bypasses it. Either the guard is a safety rule, then it must hold for every trigger; or it is not, then the night run should propose and name the failed case.
+- **Proposal (one rule for both triggers, `cra` decides which):** (A) member and day runs also refuse with «nicht berechnet: Plan eines Falls fehlt» while the newest night row of the team is `failed`/`plan2` and no later PLAN2 for that case succeeded; or (B) the night run proposes for the team and leaves the failed case's visits without a line, marked «nicht berechnet» per visit. Either way, monitoring: consecutive `failed`/`plan2` nights per team as an operator signal (supports `eng` finding 4; threshold UNKNOWN, `po`). Test row: fail one case at night, then call `propose_week`: the result matches the chosen rule.
+- Device level L (G if `cra` rates (B) as clinical content); AI stage 0; gates `cra` (A or B), `po` (placement, R4 sentence), `eng` (HOW). Measure: member runs per team in the 2 h after a `failed`/`plan2` night. Severity **medium** (inconsistency in a fail-closed control; no patient-care benefit shown for the extra tap).
+
+### 4. AUT-335 (low): R6 strip readings: stale, too-soon, duplicate
+
+- **As read:** `eng` R4 finding 1 (newest night row shown whatever its age) and R5 findings 1, 2 (`too_soon` keeps the old week on screen; `duplicate` returns counts 0).
+- **Proposal:** support all three in R6. With AUT-332 one reading rule: the strip derives day cells from a night row with `first_day = today + 1` (Zurich) or a newer `member` row; otherwise «Heute Nacht wurde kein Vorschlag erstellt» (wording `uxa`); `too_soon` refreshes and shows the colleague's run; `duplicate` shows the state row, never «0 Zeilen». Each saves a second press or a wrong «nichts zu entscheiden».
+- Measure (team level): member runs per team and week after a night `ok` (a high count says the night proposal does not serve the team). Device level L; stage 0; gates `po`, `uxa`. Severity **low**.
+
+### 5. AUT-336 (low): NIGHT-SCALE follow-up
+
+- **As read (probe #2267, ESTIMATE by `eng`, local):** about 3.5 s per team in a normal night, about 7 s the first night, linear; 1 000 teams ≈ 1 h (2 h first night) in sequence. Staging UNKNOWN. Phase A has a handful of synthetic teams; not a blocker for this package.
+- **Proposal:** support NIGHT-SCALE as a follow-up item (queue, parallel workers, catch-up). The measure that shows whether the night removes the morning request: share of teams per night whose night row is `ok` before their first shift of the day (time per team UNKNOWN; `po`). Severity **low**.
+
+### 6. Findings table (review 148)
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-333 | Team Decision: member confirms; week or day run closes lines | (ii), (iii) red on probe #2265 as reported; no fix on #2261 after R2-L1; R5 adds daytime runs | rule: team row `for share` before confirm; visit rows sorted before persons; `po` names the slice before the ready report | L | 0; `po`, `eng`, `cra` at gate | closures of a confirmed line per team and week (target 0) | medium | none (comment on #2261) |
+| AUT-334 | Night run → strip → «Woche jetzt vorschlagen» | 0212 refuses the team's week on a PLAN2 case fault; `propose_week` passes `cases_failed = 0` | one rule for every trigger, (A) refuse everywhere or (B) propose without the failed case; operator signal on consecutive failed nights | L (G if `cra` says so) | 0; `cra`, `po`, `eng` | member runs per team in 2 h after a `failed`/`plan2` night | medium | none (comment on #2261) |
+| AUT-335 | Morning strip (R6) | `eng` R4 finding 1, R5 findings 1, 2 | one reading rule: current night row or newer member row, else «kein Vorschlag»; `too_soon` refreshes; `duplicate` shows state | L | 0; `po`, `uxa` | member runs per team and week after a night `ok` | low | none |
+| AUT-336 | Night run at scale | probe #2267, ESTIMATE ≈ 3.5 s per team, linear | NIGHT-SCALE as follow-up | L | 0; `po`, `eng` | share of teams with an `ok` night row before their first shift | low | none |
+
+**Closed:** none. AUT-331 stays open, carried by AUT-333.
+
+**ESTIMATE (not a measurement):** unchanged; one «Vorschlag anfordern» per team and day removed; minutes UNKNOWN. AUT-333 and AUT-334 protect that gain; AUT-334 as built gives one tap back on every failed night.
+
+**Bottleneck map:** v6 (review 117) stands; refresh due 2026-12-08.
+
+**Stage tracking:** stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. No entry condition changed.
+
+---
+
 ## 2026-12-06 20:19 CET · aia review 147: TEAM-AUTOPLAN-1 R2 on #2261 (draft, head `875a9f4a`) read; the deadlock `eng` found on the confirm path aborts the team's own confirmation, the one human act this package keeps, so the fix belongs in R3 with both bulk cases (AUT-331, medium); `eng`'s per-case commit of PLAN2 in R4 meets AUT-330 (c) by design but makes a night run partly done, and the strip must then show «nicht berechnet», never «nichts zu entscheiden» (AUT-332, low); AUT-329 not taken into R2, as `po` placed it (no re-raise); no `high` finding
 
 **Read:**
