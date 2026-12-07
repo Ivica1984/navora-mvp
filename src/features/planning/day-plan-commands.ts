@@ -9,7 +9,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { qualificationRefusal, type CommandResult } from "@/lib/commands/result";
 import { errorFields, logEvent } from "@/lib/log";
-import { dayPlanRefusalText } from "./day-plan-labels";
+import { dayPlanRefusalText, WEEK_REFUSAL_CODES, weekRefusalText } from "./day-plan-labels";
 
 const MESSAGES = {
   invalid: "Ungültige Eingabe.",
@@ -84,6 +84,47 @@ export async function proposeDayPlan(input: unknown): Promise<ProposeResult> {
   if (r.result === "refused") {
     const reason = typeof r.reason === "string" ? r.reason : "";
     return { ok: false, error: dayPlanRefusalText(reason), reason };
+  }
+  return { ok: false, error: r.result === "rejected" ? MESSAGES.rejected : MESSAGES.failed };
+}
+
+/**
+ * TEAM-AUTOPLAN-1 R5 «Woche jetzt vorschlagen» (migration 0213, `public.propose_week`): an active member runs the night
+ * proposal of her own team now (days +1..+7, mode night: unchanged lines are kept, only changed ones re-written). The
+ * database decides who may (PLAN3-8, LEAVE1-3) and refuses with codes; `too_soon` is the per-team repeat limit (one run
+ * that did work per 60 seconds). Counts only reach the screen; no person.
+ */
+export type ProposeWeekResult =
+  | { ok: true; days: number; lines: number; kept: number; notFound: number }
+  | { ok: false; error: string; reason?: string };
+
+export async function proposeWeek(input: unknown): Promise<ProposeWeekResult> {
+  const p = z.object({ teamId: z.uuid(), idempotencyKey: z.uuid() }).safeParse(input);
+  if (!p.success) return { ok: false, error: MESSAGES.invalid };
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.rpc("propose_week", {
+    p_team_id: p.data.teamId,
+    p_idempotency_key: p.data.idempotencyKey,
+  });
+  if (error) {
+    logEvent("warn", "command.failed", { op: "propose_week", ...errorFields(error) });
+    if (error.code === "42501") return { ok: false, error: MESSAGES.rejected };
+    return { ok: false, error: error.code === "22023" ? MESSAGES.invalid : MESSAGES.failed };
+  }
+  const r = data && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
+  if (r.result === "ok" || r.result === "duplicate") {
+    revalidatePath("/team/tagesplan");
+    revalidatePath("/team/vorschlaege");
+    return {
+      ok: true,
+      days: Number(r.days ?? 0),
+      lines: Number(r.lines ?? 0),
+      kept: Number(r.kept ?? 0),
+      notFound: Number(r.not_found ?? 0),
+    };
+  }
+  if (typeof r.result === "string" && WEEK_REFUSAL_CODES.includes(r.result)) {
+    return { ok: false, error: weekRefusalText(r.result), reason: r.result };
   }
   return { ok: false, error: r.result === "rejected" ? MESSAGES.rejected : MESSAGES.failed };
 }

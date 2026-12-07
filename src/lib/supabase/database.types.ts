@@ -3965,6 +3965,9 @@ isOneToOne: false
 "propose_visit_responsible":
 { Args: { "p_idempotency_key": string,"p_visit_id": string }; Returns: Json
                            },
+"propose_week":
+{ Args: { "p_idempotency_key": string,"p_team_id": string }; Returns: Json
+                           },
 "push_dispatch_claim":
 { Args: { "p_limit"?: number }; Returns: {
               "auth_secret": string,"endpoint": string,"kind": string,"p256dh": string,"ref_id": string,"subscription_id": string

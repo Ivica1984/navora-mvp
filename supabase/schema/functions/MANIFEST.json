@@ -1351,6 +1351,19 @@
         "not private.access_ended((select auth.uid()))",
         "private.is_org_member(t.organization_id) and private.is_team_member(t.id)"
       ]
+    },
+    {
+      "name": "public.propose_week",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.begin_command('propose_week', p_idempotency_key)",
+        "private.is_org_member(org) or not private.is_team_member(p_team_id)",
+        "pg_advisory_xact_lock(hashtext('navora.propose_week'), hashtext(p_team_id::text))",
+        "x.status in ('ok', 'failed')",
+        "private.plan_night_propose(gen_random_uuid(), p_team_id, 'member', clock_timestamp(), 0, 0, null)",
+        "private.end_command("
+      ]
     }
   ]
 }
