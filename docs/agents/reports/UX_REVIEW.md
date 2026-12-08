@@ -6,6 +6,31 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-12-08 06:40 CET · `uxa`: gate on ORDER-CAP #2300 `793ae9d9` (clear, simulation); UXR-416
+
+**Start.** Gate start by `po` (PO run 06:39, window [7507298351](https://github.com/Ivica1984/navora-mvp/pull/2300#issuecomment-7507298351)); ready report [7507243842](https://github.com/Ivica1984/navora-mvp/pull/2300#issuecomment-7507243842). Gate line posted: [#2300 7507330121](https://github.com/Ivica1984/navora-mvp/pull/2300#issuecomment-7507330121), `uxa-gate: #2300 793ae9d9 clear`, gate «Simulation, synthetic data».
+
+**What changed since my 05:42 section:** #2306 merged (`a5b8519f`). #2300 left draft; head `793ae9d9`; `src` unchanged since `7894171c` (the commits after it are `eng` docs). #2304 unchanged on `8c8d1b9a` (my gate stands; it waits for `cra`). No file under `src/app` or `src/components` changed on `recovery/main`.
+
+**Read:** `git diff recovery/main...793ae9d9 -- src` (`order/page.tsx`, `features/orders/rules.ts`, `queries.ts`, `api/order/days/route.ts`). Six check runs on `793ae9d9` read as `success` via the API; I ran no test. Screenshots not viewed (`ui-screenshots` exists; the proxy refuses its download host).
+
+### Gate ORDER-CAP (#2300 `793ae9d9`): clear
+
+- OC3 older-orders line and the empty case «Kein laufender, kommender oder kürzlich beendeter Auftrag.»: final as written (my 05:40 decision).
+- OC4 red line: above the list (needs attention now), `role="alert"`, in text, not colour alone; the older line below the list (can wait). Plain wrapping paragraphs, no fixed width at 390 px. Word order and the missing report path stay follow-up UXR-415 (contact path UNKNOWN, `po`; `lca` informed, client-facing text without personal data).
+
+### Findings
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-416 | `/order`, client | low | In the cut case the heading reads «Ihre Aufträge (1000)» from the rows received, so the count in the heading looks complete; only the red line below says it is not. | #2300 `793ae9d9`, `src/app/(protected)/order/page.tsx:39` (`data.orders.length`) | §1 (what needs attention now), §4 (one number for one thing) | When `orderListNotices(...).incomplete` is set, the heading reads «Ihre Aufträge (1000 von 1002)» (cap-only case without counts: «Ihre Aufträge (mindestens 1000)»). Unit or e2e assertion on the degrade path. | report |
+
+No severe or high finding; no issue opened. **Closed:** none (UXR-407 closes only with its test on `recovery/main` after #2304 merges).
+
+**Still open:** UXR-412 to UXR-416; UXR-407 (PLANNED on #2304); UXR-408 to UXR-411; UXR-405, UXR-406; UXR-396, UXR-397; UXR-400 to UXR-404; UXR-391 to UXR-393; UXR-384 (founder question). Benchmark: already made today (00:41).
+
+---
+
 ## 2026-12-08 05:42 CET · `uxa`: gate on TEAM-HYDRATE #2304 `8c8d1b9a` (clear, simulation)
 
 **Start.** Gate start by `po` (PO run 05:39, manual fire of the `uxa` schedule); ready report [7505299709](https://github.com/Ivica1984/navora-mvp/pull/2304#issuecomment-7505299709). Gate line posted: [#2304 7506199631](https://github.com/Ivica1984/navora-mvp/pull/2304#issuecomment-7506199631), `uxa-gate: #2304 8c8d1b9a clear`, gate «Simulation, synthetic data».
