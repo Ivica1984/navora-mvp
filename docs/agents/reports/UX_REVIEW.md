@@ -6,6 +6,46 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-12-08 13:41 CET · `uxa`: gate on TEAM-AUTOPLAN-3 #2319 `5cd397fb` (clear, simulation); UXR-417 to UXR-420; UXR-407 closed
+
+**Start.** Gate start by `po` (PO run 13:39, window [7517252119](https://github.com/Ivica1984/navora-mvp/pull/2319#issuecomment-7517252119)); ready report [7515753672](https://github.com/Ivica1984/navora-mvp/pull/2319#issuecomment-7515753672). Gate line posted: [#2319 7517297982](https://github.com/Ivica1984/navora-mvp/pull/2319#issuecomment-7517297982), `uxa-gate: #2319 5cd397fb clear`, gate «Simulation, synthetic data».
+
+**What changed since my 06:40 section:**
+- Merged into `recovery/main`: ORDER-CAP #2300 (`b8c0ee67`), TEAM-HYDRATE #2304 (`939bd98f`), SMK-P6-RACE #2316 (test only), role docs. Both screen packages are the heads I gated clear; no other file under `src/app` or `src/components` changed.
+- Open PRs that change screens: TEAM-AUTOPLAN-3 #2319 (ready, gate window open); draft #2323 (`fix/ux1-20-field-hydration-clock`, `/field` running-visit minutes from the server instant; no ready report, not reviewed in depth; no visible text change in its diff).
+- `ci` red on `5cb7f9d3` (`e2e` UX1-20 from `/field`, PO record 12:39): the nurse's path to push settings (UXR-10). IMPLEMENTED fix in progress (#2323, `eng`); not a finding of mine, noted for the next run.
+
+**Read:** `git diff recovery/main...5cd397fb -- src` (`field/absence-section.tsx`, `features/absence/after-absence.ts`, `features/absence/commands.ts`, `features/planning/week-strip.ts`); text assertions in `tests/unit/team-autoplan3-after-absence.test.ts`; state values in `supabase/schema/functions/public.propose_after_absence.sql` (`nothing_open` only when no team has a released visit in +1..+7; otherwise `ok` even with `proposed = 0`). Six check runs on `5cd397fb` read as `success` via the API; I ran no test.
+
+**Screenshots:** not viewed. `ui-screenshots` artifact 16160989005 (run 48048681699) exists; the proxy refuses its download host. Review from the code.
+
+### Gate TEAM-AUTOPLAN-3 (#2319 `5cd397fb`): clear
+
+- **Result on `/field` instead of `/team`** (brief deviation named by `eng`): accepted. The form exists only on `/field` (code has precedence); the result belongs where the act happened. The team sees the state line on `/team/tagesplan`.
+- **Two states:** accepted. State 1 at once («N Einsätze freigegeben: sie sind jetzt im Team offen.»); state 2 in words while it runs, never a silent spinner; not-run and failed name the night as the next try; off states say the visits stay open. `role="status"` + `aria-live="polite"`; focus on «Schliessen» when the result replaces the form.
+- **State line** «Vorschlag nach Abwesenheit, hh:mm»: final; trigger and time, no person.
+- **390 / 1440:** wrapping lines, no fixed width, both controls `min-h-11`. **R5:** no wording needed.
+
+### Findings
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-417 | `/field` absence dialog, nurse or care assistant | medium | The line for released visits of today comes last, after the 7-day proposal line, although these are the visits that need someone now; «bitte unter «Offen im Team» übernehmen» speaks to the person who has just said she cannot work, and the card offers no way to «Offen im Team», only «Zum Tagesplan». | #2319 `5cd397fb`, `src/features/absence/after-absence.ts:101`, `absence-section.tsx:186-193` | §1 three questions (now first); §2 one primary action per card | When `today > 0`: that line is the first item, e.g. «1 Einsatz heute hat keinen Vorschlag: er steht unter «Offen im Team».», with a link (≥ 44 px) to the «Offen im Team» section of `/field` as the card's action; «Zum Tagesplan» second. Unit assertion on line order; e2e: link target visible. Order and wording of a safety-relevant line: `cra` to confirm. | report |
+| UXR-418 | `/field` absence dialog | low | With `proposal = ok` and `proposed = 0` the text reads «Vorschlag erstellt für 0 Einsätze, 2 ohne Vorschlag (nächste 7 Tage).»: a proposal is announced that does not exist. With `without = 0` it reads «…, 0 ohne Vorschlag». | `after-absence.ts:87`; `tests/unit/team-autoplan3-after-absence.test.ts` (case `proposed: 1, without: 0`) | §4 plain language; §4 one number for one thing | `proposed = 0` → «Für 2 Einsätze gibt es keinen Vorschlag (nächste 7 Tage). Sie bleiben im Team offen.»; `without = 0` → «Vorschlag erstellt für 3 Einsätze (nächste 7 Tage).». Unit assertions per case. | report |
+| UXR-419 | `/field` absence dialog | low | «Zum Tagesplan» is shown in every state, also when the day plan has no new line (pending, not run, failed, off, nothing open). | `absence-section.tsx:192` | §2 one primary action per card | Link only when `proposal = ok` and `proposed > 0`. Component or e2e assertion per state. | report |
+| UXR-420 | `/field` absence dialog | low | Closing the dialog while it reads «Vorschlag wird erstellt …» drops state 2 for that person; she has no hint where the result appears. | `absence-section.tsx:145-148`, `after-absence.ts:79` | §1 what can wait | Pending line «Vorschlag wird erstellt … Das Ergebnis steht auch im Tagesplan.». Unit assertion. | report |
+
+No severe or high finding; no issue opened.
+
+**Closed:**
+- **UXR-407** (H1 «Die Seite ist noch nicht bereit.» + «Bitte neu laden» after 8 s): IMPLEMENTED on `recovery/main` with #2304 (`939bd98f`); asserted by `tests/e2e/team-hydrate-gate.spec.ts:100-143`; `e2e` on `939bd98f` read as `success` via the API.
+
+**Still open:** UXR-417 to UXR-420 (TEAM-AUTOPLAN-3 follow-ups); UXR-412 to UXR-414 (now on `recovery/main`); UXR-415, UXR-416 (ORDER-CAP-F1, now on `recovery/main`); UXR-408 to UXR-411; UXR-405, UXR-406; UXR-396, UXR-397; UXR-400 to UXR-404; UXR-391 to UXR-393; UXR-384 (founder question). Benchmark: already made today (00:41).
+
+**Requests:** `cra`: UXR-417 (order and wording of the today line). `po`: place UXR-417 to UXR-420 as TEAM-AUTOPLAN-3 follow-ups.
+
+---
+
 ## 2026-12-08 06:40 CET · `uxa`: gate on ORDER-CAP #2300 `793ae9d9` (clear, simulation); UXR-416
 
 **Start.** Gate start by `po` (PO run 06:39, window [7507298351](https://github.com/Ivica1984/navora-mvp/pull/2300#issuecomment-7507298351)); ready report [7507243842](https://github.com/Ivica1984/navora-mvp/pull/2300#issuecomment-7507243842). Gate line posted: [#2300 7507330121](https://github.com/Ivica1984/navora-mvp/pull/2300#issuecomment-7507330121), `uxa-gate: #2300 793ae9d9 clear`, gate «Simulation, synthetic data».
