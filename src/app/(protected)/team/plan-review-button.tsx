@@ -7,7 +7,6 @@
 // (UX2-23 confirm-step pattern): "Abbrechen" runs nothing, so no act and no audit row.
 // No due date, reminder or colour above `info` (ASM1 negative).
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import ConfirmStep from "@/app/(protected)/admin/confirm-step";
 import { ErrorText } from "./error-text";
@@ -15,7 +14,6 @@ import { reviewCarePlan } from "@/features/assessment/commands";
 import { REVIEW_CONFIRM_ACTION, reviewConfirmSentence, reviewLabel, type AssessmentRecord } from "@/features/assessment/rules";
 
 export default function PlanReviewButton({ caseId, current }: { caseId: string; current: AssessmentRecord }) {
-  const router = useRouter();
   const [asking, setAsking] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +28,6 @@ export default function PlanReviewButton({ caseId, current }: { caseId: string; 
       return;
     }
     setAsking(false);
-    router.refresh();
   }
 
   return (
