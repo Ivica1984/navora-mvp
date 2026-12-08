@@ -1206,6 +1206,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Measure proposed (AUT-351, PROPOSED, low):** corrections and confirmations of `plan3_day_proposal` readable per trigger (`night`, `request`, `absence`) and team, before any stage-1 evaluation reads them.
 - **Catalogue:** unchanged; `plan3_day_proposal` gains a trigger, not a new agent. Stage 1 synthetic only; real data stage 0.
 
+**Absence → proposal at once, gate on the ready head (`aia` 2026-12-08 14:17, review 155; `aia-gate: #2319 5cd397fb clear`):**
+- **Controls met (IMPLEMENTED on #2319 `5cd397fb` as read, not merged):** no version bump of `plan3_day_proposal` (rules unchanged, new trigger on the state row only; a bump would stop the agent everywhere, AIG1-8); kill switch re-read after the team lock (`agent_stopped` → state row, no ledger line) and never undoes a release; the night run is the safety net for every released visit left open; caller sees counts only. No model; D-35 rule A unchanged.
+- **Measure proposed (AUT-352, PROPOSED, low):** a withdrawal's line closures are not a team request; fixed together with AUT-345 before any stage-1 evaluation reads PLAN3-7.
+- **Catalogue:** unchanged; `plan3_day_proposal` keeps its version (trigger `absence` added, no new agent). Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1362,3 +1367,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-08 00:43 | `aia` | §12: block «Night proposal per team, gate on the ready head»: controls met on #2261 `c6b44ec0` (version, actor, kill switch, no accept-all, label), review-146 «version bump» corrected, failed PLAN2 case visible after a member press (AUT-339, raised to medium), PLAN3-7 counts member requests only (AUT-345, PROPOSED). No agent added or removed |
 | 2026-12-08 02:18 | `aia` | §12: block «Order list without silent loss; attention first»: ORDER-CAP supported, cap reached as an account-level signal (AUT-347), exception-first `/order` as a filter on the database cover state (AUT-348), AUT-339/AUT-345 open on `recovery/main`. No agent added or removed |
 | 2026-12-08 08:18 | `aia` | §12: block «Absence → proposal at once, no silent deputy»: AUTOPLAN-3 contract input R2–R4 supported, person change auditable and hand assignment kept (AUT-349), correction rate per trigger (AUT-351). No agent added or removed |
+| 2026-12-08 14:17 | `aia` | §12: block «Absence → proposal at once, gate on the ready head»: controls met on #2319 `5cd397fb` (no version bump, kill switch, night safety net, label), withdrawal closures not a team request (AUT-352, PROPOSED). No agent added or removed |
