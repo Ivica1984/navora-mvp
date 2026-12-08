@@ -15,6 +15,8 @@ import {
   type HeldLock,
 } from "../e2e/support/sig-run-health";
 import { installFault, letNextReadEvaluate, openFixtureSignal, restore as restoreF1 } from "../e2e/support/sig-run-isolate-f1";
+import { cleanup as cleanupAbsence, COLLEAGUE, fixture as absenceFixture, teamOf, VISIT_FROM, VISIT_TO } from "../e2e/support/team-autoplan3";
+import { zurichDay } from "../e2e/support/durchgang-time";
 
 // UX1-14 (ADR-103): every protected route on the synthetic seed, at 390 × 844 and 1440 × 900, signed in with each
 // role that may open it. The routes per person come from the same table as the menu (src/lib/auth/nav.ts), plus the
@@ -329,5 +331,53 @@ for (const viewport of VIEWPORTS) {
       restoreF1();
     }
     reportContrast("sig-run-isolate-f1", viewport.name, findings);
+  });
+}
+
+// TEAM-AUTOPLAN-3 R6 (brief; `uxa` gate): the two-state result of the «Ich kann nicht arbeiten» dialog on /field after
+// an absence (proposal made; switch off: «Kein Vorschlag … bleiben im Team offen») and the week strip's state line
+// «Vorschlag nach Abwesenheit». Real flow on this job's own stack (fixtures tests/e2e/support/team-autoplan3.ts, own
+// team per viewport and state), cleaned up in `finally`. Same render-error and contrast rules as every other capture.
+for (const viewport of VIEWPORTS) {
+  test(`TEAM-AUTOPLAN-3: absence result in the /field dialog and the strip after an absence at ${viewport.name}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await signIn(page, "pflegebs.test@navora.test");
+    const day = zurichDay(Date.now(), 4);
+    const findings: ContrastFinding[] = [];
+    const states = [
+      { key: viewport.width === 390 ? 3904 : 3905, on: true, state: "ok", file: "vorschlag" },
+      { key: viewport.width === 390 ? 3906 : 3907, on: false, state: "team_off", file: "aus" },
+    ] as const;
+    try {
+      for (const s of states) {
+        absenceFixture(s.key, day, s.on);
+        await page.goto(`/field?datum=${day}`);
+        const absence = page.getByTestId("absence");
+        await absence.getByTestId("absence-open").click();
+        const form = absence.getByRole("form", { name: "Abwesenheit erfassen" });
+        await form.locator("select[name=who]").selectOption(`${teamOf(s.key)}|${COLLEAGUE}`);
+        await form.getByLabel("Von", { exact: true }).fill(day);
+        await form.getByLabel("Bis", { exact: true }).fill(day);
+        await form.getByLabel("ab Uhrzeit (optional)").fill(VISIT_FROM);
+        await form.getByLabel("bis Uhrzeit (optional)").fill(VISIT_TO);
+        await form.getByTestId("absence-save").click();
+        await expect(absence.getByTestId("absence-proposal")).toHaveAttribute("data-state", s.state, { timeout: 30_000 });
+        await page.screenshot({ path: fileName("nurse", `/field_abwesenheit_${s.file}`, viewport.name), fullPage: true });
+        findings.push(...(await contrastFindings(page, `/field (absence result ${s.state})`)));
+        await page.keyboard.press("Escape");
+        // A second absence later today must not overlap this one: the next state uses its own team but the same person.
+        cleanupAbsence(s.key);
+      }
+      findings.push(...(await capture(page, `/team/tagesplan?team=${teamOf(states[0].key)}`,
+        fileName("nurse", "/team_tagesplan_nach_abwesenheit", viewport.name), errors)));
+      await expect(page.getByTestId("week-strip-state")).toHaveText(/^Vorschlag nach Abwesenheit, \d{2}:\d{2}$/);
+      expect(errors, "uncaught page errors").toEqual([]);
+    } finally {
+      for (const s of states) cleanupAbsence(s.key);
+    }
+    reportContrast("team-autoplan3", viewport.name, findings);
   });
 }

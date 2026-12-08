@@ -10,7 +10,9 @@ CREATE OR REPLACE FUNCTION private.plan_night_propose(p_run_id uuid, p_team_id u
 AS $function$
 -- TEAM-AUTOPLAN-1 R4 (ADR-249 (6), AUT-330, AUT-332): the PLAN3 phase of one team for the night run (trigger `night`,
 -- called by private.plan_night after the team's PLAN2) and for «Woche jetzt vorschlagen» (trigger `member`, R5, after
--- its own member check). Mode `night` of the one writer for days +1..+7 (Zurich) in one sub-block: a refusal or an
+-- its own member check).
+-- TEAM-AUTOPLAN-3 R3: and right after an absence (trigger `absence`, public.propose_after_absence, after its own
+-- member check); the audit command of that run is `propose_after_absence`. Mode `night` of the one writer for days +1..+7 (Zurich) in one sub-block: a refusal or an
 -- error rolls back every day of this run, so a team has either the whole week of this run or none of it. Exactly one
 -- state row per call; counts only, SQLSTATE only. query_canceled (57014) is never caught (OTHERS does not include it).
 -- No grant to any app role.
@@ -30,7 +32,7 @@ declare
   nf      integer := 0;
 begin
   if p_run_id is null or p_team_id is null or p_started_at is null or p_trigger is null
-     or p_trigger not in ('night', 'member') then
+     or p_trigger not in ('night', 'member', 'absence') then
     raise exception 'run, team, trigger and start are required' using errcode = '22023';
   end if;
   org := private.team_organization(p_team_id);
@@ -39,7 +41,9 @@ begin
   end if;
   today := (private.at_zurich(private.now()))::date;
   -- ADR-249 amendment 20:25 (a): the audit rows of this run name the command; the actor is auth.uid() (null at night).
-  perform set_config('navora.command', case p_trigger when 'night' then 'plan_night' else 'propose_week' end, true);
+  perform set_config('navora.command', case p_trigger when 'night' then 'plan_night'
+                                                      when 'absence' then 'propose_after_absence'
+                                                      else 'propose_week' end, true);
 
   if coalesce(p_cases_failed, 0) > 0 then
     -- AUT-332: PLAN2 failed for at least one case of the team; no proposal on an unregenerated week (fail closed).
@@ -94,4 +98,4 @@ end;
 $function$;
 
 revoke all on function private.plan_night_propose(p_run_id uuid, p_team_id uuid, p_trigger text, p_started_at timestamp with time zone, p_cases_planned integer, p_cases_failed integer, p_plan2_sqlstate text) from public, anon, authenticated, service_role;
-comment on function private.plan_night_propose(p_run_id uuid, p_team_id uuid, p_trigger text, p_started_at timestamp with time zone, p_cases_planned integer, p_cases_failed integer, p_plan2_sqlstate text) is 'TEAM-AUTOPLAN-1 R4 (ADR-249 (6), AUT-332): the PLAN3 phase of one team: mode night of private.plan3_propose for days +1..+7 (Zurich) in one sub-block (a refusal or an error rolls back the whole week of this run), no proposal when PLAN2 failed for a case of the team; exactly one row in team_plan_night_runs. No grant to app roles.';
+comment on function private.plan_night_propose(p_run_id uuid, p_team_id uuid, p_trigger text, p_started_at timestamp with time zone, p_cases_planned integer, p_cases_failed integer, p_plan2_sqlstate text) is 'TEAM-AUTOPLAN-1 R4 (ADR-249 (6), AUT-332): the PLAN3 phase of one team: mode night of private.plan3_propose for days +1..+7 (Zurich) in one sub-block (a refusal or an error rolls back the whole week of this run), no proposal when PLAN2 failed for a case of the team; exactly one row in team_plan_night_runs. Triggers: night (plan_night), member (propose_week, R5), absence (propose_after_absence, TEAM-AUTOPLAN-3 R3). No grant to app roles.';

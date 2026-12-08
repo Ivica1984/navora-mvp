@@ -10,6 +10,7 @@ import { qualificationRefusal, type CommandResult } from "@/lib/commands/result"
 import { errorFields, logEvent } from "@/lib/log";
 import { parseMemberOverlap, type MemberOverlapFact } from "@/features/visits/member-overlap-rules";
 import { ABSENCE_MESSAGES, TAKE_MESSAGES, pastPlannedOf, resultOf } from "./rules";
+import { absenceIdOf, afterAbsenceOf, releasedOf, type AfterAbsence } from "./after-absence";
 import { isTakeWindowError, parseTakeWindow, TAKE_WINDOW_REASON, takeWindowText } from "@/features/team/take-window";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -31,8 +32,14 @@ function done(): CommandResult {
   return { ok: true };
 }
 
-/** ABS1-C6: a recorded absence also says how many planned visits before today it covers (CGR-32 `past_planned`). */
-export type RecordAbsenceResult = { ok: true; pastPlanned: number } | { ok: false; error: string };
+/**
+ * ABS1-C6: a recorded absence also says how many planned visits before today it covers (CGR-32 `past_planned`).
+ * TEAM-AUTOPLAN-3 R6: and how many visits it released in the caller's teams (`released`, ABS1-N1), with the absence
+ * group for the second command (null on a replay: no second run, the night proposes).
+ */
+export type RecordAbsenceResult =
+  | { ok: true; pastPlanned: number; released: number; absenceId: string | null }
+  | { ok: false; error: string };
 
 export async function recordAbsence(input: unknown): Promise<RecordAbsenceResult> {
   const p = recordSchema.safeParse(input);
@@ -55,9 +62,39 @@ export async function recordAbsence(input: unknown): Promise<RecordAbsenceResult
   const r = resultOf(data);
   if (r === "ok" || r === "duplicate") {
     done();
-    return { ok: true, pastPlanned: pastPlannedOf(data) };
+    return { ok: true, pastPlanned: pastPlannedOf(data), released: releasedOf(data), absenceId: r === "ok" ? absenceIdOf(data) : null };
   }
   return { ok: false, error: ABSENCE_MESSAGES[r] ?? ABSENCE_MESSAGES.failed };
+}
+
+const proposeSchema = z.object({ absenceId: z.uuid(), idempotencyKey: z.uuid() });
+
+/**
+ * TEAM-AUTOPLAN-3 R3: the proposal right after an absence, as its own command (public.propose_after_absence, 0220)
+ * called by the dialog after `recordAbsence` returned ok. Its own transaction: a refusal, an error or a lost connection
+ * never touches the recorded absence or the release; the released visits stay open and the night run proposes them
+ * (R4). `null` means «not run» (the dialog says so and names the night). Counts only; no person, no client.
+ */
+export async function proposeAfterAbsence(input: unknown): Promise<AfterAbsence | null> {
+  const p = proposeSchema.safeParse(input);
+  if (!p.success) return null;
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.rpc("propose_after_absence", {
+    p_absence_id: p.data.absenceId,
+    p_idempotency_key: p.data.idempotencyKey,
+  });
+  if (error) {
+    logEvent("warn", "command.failed", { op: "propose_after_absence", ...errorFields(error) });
+    return null;
+  }
+  const result = afterAbsenceOf(data);
+  if (result === null) {
+    logEvent("warn", "command.failed", { op: "propose_after_absence", code: resultOf(data) });
+    return null;
+  }
+  revalidatePath("/team/tagesplan");
+  revalidatePath("/team");
+  return result;
 }
 
 const changeSchema = z.object({

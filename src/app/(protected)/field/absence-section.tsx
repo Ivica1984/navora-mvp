@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type SyntheticEvent } from "react";
-import { changeAbsence, recordAbsence, takeOpenVisit } from "@/features/absence/commands";
+import { changeAbsence, proposeAfterAbsence, recordAbsence, takeOpenVisit } from "@/features/absence/commands";
+import { proposalLines, releasedLine, type ProposalView } from "@/features/absence/after-absence";
 import type { OpenVisit, TeamAbsence, TeamColleague } from "@/features/absence/queries";
 import { ABSENCE_MESSAGES, absenceMemberLabel, earliestAbsenceStart, formatAbsencePeriod, knownByLabel, pastPlannedNotice } from "@/features/absence/rules";
 import { offerMinutes } from "@/features/cover/rules";
@@ -56,6 +57,9 @@ function useAbsenceRun() {
 export function AbsenceControl({ today, colleagues }: { today: string; colleagues: TeamColleague[] }) {
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // TEAM-AUTOPLAN-3 R6: state 1 (released, at once) and state 2 (the proposal, its own command) of the result.
+  const [released, setReleased] = useState<string | null>(null);
+  const [proposal, setProposal] = useState<ProposalView | null>(null);
   const { pending, error, run } = useAbsenceRun();
   const earliest = earliestAbsenceStart(today);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -75,9 +79,10 @@ export function AbsenceControl({ today, colleagues }: { today: string; colleague
   }, [pending]);
   // UX1-33 (uxa UXR-25, ADR-109 addendum): focus follows the result. When the CGR-32 notice replaces the form, focus
   // moves to "Schliessen" in the open dialog, so a keyboard or screen-reader user lands on the notice, not the page.
+  const showResult = notice !== null || released !== null;
   useEffect(() => {
-    if (notice !== null) closeRef.current?.focus();
-  }, [notice]);
+    if (showResult) closeRef.current?.focus();
+  }, [showResult]);
   // After a refused (or failed, CGR-85) save, focus returns to "Speichern", which was disabled while sending. `pending`
   // and `error` change in one render (useAbsenceRun), so the refusal is known when the save ends.
   useEffect(() => {
@@ -89,10 +94,11 @@ export function AbsenceControl({ today, colleagues }: { today: string; colleague
   if (colleagues.length === 0) return null;
   // UX1-25 (uxa UXR-13): a native modal dialog. showModal() keeps Tab inside and makes the page inert; Escape closes it
   // without sending (the "cancel" event); every close returns focus to the trigger.
-  const openDialog = () => { setNotice(null); setOpen(true); dialogRef.current?.showModal(); };
+  const resetResult = () => { setNotice(null); setReleased(null); setProposal(null); };
+  const openDialog = () => { resetResult(); setOpen(true); dialogRef.current?.showModal(); };
   const close = () => dialogRef.current?.close();
   const holdWhileSending = (e: SyntheticEvent<HTMLDialogElement>) => { if (pending) e.preventDefault(); };
-  const onClosed = () => { setOpen(false); setNotice(null); triggerRef.current?.focus(); };
+  const onClosed = () => { setOpen(false); resetResult(); triggerRef.current?.focus(); };
   // The modal already makes the page inert; wrapping Tab at the ends keeps focus in the dialog instead of the browser UI.
   const keepTab = (e: KeyboardEvent<HTMLDialogElement>) => {
     if (e.key !== "Tab") return;
@@ -116,7 +122,7 @@ export function AbsenceControl({ today, colleagues }: { today: string; colleague
         {open && (
           <div className="grid gap-2 rounded-2xl border-l-4 border-sky-700 bg-sky-50 p-3 text-sm text-stone-900">
             <h2 id={headingId} className="text-base font-bold text-sky-950">Ich kann nicht arbeiten</h2>
-            {notice === null ? (
+            {!showResult ? (
               <form method="post" aria-label="Abwesenheit erfassen" className="grid gap-2" onSubmit={(e) => {
                 e.preventDefault();
                 const f = new FormData(e.currentTarget);
@@ -129,8 +135,17 @@ export function AbsenceControl({ today, colleagues }: { today: string; colleague
                 })).then((r) => {
                   if (!r.ok) return;
                   const text = pastPlannedNotice(r.pastPlanned);
-                  if (text) setNotice(text);
-                  else close();
+                  const freed = releasedLine(r.released);
+                  if (!text && !freed) { close(); return; }
+                  setNotice(text);
+                  setReleased(freed);
+                  // R3: the proposal is its own command; the dialog does not wait for it to show state 1. A replay
+                  // (no absence id) runs no second proposal: the first one or the night run covers it.
+                  if (!freed || !r.absenceId) return;
+                  setProposal({ kind: "pending" });
+                  proposeAfterAbsence({ absenceId: r.absenceId, idempotencyKey: crypto.randomUUID() })
+                    .then((result) => setProposal(result ? { kind: "done", result } : { kind: "not_run" }))
+                    .catch(() => setProposal({ kind: "not_run" }));
                 });
               }}>
                 <label className="grid gap-1">
@@ -161,9 +176,22 @@ export function AbsenceControl({ today, colleagues }: { today: string; colleague
               </form>
             ) : (
               <>
-                <p role="status" data-testid="absence-past-planned" className="rounded-lg border border-amber-300 bg-amber-50 p-2 font-semibold text-amber-950">
-                  {notice} · <Link href="/team" className="underline">Zum Team</Link>
-                </p>
+                {notice !== null && (
+                  <p role="status" data-testid="absence-past-planned" className="rounded-lg border border-amber-300 bg-amber-50 p-2 font-semibold text-amber-950">
+                    {notice} · <Link href="/team" className="underline">Zum Team</Link>
+                  </p>
+                )}
+                {released !== null && (
+                  <div role="status" aria-live="polite" data-testid="absence-result" className="grid gap-1 rounded-lg border border-sky-300 bg-white p-2">
+                    <p data-testid="absence-released" className="font-semibold">{released}</p>
+                    {proposal !== null && (
+                      <ul data-testid="absence-proposal" data-state={proposal.kind === "done" ? proposal.result.proposal : proposal.kind} className="grid gap-1">
+                        {proposalLines(proposal).map((line) => <li key={line}>{line}</li>)}
+                      </ul>
+                    )}
+                    <Link href="/team/tagesplan" className="flex min-h-11 items-center font-semibold underline underline-offset-4">Zum Tagesplan</Link>
+                  </div>
+                )}
                 <button type="button" ref={closeRef} onClick={close} className="min-h-11 rounded-lg border border-sky-800 px-3 font-semibold">Schliessen</button>
               </>
             )}

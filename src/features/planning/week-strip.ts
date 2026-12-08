@@ -91,7 +91,11 @@ export function weekState(runs: readonly NightStateRow[], today: string): { line
   if (proposed) {
     const at = zurichTime(proposed.finished_at);
     return {
-      line: proposed.trigger === "night" ? `Vorschlag von heute Nacht, ${at}` : `Vorschlag von heute, ${at} (im Team angefordert)`,
+      // TEAM-AUTOPLAN-3 R6: a run right after an absence (trigger `absence`, 0220) names its trigger, never the person.
+      line:
+        proposed.trigger === "night" ? `Vorschlag von heute Nacht, ${at}`
+        : proposed.trigger === "absence" ? `Vorschlag nach Abwesenheit, ${at}`
+        : `Vorschlag von heute, ${at} (im Team angefordert)`,
       current: true,
     };
   }

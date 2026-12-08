@@ -26,6 +26,7 @@ declare
   no_order_ac boolean := false;
   vid        uuid;
   other      public.care_visits%rowtype;
+  person_open boolean; /* TEAM-AUTOPLAN-3 R2 */
 begin
   select * into c from public.cases where id = p_case_id for update;
   if not found or c.assigned_team_id is null then
@@ -181,16 +182,26 @@ begin
       select * into v from public.care_visits x
         where x.case_id = c.id and x.plan_generated and x.plan_slot_date = d and x.plan_slot_start = slot.window_start;
       if found then
+        -- TEAM-AUTOPLAN-3 R2 (AUT-323, CGR-335): a released visit (no person, a `released` row) keeps its person open;
+        -- PLAN2 still maintains its slot, time and minutes, but never sets a person on it. Only a person's act ends the
+        -- state (`taken` by a confirm or a take, `returned` by change_absence). plan_visit_untouched stays unchanged, so
+        -- drop_generated_visits still removes a released visit of a closed case or a switched-off series (orphan guard).
+        person_open := private.plan_visit_person_open(v);
         if not private.plan_visit_untouched(v) then
           kept := kept + 1;
         elsif (v.time_end, v.planned_minutes_a, v.planned_minutes_b, v.planned_minutes_c, v.responsible_user_id, v.services_provided)
-              is distinct from (slot.window_end, slot.a, slot.b, slot.cc, private.qual_plan2_who(v.id, c.assigned_team_id, who, who_alt) /* QUAL1-10 PLAN2 */, coalesce(slot.services, '{}')) then
+              is distinct from (slot.window_end, slot.a, slot.b, slot.cc,
+                                case when person_open then v.responsible_user_id
+                                     else private.qual_plan2_who(v.id, c.assigned_team_id, who, who_alt) /* QUAL1-10 PLAN2 */ end,
+                                coalesce(slot.services, '{}')) then
           update public.care_visits
             set time_end = slot.window_end, planned_minutes_a = slot.a, planned_minutes_b = slot.b, planned_minutes_c = slot.cc,
-                responsible_user_id = case when private.qual_is_simulation(c.organization_id) then null else who end,
+                responsible_user_id = case when person_open then v.responsible_user_id
+                                           when private.qual_is_simulation(c.organization_id) then null else who end,
                 services_provided = coalesce(slot.services, '{}')
             where id = v.id;
-          if private.qual_is_simulation(c.organization_id)
+          if not person_open
+             and private.qual_is_simulation(c.organization_id)
              and private.qual_plan2_who(v.id, c.assigned_team_id, who, who_alt) is not null then
             update public.care_visits set responsible_user_id = private.qual_plan2_who(v.id, c.assigned_team_id, who, who_alt)
               where id = v.id; /* QUAL1-10 PLAN2 */
@@ -200,8 +211,13 @@ begin
           -- never a refusal or a re-assignment by NAVORA.
           perform private.member_visit_overlap(x.id, x.responsible_user_id) from public.care_visits x
             where x.id = v.id and x.responsible_user_id is not null;
+          -- TEAM-AUTOPLAN-3 R2 audit (AUT-349 (a), AUT-324, AUT-329): the responsible person before and after is part of
+          -- every `regenerated` row, so a change of person by PLAN2 is never logged as a slot change only.
           insert into public.visit_plan_changes (organization_id, visit_id, case_id, team_id, change, before, after, reason, actor_id)
-          select x.organization_id, x.id, x.case_id, x.team_id, 'regenerated', private.visit_slot_json(v), private.visit_slot_json(x), 'care plan', p_actor
+          select x.organization_id, x.id, x.case_id, x.team_id, 'regenerated',
+                 private.visit_slot_json(v) || jsonb_build_object('responsible_user_id', v.responsible_user_id),
+                 private.visit_slot_json(x) || jsonb_build_object('responsible_user_id', x.responsible_user_id),
+                 'care plan', p_actor
           from public.care_visits x where x.id = v.id;
           regen := regen + 1;
         end if;

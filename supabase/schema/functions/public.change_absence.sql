@@ -15,6 +15,8 @@ declare
   new_end  timestamptz;
   v        public.care_visits%rowtype;
   returned integer := 0;
+  closed   integer := 0; /* TEAM-AUTOPLAN-3 R5 */
+  n        integer;
 begin
   if uid is null then return jsonb_build_object('result', 'rejected'); end if;
   if not coalesce(p_withdraw, false) and p_until is null then
@@ -55,6 +57,15 @@ begin
       where absence_group = a.absence_group and withdrawn_at is null and ends_at > new_end;
   end if;
 
+  -- TEAM-AUTOPLAN-3 R5: the PLAN3 writer row of every team of the group, shared and sorted, before any visit row (the
+  -- order of every path: agent row -> team writer row -> visit rows -> person locks; plan3_confirm_lock). A proposal
+  -- run of the same team (night, member, absence) then either commits before this command reads the lines, or waits
+  -- until the returned visits have their person again and proposes nothing for them.
+  perform 1 from public.team_day_proposal_settings t
+  where t.team_id in (select x.team_id from public.member_absences x where x.absence_group = a.absence_group)
+  order by t.team_id
+  for share;
+
   for g in
     select * from public.member_absences x
     where x.absence_group = a.absence_group
@@ -83,14 +94,29 @@ begin
               private.visit_slot_json(v) || jsonb_build_object('responsible_id', g.user_id),
               'Abwesenheit beendet', uid);
       returned := returned + 1;
+      -- TEAM-AUTOPLAN-3 R5 (po decision 2): the visit is hers again, so its undecided current lines (written after the
+      -- release, when it was open: the absence run, the night or a member run) are closed in this transaction; the team
+      -- never sees a line it cannot confirm. Decided lines stay; nothing is deleted. closed_by_proposal_id holds the
+      -- absence group (no proposal closed them); these closures are not team requests or corrections (AUT-345).
+      insert into public.day_plan_line_closures (suggestion_id, organization_id, team_id, plan_date, closed_by_proposal_id)
+      select dl.suggestion_id, dl.organization_id, dl.team_id, dl.plan_date, a.absence_group
+      from public.day_plan_lines dl
+      where dl.visit_id = v.id and dl.team_id = v.team_id
+        and not exists (select 1 from public.ai_confirmations c where c.suggestion_id = dl.suggestion_id)
+        and not exists (select 1 from public.day_plan_line_closures x where x.suggestion_id = dl.suggestion_id)
+      order by dl.created_at, dl.suggestion_id
+      on conflict (suggestion_id) do nothing;
+      get diagnostics n = row_count;
+      closed := closed + n;
     end loop;
   end loop;
 
-  return jsonb_build_object('result', private.end_command('ok'), 'returned', returned);
+  return jsonb_build_object('result', private.end_command('ok'), 'returned', returned)
+         || case when closed > 0 then jsonb_build_object('lines_closed', closed) else '{}'::jsonb end;
 end;
 $function$;
 
 revoke all on function public.change_absence(p_absence_id uuid, p_withdraw boolean, p_until date, p_until_time time without time zone, p_idempotency_key uuid) from public, anon, authenticated, service_role;
 grant execute on function public.change_absence(p_absence_id uuid, p_withdraw boolean, p_until date, p_until_time time without time zone, p_idempotency_key uuid) to authenticated;
 grant execute on function public.change_absence(p_absence_id uuid, p_withdraw boolean, p_until date, p_until_time time without time zone, p_idempotency_key uuid) to service_role;
-comment on function public.change_absence(p_absence_id uuid, p_withdraw boolean, p_until date, p_until_time time without time zone, p_idempotency_key uuid) is 'ABS1: withdraws or shortens an absence in all teams of the member (ABS1-C3), by the absent member or the colleague who recorded it. Released visits nobody took return to her (fixed text Abwesenheit beendet); taken visits stay.';
+comment on function public.change_absence(p_absence_id uuid, p_withdraw boolean, p_until date, p_until_time time without time zone, p_idempotency_key uuid) is 'ABS1: withdraws or shortens an absence in all teams of the member (ABS1-C3), by the absent member or the colleague who recorded it. Released visits nobody took return to her (fixed text Abwesenheit beendet); taken visits stay. TEAM-AUTOPLAN-3 R5: the undecided current day-plan lines of a returned visit are closed in the same transaction (lines_closed).';

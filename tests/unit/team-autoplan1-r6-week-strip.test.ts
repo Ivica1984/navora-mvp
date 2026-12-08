@@ -54,6 +54,11 @@ describe("TEAM-AUTOPLAN-1 R6 state line (AUT-335)", () => {
     expect(s).toEqual({ line: "Vorschlag von heute, 09:05 (im Team angefordert)", current: true });
   });
 
+  it("TEAM-AUTOPLAN-3 R6: a newer run right after an absence names its trigger, no person", () => {
+    const s = weekState([run({}), run({ trigger: "absence", finished_at: "2026-12-07T10:12:00Z" })], today);
+    expect(s).toEqual({ line: "Vorschlag nach Abwesenheit, 11:12", current: true });
+  });
+
   it("does not count a run of yesterday (first day today) as current", () => {
     const s = weekState([run({ first_day: "2026-12-07", finished_at: "2026-12-06T01:15:00Z" })], today);
     expect(s.current).toBe(false);

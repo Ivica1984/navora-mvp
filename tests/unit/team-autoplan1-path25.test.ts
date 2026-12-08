@@ -29,8 +29,12 @@ describe("path 25 names", () => {
 });
 
 describe("path 25 in the spec file", () => {
-  it("is the last test of the serial file, after paths 23 and 24 (same precondition and window class)", () => {
-    expect(titles.at(-1)).toMatch(/^path 25: /);
+  it("comes after paths 23 and 24 in the serial file (same precondition and window class); path 26 follows it", () => {
+    const at = (n: number) => titles.findIndex((t) => t.startsWith(`path ${n}: `));
+    expect(at(25)).toBeGreaterThan(at(24));
+    expect(at(24)).toBeGreaterThan(at(23));
+    expect(titles.at(-2)).toMatch(/^path 25: /);
+    expect(titles.at(-1)).toMatch(/^path 26: /);
   });
   it("refuses outside its day window with the named precondition, never a skip", () => {
     expect(body).toContain("if (slots === null) throw new Error(PATH25_WINDOW_REFUSAL);");
@@ -54,6 +58,7 @@ describe("the state-line pattern path 25 reads", () => {
     const lines = [
       weekState([{ ...base, trigger: "night" }], today).line,
       weekState([{ ...base, trigger: "member" }], today).line,
+      weekState([{ ...base, trigger: "absence" }], today).line,
       weekState([{ ...base, trigger: "night", status: "failed", failed_step: "plan2" }], today).line,
       weekState([], today).line,
     ];
