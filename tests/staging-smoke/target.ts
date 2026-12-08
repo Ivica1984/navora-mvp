@@ -312,6 +312,50 @@ export function busyFromOrderLines(lines: readonly string[], day: string): BusyM
 }
 
 /**
+ * STG-SMK-RESIDUE (PO decision 2026-12-08 18:39 CET on #2319): staging-smoke 48098140704 and 48109383743 were red on
+ * path 3 because a red path 23 of an earlier run left the Basel nurse's care visit 17:40–18:25 `started`. The database
+ * correctly offered path 3's order to no team: order_member_step step 3 counts her live visits (responsible or
+ * covering; planned, on_the_way, started, paused, by `visit_interval`), her live takes and her absences on the slot.
+ * Path 3 read only the client's orders. It now also reads her own cards on today's /field (`field_visits()`: her team's
+ * visits, take visits only for the named member) and treats every card «Verantwortlich: du» that is not finished as
+ * busy. That covers her visits and takes as a superset (an ended take or an assigned card only moves the slot later).
+ * Not covered: her absences and visits she covers for another team (not on these cards); no smoke path leaves either.
+ */
+export type FieldCardFacts = { name: string; status: string; responsible: string };
+
+/** `getVisitStatusLabel` of completed, cancelled, no_show, interrupted: statuses order_member_step does not count. */
+export const FIELD_FINAL_STATUS = ["Abgeschlossen", "Abgesagt", "Nicht angetroffen", "Nicht abgeschlossen"] as const;
+
+/** «Einsatz <time>, <client>» (`cardAccessibleName`); <time> is «HH:MM – HH:MM», «ab HH:MM» or «Zeit offen». */
+const FIELD_CARD_TIME = /^Einsatz (?:(\d{2}):(\d{2}) – (\d{2}):(\d{2})|ab (\d{2}):(\d{2})|(Zeit offen)),/;
+
+export function nurseBusyFromFieldCards(cards: readonly FieldCardFacts[]): BusyMinutes[] {
+  const out: BusyMinutes[] = [];
+  for (const c of cards) {
+    if (c.responsible.trim() !== "du") continue;
+    if ((FIELD_FINAL_STATUS as readonly string[]).includes(c.status.trim())) continue;
+    const m = FIELD_CARD_TIME.exec(c.name);
+    if (!m) throw new Error(`staging-smoke path 3: cannot read the time of her /field card «${c.name}»; no slot is chosen`);
+    if (m[7]) {
+      out.push([0, 24 * 60]);
+    } else if (m[5]) {
+      out.push([Number(m[5]) * 60 + Number(m[6]), 24 * 60]);
+    } else {
+      const a = Number(m[1]) * 60 + Number(m[2]);
+      const b = Number(m[3]) * 60 + Number(m[4]);
+      if (b > a) out.push([a, b]);
+      else out.push([0, b], [a, 24 * 60]); // overnight: carried from yesterday or running into tomorrow; both sides
+    }
+  }
+  return out.filter(([a, b]) => b > a);
+}
+
+/** True when [fromMs, toMs) meets a busy interval of `day` (Zurich); the clock-change hour is read widest. */
+export function overlapsBusyMinutes(day: string, busy: readonly BusyMinutes[], fromMs: number, toMs: number): boolean {
+  return busy.some(([a, b]) => Math.min(...zurichInstants(day, a)) < toMs && Math.max(...zurichInstants(day, b)) > fromMs);
+}
+
+/**
  * Path 5 (HD-2): the day of the week whose Rhein 2 Früh cell the home orders externally. `candidates` are the week's
  * days (YYYY-MM-DD, in screen order) whose cell still shows «Auftrag vorbereiten»; `usedDays` the client's order days
  * read in /order (`orderDaysFromLines`). Returns null when no candidate fits; the caller then tries the next week.
