@@ -50,6 +50,9 @@ No AI leverage, with reason: this is a correctness fix of a read path. Fixed rul
 - Withdrawing or cancelling orders by the client.
 - **Option (B), a clean-up of synthetic smoke orders on `navora-staging`: not decided.** It would hide the product defect; it needs an explicit founder or PO decision naming it (STAGING 2) and is not taken in this run.
 
+## PO amendment 2026-12-08 02:39 (OC6 path; [decision](https://github.com/Ivica1984/navora-mvp/pull/2300#issuecomment-7502251135))
+`eng` measured on `navora-staging` (smoke client account, 2026-12-08 ~02:05): 1000 orders = 802 upcoming + 198 past ≤ 30 days, 0 older. OC1–OC5 alone leave path 5 at the row cap. **(C1) approved inside this PR as the means to OC6** (OC6 wording unchanged; no new merge condition): smoke paths 1, 2 and 5 read used days for their search window only, through one new read-only function (days only, no order content; same access contract and tests as OC5; window bounded server-side so the result cannot reach the row cap, bound named by `eng`); `assertBelowRowCap` stays on every list read. **(C2)** → named follow-up **ORDER-CAP-F1** (upcoming list bounded by time with a count of later orders; `uxa`, `cra`; brief by `po` after ORDER-CAP merges). **STG-SMK-GROWTH** named (smoke orders far ahead grow ~30/day, estimate; `eng` proposes a lifecycle). Option (B) still undecided.
+
 ## Gates
 `uxa` (OC3/OC4 wording, 390 px) and `cra` (no upcoming order hidden; access negatives) in one window on the ready head (FE-097). Gate «Simulation, synthetic data».
 
