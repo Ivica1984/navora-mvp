@@ -44,6 +44,21 @@ Writes that do not revalidate a page they are used on (guard red on the base): `
 
 Steps measured: `/team` render, `/team` «Einsatz speichern» incl. its render, `/field` render (day of the fixture), `/field` «Absage speichern» incl. its render. **Deviation from the brief (named):** the brief lists close case, record assessment and start visit; those writes change seeded rows other specs read (case state, assessment, today's visit), so R0 measures the two writes of the own fixture instead. The render cost is a property of the page, not of the write, so the per-render numbers answer the 57014b question; the write's own RPC is one or two requests on top.
 
-**Numbers:** PLANNED, from the next `ci` run on this branch (filled in here with run and job ID).
+**Numbers (IMPLEMENTED):** `ci` [48185712728](https://github.com/Ivica1984/navora-mvp/actions/runs/48185712728) on `dcd00eb2` (product code identical to `38d608cc`), `e2e` job 147900072460, lines `FIELD-57014 R0` (all jobs green; this e2e run started 00:20 Zurich, so four specs skipped by their own midnight windows, ADR-113; none of them is this spec):
+
+| Step | PostgREST requests | DB time (sum, ms) | Client re-renders | Top operations by DB time (calls, ms) |
+|---|---|---|---|---|
+| `/team` render (goto until network idle, 813 ms wall) | **29** | 198 | — | `team_visit_alerts` 1 / 27; `continuity_by_case` 1 / 21; `my_signals` 1 / 18; `team_memberships` 2 / 16; `team_case_assessments` 1 / 13 |
+| `/team` «Einsatz speichern» incl. its render | **30** | 182 | **0** | `visits_outside_watched_hours` 1 / 17; `my_signals` 1 / 16; `team_case_lifecycle` 1 / 15; `contract_end_handover` 1 / 13; `team_visit_alerts` 1 / 13 |
+| `/field` render (fixture day, goto until network idle, 768 ms wall) | **30** | 285 | — | `field_notes` 1 / 55; `team_visit_alerts` 1 / 34; `team_memberships` 3 / 34; `team_open_reports` 1 / 27; `team_case_assessments` 1 / 25 |
+| `/field` «Absage speichern» incl. its render | **31** | 311 | **0** | `field_notes` 1 / 67; `field_visits` 1 / 43; `team_visit_alerts` 1 / 29; `team_case_assessments` 1 / 26; `field_since_last` 1 / 20 |
+
+Server time of the action answer that carries the render: `/field` cancel 110 ms (browser timing); `/team` not captured (the browser gave no end time for that response; named limit, no effect on the counts).
+
+**Reading (IMPLEMENTED from the numbers above; effect on staging PLAUSIBLE):**
+1. One render of either page sends **29–30 PostgREST requests**. A write after the fix costs one render plus the write itself (30–31). On the base, the extra client render added another ~29–30, so one write sent **about 60 requests** within about a second (the brief's estimate of 40–50 was low).
+2. On the idle CI database no single read is a hotspot (max 67 ms); the staging `57014` episodes (reads up to 8 s) are therefore not a per-row cost of these functions on small data but load- or instance-dependent. The ranking for a possible FIELD-57014b must come from `navora-staging` `pg_stat_statements` (brief: `team_order_offers`, `field_visits`, `team_visit_alerts`, `my_signals`), not from CI.
+3. `team_memberships` is read 2× per `/team` render and 3× per `/field` render (different callers). Cheap here; a candidate for 57014b (one read per render) only if `po` places it.
+4. Decision input for FIELD-57014b (brief: starts only if R4/R6 after 57014a show a remaining `57014` or a re-render over budget): halving the burst is what 57014a can do; whether that suffices is shown only by the post-merge smoke (R4, R6).
 
 **Limit (named):** the CI database is small and idle, so the numbers are a floor for request count (exact) and a relative ranking for database time; they do not reproduce the `57014` episodes of the Free staging instance. Staging numbers stay read-only from existing logs and `pg_stat_statements` (R4).
