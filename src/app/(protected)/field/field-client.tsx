@@ -46,8 +46,6 @@ import {
 import { PAGE_LABEL } from "@/lib/auth/nav";
 import {
   EVENT_LABEL,
-  computeVisitTimes,
-  formatMinutes,
   hasEventAt,
   parseEvents,
   zurichDate,
@@ -63,6 +61,7 @@ import { actionsForMember } from "@/features/field/qualification";
 import { QUALIFICATION_MISSING_MESSAGE } from "@/lib/commands/result";
 import { FACTS_LOCKED_HINT, RETURNED_LOCKED_HINT, countersignItemNote, visitFactsLocked, type FieldReport } from "@/features/field/report";
 import ReportSection from "./report-section";
+import RecordedTimes from "./recorded-times";
 import type { TakeInvoiceState } from "@/features/invoices/queries";
 import { openReportsText } from "@/features/admin/rules";
 import { REASON_LABEL as LIFECYCLE_REASON_LABEL, doorNoteText } from "@/features/lifecycle/rules";
@@ -505,7 +504,6 @@ function VisitCard({
   const services = visit.services_provided?.length ? visit.services_provided.join(", ") : null;
   const needs = visit.care_needs?.length ? visit.care_needs.join(", ") : null;
   const events = parseEvents(visit.events);
-  const times = events.length > 0 ? computeVisitTimes(events) : null;
   // WORK1-C4 (b): /work links here with the instant of one of this visit's events; its time line opens.
   const focused = hasEventAt(events, focusAt);
   // CSR1 / CGR-03: signed means fixed; changes only through a report correction version.
@@ -644,18 +642,7 @@ function VisitCard({
 
       <SinceLastSection block={sinceLast} visitStatus={visit.status} />
 
-      {times && (
-        <section aria-label="Erfasste Zeit" className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-stone-50 p-2 text-center text-sm">
-          <TimeCell label="Anfahrt" value={formatMinutes(times.travelMinutes)} />
-          <TimeCell label="Pflege" value={formatMinutes(times.careMinutes)} />
-          <TimeCell label="Pause" value={formatMinutes(times.pauseMinutes)} />
-          {times.inconsistent && (
-            <p className="col-span-3 text-xs font-semibold text-amber-800">
-              Zeitfolge unstimmig – bitte im Team prüfen.
-            </p>
-          )}
-        </section>
-      )}
+      <RecordedTimes events={events} />
 
       {events.length > 0 && <Timeline events={events} locked={locked} lockedHint={lockedHint} open={focused} />}
 
@@ -1059,15 +1046,6 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
           </div>
         </form>
       )}
-    </div>
-  );
-}
-
-function TimeCell({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="font-bold tabular-nums">{value}</p>
-      <p className="text-xs text-secondary">{label}</p>
     </div>
   );
 }
