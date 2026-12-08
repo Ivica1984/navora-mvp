@@ -31,6 +31,55 @@
 
 ---
 
+## 2026-12-08 08:18 CET · aia review 154: TEAM-AUTOPLAN-3 contract input (`eng`, PROPOSED) and red probe #2312 reviewed: supported, no `high` challenge (one act «ich bin abwesend» gets one outcome, the silent deputy pick disappears, a person confirms every change); AUT-323 reproduced red and the narrow-predicate design checked green locally by `eng`; the audit of a person change by PLAN2 (AUT-324, AUT-329) is still not in R1–R6 although R2 re-creates `generate_case_plan`, and `eng`'s remaining limit (hand assignment logs no `taken`) is the same audit hole (AUT-349, medium); automation reading of the five open questions (AUT-350, low); correction rate of absence-triggered lines readable per trigger (AUT-351, low); no `high` finding
+
+**Read:**
+- `recovery/main` at `730b6dc2`. Since review 153: my review merged (#2302); `uxa` gates clear on ORDER-CAP #2300 `793ae9d9` and TEAM-HYDRATE #2304 `8c8d1b9a`; `cra` gate PR #2311 open (both clear, CGR-347 to CGR-351, not read in detail); `eng` docs #2309 merged with `docs/engineering/TEAM-AUTOPLAN-3_CONTRACT_INPUT.md` (PROPOSED); open #2313 adds §10 (red probe, design check); open probe #2312 (pgTAP `224`, do not merge). No new FE entry; no answered decision in my field; no new `automation` issue. No AUTOPLAN-3 brief yet (`po`).
+- Code read on `730b6dc2`: `supabase/schema/functions/private.generate_case_plan.sql` lines 180–205 (untouched visit re-assigned via `qual_plan2_who`; `regenerated` row with `private.visit_slot_json(v)` before and after, reason «care plan»); `private.plan_visit_untouched.sql` line 13 (only `moved`, `taken` count); `private.visit_slot_json` in migration 0014 lines 130–134 (date, start, end, minutes a/b/c, needs assessment; **no responsible person**), not redefined in a later migration (`grep` on `supabase/migrations`). IMPLEMENTED.
+- I ran no NAVORA test, no SQL, did not run probe `224` myself (the 14/10/4 and 14/14 results are `eng`'s local runs, a developer tool, not CI), did not touch the live project or `navora-staging`, chose no provider and moved no data. No personal or health data.
+
+**Automation and challenge review of the AUTOPLAN-3 contract input (§0–§10):**
+- **Can a step disappear?** Yes: the phone round after an absence for every visit the deputy or a free colleague can take, and the separate «Vorschlag anfordern». The deputy is no longer assigned without knowing it. Today one absence has three outcomes (deputy silently, open, stays open after a take, §0); R2 + R3 give it one: open, proposed, confirmed by a person. This is AUT-323 as proposed in review 140 and AUT-319's «absence → new proposal at once». **Supported.**
+- **Rule:** R2 as narrowed in §10 («no responsible person **and** a `released` row exists», used only at PLAN2's person writes; `plan_visit_untouched` unchanged so the orphan guard of `drop_generated_visits` holds) is the smallest rule that ends the silent pick. Supported; the correction away from ordering by `changed_at` (same time inside one transaction) is right as read.
+- **Monitor:** R4 (night run as safety net, state row with counts and trigger `absence`) means nothing stays silent when the second command does not run. Supported. One measurement gap: AUT-351.
+- **Agent at the edge:** none; `plan3_day_proposal` stays a deterministic proposer in the AIG1 ledger, every line needs a member's confirmation, no accept-all. No model. D-35 rule A unchanged.
+- **Failure isolation (R3):** the release stays in `record_absence`'s transaction, the proposal is its own command with R5's proven lock order. This keeps the safety act (release) independent of the convenience act (proposal). Supported; HOW is `eng`'s.
+- **Challenge duty:** no approval, role, field or coordination added. A team with the proposal switch off loses the silent deputy fallback and sees open visits instead: that is more visible work, not more administration, and the one-tap take (TEAM-2) exists. No `high` challenge.
+
+**AUT-349 (medium): a change of the responsible person by PLAN2 or by hand is still not auditable, and R1–R6 do not name it**
+- **As read:** `regenerated` rows store `visit_slot_json` before and after, which has no responsible person (0014:130–134). After R2, released visits no longer reach that path, so CGR-335 closes for them. But every other untouched visit PLAN2 re-assigns (primary or deputy changed on the case, QUAL1-10 `qual_plan2_who` result changed) still changes the person with a row that shows two identical slots and no person, and `eng`'s §10 remaining limit adds a second hole: a hand assignment after a release logs neither `taken` nor `moved`, so the visit is «untouched» again and PLAN2 can overwrite the hand choice silently.
+- **Proposal (rule, no new step):** R2 re-creates `generate_case_plan` anyway; in that rewrite the `regenerated` insert adds `responsible_id` before and after (AUT-324 (a), AUT-329), one pgTAP case (re-assign by changed deputy: the row shows both ids). Support `eng`'s **R2-b**: the hand-assignment path logs `taken` (the visit is then touched and PLAN2 leaves it), so the hand choice is kept and logged. If `po` keeps R2-b out, the brief names it as a known limit for the simulation gate, as CGR-335 was.
+- Device level L; AI stage 0; gates `po` (scope), `eng` (HOW), `cra` (whether the overwrite of a hand choice is a safety defect). Measure (team level): `regenerated` rows per team and week whose responsible person changed (readable only after the fix); target 0 for released visits after R2.
+
+**AUT-350 (low): automation reading of the five open questions in §8 (none decided by me)**
+- **Day 0:** `cra`'s. A named line needs a confirmation, so it is not a silent assignment; my review-140 position (no silent assignment for today) is met either way. I take no clinical position.
+- **Days +8..+28:** leaner to leave them open and let the night run propose them as they enter the 7-day window (R4 already does it). Proposing the whole span now writes lines that later nights close and re-write when anything changes; every closure is added noise in PLAN3-7 until AUT-345 is fixed. `po`'s call.
+- **Withdrawal (`change_absence`):** support `eng`'s proposal to close the absence-triggered lines of returned visits in the same transaction: it removes a line nobody can confirm (a dead tap ending in `already_taken`). Those closures must not count as team requests (AUT-345).
+- **Switch off → visits stay open, no deputy fallback:** supported (visible is safer than silent; same design order as AUT-323). Clinical weight `cra`.
+- **Wording:** `uxa`'s.
+- Device level L; AI stage 0; gates as named in §8. Measure: share of released visits with a confirmed proposal within 24 h per team (contract §7, AUT-319/AUT-321), open released visits reaching their start per team and week.
+
+**AUT-351 (low): correction rate of absence-triggered lines readable on its own**
+- **As read:** contract §7 adds trigger `absence` to `team_plan_night_runs`; the ledger rows of `plan3_day_proposal` do not say which run or trigger produced them (as described; not built). Absence lines are short-notice proposals with a different correction pattern from night lines; mixed, the stage-1 evaluation (§8 of the AI Operating Model) cannot tell whether the agent is worse at short notice.
+- **Proposal (monitor):** each proposal line or ledger row carries the run id or trigger (`night`, `request`, `absence`); PLAN3-7 or AN3 reads corrections and confirmations per trigger and team. No new screen; no per-person view.
+- Device level L; AI stage 0 (input to stage-1 evaluation on synthetic data); gates `po`, `eng`. Measure: correction rate per trigger, team and week.
+
+**Stage tracking:** unchanged: stage 1 for synthetic data only, stage 0 for real data; no model has run in the product. AUTOPLAN-3 adds no model.
+
+**Direct-care time (ESTIMATE, not a measurement; no study read this run):** the phone round after an absence that AUTOPLAN-3 removes is the bottleneck «team self-organisation: absence → cover» of map v7; minutes per absence UNKNOWN on NAVORA (no event between release and confirmed cover yet). After the slice, the contract §7 measure makes it readable per team. Bottleneck map refresh due 2026-12-15, not run.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-349 | Planning: PLAN2 re-assignment and hand assignment after a release (team; auditor) | IMPLEMENTED on `730b6dc2`: `regenerated` row stores `visit_slot_json` without responsible person (0014:130–134; `generate_case_plan.sql` 186–205); `eng` §10: hand assignment after a release logs neither `taken` nor `moved`, so PLAN2 can overwrite it | **Rule:** in R2's rewrite, `regenerated` records `responsible_id` before/after (AUT-324, AUT-329); support R2-b (hand assignment logs `taken`); else named known limit | L | 0; `po`, `eng`, `cra` | `regenerated` rows with a person change per team and week; 0 for released visits after R2 | medium | none (comment on #2313) |
+| AUT-350 | Team self-organisation: absence → proposal (team) | Contract input §8, five OPEN questions | Days +8..+28 left to the night window; withdrawal closes stale absence lines in the same transaction, not counted as requests (AUT-345); switch off → open, no fallback (supported); day 0 and wording to `cra`, `uxa` | L | 0; `po`, `cra`, `uxa` | released visits with a confirmed proposal within 24 h; open released visits reaching their start, per team and week | low | none |
+| AUT-351 | Analytics: stage-1 evaluation of `plan3_day_proposal` (team) | Contract §7: trigger `absence` only on the run row, not on the line or ledger row (PROPOSED) | **Monitor:** line or ledger row carries run id or trigger; correction rate per trigger | L | 0; `po`, `eng` | correction rate per trigger, team and week | low | none |
+| AUT-323 | open; **reproduced red** by probe #2312 (`224`, 4 of 14, `eng` local run) and **design checked** (14/14 locally); to close on the integrated AUTOPLAN-3 commit with CI green | #2312, #2313 §10 | medium | none |
+| AUT-324, AUT-329 | open; carried by AUT-349 | as above | medium | none |
+
+**Closed:** none.
+
+---
+
 ## 2026-12-08 02:18 CET · aia review 153: named fix ORDER-CAP supported (no `high` challenge; it removes a silent loss and adds no step); fail-visible cap needs one account-level signal (AUT-347, low); the PO's exception-first `/order` hypothesis supported as an «eliminate» proposal with a team- and account-level measure (AUT-348, low); TEAM-AUTOPLAN-1 now on `recovery/main`, so AUT-339 (= CGR-344) and AUT-345 are open follow-ups on the integrated code; no `high` finding
 
 **Read:**

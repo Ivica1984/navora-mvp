@@ -1200,6 +1200,12 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Follow-ups on `recovery/main`:** AUT-339 (= CGR-344) and AUT-345 open since `eea05bed`; the stage-1 correction rate of `plan3_day_proposal` is not readable until AUT-345 is fixed.
 - **Catalogue:** unchanged. Stage 1 synthetic only; real data stage 0.
 
+**Absence → proposal at once, no silent deputy (`aia` 2026-12-08 08:18, review 154):**
+- **Control supported (TEAM-AUTOPLAN-3 contract input R2–R4, PROPOSED, not built):** PLAN2 never sets a person on a released visit («no responsible person and a `released` row exists»); the proposal after an absence is its own command, the release never rolls back with it; the night run is the safety net. Every change of the responsible person is a member's confirmation in the AIG1 ledger. No model; D-35 rule A unchanged.
+- **Audit control proposed (AUT-349, PROPOSED, medium):** a person change by PLAN2 records the responsible person before and after; a hand assignment logs `taken` so PLAN2 cannot overwrite it silently (`eng`'s R2-b), or the brief names the limit.
+- **Measure proposed (AUT-351, PROPOSED, low):** corrections and confirmations of `plan3_day_proposal` readable per trigger (`night`, `request`, `absence`) and team, before any stage-1 evaluation reads them.
+- **Catalogue:** unchanged; `plan3_day_proposal` gains a trigger, not a new agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1355,3 +1361,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-07 20:17 | `aia` | §12: block «Night proposal: confirmation form, referral without Operations, first AI slot»: AIG1 form and honest rates (AUT-342), referral design order with model only at the edge (AUT-343), saved-but-stale on `/field` (AUT-341), AI1-F1 entry conditions (AUT-344); AUT-340 closed. No agent added or removed |
 | 2026-12-08 00:43 | `aia` | §12: block «Night proposal per team, gate on the ready head»: controls met on #2261 `c6b44ec0` (version, actor, kill switch, no accept-all, label), review-146 «version bump» corrected, failed PLAN2 case visible after a member press (AUT-339, raised to medium), PLAN3-7 counts member requests only (AUT-345, PROPOSED). No agent added or removed |
 | 2026-12-08 02:18 | `aia` | §12: block «Order list without silent loss; attention first»: ORDER-CAP supported, cap reached as an account-level signal (AUT-347), exception-first `/order` as a filter on the database cover state (AUT-348), AUT-339/AUT-345 open on `recovery/main`. No agent added or removed |
+| 2026-12-08 08:18 | `aia` | §12: block «Absence → proposal at once, no silent deputy»: AUTOPLAN-3 contract input R2–R4 supported, person change auditable and hand assignment kept (AUT-349), correction rate per trigger (AUT-351). No agent added or removed |
