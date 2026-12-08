@@ -3,6 +3,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import RecordedTimes from "@/app/(protected)/field/recorded-times";
 import type { VisitEvent } from "@/features/field/time";
+import { renderInstant } from "@/lib/ui/use-render-instant";
 
 // UX1-20 from /field (ci 48045319881, e2e job 147405175567, `ux1.spec.ts:299`): `tab-more-button` found, then
 // `boundingBox()` null. Cause: a running visit's «Erfasste Zeit» minutes were computed during render from the clock of
@@ -62,5 +63,18 @@ describe("UX1-20 /field: the recorded minutes of a running visit hydrate as the 
 
   it("no events, no section", () => {
     expect(renderToString(createElement(RecordedTimes, { events: [], renderedAt: RENDERED_AT }))).toBe("");
+  });
+});
+
+describe("renderInstant: server instant until hydration, device clock afterwards", () => {
+  it("not hydrated (server render, hydration pass): the server's instant", () => {
+    expect(renderInstant(false, 1_000)).toBe(1_000);
+  });
+  it("hydrated (every later client render, a form opened by a tap): undefined = the device clock, as before the fix", () => {
+    expect(renderInstant(true, 1_000)).toBeUndefined();
+  });
+  it("no or no usable server instant: undefined = the device clock (old behaviour, never a crash)", () => {
+    expect(renderInstant(false, undefined)).toBeUndefined();
+    expect(renderInstant(false, Number.NaN)).toBeUndefined();
   });
 });

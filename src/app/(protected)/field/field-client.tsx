@@ -98,6 +98,8 @@ import { TAKE_CANNOT_GO_LINE, fieldMoreItems, showTakeCannotGoLine } from "@/fea
 
 type Props = {
   day: string;
+  /** UX1-20 from /field: the instant (ms) the server rendered at; the hydration pass derives running minutes from it. */
+  renderedAt?: number;
   isToday: boolean;
   /** Today in Europe/Zurich (DAY-1); VIS1: a day after it shows no field action. */
   today?: string;
@@ -169,7 +171,7 @@ const STATUS_CLASS: Record<string, string> = {
   interrupted: "bg-amber-100 text-amber-900",
 };
 
-export default function FieldClient({ day, isToday, today: todayProp, previousDay, nextDay, visits, notes, reports, quality, qualityTypes, statusNotes, countersign, returned = [], cover, sinceLast, openFollowups = [], visitAlertsUnavailable = false, absence, signals, doorNotes = [], safetyAlerts = [], alertHistory = [], teamOpenReports = [], focusAt = null, moved = null, movedOverlap = null, unqualifiedTeams = [], assessmentsToConfirm = { count: 0, firstId: null }, openTeamOffers = 0, invoiceStates = {} }: Props) {
+export default function FieldClient({ day, renderedAt, isToday, today: todayProp, previousDay, nextDay, visits, notes, reports, quality, qualityTypes, statusNotes, countersign, returned = [], cover, sinceLast, openFollowups = [], visitAlertsUnavailable = false, absence, signals, doorNotes = [], safetyAlerts = [], alertHistory = [], teamOpenReports = [], focusAt = null, moved = null, movedOverlap = null, unqualifiedTeams = [], assessmentsToConfirm = { count: 0, firstId: null }, openTeamOffers = 0, invoiceStates = {} }: Props) {
   const summary = summarizeDay(visits);
   const ordered = orderFieldVisits(visits);
   // VIS2-3: cards of the same client whose times overlap get a distinguishing line and accessible name.
@@ -306,6 +308,7 @@ export default function FieldClient({ day, isToday, today: todayProp, previousDa
                 <VisitCard
                   visit={visit}
                   today={today}
+                  renderedAt={renderedAt}
                   focusOnMount={movedId === visit.visit_id}
                   describedBy={moved && movedId === visit.visit_id ? movedCardDescribedBy(moved) : undefined}
                   notes={notes.filter((n) => n.visit_id === visit.visit_id)}
@@ -431,6 +434,7 @@ function Stat({ label, value }: { label: string; value: number }) {
 function VisitCard({
   visit,
   today,
+  renderedAt,
   focusOnMount = false,
   describedBy,
   notes,
@@ -456,6 +460,7 @@ function VisitCard({
   sameSlot?: { index: number; total: number };
   visit: FieldVisit;
   today: string;
+  renderedAt?: number;
   focusOnMount?: boolean;
   /** VIS1-3f (UXR-34): the release notice above the moved card, heard where focus lands (VIS1-3e). */
   describedBy?: string;
@@ -642,7 +647,7 @@ function VisitCard({
 
       <SinceLastSection block={sinceLast} visitStatus={visit.status} />
 
-      <RecordedTimes events={events} />
+      <RecordedTimes events={events} renderedAt={renderedAt} />
 
       {events.length > 0 && <Timeline events={events} locked={locked} lockedHint={lockedHint} open={focused} />}
 

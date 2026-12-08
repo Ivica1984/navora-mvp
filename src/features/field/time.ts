@@ -63,6 +63,11 @@ export function parseEvents(raw: unknown): VisitEvent[] {
   );
 }
 
+/** UX1-20 from /field: the server's render instant in ms (one read per request, passed to the client for hydration). */
+export function instantNow(now: Date = new Date()): number {
+  return now.getTime();
+}
+
 export function computeVisitTimes(events: ReadonlyArray<VisitEvent>, now: Date = new Date()): VisitTimes {
   let travel: number | null = null;
   let care: number | null = null;

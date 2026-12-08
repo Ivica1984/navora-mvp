@@ -3,7 +3,7 @@ import { getCountersignQueue, getDoorNotes, getSafetyAlertHistory, getSafetyAler
 import { parseDayParam, parseMovedNotice, shiftDay, todayInZurich } from "@/features/field/rules";
 import { parseOverlapParam } from "@/features/visits/overlap-rules";
 import { PLAN_FLAG_LABEL } from "@/features/team/rules";
-import { parseFocusInstant } from "@/features/field/time";
+import { instantNow, parseFocusInstant } from "@/features/field/time";
 import { getFieldQuality, getQualityEventTypes } from "@/features/quality/queries";
 import { getVisitStatusNotes } from "@/features/lifecycle/queries";
 import { getCover } from "@/features/cover/queries";
@@ -21,6 +21,9 @@ import { HydrationGate } from "@/components/layout/hydration-gate";
 export default async function FieldPage({ searchParams }: PageProps<"/field">) {
   // Care data is never prerendered or cached (ADR-010, SR-05).
   await connection();
+  // UX1-20 from /field (ci 48045319881): the one instant this render counts running visit minutes to; the client's
+  // hydration pass uses the same instant, so its text matches the server HTML (display only).
+  const renderedAt = instantNow();
 
   const today = todayInZurich();
   const { datum, von, zeit, verschoben, offen, hinweise, ueberschneidung } = await searchParams;
@@ -87,6 +90,7 @@ export default async function FieldPage({ searchParams }: PageProps<"/field">) {
     <HydrationGate notReadyLine>
     <FieldClient
       day={day}
+      renderedAt={renderedAt}
       isToday={day === today}
       today={today}
       previousDay={shiftDay(day, -1)}
