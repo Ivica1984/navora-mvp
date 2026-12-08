@@ -629,5 +629,53 @@ export const PATH25_WINDOW_REFUSAL =
 export const PATH25_SLOT = Object.freeze({ from: "13:00", to: "13:30" });
 export const PATH25_MINUTES = 30;
 
-/** TEAM-AUTOPLAN-1 R6 state line on /team/tagesplan, either form (read-only in path 25; no person in it). */
-export const WEEK_STATE_LINE = /^(Vorschlag von heute Nacht, \d{2}:\d{2}|Vorschlag von heute, \d{2}:\d{2} \(im Team angefordert\)|Heute Nacht nicht berechnet: .+)$/;
+/**
+ * TEAM-AUTOPLAN-1 R6 state line on /team/tagesplan, every form (read-only in path 25; no person in it). TEAM-AUTOPLAN-3
+ * R6 adds «Vorschlag nach Abwesenheit, hh:mm» (a run right after an absence, e.g. path 26 of an earlier smoke today).
+ */
+export const WEEK_STATE_LINE = /^(Vorschlag von heute Nacht, \d{2}:\d{2}|Vorschlag von heute, \d{2}:\d{2} \(im Team angefordert\)|Vorschlag nach Abwesenheit, \d{2}:\d{2}|Heute Nacht nicht berechnet: .+)$/;
+
+/**
+ * TEAM-AUTOPLAN-3 R7 (brief docs/agents/briefs/TEAM-AUTOPLAN-3.md; contract input §5): the synthetic names of one path-26
+ * run, built like path23Names with their own words, so no path ever reads another path's referral, case or client as its
+ * own. Every name says «Test».
+ */
+export function path26Names(runNumber: number, attempt: number, nowMs: number): { title: string; first: string; last: string } {
+  const { title, last } = path23Names(runNumber, attempt, nowMs);
+  return {
+    title: title.replace("Testlauf Teamablauf ", "Testlauf Abwesenheitsvorschlag "),
+    first: "Test",
+    last: last.replace(/^Teamablauf/, "Abwesenheitsvorschlag"),
+  };
+}
+
+/** TEAM-AUTOPLAN-3 R7: the path-26 refusal outside its day window (never a skip; the verdict class is TEAM-1-F1's). */
+export const PATH26_WINDOW_REFUSAL =
+  "staging-smoke path 26: Vorbedingung fehlt: zu nahe an Mitternacht (the needs-assessment visit and its time corrections must stay on one Zurich day)";
+
+/**
+ * TEAM-AUTOPLAN-3 R7: the care assistant's visit path 26 releases by her absence: 30 minutes of category C at 14:00
+ * (clear of path 24's 12:00 and path 25's 13:00 and of a night take); synthetic test values, no care rule. The case is
+ * closed at the end, which cancels it (0031).
+ */
+export const PATH26_SLOT = Object.freeze({ from: "14:00", to: "14:30" });
+export const PATH26_MINUTES = 30;
+
+/**
+ * TEAM-AUTOPLAN-3 R7: candidate days for the released visit, 2 to 7 days ahead: inside the proposal window +1..+7 of
+ * propose_after_absence (po decisions 1 and 2), and, as path 24, far enough ahead that OPS1's 24-hour uncovered rule and
+ * a late-cancellation exception at the clean-up do not apply. The spec takes the first day without a take of the nurse.
+ */
+export function path26Days(nowMs: number): string[] {
+  return Array.from({ length: 6 }, (_, k) => zurichDay(nowMs, k + 2));
+}
+
+/** TEAM-AUTOPLAN-3 R7 clean-up: a path-26 absence (one day, PATH26_SLOT) matches; nothing else of the care assistant. */
+export function isPath26AbsenceText(text: string): boolean {
+  const day = String.raw`(\d{2}\.\d{2}\.)`;
+  const m = new RegExp(`${day} ${PATH26_SLOT.from} – \\S+ ${day} ${PATH26_SLOT.to}`).exec(text);
+  return m !== null && m[1] === m[2];
+}
+
+/** TEAM-AUTOPLAN-3 R6/R7: the proposal line the /field dialog shows after a proposal run that wrote lines. */
+export const AFTER_ABSENCE_PROPOSED = /^Vorschlag erstellt für \d+ (Einsatz|Einsätze), \d+ ohne Vorschlag \(nächste 7 Tage\)\.$/;
