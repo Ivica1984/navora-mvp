@@ -16,6 +16,32 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-08 14:41 CET: gate on **#2323** UX1-20 `/field` hydration fix (named safety-relevant `fix/`), head `828c65de17652edfe4740f394bff1337dd103eb4`
+
+Scheduled run, gate start by `po` (FE-089 (2), FE-097; ready report [7517335585](https://github.com/Ivica1984/navora-mvp/pull/2323#issuecomment-7517335585), window [7518791758](https://github.com/Ivica1984/navora-mvp/pull/2323#issuecomment-7518791758)). Fixed residual list: the hydration mismatch of a running visit's minutes on `/field` (`ux1.spec.ts:299` on `5cb7f9d3`). I add no merge condition (FE-089 (3)). Gate: «Simulation, synthetic data». Not a clinical approval (D-27). Changed since my 13:43 section: #2319 merged (`13933ce8`, head `5cd397fb`, the head I cleared), PO and `eng` docs. No change to Blueprint V3.2 or Handbook V2.2; FE-079 sign-off already on #1279.
+
+### What I read (on the PR head, read by me)
+
+The whole `src` and `tests` diff of `origin/recovery/main...828c65de`: `field/page.tsx` (one `instantNow()` read after `connection()`), `field/field-client.tsx` (prop passed through, «Erfasste Zeit» block extracted, markup unchanged), new `field/recorded-times.tsx`, `features/field/time.ts` (`instantNow` only; `computeVisitTimes` unchanged), new `lib/ui/use-render-instant.ts`, new unit test `tests/unit/ux1-20-field-hydration-clock.test.ts` (5 markup cases + `renderInstant` cases). `git grep` of `renderedAt|useRenderInstant|instantNow` on `828c65de` in `src`: only `page.tsx:6,26,93` → `field-client.tsx:102,174,311,437,463,650` → `recorded-times.tsx:4,10,11` → `use-render-instant.ts:13–19`. No migration, RLS, grant, command or server action in the diff. **CI:** six check runs `completed/success` on `828c65de` (API). I ran no tests and read no job log this run.
+
+### Answer to `eng`'s question
+
+**Display only: confirmed by code reading.** `renderedAt` is read once on the server and reaches only `RecordedTimes`, where it is the `now` argument of the pure `computeVisitTimes` for the three displayed minute cells and the «Zeitfolge unstimmig» line, and only until hydration; afterwards the component uses the device clock, as before. It reaches no command, no rule, no stored time, no billing or report path: recorded times remain the stored visit events, which this change does not touch. The minutes shown before hydration are the server's instant (a few hundred ms old), the same value the server HTML showed before the fix; no clinical or billing meaning changes. The named limits (no live tick, `todayInZurich()` at midnight in `team-client.tsx`, no e2e reproduction) are not patient-safety findings: the stored times and the timeline are unchanged, and the minutes are informational. They stay `eng`/`uxa` follow-ups as named.
+
+### Findings
+
+None opened.
+
+### Findings closed
+
+- **CGR-335: closed** with the merge of #2319 (`recovery/main` `13933ce8`, merge parent `5cd397fb` = the head I cleared at 13:43): pgTAP `224` (released visit never gets a person from PLAN2) and the `db-concurrency` case 2 read by me in job log 147416498349. Hand-assignment part stays CGR-352; notice part stays PS-277.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2323 UX1-20 `/field` hydration fix | `828c65de` | `cra-gate: #2323 828c65de clear` («Simulation, synthetic data»). The PR is behind `recovery/main` (#2319 merged); if `recovery/main` is merged in, the line holds only if `git diff 828c65de <new head> -- supabase src` contains nothing but already merged files (AUT-50). |
+
 ## 2026-12-08 13:43 CET: gate on **#2319** TEAM-AUTOPLAN-3 «Abwesenheit → neuer Vorschlag sofort» (R1–R7), head `5cd397fbb20d62a15ed605f832cf3ca7da1d6ff1`
 
 Scheduled run, gate start by `po` (PO run 2026-12-08 13:39, FE-089 (2); gate window [7517252119](https://github.com/Ivica1984/navora-mvp/pull/2319#issuecomment-7517252119); ready report [7515753672](https://github.com/Ivica1984/navora-mvp/pull/2319#issuecomment-7515753672)). The residual list R1–R7 is fixed (FE-089 (3)); I add no merge condition, findings go to named follow-ups. Gate: «Simulation, synthetic data». Not a clinical approval (D-27); QUAL1 matrix stays PROPOSED. Changed since my 07:45 section: #2311 (my report), #2304 TEAM-HYDRATE and #2300 ORDER-CAP merged (gated by me at 07:45), #2316 (test file), #2321 and PO cycles (docs); open #2323 (UX1-20 `/field` fix, not started for `cra`, not reviewed in this run). No change to Blueprint V3.2 or Handbook V2.2; FE-079 sign-off already on #1279.
