@@ -157,7 +157,11 @@
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''",
-        "begin_command"
+        "begin_command",
+        "private.qual_may_perform_in(x.id, g.team_id, g.user_id) /* QUAL1-10 */",
+        "/* ADM2-11 */",
+        "from public.team_day_proposal_settings t",
+        "on conflict (suggestion_id) do nothing"
       ]
     },
     {
