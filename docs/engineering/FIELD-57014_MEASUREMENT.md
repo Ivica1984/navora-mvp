@@ -21,15 +21,21 @@
 
 Writes that do not revalidate a page they are used on (guard red on the base): `takeSignal` (signal banner, also on `/operations`) does not revalidate `/operations`; `proposeAfterAbsence` (on `/field`) revalidates `/team` and `/team/tagesplan`, not `/field`.
 
-## 3. Runtime counts in CI (PLANNED)
+## 3. Runtime counts in CI
 
-Red-first run on the base behaviour (e2e `tests/e2e/field-57014a-one-render.spec.ts`): client re-renders after one write, expected 1 per write today (red), 0 after the fix. Numbers and run IDs are added here after the CI runs:
+**Red run on the base behaviour (IMPLEMENTED):** `ci` [48152563821](https://github.com/Ivica1984/navora-mvp/actions/runs/48152563821) on `90fc190f` (tests only, product code = `recovery/main` `7af00a91`):
 
-| Write | Page | Re-renders after the action, base (red run) | After the fix |
+- `app` job 147783277282: the static guard and the `runVisitAction` test red as expected (7 failed, all in `field-57014a-one-render.test.ts`; 2725 other unit tests green).
+- `e2e` job 147783277303: «Einsatz speichern» on `/team`: the action response carried the page render (`x-action-revalidated` set) **and** the client rendered `/team` once more (`renders` = 1, expected 0). This is the double render, measured.
+- Side effect of the first fixture (fixed): the visit it planned *today* on Testfall 08 stayed on today's `/field` and broke three later specs (`field.spec.ts:59` «exactly 2 visits», `vis1.spec.ts:212`, `vis2.spec.ts:86`). The fixture now plans 73 days ahead and cancels the visit on `/field`, so it leaves nothing on today's lists.
+
+**After the fix (PLANNED, next CI run):**
+
+| Write | Page | Re-renders after the action, base | After the fix |
 |---|---|---|---|
-| «Einsatz speichern» (`planVisit`) | /team | PLANNED | PLANNED |
-| «Einsatz starten» (`startVisit`) | /field | PLANNED | PLANNED |
-| «Nicht abgeschlossen speichern» (`endVisitNotCompleted`) | /field | PLANNED | PLANNED |
-| «Einsatz starten», answer lost (R5) | /field | PLANNED (expected 1, failure reload) | PLANNED (expected 1, unchanged) |
+| «Einsatz speichern» (`planVisit`) | /team | 1 (run 48152563821) | PLANNED, expected 0 |
+| «Absage speichern», answer lost (R5, `runFieldStep` failure reload) | /field | not measured on the base | PLANNED, expected 1 |
+| «Absage speichern» (`cancelVisit`) | /field | not measured on the base (same mechanism: `visit-lifecycle.tsx` refreshed after `done`) | PLANNED, expected 0 |
+| «Einsatz starten» / «Einsatz abschliessen» (`runVisitAction`) | /field | unit test red on the base (`hooks.refresh` called on done) | unit test green locally; runtime proof on staging paths 23/24 (R6) |
 
-RPCs per render and server render time per write: OPEN (needs a server-side count in CI; method to be fixed in the next run, from existing log keys `op`, `durationMs` only).
+RPCs per render and server render time per write: OPEN (needs a server-side count in CI; method to be fixed in a later run, from existing log keys `op`, `durationMs` only).

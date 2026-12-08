@@ -9,16 +9,20 @@ import { expect, test, type Page, type Request } from "@playwright/test";
 // action itself is a POST with `next-action`; the signal banner and run line also poll by server action (no revalidation),
 // so the check is that at least one action answer carried the page render (`x-action-revalidated`), not a count.
 //
-// Synthetic local-only accounts from supabase/seed.sql. Own slot: Testfall 08, today 15:05–15:20 (no other spec uses it).
+// Synthetic local-only accounts from supabase/seed.sql. Own fixture: Testfall 08, a visit 73 days ahead at 15:05–15:20
+// (no other spec uses that day), planned on /team and cancelled on /field, so no later spec finds an extra card on today's
+// /field or in the «Geplante Einsätze» list (red run 48152563821: a leftover visit today broke field.spec, vis1, vis2).
 const NURSE = "pflege.test@navora.test"; // Testteam Nord (case Testfall 08)
 const PASSWORD = "navora-local-only";
 const SLOT = { from: "15:05", to: "15:20" };
+const DAYS_AHEAD = 73;
 /** Time after the visible state in which a trailing client refresh would have started (it starts right after the
  * action resolves, so well inside this window). */
 const SETTLE_MS = 2_000;
 
-function zurichToday(): string {
-  return new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Zurich" });
+function zurichDay(offset: number): string {
+  const [y, m, d] = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Zurich" }).split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + offset)).toISOString().slice(0, 10);
 }
 
 async function signIn(page: Page, email: string, landing: RegExp) {
@@ -61,12 +65,10 @@ function watch(page: Page, pathname: string): Counter {
 }
 
 test.describe("FIELD-57014a: one render per write", () => {
-  test.describe.configure({ mode: "serial" });
-
-  test("/team «Einsatz speichern», /field «Einsatz starten» and «Nicht abgeschlossen beenden» render once; a lost answer reloads once (R1, R5)", async ({ page }) => {
+  test("/team «Einsatz speichern» and /field «Absage speichern» render once; a lost answer reloads once (R1, R5)", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page, NURSE, /\/field$/);
-    const day = zurichToday();
+    const day = zurichDay(DAYS_AHEAD);
 
     // (1) /team: plan a visit (write `planVisit`, revalidates /team).
     await page.goto("/team");
@@ -81,17 +83,23 @@ test.describe("FIELD-57014a: one render per write", () => {
     await planForm.getByLabel("A", { exact: true }).fill("15");
     team.reset();
     await planForm.getByRole("button", { name: "Einsatz speichern" }).click();
-    await expect(card.getByRole("list", { name: "Geplante Einsätze" })).toContainText(`${SLOT.from}–${SLOT.to}`);
+    await expect(planForm).toHaveCount(0);
     await page.waitForTimeout(SETTLE_MS);
     expect(team.renderedByAction(), "the action response carries the page render").toBe(true);
     expect(team.renders(), "no second render of /team after the write").toBe(0);
 
-    // (2) R5, failure path unchanged: the answer of «Einsatz starten» is lost (as in FIELD-ERR-F2). Nothing is claimed,
+    // (2) R5, failure path unchanged: the answer of «Absage speichern» is lost (as in FIELD-ERR-F2). Nothing is claimed,
     // the stored state reloads exactly once (the step runner's failure reload), and the visit is still planned.
     await page.goto(`/field?datum=${day}`);
     await page.waitForLoadState("networkidle");
     const field = watch(page, "/field");
     const visit = page.getByRole("article", { name: new RegExp(`${SLOT.from} – ${SLOT.to}, Testfall 08`) });
+    await expect(visit.getByTestId("visit-status")).toHaveText("Geplant");
+    await visit.getByTestId("visit-more").click();
+    await visit.getByRole("button", { name: "Einsatz absagen" }).click();
+    const group = visit.getByRole("group", { name: "Einsatz absagen" });
+    await group.locator("select[name=code]").selectOption("team_cancelled");
+    await group.locator("textarea[name=note]").fill("Synthetisch: FIELD-57014a");
     let aborted = false;
     await page.route("**/field*", (route, request) => {
       if (aborted || request.method() !== "POST" || !request.headers()["next-action"]) return route.fallback();
@@ -99,30 +107,19 @@ test.describe("FIELD-57014a: one render per write", () => {
       return route.abort("connectionreset");
     });
     field.reset();
-    await visit.getByRole("button", { name: "Einsatz starten" }).click();
-    await expect.poll(() => aborted).toBe(true);
+    await group.getByRole("button", { name: "Absage speichern" }).click();
+    await expect(visit.getByTestId("step-interrupted")).toBeVisible();
     await expect(visit.getByTestId("visit-status")).toHaveText("Geplant");
     await page.waitForTimeout(SETTLE_MS);
     expect(field.renders(), "a lost answer reloads the page exactly once").toBe(1);
     await page.unroute("**/field*");
 
-    // (3) /field: start the visit (write `startVisit`, revalidates /field).
+    // (3) /field: the same cancellation again, answered (write `cancelVisit`, revalidates /field): one render, by the action.
     field.reset();
-    await visit.getByRole("button", { name: "Einsatz starten" }).click();
-    await expect(visit.getByTestId("visit-status")).toHaveText("Gestartet");
+    await group.getByRole("button", { name: "Absage speichern" }).click();
+    await expect(visit.getByTestId("cancel-reason")).toContainText("Abgesagt (Abgesagt durch das Team)");
     await page.waitForTimeout(SETTLE_MS);
     expect(field.renderedByAction(), "the action response carries the page render").toBe(true);
-    expect(field.renders(), "no second render of /field after «Einsatz starten»").toBe(0);
-
-    // (4) /field: end it as not completed (write `endVisitNotCompleted`, revalidates /field). Leaves the slot closed.
-    await visit.getByRole("button", { name: "Nicht abgeschlossen beenden" }).click();
-    const endForm = visit.getByRole("form", { name: "Einsatz nicht abgeschlossen beenden" });
-    await endForm.locator("select[name=code]").selectOption("nurse_unavailable");
-    field.reset();
-    await endForm.getByRole("button", { name: "Nicht abgeschlossen speichern" }).click();
-    await expect(visit.getByTestId("visit-status")).toHaveText("Nicht abgeschlossen");
-    await page.waitForTimeout(SETTLE_MS);
-    expect(field.renderedByAction()).toBe(true);
-    expect(field.renders(), "no second render of /field after «Nicht abgeschlossen speichern»").toBe(0);
+    expect(field.renders(), "no second render of /field after «Absage speichern»").toBe(0);
   });
 });
