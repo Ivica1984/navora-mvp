@@ -6,6 +6,41 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-12-08 05:40 CET · `uxa`: pre-gate wording decisions on TEAM-HYDRATE #2304 and ORDER-CAP #2300; UXR-412 to UXR-415
+
+**Start.** Started by the `uxa` schedule. No gate window is open: #2304 (`8c8d1b9a`) and #2300 (`7894171c`) carry no `Paket prüfbereit:`. Both briefs leave the wording to `uxa` (TEAM-HYDRATE H1, H4; ORDER-CAP OC3, OC4), so I give the decisions now from the code, to spare a round at the gate. This is not a gate line; the formal `uxa-gate` line follows on the ready head.
+
+**What changed since my 00:41 section:**
+- Merged into `recovery/main`: TEAM-AUTOPLAN-1 #2261 at `c6b44ec0` (`eea05bed`), the head I gated clear at 00:41; staging migrations 0209 to 0216 verified by the PO (not accepted). No other file under `src/app` or `src/components` changed.
+- New open PRs that change screens: TEAM-HYDRATE #2304 (`/team`, `/field` and four team subroutes; 41 forms get `method="post"`; new error boundaries) and ORDER-CAP #2300 (`/order` list notices). PO decision on ORDER-CAP OC6 path (C1) and named follow-up ORDER-CAP-F1 (`uxa` + `cra`).
+
+**Read:** `git diff recovery/main origin/feature/team-hydrate` (`hydration-gate.tsx`, `stale-view-line.tsx`, `hydration-gate-text.ts`, `stale-view-text.ts`, `team/error.tsx`, `team-client.tsx`, `globals.css`); `git diff recovery/main origin/feature/order-cap` (`order/page.tsx`, `features/orders/rules.ts`).
+
+**Screenshots:** not viewed (the proxy refuses the artifact download host, as in earlier runs). Review from the code.
+
+### Decisions (wording and timing)
+
+- **H1 (TEAM-HYDRATE):** keep «Die Seite ist noch nicht bereit.» with the link «Bitte neu laden» and **8 s** (IMPLEMENTED on #2304 as proposed in UXR-407). Amber line fixed above the bottom navigation, link ≥ 44 px, `role="status"`, no JavaScript needed: matches §2 «Write buttons before the page is ready». The three H2 subroutes without the line: acceptable for the simulation (the fieldset alone keeps taps from being lost).
+- **H4 (TEAM-HYDRATE):** keep «Deine Änderung wurde gespeichert. Die Ansicht ist nicht aktuell.», «Fall übernommen. Gespeichert.», «Abgelehnt. Gespeichert.», «Erneut laden» and **8 s** for the stale card. Changes: UXR-412 to UXR-414.
+- **OC3 (ORDER-CAP):** keep «N ältere Aufträge (vor mehr als 30 Tagen beendet) werden hier nicht angezeigt.» below the list, and «Kein laufender, kommender oder kürzlich beendeter Auftrag.» for the empty case. Change: UXR-415 (OC4 line).
+
+### Findings
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-412 | `/team`, `/field` error boundary, nurse | low | Without a known write the line reads «Die Ansicht konnte nicht geladen werden. Die Ansicht ist nicht aktuell.»: «Die Ansicht» twice, and in the boundary no view is on screen that could be «nicht aktuell». | #2304 `8c8d1b9a`, `src/components/layout/stale-view-line.tsx:22`, `src/lib/ui/stale-view-text.ts:7,9` | §4 plain language | Load-failed case reads «Die Ansicht konnte nicht geladen werden.» + «Erneut laden»; the saved case keeps both sentences. Unit or e2e assertion on the text of `stale-view-text` with `data-saved="false"`. | report |
+| UXR-413 | `/team`, `/field` error boundary and offer card, nurse | medium | The saved case («Deine Änderung wurde gespeichert. …») uses the error style (rose, `role="alert"`). A red box can read as «did not work» and invite a second try on another screen; the write stands, only the view is old. | #2304 `8c8d1b9a`, `stale-view-line.tsx:18` | §3 severity colours only where they belong; §1 now / next | `data-saved="true"` renders in the attention style (amber border and text as the H1 line), `role="status"`; `data-saved="false"` keeps rose and `role="alert"`. Component or e2e assertion on class and role per case. How a stale clinical action is shown: `cra` to confirm. | report |
+| UXR-414 | `/team` offer card, nurse | medium | When the decision call throws, the card shows «Keine Antwort vom Server. Ob gespeichert wurde, zeigt die Ansicht nach dem Neuladen.» but no reload action, and «Fall übernehmen» stays offered next to it. The next step the text names is not on the card; the open button invites a repeat. «Server» is a technical word. | #2304 `8c8d1b9a`, `team-client.tsx:381`, `stale-view-text.ts:18` | §2 one primary action per card; §4 | Text «Keine Antwort erhalten. Ob gespeichert wurde, ist unklar.» with «Erneut laden» (≥ 44 px) in the same line as the primary action; e2e: after a thrown decision call the reload control is visible. Whether «Fall übernehmen» stays tappable in this state: `cra` to confirm (repeat of a take). | report |
+| UXR-415 | `/order`, client | low | OC4 line «… 1002 laufende, kommende und kürzlich beendete Aufträge, angezeigt 1000. … Bitte NAVORA melden.» has broken word order, and «Bitte NAVORA melden» is ambiguous and names no way to report. | #2300 `7894171c`, `src/features/orders/rules.ts:41,52` | §4 plain language | «Die Liste ist unvollständig: Angezeigt werden 1000 von 1002 laufenden, kommenden und kürzlich beendeten Aufträgen. Kommende Aufträge können fehlen. Bitte melden Sie das NAVORA.» (cap-only case: «Die Liste ist möglicherweise unvollständig: Angezeigt werden höchstens 1000 Aufträge. …»). The contact path for a client is UNKNOWN (`po`). Unit test `order-cap-notice` asserts the text. Client-facing text: `lca` informed, no privacy content. | report |
+
+No severe or high finding; no issue opened. Earlier findings unchanged on `recovery/main` (UXR-408 to UXR-411 OPEN; UXR-407 PLANNED on #2304, closed only with a test on `recovery/main`). None closed.
+
+**Benchmark:** not run (done today at 00:41).
+
+**Requests:** `cra`: UXR-413 (colour and role of a saved-but-stale line), UXR-414 (open take button after an unknown answer). `po`: UXR-415 contact path for a client.
+
+---
+
 ## 2026-12-08 00:41 CET · `uxa`: gate on TEAM-AUTOPLAN-1 #2261 `c6b44ec0` (clear, simulation); UXR-409 to UXR-411; benchmark auto-scheduled drafts
 
 **Start.** This run was started by the `uxa` schedule; the PO opened the gate window on #2261 at 00:39 (`Paket prüfbereit:` 7499429371, PO window [7499731321](https://github.com/Ivica1984/navora-mvp/pull/2261#issuecomment-7499731321)). Gate line posted: [#2261 7499776811](https://github.com/Ivica1984/navora-mvp/pull/2261#issuecomment-7499776811), `uxa-gate: #2261 c6b44ec0 clear`, gate «Simulation, synthetic data».
