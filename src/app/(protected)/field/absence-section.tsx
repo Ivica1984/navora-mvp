@@ -117,7 +117,7 @@ export function AbsenceControl({ today, colleagues }: { today: string; colleague
           <div className="grid gap-2 rounded-2xl border-l-4 border-sky-700 bg-sky-50 p-3 text-sm text-stone-900">
             <h2 id={headingId} className="text-base font-bold text-sky-950">Ich kann nicht arbeiten</h2>
             {notice === null ? (
-              <form aria-label="Abwesenheit erfassen" className="grid gap-2" onSubmit={(e) => {
+              <form method="post" aria-label="Abwesenheit erfassen" className="grid gap-2" onSubmit={(e) => {
                 e.preventDefault();
                 const f = new FormData(e.currentTarget);
                 const [teamId, userId] = String(f.get("who") ?? "").split("|");
@@ -198,7 +198,7 @@ export function AbsenceList({ today, absences }: { today: string; absences: Team
           <li key={a.absence_id} className="grid gap-1 rounded-xl bg-white p-2">
             <span><strong>{absenceMemberLabel(a.member)}</strong> · {formatAbsencePeriod(a.starts_at, a.ends_at)}{!a.is_me && a.recorded_by_me ? " · von dir erfasst" : ""}{a.is_me && !a.recorded_by_me ? " · von einer Kollegin erfasst" : ""}</span>
             {a.may_change && (
-              <form aria-label="Abwesenheit ändern" className="flex flex-wrap gap-2" onSubmit={(e) => {
+              <form method="post" aria-label="Abwesenheit ändern" className="flex flex-wrap gap-2" onSubmit={(e) => {
                 e.preventDefault();
                 const f = new FormData(e.currentTarget);
                 const until = String(f.get("until") ?? "").trim() || null;

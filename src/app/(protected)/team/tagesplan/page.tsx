@@ -9,6 +9,7 @@ import { getPlanTeamMeasures } from "@/features/ai/queries";
 import { monthParam } from "@/features/ai/labels";
 import DayPlanClient from "./day-plan-client";
 import { HeldByTakeProvider } from "./held-by-take";
+import { HydrationGate } from "@/components/layout/hydration-gate";
 
 // PLAN3 part (b) (ADR-147): the team's day-plan proposal (PLAN3-1, -3, -4, -9, -10, -14; 390 px first). The team asks
 // for a day, sees per member who would take which open visit and why, and confirms line by line or by a list it ticked.
@@ -35,7 +36,9 @@ export default async function DayPlanPage({ searchParams }: PageProps<"/team/tag
   const dayOverlaps = weekData && date ? overlapsOn(weekData.overlaps, date) : [];
   // Only the selected team's row reaches the client (a coordinator's read also returns other teams).
   const ownMeasure = selected && measures ? (measures.find((m) => m.team_id === selected.team_id) ?? null) : null;
+  // TEAM-HYDRATE H2 / H3 (CGR-342, TEAM-1-F4): nothing on the page is tappable before hydration.
   return (
+    <HydrationGate>
     <div className="min-h-screen bg-stone-100 text-emerald-950">
       <header className="bg-emerald-950 px-4 pb-4 pt-3 text-white">
         <div className="mx-auto flex max-w-xl flex-wrap items-center justify-between gap-1">
@@ -74,5 +77,6 @@ export default async function DayPlanPage({ searchParams }: PageProps<"/team/tag
         )}
       </main>
     </div>
+    </HydrationGate>
   );
 }

@@ -77,6 +77,9 @@ import { GP_CHANNELS, GP_CHANNEL_LABEL, GP_MESSAGES, gpInformedText, informedOnP
 import { TEAM_OFFERS_ANCHOR, TEAM_OFFERS_HEADING } from "@/features/field/todo";
 import HintsUnavailableNotice from "@/components/visits/HintsUnavailableNotice";
 import { useHydrated } from "@/lib/ui/use-hydrated";
+import { markCommittedWrite, useElapsed } from "@/lib/ui/committed-write";
+import { StaleViewLine } from "@/components/layout/stale-view-line";
+import { OFFER_DECLINED_LINE, OFFER_TAKEN_LINE, STALE_AFTER_WRITE_SECONDS, WRITE_UNKNOWN_LINE } from "@/lib/ui/stale-view-text";
 
 function hoursSince(iso: string) {
   return Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 3_600_000));
@@ -324,6 +327,24 @@ function VisitAlerts({ alerts, openSignals }: { alerts: TeamVisitAlert[]; openSi
   );
 }
 
+/**
+ * TEAM-HYDRATE H4: the offer after its decision committed, until the refreshed list no longer carries it. It never
+ * offers the buttons again. When the refresh does not arrive within the bound (a hanging or failed reload), one line
+ * says the view is not current, with «Erneut laden».
+ */
+function OfferDone({ title, done }: { title: string; done: { decision: "accept" | "decline"; at: number } }) {
+  const stale = useElapsed(done.at, STALE_AFTER_WRITE_SECONDS);
+  return (
+    <article aria-label={`Anfrage ${title}`} data-testid="offer-done" className="grid gap-2 rounded-2xl bg-white p-4 shadow-sm">
+      <h2 className="font-bold">{title}</h2>
+      <p role="status" data-testid="offer-done-line" className="text-sm font-semibold text-emerald-900">
+        {done.decision === "accept" ? OFFER_TAKEN_LINE : OFFER_DECLINED_LINE}
+      </p>
+      {stale && <StaleViewLine saved testId="offer-stale" />}
+    </article>
+  );
+}
+
 function OfferCard({ offer }: { offer: TeamOffer }) {
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const router = useRouter();
@@ -332,6 +353,7 @@ function OfferCard({ offer }: { offer: TeamOffer }) {
   const [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [reasonCode, setReasonCode] = useState("");
+  const [done, setDone] = useState<{ decision: "accept" | "decline"; at: number } | null>(null);
 
   async function decide(decision: "accept" | "decline") {
     if (decision === "decline") {
@@ -343,18 +365,33 @@ function OfferCard({ offer }: { offer: TeamOffer }) {
     }
     setPending(decision);
     setError(null);
-    const result = await decideMatchingRequest({
-      requestId: offer.matching_request_id,
-      teamId: offer.team_id,
-      decision,
-      reason: decision === "decline" ? reason : "",
-      reasonCode: decision === "decline" ? reasonCode : null,
-      idempotencyKey: crypto.randomUUID(),
-    });
+    let result: Awaited<ReturnType<typeof decideMatchingRequest>>;
+    try {
+      result = await decideMatchingRequest({
+        requestId: offer.matching_request_id,
+        teamId: offer.team_id,
+        decision,
+        reason: decision === "decline" ? reason : "",
+        reasonCode: decision === "decline" ? reasonCode : null,
+        idempotencyKey: crypto.randomUUID(),
+      });
+    } catch {
+      // TEAM-HYDRATE H4: no answer (network, server): never a silent «Wird gespeichert …» or a card that looks open.
+      setPending(null);
+      setError(WRITE_UNKNOWN_LINE);
+      return;
+    }
     setPending(null);
-    if (!result.ok) setError(result.error);
+    if (result.ok) {
+      // TEAM-HYDRATE H4: the decision is committed. The card never shows the open offer again; the route's error
+      // boundary can say «gespeichert» if the following reload fails.
+      markCommittedWrite();
+      setDone({ decision, at: Date.now() });
+    } else setError(result.error);
     router.refresh();
   }
+
+  if (done) return <OfferDone title={offer.request_title} done={done} />;
 
   return (
     <article aria-label={`Anfrage ${offer.request_title}`} className="rounded-2xl bg-white p-4 shadow-sm">
@@ -1049,7 +1086,7 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
   return (
     // HD-3s-F2-F1 (CGR-289 (c)): onSubmit, not a form action, so a rejection keeps what the lead entered (a React form
     // action resets the inputs to their defaults after it returns); she then changes only the person or the time.
-    <form onSubmit={(e) => { e.preventDefault(); void plan(new FormData(e.currentTarget)); }} onChange={(e) => {
+    <form method="post" onSubmit={(e) => { e.preventDefault(); void plan(new FormData(e.currentTarget)); }} onChange={(e) => {
       setSlot(slotFromForm(e.currentTarget, slot));
       setResponsibleId(String(new FormData(e.currentTarget).get("responsible") ?? ""));
     }} aria-label="Einsatz planen" className="mt-3 grid gap-2 rounded-xl bg-stone-50 p-3">
@@ -1206,7 +1243,7 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
       {mode !== "view" && (
         // HD-3s-F2-F1 (CGR-289 (c)): onSubmit, not a form action, as in the plan form: a rejected move (for example
         // `member_take_window`) keeps the new date, times and «Grund», so the fields and the overlap note read the same slot.
-        <form onSubmit={(e) => { e.preventDefault(); void submit(new FormData(e.currentTarget)); }}
+        <form method="post" onSubmit={(e) => { e.preventDefault(); void submit(new FormData(e.currentTarget)); }}
           onChange={(e) => { if (mode === "move") setSlot(slotFromForm(e.currentTarget, slot)); }}
           aria-label={mode === "move" ? "Einsatz verschieben" : "Einsatz entfernen"} className="mt-2 grid gap-2">
           {mode === "move" && <SlotFields date={visit.date} start={hhmm(visit.start)} end={hhmm(visit.end)} />}

@@ -144,7 +144,7 @@ function claimLine(p: AdminProposal): string {
 function ContractForm({ proposal: p, onRecorded }: { proposal: AdminProposal; onRecorded: (email: string) => void }) {
   const { run, pending, error, notice } = useRun();
   return (
-    <form aria-label={`Vertrag erfassen ${p.display_name ?? ""}`} className="grid gap-2 rounded-xl border border-stone-200 p-3"
+    <form method="post" aria-label={`Vertrag erfassen ${p.display_name ?? ""}`} className="grid gap-2 rounded-xl border border-stone-200 p-3"
       onSubmit={(e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
@@ -203,7 +203,7 @@ function RecordedCard({ proposal: p, member, onClose }: {
           <button type="button" className={`${secondary} justify-self-start`} onClick={() => onClose(null)}>Später</button>
         </>
       ) : (
-        <form aria-label={`${QUALIFICATION_OFFER_TITLE} ${name}`} className="grid gap-2" onSubmit={(e) => {
+        <form method="post" aria-label={`${QUALIFICATION_OFFER_TITLE} ${name}`} className="grid gap-2" onSubmit={(e) => {
           e.preventDefault();
           if (member === null) return;
           const f = new FormData(e.currentTarget);

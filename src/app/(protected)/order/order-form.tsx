@@ -154,7 +154,7 @@ export default function OrderForm({ accountId, today, postcodes, activities }: {
   }
 
   return (
-    <form
+    <form method="post"
       aria-label="Auftrag"
       className="grid min-w-0 gap-4 rounded-xl border border-stone-200 bg-white p-4"
       onSubmit={(e) => {

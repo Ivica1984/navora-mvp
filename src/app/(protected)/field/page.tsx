@@ -15,6 +15,7 @@ import { getMyAssessmentsToConfirm } from "@/features/assessment/queries";
 import { carriedVisitIds, withCarriedRows } from "@/features/field/carried";
 import { getTakeInvoiceStates } from "@/features/invoices/queries";
 import FieldClient from "./field-client";
+import { HydrationGate } from "@/components/layout/hydration-gate";
 
 // F1: the nurse's day. Mobile-first; visits of her own teams only (public.field_visits).
 export default async function FieldPage({ searchParams }: PageProps<"/field">) {
@@ -81,7 +82,9 @@ export default async function FieldPage({ searchParams }: PageProps<"/field">) {
       .map((v) => v.visit_id),
   );
 
+  // TEAM-HYDRATE H1–H3: nothing on the page is tappable before hydration; the «nicht bereit» line after 8 s.
   return (
+    <HydrationGate notReadyLine>
     <FieldClient
       day={day}
       isToday={day === today}
@@ -115,5 +118,6 @@ export default async function FieldPage({ searchParams }: PageProps<"/field">) {
       openTeamOffers={openTeamOffers}
       invoiceStates={invoiceStates}
     />
+    </HydrationGate>
   );
 }

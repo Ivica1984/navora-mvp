@@ -48,7 +48,7 @@ export default function OutsideDelivery({ organizationId, push }: { organization
         {!push.enabled && released.length === 0 && <span className="text-xs text-stone-600">{ADMIN_PUSH_MESSAGES.vendors_unverified}</span>}
       </div>
 
-      <form className="grid gap-2 text-sm" aria-label="Besetzte Zeiten" onSubmit={(e) => {
+      <form method="post" className="grid gap-2 text-sm" aria-label="Besetzte Zeiten" onSubmit={(e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
         const hours: WatchedPeriod[] = [];

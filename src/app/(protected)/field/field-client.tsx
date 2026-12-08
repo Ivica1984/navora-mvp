@@ -883,7 +883,7 @@ function ObservationForm({
   const label = supersedesId ? "Beobachtung ändern" : "Neue Beobachtung";
   return (
     // AUT-256 / FIELD-ERR-F2: submitted without a form action, so a throw or refusal never resets the typed text.
-    <form
+    <form method="post"
       key={formKey}
       onSubmit={(event) => {
         event.preventDefault();
@@ -1015,7 +1015,7 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
       </div>
       {editing && (
         // AUT-256 / FIELD-ERR-F2: submitted without a form action, so the typed reason stays after a throw or refusal.
-        <form
+        <form method="post"
           onSubmit={(e) => {
             e.preventDefault();
             void save(new FormData(e.currentTarget));
@@ -1246,7 +1246,7 @@ function MoveToToday({ visit, today }: { visit: FieldVisit; today: string }) {
 
   return (
     // FIELD-ERR-F2 / AUT-256: submitted without a form action, so a throw never resets the typed times.
-    <form
+    <form method="post"
       onSubmit={(e) => {
         e.preventDefault();
         void submit(new FormData(e.currentTarget));

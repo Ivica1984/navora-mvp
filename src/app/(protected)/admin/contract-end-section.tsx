@@ -62,7 +62,7 @@ export function ContractEndControl({ userId, contract, today, enabled }: {
         />
       )}
       {mode === "edit" && (
-        <form aria-label="Vertragsende erfassen" className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
+        <form method="post" aria-label="Vertragsende erfassen" className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
           e.preventDefault();
           save(String(new FormData(e.currentTarget).get("end") ?? ""));
         }}>

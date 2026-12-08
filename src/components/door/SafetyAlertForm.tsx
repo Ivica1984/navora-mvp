@@ -157,7 +157,7 @@ export default function SafetyAlertForm({
   return (
     // onSubmit, not a form action: React resets a form after its action, which would drop the chosen value and source
     // after a refused attempt (e.g. "Bitte keinen Code erfassen") and save "unbekannt" on the next tap.
-    <form
+    <form method="post"
       onSubmit={(e) => { e.preventDefault(); void submit(new FormData(e.currentTarget)); }}
       aria-label={category.label}
       className="grid gap-2 text-sm"

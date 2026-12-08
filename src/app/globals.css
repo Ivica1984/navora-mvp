@@ -36,3 +36,17 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* TEAM-HYDRATE H1 (UXR-407, CGR-343): the «nicht bereit» line of HydrationGate is in the DOM from the first byte and
+   becomes visible only after 8 s (NOT_READY_DELAY_SECONDS, brief H1). A CSS animation delay needs no JavaScript, so the
+   line also appears when the scripts never arrive; hydration removes the element. `visibility` keeps it out of the
+   way before (fixed position, no layout space, not announced). */
+.not-ready-delayed {
+  visibility: hidden;
+  animation: not-ready-reveal 0s linear 8s forwards;
+}
+@keyframes not-ready-reveal {
+  to {
+    visibility: visible;
+  }
+}

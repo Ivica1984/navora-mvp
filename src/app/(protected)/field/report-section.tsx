@@ -188,7 +188,7 @@ export default function ReportSection({
       )}
 
       {view.actions.includes("create") && (
-        <form
+        <form method="post"
           onSubmit={submitWith("create", (form) => createReportDraft({ visitId, summary: summaryOf(form), idempotencyKey: crypto.randomUUID() }))}
           className="grid gap-2"
         >
@@ -203,7 +203,7 @@ export default function ReportSection({
       )}
 
       {mode === "edit" && report && (
-        <form
+        <form method="post"
           onSubmit={submitWith("edit", (form) =>
             updateReportDraft({ reportId: report.report_id, summary: summaryOf(form), idempotencyKey: crypto.randomUUID() }),
           )}
@@ -222,7 +222,7 @@ export default function ReportSection({
       )}
 
       {mode === "correct" && report && (
-        <form
+        <form method="post"
           onSubmit={submitWith("correct", (form) =>
             correctReport({
               reportId: report.report_id,
@@ -254,7 +254,7 @@ export default function ReportSection({
 
       {mode === "idle" && report && view.actions.includes("sign") && (
         // F7: review and sign at completion, one confirmation; the summary is optional.
-        <form
+        <form method="post"
           aria-label="Bericht prüfen und unterschreiben"
           onSubmit={submitWith("sign", (form) =>
             signAtCompletion({
@@ -339,7 +339,7 @@ export default function ReportSection({
 
       {mode === "return" && report && (
         // F6R-8: required reason; the confirmation names what happens.
-        <form
+        <form method="post"
           aria-label="Bericht zurückgeben"
           onSubmit={submitWith("return", (form) =>
             returnReport({ reportId: report.report_id, reason: String(form.get("reason") ?? ""), idempotencyKey: crypto.randomUUID() }),

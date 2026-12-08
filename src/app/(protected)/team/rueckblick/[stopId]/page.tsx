@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getStopLookback, getTeamLookbackStops } from "@/features/ai/queries";
 import { LOOKBACK_EXPLANATION, NOT_OPEN_TEXT, fieldLabel, formatDate, linesOfTeams, lookbackCountsText, supersededText } from "@/features/ai/labels";
+import { HydrationGate } from "@/components/layout/hydration-gate";
 
 // PLAN3-11 (ADR-149): the look-back lines of one stop, as the team sees them where it plans. Same reader and line layout
 // as the Operations list (AIG1-12/-13/-14, AIG1-C1): record (case reference, visit date), field, team and, where it
@@ -19,7 +20,9 @@ export default async function TeamLookbackPage({ params }: { params: Promise<{ s
   const lines = linesOfTeams(allLines, teamIds);
   const open = lines.filter((l) => !l.superseded && !l.not_open).length;
   const notOpen = lines.filter((l) => l.not_open).length;
+  // TEAM-HYDRATE H2 / H3: the look-back actions are not tappable before hydration (same gate as the other team routes).
   return (
+    <HydrationGate>
     <div className="min-h-screen bg-stone-100 text-emerald-950">
       <main className="mx-auto grid max-w-xl min-w-0 gap-4 px-4 py-4">
         <Link href="/team" className="flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">
@@ -70,5 +73,6 @@ export default async function TeamLookbackPage({ params }: { params: Promise<{ s
         )}
       </main>
     </div>
+    </HydrationGate>
   );
 }
