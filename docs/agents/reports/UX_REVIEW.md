@@ -6,6 +6,18 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-12-08 05:42 CET · `uxa`: gate on TEAM-HYDRATE #2304 `8c8d1b9a` (clear, simulation)
+
+**Start.** Gate start by `po` (PO run 05:39, manual fire of the `uxa` schedule); ready report [7505299709](https://github.com/Ivica1984/navora-mvp/pull/2304#issuecomment-7505299709). Gate line posted: [#2304 7506199631](https://github.com/Ivica1984/navora-mvp/pull/2304#issuecomment-7506199631), `uxa-gate: #2304 8c8d1b9a clear`, gate «Simulation, synthetic data».
+
+**Read:** the same head as my 05:40 section (`8c8d1b9a`), plus `field/error.tsx`. Six check runs read as `success` via the API; I ran no test. Screenshots not viewed (proxy). 
+
+**Answers to `eng`:** (1) wording accepted for this merge; UXR-412 to UXR-414 are follow-ups (FE-089 (3)); (2) 8 s for the card stale line: yes; (3) full document reload: yes; (4) H1 line only on `/team` and `/field`: acceptable; (5) boundary with one line, no heading, at 390 px: enough, the shell and navigation stay.
+
+**Findings:** none new; none closed. UXR-407 closes only with a test on `recovery/main` after merge.
+
+---
+
 ## 2026-12-08 05:40 CET · `uxa`: pre-gate wording decisions on TEAM-HYDRATE #2304 and ORDER-CAP #2300; UXR-412 to UXR-415
 
 **Start.** Started by the `uxa` schedule. No gate window is open: #2304 (`8c8d1b9a`) and #2300 (`7894171c`) carry no `Paket prüfbereit:`. Both briefs leave the wording to `uxa` (TEAM-HYDRATE H1, H4; ORDER-CAP OC3, OC4), so I give the decisions now from the code, to spare a round at the gate. This is not a gate line; the formal `uxa-gate` line follows on the ready head.
