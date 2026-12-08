@@ -171,6 +171,9 @@ test.describe.serial("PLAN3 day-plan proposal at 390 px (Testorganisation H)", (
     await form.locator("input[name=untilTime]").fill("09:00");
     await form.getByTestId("absence-save").click();
     await expect(form).toHaveCount(0);
+    // TEAM-AUTOPLAN-3 R3: when the absence released a visit, the dialog runs the proposal as a second command; wait for
+    // its answer so the fresh request below never races it (no pending proposal is left behind by this spec).
+    await expect(absence.locator('[data-testid="absence-proposal"][data-state="pending"]')).toHaveCount(0, { timeout: 30_000 });
 
     await page.goto("/team/tagesplan");
     await page.getByLabel("Tag", { exact: true }).fill(tomorrow);
