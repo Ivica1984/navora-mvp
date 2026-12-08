@@ -109,3 +109,22 @@ export function switchedOnLine(isoDate: string | null): string | null {
 export function otherTeamVisitsLine(hasOtherTeamVisits: boolean | null): string | null {
   return hasOtherTeamVisits === true ? "Dazu Einsätze in anderen Teams, hier nicht mitgezählt." : null;
 }
+
+/**
+ * TEAM-AUTOPLAN-1 R5: the refusals of «Woche jetzt vorschlagen» (`public.propose_week`, 0213). `agent_off`,
+ * `agent_stopped` and `team_off` read as for the day request; `too_soon` (per-team repeat limit, 60 seconds) and
+ * `failed` are Engineering's texts, open for `uxa` at the gate window.
+ */
+const WEEK_REFUSALS: Readonly<Record<string, string>> = {
+  agent_off: UNAVAILABLE,
+  agent_stopped: UNAVAILABLE,
+  team_off: REFUSALS.team_off,
+  too_soon: "Die Woche wurde eben erst vorgeschlagen. Bitte in einer Minute noch einmal.",
+  failed: "Die Woche konnte nicht vorgeschlagen werden. Die bisherigen Vorschläge bleiben.",
+};
+
+export const WEEK_REFUSAL_CODES: readonly string[] = Object.keys(WEEK_REFUSALS);
+
+export function weekRefusalText(reason: string): string {
+  return WEEK_REFUSALS[reason] ?? UNAVAILABLE;
+}

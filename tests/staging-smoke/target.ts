@@ -488,3 +488,32 @@ export function isPath24AbsenceText(text: string): boolean {
   const m = new RegExp(`${day} ${PATH24_SLOT.from} – \\S+ ${day} ${PATH24_SLOT.to}`).exec(text);
   return m !== null && m[1] === m[2];
 }
+
+/**
+ * TEAM-AUTOPLAN-1 R7 (brief docs/agents/briefs/TEAM-AUTOPLAN-1.md R7; contract input §5): the synthetic names of one
+ * path-25 run, built like path23Names with their own words, so no path ever reads another path's referral, case or
+ * client as its own. Every name says «Test».
+ */
+export function path25Names(runNumber: number, attempt: number, nowMs: number): { title: string; first: string; last: string } {
+  const { title, last } = path23Names(runNumber, attempt, nowMs);
+  return {
+    title: title.replace("Testlauf Teamablauf ", "Testlauf Wochenvorschlag "),
+    first: "Test",
+    last: last.replace(/^Teamablauf/, "Wochenvorschlag"),
+  };
+}
+
+/** TEAM-AUTOPLAN-1 R7: the path-25 refusal outside its day window (never a skip; the verdict class is TEAM-1-F1's). */
+export const PATH25_WINDOW_REFUSAL =
+  "staging-smoke path 25: Vorbedingung fehlt: zu nahe an Mitternacht (the needs-assessment visit and its time corrections must stay on one Zurich day)";
+
+/**
+ * TEAM-AUTOPLAN-1 R7: the visit path 25 leaves open for the week proposal: day +2, 13:00–13:30, 30 minutes of
+ * category C, nobody responsible («Team (noch niemand)»). 13:00 keeps it clear of path 24's 12:00 slot and of a night
+ * take; synthetic test values, no care rule. The case is closed at the end, which cancels it (0031).
+ */
+export const PATH25_SLOT = Object.freeze({ from: "13:00", to: "13:30" });
+export const PATH25_MINUTES = 30;
+
+/** TEAM-AUTOPLAN-1 R6 state line on /team/tagesplan, either form (read-only in path 25; no person in it). */
+export const WEEK_STATE_LINE = /^(Vorschlag von heute Nacht, \d{2}:\d{2}|Vorschlag von heute, \d{2}:\d{2} \(im Team angefordert\)|Heute Nacht nicht berechnet: .+)$/;

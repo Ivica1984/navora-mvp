@@ -18,17 +18,9 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('order_take_member:' || p_user::text, 0));
   -- PLAN3-14 / PLAN3-16: serialise every assignment of one member and day (PLAN3 confirm and the hand paths).
   perform pg_advisory_xact_lock(hashtextextended('plan3_busy:' || p_user::text || ':' || v.visit_date::text, 0));
-  -- BK-CGR256: the previous and the next day too, so a visit across midnight meets the other day's visits.
-  return exists (
-    select 1 from public.care_visits x
-    where x.organization_id = v.organization_id
-      and x.visit_date between v.visit_date - 1 and v.visit_date + 1
-      and x.status <> 'cancelled'
-      and x.responsible_user_id = p_user and x.id <> v.id
-      and private.visit_interval(x) && private.visit_interval(v))
-    -- HD-3s-F2-F1 (CGR-289 (a), ADR-230): the window of her live take counts as busy, pause included (the take the
-    -- visit itself was written from never counts).
-    or private.member_take_window(p_user, private.visit_interval(v), v.order_take_id) is not null;
+  -- TEAM-AUTOPLAN-1 R2 (ADR-249): the rule itself lives in private.visit_overlap_fact (one source, no lock); this
+  -- function adds only the two locks above. A new statement, so its snapshot is taken after both locks are held.
+  return private.visit_overlap_fact(p_visit_id, p_user);
 end;
 $function$;
 

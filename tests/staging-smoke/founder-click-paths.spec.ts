@@ -8,7 +8,7 @@ import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { assertBelowRowCap, bodySettleBudget, settleBody, type HandChange, path18HandChange, busyFromOrderLines, freeDayOffset, mondaysOverlapping, monthCellCodes, orderDaysFromLines, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, stagingTarget, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
+import { assertBelowRowCap, bodySettleBudget, settleBody, type HandChange, path18HandChange, busyFromOrderLines, freeDayOffset, mondaysOverlapping, monthCellCodes, orderDaysFromLines, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, stagingTarget, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
 // `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
@@ -2195,4 +2195,139 @@ test("path 24: the care assistant's absence releases her visit into «Offen im T
   await expect(page.getByRole("article", { name: `Abgeschlossen ${client}` })).toBeVisible();
   await page.goto(`/field?datum=${day}`);
   await expect(cardOf(page).getByTestId("visit-status").filter({ hasText: /^Geplant$/ }), "path 24: no planned visit of the run is left").toHaveCount(0);
+});
+
+// ── Path 25 (TEAM-AUTOPLAN-1 R7, brief docs/agents/briefs/TEAM-AUTOPLAN-1.md R5–R7; contract input §5; block TEAM) ────
+// «Wochenvorschlag liegt am Morgen bereit» on navora-staging: Operations of org S opens its own case (path 23's intake
+// steps, own names) → the Basel nurse takes it and runs the needs-assessment visit today (a care visit needs it first)
+// → she plans a category-C visit for the day after tomorrow 13:00–13:30 for the team, nobody responsible (day +2, not
+// +1 as contract input §5 said: as path 24, it keeps OPS1's 24-hour uncovered rule and a late-cancellation exception at
+// the clean-up out of the run; the week strip covers +1..+7, so the proof is the same) → on /team/tagesplan she
+// reads the state line of last night's run (read-only: «Vorschlag von heute Nacht, hh:mm» or «Heute Nacht nicht
+// berechnet: …»; no person), switches the team's day proposal on only if it is off, presses «Woche jetzt vorschlagen»
+// (R5) → the week strip shows at least one open line on that day (R6) → she opens the day, finds the line of her
+// client's visit with its reason and the QUAL1 label «geprüft nach Kategorie», confirms it → the line reads «bestätigt»
+// and the visit is hers on /field. Clean-up: she closes the case, which cancels the planned visit (0031). Residue per
+// run: one closed case with one signed assessment visit and one cancelled visit, the run's ledger rows and one member
+// row of team_plan_night_runs (all synthetic, org S). AI label: fixed rules only (PLAN3 one writer, QUAL1 PROPOSED);
+// no model. Synthetic data only; D-35 rule A unchanged.
+test("path 25: the team proposes the week now, reads the day's open line on the week strip and confirms it on the day list; then the case is closed (390 px)", async ({ page }) => {
+  test.setTimeout(600_000);
+  const slots = durchgangSlots();
+  if (slots === null) throw new Error(PATH25_WINDOW_REFUSAL);
+  const { assessment } = slots;
+  const today = zurichDay();
+  const tomorrow = zurichDay(Date.now(), 1);
+  const planDay = zurichDay(Date.now(), 2);
+  const { ops } = teamFlow();
+  const { title, first, last } = path25Names(Number(process.env.GITHUB_RUN_NUMBER ?? 0), Number(process.env.GITHUB_RUN_ATTEMPT ?? 1), Date.now());
+  const client = `${first} ${last}`;
+  const slot = PATH25_SLOT;
+
+  // ── Operations of org S records the referral and opens the case (as path 23, desktop). ───────────────────────────
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signInAs(page, ops);
+  await page.goto("/intake");
+  const form = page.getByRole("form", { name: "Neue Anfrage" });
+  await form.getByLabel("Zuweisende Stelle").fill("Testspital Wochenvorschlag");
+  await form.getByLabel(/^Dringlichkeit/).selectOption("mittel");
+  await form.getByLabel("Quelle der Dringlichkeit").selectOption({ label: "vom Zuweiser angegeben" });
+  await form.getByLabel("Region").selectOption("Basel-Stadt");
+  await form.getByLabel("Titel").fill(title);
+  await form.getByLabel("Bedarf (Zusammenfassung)").fill("Synthetischer Bedarf, staging-smoke Pfad 25.");
+  await form.getByLabel("Leistungen (mit Komma getrennt)").fill("Grundpflege");
+  await clickAndSettle(page, form.getByRole("button", { name: "Anfrage speichern" }), "referral");
+  const request = page.getByRole("article", { name: `Anfrage ${title}` });
+  await expect(request, "path 25: the referral is listed").toBeVisible();
+  await clickAndSettle(page, request.getByRole("button", { name: "Prüfen und in Fall überführen" }));
+  await request.getByLabel("Vorname").fill(first);
+  await request.getByLabel("Nachname").fill(last);
+  await request.getByLabel("Wohngemeinde").fill("Basel");
+  await request.getByLabel("Kanton").selectOption("BS");
+  await request.getByLabel("Krankenversicherer").fill("Testkasse");
+  await request.getByLabel("Versicherungsart").selectOption("KVG");
+  await request.getByLabel("Ärztliche Verordnung").selectOption("present");
+  await request.getByLabel("Verordnung gültig bis").fill(zurichDay(Date.now(), 90));
+  await request.getByLabel("Gewünschter Beginn").fill(today);
+  await request.getByLabel("Erwartete Stunden pro Woche").fill("2");
+  await request.getByRole("checkbox").check();
+  await clickAndSettle(page, request.getByRole("button", { name: "Fall eröffnen" }), "open case");
+  await expect(request, "path 25: the referral became a case").toHaveCount(0);
+
+  // ── The Basel nurse takes the case and runs the needs-assessment visit today (390 px). ─────────────────────────────
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, "pflegeBs");
+  await page.goto("/team#anfragen");
+  const offer = page.getByRole("article", { name: `Anfrage Teamsuche: ${title}` });
+  await expect(offer).toContainText("für Testteam Basel");
+  await clickAndSettle(page, offer.getByRole("button", { name: "Fall übernehmen" }), "take case");
+  await expect(offer).toHaveCount(0);
+  const teamCase = page.getByRole("article", { name: `Fall ${client}` });
+  await expect(teamCase).toContainText("Bedarfsabklärung ausstehend");
+  await clickAndSettle(page, teamCase.getByRole("button", { name: "Abklärungsbesuch planen" }));
+  let plan = teamCase.getByRole("form", { name: "Einsatz planen" });
+  await plan.getByLabel("Datum").fill(today);
+  await plan.getByLabel("Von").fill(assessment.from);
+  await plan.getByLabel("Bis").fill(assessment.to);
+  await plan.getByLabel("A", { exact: true }).fill(String(ASSESSMENT_MINUTES));
+  await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan assessment");
+  await expect(plan, "path 25: the assessment visit is saved").toHaveCount(0);
+  await path23Visit(page, assessment, client, CORRECTION_BACK.assessment, "Abklärungsbesuch", "Bericht abgeschlossen", 25);
+
+  // ── The care visit on day +2, for the team, nobody responsible (the line the week proposal is for). ───────────────
+  await page.goto("/team");
+  await expect(teamCase).toContainText("Bedarfsabklärung erfolgt");
+  await clickAndSettle(page, teamCase.getByRole("button", { name: "Einsatz planen" }));
+  plan = teamCase.getByRole("form", { name: "Einsatz planen" });
+  await plan.getByLabel("Datum").fill(planDay);
+  await plan.getByLabel("Von").fill(slot.from);
+  await plan.getByLabel("Bis").fill(slot.to);
+  await plan.getByLabel("C", { exact: true }).fill(String(PATH25_MINUTES));
+  await plan.getByLabel(/^Verantwortlich/).selectOption({ label: "Team (noch niemand)" });
+  await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan care visit");
+  await expect(plan, "path 25: the care visit is saved").toHaveCount(0);
+  await expect(teamCase.getByRole("list", { name: "Geplante Einsätze" })).toContainText("noch niemand verantwortlich");
+
+  // ── /team/tagesplan: last night's state line (read-only), the switch only if off, «Woche jetzt vorschlagen». ──────
+  await clickAndSettle(page, page.getByRole("link", { name: "Tagesvorschlag", exact: true }));
+  await page.waitForURL(/\/team\/tagesplan/);
+  const strip = page.getByTestId("week-strip");
+  const state = strip.getByTestId("week-strip-state");
+  await expect(state, "path 25: the state line of the week (no person)").toHaveText(WEEK_STATE_LINE);
+  console.log(`[smoke-note] path 25: state line before the press: «${(await state.textContent()) ?? ""}»`);
+  await expect(strip.getByTestId("week-strip-day"), "path 25: the strip shows seven days").toHaveCount(7);
+  await expect(strip.getByTestId("week-strip-day").first()).toHaveAttribute("data-date", tomorrow);
+  const switchState = page.getByTestId("day-plan-switch-state");
+  if ((await switchState.textContent())?.includes("ausgeschaltet")) {
+    await clickAndSettle(page, page.getByTestId("day-plan-switch"), "day-plan switch");
+  }
+  await expect(switchState).toContainText("Tagesvorschlag eingeschaltet");
+  await clickAndSettle(page, page.getByTestId("week-propose"), "propose week");
+  await expect(page.getByTestId("week-propose-error"), "path 25: the week run is not refused").toHaveCount(0);
+  await expect(page.getByTestId("week-propose-status")).toHaveText(/^Woche vorgeschlagen: \d+ Zeilen? neu/);
+  await expect(state, "path 25: the state line names the team's run of today, no person").toHaveText(/^Vorschlag von heute, \d{2}:\d{2} \(im Team angefordert\)$/);
+  const day = strip.locator(`[data-testid="week-strip-day"][data-date="${planDay}"]`);
+  await expect(day.getByTestId("week-strip-day-text"), "path 25: the day of the visit has at least one open line").toHaveText(/^\d+ offen/);
+
+  // ── The day's list: the line of her client's visit, its reason and the QUAL1 label; she confirms it. ──────────────
+  await clickAndSettle(page, day);
+  await page.waitForURL(new RegExp(`datum=${planDay}`));
+  const line = page.getByTestId("day-plan-line").filter({ hasText: `${slot.from}–${slot.to}` }).filter({ hasText: last });
+  await expect(line, "path 25: the visit has one proposed line").toHaveCount(1);
+  await expect(line.getByTestId("day-plan-qual-label"), "path 25: someone is proposed (not «kein Vorschlag»)")
+    .toHaveText("Qualifikation geprüft nach Kategorie, nicht nach Tätigkeit");
+  await clickAndSettle(page, line.getByRole("button", { name: "Bestätigen", exact: true }), "confirm line");
+  await expect(line.getByTestId("day-plan-decision"), "path 25: the line is confirmed").toHaveText("bestätigt");
+  await expect(line.getByTestId("day-plan-refusal")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  // ── Clean-up: she closes the case; the planned visit of day +2 is cancelled with it (0031). ─────────────────────
+  await page.goto("/team");
+  const lifecycle = teamCase.getByTestId("case-lifecycle");
+  await clickAndSettle(page, lifecycle.getByRole("button", { name: "Fall abschliessen" }));
+  const close = lifecycle.getByRole("form", { name: "Fall abschliessen" });
+  await close.locator("select[name=code]").selectOption("goal_reached");
+  await clickAndSettle(page, close.getByRole("button", { name: "Abschliessen" }), "close case");
+  await expect(teamCase, "path 25: the case left her active list").toHaveCount(0);
+  await expect(page.getByRole("article", { name: `Abgeschlossen ${client}` })).toBeVisible();
 });

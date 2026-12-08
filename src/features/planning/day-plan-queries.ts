@@ -8,6 +8,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import { requireUser } from "@/lib/auth/session";
 import { errorFields, logEvent } from "@/lib/log";
 import type { DayPlanLine, DayPlanLoadRow, DayPlanRosterEntry } from "./day-plan-view";
+import { addDays, type NightStateRow, type OverlapRow, type WeekPlanRow } from "./week-strip";
 
 type Fn = Database["public"]["Functions"];
 export type DayPlanState = Fn["team_day_proposal_state"]["Returns"][number];
@@ -74,4 +75,28 @@ export async function getDayPlan(teamId: string, date: string): Promise<{ lines:
     throw new Error("Der Vorschlag konnte nicht geladen werden.");
   }
   return { lines: lines.data ?? [], load: load.data ?? [] };
+}
+
+/**
+ * TEAM-AUTOPLAN-1 R6: the week strip's reads, `team_week_plan` (counts per day +1..+7, migration 0214),
+ * `team_plan_night_state` (newest night and member run, 0212) and R2's `team_visit_overlaps` (0209; today and the
+ * next 13 days, the reader's bound, so the strip and a chosen day share one read). Active members of the team only.
+ * Null when a read failed: the page says so on the strip and the day list stays usable.
+ */
+export async function getWeekStripData(
+  teamId: string,
+  today: string,
+): Promise<{ week: WeekPlanRow[]; runs: NightStateRow[]; overlaps: OverlapRow[] } | null> {
+  const { supabase } = await requireUser();
+  const [week, runs, overlaps] = await Promise.all([
+    supabase.rpc("team_week_plan", { p_team_id: teamId }),
+    supabase.rpc("team_plan_night_state", { p_team_id: teamId }),
+    supabase.rpc("team_visit_overlaps", { p_team_id: teamId, p_from: today, p_to: addDays(today, 13) }),
+  ]);
+  const error = week.error ?? runs.error ?? overlaps.error;
+  if (error) {
+    logEvent("error", "plan3.week_strip_failed", errorFields(error));
+    return null;
+  }
+  return { week: week.data ?? [], runs: runs.data ?? [], overlaps: overlaps.data ?? [] };
 }
