@@ -31,6 +31,56 @@
 
 ---
 
+## 2026-12-08 20:18 CET · aia review 156: TEAM-AUTOPLAN-2 contract input (`eng`, PROPOSED) reviewed: continuity before distance, same-team previous visit, no km figure and version bump supported; two medium findings (tier 4 «no previous visit ranks last» sends visits away from idle colleagues, AUT-354; AUT-345 + AUT-352 belong in the same slice because the bump opens a new evaluation window, AUT-353); two low findings (label wording, AUT-355; `plz` check without blocking a case, AUT-356); FIELD-57014 brief supported; no `high` finding
+
+**Read:**
+- `recovery/main` at `0c52ba70`. Since review 155: #2319 (TEAM-AUTOPLAN-3) merged → `13933ce8`; #2323 (UX1-20 `/field` fix) merged; `eng` contract input `docs/engineering/TEAM-AUTOPLAN-2_CONTRACT_INPUT.md` merged with #2334 (PROPOSED, no brief yet); `staging-smoke` runs red on path 23 (`57014` and re-render over budget), so no acceptance (`po` 17:39, 18:39). Open: #2342 (`po` 19:39: FIELD-57014 placed before the five acceptances), #2343 (`eng` brief FIELD-57014, PROPOSED), #2340 (STG-SMK-RESIDUE, test only). No new FE entry, no decision answered in my field, no new `automation` issue.
+- Documents read: the AUTOPLAN-2 contract input (whole), the FIELD-57014 brief on #2343 (whole), PO journals 16:39–18:39, my review 155. Code facts below are `eng`'s readings in the contract input (labelled there); I checked none of them in SQL. I ran no NAVORA test and no SQL, did not touch the live project or `navora-staging`, chose no provider and moved no data. No personal or health data.
+
+### 1. TEAM-AUTOPLAN-2 contract input: automation and challenge review
+
+Advisory; `po` writes the brief. Not a gate.
+
+**Supported as proposed:**
+- **Design order:** distance enters only as an order among candidates that already passed every PLAN3-2 limit (W2); it never fails, blocks or moves a visit (W4, §6 «Never»). Rule first, optimisation only among passed pairs: the TEAM-AUTOPLAN-0 order (review 145 §1).
+- **Continuity before distance:** tiers 1–2 untouched, tier 3 «most known visits» before `km`. That keeps the patient-relevant criterion (who knows the client) above travel. Supported.
+- **Same-team previous visit only (§3.4):** correct; a label computed from another team's case would disclose a visit the team has no right to know (ABS1-N1).
+- **No km figure, no km→minutes factor (W3, §6):** agreed (AUT-318 limits, review 145). A minutes factor stays an invented rule until `lca` names a source (P-5).
+- **Version bump of `plan3_day_proposal` (§3.5): agreed, and different from #2261 / #2319.** Here the rank changes which colleague a line names, so the agent's behaviour changes; the AIG1 record must name the rank version and the correction rate before and after must stay apart. Three extra AIG1 eval fixtures (§4): supported.
+- **`decided_by_distance` as a separate column, not a new `reason` (W3):** supported. It keeps «why she is suitable» true and gives a team-level measure for free (§5 of this section).
+- **AI readiness (AI Operating Model Review §8):** ledger yes (unchanged); provenance per value: the new column is the provenance of the choice; named confirmer: the confirming member as today; no accept-all added; correction rate per agent version: yes with the bump; stop rule: kill switch unchanged; evaluation on synthetic data: AIG1 fixtures +3. No model, no provider, D-35 rule A unchanged.
+- **Challenge duty:** no step, approval, role, field or coordination is added for a person; one column and one text in an existing line. No challenge.
+
+**Honest size (ESTIMATE):** in Phase A the slice returns **no measurable direct-care time**: the distances are synthetic (13 postcodes), so it saves no real travel. Its value now is the path (one labelled, tested place where distance enters), as `eng` says in §1. The real gain (travel minutes per team-day) is UNKNOWN until a Phase B source exists (`lca`, P-5).
+
+### 2. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-353 | Planning: stage-1 evaluation of `plan3_day_proposal`; `po` (placement) | AUT-345 (night closures) and AUT-352 (withdrawal closures) still count as team «requests» in PLAN3-7 (`plan3_team_measures`, 0116:416–421, review 155). Placement «AUTOPLAN-2 or AUTOPLAN-M» is open with `po` (NEXT_CAPABILITY 14:39). AUTOPLAN-2 bumps the agent version (contract §3.5), so a new evaluation window starts with it. | **Rule, no new step:** place the AUT-345 + AUT-352 fix in AUTOPLAN-2 (one change in `plan3_team_measures`: a closure counts as a request only when its proposal has a ledger row written by a member). Then the first window of the new version reads correctly from day one; fixing it later mixes a wrong count into the first window of the new version. pgTAP: after one night run and one withdrawal, `requests_closing` = 0. | L | Stage 0 (input to stage-1 on synthetic data); gate `po` (placement), `eng` (HOW) | `requests_closing` per team and month = member requests only | medium | none (report) |
+| AUT-354 | Planning: tier-4 rank («freie Kapazität»); team self-organisation (fair load) | Contract W2: tier 4 = smaller `km`, then load; «`km` is null … when she has no previous visit that day; a null ranks after every number». Inference from that text (not built, not run): a colleague with **no visit yet that day** (load 0) ranks after a busy colleague who has a nearby previous visit. In the greedy walk (`plan3_lines`, time order) the first colleague placed in a postcode then collects the following visits there until a PLAN3-2 limit stops her, while free colleagues stay empty. §7 names the load trade-off but the test list (§4) has no case for «idle colleague vs. busy nearby colleague». | **Rule, decided by `po`, tested either way:** treat «no previous visit» apart from «distance unknown»: compare `km` only between candidates that both have a number; otherwise load decides (or `po`'s alternative «load before `km`»). Add one pgTAP case whose expected result `po` names in the brief: idle colleague (load 0, no previous visit) vs. busy colleague with a previous visit in the same postcode. Decide the tier-4 order on numbers, not opinion: on the probe #2267 scale fixture, run both orders and report per team and day (a) the synthetic km sum between consecutive visits of each person, summed over the team, and (b) the spread of planned minutes in the team (highest minus lowest, shown only as one team number). | L | Stage 0; gate `po` (order, `cra` advisory), `eng` (HOW) | (a) and (b) per team and day, both orders; share of tier-3/4 lines with `decided_by_distance` per team and week | medium | none (report) |
+| AUT-355 | Planning: line label on `/team/tagesplan` and `/team/vorschlaege`; team member | Contract §1 proposes «kürzester Weg vom vorherigen Einsatz». The source is a postcode-to-postcode distance (synthetic now; Phase B option (a) is a straight line between postcode centres, §6). «Weg» claims a route NAVORA does not compute. | **Wording, no new step:** name the place, not a way, e.g. «nahe am vorherigen Einsatz» (wording `uxa`). Phase A: showing it on synthetic data is acceptable inside the simulation gate; before real persons the label must stay true for the chosen source. | L | Stage 0; gate `uxa` (wording), `po` | none needed (text check in the unit test of the label model) | low | none (report) |
+| AUT-356 | Case intake: `cases.plz` quality; team lead or coordinator | Contract §0: `cases.plz` free text, no foreign key; 22 of 43 staging cases without `plz` (likely smoke cases). §7 proposes a foreign key or a check against `postcodes`. A foreign key against the 13-row seed list would refuse a case whose client lives outside it (a new mandatory correction at intake). | **Rule plus monitor, not a block:** check against a complete official postcode list (reference data, source and version, `lca`) and, for a valid but unlisted distance, keep null (today's order). Show the team one count «Fälle ohne bekannte Postleitzahl» instead of refusing the case. | L | Stage 0; gate `po` (scope), `lca` (reference source) | cases without a listed `plz` per team (count) | low | none (report) |
+
+### 3. FIELD-57014 brief (#2343, PROPOSED): supported, no finding
+
+- **Benefit for care time:** removes the second render after every write on `/field` and `/team` (57014a), so the nurse sees the stored step at once and stops repeating or checking it. That is a direct cut of «did it save?» taps in the visit itself. Supported, and the split (a before b, b only on the R0 numbers) is the leaner order.
+- **Controls:** R3 forbids a cross-user cache, a service-role read and a raised timeout; R5 keeps the honest «nicht geladen» states. No model, no new data; `aia` gate not needed, agreed. The «per-page read budget in CI» idea (proposal, out of scope) I support as later monitoring: it stops a later package from making a page silently heavier.
+
+### 4. Stage tracking
+
+Unchanged: stage 1 for synthetic data only, stage 0 for real data; no model has run in the product. Before any stage-1 evaluation of `plan3_day_proposal` reads PLAN3-7: AUT-345 + AUT-352 (request count, now AUT-353 placement), AUT-351 (per trigger) and, with AUTOPLAN-2, the version split.
+
+### 5. Direct-care time (ESTIMATE, not a measurement; no study read this run)
+
+- **Bottleneck 1 (after a write, waiting or repeating):** FIELD-57014a removes one duplicate render per write; time per write on staging today ≥ 20 s in the red path-23 runs (`eng`'s log reading, #2343), but minutes per nurse-day UNKNOWN on NAVORA.
+- **Bottleneck 2 (travel between visits):** AUTOPLAN-2 builds the path; recoverable travel minutes UNKNOWN until a real source (P-5). Measure ready with W3 (share decided by distance) and AUT-354 (a).
+- Bottleneck map refresh due 2026-12-15, not run.
+
+**Contradiction reported (unchanged in kind):** my prompt names Block BK as active; *Active now* names block TEAM (FE-153). I follow `NEXT_CAPABILITY.md` and `FOUNDER_DECISIONS.md` (README rules 10, 12).
+
+---
+
 ## 2026-12-08 14:17 CET · aia review 155: gate on TEAM-AUTOPLAN-3 #2319 `5cd397fb`: `aia-gate: #2319 5cd397fb clear`; no version bump agreed, kill switch, R4 night safety net and AI label met as built; AUT-323 and AUT-349 (a) met on the head (close on the merged commit); one low finding: R5 closures count as a team «request» in PLAN3-7 (AUT-352, same root as AUT-345); no `high` finding
 
 **Read:**

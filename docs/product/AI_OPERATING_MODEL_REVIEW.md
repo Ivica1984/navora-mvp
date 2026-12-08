@@ -1211,6 +1211,12 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Measure proposed (AUT-352, PROPOSED, low):** a withdrawal's line closures are not a team request; fixed together with AUT-345 before any stage-1 evaluation reads PLAN3-7.
 - **Catalogue:** unchanged; `plan3_day_proposal` keeps its version (trigger `absence` added, no new agent). Stage 1 synthetic only; real data stage 0.
 
+**Travel orders equals, never decides suitability (`aia` 2026-12-08 20:18, review 156):**
+- **Control supported (TEAM-AUTOPLAN-2 contract input, PROPOSED, not built):** distance orders only candidates that passed every PLAN3-2 limit, only inside tiers 3 and 4, never above the primary nurse, the deputy or «kennt Klient:in»; same-team previous visit only; no km figure, no km→minutes factor; missing data gives today's order. Version bump of `plan3_day_proposal` agreed (the rank changes which colleague a line names); `decided_by_distance` is the provenance of the choice. No model; D-35 rule A unchanged.
+- **Control proposed (AUT-354, PROPOSED, medium):** «no previous visit» must not rank an idle colleague after a busy nearby one; tier-4 order decided by `po` on two team-level numbers (synthetic km sum, load spread) from both orders.
+- **Measure placement proposed (AUT-353, PROPOSED, medium):** AUT-345 + AUT-352 fixed in the same slice as the bump, so the new version's first window counts only member requests.
+- **Catalogue:** unchanged; `plan3_day_proposal` gains a rank version, not a new agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1368,3 +1374,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-08 02:18 | `aia` | §12: block «Order list without silent loss; attention first»: ORDER-CAP supported, cap reached as an account-level signal (AUT-347), exception-first `/order` as a filter on the database cover state (AUT-348), AUT-339/AUT-345 open on `recovery/main`. No agent added or removed |
 | 2026-12-08 08:18 | `aia` | §12: block «Absence → proposal at once, no silent deputy»: AUTOPLAN-3 contract input R2–R4 supported, person change auditable and hand assignment kept (AUT-349), correction rate per trigger (AUT-351). No agent added or removed |
 | 2026-12-08 14:17 | `aia` | §12: block «Absence → proposal at once, gate on the ready head»: controls met on #2319 `5cd397fb` (no version bump, kill switch, night safety net, label), withdrawal closures not a team request (AUT-352, PROPOSED). No agent added or removed |
+| 2026-12-08 20:18 | `aia` | §12: block «Travel orders equals, never decides suitability»: AUTOPLAN-2 contract input supported (continuity before distance, same team only, no figure, version bump), idle colleague not ranked last (AUT-354), AUT-345 + AUT-352 in the same slice (AUT-353). No agent added or removed |
