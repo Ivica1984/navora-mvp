@@ -86,6 +86,30 @@ test.describe("TEAM-HYDRATE probe: server HTML before hydration (JavaScript off)
     expect(writes.filter((f) => !f.disabled), "CGR-342: every decision button is disabled until hydration").toEqual([]);
   });
 
+  // H3 (TEAM-1-F4), found by the inventory of run 47951762340: on /field «Beobachtung speichern» is a submit button of a
+  // form with an `onSubmit` handler and no `action`. Before hydration the handler does not exist, so the browser submits
+  // natively: GET to the same page with the form fields in the query string. The typed observation is then lost AND
+  // written into the URL (browser history; server and proxy request logs: UNKNOWN whether they keep the query). Here
+  // with a synthetic marker text only. Red on recovery/main if the URL carries the text.
+  test("H3 /field: a submit before hydration never puts the typed observation into the URL", async ({ browser }) => {
+    const page = await serverHtmlPage(browser, "pflege.test@navora.test");
+    await page.goto("/field");
+    const save = page.getByRole("button", { name: "Beobachtung speichern" }).first();
+    await expect(save, "precondition: an observation form is in the server HTML").toHaveCount(1);
+    const form = save.locator("xpath=ancestor::form[1]");
+    const marker = "SYNTHETIC-PROBE-OBSERVATION";
+    await form.locator('textarea[name="content"]').fill(marker);
+    const enabled = await save.isEnabled();
+    console.log(`[team-hydrate-probe] /field «Beobachtung speichern» enabled before hydration: ${enabled}`);
+    if (enabled) {
+      await save.click();
+      await page.waitForLoadState("domcontentloaded");
+      console.log(`[team-hydrate-probe] /field URL after the submit before hydration: ${page.url().replace(/\?.*/, "?<query redacted in log>")}`);
+      expect(page.url().includes(marker), "the typed observation is never written into the URL").toBe(false);
+    }
+    expect(enabled, "TEAM-1-F4 / H3: the submit button is disabled until hydration").toBe(false);
+  });
+
   test("H1 /team and /field: a «nicht bereit» line is visible when the page never hydrates", async ({ browser }) => {
     const page = await serverHtmlPage(browser, "pflege.test@navora.test");
     for (const route of ["/field", "/team"]) {
