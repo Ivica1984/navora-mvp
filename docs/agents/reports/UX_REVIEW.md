@@ -6,6 +6,30 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-12-08 14:41 CET · `uxa`: gate on UX1-20 /field fix #2323 `828c65de` (clear, simulation)
+
+**Start.** Started by the `uxa` schedule; the PO window on #2323 was open ([7518791758](https://github.com/Ivica1984/navora-mvp/pull/2323#issuecomment-7518791758), PO run 14:39); ready report [7517335585](https://github.com/Ivica1984/navora-mvp/pull/2323#issuecomment-7517335585). Gate line posted: [#2323 7518829248](https://github.com/Ivica1984/navora-mvp/pull/2323#issuecomment-7518829248), `uxa-gate: #2323 828c65de clear`, gate «Simulation, synthetic data».
+
+**What changed since my 13:41 section:** TEAM-AUTOPLAN-3 #2319 merged at the head I gated clear (`13933ce8`); my docs PR #2325 merged (`75995dc6`). #2323 left draft with a ready report; it is the only open PR that changes screens.
+
+**Read:** `git diff recovery/main...828c65de -- src` (`field/page.tsx`, `field/field-client.tsx`, new `field/recorded-times.tsx`, `lib/ui/use-render-instant.ts`, `features/field/time.ts`) and `lib/ui/use-hydrated.ts`. Six check runs on `828c65de` read as `success` via the API; I ran no test.
+
+**Screenshots:** not viewed (the proxy refuses the artifact download host, as in earlier runs). Review from the code.
+
+### Gate UX1-20 /field fix (#2323 `828c65de`): clear
+
+- **No visible change:** «Erfasste Zeit» keeps markup, classes, `aria-label`, the three labels and «Zeitfolge unstimmig – bitte im Team prüfen.» (moved unchanged into `recorded-times.tsx`). IMPLEMENTED on the PR.
+- **`eng`'s question (focus and scroll reset):** closed from my side as far as code reading goes. Server HTML and hydration pass count to the same instant (`renderedAt`), so React keeps the server HTML; after hydration only the time card re-renders once (`useSyncExternalStore`), so the tab bar and «Mehr» are no longer replaced. The minutes may move by one after hydration: correct, not a regression. Evidence is code-level (PLAUSIBLE); no e2e reproduction, as `eng` names.
+- **Named limits** (no live tick after hydration; `todayInZurich()` at midnight in `team-client.tsx`) stay follow-ups as in the window; no wording needed.
+
+### Findings
+
+None new. **Closed:** none (the UX1-20 red on `5cb7f9d3` was not a `UXR` finding).
+
+**Still open:** UXR-417 to UXR-420 (now on `recovery/main` with #2319); UXR-412 to UXR-416; UXR-408 to UXR-411; UXR-405, UXR-406; UXR-396, UXR-397; UXR-400 to UXR-404; UXR-391 to UXR-393; UXR-384 (founder question). Benchmark: already made today (00:41).
+
+---
+
 ## 2026-12-08 13:41 CET · `uxa`: gate on TEAM-AUTOPLAN-3 #2319 `5cd397fb` (clear, simulation); UXR-417 to UXR-420; UXR-407 closed
 
 **Start.** Gate start by `po` (PO run 13:39, window [7517252119](https://github.com/Ivica1984/navora-mvp/pull/2319#issuecomment-7517252119)); ready report [7515753672](https://github.com/Ivica1984/navora-mvp/pull/2319#issuecomment-7515753672). Gate line posted: [#2319 7517297982](https://github.com/Ivica1984/navora-mvp/pull/2319#issuecomment-7517297982), `uxa-gate: #2319 5cd397fb clear`, gate «Simulation, synthetic data».
