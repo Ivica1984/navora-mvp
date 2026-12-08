@@ -11,7 +11,8 @@ AS $function$
   -- ORDER-CAP (OC3, OC4; brief docs/agents/briefs/ORDER-CAP.md): the counts behind public.client_orders(), with the same
   -- reader rule and the same clock rule. upcoming + recent_past is the number of rows client_orders() must return; the
   -- page compares it with what it received, so an API row cap never cuts the list silently (OC4). older is the count of
-  -- orders that ended more than 30 days ago (OC3: counted, never listed). One row always (0, 0, 0 for a non-member).
+  -- orders that ended more than 30 days ago (OC3: counted, never listed). One row for a client member (0, 0, 0 without
+  -- orders); no row for anyone else and none after an access end (LEAVE1 catalogue rule: every read model is empty for her).
   with clock as (select private.now() as at)
   select (count(*) filter (where p.ends_at >= k.at))::integer,
          (count(*) filter (where p.ends_at < k.at and p.ends_at >= k.at - interval '30 days'))::integer,
@@ -20,6 +21,8 @@ AS $function$
   cross join public.partner_requests p
   where p.order_kind is not null and private.is_client_member(p.client_account_id)
     and not (select private.access_ended((select auth.uid())))  -- LEAVE1-3, as client_orders()
+  having exists (select 1 from public.client_account_members m where m.user_id = (select auth.uid()))
+     and not (select private.access_ended((select auth.uid())))
 $function$;
 
 revoke all on function public.client_order_counts() from public, anon, authenticated, service_role;

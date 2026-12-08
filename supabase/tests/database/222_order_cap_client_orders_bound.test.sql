@@ -13,7 +13,7 @@
 --   OC4 (database side) upcoming + recent_past equals the number of rows client_orders() returns, so the page can tell
 --       a cut list from a complete one; the page side is unit-tested (tests/unit/order-cap-notice.test.ts);
 --   OC5 access unchanged: a member of another client account and a client member whose access ended (LEAVE1-3) read no
---       row and count 0; a positive control shows the same user read the list before the end. Security definer, empty
+--       order; the first counts zeros, the second gets no count row at all (pgTAP 074 catalogue rule); a positive control shows the same user read the list before the end. Security definer, empty
 --       search_path, grants and the guards are in the generated pgTAP 157.
 -- Users: fixture only (client accounts X, Y in org S 019; UX member of X; UY member of Y; UE member of X and nurse of org
 -- 011, whose access is ended in section 5). Pinned clock (private.test_clock): Friday 2026-11-13 12:00 Europe/Zurich.
@@ -137,7 +137,7 @@ select pg_temp.read_as(pg_temp.uy(), 'uy');
 select is((select count(*)::int from rows_x), 0, 'OC5: a member of another client account reads no order of X');
 select pg_temp.count_as(pg_temp.uy(), 'uy');
 select is((select array[upcoming, recent_past, older] from counts_x where who = 'uy'), array[0, 0, 0],
-          'OC5: and counts none');
+          'OC5: and counts none of X (one row of zeros for the member of Y without orders)');
 
 -- 5. OC5: LEAVE1-3 access end -----------------------------------------------------------------------------------------
 select pg_temp.read_as(pg_temp.ue(), 'ue');
@@ -148,8 +148,8 @@ select ok((select private.access_ended(pg_temp.ue())), 'UE''s access has ended')
 select pg_temp.read_as(pg_temp.ue(), 'ue');
 select is((select count(*)::int from rows_x), 0, 'OC5 (LEAVE1-3): after the access end she reads no order');
 select pg_temp.count_as(pg_temp.ue(), 'ue');
-select is((select array[upcoming, recent_past, older] from counts_x where who = 'ue'), array[0, 0, 0],
-          'OC5 (LEAVE1-3): and counts none');
+select is((select count(*)::int from counts_x where who = 'ue'), 0,
+          'OC5 (LEAVE1-3): and client_order_counts() returns no row for her (LEAVE1 catalogue rule)');
 
 -- 6. Anonymous callers ------------------------------------------------------------------------------------------------
 select is(has_function_privilege('anon', 'public.client_order_counts()', 'execute'), false, 'anon cannot call client_order_counts()');
