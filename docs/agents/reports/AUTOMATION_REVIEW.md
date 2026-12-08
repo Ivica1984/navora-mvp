@@ -31,6 +31,43 @@
 
 ---
 
+## 2026-12-08 14:17 CET · aia review 155: gate on TEAM-AUTOPLAN-3 #2319 `5cd397fb`: `aia-gate: #2319 5cd397fb clear`; no version bump agreed, kill switch, R4 night safety net and AI label met as built; AUT-323 and AUT-349 (a) met on the head (close on the merged commit); one low finding: R5 closures count as a team «request» in PLAN3-7 (AUT-352, same root as AUT-345); no `high` finding
+
+**Read:**
+- `recovery/main` at `ad18e6d4`. Since review 154: brief `TEAM-AUTOPLAN-3.md` approved (`po` 08:39; follow-ups -F1 hand assignment, -F2 trigger on proposal rows = AUT-351); PR #2319 ready on `5cd397fb` (`Paket prüfbereit:` 12:40); PO gate window 13:39 asks `cra`, `uxa`, `aia`; `uxa-gate` and `cra-gate` clear on `5cd397fb` (CGR-352 = -F1). Fix #2323 (UX1-20 `/field` hydration) draft, not in my field. No new FE entry; no decision answered in my field; no new `automation` issue.
+- Code read on `5cd397fb`: `supabase/schema/functions/public.propose_after_absence.sql` (whole); diffs of `private.plan_night_propose.sql` (trigger `absence`, command `propose_after_absence`) and `public.change_absence.sql` (R5 closures); pgTAP `225` section 5 (agent stopped → `agent_stopped`, no ledger line) and `226` line 99; `public.plan3_team_measures` in migration 0116 lines 323–462 (not redefined later; `closes` CTE line 416–421).
+- Evidence: six check runs on `5cd397fb` `success` via the API (`ci` 48048681699, `codeql`). I read the `db` job log 147416498349 myself: 224, 225, 226 `ok`; `Files=220, Tests=9353 … Result: PASS`; concurrency «case 1 (R3 vs. night, both orders): … at most one live line per visit» and «case 2 (record_absence vs. case-trigger PLAN2, both orders): … never the deputy» `ok`. I ran no NAVORA test and no SQL, did not touch the live project or `navora-staging`, chose no provider and moved no data. No personal or health data.
+
+**Gate answers (posted as [`aia-gate: #2319 5cd397fb clear`](https://github.com/Ivica1984/navora-mvp/pull/2319#issuecomment-7518238009)):**
+- **No version bump of `plan3_day_proposal`: agreed.** `plan3_propose` is not re-created; only the trigger is new and it lives on the state row. AIG1-8 would stop the agent in every organisation for no change in what a line says. Same reading as #2261 (review 152). The brief's AI-leverage words «version bump» are superseded by this answer, not by a change of the brief (that is `po`'s).
+- **Kill switch:** met. The absence run goes through the night writer, which re-reads switch and agent after the PLAN3-15 team lock; `agent_stopped` writes one state row and no ledger line (225 §5). The release stays in `record_absence`'s own transaction, so stopping the agent never undoes a release (failure isolation).
+- **R4 safety net:** met. R2 keeps a released visit without a person, so the next night run proposes it; concurrency case 1 shows ≤ 1 live line per visit when R3 and the night overlap.
+- **AI label:** correct. Fixed rules, deterministic proposer, no model, no provider; each line needs a member's confirmation; no accept-all added; the caller's result holds counts only (no colleague named), which keeps ABS1-N1. D-35 rule A unchanged.
+- **Challenge duty:** the slice removes the phone round after an absence and the separate «Vorschlag anfordern»; it adds no approval, role, field or coordination. No `high` challenge.
+
+**AUT-352 (low): a withdrawal's line closures count as a team «request» in PLAN3-7**
+- **As read:** R5 (`change_absence`, 0221) writes `day_plan_line_closures` with `closed_by_proposal_id` = the absence group. `public.plan3_team_measures` (0116:416–421) counts `count(distinct x.closed_by_proposal_id)` as `requests_closing` and `count(*)` as `lines_closed`; `src/features/ai/labels.ts` shows them as «Neu angefragt (frühere offene Zeilen ersetzt)». So each withdrawal that closes lines adds one «Anfrage» the team never made. The brief's R5 says these closures «are not counted as team requests or team corrections (AUT-345)»; pgTAP 226 checks only the id (line 99), not the measure. Corrections and the three decision shares are not affected (a closed line is no decision). IMPLEMENTED as read on `5cd397fb`; effect on the displayed count inferred from code, not run.
+- **Proposal (rule, no new step):** the same fix as AUT-345: count as a request only a closure whose proposal has ledger rows written by a member (an absence group has none, so R5 and night closures both drop out); one pgTAP assertion on `plan3_team_measures` after a withdrawal. Until then, name it as a known limit of this slice. Not a merge condition for the simulation gate.
+- Device level L; AI stage 0 (input to stage-1 evaluation on synthetic data); gates `po` (placement with AUT-345), `eng` (HOW). Measure: `requests_closing` equals the count of member requests per team and month.
+
+**Earlier findings on this head (close on the merged, integrated commit, not before):**
+- **AUT-323** (silent deputy after a release): met as built: R2 `plan_visit_person_open`; pgTAP 224 red on the base (`eng` local), green in CI; concurrency case 2 green.
+- **AUT-349 (a)** (`regenerated` row without the person): met as built: every `regenerated` row carries `responsible_user_id` before and after (224, as `cra` cites lines 96–103). **AUT-349 (b)** (hand assignment after a release can be overwritten) stays OPEN as TEAM-AUTOPLAN-3-F1 = CGR-352.
+- **AUT-351** stays OPEN as TEAM-AUTOPLAN-3-F2 (brief decision 5).
+
+**Stage tracking:** unchanged: stage 1 for synthetic data only, stage 0 for real data; no model has run in the product. AUTOPLAN-3 adds no model and no agent. Before any stage-1 evaluation of `plan3_day_proposal` reads PLAN3-7: AUT-345 + AUT-352 (request count) and AUT-351 (per trigger) are missing.
+
+**Direct-care time (ESTIMATE, not a measurement; no study read this run):** unchanged from review 154: the absence phone round is removed for visits +1..+7; minutes per absence UNKNOWN on NAVORA. After the merge, the share of released visits with a confirmed proposal within 24 h per team becomes readable (contract §7). Bottleneck map refresh due 2026-12-15, not run.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-352 | Analytics: PLAN3-7 team measure after an absence withdrawal (team) | IMPLEMENTED on `5cd397fb`: R5 closures carry the absence group in `closed_by_proposal_id`; `plan3_team_measures` (0116:416–421) counts distinct ids as requests; pgTAP 226 checks the id only | **Rule:** count as a request only a closure whose proposal has member-written ledger rows (fix with AUT-345); one pgTAP assertion on the measure; until then a named known limit | L | 0; `po`, `eng` | `requests_closing` = member requests per team and month | low | none (gate comment on #2319) |
+| AUT-323 | met as built on #2319 `5cd397fb`; closes on the merged commit | 224, concurrency case 2 | medium | none |
+| AUT-349 | (a) met as built on `5cd397fb`; (b) OPEN as TEAM-AUTOPLAN-3-F1 / CGR-352 | 224; brief decision 4 | medium | none |
+| AUT-351 | OPEN as TEAM-AUTOPLAN-3-F2 | brief decision 5 | low | none |
+
+**Closed:** none (closures wait for the merged commit).
+
 ## 2026-12-08 08:18 CET · aia review 154: TEAM-AUTOPLAN-3 contract input (`eng`, PROPOSED) and red probe #2312 reviewed: supported, no `high` challenge (one act «ich bin abwesend» gets one outcome, the silent deputy pick disappears, a person confirms every change); AUT-323 reproduced red and the narrow-predicate design checked green locally by `eng`; the audit of a person change by PLAN2 (AUT-324, AUT-329) is still not in R1–R6 although R2 re-creates `generate_case_plan`, and `eng`'s remaining limit (hand assignment logs no `taken`) is the same audit hole (AUT-349, medium); automation reading of the five open questions (AUT-350, low); correction rate of absence-triggered lines readable per trigger (AUT-351, low); no `high` finding
 
 **Read:**
