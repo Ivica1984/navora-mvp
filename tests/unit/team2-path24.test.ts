@@ -79,10 +79,11 @@ describe("path 24 day window (TEAM-1-F1 class)", () => {
 
 describe("path 24 in the spec file", () => {
   const titles = [...spec.matchAll(/^test\("([^"]+)"/gm)].map((m) => m[1]);
-  it("is among the last tests of the serial file, right after path 23 (TEAM-AUTOPLAN-1: path 25 follows it)", () => {
-    expect(titles.at(-2)).toMatch(/^path 24: /);
-    expect(titles.at(-3)).toMatch(/^path 23: /);
-    expect(titles.at(-1)).toMatch(/^path 25: /);
+  it("is among the last tests of the serial file, right after path 23 (TEAM-AUTOPLAN-1: path 25, TEAM-AUTOPLAN-3: path 26 follow it)", () => {
+    expect(titles.at(-3)).toMatch(/^path 24: /);
+    expect(titles.at(-4)).toMatch(/^path 23: /);
+    expect(titles.at(-2)).toMatch(/^path 25: /);
+    expect(titles.at(-1)).toMatch(/^path 26: /);
   });
   it("refuses outside its day window with the named precondition, never a skip", () => {
     expect(body).toContain("if (slots === null) throw new Error(PATH24_WINDOW_REFUSAL);");

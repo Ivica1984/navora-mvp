@@ -213,6 +213,8 @@ jobs:
           scripts/ci-step.sh concurrency-plan-night scripts/db-concurrency/plan-night-procedure.sh
           # TEAM-AUTOPLAN-1 R5 (migration 0213): «Woche jetzt vorschlagen»: two members at once (repeat limit), against a day request and against the night phase.
           scripts/ci-step.sh concurrency-propose-week scripts/db-concurrency/propose-week.sh
+          # TEAM-AUTOPLAN-3 R7 (migrations 0219-0221): R3 vs. the night phase, record_absence vs. a case-trigger PLAN2 (R2), withdrawal (R5) vs. R3; both orders each.
+          scripts/ci-step.sh concurrency-propose-after-absence scripts/db-concurrency/propose-after-absence.sh
           # CGR-110 (ADR-137): a concurrent SIG1 evaluation lock makes evaluate_signals skip; 062 now waits for it.
           scripts/ci-step.sh concurrency-sig1-lock scripts/db-concurrency/sig1-evaluation-lock.sh
           # SIG-RUN-HEALTH (A8, A9; migration 0206): a lock-held skip is reported live and recorded on return; 0206 reapplies as a no-op.

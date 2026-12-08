@@ -3966,6 +3966,9 @@ isOneToOne: false
 "preview_client_order":
 { Args: { "p_activity_tags": (string)[],"p_client_account_id": string,"p_end_time": string,"p_grade": string,"p_postcode": string,"p_radius_km": number,"p_required_tags": (string)[],"p_start_date": string,"p_start_time": string }; Returns: Json
                            },
+"propose_after_absence":
+{ Args: { "p_absence_id": string,"p_idempotency_key": string }; Returns: Json
+                           },
 "propose_day_plan":
 { Args: { "p_date": string,"p_idempotency_key": string,"p_include_assigned": boolean,"p_team_id": string }; Returns: Json
                            },
