@@ -1,0 +1,57 @@
+---
+id: ORDER-CAP
+title: Client order list never hides orders silently (named fix, = STAB1-F5 (a))
+author: po
+status: approved
+updated: 2026-12-08
+---
+
+# ORDER-CAP — Client order list never hides orders silently
+
+Named fix (FE-070 (1)), decided by `po` in the scheduled run 2026-12-08 01:39 CET on `eng`'s proposal (A) ([#2292, 2026-12-08 01:50 eng run](https://github.com/Ivica1984/navora-mvp/pull/2292)). It closes the follow-up STAB1-F5 (a) (PO 2026-11-21 09:39, PERF1 scope decision 2026-11-22 02:39), which was OPEN until now.
+
+## Problem
+IMPLEMENTED (read from `supabase/schema/functions/public.client_orders.sql` on `recovery/main`): `client_orders()` returns every order of the client account, past and future, ordered by `starts_at` ascending, without a bound. PostgREST returns at most 1000 rows. A client with 1000 or more orders therefore sees a full-looking list and **silently misses its newest orders** — exactly the ones a nursing home or private client still has to watch (cover state, «noch nicht abgedeckt»).
+
+Evidence: `staging-smoke` 47947762647 on `9dbf9d4d`, path 5, 2026-12-08 01:24: «the client's order list shows 1000 rows, the API row cap (1000)». The STAB1-F4 guard failed closed as designed. Since then every `staging-smoke` run stops at path 5, so no package can be verified on staging (TEAM-AUTOPLAN-1, SIG-RUN-ISOLATE-F1-FLAKE, TEAM-HYDRATE H5/H6).
+
+Classified as a **substantial function defect in the agreed flow** (client → order → cover state): a client cannot rely on the list to show an uncovered upcoming order. Patient-safety relevance: an uncovered shift that the client never sees is not escalated by the client.
+
+## Users and journey step
+Client (nursing home, hospital, private client) on `/order`; every other reader of `client_orders()` (`eng` lists them in the ready report; the HD-2 comment names the home plan). Journey step: Referral/Order → cover state.
+
+## Outcome
+A client always sees every upcoming and running order with its cover state; past orders are bounded, and the page says how many older orders exist instead of dropping them.
+
+## Acceptance criteria (fixed residual list OC1–OC6; no further merge condition, FE-089 (3))
+- [ ] **OC1 — upcoming complete:** every order of the account with `ends_at` ≥ now (Zurich) is returned, regardless of how many past orders exist. Red-first pgTAP with 1001 synthetic past orders plus one future order: on the base the future order is missing from the first 1000 rows (red), on the fix it is returned (green).
+- [ ] **OC2 — past bounded:** past orders (`ends_at` < now) are returned only for the last **30 days**; ordering: upcoming first by `starts_at` ascending, then the bounded past by `starts_at` descending (or two calls; HOW is `eng`'s).
+- [ ] **OC3 — older counted, never hidden silently:** the client sees one line stating how many older orders exist (count only, no list in this fix). Wording `uxa` at the gate.
+- [ ] **OC4 — no silent cap anywhere on this path:** if the upcoming orders alone reach the API row cap, the page says so in text (fail visible), never a full-looking list. Unit or e2e test.
+- [ ] **OC5 — access unchanged:** same function contract as today for who may read: `security definer`, `search_path ''`, `is_client_member`, `access_ended` (LEAVE1-3) kept; revokes and grants kept and proved by a catalogue test; negative test: a member of another client account and a user whose access ended see 0 rows. Changed from its source file (`fn-source`, whole function, TESTS 6), one migration through the CI `staging` job.
+- [ ] **OC6 — smoke guard stays:** `assertBelowRowCap` (STAB1-F4) is not removed or weakened; after the merge, `staging-smoke` path 5 passes on `navora-staging` without any data clean-up.
+
+## Rules and their input class
+One display rule of the class *visit/schedule fact* (an order's `ends_at` against now). No ranking, routing or escalation change; no clinical content.
+
+## AI leverage
+No AI leverage, with reason: this is a correctness fix of a read path. Fixed rule only; no model. D-35 rule A unchanged.
+
+## Integration (FE-136)
+1. Views changed: external-order view (`/order`); any other reader of `client_orders()` as listed by `eng` (unchanged in behaviour except the bound).
+2. Shared records: reads `partner_requests` and `private.order_client_state` only; no write.
+3. Downstream workflows: none.
+4. Notifications and audit: none (read path).
+5. Rules and re-checks: OC1–OC5 in pgTAP; access rules unchanged.
+6. Staging path: `staging-smoke` path 5 and following on `navora-staging` after the `staging` job applied the migration.
+
+## Out of scope
+- A paged or searchable archive of older orders (follow-up, not named yet).
+- Withdrawing or cancelling orders by the client.
+- **Option (B), a clean-up of synthetic smoke orders on `navora-staging`: not decided.** It would hide the product defect; it needs an explicit founder or PO decision naming it (STAGING 2) and is not taken in this run.
+
+## Gates
+`uxa` (OC3/OC4 wording, 390 px) and `cra` (no upcoming order hidden; access negatives) in one window on the ready head (FE-097). Gate «Simulation, synthetic data».
+
+## Order
+First in *Active now* among Engineering work, because it blocks every staging verification. It may be built and merged next to TEAM-HYDRATE as a named fix (one Engineering merge per run; first ready head first; on a tie ORDER-CAP first).
