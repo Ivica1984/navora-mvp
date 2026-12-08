@@ -30,9 +30,9 @@ begin
   return query
   select distinct d::date
   from public.partner_requests p
-  cross join lateral generate_series(date_trunc('day', greatest(p.starts_at, p_from) at time zone 'Europe/Zurich'),
-                                     date_trunc('day', (case when p.ends_at >= p_to then p_to - interval '1 microsecond'
-                                                             else p.ends_at end) at time zone 'Europe/Zurich'),
+  cross join lateral generate_series(date_trunc('day', private.at_zurich(greatest(p.starts_at, p_from))),
+                                     date_trunc('day', private.at_zurich(case when p.ends_at >= p_to then p_to - interval '1 microsecond'
+                                                                         else p.ends_at end)),
                                      interval '1 day') d
   where p.order_kind is not null and private.is_client_member(p.client_account_id)
     and p.starts_at < p_to and p.ends_at >= p_from
