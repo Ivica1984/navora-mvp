@@ -102,6 +102,8 @@ async function tapWriteAndSettle(page: Page, target: Locator, label: string) {
   await finishAction(answered, started, label);
 }
 
+const escapeRegExp = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /** A POST to the app: a server action (header `next-action`) or the native form POST before hydration. */
 function isActionPost(r: { method(): string; url(): string }): boolean {
   return r.method() === "POST" && new URL(r.url()).origin === new URL(stagingTarget(process.env)).origin;
@@ -460,14 +462,31 @@ test("path 6: the home orders a gap externally and withdraws it; the gap stays a
   const grade = review.getByTestId("heim-order-grade");
   if (await grade.count()) await grade.selectOption("nurse_hf_fh");
   await clickAndSettle(page, review.getByTestId("heim-order-check"));
+  // SMK-P6-RACE (run 48012628959): with the tags prefilled C1 by path 5's order on Rhein 2, the review shows a «Senden»
+  // summary «C1» already before «Prüfen». Wait for the checked screen itself (URL geprueft=1 with exactly C1, no prefill
+  // hint), as e2e hd3s-f2 does; otherwise the box below is ticked on the old form, which the checked screen then
+  // remounts (formKey) without it, and «Senden» rightly sends the shown C1.
+  await page.waitForURL((u) => u.searchParams.get("geprueft") === "1" && u.searchParams.get("tags") === "C1");
+  await expect(review.getByTestId("heim-order-prefill-hint")).toHaveCount(0);
   // UXR-269 (#1656): a box ticked after «Prüfen» is not sent; the screen asks to check again and nothing goes out.
   await expect(review.getByTestId("heim-order-send-summary")).toHaveText(/Tätigkeiten: C1 · [^,]*$/);
   const extraCode = (await review.locator('[data-testid="heim-order-tag"]:not([value="C1"])').first().getAttribute("value"))!;
   const extra = review.locator(`[data-testid="heim-order-tag"][value="${extraCode}"]`);
   await extra.check();
+  await expect(extra).toBeChecked();
   await clickAndSettle(page, review.getByTestId("heim-order-send"));
-  await expect(page.getByTestId("heim-message")).toHaveText(
-    "Geändert nach dem Prüfen: Es wurde nichts gesendet. Bitte die Angaben unten erneut prüfen.");
+  const refused = "Geändert nach dem Prüfen: Es wurde nichts gesendet. Bitte die Angaben unten erneut prüfen.";
+  const sentText = "Auftrag gesendet: Angebot an alle passenden Teams gleichzeitig.";
+  const first = page.getByTestId("heim-message");
+  await expect(first).toHaveText(new RegExp(`^(${escapeRegExp(refused)}|${escapeRegExp(sentText)})$`));
+  if ((await first.textContent())?.trim() === sentText) {
+    // Never leave a live synthetic order behind: withdraw what this step sent, then fail the path.
+    await openShift(page, day, "Rhein 2", "S");
+    await clickAndSettle(page, cellOf().getByTestId("heim-order-withdraw"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Auftrag zurückgezogen. Kein Team erhält das Angebot mehr; die Lücke bleibt.");
+    throw new Error("staging-smoke: path 6: a box ticked after «Prüfen» was sent instead of refused (UXR-269); the order was withdrawn");
+  }
+  await expect(first).toHaveText(refused);
   await expect(extra).toBeChecked();
   await extra.uncheck();
   await clickAndSettle(page, review.getByTestId("heim-order-check"));
