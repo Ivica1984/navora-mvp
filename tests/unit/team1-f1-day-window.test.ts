@@ -21,8 +21,8 @@ const winter = (hhmm: string) => Date.parse(`2026-12-05T${hhmm}:00+01:00`);
 const summer = (hhmm: string) => Date.parse(`2026-07-01T${hhmm}:00+02:00`);
 
 describe("the day window table", () => {
-  it("path 23 has one window 02:20–21:10, path 24 (TEAM-2) one 02:20–20:50, path 25 (TEAM-AUTOPLAN-1) one 02:20–20:30; their paths are the last tests of the serial file", () => {
-    expect(TIME_WINDOWS.map((w) => [w.paths, w.fromMinute, w.toMinute])).toEqual([[["path 23"], 140, 1270], [["path 24"], 140, 1250], [["path 25"], 140, 1230]]);
+  it("path 23 has one window 02:20–21:10, path 24 (TEAM-2) one 02:20–20:50, path 25 (TEAM-AUTOPLAN-1) one 02:20–20:30, path 26 (TEAM-AUTOPLAN-3) one 02:20–20:10; their paths are the last tests of the serial file", () => {
+    expect(TIME_WINDOWS.map((w) => [w.paths, w.fromMinute, w.toMinute])).toEqual([[["path 23"], 140, 1270], [["path 24"], 140, 1250], [["path 25"], 140, 1230], [["path 26"], 140, 1210]]);
     const paths = TIME_WINDOWS.flatMap((w) => w.paths);
     expect(titles.slice(-paths.length).map((t) => t.split(":")[0])).toEqual(paths);
   });
@@ -40,27 +40,33 @@ describe("outsideWindows (Zurich time, both offsets)", () => {
     expect(zurichMinute(winter("02:20"))).toBe(140);
     expect(zurichMinute(summer("21:10"))).toBe(1270);
   });
-  it("bounds are inclusive; before 02:20 and after 21:10 path 23 is outside; path 24 already after 20:50, path 25 after 20:30", () => {
-    for (const t of ["02:20", "12:00", "20:30"]) {
+  it("bounds are inclusive; before 02:20 and after 21:10 path 23 is outside; path 24 already after 20:50, path 25 after 20:30, path 26 after 20:10", () => {
+    for (const t of ["02:20", "12:00", "20:10"]) {
       expect(outsideWindows(winter(t)), t).toEqual([]);
       expect(outsideWindows(summer(t)), t).toEqual([]);
     }
+    for (const t of ["20:11", "20:30"]) {
+      const o = outsideWindows(winter(t));
+      expect(o.map((w) => w.paths), t).toEqual([["path 26"]]);
+      expect(o[0]).toMatchObject({ now: t, window: "02:20–20:10" });
+    }
     for (const t of ["20:31", "20:50"]) {
       const o = outsideWindows(winter(t));
-      expect(o.map((w) => w.paths), t).toEqual([["path 25"]]);
+      expect(o.map((w) => w.paths), t).toEqual([["path 25"], ["path 26"]]);
       expect(o[0]).toMatchObject({ now: t, window: "02:20–20:30" });
     }
     for (const t of ["20:51", "21:10"]) {
       const o = outsideWindows(winter(t));
-      expect(o.map((w) => w.paths), t).toEqual([["path 24"], ["path 25"]]);
+      expect(o.map((w) => w.paths), t).toEqual([["path 24"], ["path 25"], ["path 26"]]);
       expect(o[0]).toMatchObject({ now: t, window: "02:20–20:50" });
     }
     for (const t of ["00:00", "02:19", "21:11", "23:59"]) {
       const o = outsideWindows(winter(t));
-      expect(o, t).toHaveLength(3);
+      expect(o, t).toHaveLength(4);
       expect(o[0]).toMatchObject({ paths: ["path 23"], now: t, window: "02:20–21:10" });
       expect(o[1]).toMatchObject({ paths: ["path 24"], now: t, window: "02:20–20:50" });
       expect(o[2]).toMatchObject({ paths: ["path 25"], now: t, window: "02:20–20:30" });
+      expect(o[3]).toMatchObject({ paths: ["path 26"], now: t, window: "02:20–20:10" });
     }
   });
   it("fails closed on an invalid time", () => {
@@ -72,26 +78,30 @@ describe("output lines and the grep pattern", () => {
   it("inside the window with every secret: nothing left out", () => {
     expect(outputLines(secrets, winter("12:00"))).toEqual(["missing=", "paths=", "outside=", "grep_invert="]);
   });
-  it("outside every window with every secret: only paths 23–25 are left out (paths 1–22 still run)", () => {
+  it("outside every window with every secret: only paths 23–26 are left out (paths 1–22 still run)", () => {
     const lines = outputLines(secrets, winter("23:30"));
-    expect(lines.slice(0, 3)).toEqual(["missing=", "paths=", "outside=path 23,path 24,path 25"]);
+    expect(lines.slice(0, 3)).toEqual(["missing=", "paths=", "outside=path 23,path 24,path 25,path 26"]);
     const re = new RegExp(lines[3].slice("grep_invert=".length));
-    expect(titles.filter((t) => re.test(t)).map((t) => t.split(":")[0])).toEqual(["path 23", "path 24", "path 25"]);
+    expect(titles.filter((t) => re.test(t)).map((t) => t.split(":")[0])).toEqual(["path 23", "path 24", "path 25", "path 26"]);
   });
-  it("between 20:51 and 21:10 only paths 24 and 25 are left out; path 23 still runs", () => {
+  it("between 20:51 and 21:10 only paths 24–26 are left out; path 23 still runs", () => {
     const lines = outputLines(secrets, winter("21:00"));
-    expect(lines.slice(0, 3)).toEqual(["missing=", "paths=", "outside=path 24,path 25"]);
+    expect(lines.slice(0, 3)).toEqual(["missing=", "paths=", "outside=path 24,path 25,path 26"]);
     const re = new RegExp(lines[3].slice("grep_invert=".length));
-    expect(titles.filter((t) => re.test(t)).map((t) => t.split(":")[0])).toEqual(["path 24", "path 25"]);
+    expect(titles.filter((t) => re.test(t)).map((t) => t.split(":")[0])).toEqual(["path 24", "path 25", "path 26"]);
   });
-  it("between 20:31 and 20:50 only path 25 is left out; paths 23 and 24 still run", () => {
+  it("between 20:31 and 20:50 only paths 25 and 26 are left out; paths 23 and 24 still run", () => {
     const lines = outputLines(secrets, winter("20:40"));
-    expect(lines.slice(0, 3)).toEqual(["missing=", "paths=", "outside=path 25"]);
+    expect(lines.slice(0, 3)).toEqual(["missing=", "paths=", "outside=path 25,path 26"]);
   });
-  it("missing secret and outside the windows name paths 23, 24 and 25 once each in the pattern", () => {
+  it("between 20:11 and 20:30 only path 26 is left out; paths 23–25 still run", () => {
+    const lines = outputLines(secrets, winter("20:20"));
+    expect(lines.slice(0, 3)).toEqual(["missing=", "paths=", "outside=path 26"]);
+  });
+  it("missing secret and outside the windows name paths 23–26 once each in the pattern", () => {
     const m = missingPreconditions({ ...secrets, STAGING_SMOKE_PW_OPSBS: "" });
     const o = outsideWindows(winter("01:00"));
-    expect(grepInvert(m, o)).toBe("(path 23:|path 24:|path 25:)");
+    expect(grepInvert(m, o)).toBe("(path 23:|path 24:|path 25:|path 26:)");
   });
 });
 

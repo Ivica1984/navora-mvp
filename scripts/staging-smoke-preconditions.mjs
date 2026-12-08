@@ -36,11 +36,12 @@ export const PRECONDITIONS = Object.freeze([
   // care assistant of Testteam Basel signs one visit (C5); the founder sets both passwords himself as repository secrets
   // (FE-086b (1)). TEAM-2 A4: path 24 needs the same two accounts (Operations opens its case, the care assistant records
   // her absence), so it is one more path of the same precondition. TEAM-AUTOPLAN-1 R7: path 25 needs the Operations
-  // account (it opens its own case); it joins the same precondition, whose secrets are set on staging.
+  // account (it opens its own case); it joins the same precondition, whose secrets are set on staging. TEAM-AUTOPLAN-3
+  // R7: path 26 needs both accounts as path 24 (Operations opens its case, the care assistant records her absence).
   Object.freeze({
     id: "team-1-operations-account",
-    label: "TEAM-1 Operations and care-assistant accounts of Testorganisation S (FE-086b (1), TEAM-1 C1, C5; TEAM-2 A4; TEAM-AUTOPLAN-1 R7)",
-    paths: Object.freeze(["path 23", "path 24", "path 25"]),
+    label: "TEAM-1 Operations and care-assistant accounts of Testorganisation S (FE-086b (1), TEAM-1 C1, C5; TEAM-2 A4; TEAM-AUTOPLAN-1 R7; TEAM-AUTOPLAN-3 R7)",
+    paths: Object.freeze(["path 23", "path 24", "path 25", "path 26"]),
     secrets: Object.freeze(["STAGING_SMOKE_PW_OPSBS", "STAGING_SMOKE_PW_ASSISTBS"]),
   }),
 ]);
@@ -80,6 +81,15 @@ export const TIME_WINDOWS = Object.freeze([
     paths: Object.freeze(["path 25"]),
     fromMinute: 2 * 60 + 20,
     toMinute: 20 * 60 + 30,
+  }),
+  // TEAM-AUTOPLAN-3 R7: path 26 runs its needs-assessment visit today with the same `durchgangSlots` and starts after
+  // path 25 (estimate ≤ 10 min per path, not yet measured on staging), so its window ends 20 minutes before path 25's.
+  Object.freeze({
+    id: "team-autoplan-3-path-26-day-window",
+    label: "TEAM-AUTOPLAN-3 path 26 day window 02:20–20:10 Zurich at the start of the click paths (TEAM-1-F1 class)",
+    paths: Object.freeze(["path 26"]),
+    fromMinute: 2 * 60 + 20,
+    toMinute: 20 * 60 + 10,
   }),
 ]);
 

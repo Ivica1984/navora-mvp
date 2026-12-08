@@ -58,10 +58,11 @@ describe("billableVisitCount (step 9 read from the team's billing preview)", () 
 describe("path 23 in the spec file", () => {
   const spec = readFileSync(join(__dirname, "..", "staging-smoke", "founder-click-paths.spec.ts"), "utf8");
   const titles = [...spec.matchAll(/^test\("([^"]+)"/gm)].map((m) => m[1]);
-  it("is followed only by paths 24 and 25 (TEAM-2, TEAM-AUTOPLAN-1, same precondition), so a missing secret leaves out no later path", () => {
-    expect(titles.at(-3)).toMatch(/^path 23: /);
-    expect(titles.at(-2)).toMatch(/^path 24: /);
-    expect(titles.at(-1)).toMatch(/^path 25: /);
+  it("is followed only by paths 24, 25 and 26 (TEAM-2, TEAM-AUTOPLAN-1, TEAM-AUTOPLAN-3, same precondition), so a missing secret leaves out no later path", () => {
+    expect(titles.at(-4)).toMatch(/^path 23: /);
+    expect(titles.at(-3)).toMatch(/^path 24: /);
+    expect(titles.at(-2)).toMatch(/^path 25: /);
+    expect(titles.at(-1)).toMatch(/^path 26: /);
   });
   it("refuses outside its day window with the named precondition, never a skip", () => {
     expect(spec).toContain("if (slots === null) throw new Error(PATH23_WINDOW_REFUSAL);");

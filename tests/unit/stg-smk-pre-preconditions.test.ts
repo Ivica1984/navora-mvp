@@ -61,21 +61,21 @@ describe("missingPreconditions and the grep pattern", () => {
     expect(out).not.toContain("synthetic-value-xyz");
     expect(out).toContain("missing=STAGING_SMOKE_PW_STATIONSLEITUNG2,STAGING_SMOKE_PW_MITARBEIT,STAGING_SMOKE_PW_OPSBS,STAGING_SMOKE_PW_ASSISTBS");
   });
-  it("the pattern leaves out exactly paths 19–21, 23, 24 and 25 of the real titles (not path 1, 2 or 3)", () => {
+  it("the pattern leaves out exactly paths 19–21 and 23–26 of the real titles (not path 1, 2 or 3)", () => {
     const re = new RegExp(grepInvert(missingPreconditions({})));
     const left = titles.filter((t) => re.test(t)).map((t) => t.split(":")[0]);
-    expect(left).toEqual(["path 19", "path 20", "path 21", "path 23", "path 24", "path 25"]);
-    expect(titles.filter((t) => !re.test(t))).toHaveLength(titles.length - 6);
+    expect(left).toEqual(["path 19", "path 20", "path 21", "path 23", "path 24", "path 25", "path 26"]);
+    expect(titles.filter((t) => !re.test(t))).toHaveLength(titles.length - 7);
   });
-  it("TEAM-1, TEAM-2, TEAM-AUTOPLAN-1: only the Operations secret missing → only paths 23–25 are left out, paths 19–21 run", () => {
+  it("TEAM-1, TEAM-2, TEAM-AUTOPLAN-1, TEAM-AUTOPLAN-3: only the Operations secret missing → only paths 23–26 are left out, paths 19–21 run", () => {
     const m = missingPreconditions({ ...all, [OPSBS]: "" });
-    expect(m).toEqual([{ id: "team-1-operations-account", label: expect.any(String), paths: ["path 23", "path 24", "path 25"], missing: [OPSBS] }]);
+    expect(m).toEqual([{ id: "team-1-operations-account", label: expect.any(String), paths: ["path 23", "path 24", "path 25", "path 26"], missing: [OPSBS] }]);
     const re = new RegExp(grepInvert(m));
-    expect(titles.filter((t) => re.test(t)).map((t) => t.split(":")[0])).toEqual(["path 23", "path 24", "path 25"]);
+    expect(titles.filter((t) => re.test(t)).map((t) => t.split(":")[0])).toEqual(["path 23", "path 24", "path 25", "path 26"]);
   });
-  it("TEAM-1 C5, TEAM-2 A4: only the care-assistant secret missing → only paths 23–25 are left out, named by that secret alone", () => {
+  it("TEAM-1 C5, TEAM-2 A4, TEAM-AUTOPLAN-3 R7: only the care-assistant secret missing → only paths 23–26 are left out, named by that secret alone", () => {
     const m = missingPreconditions({ ...all, [ASSISTBS]: " " });
-    expect(m).toEqual([{ id: "team-1-operations-account", label: expect.any(String), paths: ["path 23", "path 24", "path 25"], missing: [ASSISTBS] }]);
+    expect(m).toEqual([{ id: "team-1-operations-account", label: expect.any(String), paths: ["path 23", "path 24", "path 25", "path 26"], missing: [ASSISTBS] }]);
   });
   it("TEAM-1 C5: every step that runs the click paths gets the care-assistant secret", () => {
     expect(workflow.match(/STAGING_SMOKE_PW_ASSISTBS: \$\{\{ secrets\.STAGING_SMOKE_PW_ASSISTBS \}\}/g)).toHaveLength(3);
