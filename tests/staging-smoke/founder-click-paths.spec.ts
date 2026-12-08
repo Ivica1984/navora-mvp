@@ -8,7 +8,7 @@ import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { bodySettleBudget, settleBody, type HandChange, path18HandChange, freeDayOffsetPaged, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDayPaged, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
+import { bodySettleBudget, settleBody, type HandChange, path18HandChange, freeDayOffsetPaged, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDayPaged, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
 // `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
@@ -164,6 +164,27 @@ async function order(page: Page, day: string, start: string, end: string) {
   await expect(page.getByTestId("order-done")).toContainText("Auftrag bestätigt");
 }
 
+/**
+ * STG-SMK-RESIDUE: the Basel nurse's busy minutes of `day`, read as herself on /field (her cards «Verantwortlich: du»
+ * that are not finished, `nurseBusyFromFieldCards`). Fails closed: if neither the day list nor the empty-day line
+ * renders (an error page, a timeout), path 3 stops here instead of choosing a slot it cannot check.
+ */
+async function nurseBusyOn(page: Page, day: string) {
+  await signIn(page, "pflegeBs");
+  await page.goto(`/field?datum=${day}`);
+  const list = page.getByRole("list", { name: "Einsätze", exact: true });
+  await expect(list.or(page.getByText("Keine Einsätze deiner Teams an diesem Tag.")), "path 3: her /field day is read before the slot is chosen")
+    .toBeVisible({ timeout: 30_000 });
+  const cards = await list.locator(":scope > li > article").evaluateAll((articles) => articles.map((a) => ({
+    name: a.getAttribute("aria-label") ?? "",
+    status: a.querySelector('[data-testid="visit-status"]')?.textContent ?? "",
+    responsible: Array.from(a.querySelectorAll("dt")).find((dt) => dt.textContent === "Verantwortlich")?.nextElementSibling?.textContent ?? "",
+  })));
+  const busy = nurseBusyFromFieldCards(cards);
+  console.log(`[smoke-action] path 3: ${cards.length} /field cards of ${day}, ${busy.length} busy for her`);
+  return busy;
+}
+
 async function takeAsHerself(page: Page, when: string) {
   await page.goto("/team");
   const card = page.getByTestId("shift-offer-card").filter({ hasText: when }).last();
@@ -241,10 +262,12 @@ test("path 3: nurse signs a worked shift → invoice draft → team sends it →
   // STAB1-F3: the slot must not overlap any order of today (an earlier run's take blocks the nurse, CGR-224), so the
   // client's own orders are read in the app first. ORDER-CAP OC6 path (C1): per 10-minute slot through
   // GET /api/order/days (any order of the client on the slot → busy), not through the whole /order list.
-  await signIn(page, "kunde");
+  // STG-SMK-RESIDUE: her own unfinished visits and takes of today count too (a red earlier path may leave one live).
   const now = Date.now();
+  const nurseBusy = await nurseBusyOn(page, zurichDay(now));
+  await signIn(page, "kunde");
   const { day, from, to } = await smokePath3SlotSearch(now, async (fromMs, toMs) =>
-    (await clientOrderDaysBetween(page, fromMs, toMs)).size > 0);
+    overlapsBusyMinutes(zurichDay(now), nurseBusy, fromMs, toMs) || (await clientOrderDaysBetween(page, fromMs, toMs)).size > 0);
   const when = `${deDate(day)} ${from}`;
 
   await order(page, day, from, to);
