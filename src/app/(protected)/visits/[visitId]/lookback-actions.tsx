@@ -125,7 +125,7 @@ function LookbackLine({
               )}
             </div>
           ) : (
-            <form
+            <form method="post"
               aria-label="Wert ändern"
               className="grid gap-2"
               onSubmit={(e) => {

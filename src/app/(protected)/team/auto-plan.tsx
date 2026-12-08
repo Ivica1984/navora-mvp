@@ -90,7 +90,7 @@ export default function AutoPlan({ caseId, status, items }: { caseId: string; st
           </button>
         </div>
       ) : (
-        <form aria-label={on ? "Serie stoppen" : "Serie fortsetzen"} className="grid gap-2" onSubmit={(e) => {
+        <form method="post" aria-label={on ? "Serie stoppen" : "Serie fortsetzen"} className="grid gap-2" onSubmit={(e) => {
           e.preventDefault();
           const reason = String(new FormData(e.currentTarget).get("reason") ?? "").trim();
           if (reason.length < 3) return setError("Bitte einen Grund angeben.");
@@ -120,7 +120,7 @@ function ScheduleForm({ item, pending, onSubmit, onCancel, onLocalError }: {
 }) {
   const [period, setPeriod] = useState<string>(item.freq_period ?? "week");
   return (
-    <form aria-label={`Rhythmus für ${item.service}`} className="mt-1 grid gap-2 rounded-lg bg-stone-50 p-2" onSubmit={(e) => {
+    <form method="post" aria-label={`Rhythmus für ${item.service}`} className="mt-1 grid gap-2 rounded-lg bg-stone-50 p-2" onSubmit={(e) => {
       e.preventDefault();
       const f = new FormData(e.currentTarget);
       const times = period === "day" ? 1 : Number(f.get("times") ?? 0);

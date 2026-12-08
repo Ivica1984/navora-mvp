@@ -4,6 +4,7 @@ import { PAGE_LABEL } from "@/lib/auth/nav";
 import { getTeamSuggestions } from "@/features/ai/queries";
 import { todayInZurich } from "@/features/field/rules";
 import SuggestionsClient from "./suggestions-client";
+import { HydrationGate } from "@/components/layout/hydration-gate";
 
 // AIG1 part (b) (ADR-129): the confirm screen of the team (AIG1-3, -4, -5; 390 px first). A named member confirms each
 // proposed value; nothing becomes record content without her command (migration 0097).
@@ -11,7 +12,9 @@ export default async function SuggestionsPage() {
   // Care data is never prerendered or cached (ADR-010, SR-05).
   await connection();
   const teams = await getTeamSuggestions();
+  // TEAM-HYDRATE H2 / H3 (CGR-342, TEAM-1-F4): nothing on the page is tappable before hydration.
   return (
+    <HydrationGate>
     <div className="min-h-screen bg-stone-100 text-emerald-950">
       <header className="bg-emerald-950 px-4 pb-4 pt-3 text-white">
         <div className="mx-auto flex max-w-xl flex-wrap items-center justify-between gap-1">
@@ -28,5 +31,6 @@ export default async function SuggestionsPage() {
         <SuggestionsClient teams={teams} today={todayInZurich()} />
       </main>
     </div>
+    </HydrationGate>
   );
 }

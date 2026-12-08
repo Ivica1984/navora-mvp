@@ -167,7 +167,7 @@ function MemberRow({ member, data, contracts, today, admissionOn }: { member: Ad
         </div>
       )}
       {mode === "name" && (
-        <form aria-label="Name ändern" className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
+        <form method="post" aria-label="Name ändern" className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
           run(() => setDisplayName({ organizationId: data.organizationId, userId: member.user_id, displayName: text(f, "name"), idempotencyKey: newKey() }), () => setMode("idle"));
@@ -178,7 +178,7 @@ function MemberRow({ member, data, contracts, today, admissionOn }: { member: Ad
         </form>
       )}
       {mode === "role" && (
-        <form aria-label="Rolle ändern" className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
+        <form method="post" aria-label="Rolle ändern" className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
           run(() => setMemberRole({ organizationId: data.organizationId, userId: member.user_id, role: text(f, "role"), reason: text(f, "reason"), idempotencyKey: newKey() }), () => setMode("idle"));
@@ -192,7 +192,7 @@ function MemberRow({ member, data, contracts, today, admissionOn }: { member: Ad
         </form>
       )}
       {mode === "team" && (
-        <form aria-label="Zu Team hinzufügen" className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
+        <form method="post" aria-label="Zu Team hinzufügen" className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
           run(() => addTeamMember({ teamId: text(f, "team"), userId: member.user_id, qualification: text(f, "qualification"), idempotencyKey: newKey() }), () => setMode("idle"));
@@ -263,7 +263,7 @@ function MemberAccess({ member, data }: { member: AdminMember; data: AdminData }
         </div>
       )}
       {mode !== "idle" && (
-        <form aria-label={mode === "end" ? "Zugang beenden" : "Zugang wiederherstellen"} className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
+        <form method="post" aria-label={mode === "end" ? "Zugang beenden" : "Zugang wiederherstellen"} className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
           setEnded(null);
@@ -323,7 +323,7 @@ function TeamMembership({ entry, userId, onReleased }: { entry: TeamEntry; userI
         )}
       </span>
       {mode !== "idle" && (
-        <form aria-label={mode === "remove" ? "Aus Team entfernen" : "Qualifikation ändern"} className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
+        <form method="post" aria-label={mode === "remove" ? "Aus Team entfernen" : "Qualifikation ändern"} className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
           onReleased(null);
@@ -358,7 +358,7 @@ function Invitations({ data }: { data: AdminData }) {
   const activeTeams = data.teams.filter((t) => t.status !== "closed");
   return (
     <Section title="Einladungen" label="Einladungen">
-      <form aria-label="Person einladen" className="grid gap-2 md:grid-cols-3" onSubmit={(e) => {
+      <form method="post" aria-label="Person einladen" className="grid gap-2 md:grid-cols-3" onSubmit={(e) => {
         e.preventDefault();
         const form = e.currentTarget;
         const f = new FormData(form);
@@ -414,7 +414,7 @@ function Teams({ data }: { data: AdminData }) {
   const { run, pending, error, notice } = useCommand();
   return (
     <Section title="Teams" label="Teams">
-      <form aria-label="Team erstellen" className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
+      <form method="post" aria-label="Team erstellen" className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
         e.preventDefault();
         const form = e.currentTarget;
         const f = new FormData(form);
@@ -457,7 +457,7 @@ function TeamRow({ team, regions }: { team: AdminTeam; regions: RegionOption[] }
         </div>
       )}
       {mode !== "idle" && (
-        <form aria-label={mode === "edit" ? "Team bearbeiten" : "Team deaktivieren"} className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
+        <form method="post" aria-label={mode === "edit" ? "Team bearbeiten" : "Team deaktivieren"} className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
           run(() => mode === "edit"
@@ -489,7 +489,7 @@ function Deadlines({ data }: { data: AdminData }) {
       <ul className="grid gap-2">
         {data.deadlines.map((d) => (
           <li key={d.referral_type} aria-label={`Frist ${REFERRAL_TYPE_LABEL[d.referral_type] ?? d.referral_type}`}>
-            <form className="flex flex-wrap items-end gap-2 text-sm" onSubmit={(e) => {
+            <form method="post" className="flex flex-wrap items-end gap-2 text-sm" onSubmit={(e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
               run(() => setResponseDeadline({ organizationId: data.organizationId, referralType: d.referral_type, amount: Number(text(f, "amount")),
@@ -531,7 +531,7 @@ function RuleRow({ rule, organizationId }: { rule: AdminExceptionRule; organizat
   return (
     <li aria-label={`Regel ${rule.label}`} className="rounded-xl border border-stone-200 p-3 text-sm">
       {/* noValidate: the safe range is checked below (and again in the database) with a clear message. */}
-      <form noValidate className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
+      <form method="post" noValidate className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
         const priority = text(f, "priority");

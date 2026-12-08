@@ -247,7 +247,7 @@ export default function AssessmentSection({
           Bedarfsabklärung erfassen
         </button>
       ) : (
-        <form
+        <form method="post"
           // onSubmit, not a form action: React resets a form after its action, which would empty the fields after a
           // refusal (the nurse corrects one field, not all of them).
           onSubmit={(e) => {

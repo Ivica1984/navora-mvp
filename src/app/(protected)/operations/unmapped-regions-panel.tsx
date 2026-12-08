@@ -71,7 +71,7 @@ function UnmappedRow({ data, row, onDone }: {
   const target = data.regions.find((g) => g.id === chosen)
     ?? (mappedId && mappedName && chosen === mappedId ? { id: mappedId, name: mappedName } : undefined);
   return (
-    <form
+    <form method="post"
       aria-label={`Region zuordnen: ${row.legacy_value}`}
       className="grid gap-2 rounded-lg border border-stone-200 p-3 text-sm md:grid-cols-[minmax(0,1fr)_minmax(0,14rem)_auto] md:items-end"
       onSubmit={(e) => {

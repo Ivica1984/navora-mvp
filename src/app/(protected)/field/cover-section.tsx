@@ -72,7 +72,7 @@ export default function CoverSection({ offers, mine }: { offers: CoverOffer[]; m
             {mine.map((m) => (
               <li key={m.visit_id} className="grid gap-1">
                 <span>{slot(m.visit_date, m.time_start, m.time_end)} · {m.area ?? "Ort offen"} · Team {m.team_name} · {offerMinutes(m.minutes_a, m.minutes_b, m.minutes_c)}</span>
-                <form aria-label="Übernahme zurückgeben" className="flex flex-wrap gap-2" onSubmit={(e) => {
+                <form method="post" aria-label="Übernahme zurückgeben" className="flex flex-wrap gap-2" onSubmit={(e) => {
                   e.preventDefault();
                   const reason = String(new FormData(e.currentTarget).get("reason") ?? "").trim();
                   if (reason.length < 3) return setError("Bitte einen Grund angeben.");

@@ -35,7 +35,7 @@ export default function VoidReasonForm({
 }) {
   const enabled = voidSubmitEnabled(choice, text) && !pending;
   return (
-    <form
+    <form method="post"
       aria-label="Irrtümlich erfasst"
       data-testid="assessment-void-form"
       onSubmit={(e) => {

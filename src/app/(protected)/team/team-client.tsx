@@ -1049,7 +1049,7 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
   return (
     // HD-3s-F2-F1 (CGR-289 (c)): onSubmit, not a form action, so a rejection keeps what the lead entered (a React form
     // action resets the inputs to their defaults after it returns); she then changes only the person or the time.
-    <form onSubmit={(e) => { e.preventDefault(); void plan(new FormData(e.currentTarget)); }} onChange={(e) => {
+    <form method="post" onSubmit={(e) => { e.preventDefault(); void plan(new FormData(e.currentTarget)); }} onChange={(e) => {
       setSlot(slotFromForm(e.currentTarget, slot));
       setResponsibleId(String(new FormData(e.currentTarget).get("responsible") ?? ""));
     }} aria-label="Einsatz planen" className="mt-3 grid gap-2 rounded-xl bg-stone-50 p-3">
@@ -1206,7 +1206,7 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
       {mode !== "view" && (
         // HD-3s-F2-F1 (CGR-289 (c)): onSubmit, not a form action, as in the plan form: a rejected move (for example
         // `member_take_window`) keeps the new date, times and «Grund», so the fields and the overlap note read the same slot.
-        <form onSubmit={(e) => { e.preventDefault(); void submit(new FormData(e.currentTarget)); }}
+        <form method="post" onSubmit={(e) => { e.preventDefault(); void submit(new FormData(e.currentTarget)); }}
           onChange={(e) => { if (mode === "move") setSlot(slotFromForm(e.currentTarget, slot)); }}
           aria-label={mode === "move" ? "Einsatz verschieben" : "Einsatz entfernen"} className="mt-2 grid gap-2">
           {mode === "move" && <SlotFields date={visit.date} start={hhmm(visit.start)} end={hhmm(visit.end)} />}

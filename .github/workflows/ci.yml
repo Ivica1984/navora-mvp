@@ -50,6 +50,8 @@ jobs:
         run: scripts/ci-step.sh migration-order node scripts/migration-order.mjs
       - name: No text patch after the cutoff (STAB-1, founder 2026-11-20)
         run: scripts/ci-step.sh no-text-patch node scripts/no-text-patch.mjs
+      - name: Hydration guard (TEAM-HYDRATE H2, H3)
+        run: scripts/ci-step.sh hydration-guard node scripts/hydration-guard-check.mjs
       - name: Lint
         run: scripts/ci-step.sh lint npm run lint
       - name: Typecheck

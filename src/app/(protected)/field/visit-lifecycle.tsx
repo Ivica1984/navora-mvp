@@ -165,7 +165,7 @@ export default function VisitLifecycle({ visitId, status, notes, afterToday = fa
         </div>
       )}
       {mode === "no_show" && (
-        <form
+        <form method="post"
           onSubmit={(e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
@@ -220,7 +220,7 @@ function OutcomeForm({ pending, onSubmit, onCancel }: {
   const needsBasis = outcomeNeedsBasis(code);
   return (
     // AUT-256 / FIELD-ERR-F2: no form action, so a throw or refusal never resets the typed note.
-    <form
+    <form method="post"
       onSubmit={(e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
@@ -260,7 +260,7 @@ function ReasonForm({ title, reasons, pending, submitLabel, onSubmit, onCancel, 
 }) {
   return (
     // AUT-256 / FIELD-ERR-F2: no form action, so a throw or refusal never resets the chosen reason and the typed note.
-    <form
+    <form method="post"
       onSubmit={(e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);

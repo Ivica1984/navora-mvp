@@ -109,7 +109,7 @@ export default function QualitySection({
             </button>
           </div>
         ) : (
-          <form
+          <form method="post"
             onSubmit={onSubmitForm((form) =>
               void run("quality_event", () =>
                 recordQualityEvent({
@@ -148,7 +148,7 @@ export default function QualitySection({
         ))}
 
       {showHold && (
-        <form
+        <form method="post"
           aria-label="Abrechnungssperre setzen"
           ref={scrollNear}
           onSubmit={onSubmitForm((form) =>
@@ -212,7 +212,7 @@ function EventRow({
         </div>
       )}
       {closing && (
-        <form
+        <form method="post"
           onSubmit={onSubmitForm((form) =>
             onRun("quality_status", () =>
               setQualityEventStatus({ eventId: event.id, status: "closed", note: String(form.get("note") ?? ""), idempotencyKey: crypto.randomUUID() }),
