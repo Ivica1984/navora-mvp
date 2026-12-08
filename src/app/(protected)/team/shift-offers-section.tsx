@@ -24,6 +24,7 @@ import {
   type OfferCommandResult,
 } from "@/features/orders/team-commands";
 import { useHydrated } from "@/lib/ui/use-hydrated";
+import { markCommittedWrite } from "@/lib/ui/committed-write";
 
 export const SHIFT_OFFERS_UNAVAILABLE = "Schichtangebote konnten nicht geladen werden, bitte neu laden.";
 
@@ -113,6 +114,8 @@ function ShiftOfferCard({ offer, onNotice }: { offer: TeamShiftOffer; onNotice: 
     setPending(null);
     setStep(null);
     if (r.status) onNotice(r.status);
+    // TEAM-HYDRATE H4: a committed command lets the route's error boundary say «gespeichert» if the reload fails.
+    if (r.ok) markCommittedWrite();
     if (!r.ok && r.error) setError(r.error);
     router.refresh();
   }

@@ -77,6 +77,9 @@ import { GP_CHANNELS, GP_CHANNEL_LABEL, GP_MESSAGES, gpInformedText, informedOnP
 import { TEAM_OFFERS_ANCHOR, TEAM_OFFERS_HEADING } from "@/features/field/todo";
 import HintsUnavailableNotice from "@/components/visits/HintsUnavailableNotice";
 import { useHydrated } from "@/lib/ui/use-hydrated";
+import { markCommittedWrite, useElapsed } from "@/lib/ui/committed-write";
+import { StaleViewLine } from "@/components/layout/stale-view-line";
+import { OFFER_DECLINED_LINE, OFFER_TAKEN_LINE, STALE_AFTER_WRITE_SECONDS, WRITE_UNKNOWN_LINE } from "@/lib/ui/stale-view-text";
 
 function hoursSince(iso: string) {
   return Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 3_600_000));
@@ -324,6 +327,24 @@ function VisitAlerts({ alerts, openSignals }: { alerts: TeamVisitAlert[]; openSi
   );
 }
 
+/**
+ * TEAM-HYDRATE H4: the offer after its decision committed, until the refreshed list no longer carries it. It never
+ * offers the buttons again. When the refresh does not arrive within the bound (a hanging or failed reload), one line
+ * says the view is not current, with «Erneut laden».
+ */
+function OfferDone({ title, done }: { title: string; done: { decision: "accept" | "decline"; at: number } }) {
+  const stale = useElapsed(done.at, STALE_AFTER_WRITE_SECONDS);
+  return (
+    <article aria-label={`Anfrage ${title}`} data-testid="offer-done" className="grid gap-2 rounded-2xl bg-white p-4 shadow-sm">
+      <h2 className="font-bold">{title}</h2>
+      <p role="status" data-testid="offer-done-line" className="text-sm font-semibold text-emerald-900">
+        {done.decision === "accept" ? OFFER_TAKEN_LINE : OFFER_DECLINED_LINE}
+      </p>
+      {stale && <StaleViewLine saved testId="offer-stale" />}
+    </article>
+  );
+}
+
 function OfferCard({ offer }: { offer: TeamOffer }) {
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const router = useRouter();
@@ -332,6 +353,7 @@ function OfferCard({ offer }: { offer: TeamOffer }) {
   const [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [reasonCode, setReasonCode] = useState("");
+  const [done, setDone] = useState<{ decision: "accept" | "decline"; at: number } | null>(null);
 
   async function decide(decision: "accept" | "decline") {
     if (decision === "decline") {
@@ -343,18 +365,33 @@ function OfferCard({ offer }: { offer: TeamOffer }) {
     }
     setPending(decision);
     setError(null);
-    const result = await decideMatchingRequest({
-      requestId: offer.matching_request_id,
-      teamId: offer.team_id,
-      decision,
-      reason: decision === "decline" ? reason : "",
-      reasonCode: decision === "decline" ? reasonCode : null,
-      idempotencyKey: crypto.randomUUID(),
-    });
+    let result: Awaited<ReturnType<typeof decideMatchingRequest>>;
+    try {
+      result = await decideMatchingRequest({
+        requestId: offer.matching_request_id,
+        teamId: offer.team_id,
+        decision,
+        reason: decision === "decline" ? reason : "",
+        reasonCode: decision === "decline" ? reasonCode : null,
+        idempotencyKey: crypto.randomUUID(),
+      });
+    } catch {
+      // TEAM-HYDRATE H4: no answer (network, server): never a silent «Wird gespeichert …» or a card that looks open.
+      setPending(null);
+      setError(WRITE_UNKNOWN_LINE);
+      return;
+    }
     setPending(null);
-    if (!result.ok) setError(result.error);
+    if (result.ok) {
+      // TEAM-HYDRATE H4: the decision is committed. The card never shows the open offer again; the route's error
+      // boundary can say «gespeichert» if the following reload fails.
+      markCommittedWrite();
+      setDone({ decision, at: Date.now() });
+    } else setError(result.error);
     router.refresh();
   }
+
+  if (done) return <OfferDone title={offer.request_title} done={done} />;
 
   return (
     <article aria-label={`Anfrage ${offer.request_title}`} className="rounded-2xl bg-white p-4 shadow-sm">

@@ -10,6 +10,7 @@ import { QUALIFICATION_LABEL } from "@/features/team/rules";
 import { fieldStateKey, runFieldStep, type StepInterruption } from "@/features/field/action-failure";
 import InterruptedAlert from "./interrupted-alert";
 import { useHydrated } from "@/lib/ui/use-hydrated";
+import { markCommittedWrite } from "@/lib/ui/committed-write";
 
 /**
  * COVER1 on /field: visits a neighbouring team could not cover, offered without client identity,
@@ -33,7 +34,11 @@ export default function CoverSection({ offers, mine }: { offers: CoverOffer[]; m
 
   async function accept(visitId: string) {
     const outcome = await runFieldStep("accept_cover", stateKey, () => acceptCover({ visitId, idempotencyKey: crypto.randomUUID() }), hooks(visitId), { refreshOnRefusal: true });
-    if (outcome.kind === "done") router.refresh();
+    if (outcome.kind === "done") {
+      // TEAM-HYDRATE H4: the take committed; the route's error boundary says «gespeichert» if the reload fails.
+      markCommittedWrite();
+      router.refresh();
+    }
   }
 
   const slot = (date: string, start: string | null, end: string | null) =>
