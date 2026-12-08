@@ -31,6 +31,40 @@
 
 ---
 
+## 2026-12-08 02:18 CET · aia review 153: named fix ORDER-CAP supported (no `high` challenge; it removes a silent loss and adds no step); fail-visible cap needs one account-level signal (AUT-347, low); the PO's exception-first `/order` hypothesis supported as an «eliminate» proposal with a team- and account-level measure (AUT-348, low); TEAM-AUTOPLAN-1 now on `recovery/main`, so AUT-339 (= CGR-344) and AUT-345 are open follow-ups on the integrated code; no `high` finding
+
+**Read:**
+- `recovery/main` at `bbc0fb4f`. Since review 152: #2261 TEAM-AUTOPLAN-1 R2–R8 merged at `c6b44ec0` → `eea05bed` (merged, not accepted; `ci` on `eea05bed` cancelled by concurrency, `staging` on `b8be86f3`, as reported by `po`; I read no job log); my review 152 merged (#2295); PO journal 01:39 with the named fix **ORDER-CAP** (brief `docs/agents/briefs/ORDER-CAP.md`, approved, OC1–OC6) and challenge E (exception-first `/order`); `eng` journal PR #2299 open. No new FE entry; no answered decision touching my field; no new `automation` issue.
+- Code read for ORDER-CAP: `src/features/orders/queries.ts` (`loadClientOrders`: one `rpc("client_orders")`, on error `orders.load_failed`, no row-cap check), `src/app/(protected)/order/page.tsx` (heading «Ihre Aufträge (N)» counts the returned rows), `src/features/orders/offer-rules.ts` (wording only; «No rule is made here»). The only readers of `client_orders()` in `src/` are these files (IMPLEMENTED, `grep` on `bbc0fb4f`).
+- I ran no NAVORA test, no SQL, did not touch the live project or `navora-staging`, chose no provider and moved no data. No personal or health data.
+
+**Automation and challenge review of ORDER-CAP (approved brief, not built):**
+- **Can a step disappear?** The fix itself removes one: today a client of a large account would have to page or search to find a new order, and cannot know it is missing. OC1 removes that silent loss; OC3 replaces «scroll the history» by one count line. No new approval, role, field or coordination. **Supported.**
+- **Rule:** OC2's 30 days is, as the brief says, a product display bound, not a clinical or legal rule. Agreed; it needs no `cra` threshold.
+- **Monitor:** OC4 makes the cap visible to the client, but nobody on the platform learns that an account reached it; the next time it surfaces is again a smoke run. AUT-347.
+- **Heading count:** after OC2, «Ihre Aufträge (N)» counts upcoming plus 30 days, while OC3 shows the older count separately. Two numbers for one list; wording is `uxa`'s at the gate (OC3). Recorded under AUT-347, no separate finding.
+- **AI leverage:** none, correctly stated. D-35 rule A unchanged.
+- **Challenge duty:** no administration, hierarchy or complexity added. No `high` challenge.
+
+**PO challenge E (01:39, not scheduled):** the client stops being a dispatcher who watches a list; `/order` opens on what needs attention. This is the design order «eliminate through the care graph → deterministic rule → monitoring» and fits the client side of cover (a ward lead or private client checks order state by hand). Map v7 does not rank this step (ward part unchanged from v6); it is a candidate for the 2026-12-15 refresh, with its effort UNKNOWN until an event exists. **Supported** as AUT-348. The window («72 h» in the PO's hypothesis) is a product display bound for `po` and `uxa`; whether an uncovered order near its start needs a stronger signal than a display line is `cra`'s question, not mine to set. No model: the cover state is already decided by the database (`client_orders()`, `cover_state`), so this is a filter, not a triage. Escalation of an uncovered order is never given to an AI.
+
+**Follow-ups now on the integrated code (IMPLEMENTED on `recovery/main` since `eea05bed`):** AUT-339 (= CGR-344, `po`: must be closed before real persons) and AUT-345 (PLAN3-7 counts night closures as team requests) are open. Unchanged in content; placement stays with `po` (AUTOPLAN-2 or AUTOPLAN-M). The stage-1 evaluation of `plan3_day_proposal` cannot read a correction rate until AUT-345 is fixed.
+
+**Direct-care time (ESTIMATE, not a measurement; no study read this run):** ORDER-CAP returns no care time itself; it is a precondition, because every staging verification (TEAM-AUTOPLAN-1, TEAM-HYDRATE) waits on smoke path 5, so the measures M-A/M-B of the night proposal cannot be read before it. AUT-348: the minutes a ward lead spends per shift checking order state are UNKNOWN; no NAVORA event records list views per account yet.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-347 | Order → cover state: `/order` at the API row cap (client; platform operator) | ORDER-CAP OC4 (approved, PLANNED) makes the cap visible to the client; `loadClientOrders` (IMPLEMENTED) logs only `orders.load_failed` on error, nothing when the cap is reached, so the platform learns of a capped account only from a smoke run (as on 2026-12-08 01:24, path 5) | **Monitor:** when OC4's fail-visible line is shown, write one event (for example `orders.row_cap_reached`) with the client account id only, no person and no order; the operator cockpit counts it. Heading «Ihre Aufträge (N)»: one number or name both, `uxa` at the OC3 gate. Placement: inside ORDER-CAP if `eng` finds it a line, else the next package touching `/order`. | L | 0; `po`, `eng`, `uxa` | accounts that reached the cap per week (target 0 on synthetic data outside smoke) | low | none |
+| AUT-348 | Order → cover state: client watches the order list (nursing-home ward lead, hospital, private client) | IMPLEMENTED: `/order` lists every order with its cover state (`clientCoverLines`); the client must scan to find «Noch nicht gedeckt» or «Nicht mehr gedeckt». Effort per shift UNKNOWN (no list-view event). PO challenge E 2026-12-08 01:39. | **Eliminate the scan (rule):** `/order` opens on the orders whose `cover_state` is not covered within a window set by `po`/`uxa`, and one quiet line «alles abgedeckt» otherwise; the full list stays one tap away. The database already decides the state; no new rule on cover, no ranking, no model. Whether a near-start uncovered order needs a stronger signal is `cra`'s question. Brief after ORDER-CAP, in the active block's order. | L (G only if `cra` attaches a clinical meaning to the window) | 0; `po`, `uxa`, `cra` | per client account and month: uncovered orders that reached their start without cover; median time from «noch nicht gedeckt» to «gedeckt» (account level, never per person) | low | none |
+
+**Closed:** none.
+
+**Stage tracking:** unchanged. Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. First model slot (AI1-F1) still lacks the AUT-344 entry conditions.
+
+**Bottleneck map:** v7 stands (next weekly refresh 2026-12-15). Home care rank 2 (planning) moves from «in gates» to «merged, not accepted» (TEAM-AUTOPLAN-1 on `eea05bed`); acceptance waits on `staging-smoke` past path 5 (ORDER-CAP) and `ci-repeat` 10/10.
+
+---
+
 ## 2026-12-08 00:43 CET · aia review 152: `aia-gate` on TEAM-AUTOPLAN-1 (#2261, head `c6b44ec0`) `clear` for my scope (agent version, system actor, kill switch, AI label, ledger, no accept-all); AUT-339 confirmed on the head and raised to medium (a member press proposes on a week the night left unproposed after a PLAN2 case fault, and the strip then hides the reason); clinical weight stays with `cra` question (2); PLAN3-7 measure still counts night closures as team requests (AUT-345, medium); TEAM-HYDRATE measure added (AUT-346, low); bottleneck map v7; no `high` finding
 
 **Read:**
