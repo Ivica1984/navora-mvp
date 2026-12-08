@@ -54,6 +54,28 @@ export function orderListNotices(shown: number, counts: ClientOrderCounts | null
   return { older, incomplete };
 }
 
+/** ORDER-CAP OC6 path (C1): `client_order_days()` refuses a window longer than this (SQLSTATE 22023, migration 0218). */
+export const ORDER_DAYS_MAX_WINDOW_DAYS = 366;
+
+/** An ISO 8601 instant with an explicit offset or `Z` (never a bare local time, whose zone the server would guess). */
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+/**
+ * ORDER-CAP OC6 path (C1): the window of GET /api/order/days (`von`, `bis`, ISO instants with offset). Returns null for
+ * a missing, malformed, backward or longer-than-366-days window; the route then answers 400 and never reads «no days».
+ * The database checks the same bound again (it decides; this only refuses early).
+ */
+export function parseOrderDayWindow(params: URLSearchParams): { from: string; to: string } | null {
+  const from = params.get("von");
+  const to = params.get("bis");
+  if (from === null || to === null || !ISO_INSTANT.test(from) || !ISO_INSTANT.test(to)) return null;
+  const a = Date.parse(from);
+  const b = Date.parse(to);
+  if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) return null;
+  if (b - a > ORDER_DAYS_MAX_WINDOW_DAYS * 86_400_000) return null;
+  return { from: new Date(a).toISOString(), to: new Date(b).toISOString() };
+}
+
 /** A client (member of a client account) with no organisation role lands on /order; everyone else as before. */
 export function homePathFor(roles: ReadonlyArray<string>, isClient: boolean): string {
   if (isClient && roles.length === 0) return CLIENT_ORDER_PATH;

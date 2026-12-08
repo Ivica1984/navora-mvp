@@ -120,6 +120,115 @@ export function assertBelowRowCap(rows: number, cap = API_ROW_CAP): void {
   }
 }
 
+/**
+ * ORDER-CAP OC6 path (C1, PO decision 2026-12-08 02:39 CET on #2300): with OC1/OC2 the staging smoke account still
+ * held 802 upcoming + 198 recent orders = 1000 /order rows (2026-12-08 ~02:05), so reading the whole list to find free
+ * days kept every run at the row cap. The smoke now reads only the days of the window it searches, through
+ * GET /api/order/days (`client_order_days()`, migration 0218: days only, window at most 366 days server-side).
+ * `fromDay`/`toDay` are Zurich days, `toDay` exclusive; the reader throws on any failure (never «no days»).
+ */
+export type OrderDayReader = (fromDay: string, toDay: string) => Promise<Set<string>>;
+
+/** Days read per window while walking forward; with a span of 2 the window stays far below the 366-day bound. */
+export const ORDER_DAYS_CHUNK = 180;
+
+/** The server's window bound (`client_order_days()`, SQLSTATE 22023 beyond it). */
+export const ORDER_DAYS_MAX_WINDOW_DAYS = 366;
+
+/**
+ * Every instant at which the Zurich wall clock shows `minute` on `day`: one, two on the autumn hour that repeats, and
+ * for the spring hour that does not exist the instant PostgreSQL gives it (standard time, one hour after midnight UTC
+ * offset +01). A probe window spans from the earliest to the latest, so it is never narrower than the wall slot.
+ */
+export function zurichInstants(day: string, minute: number): number[] {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isInteger(minute) || minute < 0 || minute > 24 * 60) {
+    throw new RangeError("zurichInstants: day must be YYYY-MM-DD and minute within the day");
+  }
+  const base = Date.parse(`${day}T00:00:00Z`) + minute * 60_000;
+  if (minute === 24 * 60) return zurichInstants(new Date(base).toISOString().slice(0, 10), 0);
+  const hits = [120, 60].map((off) => base - off * 60_000)
+    .filter((ms) => zurichDay(ms) === day && zurichMinuteOfDay(ms) === minute);
+  return hits.length > 0 ? hits : [base - 60 * 60_000];
+}
+
+/** The query of GET /api/order/days for the instants [fromMs, toMs). */
+export function orderDaysQuery(fromMs: number, toMs: number): string {
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs <= fromMs) {
+    throw new RangeError("orderDaysQuery: the window must run forward");
+  }
+  if (toMs - fromMs > ORDER_DAYS_MAX_WINDOW_DAYS * 86_400_000) {
+    throw new RangeError(`orderDaysQuery: the window spans more than ${ORDER_DAYS_MAX_WINDOW_DAYS} days`);
+  }
+  return new URLSearchParams({ von: new Date(fromMs).toISOString(), bis: new Date(toMs).toISOString() }).toString();
+}
+
+/** The instants of the Zurich days [fromDay, toDay) (toDay exclusive), for `orderDaysQuery`. */
+export function zurichDayWindow(fromDay: string, toDay: string): { fromMs: number; toMs: number } {
+  return { fromMs: Math.min(...zurichInstants(fromDay, 0)), toMs: Math.max(...zurichInstants(toDay, 0)) };
+}
+
+/** The days answer of GET /api/order/days, checked: an array of YYYY-MM-DD strings, else it throws (fail closed). */
+export function parseOrderDays(body: unknown): Set<string> {
+  const days = (body as { days?: unknown } | null)?.days;
+  if (!Array.isArray(days) || !days.every((d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d))) {
+    throw new Error("staging-smoke: /api/order/days did not answer a list of days");
+  }
+  assertBelowRowCap(days.length);
+  return new Set(days as string[]);
+}
+
+/**
+ * `freeDayOffset` without the whole order list: walks forward from `from` in windows of `chunk` days, reading only each
+ * window's used days, until the first offset whose `span` days are all free. Same result as `freeDayOffset` on the
+ * full set of used days (unit test); same sanity stop and refusal.
+ */
+export async function freeDayOffsetPaged(
+  nowMs: number,
+  from: number,
+  readDays: OrderDayReader,
+  span = 1,
+  horizon = SMOKE_HORIZON_DAYS,
+  chunk = ORDER_DAYS_CHUNK,
+): Promise<number> {
+  if (!Number.isInteger(from) || from < 1 || !Number.isInteger(span) || span < 1) {
+    throw new RangeError("freeDayOffset: from must be a whole day after today and span at least 1");
+  }
+  if (!Number.isInteger(chunk) || chunk < 1 || chunk + span - 1 > ORDER_DAYS_MAX_WINDOW_DAYS - 1) {
+    throw new RangeError("freeDayOffsetPaged: chunk must keep the window within the server bound");
+  }
+  const last = from + horizon;
+  for (let start = from; start <= last; start += chunk) {
+    const used = await readDays(zurichDay(nowMs, start), zurichDay(nowMs, start + chunk + span - 1));
+    for (let offset = start; offset < start + chunk && offset <= last; offset++) {
+      const days = Array.from({ length: span }, (_, k) => zurichDay(nowMs, offset + k));
+      if (days.every((d) => !used.has(d))) return offset;
+    }
+  }
+  throw new Error(`staging-smoke: no free day in the ${horizon} days from offset ${from}; the order list looks broken`);
+}
+
+/**
+ * Path 3 slot (as `smokePath3Slot`) without the whole order list: the first 10-minute slot from 20 minutes after `nowMs`
+ * on which `isBusy` reads no client order (a probe of `client_order_days()` over the slot's instants). An order ending
+ * exactly at the slot start counts as busy there (superset: the slot only moves later). Same time window and refusals.
+ */
+export async function smokePath3SlotSearch(
+  nowMs: number,
+  isBusy: (fromMs: number, toMs: number) => Promise<boolean>,
+): Promise<{ day: string; from: string; to: string }> {
+  const minute = zurichMinuteOfDay(nowMs);
+  if (minute + 20 + SLOT_MINUTES > LAST_END || minute < 30) {
+    throw new Error("staging-smoke path 3: run it between 00:30 and 23:20 Zurich (the shift and its times stay on one day)");
+  }
+  const day = zurichDay(nowMs);
+  for (let start = minute + 20; start + SLOT_MINUTES <= LAST_END; start += SLOT_MINUTES) {
+    const fromMs = Math.min(...zurichInstants(day, start));
+    const toMs = Math.max(...zurichInstants(day, start + SLOT_MINUTES));
+    if (!(await isBusy(fromMs, toMs))) return { day, from: hhmm(start), to: hhmm(start + SLOT_MINUTES) };
+  }
+  throw new Error("staging-smoke path 3: no free 10-minute slot left today before 23:50 Zurich (earlier smoke orders fill it)");
+}
+
 /** Every calendar day (YYYY-MM-DD) touched by an order span of the client's /order lines (from day to end day). */
 export function orderDaysFromLines(lines: readonly string[]): Set<string> {
   const out = new Set<string>();
@@ -227,6 +336,11 @@ export function path5GapDay(candidates: readonly string[], usedDays: ReadonlySet
  */
 export function path5StartDay(nowMs: number, from: number, usedDays: ReadonlySet<string>): string {
   return zurichDay(nowMs, freeDayOffset(nowMs, from, usedDays));
+}
+
+/** ORDER-CAP OC6 path (C1): `path5StartDay` reading only the windows it walks (`freeDayOffsetPaged`). */
+export async function path5StartDayPaged(nowMs: number, from: number, readDays: OrderDayReader): Promise<string> {
+  return zurichDay(nowMs, await freeDayOffsetPaged(nowMs, from, readDays));
 }
 
 /** Path 5 tries at most this many weeks in a row before it fails (never skips): a sanity stop, not a window. */

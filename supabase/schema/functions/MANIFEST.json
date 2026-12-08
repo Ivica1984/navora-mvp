@@ -640,6 +640,17 @@
       ]
     },
     {
+      "name": "public.client_order_days",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "access_ended",
+        "LEAVE1-3",
+        "is_client_member",
+        "interval '366 days'"
+      ]
+    },
+    {
       "name": "private.order_client_state",
       "required": [
         "SECURITY DEFINER",

@@ -8,7 +8,7 @@ import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { assertBelowRowCap, bodySettleBudget, settleBody, type HandChange, path18HandChange, busyFromOrderLines, freeDayOffset, mondaysOverlapping, monthCellCodes, orderDaysFromLines, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDay, smokeAccounts, smokeDayOffsets, smokePath3Slot, stagingTarget, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
+import { bodySettleBudget, settleBody, type HandChange, path18HandChange, freeDayOffsetPaged, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDayPaged, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
 // `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
@@ -126,19 +126,26 @@ async function finishAction(answered: Promise<Response>, started: number, label:
   if (res.status() >= 500) throw new Error(`staging-smoke: ${label}: Server antwortete HTTP ${res.status()} nach ${ms} ms`);
 }
 
-/** #1642: the days the client already has an order on, read in the real app (/order) before choosing a day. */
-async function clientOrderDays(page: Page): Promise<Set<string>> {
-  await page.goto("/order");
-  return orderDaysFromLines(await clientOrderLines(page));
+/**
+ * #1642, ORDER-CAP OC6 path (C1): the days the client already has an order on, read in the real app with her session
+ * before choosing a day, for one bounded window only (GET /api/order/days, `client_order_days()`; days only). The
+ * whole /order list is no longer read to find days: at 1000 rows it stayed at the API row cap (STAB1-F4). The answer
+ * is checked (`parseOrderDays`, which keeps the row-cap guard); any other answer fails the path, never «no days».
+ */
+async function clientOrderDaysBetween(page: Page, fromMs: number, toMs: number): Promise<Set<string>> {
+  const res = await page.request.get(`/api/order/days?${orderDaysQuery(fromMs, toMs)}`, { failOnStatusCode: false });
+  if (res.status() !== 200) {
+    throw new Error(`staging-smoke: /api/order/days answered HTTP ${res.status()}; no day is chosen`);
+  }
+  return parseOrderDays(await res.json());
 }
 
-/** The client's /order lines, refused at the API row cap (STAB1-F4): a capped list would hide the latest orders. */
-async function clientOrderLines(page: Page): Promise<string[]> {
-  // The heading renders with an empty list too (an empty <ul> is not «visible» to Playwright).
-  await expect(page.getByRole("heading", { level: 2, name: /^Ihre Aufträge \(\d+\)$/ })).toBeVisible();
-  const lines = await page.getByTestId("client-orders").locator("li").allTextContents();
-  assertBelowRowCap(lines.length);
-  return lines;
+/** The client's used days of the Zurich days [fromDay, toDay) (an `OrderDayReader` for `freeDayOffsetPaged`). */
+function clientOrderDays(page: Page) {
+  return (fromDay: string, toDay: string) => {
+    const { fromMs, toMs } = zurichDayWindow(fromDay, toDay);
+    return clientOrderDaysBetween(page, fromMs, toMs);
+  };
 }
 
 async function order(page: Page, day: string, start: string, end: string) {
@@ -182,7 +189,7 @@ test("path 1: client orders → another team never sees it → Basel nurse takes
   await page.setViewportSize({ width: 390, height: 900 });
   await signIn(page, "kunde");
   const now = Date.now();
-  const day = zurichDay(now, freeDayOffset(now, 40, await clientOrderDays(page)));
+  const day = zurichDay(now, await freeDayOffsetPaged(now, 40, clientOrderDays(page)));
   const when = `${deDate(day)} 07:00`;
   await order(page, day, "07:00", "15:30");
   const open = page.getByTestId("client-orders").locator("li", { hasText: when }).last();
@@ -207,7 +214,7 @@ test("path 2: a 22:00–07:00 night taken by the nurse is one «Übernommene Sch
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, "kunde");
   const now = Date.now();
-  const day = zurichDay(now, freeDayOffset(now, 75, await clientOrderDays(page), 2));
+  const day = zurichDay(now, await freeDayOffsetPaged(now, 75, clientOrderDays(page), 2));
   const when = `${deDate(day)} 22:00`;
   await order(page, day, "22:00", "07:00");
 
@@ -230,12 +237,12 @@ test("path 3: nurse signs a worked shift → invoice draft → team sends it →
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 390, height: 844 });
   // STAB1-F3: the slot must not overlap any order of today (an earlier run's take blocks the nurse, CGR-224), so the
-  // client's own order list is read in the app first and the slot starts after every busy interval of today.
+  // client's own orders are read in the app first. ORDER-CAP OC6 path (C1): per 10-minute slot through
+  // GET /api/order/days (any order of the client on the slot → busy), not through the whole /order list.
   await signIn(page, "kunde");
-  await page.goto("/order");
-  const lines = await clientOrderLines(page);
   const now = Date.now();
-  const { day, from, to } = smokePath3Slot(now, busyFromOrderLines(lines, zurichDay(now)));
+  const { day, from, to } = await smokePath3SlotSearch(now, async (fromMs, toMs) =>
+    (await clientOrderDaysBetween(page, fromMs, toMs)).size > 0);
   const when = `${deDate(day)} ${from}`;
 
   await order(page, day, from, to);
@@ -368,9 +375,12 @@ test("path 5: the home orders a gap externally, the Basel nurse takes it, the ho
     await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
   }
   // The nurse must be free that day: any client order (a path-1 /order order is no gap order) excludes the day.
-  const used = await clientOrderDays(page);
+  // ORDER-CAP OC6 path (C1): the start walks forward window by window (GET /api/order/days, days only); then the used
+  // days of exactly the weeks the loop may search (PATH5_MAX_WEEKS weeks from the start week), never the whole list.
+  const readDays = clientOrderDays(page);
   // STG-SMK-P5: start at the first day free of client orders from the run-number offset (paths 1 and 2 fill days forward).
-  let week = weekStart(path5StartDay(Date.now(), 120 + 7 * (offsets.day - 40), used));
+  let week = weekStart(await path5StartDayPaged(Date.now(), 120 + 7 * (offsets.day - 40), readDays));
+  const used = await readDays(week, addDays(week, 7 * PATH5_MAX_WEEKS));
   let pick: string | null = null;
   for (let tries = 0; ; tries++) {
     // HEIM-VIEWS: the Rhein 2 week; a gap without an order is a Früh box with status gap and no order mark.
@@ -744,9 +754,12 @@ test("path 9: the home orders a split gap as one order, the nurse takes it, /fie
     await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
   }
   await ensureSplitType(page, CODE, TIMES);
-  const used = await clientOrderDays(page);
+  // ORDER-CAP OC6 path (C1): the start walks forward window by window (GET /api/order/days, days only); then the used
+  // days of exactly the weeks the loop may search (PATH5_MAX_WEEKS weeks from the start week), never the whole list.
+  const readDays = clientOrderDays(page);
   // STG-SMK-P5: the same forward start as path 5, so the path-9 weeks cannot fall behind the used front either.
-  let week = weekStart(path5StartDay(Date.now(), 900 + 7 * (offsets.day - 40), used));
+  let week = weekStart(await path5StartDayPaged(Date.now(), 900 + 7 * (offsets.day - 40), readDays));
+  const used = await readDays(week, addDays(week, 7 * PATH5_MAX_WEEKS));
   let pick: string | null = null;
   let station: string | null = null;
   for (let tries = 0; ; tries++) {
