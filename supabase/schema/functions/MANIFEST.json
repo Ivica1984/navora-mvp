@@ -624,7 +624,19 @@
         "SET search_path TO ''",
         "access_ended",
         "is_client_member",
-        "not (select private.access_ended((select auth.uid())))"
+        "not (select private.access_ended((select auth.uid())))",
+        "p.ends_at >= k.at - interval '30 days'"
+      ]
+    },
+    {
+      "name": "public.client_order_counts",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "access_ended",
+        "is_client_member",
+        "not (select private.access_ended((select auth.uid())))",
+        "p.ends_at >= k.at - interval '30 days'"
       ]
     },
     {

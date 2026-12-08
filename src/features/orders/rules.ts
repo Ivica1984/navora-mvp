@@ -10,6 +10,50 @@ export const CLIENT_ORDER_PATH = "/order";
 /** ORDER-F1 (b), brief wording: shown in the order list only when the list read failed; the form stays usable. */
 export const ORDERS_UNAVAILABLE = "Aufträge konnten nicht geladen werden, bitte neu laden.";
 
+/** ORDER-CAP (brief docs/agents/briefs/ORDER-CAP.md): the counts behind `client_orders()` (`client_order_counts()`). */
+export type ClientOrderCounts = { upcoming: number; recent_past: number; older: number };
+
+/** ORDER-CAP OC2: past orders stay in the list for this many days after their end (the database bound, migration 0217). */
+export const ORDER_PAST_DAYS = 30;
+
+/** ORDER-CAP OC4: PostgREST returns at most this many rows per call (`max_rows`, supabase/config.toml). */
+export const ORDER_LIST_ROW_CAP = 1000;
+
+export type OrderListNotices = {
+  /** OC3: one line with the count of older orders (counted, not listed); null when there are none. */
+  older: string | null;
+  /** OC4: the list the page received is shorter than the counts say, or it reached the row cap (fail visible). */
+  incomplete: string | null;
+};
+
+/**
+ * ORDER-CAP OC3/OC4: the lines below «Ihre Aufträge». `shown` is the number of rows `client_orders()` returned;
+ * `counts` what `client_order_counts()` returned, or null when that read failed. Never a full-looking list that hides
+ * orders: when the rows are fewer than upcoming + recent past, or the row cap is reached, or the counts cannot be read
+ * while the list is at the cap, the page says so. Wording proposal by `eng`; `uxa` decides at the gate.
+ */
+export function orderListNotices(shown: number, counts: ClientOrderCounts | null): OrderListNotices {
+  const atCap = shown >= ORDER_LIST_ROW_CAP;
+  if (counts === null) {
+    return {
+      older: null,
+      incomplete: atCap
+        ? `Die Liste ist möglicherweise unvollständig: Es werden höchstens ${ORDER_LIST_ROW_CAP} Aufträge angezeigt. Bitte NAVORA melden.`
+        : null,
+    };
+  }
+  const expected = counts.upcoming + counts.recent_past;
+  const older =
+    counts.older > 0
+      ? `${counts.older === 1 ? "1 älterer Auftrag" : `${counts.older} ältere Aufträge`} (vor mehr als ${ORDER_PAST_DAYS} Tagen beendet) ${counts.older === 1 ? "wird" : "werden"} hier nicht angezeigt.`
+      : null;
+  const incomplete =
+    shown < expected || atCap
+      ? `Die Liste ist unvollständig: ${expected} laufende, kommende und kürzlich beendete Aufträge, angezeigt ${shown}. Kommende Aufträge können fehlen. Bitte NAVORA melden.`
+      : null;
+  return { older, incomplete };
+}
+
 /** A client (member of a client account) with no organisation role lands on /order; everyone else as before. */
 export function homePathFor(roles: ReadonlyArray<string>, isClient: boolean): string {
   if (isClient && roles.length === 0) return CLIENT_ORDER_PATH;
