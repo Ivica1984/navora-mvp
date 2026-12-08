@@ -10,6 +10,72 @@ export const CLIENT_ORDER_PATH = "/order";
 /** ORDER-F1 (b), brief wording: shown in the order list only when the list read failed; the form stays usable. */
 export const ORDERS_UNAVAILABLE = "Aufträge konnten nicht geladen werden, bitte neu laden.";
 
+/** ORDER-CAP (brief docs/agents/briefs/ORDER-CAP.md): the counts behind `client_orders()` (`client_order_counts()`). */
+export type ClientOrderCounts = { upcoming: number; recent_past: number; older: number };
+
+/** ORDER-CAP OC2: past orders stay in the list for this many days after their end (the database bound, migration 0217). */
+export const ORDER_PAST_DAYS = 30;
+
+/** ORDER-CAP OC4: PostgREST returns at most this many rows per call (`max_rows`, supabase/config.toml). */
+export const ORDER_LIST_ROW_CAP = 1000;
+
+export type OrderListNotices = {
+  /** OC3: one line with the count of older orders (counted, not listed); null when there are none. */
+  older: string | null;
+  /** OC4: the list the page received is shorter than the counts say, or it reached the row cap (fail visible). */
+  incomplete: string | null;
+};
+
+/**
+ * ORDER-CAP OC3/OC4: the lines below «Ihre Aufträge». `shown` is the number of rows `client_orders()` returned;
+ * `counts` what `client_order_counts()` returned, or null when that read failed. Never a full-looking list that hides
+ * orders: when the rows are fewer than upcoming + recent past, or the row cap is reached, or the counts cannot be read
+ * while the list is at the cap, the page says so. Wording proposal by `eng`; `uxa` decides at the gate.
+ */
+export function orderListNotices(shown: number, counts: ClientOrderCounts | null): OrderListNotices {
+  const atCap = shown >= ORDER_LIST_ROW_CAP;
+  if (counts === null) {
+    return {
+      older: null,
+      incomplete: atCap
+        ? `Die Liste ist möglicherweise unvollständig: Es werden höchstens ${ORDER_LIST_ROW_CAP} Aufträge angezeigt. Bitte NAVORA melden.`
+        : null,
+    };
+  }
+  const expected = counts.upcoming + counts.recent_past;
+  const older =
+    counts.older > 0
+      ? `${counts.older === 1 ? "1 älterer Auftrag" : `${counts.older} ältere Aufträge`} (vor mehr als ${ORDER_PAST_DAYS} Tagen beendet) ${counts.older === 1 ? "wird" : "werden"} hier nicht angezeigt.`
+      : null;
+  const incomplete =
+    shown < expected || atCap
+      ? `Die Liste ist unvollständig: ${expected} laufende, kommende und kürzlich beendete Aufträge, angezeigt ${shown}. Kommende Aufträge können fehlen. Bitte NAVORA melden.`
+      : null;
+  return { older, incomplete };
+}
+
+/** ORDER-CAP OC6 path (C1): `client_order_days()` refuses a window longer than this (SQLSTATE 22023, migration 0218). */
+export const ORDER_DAYS_MAX_WINDOW_DAYS = 366;
+
+/** An ISO 8601 instant with an explicit offset or `Z` (never a bare local time, whose zone the server would guess). */
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+/**
+ * ORDER-CAP OC6 path (C1): the window of GET /api/order/days (`von`, `bis`, ISO instants with offset). Returns null for
+ * a missing, malformed, backward or longer-than-366-days window; the route then answers 400 and never reads «no days».
+ * The database checks the same bound again (it decides; this only refuses early).
+ */
+export function parseOrderDayWindow(params: URLSearchParams): { from: string; to: string } | null {
+  const from = params.get("von");
+  const to = params.get("bis");
+  if (from === null || to === null || !ISO_INSTANT.test(from) || !ISO_INSTANT.test(to)) return null;
+  const a = Date.parse(from);
+  const b = Date.parse(to);
+  if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) return null;
+  if (b - a > ORDER_DAYS_MAX_WINDOW_DAYS * 86_400_000) return null;
+  return { from: new Date(a).toISOString(), to: new Date(b).toISOString() };
+}
+
 /** A client (member of a client account) with no organisation role lands on /order; everyone else as before. */
 export function homePathFor(roles: ReadonlyArray<string>, isClient: boolean): string {
   if (isClient && roles.length === 0) return CLIENT_ORDER_PATH;

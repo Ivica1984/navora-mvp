@@ -1,5 +1,5 @@
 import { getClientOrderPage } from "@/features/orders/queries";
-import { ORDERS_UNAVAILABLE } from "@/features/orders/rules";
+import { ORDERS_UNAVAILABLE, orderListNotices } from "@/features/orders/rules";
 import { radiusLine, shiftLabelLine } from "@/features/orders/rules";
 import { clientCoverLines } from "@/features/orders/offer-rules";
 import { PAGE_LABEL } from "@/lib/auth/nav";
@@ -11,6 +11,7 @@ import OrderForm from "./order-form";
 // (Phase A). The form writes nothing; «Bestätigen & Absenden» is the only write, checked again by the database.
 export default async function OrderPage() {
   const data = await getClientOrderPage();
+  const notices = data.orders === null ? null : orderListNotices(data.orders.length, data.orderCounts);
   if (data.accounts.length === 0) {
     return (
       <main className="mx-auto grid max-w-2xl gap-4 p-4">
@@ -42,7 +43,14 @@ export default async function OrderPage() {
             {ORDERS_UNAVAILABLE}
           </p>
         )}
-        {data.orders !== null && data.orders.length === 0 && <p className="text-sm text-secondary">Noch kein Auftrag bestätigt.</p>}
+        {/* ORDER-CAP OC4: a cut list is said in text, never shown as a full-looking list; OC3: older orders counted. */}
+        {notices?.incomplete && (
+          <p role="alert" data-testid="client-orders-incomplete" className="rounded-lg border border-rose-300 bg-rose-50 p-2 text-sm font-semibold text-rose-800">
+            {notices.incomplete}
+          </p>
+        )}
+        {data.orders !== null && data.orders.length === 0 && !notices?.older && <p className="text-sm text-secondary">Noch kein Auftrag bestätigt.</p>}
+        {data.orders !== null && data.orders.length === 0 && notices?.older && <p className="text-sm text-secondary">Kein laufender, kommender oder kürzlich beendeter Auftrag.</p>}
         {data.orders !== null && <ul className="grid gap-2" data-testid="client-orders">
           {data.orders.map((o) => {
             // BK-c2 (F-1, UXR-223, CGR-226 (a); template §4): the status first, then the order facts. The database
@@ -61,6 +69,7 @@ export default async function OrderPage() {
             );
           })}
         </ul>}
+        {notices?.older && <p data-testid="client-orders-older" className="text-sm text-secondary">{notices.older}</p>}
       </section>
       <section aria-labelledby="client-invoices-heading" className="grid gap-2" data-testid="client-invoices">
         {/* BK-f (contract 2026-11-20 06:39 point 2 (g)): read-only; team name, never a member name or a tag. */}

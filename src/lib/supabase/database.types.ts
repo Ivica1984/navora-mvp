@@ -3488,6 +3488,16 @@ isOneToOne: false
               "amount_chf": number,"client_account_id": string,"currency": string,"hours": number,"id": string,"price_per_hour": number,"sent_at": string,"state": string,"team_name": string,"visit_date": string,"voided_at": string
             }[]
                            },
+"client_order_counts":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "older": number,"recent_past": number,"upcoming": number
+            }[]
+                           },
+"client_order_days":
+{ Args: { "p_from": string,"p_to": string }; Returns: {
+              "day": string
+            }[]
+                           },
 "client_orders":
 { Args: Record<PropertyKey, never>; Returns: {
               "activity_tags": (string)[],"client_account_id": string,"confirmed_at": string,"cover_detail": string,"cover_state": string,"covered_team_name": string,"duration_minutes": number,"ends_at": string,"grade": string,"id": string,"latest_cover_at": string,"place_name": string,"postcode": string,"radius_km": number,"required_tags": (string)[],"sentence": string,"shift_label": string,"starts_at": string,"taken_at": string

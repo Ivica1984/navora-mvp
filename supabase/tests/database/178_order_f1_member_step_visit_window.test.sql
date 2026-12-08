@@ -32,7 +32,9 @@
 --     order_member_step get different plans. The default-plan measurement is unchanged and runs first.
 -- The function guards (security definer, search_path, LEAVE1-3 access_ended, the window and the null-date clause) are in
 -- the generated pgTAP 157. Users: kundebs …9e8 (client). Synthetic: M1 (nurse in team T1, org 019, verified FaGe; and in
--- team TV of org 011 for her visits). Pinned clock, moved forward only. Synthetic data only; rolled back.
+-- team TV of org 011 for her visits). Pinned clock, moved forward only, except the measured read of section 4/6 (named
+-- fixture change ORDER-CAP, migration 0217: that read runs at a clock before the oldest budget order, so the bounded
+-- list still holds all 1 000 orders; no assertion, plan or expected value changed). Synthetic data only; rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
 
@@ -391,6 +393,10 @@ grant all on meas to authenticated;
 create function pg_temp.measure(p_k text default 'plan_default') returns void language plpgsql as $$
 declare t0 timestamptz; n int; ms0 bigint := pg_temp.calls('order_member_step'); vi0 bigint := pg_temp.calls('visit_interval');
 begin
+  -- ORDER-CAP (migration 0217): client_orders() lists running and upcoming orders and only the last 30 days of past
+  -- ones. So the measured read is made at a clock one day before the oldest budget order, where all 1 000 are upcoming
+  -- and listed; the clock is set back to 2026-11-30 right after the read (read only, nothing is written in between).
+  perform pg_temp.clock('2024-01-01 10:00:00+01');
   perform pg_temp.act_as('00000000-0000-4000-a000-0000000009e8');
   set local role authenticated;
   t0 := clock_timestamp();
@@ -398,6 +404,7 @@ begin
   insert into meas values (p_k, extract(epoch from clock_timestamp() - t0) * 1000, n, 0, 0);
   reset role;
   perform pg_temp.as_owner();
+  perform pg_temp.clock('2026-11-30 10:00:00+01');
   update meas set member_step = pg_temp.calls('order_member_step') - ms0, visit_interval = pg_temp.calls('visit_interval') - vi0
    where meas.k = p_k;
 end $$;

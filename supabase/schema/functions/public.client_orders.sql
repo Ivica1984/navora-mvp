@@ -8,6 +8,11 @@ CREATE OR REPLACE FUNCTION public.client_orders()
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
+  -- ORDER-CAP (OC1, OC2; brief docs/agents/briefs/ORDER-CAP.md): every order still running or to come (ends_at >= now)
+  -- is returned, whatever the number of past ones, first, by start ascending; then the past orders of the last 30 days,
+  -- newest start first. Older orders are not listed; public.client_order_counts() counts them for the page (OC3, OC4).
+  -- One clock per call (private.now(), the test clock in pgTAP).
+  with clock as (select private.now() as at)
   select p.id, p.client_account_id, p.request_title, p.starts_at, p.ends_at,
          private.order_work_minutes(p.starts_at, p.pause_starts_at, p.pause_ends_at, p.ends_at),  -- HD-3s-F2: no pause
          p.postcode, p.city, p.grade, p.activity_tags,
@@ -15,12 +20,16 @@ AS $function$
          c.cover_state, c.cover_detail, c.latest_cover_at,
          (select t.name from public.teams t where t.id = c.covered_team_id),
          c.taken_at
-  from public.partner_requests p
+  from clock k
+  cross join public.partner_requests p
   -- HD-2: one reading of the cover for /order and the home plan (private.order_client_state).
-  cross join lateral private.order_client_state(p.id, private.now()) c
+  cross join lateral private.order_client_state(p.id, k.at) c
   where p.order_kind is not null and private.is_client_member(p.client_account_id)
     and not (select private.access_ended((select auth.uid())))  -- LEAVE1-3; ORDER-F1: read once per call, not per row
-  order by p.starts_at
+    and p.ends_at >= k.at - interval '30 days'  -- ORDER-CAP OC2: past orders of the last 30 days only
+  order by (p.ends_at < k.at),  -- false first: running and upcoming orders before past ones
+           case when p.ends_at >= k.at then p.starts_at end asc,
+           p.starts_at desc
 $function$;
 
 revoke all on function public.client_orders() from public, anon, authenticated, service_role;
