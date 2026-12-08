@@ -6,6 +6,43 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-12-08 00:41 CET · `uxa`: gate on TEAM-AUTOPLAN-1 #2261 `c6b44ec0` (clear, simulation); UXR-409 to UXR-411; benchmark auto-scheduled drafts
+
+**Start.** This run was started by the `uxa` schedule; the PO opened the gate window on #2261 at 00:39 (`Paket prüfbereit:` 7499429371, PO window [7499731321](https://github.com/Ivica1984/navora-mvp/pull/2261#issuecomment-7499731321)). Gate line posted: [#2261 7499776811](https://github.com/Ivica1984/navora-mvp/pull/2261#issuecomment-7499776811), `uxa-gate: #2261 c6b44ec0 clear`, gate «Simulation, synthetic data».
+
+**What changed since my 2026-12-07 13:41 section:**
+- Merged into `recovery/main`: TEAM-1-F3 #2272 (accepted with TEAM-1 and TEAM-2 on `3f7db184`, PO 17:39), CI-DEADLOCK-0206 #2286, SIG-RUN-ISOLATE-F1-FLAKE #2292 (e2e fixture only). No file under `src/app` or `src/components` changed on `recovery/main` since my last section.
+- New approved brief TEAM-HYDRATE (H1 to H6; takes up UXR-407, CGR-342, TEAM-1-F4 and the stale card after `57014`; starts after #2261 is merged). H1 uses my proposed 8 s and wording «Die Seite ist noch nicht bereit. Bitte neu laden.»; H4 wording is mine to give at its gate.
+- #2261 left draft; head `c6b44ec0`, six check runs `success` (read via the API).
+
+**Read:** `git diff recovery/main...c6b44ec0 -- src`: `team/tagesplan/week-strip.tsx` (new), `day-plan-client.tsx`, `page.tsx`, `features/planning/week-strip.ts` (new), `day-plan-labels.ts`.
+
+**Screenshots:** not viewed. `ui-screenshots` 16113234025 (`c6b44ec0`) exists; the proxy refuses its download host (as in earlier runs). Review from the code.
+
+### Gate TEAM-AUTOPLAN-1 (#2261 `c6b44ec0`): clear
+
+- The three questions hold on `/team/tagesplan`: the state line says whether this week's proposal is current (now / can wait), each day says what is left to decide, a day opens its list (next action). One state line, no person name (AUT-335).
+- 390 px: seven day rows, each a 44 px link with `aria-current="date"`, label left, count right with `min-w-0`; no horizontal scroll by construction. Attention in weight and words, not colour alone.
+- R5 «Woche jetzt vorschlagen»: secondary outline button (no second filled button), `disabled` until hydrated (F3-R2 done), pending label, `too_soon` and `failed` texts plain; error `role="alert"`, result `role="status"`.
+- R2 overlap fact: text plus amber border (not colour alone), «Einsatz öffnen» 44 px; the other visit is not named. Its rank among the day's content is `cra`'s.
+- `eng` question 2 answered with UXR-409 (follow-up, not a merge condition, FE-089 (3)).
+
+### Findings
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-409 | `/team/tagesplan` week strip, team member | medium | When no run of today proposed the week (night failed, off, stopped), a day without lines reads «kein Vorschlag» in muted text. The words sit next to the line state «1 ohne Vorschlag» (NAVORA found nobody) and mean something else (nothing was computed); muted, the day looks like «nothing to do» although the team must plan it by hand. | #2261 `c6b44ec0`, `src/features/planning/week-strip.ts` `dayText` (`current ? "nichts zu entscheiden" : decided > 0 ? "alles entschieden" : "kein Vorschlag"`), `week-strip.tsx:84` (`text-secondary` unless `attention`) | §1 (what needs attention now), §4 (one name for one thing) | Without a current run, an empty day reads «nicht berechnet» (same word as the state line «Heute Nacht nicht berechnet») and counts as attention (bold). Unit test on `buildWeekStrip` with a `failed` night: day text `nicht berechnet`, `attention: true`. | none (medium) |
+| UXR-410 | `/team/tagesplan`, team member at 390 px | low | Tapping a day reloads the page at the top; the chosen day's list starts below the strip (seven rows), the propose button and the ask form, so the nurse scrolls to find what she tapped. | `day-plan-client.tsx:116` (`<WeekStrip>`), `:123` (`<AskForm>`), `:126` (`<Proposal>`); `week-strip.tsx` `dayHref` has no fragment | §5 (mobile first, the next action in view) | Day links end in a fragment to the proposal heading (or focus moves to it). e2e at 390: after tapping a day, the heading «Vorschlag für den …» is in the viewport. | none (low) |
+| UXR-411 | `/team/tagesplan` proposal and R5 result, team member | low | (a) The QUAL1 label «Qualifikation geprüft nach Kategorie, nicht nach Tätigkeit» repeats on every proposed line, adding one line per line of the same text. (b) The R5 result «Woche vorgeschlagen: 5 Zeilen neu, 3 unverändert.» says «Zeilen», a screen word, not what the nurse decides on. | `day-plan-client.tsx:495`; `week-strip.ts:167` (`weekRunLine`) | §5 (density), §4 (plain words) | (a) One note above the list, each line keeps it only if `aia`/`cra` require the per-line form (they confirm; wording unchanged). (b) «Woche vorgeschlagen: 5 Vorschläge neu (davon 1 ohne Vorschlag), 3 unverändert.» Unit test on `weekRunLine`. | none (low) |
+
+**Closed:** none. UXR-408 is unchanged on `c6b44ec0` (`week-strip.tsx:59` `aria-label="Diese Woche"`, heading «Nächste 7 Tage»); stays open.
+
+**Benchmark (daily, 2026-12-08): auto-generated schedule drafts.** Read: Shiftbase help «Auto scheduling» (help.shiftbase.com/auto-scheduling) and Mesh AI help «Publish review» (intercom.help/mesh_ai/…/12747218), both read 2026-12-08. Pattern in my words: the generated plan is a draft on the normal schedule view; shifts nobody could fill stay together in a visible «unassigned» row; items the generator may not change carry a lock mark; before anything goes live a short summary names the count of unfilled shifts; each suggestion can explain «why». One of them applies the whole draft at once with no single undo. **Adopt for NAVORA:** (1) the unfilled count stays the loudest thing on a day (IMPLEMENTED: «ohne Vorschlag» counts as attention); (2) a day the generator did not compute must not look like an empty, finished day (UXR-409); (3) keep per-line confirmation with reasons (IMPLEMENTED, PLAN3-9) rather than one «apply all»; the R8-F1 refusal of a whole bulk list when a colleague changed one line matches this. No design, logo or text copied.
+
+**Still open:** UXR-407 (in TEAM-HYDRATE H1), UXR-408, new UXR-409 to UXR-411; UXR-405, UXR-406; UXR-396, UXR-397 (`cra`, `po` for UXR-397); UXR-400; UXR-401 to UXR-404; UXR-391 to UXR-393; UXR-384 (founder question).
+
+---
+
 ## 2026-12-07 13:41 CET · `uxa`: gate on TEAM-1-F3 #2272 `68f13568` (clear, simulation); UXR-407, UXR-408; benchmark buttons before the page is ready
 
 **Start.** This run was started by the `uxa` schedule; the PO opened the gate window on #2272 at 13:41 (FE-091 (bl)). Gate line posted: [#2272 7482380464](https://github.com/Ivica1984/navora-mvp/pull/2272#issuecomment-7482380464), `uxa-gate: #2272 68f13568 clear`, gate «Simulation, synthetic data».
