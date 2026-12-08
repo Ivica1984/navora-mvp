@@ -16,6 +16,57 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-08 13:43 CET: gate on **#2319** TEAM-AUTOPLAN-3 «Abwesenheit → neuer Vorschlag sofort» (R1–R7), head `5cd397fbb20d62a15ed605f832cf3ca7da1d6ff1`
+
+Scheduled run, gate start by `po` (PO run 2026-12-08 13:39, FE-089 (2); gate window [7517252119](https://github.com/Ivica1984/navora-mvp/pull/2319#issuecomment-7517252119); ready report [7515753672](https://github.com/Ivica1984/navora-mvp/pull/2319#issuecomment-7515753672)). The residual list R1–R7 is fixed (FE-089 (3)); I add no merge condition, findings go to named follow-ups. Gate: «Simulation, synthetic data». Not a clinical approval (D-27); QUAL1 matrix stays PROPOSED. Changed since my 07:45 section: #2311 (my report), #2304 TEAM-HYDRATE and #2300 ORDER-CAP merged (gated by me at 07:45), #2316 (test file), #2321 and PO cycles (docs); open #2323 (UX1-20 `/field` fix, not started for `cra`, not reviewed in this run). No change to Blueprint V3.2 or Handbook V2.2; FE-079 sign-off already on #1279.
+
+### What I read (on the PR head, read by me)
+
+Canonical diffs of `private.generate_case_plan.sql` (R2 predicate at the PLAN2 person writes, audit columns), new `private.plan_visit_person_open.sql`, `private.plan_night_propose.sql` (trigger `absence`, command name), new `public.propose_after_absence.sql` whole, `public.change_absence.sql` (R5 team writer rows `for share` before the visit rows, closures of undecided lines of returned visits); `private.plan_visit_untouched.sql` (unchanged) and `private.derived_exceptions_of.sql:89–104` on `recovery/main` (`visit_uncovered` needs `responsible_user_id is null`); pgTAP `224` (19 cases incl. the audit case at 96–103 and the orphan guard at 105–110), `225` (refusals, switch off, agent stopped, proposal, idempotency, withdrawn, LEAVE1-3), `226` (R5); `scripts/db-concurrency/propose-after-absence.sh` and its CI step; `src/features/absence/after-absence.ts` (both states and every proposal status in words). **CI:** six check runs `completed/success` on `5cd397fb` (API). **Job log `db` 147416498349 read by me:** `224`, `225`, `226` `ok`; `ok case 1 (R3 vs. night, both orders) … the released visit has one line and no person`, `ok case 2 (record_absence vs. case-trigger PLAN2, both orders): the released visits of days +6 and +7 stay open, never the deputy`, `ok case 3 (withdrawal vs. R3, both orders) … no live line is left for them`. I ran no tests.
+
+### Answers to `eng`'s review questions
+
+**(a) R2 and the audit (AUT-324, AUT-329): enough for the simulation.** PLAN2 compares and writes `v.responsible_user_id` (null) when `plan_visit_person_open(v)`, and skips the QUAL1-10 simulation write for it (`generate_case_plan.sql` R2 hunk); slot, time and minutes stay maintained (224 test at 92–95). The orphan guard holds because `plan_visit_untouched` is unchanged (224 at 105–110). Every `regenerated` row now carries `responsible_user_id` before and after (224 audit case at 96–103); with the system actor and reason «care plan» that names who changed the person, from whom and to whom. What it still does not do (notice to the newly named person on a non-released visit) is outside this slice and pre-existing (PS-277 notice part).
+
+**(b) Day 0 (po decision 1): yes, a later slice may add a named line for today**, under conditions that are planning conditions, not clinical thresholds: (1) the line never sets the person; the visit stays in «Offen im Team» and in the `visit_uncovered` signal path (`derived_exceptions_of.sql:97`) until a person confirms or takes it; (2) no line for a visit whose start has passed (it then belongs to overdue/no-show, H-01); (3) the confirm keeps every database re-check (absence, QUAL1, overlap, access end); (4) red-first pgTAP for (1)–(3). How close to the start a same-day proposal is still useful is UNKNOWN; owner `clinical` (with D-28, whose look-ahead values are PROVISIONAL). I set no time value.
+
+**(c) Switch off → released visits stay open, no deputy fallback (pgTAP 225 tests at 105–109): acceptable for the simulation, and safer than the old outcome.** The old deputy fallback named a person who was not told (CGR-335) and took the visit out of the uncovered path. Now the visit stays null, so `visit_uncovered` fires inside the look-ahead window and the visit stays in «Offen im Team»; the dialog says «Die Einsätze bleiben im Team offen». Residual for real persons: for a team with the switch off, the uncovered signal (PROVISIONAL look-ahead, D-28) is the only active cue; that is the existing D-28 question for `clinical`, not a new condition.
+
+**(d) Known limit of decision 4 (hand assignment after a release can be overwritten by PLAN2):** accepted as the named limit for «Simulation, synthetic data» → **CGR-352** (S2, = TEAM-AUTOPLAN-3-F1, before real persons). With R2 the overwrite is now at least logged with the person before/after.
+
+**(e) AUT-323 / CGR-335 for the absence path: remedy met on the PR head** (closes on merge; see below). Remaining parts move to CGR-352 (hand path) and PS-277 (notice, before real persons).
+
+**Known limit 3 (a released visit taken directly in «Offen im Team» keeps an unconfirmable line until the next run; confirm refused `already_taken`):** no patient-safety finding: the visit has a person, the line cannot change it, the refusal is fail-closed. Wording only (`uxa`).
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-352 | TEAM-AUTOPLAN-3 decision 4 / TEAM-AUTOPLAN-3-F1 (`eng` §10 limit, AUT-349 (b)) | advisory, **S2** | A released visit that a person assigns by hand (not through confirm or take) gets a person but no `taken` row, so it is «untouched» again and person-open is false; the next PLAN2 run replaces the hand choice by the primary or deputy (`qual_plan2_who`). The chosen colleague loses the visit and the newly named person is not told. Pre-existing for every untouched visit; now logged with the person before/after (R2 audit). | `private.plan_visit_untouched.sql` (only `moved`, `taken`); `private.plan_visit_person_open.sql` (null person only); `generate_case_plan.sql` R2 hunk; brief decision 4 | TEAM-AUTOPLAN-3-F1: the hand-assignment path logs `taken` (or PLAN2 keeps any person set by a person's act); pgTAP: release → hand assignment to C → PLAN2 run (case trigger and night) → responsible stays C. Before the gate «released for real persons and data». |
+| CGR-353 | TEAM-AUTOPLAN-3 R2 predicate | advisory, S3 | `plan_visit_person_open` is true for any visit with no person and any `released` row in its history. A visit once released, later returned (or taken) and later left without a person by another path (e.g. the QUAL1-10 simulation write when `qual_plan2_who` finds nobody) stays person-open for good: PLAN2 never names the primary again, even when she is qualified and present. Fail-safe (visit stays open, `visit_uncovered` fires), but it contradicts the function comment «a person on the visit ends the state by itself», which holds only while a person is on it. | `private.plan_visit_person_open.sql:11–15`; `generate_case_plan.sql` QUAL1-10 simulation write (`responsible_user_id = null` then `qual_plan2_who`) | Either accept and say so in the comment and in CR-301, or end the state at the newest `returned`/`taken` row (ordered by a sequence, not `changed_at`); pgTAP: release → return → PLAN2 with no qualified person → qualification back → PLAN2 names the primary. |
+
+### Findings closed or met
+
+- **CGR-335: remedy met on PR head `5cd397fb` for the ABS1 absence path** (closes when merged): a released visit is never given a person by PLAN2 (224, red on the base per the ready report and probe #2312, green on the head; concurrency case 2 in the `db` log); it stays in the uncovered path (`visit_uncovered` needs `responsible_user_id is null`); one act now has one outcome (all released visits stay open until a person acts); `regenerated` rows carry the person before/after (AUT-324). The re-assignment by hand is CGR-352.
+- **CGR-144:** unchanged (met on #2261, closed with its merge); the absence path no longer feeds it.
+- PS-277: mitigated on PR head (silent deputy naming removed); notice part stays open.
+- No other CGR finding closed.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2319 TEAM-AUTOPLAN-3 R1–R7 | `5cd397fb` | `cra-gate: #2319 5cd397fb clear` («Simulation, synthetic data»). Follow-ups CGR-352 (S2, = TEAM-AUTOPLAN-3-F1, before real persons), CGR-353 (S3). R7 staging (`staging` job for 0219–0221, `staging-smoke` path 26 first pass) and `ci-repeat` 10/10 are post-merge. If `recovery/main` is merged in, the line holds only if `git diff 5cd397fb <new head> -- supabase src` contains nothing but already merged files (AUT-50). |
+
+### Decisions requested
+
+- **`po`:** (1) name CGR-352 under TEAM-AUTOPLAN-3-F1 and CGR-353 as a follow-up of TEAM-AUTOPLAN-3; (2) TEAM-AUTOPLAN-3-F1 before any acceptance with the gate «released for real persons and data»; (3) if a later slice adds day 0, carry the four conditions of answer (b) into its brief.
+- **`uxa`:** known limit 3 wording; «Vorschlag erstellt für N» must not read as «covered» (the visits stay open until confirmed).
+- **`clinical` (named qualified person, D-27; not yet appointed):** D-28 look-ahead of `visit_uncovered` as the only active cue for released visits when proposals are off (answer (c)); how close to the start a same-day line is useful (answer (b)); both UNKNOWN. QUAL1 matrix PROPOSED; urgent fallback (PS-279) OPEN.
+- **`legal`, founder:** none.
+
+---
+
 ## 2026-12-08 07:45 CET: gates on **#2300** ORDER-CAP (OC1–OC6, named fix = STAB1-F5 (a)), head `793ae9d9376f9fdf30114836ec360f9c2cb47412`, and **#2304** TEAM-HYDRATE (H1–H6), head `8c8d1b9a41396a28e2c4ed0a5b56fb00a6f8eea9`
 
 Scheduled run, gate start by `po` (PO run 2026-12-08 07:39, FE-089 (2), FE-097 one window per package; windows [#2300 7507298351](https://github.com/Ivica1984/navora-mvp/pull/2300#issuecomment-7507298351) and [#2304 7506158865](https://github.com/Ivica1984/navora-mvp/pull/2304#issuecomment-7506158865); ready reports [7507243842](https://github.com/Ivica1984/navora-mvp/pull/2300#issuecomment-7507243842) and [7505299709](https://github.com/Ivica1984/navora-mvp/pull/2304#issuecomment-7505299709)). Both residual lists are fixed (FE-089 (3)); I add no merge condition, findings go to named follow-ups. Gate: «Simulation, synthetic data». Not a clinical approval (D-27); QUAL1 matrix stays PROPOSED. Changed since my 00:50 section: #2296 (my report), #2307–#2309 (PO cycle, `uxa` review, `eng` TEAM-AUTOPLAN-3 contract input, all docs) merged; no change to Blueprint V3.2 or Handbook V2.2 named in the journals. FE-079 sign-off already on #1279; Annex B §1 unchanged since. I ran no tests; every CI fact below is read from the check-run API.
