@@ -1,6 +1,6 @@
 # NAVORA design system
 
-**Owner:** UX/UI Design Architect (`uxa`, owner 2026-10-27) · **Version:** 165 (seeded by `po` 2026-10-27 10:40 CET as version 0; maintained by `uxa` from 2026-10-27 10:42 CET) · **Status of each part:** IMPLEMENTED (in code today), PLANNED (in an approved brief), OPEN (no brief yet).
+**Owner:** UX/UI Design Architect (`uxa`, owner 2026-10-27) · **Version:** 166 (seeded by `po` 2026-10-27 10:40 CET as version 0; maintained by `uxa` from 2026-10-27 10:42 CET) · **Status of each part:** IMPLEMENTED (in code today), PLANNED (in an approved brief), OPEN (no brief yet).
 
 **Companion build specification (2026-11-03, for M2 to M8, #832):** [`NAVORA_DESIGN_SYSTEM_V1.md`](NAVORA_DESIGN_SYSTEM_V1.md) (token values, CSS, components with states, phone and desktop systems, marketing extension), [`NAVORA_SCREEN_CATALOG.md`](NAVORA_SCREEN_CATALOG.md) (every screen), [`NAVORA_INFORMATION_ARCHITECTURE.md`](NAVORA_INFORMATION_ARCHITECTURE.md) (surfaces, roles, navigation, website sitemap). This file keeps the behaviour rules.
 
@@ -213,6 +213,8 @@ Status: the principle is binding from 2026-10-27. On `/field` it is PLANNED in U
 
 ## 7. Tokens and components
 
+**Yunelora Design A «Miteinander» (Founder-Freigabe der Gestaltung 2026-12-09, [#2375](https://github.com/Ivica1984/navora-mvp/issues/2375)):** the values for the build are in [`YUNELORA_DESIGN_A.md`](YUNELORA_DESIGN_A.md) §2–§3 and the assets in [`brand/`](brand/README.md) (PROPOSED for YD-1 to YD-5; none IMPLEMENTED). They replace the colour and type values below and in `NAVORA_DESIGN_SYSTEM_V1.md` once `po` places YD-1; behaviour rules in this file stay. State colours (signal red, notice amber) do not change.
+
 **Superseded for values by [`NAVORA_DESIGN_SYSTEM_V1.md`](NAVORA_DESIGN_SYSTEM_V1.md) §2 and §5 (2026-11-03: exact values, contrast, CSS, `border-control` for inputs); the table below stays as the history of the proposal.** PLANNED in UX2-3: one token set and a small component set. **Proposal by `uxa` (2026-10-27 10:42 CET), for Engineering's UX2 ADR; OPEN until UX2 builds it.** Values build on what the nurse screens already use (Tailwind, emerald, stone), so `/field`, `/team` and `/work` change little and the first-MVP inline hex colours are retired. Tailwind v4 `@theme` variables in `src/app/globals.css` are the one place; components use the token names, never raw palette classes or hex values. Every contrast pair below must be confirmed by axe in CI (calculated values are approximations: UNKNOWN until measured).
 
 **Colour (semantic):**
@@ -258,6 +260,7 @@ Status: the principle is binding from 2026-10-27. On `/field` it is PLANNED in U
 
 ## Change log
 
+- 2026-12-09 14:16 CET (`uxa`): version 166. §7 points to the Yunelora Design A values (`YUNELORA_DESIGN_A.md`, `brand/`), PROPOSED; founder approved the look (#2375). No behaviour rule changed; state colours unchanged.
 - 2026-12-09 09:41 CET (`uxa`): version 165. New line «A step that is stored but not yet shown» (gate FIELD-57014a-F1 #2359; UXR-421 OPEN). No token change.
 - 2026-12-08 13:41 CET (`uxa`): version 164 (the header still read 162 after the 05:40 change to 163; corrected). §2 new line «A result that arrives in two steps» (gate TEAM-AUTOPLAN-3 #2319; UXR-417 to UXR-419 OPEN). No token change.
 - 2026-12-08 05:40 CET (`uxa`): version 163. §2 new lines «A view that could not be refreshed» and «A list with a bound says what it leaves out» (pre-gate readings of TEAM-HYDRATE #2304 and ORDER-CAP #2300; UXR-412 to UXR-415 OPEN). No token change.

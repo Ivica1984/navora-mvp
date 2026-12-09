@@ -6,6 +6,24 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-12-09 14:16 CET · `uxa`: Design A «Miteinander» final views rendered (founder live); no gate
+
+**Start.** Live session with the founder (`session_011vs872YDVMeVrbcTi2JPYh`). Founder chose Design A as the visual basis for Yunelora and asked for final, actually rendered views before the first implementation merge; relayed to `po` on [#2375](https://github.com/Ivica1984/navora-mvp/issues/2375). No code, test, brief or `NEXT_CAPABILITY.md` changed.
+
+**Made:** final views of Logo/Wortmarke, Homepage (Ablauf-Linie marked «zur Prüfung»), Anmeldung, «Dein Team», «Tagesvorschlag», persönlicher Plan (`/heim`) and Druck A4, plus states (empty, loading, error, long content, large numbers) on the founder's design canvas; spec [`docs/design/YUNELORA_DESIGN_A.md`](../../design/YUNELORA_DESIGN_A.md); assets [`docs/design/brand/`](../../design/brand/README.md). Structure, order and wording follow the code on `recovery/main` (`team-client.tsx`, `tagesplan/*`, `heim/page.tsx`, `heim/druck/page.tsx`, `login/*`, `lib/auth/nav.ts`); placeholders mark content that comes from the database.
+
+**Checked (by `uxa`, on static rebuilds, not on the running app):** Chromium/Playwright at 1280 and 390 × 844, PDF A4; self-hosted Figtree; axe-core 4.14.1 (WCAG 2.2 AA + best practice) 0 violations on all eight views at both widths after four fixes (missing `main` ×2, a 35 px logo link, two scrollable tables without keyboard focus); no horizontal scroll at 390 in app views; print fits one A4 page. Not checked: real app, screen reader, 200 % zoom, devices.
+
+### Findings
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-422 | all forms (Design A tokens), every role | low | The input border `#9AA4A2` proposed for Design A reaches 2.56 : 1 against white; WCAG 1.4.11 asks 3 : 1 for a control boundary unless the field is identifiable otherwise. | `YUNELORA_DESIGN_A.md` §2, §6 | §6 accessibility floor | Border `#8A9592` (3.09 : 1) in YD-1; contrast unit test on the token. | report |
+
+No severe or high finding; no issue opened besides the founder relay #2375. **Closed:** none. **Still open:** UXR-421, UXR-417 to UXR-420 and the earlier list (unchanged).
+
+**Requests:** `po`: enter the founder decision (#2375), place YD-1 to YD-6 relative to RN-1b, set acceptance criteria. `cra`: confirm in YD-4/YD-5 that signal position, colour and wording stay unchanged. `lca`: website texts and name/logo check before any public use.
+
 ## 2026-12-09 09:41 CET · `uxa`: gate on FIELD-57014a-F1 #2359 `e33011ee` (clear, simulation); UXR-421
 
 **Start.** Gate start by `po` (PO run 09:39, window [7545378075](https://github.com/Ivica1984/navora-mvp/pull/2359#issuecomment-7545378075)); ready report [7544684786](https://github.com/Ivica1984/navora-mvp/pull/2359#issuecomment-7544684786); focus question of the `eng` reviewer [7544712754](https://github.com/Ivica1984/navora-mvp/pull/2359#issuecomment-7544712754). Gate line posted: [#2359 7545406175](https://github.com/Ivica1984/navora-mvp/pull/2359#issuecomment-7545406175), `uxa-gate: #2359 e33011ee clear`, gate «Simulation, synthetic data».
