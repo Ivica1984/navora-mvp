@@ -5,7 +5,7 @@
  * SIG2-8: the one push text, the same for every organisation and message. No visit ID, client name, address, visit
  * time or health data, in the payload or in the URL.
  */
-export const PUSH_TEXT = "NAVORA: Ein Sicherheitssignal wartet auf dich.";
+export const PUSH_TEXT = "Yunelora: Ein Sicherheitssignal wartet auf dich.";
 /** The link the message opens. `von=push` lets /field record the tap; it carries no ID. */
 export const PUSH_URL = "/field?von=push";
 /** The payload sent to the device: exactly these two fields. */
@@ -32,7 +32,7 @@ export function memberInformation(vendors: Vendor[]): string[] {
           .map((v) => `${v.legal_entity}, ${v.country} (${VENDOR_SERVICE[v.vendor] ?? v.vendor})`)
           .join(" oder ")}, je nach Browser deines Geräts. Daten in die USA: Anbieter unter dem Swiss-U.S. Data Privacy Framework.`;
   return [
-    `Was: eine feste Nachricht «${PUSH_TEXT}» mit einem Link zu NAVORA. Keine Klientendaten, kein Name, keine Adresse, keine Uhrzeit.`,
+    `Was: eine feste Nachricht «${PUSH_TEXT}» mit einem Link zu Yunelora. Keine Klientendaten, kein Name, keine Adresse, keine Uhrzeit.`,
     "Wann: bei einem P1-Sicherheitssignal, das an dich geht, innerhalb deiner geplanten Arbeitszeit (von deinem ersten bis zu deinem letzten geplanten Einsatz des Tages); als Zuständige des Einsatzes immer, solange du nicht abwesend bist.",
     "Für Operations: jedes P1-Signal, das an Operations geht, nur während der besetzten Zeiten der Organisation; ausserhalb davon nur in der App.",
     through,

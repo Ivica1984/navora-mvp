@@ -37,7 +37,7 @@ test.describe("BK-b1s: Unser Einsatzgebiet", () => {
 
     // UXR-209: the distance field explains how postcodes and km combine (accessible description, uxa words).
     await expect(form.getByLabel("Höchstdistanz in km")).toHaveAccessibleDescription(
-      "NAVORA misst von der nächsten gewählten PLZ bis zum Einsatzort. Gibt der Auftraggeber eine kleinere Distanz an, gilt seine.",
+      "Yunelora misst von der nächsten gewählten PLZ bis zum Einsatzort. Gibt der Auftraggeber eine kleinere Distanz an, gilt seine.",
     );
     // lca D-44 B-5 (G-4 (c)): the postcode field itself says the area is not a home address.
     await expect(form.getByRole("group", { name: "PLZ des Einsatzgebiets" })).toHaveAccessibleDescription(

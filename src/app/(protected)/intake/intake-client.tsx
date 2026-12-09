@@ -303,7 +303,7 @@ function RequestCard({ request, linkable }: { request: OpenPartnerRequest; linka
                   </label>
                 </>
               )}
-              <p className="text-xs text-secondary">NAVORA sucht keine Personen automatisch; nur ihr entscheidet über eine Verknüpfung.</p>
+              <p className="text-xs text-secondary">Yunelora sucht keine Personen automatisch; nur ihr entscheidet über eine Verknüpfung.</p>
             </fieldset>
           )}
           {!resumes && (
@@ -323,7 +323,7 @@ function RequestCard({ request, linkable }: { request: OpenPartnerRequest; linka
             <input name="consent" type="checkbox" required className="mt-1 size-5 shrink-0" />
             <span>
               Die Einwilligung der Klientin / des Klienten (oder der vertretungsberechtigten Person) zur Bearbeitung
-              ihrer Daten durch NAVORA liegt vor.
+              ihrer Daten durch Yunelora liegt vor.
             </span>
           </label>
           <ErrorBox message={error} />

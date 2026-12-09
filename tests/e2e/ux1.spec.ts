@@ -154,7 +154,7 @@ for (const [role, { email, items }] of Object.entries(MENU)) {
 test("UX1-5: a nurse who types /admin or /intake still gets the existing refusal", async ({ page }) => {
   await signIn(page, "pflege.test@navora.test");
   await page.goto("/admin");
-  await expect(page.getByTestId("admin-denied")).toHaveText("Diese Seite ist der NAVORA-Administration vorbehalten.");
+  await expect(page.getByTestId("admin-denied")).toHaveText("Diese Seite ist der Yunelora-Administration vorbehalten.");
   await expect(page.getByRole("navigation", { name: "Hauptmenü" }).getByRole("link", { name: "Administration" })).toHaveCount(0);
   await page.goto("/intake");
   await expect(page.getByText("Die Aufnahme ist Admin- und Operations-Rollen vorbehalten.")).toBeVisible();
@@ -601,7 +601,7 @@ test.describe("UX1 part (f)", () => {
       await page.goto("/login");
       const width = await page.evaluate(() => document.documentElement.scrollWidth);
       expect(width).toBeLessThanOrEqual(PHONE.width);
-      await expect(page.getByRole("heading", { name: "Bei NAVORA anmelden" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Bei Yunelora anmelden" })).toBeVisible();
       for (const el of [page.getByLabel("E-Mail"), page.getByLabel("Passwort"), page.getByRole("button", { name: "Anmelden" })]) {
         const box = await el.boundingBox();
         expect(box).not.toBeNull();

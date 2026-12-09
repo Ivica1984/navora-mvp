@@ -1,6 +1,6 @@
 # NAVORA design system
 
-**Owner:** UX/UI Design Architect (`uxa`, owner 2026-10-27) · **Version:** 167 (seeded by `po` 2026-10-27 10:40 CET as version 0; maintained by `uxa` from 2026-10-27 10:42 CET) · **Status of each part:** IMPLEMENTED (in code today), PLANNED (in an approved brief), OPEN (no brief yet).
+**Owner:** UX/UI Design Architect (`uxa`, owner 2026-10-27) · **Version:** 168 (seeded by `po` 2026-10-27 10:40 CET as version 0; maintained by `uxa` from 2026-10-27 10:42 CET) · **Status of each part:** IMPLEMENTED (in code today), PLANNED (in an approved brief), OPEN (no brief yet).
 
 **Companion build specification (2026-11-03, for M2 to M8, #832):** [`NAVORA_DESIGN_SYSTEM_V1.md`](NAVORA_DESIGN_SYSTEM_V1.md) (token values, CSS, components with states, phone and desktop systems, marketing extension), [`NAVORA_SCREEN_CATALOG.md`](NAVORA_SCREEN_CATALOG.md) (every screen), [`NAVORA_INFORMATION_ARCHITECTURE.md`](NAVORA_INFORMATION_ARCHITECTURE.md) (surfaces, roles, navigation, website sitemap). This file keeps the behaviour rules.
 
@@ -108,6 +108,7 @@ Status: the principle is binding from 2026-10-27. On `/field` it is PLANNED in U
 
 - Plain German (Swiss spelling, "ss" not "ß"), the words the team uses. No internal codes (D-…, SIG…, F1–F4, PLAN2, WORK1, CGR-…) in user-facing text; references for reviewers go into a marked reviewer element (`data-ref`, not read aloud). IMPLEMENTED for `src/app` and `src/components`: UX1-11, #598 merged as `8d0e812`; messages from `src/features/**` PLANNED: UX1-C2 (billing preview done by #1072, merge `42fdccf`; 26 strings still reach pages on `b87ffec`, five on `/field`, UXR-163).
 - One product name: **NAVORA**. No "Control Tower", "Board", "Drilldown", "Swiss Care OS", "MVP". IMPLEMENTED: UX1-13, #598 merged as `8d0e812`; UX2-6 PLANNED for the rebuilt shell.
+  - Since founder FE-155 (2026-12-09) the one product name is **Yunelora**. Sidebar and export file name IMPLEMENTED (RN-1a, `3d2b1f82`). All other visible texts are PLANNED in RN-1b (#2389, gated clear at `0b2ba9d1`, not merged). The rule for compounds with the name: write them with a hyphen («Yunelora-Zugang», «Yunelora-Seite»), not as «Zugang zu Yunelora». A sentence that asks the user to report something names a channel the user can reach (OPEN, UXR-425). Technical identifiers and the export header line stay as they are (FE-155 (4); RN-3).
 - **One label per page** (IMPLEMENTED: UX1-13, #598 merged as `8d0e812`, `PAGE_LABEL` in `src/lib/auth/nav.ts`; UXR-12): the menu item, the page's own name and every link to it from another page use one constant. The page name is the page's `h1`; the product name in the shell is not a heading (PLANNED: UX2-12, UXR-24). No eyebrow line above a page heading that repeats or paraphrases it (IMPLEMENTED: UX1-32, eyebrow check in `tests/unit/ux1-strings.test.ts`; UXR-22).
 - **One command, one label** (PLANNED: VIS1-11 / UX2-17, po 2026-10-29 04:10, from UXR-38): the button that calls a command has the same label on every screen of a role (e.g. `take_open_visit` is "Übernehmen" on `/field`), so a nurse recognises the action; a different command (network cover "Einsatz übernehmen") keeps its own label.
 - **Help text quotes a command by its label on screen** (OPEN, `uxa` 2026-11-03 15:50, UXR-84): a sentence that sends the person to another command quotes that button's label exactly, from the same constant (e.g. «Korrigieren (ersetzen)», not «Ersetzen»).
@@ -260,6 +261,7 @@ Status: the principle is binding from 2026-10-27. On `/field` it is PLANNED in U
 
 ## Change log
 
+- 2026-12-09 20:44 CET (`uxa`): version 168. §4 one product name: Yunelora (FE-155) with its status per RN step, the hyphen rule for compounds, and the OPEN rule that a report request names a channel (UXR-425). No token change.
 - 2026-12-09 18:15 CET (`uxa`): version 167. «A step that is stored but not yet shown» extended to the correction row (F1-CORR #2382) and the per-row live region rule (UXR-423 OPEN); card case marked IMPLEMENTED. No token change.
 - 2026-12-09 14:16 CET (`uxa`): version 166. §7 points to the Yunelora Design A values (`YUNELORA_DESIGN_A.md`, `brand/`), PROPOSED; founder approved the look (#2375). No behaviour rule changed; state colours unchanged.
 - 2026-12-09 09:41 CET (`uxa`): version 165. New line «A step that is stored but not yet shown» (gate FIELD-57014a-F1 #2359; UXR-421 OPEN). No token change.

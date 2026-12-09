@@ -100,7 +100,7 @@ export type TeamOfferView =
 export const BROADCAST_LINE = "Alle passenden Teams sehen dieses Angebot.";
 // UXR-228 (PO 12:39 (4); template §2 (8), `uxa` 11:48, PROPOSED; `cra` confirms).
 export const TAKE_FOOTER =
-  "Beim Übernehmen prüft NAVORA alle Bedingungen für die gewählte Person erneut. ‹Gedeckt› sieht der Auftraggeber, wenn diese Person geprüft ist und, falls ihr jemand anderen wählt, bestätigt hat.";
+  "Beim Übernehmen prüft Yunelora alle Bedingungen für die gewählte Person erneut. ‹Gedeckt› sieht der Auftraggeber, wenn diese Person geprüft ist und, falls ihr jemand anderen wählt, bestätigt hat.";
 
 // UXR-226 (PO 12:39 (3); template §3).
 export const NOBODY_LINE = "Niemand in eurem Team kann diese Schicht zurzeit übernehmen.";

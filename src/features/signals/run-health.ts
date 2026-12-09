@@ -43,7 +43,7 @@ export const RUN_LATE_TODAY = "Signalprüfung war heute verzögert";
 export const RUN_LATE_CONSEQUENCE = "Neue Sicherheitssignale können verspätet erscheinen.";
 export const RUN_LATE_TODAY_CONSEQUENCE = "Bitte offene Sicherheitssignale aus dieser Zeit prüfen.";
 export const RUN_DOWN_TEAM =
-  "Signalprüfung läuft nicht. Neue Sicherheitssignale erscheinen nur, solange eine NAVORA-Seite geöffnet ist.";
+  "Signalprüfung läuft nicht. Neue Sicherheitssignale erscheinen nur, solange eine Yunelora-Seite geöffnet ist.";
 
 const zurichTime = (iso: string) =>
   new Intl.DateTimeFormat("de-CH", { timeZone: "Europe/Zurich", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));

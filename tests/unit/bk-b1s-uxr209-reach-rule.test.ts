@@ -15,7 +15,7 @@ const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 describe("UXR-209: the reach screen says how postcodes and km work together", () => {
   it("uses the uxa words verbatim", () => {
     expect(REACH_DISTANCE_RULE_TEXT).toBe(
-      "NAVORA misst von der nächsten gewählten PLZ bis zum Einsatzort. Gibt der Auftraggeber eine kleinere Distanz an, gilt seine.",
+      "Yunelora misst von der nächsten gewählten PLZ bis zum Einsatzort. Gibt der Auftraggeber eine kleinere Distanz an, gilt seine.",
     );
   });
 
