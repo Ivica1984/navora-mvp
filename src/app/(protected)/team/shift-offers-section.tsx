@@ -4,6 +4,7 @@
 // caller's teams. Every state comes from the database; the card only shows it and sends one command. No countdown, no
 // other team, no reason about a person (BK5_OFFER_TEMPLATE.md §2, §3). Synthetic data only (Phase A).
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { TeamShiftOffer } from "@/features/orders/team-queries";
 import { PAGE_LABEL } from "@/lib/auth/nav";
@@ -99,6 +100,7 @@ function ConfirmStep({ words, busy, onConfirm, onBack }: { words: ConfirmStepWor
 
 function ShiftOfferCard({ offer, onNotice }: { offer: TeamShiftOffer; onNotice: (text: string) => void }) {
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
+  const router = useRouter();
   const { row, view } = offer;
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -115,6 +117,7 @@ function ShiftOfferCard({ offer, onNotice }: { offer: TeamShiftOffer; onNotice: 
     // TEAM-HYDRATE H4: a committed command lets the route's error boundary say «gespeichert» if the reload fails.
     if (r.ok) markCommittedWrite();
     if (!r.ok && r.error) setError(r.error);
+    router.refresh();
   }
 
   const facts = (
