@@ -222,7 +222,7 @@ export type AccessMember = { user_id: string; email: string; role: StationRole; 
 // HD-3a Q3: rest time, days in a row, Pensum and shift model are checked on every hand assignment (warning, not a
 // block); the values are the home's, rest and days in a row are founder parameters not checked against the law.
 export const WORKING_TIME_NOTE =
-  "Beim Einteilen prüft NAVORA Schichtmodell, Ruhezeit, Arbeitstage in Folge und Pensum nach den Werten des Heims " +
+  "Beim Einteilen prüft Yunelora Schichtmodell, Ruhezeit, Arbeitstage in Folge und Pensum nach den Werten des Heims " +
   "(Arbeitszeitgesetz nicht abschliessend geprüft). Ein Verstoss ist eine Warnung; Abwesenheit und Doppelbelegung sind gesperrt.";
 
 /**
@@ -309,7 +309,7 @@ export function withKnownRules(plan: Plan): Plan {
     })),
   };
 }
-export const EXAMPLE_NOTE = "Beispielwert des Heims (synthetisch), keine Vorgabe von NAVORA.";
+export const EXAMPLE_NOTE = "Beispielwert des Heims (synthetisch), keine Vorgabe von Yunelora.";
 
 // --- Dates (calendar dates as YYYY-MM-DD; no time zone involved) ------------------------------------------------------
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -1239,10 +1239,10 @@ export function warningReturnState(code: string | undefined): WarningReturnState
  * sentence is quoted (placeholder until the `uxa` gate).
  */
 export const WARNING_RETURN_TEXT = {
-  saved: "Wert gespeichert. Beim Einteilen prüft NAVORA alle Regeln neu.",
+  saved: "Wert gespeichert. Beim Einteilen prüft Yunelora alle Regeln neu.",
   removed: "Der Dienst ist weiter offen.",
   not_saved: "Nichts gespeichert. Die Einteilung bleibt hier offen: Wert korrigieren und speichern, danach hier einteilen.",
-  again: "Fehlt noch ein Wert oder gilt eine andere Regel, zeigt NAVORA die Warnung erneut.",
+  again: "Fehlt noch ein Wert oder gilt eine andere Regel, zeigt Yunelora die Warnung erneut.",
 } as const;
 /**
  * PO amendment (b): after a return, the value the hours check still lacks for this shift, from the same mirror as the

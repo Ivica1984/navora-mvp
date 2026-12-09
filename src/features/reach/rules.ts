@@ -50,7 +50,7 @@ export const REACH_HELP_TEXT = "PLZ, von der aus euer Team Aufträge annimmt. Ni
  * maximum and the client's optional distance (`least`). No new rule.
  */
 export const REACH_DISTANCE_RULE_TEXT =
-  "NAVORA misst von der nächsten gewählten PLZ bis zum Einsatzort. Gibt der Auftraggeber eine kleinere Distanz an, gilt seine.";
+  "Yunelora misst von der nächsten gewählten PLZ bis zum Einsatzort. Gibt der Auftraggeber eine kleinere Distanz an, gilt seine.";
 
 /** «10», «7,5», «7.5»; anything else is null and the database refuses it at the field. */
 export function parseDistanceKm(raw: string): number | null {

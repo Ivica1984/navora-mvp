@@ -202,6 +202,9 @@ test("staging is up and each demo account can sign in", async ({ page }) => {
   // Wakes a sleeping Render instance (navigationTimeout 90 s in the config).
   await page.goto("/login");
   await expect(page.getByRole("button", { name: "Anmelden" })).toBeVisible();
+  // RN-1b (FE-155, FE-159): the sign-in page and the browser title name the product Yunelora (every run passes here).
+  await expect(page.getByRole("heading", { name: "Bei Yunelora anmelden" })).toBeVisible();
+  await expect(page).toHaveTitle("Yunelora");
   for (const role of ["kunde", "pflegeBs", "pflegeNord"] as const) {
     await signIn(page, role);
     expect(new URL(page.url()).pathname).not.toMatch(/^\/login/);

@@ -138,7 +138,7 @@ describe("UXR-321 / PO amendment (b): the return names what is still missing, an
     expect(hoursStillMissingText(plan(null, null, 2400), { ...p, rules: [...p.rules] })).toBeNull();
     expect(hoursStillMissingText(plan(null, null), { ...p, date: "2027-01-05", rules: [...p.rules] })).toBeNull();
     expect(hoursStillMissingText(plan(null, null), { ...p, rules: ["rest"] })).toBeNull();
-    expect(WARNING_RETURN_TEXT.again).toBe("Fehlt noch ein Wert oder gilt eine andere Regel, zeigt NAVORA die Warnung erneut.");
+    expect(WARNING_RETURN_TEXT.again).toBe("Fehlt noch ein Wert oder gilt eine andere Regel, zeigt Yunelora die Warnung erneut.");
   });
 });
 

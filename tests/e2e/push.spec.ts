@@ -19,7 +19,7 @@ test("SIG2-1: the member reads the information before any switch; with the chann
   const section = page.getByRole("region", { name: "Benachrichtigung ausserhalb der App" });
   await expect(section.getByTestId("push-status")).toHaveText("Benachrichtigung ausserhalb der App: nicht aktiv");
   const info = section.getByTestId("push-information");
-  await expect(info).toContainText("NAVORA: Ein Sicherheitssignal wartet auf dich.");
+  await expect(info).toContainText("Yunelora: Ein Sicherheitssignal wartet auf dich.");
   await expect(info).toContainText("Keine Klientendaten");
   await expect(info).toContainText("Ausschalten");
   await expect(section.getByTestId("push-channel-off")).toBeVisible();
@@ -89,5 +89,5 @@ test("SIG2-9: the sender's entry point refuses a request without the secret; the
   expect(wrong.status()).toBe(401);
   const sw = await request.get("/sw.js");
   expect(sw.status()).toBe(200);
-  expect(await sw.text()).toContain("NAVORA: Ein Sicherheitssignal wartet auf dich.");
+  expect(await sw.text()).toContain("Yunelora: Ein Sicherheitssignal wartet auf dich.");
 });

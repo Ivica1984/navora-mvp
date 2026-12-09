@@ -111,7 +111,7 @@ describe("information text (WORK1-8)", () => {
 
   it("v2 names the log instead of 'nobody else, the administration included' (gap c)", () => {
     const text = NOTICE_PARAGRAPHS.join(" ");
-    expect(text).toContain("NAVORA protokolliert deine Bestätigungen und Exporte");
+    expect(text).toContain("Yunelora protokolliert deine Bestätigungen und Exporte");
     expect(text).toContain("Datum, Fassung und Korrekturgrund");
     expect(text).toContain("Monat und Anzahl Tage, nie Uhrzeiten oder Notizen");
     expect(text).toContain("nur für einen angegebenen Prüfzweck gelesen");
@@ -124,7 +124,7 @@ describe("information text (WORK1-8)", () => {
     expect(text).toContain("wie viel der bestätigten bezahlten Arbeitszeit auf direkte Pflege entfällt");
     expect(text).toContain("Planung im Team und der Auswertung des Pilotbetriebs");
     expect(text).toContain("erst ab drei Personen und fünf bestätigten Arbeitstagen");
-    expect(NOTICE_PARAGRAPHS).toContain("NAVORA prüft keine Pausen-, Ruhe- oder Höchstarbeitszeiten.");
+    expect(NOTICE_PARAGRAPHS).toContain("Yunelora prüft keine Pausen-, Ruhe- oder Höchstarbeitszeiten.");
   });
 });
 

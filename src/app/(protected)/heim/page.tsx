@@ -397,7 +397,7 @@ function RuleWarning({ plan, pending, back, returned, personHref, limitsHref }: 
       </ul>
       {gap && (
         <div className="grid gap-1" data-testid="heim-rule-hours-unknown">
-          <p>{gap.reason} Ohne diese Werte prüft NAVORA die Stunden dieses Diensts nicht.</p>
+          <p>{gap.reason} Ohne diese Werte prüft Yunelora die Stunden dieses Diensts nicht.</p>
           <ul className="flex flex-wrap gap-2">
             {gap.actions.filter((a) => lead || !a.lead_only).map((a) => (
               <li key={a.kind}>
@@ -1212,7 +1212,7 @@ function PersonPanel({ plan, staff, back, planner, editor, staffRole, prev, next
                     </select>
                   </label>
                   <button type="submit" className={btn}>Abwesenheit erfassen</button>
-                  <p className="w-full text-xs text-secondary">Ohne Grund: NAVORA fragt und speichert keinen Abwesenheitsgrund, nur die Art.</p>
+                  <p className="w-full text-xs text-secondary">Ohne Grund: Yunelora fragt und speichert keinen Abwesenheitsgrund, nur die Art.</p>
                 </form>
                 {planner && (
                   <form action={setStaffActive}>
@@ -1296,7 +1296,7 @@ function SettingsView({ plan, back, notes, noteKey, lower, ruleLower, access }: 
         </ul>
         <p className="text-xs text-secondary">
           Die Klasse sagt, welche Personen eine Dienstart übernehmen dürfen (Schichtmodell). Ohne Klasse nur Personen mit
-          «alle Dienste». Eine Änderung entfernt keine Einteilung; NAVORA zeigt, wie viele nicht mehr passen.
+          «alle Dienste». Eine Änderung entfernt keine Einteilung; Yunelora zeigt, wie viele nicht mehr passen.
         </p>
         <form action={setShiftType} className="flex flex-wrap items-end gap-2">
           <Hidden values={{ institution: plan.institution.id, back }} />
@@ -1313,7 +1313,7 @@ function SettingsView({ plan, back, notes, noteKey, lower, ruleLower, access }: 
       <div className="grid content-start gap-3 rounded-lg border border-stone-300 bg-white p-3 lg:col-span-2">
         <h2 className="text-lg font-bold">Mindestbesetzung (Ihre Vorgabe)</h2>
         <p className="text-xs text-secondary">
-          Die Mindestbesetzung legt das Heim fest. NAVORA gibt keinen Personalschlüssel vor und prüft nur, ob Ihre Vorgabe
+          Die Mindestbesetzung legt das Heim fest. Yunelora gibt keinen Personalschlüssel vor und prüft nur, ob Ihre Vorgabe
           im Plan erfüllt ist.
         </p>
         <div className="grid gap-2 md:grid-cols-2">
@@ -1478,8 +1478,8 @@ const REPLACEMENT_NOTE =
   "Feste Regeln, keine KI. Angeboten wird, wer den Dienst nach den Regeln des Heims übernehmen kann (Schichtmodell, Ruhezeit, " +
   "Tage in Folge, Pensum oder Monatssoll; Arbeitszeitgesetz nicht abschliessend geprüft); Optionen mit Warnung stehen zuletzt, " +
   "eine zu kurze Ruhezeit wird nie angeboten. " +
-  "Beim Einteilen prüft NAVORA alles noch einmal und gibt den Dienst der abwesenden Person frei. Eine Warnung bestätigen " +
-  "Sie mit «Trotzdem einteilen». NAVORA benachrichtigt die eingeteilte Person nicht.";
+  "Beim Einteilen prüft Yunelora alles noch einmal und gibt den Dienst der abwesenden Person frei. Eine Warnung bestätigen " +
+  "Sie mit «Trotzdem einteilen». Yunelora benachrichtigt die eingeteilte Person nicht.";
 
 function OrderBlock({ order, reviewHref, planner, withdraw, back }: {
   order: CellOrder; reviewHref: string; planner: boolean; withdraw: boolean; back: string;
