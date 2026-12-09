@@ -16,7 +16,54 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
-## 2026-12-08 14:41 CET: gate on **#2323** UX1-20 `/field` hydration fix (named safety-relevant `fix/`), head `828c65de17652edfe4740f394bff1337dd103eb4`
+## 2026-12-09 14:16 CET: review after **#2359** FIELD-57014a-F1 (merged `1b9bdf43`), STG-SMK-RESIDUE / STG-SMK-P13 (test code), FE-155 to FE-157, and the open heads **#2374**, **#2373** PROD1, **#2367** RN-1a
+
+Scheduled review run (no gate start by `po` for any of these items). Gate for everything below: «Simulation, synthetic data». Not a clinical approval (D-27), not legal advice. Product name in this section: «Yunelora» (FE-155); technical identifiers unchanged. No change to Blueprint V3.2 or Handbook V2.2 since my last section; FE-079 sign-off already on #1279.
+
+### What changed since my 2026-12-08 14:41 section (read by me on `recovery/main` `1b9bdf43`)
+
+- **#2346** FIELD-57014a «one render per write» merged (`95e1c0a4`), **reverted** by named safety fix #2356 (`9057cb23`), and re-merged with the card guard as **#2359** FIELD-57014a-F1 (`1b9bdf43`, PR head `f9fea336`).
+- **#2340** STG-SMK-RESIDUE (`7af00a91`) and **#2352** STG-SMK-P13 (`ac0f2967`): `tests/staging-smoke/*` and unit tests only.
+- Founder decisions FE-155 (name «Yunelora», rename without blind technical renaming), FE-156 (RN-1 before TEAM-AUTOPLAN-2; PROD option B), FE-157 (production `yunelora-prod` now; real-data gate unchanged). PROD brief approved by `po` 11:39.
+- Open: #2374 FIELD-57014a-F1-FOCUS (`2d8fdac1`), #2373 PROD1 (`bcd19e6a`), #2367 RN-1a (`3fe737d7`).
+
+### Review by item
+
+**#2359 FIELD-57014a-F1 (merged).** Read: the whole `src` diff of `1b9bdf43^1..1b9bdf43` and the two new unit tests. (1) **No write answered ok loses its display path.** 34 client `router.refresh()` lines were removed and 11 re-added, each marked as a reload after failure, the person's own reload or the one bounded reload (counted by me with `git diff … | grep`); the static guard `tests/unit/field-57014a-one-render.test.ts:48–60` requires every write used on `/team` or `/field` to revalidate **every route whose render reaches the control** (`pagesOf`, all routes from `routes()`), so the shared forms on other pages are covered too. I checked the safety-relevant ones by hand: `InterruptionFollowupForm` (also `/operations`) → `lifecycle/commands.ts:25–27` revalidates `/team`, `/field`, `/operations`; `SafetyAlertForm` (also `/intake`) → `door/commands.ts:46–47` `/field`, `/intake`; `BillingPreview` (also `/operations`) → `billing/commands.ts:19–20`. IMPLEMENTED (code read by me; CI `ci` run 48294084490 `success` on `1b9bdf43`, read from the API, not from the job logs). (2) **The «gespeichert» line claims only what the database answered.** `visit-action.ts:67–73`: the guard is set only after `runFieldStep` returned `done` (`action-failure.ts:248`, `result.ok === true`); a refusal or throw never sets it. The old status buttons are hidden only while the card still holds the state of the tap; a second tap would be refused by the state machine anyway (pgTAP 009, 194). Clinically sound: it removes the H-01-type confusion «nothing happened, tap again» for the five status steps. (3) **Partial progress on CGR-349** (not closed): status steps now say «gespeichert» while the display catches up; documentation writes (report, quality, observation, lifecycle) still have no such line. New rule row **CR-302** (technical display rule, not clinical).
+
+**Staging smoke on `1b9bdf43`:** `staging-smoke` 48294084489 `failure`, path 6 only (home withdraws an external order; «keine Antwort des Servers nach 60001 ms»), 6 passed (job log 148299295937, read by me). Not one of my findings: the failure direction of a lost withdrawal is a shift still ordered (over-coverage), not an uncovered shift; the stored outcome on staging is UNKNOWN to me. `po`/`eng` own the smoke.
+
+**#2340 STG-SMK-RESIDUE, #2352 STG-SMK-P13 (merged).** Test code only. Neither relaxes a product rule: both make the smoke choose a slot or week the product can serve and **fail closed** when it cannot read the state (`target.ts` `nurseBusyFromFieldCards` throws on an unreadable card time; path 13 stops after 8 weeks). The product refusals they work around (`order_member_step` counting her live visit; `nothing_to_apply`) are correct behaviour. No finding.
+
+**#2374 FIELD-57014a-F1-FOCUS (open, `2d8fdac1`).** Focus to the card heading only when the tapped button left the DOM or focus was inside the card; always-mounted empty `role="status"` region. No command, rule or claim changes; the announced text is the CR-302 line. Six check runs `success` on the head (API). Clear from my scope.
+
+**#2373 PROD1 (open, `bcd19e6a`).** Read: the `ci.yml` diff. Migrations only, only on a push to `recovery/main`, only after `staging`; never the seed (public sign-in passwords), no reset. I checked that the 219 migrations insert no organisation, team, client or person rows (`grep` of `insert into` on the target tables: only function bodies and the 0003 legacy backfill, which runs only where rows already exist; none in an empty project). So `yunelora-prod` starts with no simulation organisation; the QUAL1 matrix applies only where `organizations.simulation = true` (`0120:51`, set only by migration or fixture). **Real-data gate:** unchanged and closed (FE-157 (b), brief PROD decision 4); PROD1 adds no path that could create a real organisation (no organisation-creation command exists in `src`). The `cra` gate for PROD3 is needed only if the simulation flag or the QUAL1 check changes (brief PROD decision 7); I agree. Clear from my scope.
+
+**#2367 RN-1a (open, `3fe737d7`).** Sidebar text and the working-time export file name. File content, columns and header unchanged (`work/rules.ts` `exportFilename`). No clinical, billing or documentation meaning. Clear from my scope.
+
+### Findings
+
+None opened.
+
+### Findings closed
+
+None. CGR-349 partially addressed (see above), stays open.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2359 FIELD-57014a-F1 | `f9fea336` (merged `1b9bdf43`) | reviewed after merge, no finding; CR-302 |
+| #2374 FIELD-57014a-F1-FOCUS | `2d8fdac1` | `cra-gate: #2374 2d8fdac1 clear` (review, no gate requested) |
+| #2373 PROD1 | `bcd19e6a` | `cra-gate: #2373 bcd19e6a clear` (review, no gate requested; real-data gate closed) |
+| #2367 RN-1a | `3fe737d7` | `cra-gate: #2367 3fe737d7 clear` (review, no gate requested) |
+
+### Decisions requested
+
+- **`po`:** keep CGR-349 (S3, documentation writes on `/field`) named as a FIELD follow-up. No new request.
+- None for `clinical`, `legal` or `owner`.
+
+ UX1-20 `/field` hydration fix (named safety-relevant `fix/`), head `828c65de17652edfe4740f394bff1337dd103eb4`
 
 Scheduled run, gate start by `po` (FE-089 (2), FE-097; ready report [7517335585](https://github.com/Ivica1984/navora-mvp/pull/2323#issuecomment-7517335585), window [7518791758](https://github.com/Ivica1984/navora-mvp/pull/2323#issuecomment-7518791758)). Fixed residual list: the hydration mismatch of a running visit's minutes on `/field` (`ux1.spec.ts:299` on `5cb7f9d3`). I add no merge condition (FE-089 (3)). Gate: «Simulation, synthetic data». Not a clinical approval (D-27). Changed since my 13:43 section: #2319 merged (`13933ce8`, head `5cd397fb`, the head I cleared), PO and `eng` docs. No change to Blueprint V3.2 or Handbook V2.2; FE-079 sign-off already on #1279.
 
