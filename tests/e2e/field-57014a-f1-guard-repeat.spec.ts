@@ -183,7 +183,7 @@ test.describe("F1-GUARD AUT-363: no second write request while the stored act is
       await expect(observations.getByText(NOTE_TEXT)).toHaveCount(1, { timeout: (LOCK_SECONDS + 10) * 1000 });
       expect(actions.sentAfter(), "server-action requests sent after the first answer, once rendered").toBe(0);
       expect(
-        psql(`select count(*) from public.care_notes where visit_id = '${NOTE_VISIT.id}' and content = '${NOTE_TEXT}'`),
+        psql(`select count(*) from public.visit_observations where visit_id = '${NOTE_VISIT.id}' and content = '${NOTE_TEXT}'`),
         "the observation is stored once",
       ).toBe("1");
     } finally {

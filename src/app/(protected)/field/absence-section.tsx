@@ -120,8 +120,11 @@ export function AbsenceControl({ today, colleagues }: { today: string; colleague
 
   return (
     <div data-testid="absence">
-      <button type="button" ref={triggerRef} onClick={openDialog} data-testid="absence-open" disabled={guard.blocked}
-        className="min-h-11 shrink-0 rounded-lg border border-white/80 px-3 text-sm font-semibold text-white disabled:opacity-60">
+      {/* AUT-363: the trigger stays enabled. Every close returns focus to it (UX1-25), and a second, overlapping absence
+          is refused by the database as `overlaps` (0046); in a reopened dialog «Speichern» is held back while the line
+          shows. */}
+      <button type="button" ref={triggerRef} onClick={openDialog} data-testid="absence-open"
+        className="min-h-11 shrink-0 rounded-lg border border-white/80 px-3 text-sm font-semibold text-white">
         Ich kann nicht arbeiten
       </button>
       {/* F1-GUARD: an ok save without a notice closes the dialog; the saved line then stands next to the trigger. */}
