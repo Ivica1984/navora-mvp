@@ -79,7 +79,7 @@ import HintsUnavailableNotice from "@/components/visits/HintsUnavailableNotice";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 import { markCommittedWrite, useElapsed } from "@/lib/ui/committed-write";
 import { StaleViewLine } from "@/components/layout/stale-view-line";
-import { RenderMarkerProvider } from "@/lib/ui/write-guard";
+import { RenderMarkerProvider, WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 import { OFFER_DECLINED_LINE, OFFER_TAKEN_LINE, STALE_AFTER_WRITE_SECONDS, WRITE_UNKNOWN_LINE } from "@/lib/ui/stale-view-text";
 
 function hoursSince(iso: string) {
@@ -686,12 +686,16 @@ function ReviewTask({ caseId, reason, facts }: { caseId: string; reason: string 
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
+  const guard = useWriteGuard();
   async function done() {
     setPending(true);
     setError(null);
+    const tap = guard.tap();
     const result = await completeCaseTask({ caseId, kind: "review_after_pause", idempotencyKey: crypto.randomUUID() });
     setPending(false);
     if (!result.ok) setError(result.error);
+    else guard.committed(tap);
   }
   return (
     <li data-testid="review-after-pause" className="grid gap-1">
@@ -708,6 +712,7 @@ function ReviewTask({ caseId, reason, facts }: { caseId: string; reason: string 
         {pending ? "Wird gespeichert …" : "Entschieden – erledigt"}
       </button>
       {error && <ErrorText message={error} />}
+      <WriteCommittedLine guard={guard} />
     </li>
   );
 }
@@ -718,6 +723,8 @@ function GpInformedTask({ caseId }: { caseId: string }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
+  const guard = useWriteGuard();
   const field = "min-h-11 rounded-lg border border-stone-300 bg-white px-2";
 
   async function save(form: FormData) {
@@ -730,12 +737,14 @@ function GpInformedTask({ caseId }: { caseId: string }) {
     }
     setPending(true);
     setError(null);
+    const tap = guard.tap();
     const result = await recordGpInformed({ caseId, informedOn, channel, idempotencyKey: crypto.randomUUID() });
     setPending(false);
     if (!result.ok) {
       setError(result.error);
       return;
     }
+    guard.committed(tap);
     setOpen(false);
   }
 
@@ -774,6 +783,7 @@ function GpInformedTask({ caseId }: { caseId: string }) {
         </form>
       )}
       {error && <ErrorText message={error} />}
+      <WriteCommittedLine guard={guard} />
     </li>
   );
 }
@@ -783,6 +793,8 @@ function Continuity({ teamCase, members, continuity }: { teamCase: TeamCase; mem
   const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
+  const guard = useWriteGuard();
   const hasPrimary = !!teamCase.primary_nurse_id;
   const field = "min-h-11 rounded-lg border border-stone-300 bg-white px-2";
 
@@ -790,6 +802,7 @@ function Continuity({ teamCase, members, continuity }: { teamCase: TeamCase; mem
     setPending(true);
     setError(null);
     const deputy = String(form.get("deputy") ?? "");
+    const tap = guard.tap();
     const result = await setPrimaryNurse({
       caseId: teamCase.case_id,
       primaryId: String(form.get("primary") ?? ""),
@@ -802,6 +815,7 @@ function Continuity({ teamCase, members, continuity }: { teamCase: TeamCase; mem
       setError(result.error);
       return;
     }
+    guard.committed(tap);
     setEditing(false);
   }
 
@@ -828,6 +842,7 @@ function Continuity({ teamCase, members, continuity }: { teamCase: TeamCase; mem
       )}
       {continuity && <p className="text-xs text-secondary" data-testid="continuity">Diesen Monat: {formatContinuity(continuity)}</p>}
       {error && <ErrorText message={error} />}
+      <WriteCommittedLine guard={guard} />
       {!editing ? (
         <button type="button" onClick={() => setEditing(true)} className="justify-self-start min-h-11 px-1 font-semibold underline underline-offset-4">
           {hasPrimary ? "Bezugspflege ändern" : "Bezugspflege bestimmen"}
@@ -877,10 +892,13 @@ function CarePlan({ caseId, items, assessment = null, canReview = false }: {
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
+  const guard = useWriteGuard();
 
   async function add(form: FormData) {
     setPending(true);
     setError(null);
+    const tap = guard.tap();
     const result = await addCarePlanItem({
       caseId,
       service: String(form.get("service") ?? ""),
@@ -896,6 +914,7 @@ function CarePlan({ caseId, items, assessment = null, canReview = false }: {
       setError(result.error);
       return;
     }
+    guard.committed(tap);
     setAdding(false);
   }
 
@@ -905,12 +924,14 @@ function CarePlan({ caseId, items, assessment = null, canReview = false }: {
     if (!retiring) return;
     setPending(true);
     setError(null);
+    const tap = guard.tap();
     const result = await retireCarePlanItem({ itemId: retiring, reason: String(form.get("reason") ?? ""), idempotencyKey: crypto.randomUUID() });
     setPending(false);
     if (!result.ok) {
       setError(result.error);
       return;
     }
+    guard.committed(tap);
     setRetiring(null);
   }
 
@@ -957,6 +978,7 @@ function CarePlan({ caseId, items, assessment = null, canReview = false }: {
         </form>
       )}
       <ErrorText message={error} />
+      <WriteCommittedLine guard={guard} />
       {!adding ? (
         <button type="button" onClick={() => setAdding(true)} className="mt-1 min-h-11 px-2 font-semibold underline">
           Leistung hinzufügen
@@ -1015,6 +1037,8 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
+  const guard = useWriteGuard();
   const [flags, setFlags] = useState<string[]>([]);
   // VIS2-1: the slot as she types it, for the overlap sentence (the inputs stay uncontrolled).
   const initialSlot = { date: shiftDay(todayInZurich(), 1), start: "08:00", end: "08:45" };
@@ -1041,6 +1065,7 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
     const m = minutesFromForm((k) => String(form.get(k) ?? ""));
     const responsible = String(form.get("responsible") ?? "");
     // Review (e) on #1825: a thrown call (lost connection) ends in a neutral sentence and re-enables the button.
+    const tap = guard.tap();
     const result = await settleAction(() => planVisit({
       caseId,
       date: String(form.get("date") ?? ""),
@@ -1060,6 +1085,7 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
       setError(result.error);
       return;
     }
+    guard.committed(tap);
     setFlags(result.flags);
     setAfter(overlapNote(savedDay, overlapAfterSave(shown, result.overlap), today));
     setMemberAfter(memberOverlapNote(memberOverlapAfterSave(memberShown, result.memberOverlap), overlapMember(members, responsible)));
@@ -1069,6 +1095,7 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
   if (!open) {
     return (
       <>
+        <WriteCommittedLine guard={guard} />
         <Flags flags={flags} />
         <OverlapAfterSave note={after} />
         <MemberOverlapAfterSave note={memberAfter} />
@@ -1139,6 +1166,8 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
   const [mode, setMode] = useState<"view" | "move" | "remove">("view");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
+  const guard = useWriteGuard();
   const [released, setReleased] = useState(false);
   const isPlanned = visit.status === "planned";
   // VIS2-1: the chosen slot of a move, for the overlap sentence.
@@ -1164,6 +1193,7 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
     const savedDay = String(form.get("date") ?? "");
     const reason = String(form.get("reason") ?? "");
     // Review (e) on #1825: a thrown call (lost connection) ends in a neutral sentence and re-enables the button.
+    const tap = guard.tap();
     const result = await settleAction(() =>
       mode === "move"
         ? rescheduleVisit({
@@ -1182,6 +1212,7 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
       setError(result.error);
       return;
     }
+    guard.committed(tap);
     setReleased(result.released);
     if (mode === "move") {
       setAfter(overlapNote(savedDay, overlapAfterSave(shown, result.overlap), today));
@@ -1273,6 +1304,7 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
         </p>
       )}
       <ErrorText message={error} />
+      <WriteCommittedLine guard={guard} />
     </div>
   );
 }

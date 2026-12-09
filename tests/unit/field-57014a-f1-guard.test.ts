@@ -74,6 +74,7 @@ const OWN_RUN = [
   "src/app/(protected)/team/assessment-section.tsx",
   "src/app/(protected)/team/auto-plan.tsx",
   "src/app/(protected)/team/plan-review-button.tsx",
+  "src/app/(protected)/team/invoice-drafts-section.tsx",
 ];
 // Sites that use the guard of the section around them (the form closes, or the card may leave the list).
 const PARENT_GUARD = ["src/app/(protected)/team/assessment-void-form.tsx", "src/app/(protected)/team/shift-offers-section.tsx"];
@@ -107,6 +108,23 @@ describe("F1-GUARD: wiring", () => {
 
   it.each(STEP_HOOK)("%s passes the guard to runFieldStep", (file) => {
     expect(readFileSync(file, "utf8")).toMatch(/refresh: \(\) => router\.refresh\(\),\s*guard\b/);
+  });
+
+  it("/team case card: review and GP tasks, continuity, care plan (add, retire), plan form and planned visit", () => {
+    const source = readFileSync("src/app/(protected)/team/team-client.tsx", "utf8");
+    for (const name of ["ReviewTask", "GpInformedTask", "Continuity", "CarePlan", "PlanForm", "PlannedVisit"]) {
+      const start = source.indexOf(`\nfunction ${name}(`);
+      expect(start, name).toBeGreaterThan(0);
+      const next = source.indexOf("\nfunction ", start + 10);
+      const body = source.slice(start, next === -1 ? undefined : next);
+      expect(body, name).toContain("const guard = useWriteGuard();");
+      expect(body, name).toContain("const tap = guard.tap();");
+      expect(body, name).toMatch(/guard\.committed\(tap\)/);
+      expect(body, name).toContain("<WriteCommittedLine guard={guard} />");
+    }
+    // CarePlan: both of its writes report.
+    const care = source.slice(source.indexOf("\nfunction CarePlan("), source.indexOf("\nfunction ", source.indexOf("\nfunction CarePlan(") + 10));
+    expect(care.match(/guard\.committed\(tap\)/g)).toHaveLength(2);
   });
 
   it("/field and /team pass the render marker to their write sites", () => {
