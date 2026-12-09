@@ -111,6 +111,11 @@ test.describe("FIELD-57014a-F1-FOCUS: focus and announcement when the card guard
 
   test("keyboard: the empty region is there before the tap; focus lands on the card heading; the reload button is reachable", async ({ page }) => {
     test.setTimeout(150_000);
+    // The guard's phases run on page timers (6 s reload bound, then 8 s to «stale»). The locked read ends with the role's
+    // statement timeout (`57014`, about 6 s, `e2e` job 148287919034), after which the carried render arrives and the
+    // guard correctly disappears, so in real time the stale phase is never reached on this fixture. A controlled page
+    // clock (time flows naturally; only the guard's two phase timers are advanced on purpose) reaches it inside the lock.
+    await page.clock.install();
     const { card, button } = await openCard(page, VISITS.keyboard);
     const region = card.getByTestId("step-committed-region");
     const heading = card.locator("h2").first();
@@ -130,8 +135,14 @@ test.describe("FIELD-57014a-F1-FOCUS: focus and announcement when the card guard
       await expect(heading, `focus after the guard replaced the button: ${await activeDescription(page)}`).toBeFocused();
 
       // Stale phase (6 s reload bound + 8 s): from the heading, Tab reaches «Seite neu laden» before leaving the card.
+      // Each phase timer is set by an effect after the previous phase rendered, so the clock is advanced once per phase.
+      const guard = card.getByTestId("step-committed");
+      await page.clock.fastForward(6_500);
+      await expect(guard).toHaveAttribute("data-phase", "reloaded", { timeout: 3_000 });
+      await page.clock.fastForward(8_500);
+      await expect(guard).toHaveAttribute("data-phase", "stale", { timeout: 3_000 });
       const reload = card.getByTestId("step-committed-reload");
-      await expect(reload).toBeVisible({ timeout: 20_000 });
+      await expect(reload).toBeVisible({ timeout: 3_000 });
       await heading.focus();
       let reached = false;
       for (let i = 0; i < 80 && !reached; i += 1) {
