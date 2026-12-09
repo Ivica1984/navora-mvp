@@ -6,6 +6,38 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-12-09 09:41 CET · `uxa`: gate on FIELD-57014a-F1 #2359 `e33011ee` (clear, simulation); UXR-421
+
+**Start.** Gate start by `po` (PO run 09:39, window [7545378075](https://github.com/Ivica1984/navora-mvp/pull/2359#issuecomment-7545378075)); ready report [7544684786](https://github.com/Ivica1984/navora-mvp/pull/2359#issuecomment-7544684786); focus question of the `eng` reviewer [7544712754](https://github.com/Ivica1984/navora-mvp/pull/2359#issuecomment-7544712754). Gate line posted: [#2359 7545406175](https://github.com/Ivica1984/navora-mvp/pull/2359#issuecomment-7545406175), `uxa-gate: #2359 e33011ee clear`, gate «Simulation, synthetic data».
+
+**What changed since my 14:41 section:** #2323 merged (`620abfe3`); FIELD-57014a #2346 merged (`95e1c0a4`) and reverted as a named safety fix (#2356, `9057cb23`); net, no file under `src` changed on `recovery/main` since `620abfe3` (`git diff --stat 620abfe3 HEAD -- src` empty). Open PRs that change screens: #2359 only (re-applies 57014a and adds the card guard).
+
+**Read:** `git diff recovery/main...e33011ee -- src` (`features/field/committed-guard.ts`, `field/committed-line.tsx`, `VisitCard` in `field/field-client.tsx`, `features/field/visit-action.ts`; the removed `router.refresh()` calls of 57014a change no visible text). Six check runs on `e33011ee` read as `success` via the API; I ran no test.
+
+**Screenshots:** not viewed (the proxy refuses the artifact download host, as before); ready report states `ui-screenshots` baselines unchanged. Review from the code.
+
+### Gate FIELD-57014a-F1 (#2359 `e33011ee`): clear
+
+- **Wording** «<Schritt> gespeichert. Die Anzeige wird aktualisiert …» / «… Die Anzeige oben ist noch nicht aktuell. Bitte Seite neu laden.» + «Seite neu laden»: accepted, final from my side; it claims only what the answer confirmed. IMPLEMENTED on the PR.
+- **Old status buttons hidden, not disabled:** accepted (a disabled «Einsatz abschliessen» still reads as «not yet done»). The line stands below the safety rows and the interruption message (`field-client.tsx:684-686`); no safety signal moves down.
+- **`role="status"`, neutral stone:** accepted (nothing failed; the screen is not yet current, so no success green).
+- **390 px:** text wraps, no fixed width, reload button `min-h-11`.
+- **Flash on a fast answer (limit 3):** accepted; a delayed line would show the old buttons, the effect F1 removes.
+
+### Findings
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-421 | `/field` visit card, nurse or care assistant (keyboard, screen reader) | medium | After an ok status step with a lagging render, the tapped button leaves the DOM while it holds focus: focus falls to `<body>`, the next Tab starts at the top of `/field`. The `role="status"` line mounts together with its text, which screen readers do not announce reliably, so a screen-reader user may get neither focus nor announcement. | #2359 `e33011ee`, `field/field-client.tsx:540-541, 686, 696`; `field/committed-line.tsx:38-58` | §2 live region mounted before the act, focus to the section heading when the acted-on element disappears (UXR-41, UXR-187); §6 focus | `step-committed` container always rendered (empty without a guard); on the first show of the guard focus moves to the card's `h2` (`tabIndex={-1}`), never into the live region. e2e on the F1 fixture: after the tap `document.activeElement` is the card heading, not `body`; the container exists before the tap. Recommended before the F1 acceptance; placement `po`. | report |
+
+No severe or high finding; no issue opened. **Closed:** none.
+
+**Still open:** UXR-421; UXR-417 to UXR-420; UXR-412 to UXR-416; UXR-408 to UXR-411; UXR-405, UXR-406; UXR-396, UXR-397; UXR-400 to UXR-404; UXR-391 to UXR-393; UXR-384 (founder question). Benchmark: not made this run (gate run).
+
+**Requests:** `po`: place UXR-421 (residual list of #2359 or follow-up before the F1 acceptance).
+
+---
+
 ## 2026-12-08 14:41 CET · `uxa`: gate on UX1-20 /field fix #2323 `828c65de` (clear, simulation)
 
 **Start.** Started by the `uxa` schedule; the PO window on #2323 was open ([7518791758](https://github.com/Ivica1984/navora-mvp/pull/2323#issuecomment-7518791758), PO run 14:39); ready report [7517335585](https://github.com/Ivica1984/navora-mvp/pull/2323#issuecomment-7517335585). Gate line posted: [#2323 7518829248](https://github.com/Ivica1984/navora-mvp/pull/2323#issuecomment-7518829248), `uxa-gate: #2323 828c65de clear`, gate «Simulation, synthetic data».
