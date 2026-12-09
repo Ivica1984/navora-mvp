@@ -65,6 +65,7 @@ function InvoiceDraftCard({ row }: { row: TeamInvoiceRow }) {
   const guard = useWriteGuard();
 
   async function run(call: () => Promise<{ ok: boolean; error?: string }>) {
+    if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
     setBusy(true);
     setError(null);
     const tap = guard.tap();
@@ -104,7 +105,7 @@ function InvoiceDraftCard({ row }: { row: TeamInvoiceRow }) {
           <button
             type="button"
             data-testid="invoice-send"
-            disabled={busy || !hydrated}
+            disabled={busy || guard.blocked || !hydrated}
             onClick={() => run(() => sendTeamInvoiceDraft({ draftId: row.id, idempotencyKey: crypto.randomUUID() }))}
             className="min-h-11 rounded-lg bg-emerald-800 px-4 font-semibold text-white disabled:opacity-60"
           >
@@ -117,7 +118,7 @@ function InvoiceDraftCard({ row }: { row: TeamInvoiceRow }) {
         <button
           type="button"
           data-testid="invoice-retry"
-          disabled={busy || !hydrated}
+          disabled={busy || guard.blocked || !hydrated}
           onClick={() => run(() => rebuildTeamInvoiceDraft({ reportId: row.report_id, idempotencyKey: crypto.randomUUID() }))}
           className="min-h-11 justify-self-start rounded-lg border border-emerald-800 px-4 font-semibold text-emerald-900 disabled:opacity-60"
         >

@@ -841,7 +841,7 @@ function ObservationEntry({ visitId, note, locked, notesKey }: { visitId: string
         </p>
         {/* CGR-01: only the author changes her observation; a colleague adds her own. */}
         {note.own && !locked && (
-          <button type="button" onClick={() => setEditing(true)} className="min-h-11 shrink-0 px-2 font-semibold underline underline-offset-4">
+          <button type="button" onClick={() => setEditing(true)} disabled={guard.blocked} className="min-h-11 shrink-0 px-2 font-semibold underline underline-offset-4 disabled:opacity-60">
             Ändern
           </button>
         )}
@@ -934,7 +934,8 @@ function ObservationForm({
       <div className={`grid gap-2 ${onDone ? "grid-cols-2" : ""}`}>
         {/* UX1-7: the always-open "Neue Beobachtung" form is an outline button, so the card keeps one filled button (its
             status action); the opened "Beobachtung ändern" form keeps its filled submit. */}
-        <button type="submit" disabled={pending} className={onDone
+        {/* AUT-363: held back while the saved line shows, so the stored observation is not sent a second time. */}
+        <button type="submit" disabled={pending || guard.blocked} className={onDone
           ? "min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60"
           : "min-h-11 rounded-lg border-2 border-emerald-800 bg-white font-bold text-emerald-900 disabled:opacity-60"}>
           {pending ? "Wird gespeichert …" : supersedesId ? "Änderung speichern" : "Beobachtung speichern"}

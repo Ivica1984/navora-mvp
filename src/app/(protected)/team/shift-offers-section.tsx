@@ -110,6 +110,7 @@ function ShiftOfferCard({ offer, onNotice, guard }: { offer: TeamShiftOffer; onN
   const [step, setStep] = useState<"cannot" | "decline" | null>(null);
 
   async function run(op: string, call: () => Promise<OfferCommandResult>) {
+    if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
     setPending(op);
     setError(null);
     const tap = guard.tap();
@@ -177,7 +178,7 @@ function ShiftOfferCard({ offer, onNotice, guard }: { offer: TeamShiftOffer; onN
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                disabled={pending !== null || !hydrated}
+                disabled={pending !== null || guard.blocked || !hydrated}
                 aria-busy={pending === "ack"}
                 onClick={() => run("ack", () => acknowledgeShiftTake({ orderId: row.order_id, idempotencyKey: crypto.randomUUID() }))}
                 className="min-h-11 rounded-lg bg-emerald-900 px-4 font-semibold text-white disabled:opacity-60"
@@ -186,7 +187,7 @@ function ShiftOfferCard({ offer, onNotice, guard }: { offer: TeamShiftOffer; onN
               </button>
               <button
                 type="button"
-                disabled={pending !== null}
+                disabled={pending !== null || guard.blocked}
                 onClick={() => setStep("cannot")}
                 className="min-h-11 rounded-lg border border-emerald-900 px-4 font-semibold text-emerald-900 disabled:opacity-60"
               >
@@ -235,7 +236,7 @@ function ShiftOfferCard({ offer, onNotice, guard }: { offer: TeamShiftOffer; onN
           {view.chooseLabel !== null && (
             <button
               type="button"
-              disabled={pending !== null || !chosen || !hydrated}
+              disabled={pending !== null || guard.blocked || !chosen || !hydrated}
               aria-busy={pending === "take"}
               onClick={() =>
                 chosen && run("take", () => takeShiftOrder({ orderId: row.order_id, teamId: row.team_id, memberId: chosen, idempotencyKey: crypto.randomUUID() }))
@@ -247,7 +248,7 @@ function ShiftOfferCard({ offer, onNotice, guard }: { offer: TeamShiftOffer; onN
           )}
           <button
             type="button"
-            disabled={pending !== null}
+            disabled={pending !== null || guard.blocked}
             onClick={() => setStep("decline")}
             className="min-h-11 rounded-lg border border-emerald-900 px-4 font-semibold text-emerald-900 disabled:opacity-60"
           >

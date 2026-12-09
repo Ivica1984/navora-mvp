@@ -136,6 +136,7 @@ export default function SafetyAlertForm({
     const source = String(form.get("source") ?? "");
     const problem = alertValueError(value, note, category.refuses_codes);
     if (problem) return setError(problem);
+    if (guard.blocked) return; // AUT-363: the stored value is not shown yet; nothing is sent again
     setPending(true);
     setError(null);
     const tap = guard.tap();
@@ -153,7 +154,8 @@ export default function SafetyAlertForm({
     return (
       <>
         <WriteCommittedLine guard={guard} />
-        <button type="button" onClick={() => setOpen(true)} className="min-h-11 justify-self-start rounded-lg border border-emerald-800 px-3 text-sm font-semibold text-emerald-900">
+        {/* AUT-363: not offered again while the saved line shows; the stored value and its signal stay as they are. */}
+        <button type="button" onClick={() => setOpen(true)} disabled={guard.blocked} className="min-h-11 justify-self-start rounded-lg border border-emerald-800 px-3 text-sm font-semibold text-emerald-900 disabled:opacity-60">
           {label}
         </button>
       </>
@@ -195,7 +197,7 @@ export default function SafetyAlertForm({
         <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+        <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
           {pending ? "Wird gespeichert …" : "Speichern"}
         </button>
         <button type="button" onClick={() => { setOpen(false); setError(null); }} className="min-h-11 rounded-lg border border-stone-300 font-semibold">

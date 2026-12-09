@@ -13,6 +13,8 @@
 //   2. after COMMITTED_RELOAD_AFTER_MS it asks exactly one page reload;
 //   3. after COMMITTED_STALE_AFTER_MS more, still the same marker: «Gespeichert. Die Anzeige ist noch nicht aktuell.
 //      Bitte Seite neu laden.» with the reload button (a full page load, chosen by the person).
+//   While the line shows (any phase), the write site's controls for that object are not offered again (`writeBlocked`,
+//   PO amendment 2026-12-09 20:39, `aia` AUT-363): a second tap would send a second request for an act already stored.
 // As soon as the marker differs from the one at the tap, the guard shows nothing: the rendered stored state counts.
 // The marker at the tap is taken before the call; a render that lands before the answer therefore shows nothing either.
 // The guard adds a line next to what the place shows; it never hides, replaces or softens a stored signal or its next
@@ -37,6 +39,15 @@ export function writeCommittedAt(tap: number | null): WriteCommitted | null {
 /** The guard shows only while the page still carries the render marker of the tap. */
 export function writeShown(committed: WriteCommitted | null, marker: number | undefined): WriteCommitted | null {
   return committed !== null && marker !== undefined && committed.marker === marker ? committed : null;
+}
+
+/**
+ * AUT-363: whether the site's write controls are held back. True exactly while the guard shows (waiting, reloaded,
+ * stale), so the stored act cannot be sent again until a render (carried, the bounded reload, or the person's own reload)
+ * shows it.
+ */
+export function writeBlocked(shown: WriteCommitted | null): boolean {
+  return shown !== null;
 }
 
 /** How long the current phase lasts, or null once it is final. */

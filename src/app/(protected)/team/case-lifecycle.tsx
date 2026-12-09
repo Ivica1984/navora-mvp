@@ -18,6 +18,7 @@ export default function CaseLifecycleControls({ item, operations = false }: { it
   const guard = useWriteGuard();
 
   async function run(call: () => Promise<{ ok: boolean; error?: string }>) {
+    if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
     setPending(true);
     setError(null);
     const tap = guard.tap();
@@ -42,13 +43,13 @@ export default function CaseLifecycleControls({ item, operations = false }: { it
       {mode === "idle" && (
         <div className="flex flex-wrap gap-2">
           {item.lifecycle === "active" && !operations && (
-            <button type="button" onClick={() => setMode("pause")} className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold">Pausieren</button>
+            <button type="button" onClick={() => setMode("pause")} disabled={guard.blocked} className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold disabled:opacity-60">Pausieren</button>
           )}
           {item.lifecycle === "paused" && !operations && (
-            <button type="button" disabled={pending || !hydrated} onClick={() => run(() => resumeCase({ caseId: item.case_id, idempotencyKey: crypto.randomUUID() }))}
+            <button type="button" disabled={pending || guard.blocked || !hydrated} onClick={() => run(() => resumeCase({ caseId: item.case_id, idempotencyKey: crypto.randomUUID() }))}
               className="min-h-11 rounded-lg bg-emerald-800 px-3 font-bold text-white disabled:opacity-60">Fortsetzen</button>
           )}
-          <button type="button" onClick={() => setMode("close")} className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold">Fall abschliessen</button>
+          <button type="button" onClick={() => setMode("close")} disabled={guard.blocked} className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold disabled:opacity-60">Fall abschliessen</button>
         </div>
       )}
       {mode !== "idle" && (
@@ -88,7 +89,7 @@ export default function CaseLifecycleControls({ item, operations = false }: { it
             <p className="text-xs text-stone-600">Alle künftigen geplanten Einsätze werden abgesagt; Berichte, Qualitätsereignisse und Abrechnungsfakten bleiben unverändert.</p>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+            <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
               {pending ? "Wird gespeichert …" : mode === "pause" ? "Pausieren" : "Abschliessen"}
             </button>
             <button type="button" onClick={() => setMode("idle")} className="min-h-11 rounded-lg border border-stone-300 font-semibold">Abbrechen</button>
@@ -125,9 +126,10 @@ function ClosedCase({ item }: { item: CaseLifecycle }) {
       {error && <p role="alert" className="font-semibold text-rose-800">{error}</p>}
       <WriteCommittedLine guard={guard} />
       {!open ? (
-        <button type="button" onClick={() => setOpen(true)} className="mt-1 min-h-11 px-1 font-semibold underline underline-offset-4">Wiedereröffnen</button>
+        <button type="button" onClick={() => setOpen(true)} disabled={guard.blocked} className="mt-1 min-h-11 px-1 font-semibold underline underline-offset-4 disabled:opacity-60">Wiedereröffnen</button>
       ) : (
         <form action={async (f) => {
+          if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
           setPending(true);
           const tap = guard.tap();
           const result = await reopenCase({ caseId: item.case_id, reason: String(f.get("reason") ?? ""), idempotencyKey: crypto.randomUUID() });
@@ -139,7 +141,7 @@ function ClosedCase({ item }: { item: CaseLifecycle }) {
             Begründung
             <input name="reason" required minLength={3} maxLength={500} className="min-h-11 rounded-lg border border-stone-300 bg-white px-2" />
           </label>
-          <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">Wiedereröffnen</button>
+          <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">Wiedereröffnen</button>
         </form>
       )}
     </article>

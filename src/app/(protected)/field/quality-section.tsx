@@ -79,7 +79,7 @@ export default function QualitySection({
         <ul className="grid gap-1" aria-label="Qualitätsereignisse">
           {events.map((e) => (
             <li key={e.id}>
-              <EventRow event={e} onRun={(kind, call) => void run(kind, call)} pending={pending} />
+              <EventRow event={e} onRun={(kind, call) => void run(kind, call)} pending={pending} blocked={guard.blocked} />
             </li>
           ))}
         </ul>
@@ -97,7 +97,7 @@ export default function QualitySection({
           from the card's "Mehr" menu (two taps, consequence stated first); command, audit and refusals unchanged. */}
       {mode === "idle" && !showHold && (
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={() => setMode("event")} className="min-h-11 rounded-lg border-2 border-emerald-800 bg-white font-semibold">
+          <button type="button" onClick={() => setMode("event")} disabled={guard.blocked} className="min-h-11 rounded-lg border-2 border-emerald-800 bg-white font-semibold disabled:opacity-60">
             Ereignis melden
           </button>
         </div>
@@ -146,7 +146,7 @@ export default function QualitySection({
               <span className="text-xs font-semibold">Notiz (optional)</span>
               <textarea name="note" maxLength={2000} rows={2} className="rounded-lg border border-stone-300 bg-white p-2" />
             </label>
-            <FormButtons pending={pending} label="Ereignis speichern" onCancel={() => setMode("idle")} />
+            <FormButtons pending={pending} blocked={guard.blocked} label="Ereignis speichern" onCancel={() => setMode("idle")} />
           </form>
         ))}
 
@@ -164,7 +164,7 @@ export default function QualitySection({
             <span className="text-xs font-semibold">Begründung für die Abrechnungssperre</span>
             <textarea name="reason" required minLength={3} maxLength={500} rows={2} className="rounded-lg border border-stone-300 bg-white p-2" />
           </label>
-          <FormButtons pending={pending} label="Sperre setzen" onCancel={closeHold} />
+          <FormButtons pending={pending} blocked={guard.blocked} label="Sperre setzen" onCancel={closeHold} />
           <p className="text-xs text-secondary">{HOLD_MEANING} Aufheben: Coach oder Admin, mit Begründung.</p>
         </form>
       )}
@@ -181,10 +181,13 @@ function EventRow({
   event,
   onRun,
   pending,
+  blocked = false,
 }: {
   event: FieldQuality;
   onRun: (kind: FieldStepKind, call: () => Promise<{ ok: boolean; error?: string }>) => void;
   pending: boolean;
+  /** AUT-363: the section's saved line shows; the event's write controls are held back. */
+  blocked?: boolean;
 }) {
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const [closing, setClosing] = useState(false);
@@ -198,18 +201,18 @@ function EventRow({
       {event.status !== "closed" && !closing && (
         <div className="mt-1 flex gap-2">
           {event.status === "open" && (
-            <button type="button" disabled={pending || !hydrated} className="min-h-10 px-2 font-semibold underline underline-offset-4 disabled:opacity-60"
+            <button type="button" disabled={pending || blocked || !hydrated} className="min-h-10 px-2 font-semibold underline underline-offset-4 disabled:opacity-60"
               onClick={() => onRun("quality_status", () => setQualityEventStatus({ eventId: event.id, status: "in_review", note: "", idempotencyKey: crypto.randomUUID() }))}>
               In Prüfung nehmen
             </button>
           )}
           {canTakeOver(event) && (
-            <button type="button" disabled={pending || !hydrated} data-testid="event-take-over" className="min-h-10 px-2 font-semibold underline underline-offset-4 disabled:opacity-60"
+            <button type="button" disabled={pending || blocked || !hydrated} data-testid="event-take-over" className="min-h-10 px-2 font-semibold underline underline-offset-4 disabled:opacity-60"
               onClick={() => onRun("quality_status", () => setQualityEventStatus({ eventId: event.id, status: "in_review", note: "", idempotencyKey: crypto.randomUUID() }))}>
               Übernehmen
             </button>
           )}
-          <button type="button" onClick={() => setClosing(true)} className="min-h-10 px-2 font-semibold underline underline-offset-4">
+          <button type="button" onClick={() => setClosing(true)} disabled={blocked} className="min-h-10 px-2 font-semibold underline underline-offset-4 disabled:opacity-60">
             Abschliessen
           </button>
         </div>
@@ -227,17 +230,18 @@ function EventRow({
             <span className="text-xs font-semibold">Abschlussnotiz</span>
             <textarea name="note" required minLength={3} maxLength={1000} rows={2} className="rounded-lg border border-stone-300 bg-white p-2" />
           </label>
-          <FormButtons pending={pending} label="Ereignis abschliessen" onCancel={() => setClosing(false)} />
+          <FormButtons pending={pending} blocked={blocked} label="Ereignis abschliessen" onCancel={() => setClosing(false)} />
         </form>
       )}
     </div>
   );
 }
 
-function FormButtons({ pending, label, onCancel }: { pending: boolean; label: string; onCancel: () => void }) {
+function FormButtons({ pending, blocked = false, label, onCancel }: { pending: boolean; blocked?: boolean; label: string; onCancel: () => void }) {
   return (
     <div className="grid grid-cols-2 gap-2">
-      <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+      {/* AUT-363: held back while the saved line of the section shows (the stored act is not rendered yet). */}
+      <button type="submit" disabled={pending || blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
         {pending ? "Wird gespeichert …" : label}
       </button>
       <button type="button" onClick={onCancel} className="min-h-11 rounded-lg border border-stone-300 font-semibold">

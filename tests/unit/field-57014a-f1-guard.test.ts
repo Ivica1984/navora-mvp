@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { runFieldStep } from "@/features/field/action-failure";
+import { heldAfterOutcome, runFieldStep } from "@/features/field/action-failure";
 import {
   COMMITTED_RELOAD_AFTER_MS,
   COMMITTED_STALE_AFTER_MS,
   WRITE_SAVED_TEXT,
   WRITE_STALE_TEXT,
   writeAdvance,
+  writeBlocked,
   writeCommittedAt,
   writeDelay,
   writeShown,
@@ -172,5 +173,73 @@ describe("F1-GUARD: runFieldStep reports only an ok answer to the guard", () => 
     const thrown = hooks();
     await runFieldStep("observe", "k", async () => { throw new Error("lost"); }, thrown.hooks);
     expect(thrown.calls).toEqual(["tap", "refresh"]);
+  });
+});
+
+// AUT-363 (PO amendment 2026-12-09 20:39, `aia` review 160): while a stored act is not yet shown, its control is not
+// offered again. The rule is `writeBlocked` in the one hook; `runFieldStep` refuses to send; each site disables its write
+// controls with `guard.blocked` and returns before any pending state when it is set.
+describe("F1-GUARD AUT-363: no repeat control while a stored act is not yet shown", () => {
+  it("blocks in every phase the line shows, and only then", () => {
+    const waiting = writeCommittedAt(1_000)!;
+    const reloaded = writeAdvance(waiting).next;
+    const stale = writeAdvance(reloaded).next;
+    for (const phase of [waiting, reloaded, stale]) expect(writeBlocked(writeShown(phase, 1_000)), phase.phase).toBe(true);
+    // The carried render or a reload landed (new marker), or nothing was committed: free again.
+    expect(writeBlocked(writeShown(waiting, 1_001))).toBe(false);
+    expect(writeBlocked(null)).toBe(false);
+  });
+
+  it("runFieldStep sends nothing and touches no state while the guard blocks", async () => {
+    const calls: string[] = [];
+    const outcome = await runFieldStep("observe", "k", async () => (calls.push("call"), { ok: true }), {
+      setPending: () => calls.push("pending"),
+      setError: () => calls.push("error"),
+      setInterrupted: () => calls.push("interrupted"),
+      refresh: () => calls.push("refresh"),
+      guard: { tap: () => (calls.push("tap"), 7), committed: () => calls.push("committed"), blocked: true },
+    });
+    expect(outcome.kind).toBe("blocked");
+    expect(calls).toEqual([]);
+  });
+
+  it("a blocked step keeps a held idempotency key (nothing was sent)", () => {
+    const held = { intent: "i", key: "k" };
+    expect(heldAfterOutcome(held, { kind: "blocked" })).toBe(held);
+    expect(heldAfterOutcome(held, { kind: "done" })).toBeNull();
+  });
+
+  const OWN_HANDLER = [...OWN_RUN, ...PARENT_GUARD, "src/app/(protected)/team/team-client.tsx"];
+  it.each(OWN_HANDLER)("%s returns before its pending state whenever it would take a tap", (file) => {
+    const source = readFileSync(file, "utf8");
+    const taps = (source.match(/const tap = guard(\.tap\(\)| \? guard\.tap\(\) : null);/g) ?? []).length;
+    const stops = (source.match(/if \(guard\??\.blocked\) return\b/g) ?? []).length;
+    expect(taps).toBeGreaterThan(0);
+    expect(stops).toBeGreaterThanOrEqual(taps);
+    // The stop comes before the pending state of the handler, never after it (a stuck «Wird gespeichert …»).
+    expect(source).not.toMatch(/set(Pending|Busy)\([^)]*\);\s*(setError\(null\);\s*)?if \(guard\??\.blocked\) return/);
+  });
+
+  it.each([...new Set([...OWN_RUN, ...STEP_HOOK, ...PARENT_GUARD, "src/app/(protected)/team/team-client.tsx"])].filter(
+    (f) => !f.endsWith("assessment-void-form.tsx"),
+  ))("%s disables a write control with guard.blocked", (file) => {
+    expect(readFileSync(file, "utf8")).toMatch(/disabled=\{[^}]*guard\.blocked/);
+  });
+
+  it("/team case card: every guarded component stops and disables", () => {
+    const source = readFileSync("src/app/(protected)/team/team-client.tsx", "utf8");
+    for (const name of ["ReviewTask", "GpInformedTask", "Continuity", "CarePlan", "PlanForm", "PlannedVisit"]) {
+      const start = source.indexOf(`\nfunction ${name}(`);
+      const next = source.indexOf("\nfunction ", start + 10);
+      const body = source.slice(start, next === -1 ? undefined : next);
+      expect(body, name).toMatch(/if \(guard\.blocked\) return;/);
+      expect(body, name).toMatch(/disabled=\{[^}]*guard\.blocked/);
+    }
+  });
+
+  it("the stale line's reload button is never held back", () => {
+    const source = readFileSync("src/lib/ui/write-guard.tsx", "utf8");
+    const reload = source.slice(source.indexOf('data-testid="write-committed-reload"') - 200, source.indexOf('data-testid="write-committed-reload"') + 200);
+    expect(reload).not.toContain("disabled");
   });
 });

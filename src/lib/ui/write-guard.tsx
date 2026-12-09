@@ -6,7 +6,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { RELOAD_PAGE_LABEL } from "@/features/field/action-failure";
-import { writeAdvance, writeCommittedAt, writeDelay, writeShown, writeTap, writeText, type WriteCommitted } from "@/features/field/write-guard";
+import { writeAdvance, writeBlocked, writeCommittedAt, writeDelay, writeShown, writeTap, writeText, type WriteCommitted } from "@/features/field/write-guard";
 
 const RenderMarker = createContext<number | undefined>(undefined);
 
@@ -22,6 +22,11 @@ export type WriteGuard = {
   committed: (tap: number | null) => void;
   /** The guard while it shows (render marker unchanged since the tap), else null. */
   shown: WriteCommitted | null;
+  /**
+   * AUT-363 (PO amendment 2026-12-09 20:39): true while the line shows. The site disables its write controls for that
+   * object with it, and `runFieldStep` refuses to send while it is true; it never hides the line or a stored signal.
+   */
+  blocked: boolean;
 };
 
 /** One guard per write site. Without a `RenderMarkerProvider` above it, it never shows. */
@@ -49,7 +54,7 @@ export function useWriteGuard(): WriteGuard {
   }, [shown]);
   const tap = useCallback(() => writeTap(markerRef.current), []);
   const committed = useCallback((at: number | null) => setState(writeCommittedAt(at)), []);
-  return { tap, committed, shown };
+  return { tap, committed, shown, blocked: writeBlocked(shown) };
 }
 
 /** The visible line of the guard (status role: it reports, it does not interrupt). */

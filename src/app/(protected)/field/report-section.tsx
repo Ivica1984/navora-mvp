@@ -79,6 +79,7 @@ export default function ReportSection({
   if (!view) return null;
 
   async function run(kind: ReportActionKind, call: () => Promise<FieldActionResult>) {
+    if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
     setPending(true);
     setError(null);
     setInterrupted(null);
@@ -198,7 +199,7 @@ export default function ReportSection({
           className="grid gap-2"
         >
           <SummaryField />
-          <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+          <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
             {pending ? "Wird gespeichert …" : "Berichtsentwurf erstellen"}
           </button>
           <p className="text-xs text-secondary">
@@ -216,7 +217,7 @@ export default function ReportSection({
         >
           <SummaryField initial={report.summary ?? ""} />
           <div className="grid grid-cols-2 gap-2">
-            <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+            <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
               {pending ? "Wird gespeichert …" : "Entwurf speichern"}
             </button>
             <button type="button" onClick={() => setMode("idle")} className="min-h-11 rounded-lg border border-stone-300 font-semibold">
@@ -244,7 +245,7 @@ export default function ReportSection({
           </label>
           <SummaryField initial={report.summary ?? ""} />
           <div className="grid grid-cols-2 gap-2">
-            <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+            <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
               {pending ? "Wird gespeichert …" : "Neue Fassung anlegen"}
             </button>
             <button type="button" onClick={() => setMode("idle")} className="min-h-11 rounded-lg border border-stone-300 font-semibold">
@@ -298,7 +299,7 @@ export default function ReportSection({
           </div>
           <button
             type="submit"
-            disabled={pending || draftWait !== null}
+            disabled={pending || guard.blocked || draftWait !== null}
             aria-describedby={draftWait ? `report-sign-wait-${report.report_id}` : undefined}
             className="min-h-12 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60"
           >
@@ -312,8 +313,8 @@ export default function ReportSection({
         <button
           type="button"
           data-testid="withdraw-correction"
-          onClick={() => setMode("withdraw")}
-          className="min-h-11 rounded-lg border border-stone-300 bg-white font-semibold"
+          onClick={() => setMode("withdraw")} disabled={guard.blocked}
+          className="min-h-11 rounded-lg border border-stone-300 bg-white font-semibold disabled:opacity-60"
         >
           Korrektur zurückziehen
         </button>
@@ -329,7 +330,7 @@ export default function ReportSection({
             <button
               type="button"
               data-testid="withdraw-correction-confirm"
-              disabled={pending}
+              disabled={pending || guard.blocked}
               onClick={() => run("withdraw", () => withdrawReportCorrection({ reportId: report.report_id, idempotencyKey: crypto.randomUUID() }))}
               className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60"
             >
@@ -357,7 +358,7 @@ export default function ReportSection({
           </label>
           <p data-testid="return-confirmation" className="text-xs text-emerald-900/80">{returnConfirmation(report.signed_by_name, report.performer_access_ended === true)}</p>
           <div className="grid grid-cols-2 gap-2">
-            <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-amber-700 font-bold text-white disabled:opacity-60">
+            <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-amber-700 font-bold text-white disabled:opacity-60">
               {pending ? "Wird gespeichert …" : "Zurückgeben"}
             </button>
             <button type="button" onClick={() => setMode("idle")} className="min-h-11 rounded-lg border border-stone-300 font-semibold">
@@ -376,7 +377,7 @@ export default function ReportSection({
           {view.actions.includes("countersign") && (
             <button
               type="button"
-              disabled={pending || !hydrated}
+              disabled={pending || guard.blocked || !hydrated}
               onClick={() => run("countersign", () => countersignReport({ reportId: report.report_id, idempotencyKey: crypto.randomUUID() }))}
               className="col-span-2 min-h-11 rounded-lg bg-blue-800 font-bold text-white disabled:opacity-60"
             >
@@ -386,14 +387,14 @@ export default function ReportSection({
           {view.actions.includes("return") && (
             <button
               type="button"
-              onClick={() => setMode("return")}
-              className="col-span-2 min-h-11 rounded-lg border border-amber-600 bg-white font-semibold text-amber-900"
+              onClick={() => setMode("return")} disabled={guard.blocked}
+              className="col-span-2 min-h-11 rounded-lg border border-amber-600 bg-white font-semibold text-amber-900 disabled:opacity-60"
             >
               Zurückgeben
             </button>
           )}
           {view.actions.includes("correct") && (
-            <button type="button" onClick={() => setMode("correct")} className="col-span-2 min-h-11 rounded-lg border border-stone-300 bg-white font-semibold">
+            <button type="button" onClick={() => setMode("correct")} disabled={guard.blocked} className="col-span-2 min-h-11 rounded-lg border border-stone-300 bg-white font-semibold disabled:opacity-60">
               Bericht korrigieren
             </button>
           )}

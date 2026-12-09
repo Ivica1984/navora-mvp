@@ -22,6 +22,7 @@ export default function PlanReviewButton({ caseId, current }: { caseId: string; 
   const guard = useWriteGuard();
 
   async function review() {
+    if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
     setPending(true);
     setError(null);
     const tap = guard.tap();
@@ -50,7 +51,8 @@ export default function PlanReviewButton({ caseId, current }: { caseId: string; 
         <button
           type="button"
           onClick={() => setAsking(true)}
-          className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 text-left text-xs font-semibold"
+          disabled={guard.blocked}
+          className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 text-left text-xs font-semibold disabled:opacity-60"
         >
           {reviewLabel(current)}
         </button>

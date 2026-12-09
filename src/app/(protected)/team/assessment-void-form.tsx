@@ -23,6 +23,7 @@ export default function AssessmentVoidForm({ recordId, onClose, guard }: { recor
 
   async function run() {
     if (!choice) return;
+    if (guard?.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
     setPending(true);
     setError(null);
     const tap = guard ? guard.tap() : null;

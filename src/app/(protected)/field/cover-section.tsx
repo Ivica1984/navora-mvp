@@ -58,7 +58,7 @@ export default function CoverSection({ offers, mine }: { offers: CoverOffer[]; m
                 <p className="font-semibold">{slot(o.visit_date, o.time_start, o.time_end)}</p>
                 <p>{o.area ?? "Ort offen"} · Team {o.team_name} · {o.services?.join(", ") ?? "–"} · {offerMinutes(o.minutes_a, o.minutes_b, o.minutes_c)}</p>
                 {o.required_qualification && <p className="text-xs">nur {QUALIFICATION_LABEL[o.required_qualification]}</p>}
-                <button type="button" disabled={pending !== null || !hydrated} onClick={() => accept(o.visit_id)}
+                <button type="button" disabled={pending !== null || guard.blocked || !hydrated} onClick={() => accept(o.visit_id)}
                   className="min-h-11 rounded-lg bg-violet-800 font-bold text-white disabled:opacity-60">
                   {pending === o.visit_id ? "Wird gespeichert …" : "Einsatz übernehmen"}
                 </button>
@@ -96,7 +96,7 @@ export default function CoverSection({ offers, mine }: { offers: CoverOffer[]; m
                 }}>
                   <input name="reason" required minLength={3} maxLength={300} placeholder="Grund" aria-label="Grund für die Rückgabe"
                     className="min-h-11 flex-1 rounded-lg border border-stone-300 bg-white px-2" />
-                  <button type="submit" disabled={pending !== null} className="min-h-11 rounded-lg border border-violet-800 px-3 font-semibold">Zurückgeben</button>
+                  <button type="submit" disabled={pending !== null || guard.blocked} className="min-h-11 rounded-lg border border-violet-800 px-3 font-semibold disabled:opacity-60">Zurückgeben</button>
                 </form>
               </li>
             ))}
