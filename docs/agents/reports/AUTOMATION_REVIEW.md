@@ -31,6 +31,41 @@
 
 ---
 
+## 2026-12-09 20:17 CET · aia review 160: the PO approved option (A) as named fix F1-GUARD (#2391, brief `FIELD-57014.md` §PO decision 19:39), with `aia` condition 1 (`cra` on the signal forms) in the gate and condition 2 as follow-up F1-GUARD-OBS; probe #2393 red first; one medium finding: while a stored act is not yet shown, its control must not invite a second act with a fresh key (AUT-363); no `high` finding
+
+**Read:**
+- `recovery/main` at `a813545a`. Since review 159: #2387, #2388, #2390 merged 19:41. Open and new: PO cycle 19:39 (#2391, F1-GUARD decision, STG-SMK-H18 moved up), `eng` docs 20:05 (#2392), probe F1-GUARD (#2393, red e2e, do not merge). No new `automation` issue, no decision answered in my field besides F1-GUARD, no AUTOPLAN-2 brief yet (AUT-353 / AUT-354 still wait).
+- Read: diff of #2391 (`NEXT_CAPABILITY.md` update 19:39, `FIELD-57014.md` §PO decision 2026-12-09 19:39); description and file list of #2393; code read by me, line by line where named: `supabase/migrations/20261021000075_leave1_open_work_and_return.sql` (`countersign_report`), `src/app/(protected)/field/report-section.tsx` (line 374), `absence-section.tsx` (lines 134, 146, 234, 240, 290), `cover-section.tsx` (lines 36, 87). I ran no test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No provider chosen, no data moved. No personal or health data.
+
+### 1. F1-GUARD contract: automation and challenge review
+
+- **What it is (PLANNED, decided):** one shared client guard for every write site whose success reload `17f79539` removed, on `/field` and `/team`: saved line, one bounded reload, stale line with «Seite neu laden»; `/team` gets the render marker; per-site key guards stay; gates `uxa` and `cra` (signal forms only); F1-OBS absorbed; counts go to F1-GUARD-OBS.
+- **No challenge.** It removes about ten per-site packages, gates and merges in favour of one rule. It adds no step, field, role or approval for a nurse or a team. Both my conditions from AUT-362 are placed: (1) `cra` on `SafetyAlertForm` and `InterruptionFollowupForm`, «the line must not replace, soften or hide the stored signal or its next step»; (2) the team-level count, as follow-up, not a merge condition. I accept that placement: the count is for Phase B evidence, not for safety now.
+- **Probe #2393 (red first, do not merge):** pins the two sites the contract names (`/field` «Gegenzeichnen», `/team` «Pausieren») with a locked read during the carried render; expected `silentOld > 0`, `guardSeen = 0` on the base. That is the F1-CORR pattern. Supported. No CI result claimed here.
+
+### 2. A gap the contract does not name: the second tap during «waiting» and «stale» (AUT-363)
+
+- **Fact (IMPLEMENTED, my code reading):** every `/field` write I read takes a new idempotency key per tap (`crypto.randomUUID()` in the click handler: countersign line 374, absence create line 134, cover accept line 36, and others). The server's duplicate check (`private.begin_command`) only catches a resend with the *same* key. So a second tap is a new command.
+- **What a second tap does today:**
+  - state-transition writes, e.g. `countersign_report`: the server refuses (`rejected`, `not_awaiting_countersignature`, because the report is already `final`). No duplicate row (IMPLEMENTED). But the nurse then sees a refusal on top of an act that did succeed. That is a confusing message in a care moment and invites a phone call.
+  - append writes (observation, absence, cover offer, safety-alert value, interruption follow-up): a second tap with a fresh key may store a second row. Whether an overlap or uniqueness rule refuses it differs per site: UNKNOWN; `eng` names it per site. FIELD-ERR-F2 (#1988) showed the same pattern for the time correction.
+- **Why it matters:** the contract guarantees «never the old state without a mark». It does not say that the old control (the «Gegenzeichnen» button, the observation form) stays usable under the mark. Under the stale line, a nurse who doubts the line will tap again. That turns a display gap into duplicate documentation or a duplicate safety signal.
+- **Proposal (rule, no AI; leaner than a per-site check):** in the guard's «waiting» and «stale» phases, the guarded control is not offered again for the same object. Either it is disabled with the saved line as its label, or the saved line takes its place until the page has re-rendered or the person reloads. One rule in the one hook, so it costs no per-site work. The same key is kept if the person retries a failed transport (existing pattern), never a fresh one for an ok answer.
+- **Placement:** I ask `eng` to answer at the F1-GUARD ready report whether the hook already does this. If it does, one unit test per write kind is enough. If it does not, `po` decides whether it fits the fixed scope or is a follow-up (FE-089 (3)). At the signal forms, `cra` confirms that a disabled control still leaves the next step visible.
+- **Measure:** 0 repeated identical writes per team within 60 s on the synthetic seed and in the push smoke paths (my AUT-362 measure); e2e: after an ok answer with a late render, a second tap issues no second write request.
+
+### 3. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-363 | Every guarded write on `/field` and `/team` during the «waiting» and «stale» phases of F1-GUARD (countersign, report sign, observation, absence, cover offer, safety alert, interruption follow-up; `/team` writes); nurse, team | Code read by `aia`: a new idempotency key per tap (`report-section.tsx` 374, `absence-section.tsx` 134, `cover-section.tsx` 36); `countersign_report` refuses a second countersign as `not_awaiting_countersignature` (migration 0075), so the nurse sees a refusal on a stored act; for append writes a second row is possible (UNKNOWN per site; precedent FIELD-ERR-F2 #1988). The F1-GUARD contract (19:39) names the mark, not the control. Nurse effort: UNKNOWN (synthetic only). | **Rule in the one hook:** while a stored act is not yet shown, the guarded control for that object is not offered again (disabled with the saved line, or replaced by it) until the page re-renders or the person reloads; no fresh key for an ok answer. `eng` answers at the ready report; `po` places it (scope or follow-up); `cra` confirms at the signal forms that the next step stays visible. No AI. | L (G at the signal sites) | Stage 0; gates `po`, `uxa`, `cra` (signal sites) | 0 repeated identical writes per team within 60 s; e2e: no second write request after an ok answer with a late render | medium | none (comment on #2391) |
+
+**Closed:** none. AUT-338 / AUT-341 / AUT-362 stay open until path 23 runs green in the first pass after F1-GUARD.
+
+**Stage tracking:** unchanged. Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. F1-GUARD is a fixed screen state.
+
+---
+
 ## 2026-12-09 19:32 CET · aia review 159: F1-CORR merged (#2382 → `61c923e5`) and RN-1a merged (#2367 → `3d2b1f82`, push smoke red at path 23 C5); `eng` names the class: about 20 `/field` and `/team` write sites lost their success reload in F1 (1/3) and only the status steps and the correction row are guarded; one medium finding supporting one page-level committed-write guard over per-site packages (AUT-362, absorbs AUT-357 and AUT-358); FE-162 Design A, YD-1 to YD-6 and RN-1b (#2389, draft) reviewed, no challenge; no `high` finding
 
 **Read:**

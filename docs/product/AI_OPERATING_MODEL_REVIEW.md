@@ -1233,6 +1233,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control supported (FE-162, YD-4):** signals unchanged in position, colour and wording by test; confirmation per line unchanged. The no-accept-all rule (§8) holds under the new look.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**One act, one write, also while the page catches up (`aia` 2026-12-09 20:17, review 160):**
+- **Control supported (F1-GUARD, PO decision 19:39):** one committed-write guard on `/field` and `/team`; `cra` on the signal forms; counts as follow-up F1-GUARD-OBS. Fixed screen state, no model.
+- **Control proposed (AUT-363, medium):** while a stored act is not yet shown, its control is not offered again for the same object, so a doubtful tap cannot create a second act with a fresh key. One rule in the hook.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1394,3 +1399,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-09 08:18 | `aia` | §12: block «Saved means shown as saved»: FIELD-57014a-F1 card guard supported (AUT-338/AUT-341 in build), `/team` guarantee by test (AUT-357), team-level count of stale lines (AUT-358). No agent added or removed |
 | 2026-12-09 14:17 | `aia` | §12: block «Production with synthetic data; membership owned by the team»: PROD CI-only controls and F1-FOCUS supported, team-owned membership before a real team (AUT-359), night-job status and one seed generator (AUT-360, AUT-361). No agent added or removed |
 | 2026-12-09 19:32 | `aia` | §12: block «One guard for every stored write; Design A visual only»: page-level committed-write guard proposed (AUT-362, absorbs AUT-357, AUT-358), YD-4 signal and per-line confirmation tests supported. No agent added or removed |
+| 2026-12-09 20:17 | `aia` | §12: block «One act, one write, also while the page catches up»: F1-GUARD contract supported, no repeat control during waiting and stale phases (AUT-363). No agent added or removed |
