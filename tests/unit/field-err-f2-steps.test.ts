@@ -197,9 +197,7 @@ describe("runVisitAction: status buttons and the report draft after «Beenden» 
     expect(push).not.toHaveBeenCalled();
   });
 
-  // FIELD-57014a R1 (PO decision 2026-12-08 20:39): «else reload» became «else nothing»: `completeVisit` and
-  // `createReportDraft` revalidate /field, so the answer already carries the re-rendered page (a reload was a second render).
-  it("complete and draft ok → navigation to the carried visit's own day (BK-e1c), else no client reload (FIELD-57014a)", async () => {
+  it("complete and draft ok → navigation to the carried visit's own day (BK-e1c), else reload", async () => {
     const a = deps({ command: vi.fn(async () => ({ ok: true })), afterCompleteHref: "/field?datum=2026-11-29" });
     await runVisitAction("complete", a.d);
     expect(a.push).toHaveBeenCalledWith("/field?datum=2026-11-29");
@@ -207,7 +205,7 @@ describe("runVisitAction: status buttons and the report draft after «Beenden» 
     const b = deps({ command: vi.fn(async () => ({ ok: true })) });
     await runVisitAction("complete", b.d);
     expect(b.push).not.toHaveBeenCalled();
-    expect(b.r.hooks.refresh).not.toHaveBeenCalled();
+    expect(b.r.hooks.refresh).toHaveBeenCalledTimes(1);
   });
 });
 

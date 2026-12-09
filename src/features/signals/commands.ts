@@ -53,8 +53,6 @@ export async function takeSignal(input: unknown): Promise<{ ok: true } | { ok: f
   if (r.result === "ok" || r.result === "duplicate") {
     revalidatePath("/field");
     revalidatePath("/team");
-    // FIELD-57014a: the banner is also on /operations; its take renders that page in the answer.
-    revalidatePath("/operations");
     return { ok: true };
   }
   return { ok: false, error: TAKE_MESSAGES[r.reason ?? ""] ?? TAKE_MESSAGES.failed };

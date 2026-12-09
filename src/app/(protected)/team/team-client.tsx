@@ -388,7 +388,7 @@ function OfferCard({ offer }: { offer: TeamOffer }) {
       markCommittedWrite();
       setDone({ decision, at: Date.now() });
     } else setError(result.error);
-    if (!result.ok) router.refresh(); // FIELD-57014a reload-after-failure: no action render came back
+    router.refresh();
   }
 
   if (done) return <OfferDone title={offer.request_title} done={done} />;
@@ -677,6 +677,7 @@ function CaseCard({ teamCase, continuity, lifecycle, planStatus, gpNotice, asses
 // COND2-4 (ADR-102): the returning referral's level with its source and the referrer's date, shown only (no order).
 function ReviewTask({ caseId, reason, facts }: { caseId: string; reason: string | null; facts: ReturnReferralFacts | null }) {
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
+  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function done() {
@@ -685,6 +686,7 @@ function ReviewTask({ caseId, reason, facts }: { caseId: string; reason: string 
     const result = await completeCaseTask({ caseId, kind: "review_after_pause", idempotencyKey: crypto.randomUUID() });
     setPending(false);
     if (!result.ok) setError(result.error);
+    else router.refresh();
   }
   return (
     <li data-testid="review-after-pause" className="grid gap-1">
@@ -707,6 +709,7 @@ function ReviewTask({ caseId, reason, facts }: { caseId: string; reason: string 
 
 // ORD0-1/2: one step records that the doctor was informed (date, channel code; no free text) and closes the task.
 function GpInformedTask({ caseId }: { caseId: string }) {
+  const router = useRouter();
   const today = todayInZurich();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -730,6 +733,7 @@ function GpInformedTask({ caseId }: { caseId: string }) {
       return;
     }
     setOpen(false);
+    router.refresh();
   }
 
   return (
@@ -773,6 +777,7 @@ function GpInformedTask({ caseId }: { caseId: string }) {
 
 // J6 (PO brief): primary nurse and deputy per case; changing needs a reason; the measure is per client only.
 function Continuity({ teamCase, members, continuity }: { teamCase: TeamCase; members: Member[]; continuity: ContinuityRow | null }) {
+  const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -796,6 +801,7 @@ function Continuity({ teamCase, members, continuity }: { teamCase: TeamCase; mem
       return;
     }
     setEditing(false);
+    router.refresh();
   }
 
   return (
@@ -867,6 +873,7 @@ function Continuity({ teamCase, members, continuity }: { teamCase: TeamCase; mem
 function CarePlan({ caseId, items, assessment = null, canReview = false }: {
   caseId: string; items: PlanItem[]; assessment?: CaseAssessments | null; canReview?: boolean;
 }) {
+  const router = useRouter();
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -890,6 +897,7 @@ function CarePlan({ caseId, items, assessment = null, canReview = false }: {
       return;
     }
     setAdding(false);
+    router.refresh();
   }
 
   const [retiring, setRetiring] = useState<string | null>(null);
@@ -905,6 +913,7 @@ function CarePlan({ caseId, items, assessment = null, canReview = false }: {
       return;
     }
     setRetiring(null);
+    router.refresh();
   }
 
   return (
@@ -1005,6 +1014,7 @@ function CarePlan({ caseId, items, assessment = null, canReview = false }: {
 }
 
 function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessmentDone: boolean; members: Member[] }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1057,6 +1067,7 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
     setAfter(overlapNote(savedDay, overlapAfterSave(shown, result.overlap), today));
     setMemberAfter(memberOverlapNote(memberOverlapAfterSave(memberShown, result.memberOverlap), overlapMember(members, responsible)));
     setOpen(false);
+    router.refresh();
   }
 
   if (!open) {
@@ -1129,6 +1140,7 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
 }
 
 function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }) {
+  const router = useRouter();
   const [mode, setMode] = useState<"view" | "move" | "remove">("view");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1181,6 +1193,7 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
       setMemberAfter(memberOverlapNote(memberOverlapAfterSave(memberShown, result.memberOverlap), holder));
     }
     setMode("view");
+    router.refresh();
   }
 
   return (

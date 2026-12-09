@@ -7,8 +7,7 @@
 // - `complete` answered ok, the draft call throws → «Einsatz beendet. Ob der Bericht … ist nicht bestätigt.»; no
 //   navigation; the «Bericht anlegen» step stays on the card (the report section shows it while no draft is stored).
 // - `complete` answered ok, the draft is refused → the existing text; no navigation (as before).
-// - Otherwise: navigation to the visit's own day where BK-e1c says so; else nothing more: the command's response already
-//   carries the re-rendered page (`revalidatePath`, FIELD-57014a), so no second render.
+// - Otherwise: navigation to the visit's own day where BK-e1c says so, else reload (as before).
 import {
   COMPLETE_DRAFT_INTERRUPTED_TEXT,
   COMPLETE_DRAFT_RELOADED_TEXT,
@@ -78,8 +77,7 @@ export async function runVisitAction(action: FieldAction, deps: VisitActionDeps)
     hooks.refresh();
     return outcome;
   }
-  // FIELD-57014a: the status commands and the draft revalidate /field, so their answer already carries the fresh page;
-  // a client reload here would render it a second time.
   if (deps.afterCompleteHref && action === "complete") deps.push(deps.afterCompleteHref);
+  else hooks.refresh();
   return outcome;
 }

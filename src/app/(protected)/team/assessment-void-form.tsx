@@ -5,6 +5,7 @@
 // step (UX2-23 pattern): "Abbrechen" runs nothing, so no act and no audit row. The database decides who may (a
 // registered nurse of the case's team, provisional) and stores the preset text as shown. No colour above `info`.
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import ConfirmStep from "@/app/(protected)/admin/confirm-step";
 import { voidAssessment } from "@/features/assessment/commands";
@@ -13,6 +14,7 @@ import VoidReasonForm from "./assessment-void-fields";
 import { ErrorText } from "./error-text";
 
 export default function AssessmentVoidForm({ recordId, onClose }: { recordId: string; onClose: () => void }) {
+  const router = useRouter();
   const [choice, setChoice] = useState<VoidChoice | null>(null);
   const [text, setText] = useState("");
   const [asking, setAsking] = useState(false);
@@ -36,6 +38,7 @@ export default function AssessmentVoidForm({ recordId, onClose }: { recordId: st
       return;
     }
     onClose();
+    router.refresh();
   }
 
   return (
