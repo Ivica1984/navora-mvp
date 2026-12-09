@@ -51,6 +51,7 @@ export default function QualitySection({
     if (outcome.kind !== "done") return;
     setMode("idle");
     onHoldClosed?.();
+    router.refresh();
   }
   const showHold = (mode === "hold" || (holdRequested && mode === "idle")) && !openHold;
   const closeHold = () => { setMode("idle"); onHoldClosed?.(); };
