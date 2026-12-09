@@ -23,12 +23,53 @@ export function weekCell(page: Page, date: string, station: string, shift: strin
 export async function chooseStation(page: Page, station: string): Promise<void> {
   const view = page.getByTestId("heim-station-view");
   const select = page.getByTestId("heim-station-select");
+  const reload = { used: false };
+  await settleStationView(page, view, station, reload);
   if ((await view.getAttribute("data-station")) !== station) {
     await select.selectOption({ label: station });
     await page.getByTestId("heim-station-show").click();
+    await settleStationView(page, view.and(page.locator(`[data-station=${JSON.stringify(station)}]`)), station, reload);
   }
   await expect(view).toHaveAttribute("data-station", station);
   await expect(select.locator("option:checked")).toHaveText(station);
+}
+
+/**
+ * STG-SMK-H18 (`po` 2026-12-09 12:39, inside STG-SMK-HANG; `eng` proposal on #2352). When `institution_plan` cannot be
+ * read (staging: statement timeout 57014), /heim shows the fail-closed line «Der Plan konnte nicht geladen werden.» with
+ * «Erneut laden» (STG-DB-57014 criterion 6) and no station view. Before, `chooseStation` read `data-station` of a view
+ * that never came, without a time limit, so smoke path 18 hung for its whole 15-min test timeout. Now the helper waits
+ * at most `STATION_SETTLE_MS` for the station view (`target`) or that line; on the line it presses the product's own
+ * «Erneut laden» once per helper call (no loop, no silent retry) and waits once more; otherwise it fails with a named
+ * message. A test that reaches the station view sees exactly the assertions it saw before.
+ */
+const STATION_SETTLE_MS = 30_000;
+
+async function settleStationView(page: Page, target: Locator, station: string, reload: { used: boolean }): Promise<void> {
+  const unavailable = page.getByTestId("heim-plan-unavailable");
+  const where = () => `station «${station}», ${new URL(page.url()).pathname}${new URL(page.url()).search}`;
+  try {
+    await expect(target.or(unavailable).first()).toBeVisible({ timeout: STATION_SETTLE_MS });
+  } catch (cause) {
+    throw new Error(
+      `STG-SMK-H18: /heim showed neither the station view nor the plan-unavailable line within ${STATION_SETTLE_MS / 1000} s (${where()})`,
+      { cause },
+    );
+  }
+  if (await target.first().isVisible()) return;
+  if (reload.used) {
+    throw new Error(`STG-SMK-H18: /heim shows «Der Plan konnte nicht geladen werden.» again after the one «Erneut laden» of this step (${where()}); institution_plan read failed (STG-DB-57014)`);
+  }
+  reload.used = true;
+  await page.getByTestId("heim-plan-reload").click();
+  try {
+    await expect(target.first()).toBeVisible({ timeout: STATION_SETTLE_MS });
+  } catch (cause) {
+    throw new Error(
+      `STG-SMK-H18: no station view ${STATION_SETTLE_MS / 1000} s after one «Erneut laden» on «Der Plan konnte nicht geladen werden.» (${where()}); institution_plan read failed (STG-DB-57014)`,
+      { cause },
+    );
+  }
 }
 
 /** The stations the station choice offers (HEIM-ACL: a station role gets only hers). */
