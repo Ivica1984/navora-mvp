@@ -1228,6 +1228,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Open (AUT-359, medium):** before any real team, membership changes must be the team's own (mandated member invites and removes, audited), not the founder's. **Open (AUT-360, AUT-361, low):** night-job status on production read by the CI; one seed generator for CI and PROD3.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**One guard for every stored write; Design A visual only (`aia` 2026-12-09 19:32, review 159):**
+- **Control proposed (AUT-362, medium):** one page-level committed-write guard on `/field` and `/team` (option (A) on #2359), so no stored act is ever shown as undone without a mark. Signal sites keep wording and next step (`cra`). One team-level count of waiting and stale phases per write kind (no person). Fixed screen state, no model. Absorbs AUT-357 and AUT-358.
+- **Control supported (FE-162, YD-4):** signals unchanged in position, colour and wording by test; confirmation per line unchanged. The no-accept-all rule (§8) holds under the new look.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1388,3 +1393,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-08 20:18 | `aia` | §12: block «Travel orders equals, never decides suitability»: AUTOPLAN-2 contract input supported (continuity before distance, same team only, no figure, version bump), idle colleague not ranked last (AUT-354), AUT-345 + AUT-352 in the same slice (AUT-353). No agent added or removed |
 | 2026-12-09 08:18 | `aia` | §12: block «Saved means shown as saved»: FIELD-57014a-F1 card guard supported (AUT-338/AUT-341 in build), `/team` guarantee by test (AUT-357), team-level count of stale lines (AUT-358). No agent added or removed |
 | 2026-12-09 14:17 | `aia` | §12: block «Production with synthetic data; membership owned by the team»: PROD CI-only controls and F1-FOCUS supported, team-owned membership before a real team (AUT-359), night-job status and one seed generator (AUT-360, AUT-361). No agent added or removed |
+| 2026-12-09 19:32 | `aia` | §12: block «One guard for every stored write; Design A visual only»: page-level committed-write guard proposed (AUT-362, absorbs AUT-357, AUT-358), YD-4 signal and per-line confirmation tests supported. No agent added or removed |
