@@ -71,7 +71,7 @@ import { catchInterruption, correctionIntent, fieldStateKey, heldAfterOutcome, k
 import { runVisitAction } from "@/features/field/visit-action";
 import InterruptedAlert from "./interrupted-alert";
 import CommittedLine, { useCommittedGuard } from "./committed-line";
-import type { FieldCommitted } from "@/features/field/committed-guard";
+import { committedAt, correctionGuardKey, type CorrectionTarget, type FieldCommitted } from "@/features/field/committed-guard";
 import type { CountersignItem, DoorNote, ReturnedItem, SafetyAlert, SafetyAlertHistoryEntry, TeamOpenReport } from "@/features/field/queries";
 import { AccessRow, SafetyAlertRow } from "@/components/door/SafetyAlertForm";
 import type { CoverOffer, MyCover } from "@/features/cover/queries";
@@ -968,6 +968,13 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
   const eventKey = fieldStateKey(event.at, event.corrected, event.recorded_at, event.reason);
   // PO amendment 09:39, decision 1 (a): one key per correction intent, kept until a definitive answer.
   const heldKey = useRef<HeldIntentKey | null>(null);
+  // F1-CORR (PO 2026-12-09 15:39): an ok correction, with the row's stored key at the tap and the values it stored. While
+  // the row still shows that key (and not yet the stored correction), the guard line marks it: one bounded reload, then
+  // the stale line with the reload button. Never the old time without a mark.
+  const [committed, setCommitted] = useState<FieldCommitted | null>(null);
+  const [target, setTarget] = useState<CorrectionTarget | null>(null);
+  // FIELD-57014a bounded-reload: at most one reload, only if the carried render has not arrived after the bound.
+  const committedNow = useCommittedGuard(committed, setCommitted, correctionGuardKey(eventKey, event, target), () => router.refresh());
 
   async function save(form: FormData) {
     if (!event.id) return;
@@ -981,6 +988,7 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
     const eventId = event.id;
     const held = keyForIntent(heldKey.current, correctionIntent(eventId, correctedAt, reason), () => crypto.randomUUID());
     heldKey.current = held;
+    setCommitted(null);
     const outcome = await runFieldStep(
       "correct_time",
       eventKey,
@@ -990,6 +998,9 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
     heldKey.current = heldAfterOutcome(held, outcome);
     if (outcome.kind !== "done") return;
     setEditing(false);
+    // F1-CORR: no second refresh (57014a: one render per write); the guard reloads once only if the carried render is late.
+    setTarget({ at: correctedAt, reason });
+    setCommitted(committedAt("correct_time", eventKey, true));
   }
 
   return (
@@ -1005,7 +1016,7 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
             </span>
           )}
         </p>
-        {!editing && !locked && event.id && (
+        {!editing && !locked && event.id && !committedNow && (
           <button
             type="button"
             onClick={() => setEditing(true)}
@@ -1015,6 +1026,7 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
           </button>
         )}
       </div>
+      <CommittedLine committed={committedNow} testId="correction-committed" className="mt-2" />
       {editing && (
         // AUT-256 / FIELD-ERR-F2: submitted without a form action, so the typed reason stays after a throw or refusal.
         <form method="post"
