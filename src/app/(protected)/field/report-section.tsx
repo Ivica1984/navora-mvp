@@ -86,17 +86,16 @@ export default function ReportSection({
       // FIELD-ERR-F1: the button is free again, nothing is claimed, the stored state is reloaded; the form keeps its text
       // (AUT-256: the forms submit through onSubmit, so React's form-action reset never clears it).
       setInterrupted({ kind, key: failedKey });
-      router.refresh();
+      router.refresh(); // FIELD-57014a reload-after-failure: no action render came back
       return;
     }
     if (outcome.kind === "refused") {
       setError(outcome.error);
       // CSR1 / CGR-02: a refusal means the report or its facts are not what the card shows; reload them.
-      router.refresh();
+      router.refresh(); // FIELD-57014a reload-after-failure: no action render came back
       return;
     }
     setMode("idle");
-    router.refresh();
   }
 
   /** AUT-256: submit without a form action, so a failed save never resets the typed text. */
