@@ -24,12 +24,15 @@ import {
 } from "@/features/orders/team-commands";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 import { markCommittedWrite } from "@/lib/ui/committed-write";
+import { WriteCommittedLine, useWriteGuard, type WriteGuard } from "@/lib/ui/write-guard";
 
 export const SHIFT_OFFERS_UNAVAILABLE = "Schichtangebote konnten nicht geladen werden, bitte neu laden.";
 
 /** `offers === null`: the list read failed (ORDER-F1-F3 (c)); only this section says so, the rest of /team stands. */
 export default function ShiftOffersSection({ offers }: { offers: TeamShiftOffer[] | null }) {
   const [notice, setNotice] = useState<string | null>(null);
+  // F1-GUARD: one guard for the section; a card may change or leave the list once the carried render lands.
+  const guard = useWriteGuard();
   return (
     <section aria-labelledby="shift-offers-heading" className="grid gap-3" data-testid="shift-offers">
       <h2 id="shift-offers-heading" className="text-lg font-bold">Schichtangebote</h2>
@@ -41,6 +44,7 @@ export default function ShiftOffersSection({ offers }: { offers: TeamShiftOffer[
           </button>
         </div>
       )}
+      <WriteCommittedLine guard={guard} />
       {offers === null && (
         <p role="alert" data-testid="shift-offers-failed" className="rounded-lg border border-rose-300 bg-rose-50 p-2 text-sm font-semibold text-rose-800">
           {SHIFT_OFFERS_UNAVAILABLE}
@@ -51,7 +55,7 @@ export default function ShiftOffersSection({ offers }: { offers: TeamShiftOffer[
         <ul className="grid gap-3" aria-label="Schichtangebote">
           {offers.map((o) => (
             <li key={`${o.row.order_id}-${o.row.team_id}`}>
-              <ShiftOfferCard offer={o} onNotice={setNotice} />
+              <ShiftOfferCard offer={o} onNotice={setNotice} guard={guard} />
             </li>
           ))}
         </ul>
@@ -97,7 +101,7 @@ function ConfirmStep({ words, busy, onConfirm, onBack }: { words: ConfirmStepWor
   );
 }
 
-function ShiftOfferCard({ offer, onNotice }: { offer: TeamShiftOffer; onNotice: (text: string) => void }) {
+function ShiftOfferCard({ offer, onNotice, guard }: { offer: TeamShiftOffer; onNotice: (text: string) => void; guard: WriteGuard }) {
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const { row, view } = offer;
   const [pending, setPending] = useState<string | null>(null);
@@ -108,12 +112,14 @@ function ShiftOfferCard({ offer, onNotice }: { offer: TeamShiftOffer; onNotice: 
   async function run(op: string, call: () => Promise<OfferCommandResult>) {
     setPending(op);
     setError(null);
+    const tap = guard.tap();
     const r = await call();
     setPending(null);
     setStep(null);
     if (r.status) onNotice(r.status);
     // TEAM-HYDRATE H4: a committed command lets the route's error boundary say «gespeichert» if the reload fails.
     if (r.ok) markCommittedWrite();
+    if (r.ok) guard.committed(tap);
     if (!r.ok && r.error) setError(r.error);
   }
 

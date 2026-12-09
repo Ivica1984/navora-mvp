@@ -116,19 +116,24 @@ function ClosedCase({ item }: { item: CaseLifecycle }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // F1-GUARD: after an ok reopen, the saved line while the carried render has not landed.
+  const guard = useWriteGuard();
   return (
     <article aria-label={`Abgeschlossen ${item.client_name ?? ""}`} className="rounded-xl bg-white p-3 text-sm shadow-sm">
       <p className="font-semibold">{item.client_name ?? "Klient:in"} · {item.team_name}</p>
       <p className="text-xs text-stone-600">Abgeschlossen: {REASON_LABEL[item.last_reason ?? ""] ?? item.last_reason}</p>
       {error && <p role="alert" className="font-semibold text-rose-800">{error}</p>}
+      <WriteCommittedLine guard={guard} />
       {!open ? (
         <button type="button" onClick={() => setOpen(true)} className="mt-1 min-h-11 px-1 font-semibold underline underline-offset-4">Wiedereröffnen</button>
       ) : (
         <form action={async (f) => {
           setPending(true);
+          const tap = guard.tap();
           const result = await reopenCase({ caseId: item.case_id, reason: String(f.get("reason") ?? ""), idempotencyKey: crypto.randomUUID() });
           setPending(false);
           if (!result.ok) return setError(result.error);
+          guard.committed(tap);
         }} className="mt-1 grid gap-2">
           <label className="grid gap-1 text-xs font-semibold">
             Begründung

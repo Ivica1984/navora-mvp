@@ -5,6 +5,7 @@ import { planFromCarePlan, setAutoPlanning, setCarePlanSchedule } from "@/featur
 import type { PlanStatus } from "@/features/planning/queries";
 import { BLOCKED_LABEL, WEEKDAYS, describeSchedule, orderNotice, scheduleError, type Schedule } from "@/features/planning/rules";
 import { useHydrated } from "@/lib/ui/use-hydrated";
+import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 
 export type ScheduledItem = Schedule & { id: string; service: string; category: string; minutes: number };
 
@@ -21,6 +22,8 @@ export default function AutoPlan({ caseId, status, items }: { caseId: string; st
   const [notes, setNotes] = useState<string[]>([]);
   const [toggling, setToggling] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
+  // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
+  const guard = useWriteGuard();
   const on = status?.auto_planning ?? true;
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Zurich" });
   const notice = orderNotice(status?.b_until ?? null, items, today);
@@ -28,9 +31,11 @@ export default function AutoPlan({ caseId, status, items }: { caseId: string; st
   async function run(call: () => Promise<{ ok: boolean; error?: string; notes?: string[] }>, after?: () => void) {
     setPending(true);
     setError(null);
+    const tap = guard.tap();
     const result = await call();
     setPending(false);
     if (!result.ok) return setError(result.error ?? "Konnte nicht gespeichert werden.");
+    guard.committed(tap);
     setNotes(result.notes ?? []);
     after?.();
   }
@@ -67,6 +72,7 @@ export default function AutoPlan({ caseId, status, items }: { caseId: string; st
         ))}
       </ul>
 
+      <WriteCommittedLine guard={guard} />
       {error && <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>}
       {notes.length > 0 && (
         <ul className="list-disc pl-5 text-xs text-emerald-900/80" aria-label="Hinweise zur Planung">

@@ -71,7 +71,12 @@ const OWN_RUN = [
   "src/app/(protected)/field/absence-section.tsx",
   "src/components/door/SafetyAlertForm.tsx",
   "src/components/lifecycle/InterruptionFollowupForm.tsx",
+  "src/app/(protected)/team/assessment-section.tsx",
+  "src/app/(protected)/team/auto-plan.tsx",
+  "src/app/(protected)/team/plan-review-button.tsx",
 ];
+// Sites that use the guard of the section around them (the form closes, or the card may leave the list).
+const PARENT_GUARD = ["src/app/(protected)/team/assessment-void-form.tsx", "src/app/(protected)/team/shift-offers-section.tsx"];
 const STEP_HOOK = [
   "src/app/(protected)/field/absence-section.tsx",
   "src/app/(protected)/field/cover-section.tsx",
@@ -91,6 +96,13 @@ describe("F1-GUARD: wiring", () => {
     const source = readFileSync(file, "utf8");
     expect(source).toMatch(/const tap = guard\.tap\(\);/);
     expect(source).toMatch(/guard\.committed\(tap\)/);
+  });
+
+  it.each(PARENT_GUARD)("%s reports the ok answer to the guard it is given", (file) => {
+    const source = readFileSync(file, "utf8");
+    expect(source).toMatch(/guard: WriteGuard|guard\?: WriteGuard/);
+    expect(source).toMatch(/const tap = guard(\.tap\(\)| \? guard\.tap\(\) : null);/);
+    expect(source).toMatch(/guard\??\.committed\(tap\)/);
   });
 
   it.each(STEP_HOOK)("%s passes the guard to runFieldStep", (file) => {

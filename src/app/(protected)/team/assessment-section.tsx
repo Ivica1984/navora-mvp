@@ -28,6 +28,7 @@ import {
 import { memberLabel } from "@/features/team/rules";
 import AssessmentVoidForm from "./assessment-void-form";
 import { ErrorText } from "./error-text";
+import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 
 type Member = { user_id: string; qualification: string | null; me: boolean; name?: string | null };
@@ -66,6 +67,8 @@ export default function AssessmentSection({
   const [mode, setMode] = useState<{ kind: "new" } | { kind: "supersede"; record: AssessmentRecord } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
+  const guard = useWriteGuard();
   const records = view?.records ?? [];
   // ASM1-C6 (3): each voided record as the void only (the reader returns no field of it).
   const voided = view?.voided_records ?? [];
@@ -88,6 +91,7 @@ export default function AssessmentSection({
   async function submit(form: FormData) {
     setPending(true);
     setError(null);
+    const tap = guard.tap();
     const result = await recordAssessment({
       caseId,
       assessmentDate: String(form.get("assessment_date") ?? ""),
@@ -109,18 +113,21 @@ export default function AssessmentSection({
       setError(result.error);
       return;
     }
+    guard.committed(tap);
     setMode(null);
   }
 
   async function confirm(recordId: string) {
     setPending(true);
     setError(null);
+    const tap = guard.tap();
     const result = await confirmAssessment({ recordId, idempotencyKey: crypto.randomUUID() });
     setPending(false);
     if (!result.ok) {
       setError(result.error);
       return;
     }
+    guard.committed(tap);
   }
 
   const prefill = mode?.kind === "supersede" ? mode.record : null;
@@ -205,7 +212,7 @@ export default function AssessmentSection({
             </button>
           )}
         </div>
-        {voiding === r.id && <AssessmentVoidForm recordId={r.id} onClose={() => setVoiding(null)} />}
+        {voiding === r.id && <AssessmentVoidForm recordId={r.id} onClose={() => setVoiding(null)} guard={guard} />}
       </li>
     );
   }
@@ -238,6 +245,7 @@ export default function AssessmentSection({
       )}
       {/* UX2-30 (3) (UXR-58): the screen's one error line (UX2-14 changes it in one place). */}
       <ErrorText message={error} testId="assessment-error" />
+      <WriteCommittedLine guard={guard} />
       {mode === null ? (
         <button type="button" onClick={() => setMode({ kind: "new" })} className="mt-1 min-h-11 px-2 font-semibold underline">
           Bedarfsabklärung erfassen
