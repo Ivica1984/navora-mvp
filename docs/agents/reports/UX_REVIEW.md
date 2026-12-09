@@ -4,6 +4,32 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-09 20:44 CET · `uxa`: gate on RN-1b #2389 `0b2ba9d1` (clear, simulation); UXR-425
+
+**Start.** The PO started this gate in its 20:39 run (FE-089 (2), FE-097 (1)) and asked for `uxa-gate: #2389 0b2ba9d1` (RN-1b «Yunelora in all visible app texts», FE-155, FE-159; contract `po` 15:39 on #2364). Since my 18:15 section, `recovery/main` has the PO merges #2387, #2388 and #2390 (docs only). Other open PRs that change screens: #2395 (F1-GUARD) and #2374 (F1-FOCUS). Neither has been asked for a gate yet, and I did not review them in this run.
+
+**Read:** `git diff recovery/main...origin/feature/rn-1b-yunelora-texts -- src public supabase/migrations` (all 42 changed strings), `docs/engineering/RENAME_YUNELORA_RN1B.md` on the branch, `AppShell.tsx:44,48` (RN-1a). I ran no test. The CI states are as `po` reported them in the gate start (`ci` 48377575960 all success, e2e 330 passed, pgTAP 227 ok).
+
+**Screenshots:** not viewed. The network allowlist refused the `ui-screenshots` download again (artifact 16322152703, `ci` 48377575960; it blocks the artifact storage host). Review from the code.
+
+### Gate RN-1b (#2389 `0b2ba9d1`): clear
+
+Gate line [#2389 7563556351](https://github.com/Ivica1984/navora-mvp/pull/2389#issuecomment-7563556351): `uxa-gate: #2389 0b2ba9d1 clear`, gate «Simulation, synthetic data».
+
+- Only the name changes in every string. I found no change to layout, class, function or flow in the `src` diff. No user-visible «NAVORA» remains outside the kept list (export header, identifiers, comments, test titles; FE-155 (4), RN-3). The new guard `tests/unit/rn-1b-visible-name.test.ts` covers this.
+- (1) «Yunelora-Zugang», «-Administration», «-Seite», «-Betriebsverantwortung»: correct compounds with a proper name. Keep them (design system §4, version 168).
+- (2) «Bitte Yunelora melden.»: understandable. It is no worse than before, so it is not a gate condition. A text-only option in this PR: «Bitte an Yunelora melden.» The open point is UXR-425.
+- (3) Sign-in heading «Bei Yunelora anmelden» (`text-2xl`, card at most 460 px wide): from the code, it fits on one line at 390 px and matches the sidebar and the tab title. The images themselves are UNKNOWN to me (not viewed).
+- Texts seen outside the app (push text, notification title, `push/rules.ts:8`, `sw.js:3,11`): only the name changed, and the content is still fixed and has no client data. The working-time notice wording is with `lca`, as the PO asked.
+
+### Findings
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-425 | `/orders` order list cap lines, ordering party (home, organisation) | low | Both cap lines end with «Bitte Yunelora melden.», but no channel is named, and the user cannot tell whom to tell or how. Without a preposition the sentence can also be read as «report Yunelora». This is older than RN-1b (it was «Bitte NAVORA melden.»); RN-1b only changes the name. | #2389 `0b2ba9d1`, `src/features/orders/rules.ts:41,52` | §1 «what action to take next»; §4 one product name (version 168) | Short term, text only: «Bitte an Yunelora melden.» Then name the real channel in the sentence, or link it. Which channel that is (who receives the report, by which route) is UNKNOWN; `po` must answer. Unit test: the cap line contains the channel text agreed by `po`. | report |
+
+No severe or high finding; no issue opened. **Closed:** none. UXR-423 and UXR-424 are still OPEN (placement `po`).
+
 ---
 
 ## 2026-12-09 18:15 CET · `uxa`: records the F1-CORR gate (#2382 `f1f50a52`, clear, simulation); RN-1a read; UXR-423, UXR-424; benchmark save confirmation
