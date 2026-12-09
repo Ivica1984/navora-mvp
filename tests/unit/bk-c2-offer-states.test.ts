@@ -198,7 +198,7 @@ describe("team side (template §3, UXR-221, CGR-230, UXR-222, AUT-132, CGR-234 (
 
   it("UXR-228: the footer says when the client reads «Gedeckt»", () => {
     expect(TAKE_FOOTER).toBe(
-      "Beim Übernehmen prüft NAVORA alle Bedingungen für die gewählte Person erneut. ‹Gedeckt› sieht der Auftraggeber, wenn diese Person geprüft ist und, falls ihr jemand anderen wählt, bestätigt hat.",
+      "Beim Übernehmen prüft Yunelora alle Bedingungen für die gewählte Person erneut. ‹Gedeckt› sieht der Auftraggeber, wenn diese Person geprüft ist und, falls ihr jemand anderen wählt, bestätigt hat.",
     );
   });
 

@@ -155,7 +155,7 @@ export function readMyContractEnd(raw: unknown): MyContractEnd | null {
 }
 
 export function myContractEndText(c: MyContractEnd): string {
-  return `Dein Vertrag endet am ${dayLabel(c.end_date)}. Ab ${dayLabel(c.access_ends_on)} hast du keinen Zugang mehr zu NAVORA. Exportiere vorher deine bestätigten Arbeitstage.`;
+  return `Dein Vertrag endet am ${dayLabel(c.end_date)}. Ab ${dayLabel(c.access_ends_on)} hast du keinen Zugang mehr zu Yunelora. Exportiere vorher deine bestätigten Arbeitstage.`;
 }
 
 /** LEAVE1-6 / ADM2-6: the text before her contract start. */

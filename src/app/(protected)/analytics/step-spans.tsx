@@ -23,7 +23,7 @@ export default function StepSpans({ kpis, hypotheses, spans, periodLabel }: {
       <header className="grid gap-1">
         <h2 className="text-xl font-bold">Wo die Nicht-Pflegezeit hingeht</h2>
         <p className="text-sm text-stone-600">
-          Wie lange jeder Schritt dauert, den NAVORA schon mit Zeitpunkten erfasst: Median pro Team und Monat, mit Basis. Keine
+          Wie lange jeder Schritt dauert, den Yunelora schon mit Zeitpunkten erfasst: Median pro Team und Monat, mit Basis. Keine
           neue Erfassung, nie pro Pflegeperson, kein Richtwert. Weniger als 5 Fälle: «zu wenig Daten».
         </p>
       </header>

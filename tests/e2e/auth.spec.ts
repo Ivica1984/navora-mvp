@@ -33,7 +33,9 @@ test.describe("without a session", () => {
     test(`${path} redirects to /login`, async ({ page }) => {
       await page.goto(path);
       await expect(page).toHaveURL(/\/login$/);
-      await expect(page.getByRole("heading", { name: "Bei NAVORA anmelden" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Bei Yunelora anmelden" })).toBeVisible();
+      // RN-1b (FE-155): the browser tab names the product.
+      await expect(page).toHaveTitle("Yunelora");
     });
   }
 

@@ -3,12 +3,13 @@ import type { Metadata } from "next";
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import { connection } from "next/server";
+import { PRODUCT_NAME } from "@/lib/brand";
 import { runningVersion, versionLine } from "@/lib/version";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "NAVORA",
-  description: "NAVORA – Plattform für selbstorganisierte Pflegeteams (Staging, synthetische Daten)",
+  title: PRODUCT_NAME,
+  description: `${PRODUCT_NAME} – Plattform für selbstorganisierte Pflegeteams (Staging, synthetische Daten)`,
   robots: { index: false, follow: false },
 };
 

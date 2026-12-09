@@ -89,7 +89,7 @@ export default function AdminClient({ data, push = null, evaluator = [], outside
         </header>
         {!data ? (
           <p data-testid="admin-denied" className="rounded-xl border border-stone-300 bg-white p-4">
-            Diese Seite ist der NAVORA-Administration vorbehalten.
+            Diese Seite ist der Yunelora-Administration vorbehalten.
           </p>
         ) : (
           <>
@@ -392,7 +392,7 @@ function Invitations({ data }: { data: AdminData }) {
       </form>
       <p className="text-xs text-stone-600" data-ref="D-26">
         Die Einladung gilt 14 Tage. Meldet sich die Person mit dieser E-Mail an, wird sie Mitglied mit Rolle, Team und Qualifikation.
-        Das Benutzerkonto und die Einladungs-E-Mail richtet vorerst die NAVORA-Betriebsverantwortung ein (Entscheid offen).
+        Das Benutzerkonto und die Einladungs-E-Mail richtet vorerst die Yunelora-Betriebsverantwortung ein (Entscheid offen).
       </p>
       <Feedback error={localError ?? error} notice={notice} />
       <ul className="grid gap-1 text-sm" aria-label="Offene Einladungen">
