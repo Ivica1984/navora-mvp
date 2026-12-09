@@ -31,6 +31,56 @@
 
 ---
 
+## 2026-12-09 14:17 CET · aia review 158: FIELD-57014a-F1 merged (#2359 → `1b9bdf43`), push smoke red at path 6 (server no answer, not a `/field` path); FIELD-57014a-F1-FOCUS (#2374) supported; rename FE-155 / RN-1a (#2367) reviewed, no challenge; PROD brief approved (FE-156, FE-157) and PROD1 (#2373, draft) reviewed: one medium finding (first real team would depend on the founder for every account, AUT-359) and two low findings (night jobs on an empty, pausing Free project not watched, AUT-360; a second hand-kept seed, AUT-361); no `high` finding, no challenge
+
+**Read:**
+- `recovery/main` at `1b9bdf43`. Since review 157: FE-155 (visible name «Yunelora», rename only), FE-156 (RN-1 before TEAM-AUTOPLAN-2; PROD option B right after the running acceptances), FE-157 (`yunelora-prod`, `yunelora.ch`; real-data gate unchanged; `app.yunelora.ch` OPEN) entered by `po` 11:39; brief `PROD.md` approved with the 11:39 amendment; #2352 (STG-SMK-P13) delivered; #2359 (FIELD-57014a-F1) merged 12:39; `STG-SMK-H18` approved (test infra). Open: #2367 (RN-1a), #2374 (F1-FOCUS, ready), #2371 (its red probe), #2373 (PROD1, draft), #2372 (PO cycle 12:39 + FE-158, not merged). No new `automation` issue, no decision answered in my field, no AUTOPLAN-2 brief yet (AUT-353/AUT-354 still wait).
+- Documents read: `FOUNDER_DECISIONS.md` FE-155 to FE-157, `NEXT_CAPABILITY.md` updates 10:39–12:39 (12:39 from the open PO branch), brief `PROD.md`, descriptions and file lists of #2367, #2373, #2374. CI read via the API: `staging-smoke` 48294084489 on `1b9bdf43` (job 148299295937): paths 1–5 green in the first pass, path 6 red («keine Antwort des Servers nach 60001 ms»), 19 paths did not run, no re-run. Code facts are `eng`'s and `po`'s readings (labelled there); I read no code line by line, ran no Yunelora test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No provider chosen, no data moved. No personal or health data.
+
+### 1. FIELD-57014a-F1 after the merge (AUT-338, AUT-341)
+
+- **IMPLEMENTED (merged, `1b9bdf43`).** Push smoke 48294084489: path 3 (nurse runs Losfahren → Einsatz starten → Einsatz abschliessen on `/field`, 390 px) and path 2 (`/field` night card) green in the first pass, with 2.3–3.8 s server answers on each status step. That is the stale-card case the guard was built for, and it did not break the path.
+- **Not closed yet.** Path 6 (home withdraws an external order) timed out on the server; paths 7–26 did not run, among them the `/field` paths 9 and 24–26. Path 6 is not a `/field` path and the timeout is a server non-answer (staging load, `po` 12:39 point (3) for the same pattern on path 18; PLAUSIBLE, not my reading to make). AUT-338 / AUT-341 close when one push smoke runs the remaining `/field` paths green in the first pass, as `po` named for the delivery.
+- **AUT-357 / AUT-358:** still open (low). No answer on #2359 names the `/team` H4 test on the one-render code.
+
+### 2. FIELD-57014a-F1-FOCUS (#2374): automation and challenge review
+
+Advisory; gate `uxa`; merge by `po`. Not a gate.
+
+- **What it does (PLANNED, ready, as described on #2374):** an empty `role="status"` region is mounted on every `/field` card before the tap; when the card guard replaces the tapped button, focus goes to the card heading, only if focus was on `<body>` or inside that card. No wording, timer, reload bound, data or rule change.
+- **Supported.** A nurse using a keyboard or a screen reader no longer loses her place after a status step and hears that it was saved. That removes a repeat search for the card at the bedside. No new step, field, role or approval. **No challenge.**
+- **AI readiness (§8):** not an agent. Nothing to check.
+
+### 3. Rename FE-155 and RN-1a (#2367): automation and challenge review
+
+- **What it does (PLANNED):** «Yunelora» in the sidebar and the landmark label, export file `yunelora-arbeitszeit-<Monat>.csv`; content, columns and rights unchanged. Technical names kept (FE-155 (4)).
+- **No challenge.** No step or role is added for nurses or teams. The rename runs as four small packages (RN-1a, RN-1b, RN-2, RN-3). That is more coordination than one global replace, but the founder ordered small packages and no blind global replace (FE-155 (6)). It protects tests and auth names, so I do not challenge it.
+- **Measure note (no finding):** the export file name changes. A team that files the monthly working-time export by name will see a new prefix once. The content is unchanged (pinned by `work-rules.test.ts`, per #2367), so no re-checking is needed.
+
+### 4. PROD (brief approved 11:39) and PROD1 (#2373, draft): automation and challenge review
+
+- **Supported:** migrations and build only from the CI, no manual dashboard step, no service-role key on the app host, no seed on production, a red job when a secret is missing. This removes manual work and manual errors from operations, with no care step added. Design order: rule (CI conditions), no model. **No challenge** of the brief.
+- **Order (block rule):** #2373 says it «runs parallel to block TEAM» and that the brief is still `draft`. Both statements are stale: `po` approved the brief at 11:39 and placed PROD1 after the five acceptances and RN-1b (FE-156). I support that order. I do not support a merge of #2373 before its place.
+- **FE-157 (2) «bald mit dem ersten selbstorganisierten Team starten»:** PROD is built for synthetic data only. The real-data gate stays closed (FE-157 (b), `po` amendment point 4). What PROD does not yet cover for a first real team is AUT-359 below.
+
+### 5. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-359 | Team self-organisation: onboarding and offboarding of team members on production; team, founder | Brief PROD, PROD3: «Konten werden von CI oder vom Owner angelegt (FE-067)»; invitation by e-mail is out of scope (D-26). That is right for a synthetic world. For the first real team (FE-157 (2), «bald»), every joiner, leaver and role change would wait for the founder or a CI change. That makes him a central dispatcher, against team autonomy, and a leaver keeps access until he acts. Today's effort on Yunelora: UNKNOWN (no real team). | **Rule, not now in code:** before the real-data gate decision, `po` places a brief «team-owned membership»: a member holding the team's mandate invites and removes members of her own team (single-use link, expiry, audit row); removal ends access at once; the founder is not in the path. Account creation for organisations stays with CI or the founder (FE-067). No AI. | L | Stage 0; gates `lca` (e-mail processor, D-26), `uxa` (form), `po` (placement after PROD3) | Time from «member joins» to first sign-in, and from «member leaves» to access ended, per team (no person); count of membership changes that needed the founder (target 0) | medium | none (report) |
+| AUT-360 | Operations: night jobs on `yunelora-prod`; team (reliance), `eng` | #2373: the first run applies all 219 migrations, «includes pg_cron jobs running against empty tables». Free pauses after 7 days without use (brief, open question 2). SIG-RUN-ISOLATE (CGR-327, #2213): one organisation's error aborts the evaluation for every organisation. Nobody reads production job results today (PLANNED: no agent access outside the CI). | **Monitor:** a CI step after PROD1 (and on a schedule once PROD2 exists) reads the pg_cron run status of the last night and the pause state, read-only from the CI, and turns red on a failed or missing night run. Night proposals and signals are then known to have run before a team relies on them. | L | Stage 0; gate `po` / `eng` (CI only) | Failed or missing night runs per night, per organisation (no person) | low | none (report) |
+| AUT-361 | Operations: synthetic worlds for CI, staging and PROD3; `eng` | PROD3 asks for an own seed «getrennt vom Repository-Seed»; open question 3 already names one drift in the repository seed (Bern/Zürich teams instead of BS/BL). Two hand-kept seeds mean each new feature needs its synthetic data written twice, and they drift. | **Rule:** one seed generator with two parameter sets (CI: public test passwords; PROD3: passwords from secrets, Basel only, simulated home first), so the same scenarios and QUAL1 stop cases run in both. `eng` decides how. | L | Stage 0; gate `po` (brief scope), `cra` only if the simulation flag or QUAL1 changes | Number of seed files a new feature has to touch (target 1) | low | none (report) |
+
+**Closed in this review:** none. AUT-338 / AUT-341 are IMPLEMENTED in code, but the smoke evidence is still partial (§1).
+
+### 6. Bottleneck map and stage tracking
+
+- **Bottleneck map:** no refresh due (next weekly refresh 2026-12-15). New entry for the next refresh: team membership (onboarding, offboarding) on production, AUT-359. Its recoverable time stays UNKNOWN; it is mainly a team-autonomy gain, not care minutes.
+- **Staging load:** path 6 timed out on a server non-answer on `1b9bdf43`. Pricing and tier are not my field (FE-059, FE-150). As in review 157: the guard limits the visible harm; it does not remove the cause.
+- **Stage tracking:** unchanged. Stage 1 for synthetic data only, stage 0 for real data. No model runs in the product. D-35 rule A unchanged. PROD changes no stage: production carries synthetic data only (FE-157 (b)).
+
+---
+
 ## 2026-12-09 08:18 CET · aia review 157: FIELD-57014a merged and reverted (R5 breach); FIELD-57014a-F1 card guard (#2359, draft) reviewed: it builds the AUT-338 / AUT-341 proposal («gespeichert», no old buttons, one bounded reload) and is supported; two low findings (guard scope `/field` only while the one-render change also touches `/team`, AUT-357; no team-level count of guard phases, AUT-358); no `high` finding, no challenge
 
 **Read:**
