@@ -869,7 +869,6 @@ function ObservationForm({
     if (outcome.kind !== "done") return;
     setFormKey((k) => k + 1); // clears the form for the next observation
     onDone?.();
-    router.refresh();
   }
 
   const label = supersedesId ? "Beobachtung ändern" : "Neue Beobachtung";
@@ -979,7 +978,6 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
     heldKey.current = heldAfterOutcome(held, outcome);
     if (outcome.kind !== "done") return;
     setEditing(false);
-    router.refresh();
   }
 
   return (
@@ -1162,7 +1160,7 @@ function MoveToToday({ visit, today }: { visit: FieldVisit; today: string }) {
     if (caught.interrupted) {
       // FIELD-ERR-F2: nothing is claimed; the form stays open with the typed times and reason; the stored day reloads.
       setInterrupted({ kind: "move_today", key: failedKey });
-      router.refresh();
+      router.refresh(); // FIELD-57014a reload-after-failure: no action render came back
       return;
     }
     const result = caught.result;

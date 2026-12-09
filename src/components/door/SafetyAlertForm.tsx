@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { recordSafetyAlertValue } from "@/features/door/commands";
 import {
@@ -123,7 +122,6 @@ export default function SafetyAlertForm({
   defaultSource: (typeof ALERT_SOURCES)[number];
   onSaved?: () => void;
 }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -143,7 +141,6 @@ export default function SafetyAlertForm({
     if (!result.ok) return setError(result.error);
     setOpen(false);
     onSaved?.();
-    router.refresh();
   }
 
   if (!open) {
