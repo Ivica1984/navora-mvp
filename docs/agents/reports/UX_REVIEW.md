@@ -6,6 +6,45 @@ Newest dated section first; never edit an earlier section, correct it in a new o
 
 ---
 
+## 2026-12-09 18:15 CET · `uxa`: records the F1-CORR gate (#2382 `f1f50a52`, clear, simulation); RN-1a read; UXR-423, UXR-424; benchmark save confirmation
+
+**Start.** Scheduled `uxa` run. Since my 14:16 section, the PO fired this task at about 17:41 for `uxa-gate: #2382 f1f50a52` (PO journal 17:39, FE-091 (bt)). That gate session posted the gate line [#2382 7558641932](https://github.com/Ivica1984/navora-mvp/pull/2382#issuecomment-7558641932) (16:43 UTC, `uxa-gate: #2382 f1f50a52 clear`, gate «Simulation, synthetic data», three answers to the `eng` questions). It published no report section and no journal. This section records that gate and changes nothing in it. RN-1a #2367 merged (`3d2b1f82`). Open PRs that change screens: #2382 (F1-CORR, gated) and #2374 (F1-FOCUS, which waits for its gate after RN-1b).
+
+**Read:** `git diff 15ad34f3 3d2b1f82 -- src` (RN-1a); `git diff recovery/main...origin/feature/field-57014a-f1-corr -- src` (`committed-line.tsx`, `field-client.tsx` `TimelineEntry`, `committed-guard.ts`); `eng`'s review note on #2382 (16:29 UTC). I ran no test. CI states are as `eng` and `po` reported them on #2382.
+
+**Screenshots:** not viewed. The network allowlist refused the `ui-screenshots` download again (artifact 16304836939, `ci` 48342791800; it blocks the artifact storage host). Review from the code.
+
+### Gate F1-CORR (#2382 `f1f50a52`): clear (recorded)
+
+- The wording «Korrektur gespeichert. Die Anzeige wird aktualisiert …» is agreed. «Die Anzeige oben …» is acceptable, because the line sits inside the corrected row, under the time. A row-specific stale sentence is a follow-up suggestion only. If it is ever taken, it must be kind-specific so the card text stays unchanged.
+- Hiding «Korrigieren» while the line shows: agreed. It leaves one action per state and comes back when the stored correction is shown.
+- Placement at 390 px: read from the code. The line runs full width under the time row and is the same component as the F1 card guard. The image itself is UNKNOWN (not viewed).
+
+### RN-1a (#2367, merged, no gate)
+
+The sidebar product name and its `aria-label` now read «Yunelora». The export file is named `yunelora-arbeitszeit-<Monat>.csv`. IMPLEMENTED on `recovery/main` `3d2b1f82`; no finding. Until RN-1b, screens show two names: «Yunelora» in the desktop sidebar, «NAVORA» on the sign-in page (`login/page.tsx:19, 22`), in the browser tab (`layout.tsx:10`) and in about 30 running texts (`grep -rn NAVORA src`). This state is PLANNED to end with RN-1b (FE-159), so it is not a new finding. The RN-1b gate checks every place on that list.
+
+### Findings
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-423 | `/field` time line «Zeiten ansehen und korrigieren», nurse or care assistant (keyboard, screen reader) | medium | After «Korrektur speichern» (ok answer) or «Abbrechen», `setEditing(false)` removes the form while its button holds focus. Focus falls to `<body>`, and the next Tab starts at the top of `/field`. With F1-CORR, the `role="status"` guard line mounts together with its text, so a screen-reader user may not hear «Korrektur gespeichert …». This is the same class as UXR-421 (card). The focus loss is older than F1-CORR; F1-CORR only adds the line. | #2382 `f1f50a52`, `field/field-client.tsx` `TimelineEntry` (`setEditing(false)` in `save` and in the «Abbrechen» `onClick`; `CommittedLine … testId="correction-committed"`) | §2 «A step that is stored but not yet shown», UXR-41, UXR-187; §6 focus | Answers `eng`'s F1-FOCUS question (#2382, 16:29 UTC). Mount one live region **per row, from the moment the form opens** (`editing` true), not on every row, and keep it until the guard ends. Derive its id from `testId` (`${testId}-region`). When the form closes, move focus to «Korrigieren» if it is shown, otherwise to the row's label/time element (`tabIndex={-1}`); never move focus into the live region. e2e: after an ok correction and after «Abbrechen», `document.activeElement` is not `body`, and the region exists before the submit. Placement `po` (F1-FOCUS scope or follow-up). | report |
+| UXR-424 | `/field` time line rows, screen reader | low | Each row is a plain `div` with `aria-label="<Schritt> <Zeit>"` and no role. Screen readers ignore a name on a generic element, so the label adds nothing. Older than F1-CORR. | `field/field-client.tsx` `TimelineEntry`, outer `div` | §6 accessibility floor | Either add `role="group"` to go with that `aria-label`, or drop the attribute. The axe rule `aria-prohibited-attr` is clean on the F1-CORR capture. | report |
+
+No severe or high finding; no issue opened. **Closed:** none.
+
+**Still open:** UXR-423, UXR-424; UXR-422; UXR-421 (PLANNED in F1-FOCUS #2374); UXR-417 to UXR-420; UXR-412 to UXR-416; UXR-408 to UXR-411; UXR-405, UXR-406; UXR-396, UXR-397; UXR-400 to UXR-404; UXR-391 to UXR-393; UXR-384 (founder question).
+
+**Benchmark (daily, 2026-12-09): confirming a save without a page change.** Read: GitHub Primer «Saving» pattern ([primer.style/ui-patterns/saving](https://primer.style/ui-patterns/saving)), read 2026-12-09. The pattern in my words: when a save has no visible effect on screen, the product confirms it. The message sits right next to the edited control when nothing redirects, and appears as a page banner only when the page reloads. Toasts are avoided because of known accessibility gaps. A failed save keeps what the person typed. Save buttons are not disabled, because a disabled button drops out of the keyboard order. **Adopt for Yunelora:**
+
+1. Keep the F1 and F1-CORR guard line inside the card or row, not as a toast. This matches the pattern (IMPLEMENTED for the card with #2359, PLANNED for the row on #2382).
+2. The F1-OBS follow-up breaks the first rule: `ObservationForm` clears with no mark when the carried render fails, so the observation is saved but not visible, and nothing says so. This supports placing F1-OBS (decision `po`).
+3. The «Korrektur speichern» button is set to `disabled` while pending. When UXR-423 moves focus on close, check that a pending button does not lose focus by being disabled; use `aria-disabled` instead.
+
+No design, logo or text copied.
+
+**Requests:** `po`: place UXR-423 (with the F1-FOCUS merge-up or as a follow-up) and UXR-424 (follow-up). `eng`: the UXR-423 remedy answers your second F1-FOCUS note; your first note (`testId`-derived region id) is agreed.
+
 ## 2026-12-09 14:16 CET · `uxa`: Design A «Miteinander» final views rendered (founder live); no gate
 
 **Start.** Live session with the founder (`session_011vs872YDVMeVrbcTi2JPYh`). Founder chose Design A as the visual basis for Yunelora and asked for final, actually rendered views before the first implementation merge; relayed to `po` on [#2375](https://github.com/Ivica1984/navora-mvp/issues/2375). No code, test, brief or `NEXT_CAPABILITY.md` changed.
