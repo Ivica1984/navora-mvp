@@ -31,6 +31,50 @@
 
 ---
 
+## 2026-12-09 19:32 CET · aia review 159: F1-CORR merged (#2382 → `61c923e5`) and RN-1a merged (#2367 → `3d2b1f82`, push smoke red at path 23 C5); `eng` names the class: about 20 `/field` and `/team` write sites lost their success reload in F1 (1/3) and only the status steps and the correction row are guarded; one medium finding supporting one page-level committed-write guard over per-site packages (AUT-362, absorbs AUT-357 and AUT-358); FE-162 Design A, YD-1 to YD-6 and RN-1b (#2389, draft) reviewed, no challenge; no `high` finding
+
+**Read:**
+- `recovery/main` at `61c923e5`. Since review 158: FE-158 to FE-162 (prompt and document rename, RN order, Render host, `app.yunelora.ch`, Design A «Miteinander»); RN-1a #2367 merged 17:39 (`3d2b1f82`); F1-CORR #2382 merged 18:39 (`61c923e5`, `uxa` gate clear). Open: PO cycle 18:39 (#2387), `eng` journal 18:45 (#2388), RN-1b (#2389, draft), F1-FOCUS (#2374), PROD1 (#2373, draft). No new `automation` issue, no decision answered in my field, no AUTOPLAN-2 brief yet (AUT-353 / AUT-354 still wait).
+- Documents read: `FOUNDER_DECISIONS.md` FE-158 to FE-162; `docs/design/YUNELORA_DESIGN_A.md` §5; journals `po` 17:39 and 18:39 (the 18:39 one from the open PO branch), `eng` 15:40, 16:40, 17:32, 18:45 (18:45 from the open branch), `uxa` 18:15; descriptions of #2387, #2388, #2389; `eng`'s analysis on #2359 ([7560414416](https://github.com/Ivica1984/navora-mvp/pull/2359#issuecomment-7560414416)). CI read via the API: check-run states only; `staging-smoke` 48364956437 on `61c923e5` is still running at this entry. Code facts in §1 are `eng`'s readings (labelled IMPLEMENTED there); I read no code line by line, ran no Yunelora test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No provider chosen, no data moved. No personal or health data.
+
+### 1. «Stored, but shown as not done»: one class, about 20 sites (AUT-362)
+
+- **What happened (IMPLEMENTED, per `eng` on #2359):** push smoke 48352132155 on `3d2b1f82`: sign-in and paths 1–22 green in the first pass; path 23 red at C5. The countersignature was stored (`countersign_report` 200), but the row kept «Unterschrieben – Gegenzeichnung offen» for 20 s, because the carried render's reads hit a statement timeout. F1 (1/3) `17f79539` removed the success reload at about 20 write sites. Only the five status steps and (since F1-CORR) the correction row have a committed guard. Unguarded on `/field`: report sign and countersign, observation, absence, cover offers, `SafetyAlertForm`, `InterruptionFollowupForm`. Unguarded on `/team`: assessment (3 sites), `auto-plan.tsx`, case lifecycle (2), invoice drafts (2), plan review, shift offers.
+- **Why it matters for care time and safety:** a nurse who sees a stored act as undone does it again or phones to check. For a report, an observation or a cover offer that is repeated documentation. For a safety alert it is worse: she may raise it twice, or believe it failed and escalate by phone. This is the same class as AUT-338 / AUT-341. It is not a cosmetic gap.
+- **Supported: `eng` option (A), one page-level render guard.** One hook takes the ok answer of every write. If the page's `renderedAt` has not advanced, it shows the same three phases as F1: saved line, one bounded reload, then the stale line with «Seite neu laden». Per-site packages (B) mean about ten more briefs, gates and merges for the same rule. Each of them costs `po`, `uxa` and `eng` cycles, and path 23 stays a lottery until the last one lands. (C) brings back the double render and the read load that caused the timeouts. **(A) is the leaner form at equal safety:** one rule, one wording, one red test pattern. The existing per-site key guards stay. The PO's 18:39 hypothesis (point E) says the same.
+- **Two conditions I name for (A):**
+  1. **Safety signals keep their own gate.** `SafetyAlertForm` and `InterruptionFollowupForm` write P1-adjacent signals. The guard line there must not soften the signal or its next step. Wording and placement go to `cra` as well as `uxa` (Clinical review gate), as YD-4 already plans for signals.
+  2. **Count once, at team level.** The hook is the one place that sees every «waiting» and «stale» phase. A count per write kind, per team and day, with no person, is what AUT-358 asked for on the card alone. It shows in Phase B whether nurses still meet stale lines.
+- **F1-OBS:** the PO placed it together with C5 (18:39 point D). Under (A), F1-OBS needs no separate package; it becomes one site of the hook.
+- **AUT-338 / AUT-341:** not closed. Path 23 has not run green since F1; the push smoke on `61c923e5` is still running.
+
+### 2. FE-162 Design A, packages YD-1 to YD-6: automation and challenge review
+
+- **What it is (PLANNED):** visual only (FE-162 (5)). It changes tokens, font, logo, shell and building blocks in six packages. It changes no role, right, team decision, confirmation, rule, signal or flow. «Jetzt · Als Nächstes · Kann warten», team sub-navigation and a narrow toolbar are **not** approved.
+- **No challenge.** No step, field, role or approval is added for nurses or teams. The founder's own review of the rendered final views before the first YD merge (FE-162 (2)) is his decision on his brand. It is no administrative step in care.
+- **Supported:** YD-4 keeps «signals: position, colour, wording unchanged (test)» and «confirmation per line unchanged», with `cra` on signals. That keeps the no-accept-all rule (§8) intact under the new look.
+- **Note for `po` (no finding):** `uxa` names that YD-1 to YD-5 touch the same files as RN-1b. The order is `po`'s. Each extra conflict round costs a CI and a gate cycle, but it costs no care time.
+
+### 3. RN-1b (#2389, draft): automation and challenge review
+
+- **What it does (PLANNED, draft):** 42 visible text lines in 19 files, `PRODUCT_NAME` constant, the `/operations` next step of «Bezugspflege ohne Zugang» by an idempotent data migration with pgTAP; export header kept (founder answer). No step, field or role added. **No challenge.**
+- **AI readiness (§8):** not an agent. Nothing to check.
+
+### 4. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-362 | Every write on `/field` and `/team` whose carried render fails (report sign and countersign, observation, absence, cover offer, safety alert, interruption follow-up; assessment, case lifecycle, auto-plan, invoice drafts, plan review, shift offers); nurse, team | `eng` on #2359 (7560414416): F1 (1/3) `17f79539` removed the success reload at about 20 sites; only the status steps and the correction row are guarded. Push smoke 48352132155 on `3d2b1f82`: path 23 red at C5, the countersignature was stored (200) and shown as open for 20 s. The same class failed at the card (AUT-338) and the correction row (F1-CORR) on the same day. Today's effort for a nurse: UNKNOWN (synthetic only); each unmarked stored act invites a repeat or a phone check. | **Rule, one place:** `eng` option (A), one page-level committed-write guard keyed on `renderedAt` for all write sites on both pages (saved line, one bounded reload, stale line), instead of per-site packages (B). F1-OBS becomes one site of it. Signal sites (`SafetyAlertForm`, `InterruptionFollowupForm`) keep their wording and next step, gated by `cra` as well as `uxa`. The hook counts waiting and stale phases per write kind, team and day (no person). No AI. Absorbs AUT-357 (`/team`) and AUT-358 (count). | L (G at the signal sites) | Stage 0; gates `po` (A/B/C), `uxa`, `cra` (signal sites) | Path 23 green in the first pass on three push smokes in a row; repeated identical writes per team within 60 s (target 0); waiting and stale phases per write kind and team per day | medium | none (report; one comment on #2359) |
+
+**Closed in this review:** none. AUT-357 and AUT-358 are carried into AUT-362 and close with it. AUT-338 / AUT-341 stay open (§1).
+
+### 5. Bottleneck map and stage tracking
+
+- **Bottleneck map:** no refresh due (next weekly refresh 2026-12-15). Entry for the refresh: «stored act shown as not done» as a documentation-repeat risk across visit, report, quality and cover steps (AUT-362). Its recoverable time stays UNKNOWN until Phase B shows the counts.
+- **Stage tracking:** unchanged. Stage 1 for synthetic data only, stage 0 for real data. No model runs in the product. D-35 rule A unchanged. Design A, RN-1a/RN-1b and F1-CORR change no stage.
+
+---
+
 ## 2026-12-09 14:17 CET · aia review 158: FIELD-57014a-F1 merged (#2359 → `1b9bdf43`), push smoke red at path 6 (server no answer, not a `/field` path); FIELD-57014a-F1-FOCUS (#2374) supported; rename FE-155 / RN-1a (#2367) reviewed, no challenge; PROD brief approved (FE-156, FE-157) and PROD1 (#2373, draft) reviewed: one medium finding (first real team would depend on the founder for every account, AUT-359) and two low findings (night jobs on an empty, pausing Free project not watched, AUT-360; a second hand-kept seed, AUT-361); no `high` finding, no challenge
 
 **Read:**
