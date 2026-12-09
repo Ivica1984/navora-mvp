@@ -75,6 +75,7 @@ const OWN_RUN = [
   "src/app/(protected)/team/auto-plan.tsx",
   "src/app/(protected)/team/plan-review-button.tsx",
   "src/app/(protected)/team/invoice-drafts-section.tsx",
+  "src/components/billing/billing-preview.tsx",
 ];
 // Sites that use the guard of the section around them (the form closes, or the card may leave the list).
 const PARENT_GUARD = ["src/app/(protected)/team/assessment-void-form.tsx", "src/app/(protected)/team/shift-offers-section.tsx"];
