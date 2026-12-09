@@ -297,6 +297,14 @@ function csvCell(v: string | number): string {
 }
 
 /**
+ * RN-1a (founder 2026-12-09, rename NAVORA → Yunelora, answer 2): the visible file name of her month export. Only the
+ * name changes; content, columns and format of the file stay as they are (the CSV header line keeps its text).
+ */
+export function exportFilename(month: string): string {
+  return `yunelora-arbeitszeit-${month}.csv`;
+}
+
+/**
  * WORK1-4: the CSV for her employer. Columns: date, segment kind, start, end (local time with UTC offset), elapsed
  * minutes, version, confirmed at. No client, case, address, visit identifier or note. Unconfirmed days are listed by
  * date in the header as "nicht bestätigt", never filled. Semicolon-separated (Swiss spreadsheet default), UTF-8.

@@ -41,11 +41,11 @@ function Sidebar({ items, active }: { items: NavItem[]; active: NavKey | null })
   return (
     <aside
       data-testid="shell-sidebar"
-      aria-label="NAVORA"
+      aria-label="Yunelora"
       className="sticky top-0 hidden h-screen flex-col gap-6 overflow-y-auto bg-emerald-950 p-6 text-white md:flex"
     >
       {/* UX2-12 (part): the product name is text, never a heading; each page's own label is its heading. */}
-      <p className="text-2xl font-bold tracking-wide">NAVORA</p>
+      <p className="text-2xl font-bold tracking-wide">Yunelora</p>
       <nav aria-label="Hauptmenü" data-testid="main-menu">
         <ul className="grid gap-2">
           {items.map((item) => {
