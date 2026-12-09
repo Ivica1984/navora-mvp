@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { planFromCarePlan, setAutoPlanning, setCarePlanSchedule } from "@/features/planning/commands";
 import type { PlanStatus } from "@/features/planning/queries";
@@ -16,6 +17,7 @@ const field = "min-h-11 rounded-lg border border-stone-300 bg-white px-2";
  */
 export default function AutoPlan({ caseId, status, items }: { caseId: string; status: PlanStatus | null; items: ScheduledItem[] }) {
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
+  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
@@ -33,6 +35,7 @@ export default function AutoPlan({ caseId, status, items }: { caseId: string; st
     if (!result.ok) return setError(result.error ?? "Konnte nicht gespeichert werden.");
     setNotes(result.notes ?? []);
     after?.();
+    router.refresh();
   }
 
   return (

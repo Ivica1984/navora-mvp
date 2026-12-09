@@ -67,7 +67,7 @@ function InvoiceDraftCard({ row }: { row: TeamInvoiceRow }) {
     const res = await call();
     setBusy(false);
     if (!res.ok) setError(res.error ?? "Nicht gespeichert.");
-    if (!res.ok) router.refresh(); // FIELD-57014a reload-after-failure: no action render came back
+    router.refresh();
   }
 
   const refused = row.state === "refused";
@@ -142,7 +142,7 @@ function TeamPriceForm({ price }: { price: TeamPriceRow }) {
     const res = await setTeamPrice({ teamId: price.team_id, price: value, idempotencyKey: crypto.randomUUID() });
     setBusy(false);
     setMessage(res.ok ? { kind: "ok", text: "Preis gespeichert. Er gilt für Schichten, die ihr ab jetzt übernehmt." } : { kind: "error", text: res.error });
-    if (!res.ok) router.refresh(); // FIELD-57014a reload-after-failure: no action render came back
+    router.refresh();
   }
 
   return (

@@ -4,6 +4,7 @@
 // assessment it rests on with the assessed minutes beside the items as written (ASM1-7, ASM1-11). Display only: nothing
 // here sums, compares, colours or warns (`cra` CGR-81); nothing blocks saving, planning or billing.
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { confirmAssessment, recordAssessment } from "@/features/assessment/commands";
 import {
@@ -63,6 +64,7 @@ export default function AssessmentSection({
   canVoid?: boolean;
 }) {
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
+  const router = useRouter();
   const [mode, setMode] = useState<{ kind: "new" } | { kind: "supersede"; record: AssessmentRecord } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -110,6 +112,7 @@ export default function AssessmentSection({
       return;
     }
     setMode(null);
+    router.refresh();
   }
 
   async function confirm(recordId: string) {
@@ -121,6 +124,7 @@ export default function AssessmentSection({
       setError(result.error);
       return;
     }
+    router.refresh();
   }
 
   const prefill = mode?.kind === "supersede" ? mode.record : null;
