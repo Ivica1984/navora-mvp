@@ -86,7 +86,7 @@ test("the nurse confirms, corrects and exports her working day (WORK1-2, -3, -4,
     page.waitForEvent("download"),
     exportRegion.getByRole("button", { name: "Als CSV herunterladen" }).click(),
   ]);
-  expect(download.suggestedFilename()).toBe(`navora-arbeitszeit-${day.slice(0, 7)}.csv`);
+  expect(download.suggestedFilename()).toBe(`yunelora-arbeitszeit-${day.slice(0, 7)}.csv`);
   const csv = await readFile((await download.path())!, "utf8");
   expect(csv).toContain("datum;art;beginn;ende;minuten;fassung;bestaetigt_am");
   expect(csv).toContain(`${day};Arbeitstag;`);

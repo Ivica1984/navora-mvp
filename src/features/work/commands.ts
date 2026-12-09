@@ -7,7 +7,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { errorFields, logEvent } from "@/lib/log";
-import { CONFIRM_MESSAGES, INVALID_FIELD, NOTICE_VERSION, buildCsv, type MonthExport } from "./rules";
+import { CONFIRM_MESSAGES, INVALID_FIELD, NOTICE_VERSION, buildCsv, exportFilename, type MonthExport } from "./rules";
 
 const key = z.uuid();
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -62,5 +62,5 @@ export async function exportWorkingMonth(input: unknown): Promise<{ ok: true; fi
   if (r.result !== "ok" && r.result !== "duplicate") return { ok: false, message: "Export nicht möglich." };
   const csv = buildCsv({ month: String(r.month), days: r.days ?? [], unconfirmed: r.unconfirmed ?? [] });
   revalidatePath("/work");  // WORK1-C3 (d): her unexported-days count changes with the export
-  return { ok: true, filename: `navora-arbeitszeit-${r.month}.csv`, csv };
+  return { ok: true, filename: exportFilename(String(r.month)), csv };
 }
