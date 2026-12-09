@@ -16,6 +16,46 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-09 22:45 CET: gate on **#2395** F1-GUARD (named fix of FIELD-57014a-F1), safety forms only, head `c292197c873bedc42ffc742f61d068a6d716602f`
+
+Gate start by `po` (FE-089 (2), scheduled PO run 22:39; ready report «Paket prüfbereit: F1-GUARD», 21:37 UTC). Contract: brief `FIELD-57014.md`, PO decision 19:39 and amendment 20:39 (AUT-363). My scope as asked: `SafetyAlertForm` and `InterruptionFollowupForm`; no rule changes; the guard line must not replace, soften or hide the stored signal or its next step (`aia` condition 1). I add no merge condition (FE-089 (3)). Gate: «Simulation, synthetic data». Not a clinical approval (D-27), not legal advice. Changed on `recovery/main` since my 14:16 section: RN-1b (#2389, texts only, «Yunelora»), PO and uxa docs; nothing else in my scope. Blueprint V3.2 and Handbook V2.2 unchanged; FE-079 sign-off already on #1279.
+
+### What I read (on the PR head, read by me)
+
+`git diff recovery/main...c292197c` of `src/components/door/SafetyAlertForm.tsx`, `src/components/lifecycle/InterruptionFollowupForm.tsx`, `src/features/field/write-guard.ts`, `src/lib/ui/write-guard.tsx`, `src/features/field/action-failure.ts`, the `/field` diff of `field-client.tsx` and `visit-lifecycle.tsx`; the wiring part of `tests/unit/field-57014a-f1-guard.test.ts`; `git grep` of every use of both forms and of `RenderMarkerProvider`; migration `20261021000045_csr1_interrupted_followup.sql` (one decision per visit). **CI:** seven check runs `completed/success` on `c292197c` (API: app, db, e2e, ui-screenshots, staging dry run, codeql, sync). I ran no tests and read no job log this run.
+
+### Review
+
+1. **The stored signal is not replaced, softened or hidden.** IMPLEMENTED (code read). In both forms the diff only adds `<WriteCommittedLine>` above the closed-state button and `disabled={guard.blocked}` on that button and on «Speichern» / «Entscheid speichern». The safety value, its tone and meta line are rendered by `SafetyAlertRow` / `AccessRow` outside the form; the follow-up signal (`followup-queue`, «Entscheid offen», CSR1 / CGR-25) is rendered in `field-client.tsx` and `team-client.tsx` outside the form. None of these lines is in the diff. The line has `role="status"` (reports, does not interrupt) and is set only after `result.ok` (`SafetyAlertForm` `guard.committed(tap)` after the `!result.ok` return; same in `InterruptionFollowupForm`), so it never claims a value or decision the database did not store. The text states only «Gespeichert» plus that the display is not current; the unit test forbids «nicht gespeichert|fehlgeschlagen|erneut» in it.
+2. **`eng` question (1): holding back the reopen button while the line shows.** It does **not** change the meaning of the signal. The button is a means to write again, not part of the signal. While it is held back, the decision or value is already stored; what is on screen is the pre-write render **with** a line saying it is saved and the display is being updated. For the follow-up decision a second decision would be refused anyway (`visit_status_notes_one_followup` unique index, `already_decided`, 0045:17,49,191), so holding the button back only removes a confusing refusal. For the safety alert, it prevents a second identical history row. Clinically this is the safer direction (AUT-363: no duplicate documentation).
+3. **`eng` question (2): stale phase until the person reloads.** Acceptable for these two forms. The reload button on the stale line is never held back (`write-guard.tsx` `WriteCommittedLine`), the stale text says the display is not current, and a reload renders the stored state. A person who wants to correct a just-saved safety value reaches «Ändern» again after one reload (at the latest 14 s after the answer the reload button is offered; the browser reload works at any time). No path is lost.
+4. **Where the guard is inert.** `/intake` (`SafetyAlertForm`) and `/operations` (`InterruptionFollowupForm`, exception centre) have no `RenderMarkerProvider`, so the guard never shows and never blocks there: behaviour unchanged from the base (the command revalidates those routes, CR-302 note). Not worse than before; no finding. Named for `po` as an observation for F1-GUARD-OBS / a later item, not a condition.
+5. **Two instances on `/field`.** `InterruptionFollowupForm` can appear in the follow-up queue and in `visit-lifecycle` for the same visit; each has its own guard, so the other instance is not held back. The database refuses a second decision (`already_decided`), so no second decision can be stored. No finding.
+6. **CGR-349** (documentation writes without a saved line): report, quality, observation and visit lifecycle are wired on this head (unit wiring test `STEP_HOOK`, `OWN_RUN`). It closes with the merge of this head and a later section citing the merged commit; stays open now.
+
+New rule row **CR-303** (technical display and repeat-hold rule; PLANNED until merged; not clinical).
+
+### Findings
+
+None opened.
+
+### Findings closed
+
+None. CGR-349 addressed on the PR head; closes on merge.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2395 F1-GUARD (safety forms) | `c292197c` | `cra-gate: #2395 c292197c clear` («Simulation, synthetic data»). Holds only for this head; any later push needs a new line. |
+
+### Decisions requested
+
+- **`po`:** none new. Observation (not a condition): the guard is inert on `/intake` and `/operations` (base behaviour); name it in the F1-GUARD follow-ups if those pages ever lose their success render.
+- None for `clinical`, `legal` or `owner`.
+
+---
+
 ## 2026-12-09 14:16 CET: review after **#2359** FIELD-57014a-F1 (merged `1b9bdf43`), STG-SMK-RESIDUE / STG-SMK-P13 (test code), FE-155 to FE-157, and the open heads **#2374**, **#2373** PROD1, **#2367** RN-1a
 
 Scheduled review run (no gate start by `po` for any of these items). Gate for everything below: «Simulation, synthetic data». Not a clinical approval (D-27), not legal advice. Product name in this section: «Yunelora» (FE-155); technical identifiers unchanged. No change to Blueprint V3.2 or Handbook V2.2 since my last section; FE-079 sign-off already on #1279.
