@@ -135,10 +135,14 @@ async function sample(
   let silentOld = 0;
   let guardSeen = 0;
   while (Date.now() < tappedAt + boundMs) {
+    // The state is read before and after the marks, and a sample counts as old only when both reads show the old state:
+    // the reads are not atomic, so a mark read just before the answer was applied (CI 48388497697: one such sample per
+    // test) or just before the carried render landed must not pair with a state read on the other side of that change.
+    const before = await read();
     const guard = await place.getByTestId("write-committed").isVisible().catch(() => false);
     const marked = guard || (await place.page().getByTestId("route-error").count()) > 0;
     const state = await read();
-    const old = answeredAt() !== null && state.old && !marked;
+    const old = answeredAt() !== null && before.old && state.old && !marked;
     if (old) silentOld += 1;
     if (guard && !state.done) guardSeen += 1;
     samples.push(`${Date.now() - tappedAt}ms done=${state.done} guard=${guard} marked=${marked} old=${old}`);
