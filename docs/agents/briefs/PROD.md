@@ -80,3 +80,15 @@ FE-048, FE-054, FE-057 (STG1-Muster), FE-062 bis FE-067; D-2, D-26; `ARCHITECTUR
 7. **Reihenfolge:** PROD1 → PROD2 → PROD3, je ein PR, keine Gates ausser den CI-Jobs. `lca` prüft vor dem Merge von PROD3 kurz die P-a bis P-d-Nachweise: In der aktuellen Bauphase ist `lca` pausiert, darum gilt dafür ein Gate-Start nach FE-089 (2) (`lca-gate`). Ein `cra`-Gate braucht PROD3 nur, wenn sich das Simulationsmerkmal oder die QUAL1-Prüfung ändert.
 
 AI-Label: keine KI-Funktion; Betriebsinfrastruktur; synthetische Daten; D-35 Regel A unverändert.
+
+## PO-Nachtrag 2026-12-09 13:39 (geplanter Lauf, Signal (e): FE-160, FE-161)
+
+Vorrang vor dem Entscheid 11:39, nur in diesen Punkten:
+
+- **Zu 2 (Adresse):** Der Founder hat Ja gesagt (FE-161). Abnahmekriterium von PROD2 ist HTTPS auf **`app.yunelora.ch`** mit gültigem Zertifikat (laut `eng` zum Berichtszeitpunkt `Certificate Error`), Auth-Callback-Liste von `yunelora-prod` auf diese Adresse und dokumentiertem Rückweg (Render-Adresse). DNS-Einträge setzt der Founder selbst (CNAME `app` gesetzt).
+- **Zu 5 (Host):** Render ist jetzt auch App-Host der Produktion (FE-160; ersetzt FE-086a (e) und FE-064 für die Produktion). Eigener Dienst `yunelora-prod` (Frankfurt, Starter), eigene Umgebungsvariablen, nie die von `navora-staging`. Kein Service-Role-Key in der App (FE-067).
+- **Zu 6 (Founder-Schritte):** Infomaniak-Konto und Infomaniak-AVV entfallen für den App-Host. `PROD_DB_URL` liegt als Umgebungs-Secret in der GitHub-Umgebung `production` (nur `recovery/main`); PROD1 liest es von dort. Vor echten Daten: Render-AVV und Bearbeitung in der EU durch `lca` (P-d); für PROD3 bleibt das `lca`-Gate.
+- **Neu (Deploy-Reihenfolge):** Bis zum PROD1-Merge deployt `eng` `yunelora-prod` nur von Hand. Nach dem PROD1-Merge stellt `eng` (oder der Founder im Dashboard) Auto-Deploy auf «After CI checks pass», damit die App nie vor dem `prod`-Migrationsjob läuft; `eng` meldet die Einstellung im Post-Merge-Bericht. Kein neues Merge-Kriterium für PROD1.
+- **Reihenfolge unverändert:** Der Founder hat «Nein» gesagt zu PROD vor den Abnahmen (FE-161 (c)). #2373 bleibt Entwurf bis zu seinem Platz.
+
+AI-Label: keine KI-Funktion; Betriebsinfrastruktur; synthetische Daten; D-35 Regel A unverändert.

@@ -41,11 +41,11 @@ A **watcher** turns the state of these files into **hand-off issues** on GitHub.
 | Planner (pure, unit-tested) | `scripts/agents-coordination/plan.mjs`, `parse.mjs` | layer → desired hand-offs; diff against existing issues |
 | Watcher | `scripts/agents-coordination/run.mjs` | syncs GitHub issues: create, update labels, comment on activation, close with the reason. `--dry-run` prints the plan |
 | Workflow | `.github/workflows/agents-coordination.yml` | runs the watcher on every push that touches the three files, **hourly**, and on demand |
-| PO agent | scheduled cloud task "NAVORA PO agent" (hourly) | reviews `agent:po` issues, answers `po` decisions, publishes the queue — through `po/…` PRs |
-| Engineering agent | scheduled cloud task "NAVORA Engineering agent" (hourly) | implements the `active` `agent:eng` issue, fixes CI, merges when green, updates status — through `feat/…` PRs |
-| UX/UI Design Architect | scheduled cloud task "NAVORA UX/UI Design Architect" (every 4 hours, owner 2026-10-27) | reviews the CI screenshots and changed screens, keeps `docs/design/DESIGN_SYSTEM.md` and `reports/UX_REVIEW.md`, opens `ux` issues for the PO — through `ux/…` PRs (docs only) |
-| AI & Automation Architect | scheduled cloud task "NAVORA AI & Automation Architect" (every 6 hours, owner 2026-10-27) | finds home-care bottlenecks and how to eliminate, simplify or automate them; keeps `reports/AUTOMATION_REVIEW.md`, the agent catalogue and the staged AI path; opens `automation` issues for the PO — through `aia/…` PRs (docs only) |
-| Chief Strategy Architect | scheduled cloud task "NAVORA Chief Strategy Architect" (weekly, owner 2026-10-27) | keeps `../product/STRATEGY.md`; adds *Strategic fit* notes to owner packages; checks drift from the long-term vision — through `csa/…` PRs (docs only) |
+| PO agent | scheduled cloud task "Yunelora PO agent" (hourly) | reviews `agent:po` issues, answers `po` decisions, publishes the queue — through `po/…` PRs |
+| Engineering agent | scheduled cloud task "Yunelora Engineering agent" (hourly) | implements the `active` `agent:eng` issue, fixes CI, merges when green, updates status — through `feat/…` PRs |
+| UX/UI Design Architect | scheduled cloud task "Yunelora UX/UI Design Architect" (every 4 hours, owner 2026-10-27) | reviews the CI screenshots and changed screens, keeps `docs/design/DESIGN_SYSTEM.md` and `reports/UX_REVIEW.md`, opens `ux` issues for the PO — through `ux/…` PRs (docs only) |
+| AI & Automation Architect | scheduled cloud task "Yunelora AI & Automation Architect" (every 6 hours, owner 2026-10-27) | finds home-care bottlenecks and how to eliminate, simplify or automate them; keeps `reports/AUTOMATION_REVIEW.md`, the agent catalogue and the staged AI path; opens `automation` issues for the PO — through `aia/…` PRs (docs only) |
+| Chief Strategy Architect | scheduled cloud task "Yunelora Chief Strategy Architect" (weekly, owner 2026-10-27) | keeps `../product/STRATEGY.md`; adds *Strategic fit* notes to owner packages; checks drift from the long-term vision — through `csa/…` PRs (docs only) |
 | Validator | `scripts/agents-check.mjs` (CI) | keeps the files machine-readable; the watcher refuses to run on an invalid layer |
 
 ## Rules for agents
@@ -76,10 +76,10 @@ A **watcher** turns the state of these files into **hand-off issues** on GitHub.
 
 | Task | ID | Schedule | Approvals |
 |---|---|---|---|
-| NAVORA Engineering agent | `trig_01CGegWNTJx5JxuJNgzAALLv` | hourly at :09 (UTC cron, `9 * * * *`) | automatic |
-| NAVORA Product Owner agent | `trig_01U1UUGgFvyWnuuK9a5JpUvr` | hourly at :09 (UTC cron, `9 * * * *`) | automatic |
-| NAVORA Clinical & Regulatory Architect | `trig_01MYKSk7MPZSGL51ncf4jm8e` | every 4 hours at :26 (UTC cron, `26 */4 * * *`) | automatic |
-| NAVORA Legal & Compliance Agent | `trig_011mvABASzho3mC4nYWHhyFk` | hourly at :39 (UTC cron, `39 * * * *`) | automatic |
+| Yunelora Engineering agent | `trig_01CGegWNTJx5JxuJNgzAALLv` | hourly at :09 (UTC cron, `9 * * * *`) | automatic |
+| Yunelora Product Owner agent | `trig_01U1UUGgFvyWnuuK9a5JpUvr` | hourly at :09 (UTC cron, `9 * * * *`) | automatic |
+| Yunelora Clinical & Regulatory Architect | `trig_01MYKSk7MPZSGL51ncf4jm8e` | every 4 hours at :26 (UTC cron, `26 */4 * * *`) | automatic |
+| Yunelora Legal & Compliance Agent | `trig_011mvABASzho3mC4nYWHhyFk` | hourly at :39 (UTC cron, `39 * * * *`) | automatic |
 
 Their full instructions mirror the rules above. Changing an instruction means updating this file and the task.
 
