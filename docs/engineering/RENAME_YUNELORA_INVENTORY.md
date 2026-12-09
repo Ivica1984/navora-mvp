@@ -66,4 +66,46 @@ Blueprint V3.2 (190 hits; owner `po`), Handbook V2.2 (18; owner `eng`), `docs/pr
 
 The project memory records the founder decision of 2026-11-03 «NAVORA remains the project and working product name; no rebranding activities approved» and an approved brand-validation phase. Today's founder decision replaces it for the visible name; the trademark and domain check stays open (order §4). Recording the new decision is `po`'s (`FOUNDER_DECISIONS.md`).
 
+## 9. Founder answers to §7 (2026-12-09, live to `eng`, read by `eng` itself; relayed to `po` on #2364)
+
+1. **Test sign-in addresses** `…@navora.test` stay for now as technical test identifiers. No test account or password is re-created because of the rename. The kept names are documented (§4, RN-3 list).
+2. **Working-time export:** the visible file name becomes `yunelora-arbeitszeit-<Monat>.csv`. Content, columns, format and access rights stay unchanged. Affected tests are updated and the download is checked (RN-1).
+3. **Agent instructions and scheduled tasks:** current product names use Yunelora too. `eng` first presents the places and concrete replacement texts (§10); where only the founder can change a setting, a simple guide. Only the product name changes: no safety rule, responsibility, schedule or working order. Historical quotes and necessary technical identifiers stay.
+4. **Supabase e-mail templates:** one read-only check if `eng` already has authorised access; report only where the old name appears and which text change would be needed; no setting changed, no e-mail sent, no secret or personal content shown; without access, stop and give the founder a guide (§11).
+5. **Sidebar:** «Yunelora» as plain text in the existing style; no new wordmark or logo; checked on desktop and mobile (RN-1).
+
+All existing safety and quality checks stay unchanged.
+
+## 10. Agent instructions and scheduled tasks (founder answer 3; PROPOSED texts, nothing changed by `eng`)
+
+**Scheduled tasks (IMPLEMENTED, read-only listing 2026-12-09):** nine tasks; `eng` may never edit them (hard rule), so the founder changes them himself.
+
+| Task (current name) | State | New name |
+|---|---|---|
+| NAVORA Engineering agent | enabled, hourly :09 | Yunelora Engineering agent |
+| NAVORA Product Owner agent | enabled, hourly :39 | Yunelora Product Owner agent |
+| NAVORA AI & Automation Architect | enabled, every 6 h | Yunelora AI & Automation Architect |
+| NAVORA Chief Strategy Architect | enabled, weekly | Yunelora Chief Strategy Architect |
+| NAVORA weekly engineering status | enabled, Fridays | Yunelora weekly engineering status |
+| NAVORA Clinical & Regulatory Architect | paused (FE-089) | Yunelora Clinical & Regulatory Architect |
+| NAVORA UX/UI Design Architect | paused (FE-089) | Yunelora UX/UI Design Architect |
+| NAVORA Legal & Compliance Agent | paused (FE-089) | Yunelora Legal & Compliance Agent |
+| NAVORA hourly product review | paused since 2026-10-22 (old PO task) | Yunelora hourly product review (or leave, it does not run) |
+
+**One replacement rule for every prompt (concrete and checkable):** replace each upper-case `NAVORA` (also `NAVORA's`) with `Yunelora` (`Yunelora's`). Keep exactly one exception: the quoted decision title «Kein Geldfluss über NAVORA» (FE-078, a historical quote). Everything technical is written in lower case in these prompts and is therefore not touched by an upper-case search: `Ivica1984/navora-mvp`, `navora-staging`, `navora-prod`, `jwmfxrmougneeceldhsa`, file paths, task IDs `trig_…`. Typical results: «You are the Yunelora Engineering agent», «Yunelora earns only a fixed monthly platform fee», «no money flows through Yunelora», «team care revenue, Yunelora subscription and Yunelora B2B revenue», «Das kannst du jetzt in Yunelora als …».
+
+**One rule that changes behaviour without the edit (important):** the UX/UI task checks «one product name NAVORA» (step 5 of its prompt). Until that sentence reads «one product name Yunelora», a `uxa` gate on RN-1 could report «Yunelora» as a defect. The FE entry overrides the prompt (README rule 10), but the edit removes the doubt. Recommended: change this task before its next gate start for RN-1.
+
+**The PO prompt names three tasks with name and ID** (BK BUILD PHASE 1). After renaming, the IDs still match; the names in that sentence follow the same rule.
+
+**Repository files read by every agent** (changed by their owners in RN-2, not by the founder): `CLAUDE.md` (2 hits, e.g. «Du arbeitest am NAVORA-Projekt.» → «Du arbeitest am Yunelora-Projekt.»), `docs/agents/README.md` (14), `docs/agents/COORDINATION.md` (9). The prompt records `docs/agents/ENG_PROMPT_FE-096.md`, `ENG_PROMPT_FE-099.md`, `BLOCK_RULE_PROMPTS_2026-11-12.md`, `SOURCE_RULE_PROMPTS_2026-11-13.md` are historical (category D) and stay.
+
+**Founder guide (PROPOSED):** for each task: open it in the scheduled-task settings of the Claude app → rename it (table) → in the instruction text search for `NAVORA` in upper case → replace every hit except «Kein Geldfluss über NAVORA» → save. Change nothing else: no schedule, no switch (the three paused tasks stay paused), no model. Exact menu labels: UNKNOWN to `eng`. Best done after `po` has recorded the FE entry.
+
+## 11. Supabase Auth e-mail templates (founder answer 4)
+
+**Result: stopped, no access (IMPLEMENTED).** The Supabase tools of this session reach the database, migrations, logs, project data and documentation, but not the Auth configuration where the e-mail templates live. `eng` read nothing, changed nothing and sent nothing. Today no e-mail is sent by the app (accounts by hand, FE-067), so the templates matter only once invitations or password recovery are used.
+
+**Guide for the founder (menu names may differ slightly; UNKNOWN to `eng`):** supabase.com → project **navora-staging** → Authentication → Emails (templates). Open each template (for example confirm sign-up, invite user, magic link, change e-mail address, reset password, reauthentication) and look for «NAVORA» or «Navora» in subject and text; also look at the sender name under the SMTP or e-mail settings. Change nothing yet; note where the word appears. The text change would then be: «NAVORA» → «Yunelora» in subject and body, nothing else (links and variables such as `{{ .ConfirmationURL }}` stay).
+
 AI label: no AI function; text and configuration only; synthetic data; D-35 rule A unchanged.
