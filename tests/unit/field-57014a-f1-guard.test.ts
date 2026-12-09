@@ -75,7 +75,6 @@ const OWN_RUN = [
   "src/app/(protected)/team/auto-plan.tsx",
   "src/app/(protected)/team/plan-review-button.tsx",
   "src/app/(protected)/team/invoice-drafts-section.tsx",
-  "src/components/billing/billing-preview.tsx",
 ];
 // Sites that use the guard of the section around them (the form closes, or the card may leave the list).
 const PARENT_GUARD = ["src/app/(protected)/team/assessment-void-form.tsx", "src/app/(protected)/team/shift-offers-section.tsx"];
@@ -87,7 +86,16 @@ const STEP_HOOK = [
   "src/app/(protected)/field/field-client.tsx",
 ];
 
+// Not wired, because the place already states the ok answer (and existing tests address its one status line): the
+// billing preview («… neue Abrechnungsfakten erfasst.») and the team price form («Preis gespeichert. …»).
+const ANSWER_LINE = ["src/components/billing/billing-preview.tsx", "src/app/(protected)/team/invoice-drafts-section.tsx"];
+
 describe("F1-GUARD: wiring", () => {
+  it("the billing preview and the team price form keep their own answer line", () => {
+    expect(readFileSync(ANSWER_LINE[0], "utf8")).toContain("neue Abrechnungsfakten erfasst.");
+    expect(readFileSync(ANSWER_LINE[1], "utf8")).toContain("Preis gespeichert. Er gilt für Schichten");
+  });
+
   it.each([...new Set([...OWN_RUN, ...STEP_HOOK])])("%s has a guard and renders its line", (file) => {
     const source = readFileSync(file, "utf8");
     expect(source).toContain("useWriteGuard()");

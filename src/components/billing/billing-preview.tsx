@@ -6,7 +6,6 @@ import { generateBillableFacts } from "@/features/billing/commands";
 import { REFERENCE_NOT_VALIDATED, formatChf, notBillableText, parseNotBillable } from "@/features/billing/rules";
 import type { BillingPreviewRow } from "@/features/billing/queries";
 import { useHydrated } from "@/lib/ui/use-hydrated";
-import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 
 /**
  * J5: monthly billing preview per team. An ESTIMATE from billable facts — never an invoice.
@@ -18,18 +17,14 @@ export default function BillingPreview({ rows, month }: { rows: BillingPreviewRo
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  // F1-GUARD: after an ok answer, the saved line while the carried render (the preview rows) has not landed.
-  const guard = useWriteGuard();
 
   async function generate() {
     setPending(true);
     setMessage(null);
-    const tap = guard.tap();
     const result = await generateBillableFacts({ month });
     setPending(false);
     setMessage(result.ok ? `${result.created} neue Abrechnungsfakten erfasst.` : result.error);
     if (!result.ok) router.refresh(); // FIELD-57014a reload-after-failure: no action render came back
-    else guard.committed(tap);
   }
 
   return (
@@ -47,7 +42,6 @@ export default function BillingPreview({ rows, month }: { rows: BillingPreviewRo
         </button>
       </div>
       {message && <p role="status" className="text-sm">{message}</p>}
-      <WriteCommittedLine guard={guard} />
       {rows.length === 0 ? (
         <p className="text-sm text-secondary">Keine Teams.</p>
       ) : (
