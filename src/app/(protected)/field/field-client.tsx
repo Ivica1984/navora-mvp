@@ -97,7 +97,7 @@ import { placeLine } from "@/features/field/place";
 import { TAKE_HEADING, takeBlocksLine, visitHeading } from "@/features/field/heading";
 import { TAKE_ENDED_STATUS, takeEndedText } from "@/features/field/take-end";
 import { TAKE_CANNOT_GO_LINE, fieldMoreItems, showTakeCannotGoLine } from "@/features/field/more-actions";
-import { RenderMarkerProvider, WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
+import { RenderMarkerProvider, WriteCommittedLine, useWriteGuard, type WriteGuard } from "@/lib/ui/write-guard";
 
 type Props = {
   day: string;
@@ -810,6 +810,8 @@ function Observations({
 
 function ObservationEntry({ visitId, note, locked, notesKey }: { visitId: string; note: FieldNote; locked: boolean; notesKey: string }) {
   const [editing, setEditing] = useState(false);
+  // F1-GUARD: the change form closes after an ok answer; the entry shows the saved line until the carried render lands.
+  const guard = useWriteGuard();
   if (editing) {
     return (
       <ObservationForm
@@ -819,11 +821,13 @@ function ObservationEntry({ visitId, note, locked, notesKey }: { visitId: string
         initialContent={note.content}
         initialHandover={note.for_handover}
         onDone={() => setEditing(false)}
+        guard={guard}
       />
     );
   }
   return (
     <div className="rounded-lg bg-stone-50 p-2">
+      <WriteCommittedLine guard={guard} className="mb-1" />
       <p className="whitespace-pre-wrap">{note.content}</p>
       {/* OBS1-1/-4: a recorded fact in `info` tone; the observation is never hidden or reordered by it. */}
       {showsQualificationMarker(note.author_qualification_missing) && (
@@ -853,6 +857,7 @@ function ObservationForm({
   initialContent = "",
   initialHandover = false,
   onDone,
+  guard: outer,
 }: {
   visitId: string;
   supersedesId: string | null;
@@ -860,6 +865,8 @@ function ObservationForm({
   initialContent?: string;
   initialHandover?: boolean;
   onDone?: () => void;
+  /** F1-GUARD: the guard of the entry around the form, when the form closes after an ok answer. */
+  guard?: WriteGuard;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -868,8 +875,10 @@ function ObservationForm({
 
   // FIELD-ERR-F2: an observation that threw; `key` is the list of observations this card showed then.
   const [interrupted, setInterrupted] = useState<StepInterruption | null>(null);
-  // F1-GUARD (F1-OBS absorbed): after an ok observation, the saved line while the carried render has not landed.
-  const guard = useWriteGuard();
+  // F1-GUARD (F1-OBS absorbed): after an ok observation, the saved line while the carried render has not landed. A change
+  // form closes on success, so it reports to the entry's guard instead of its own.
+  const own = useWriteGuard();
+  const guard = outer ?? own;
 
   async function save(form: FormData) {
     const outcome = await runFieldStep(
