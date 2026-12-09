@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { RELOAD_PAGE_LABEL } from "@/features/field/action-failure";
 import { committedAdvance, committedDelay, committedShown, committedText, type FieldCommitted } from "@/features/field/committed-guard";
 
@@ -33,28 +33,56 @@ export function useCommittedGuard(
   return shown;
 }
 
-/** The visible line of the guard (status role: it reports, it does not interrupt). */
+/**
+ * FIELD-57014a-F1-FOCUS (UXR-421): moves focus to the card heading when the guard first replaces the tapped button.
+ * Only on the transition «no guard» → «guard», and only where focus was on <body> (the tapped button left the DOM) or
+ * inside this card's <article>; focus put elsewhere by the person is never taken. Never moves focus into the live region.
+ */
+export function useCommittedFocus(
+  shown: FieldCommitted | null,
+  articleRef: RefObject<HTMLElement | null>,
+  headingRef: RefObject<HTMLElement | null>,
+): void {
+  const wasShown = useRef(false);
+  useEffect(() => {
+    const now = shown !== null;
+    const first = now && !wasShown.current;
+    wasShown.current = now;
+    if (!first) return;
+    const active = document.activeElement;
+    const inCard = active !== null && articleRef.current !== null && articleRef.current.contains(active);
+    if (active === null || active === document.body || inCard) headingRef.current?.focus({ preventScroll: true });
+  }, [shown, articleRef, headingRef]);
+}
+
+/**
+ * The guard's live region and visible line. FIELD-57014a-F1-FOCUS: the `role="status"` region is always mounted (empty,
+ * no classes, so no layout change), so that the guard text appearing in it is announced; the visible line inside it
+ * carries the classes and the margin. Status role: it reports, it does not interrupt.
+ */
 export default function CommittedLine({ committed, className = "" }: { committed: FieldCommitted | null; className?: string }) {
-  if (!committed) return null;
-  const stale = committed.phase === "stale";
+  const stale = committed?.phase === "stale";
   return (
-    <div
-      role="status"
-      data-testid="step-committed"
-      data-step={committed.kind}
-      data-phase={committed.phase}
-      className={`grid gap-2 rounded-lg border border-stone-300 bg-stone-50 p-2 text-sm font-semibold text-stone-900 ${className}`}
-    >
-      <p>{committedText(committed)}</p>
-      {stale && (
-        <button
-          type="button"
-          data-testid="step-committed-reload"
-          onClick={() => window.location.reload()}
-          className="min-h-11 rounded-lg border border-stone-400 bg-white font-semibold"
+    <div role="status" data-testid="step-committed-region">
+      {committed && (
+        <div
+          data-testid="step-committed"
+          data-step={committed.kind}
+          data-phase={committed.phase}
+          className={`grid gap-2 rounded-lg border border-stone-300 bg-stone-50 p-2 text-sm font-semibold text-stone-900 ${className}`}
         >
-          {RELOAD_PAGE_LABEL}
-        </button>
+          <p>{committedText(committed)}</p>
+          {stale && (
+            <button
+              type="button"
+              data-testid="step-committed-reload"
+              onClick={() => window.location.reload()}
+              className="min-h-11 rounded-lg border border-stone-400 bg-white font-semibold"
+            >
+              {RELOAD_PAGE_LABEL}
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
