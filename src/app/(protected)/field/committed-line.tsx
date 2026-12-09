@@ -34,13 +34,22 @@ export function useCommittedGuard(
 }
 
 /** The visible line of the guard (status role: it reports, it does not interrupt). */
-export default function CommittedLine({ committed, className = "" }: { committed: FieldCommitted | null; className?: string }) {
+export default function CommittedLine({
+  committed,
+  className = "",
+  testId = "step-committed",
+}: {
+  committed: FieldCommitted | null;
+  className?: string;
+  /** F1-CORR: the row guard has its own test id, so card and row locators never match each other. */
+  testId?: string;
+}) {
   if (!committed) return null;
   const stale = committed.phase === "stale";
   return (
     <div
       role="status"
-      data-testid="step-committed"
+      data-testid={testId}
       data-step={committed.kind}
       data-phase={committed.phase}
       className={`grid gap-2 rounded-lg border border-stone-300 bg-stone-50 p-2 text-sm font-semibold text-stone-900 ${className}`}
@@ -49,7 +58,7 @@ export default function CommittedLine({ committed, className = "" }: { committed
       {stale && (
         <button
           type="button"
-          data-testid="step-committed-reload"
+          data-testid={`${testId}-reload`}
           onClick={() => window.location.reload()}
           className="min-h-11 rounded-lg border border-stone-400 bg-white font-semibold"
         >

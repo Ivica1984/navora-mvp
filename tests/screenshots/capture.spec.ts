@@ -17,6 +17,13 @@ import {
 import { installFault, letNextReadEvaluate, openFixtureSignal, restore as restoreF1 } from "../e2e/support/sig-run-isolate-f1";
 import { cleanup as cleanupAbsence, COLLEAGUE, fixture as absenceFixture, teamOf, VISIT_FROM, VISIT_TO } from "../e2e/support/team-autoplan3";
 import { zurichDay } from "../e2e/support/durchgang-time";
+import {
+  holdQualityTypesLock,
+  NURSE_EMAIL as F1_CORR_NURSE,
+  releaseQualityTypesLock,
+  seedStartedVisit as seedF1CorrVisit,
+  SHOT_VISITS as F1_CORR_VISITS,
+} from "../e2e/support/f1-corr";
 
 // UX1-14 (ADR-103): every protected route on the synthetic seed, at 390 × 844 and 1440 × 900, signed in with each
 // role that may open it. The routes per person come from the same table as the menu (src/lib/auth/nav.ts), plus the
@@ -379,5 +386,45 @@ for (const viewport of VIEWPORTS) {
       for (const s of states) cleanupAbsence(s.key);
     }
     reportContrast("team-autoplan3", viewport.name, findings);
+  });
+}
+
+// F1-CORR (PO 2026-12-09 15:39, `uxa` gate): the row guard line on the /field time line after an ok time correction
+// whose carried render is late (locked read, fixture tests/e2e/support/f1-corr.ts). Captured in its waiting phase
+// («Korrektur gespeichert. Die Anzeige wird aktualisiert …»). The stale phase uses the same CommittedLine as the F1 card
+// guard; on this fixture the render arrives when the locked read hits the role's statement timeout, before the stale
+// bound, so it is not captured here (named limit). Same render-error and contrast rules as every other capture.
+for (const viewport of VIEWPORTS) {
+  test(`F1-CORR: row guard after an ok time correction on /field at ${viewport.name}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    const visit = F1_CORR_VISITS[viewport.name];
+    const { newTime } = seedF1CorrVisit(visit);
+    await signIn(page, F1_CORR_NURSE);
+    await page.goto("/field");
+    const card = page.getByRole("article", { name: new RegExp(`${visit.start} – ${visit.end}`) });
+    await card.getByText("Zeiten ansehen und korrigieren").click();
+    const row = card.getByRole("list", { name: "Zeitverlauf" }).getByRole("listitem").filter({ hasText: "Gestartet" });
+    await row.getByRole("button", { name: "Korrigieren" }).click();
+    await row.getByLabel("Richtige Uhrzeit").fill(newTime);
+    await row.getByLabel("Begründung").fill("Synthetische Korrektur F1-CORR Bild");
+    const lock = await holdQualityTypesLock(20);
+    const findings: ContrastFinding[] = [];
+    try {
+      await row.getByRole("button", { name: "Korrektur speichern" }).click();
+      const line = row.getByTestId("correction-committed");
+      await expect(line).toHaveAttribute("data-phase", "waiting", { timeout: 10_000 });
+      await card.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: fileName("teamc-nurse", "/field_korrektur_gespeichert", viewport.name), fullPage: true });
+      findings.push(...(await contrastFindings(page, "/field (F1-CORR row guard waiting)")));
+    } finally {
+      releaseQualityTypesLock();
+      lock.kill();
+    }
+    await expect(row).toContainText("korrigiert", { timeout: 20_000 });
+    expect(errors, "uncaught page errors").toEqual([]);
+    reportContrast("f1-corr", viewport.name, findings);
   });
 }
