@@ -94,6 +94,8 @@ export async function proposeAfterAbsence(input: unknown): Promise<AfterAbsence 
   }
   revalidatePath("/team/tagesplan");
   revalidatePath("/team");
+  // FIELD-57014a: the proposal is asked from the /field absence dialog; that page renders with this answer.
+  revalidatePath("/field");
   return result;
 }
 

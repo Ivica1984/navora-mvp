@@ -1,4 +1,4 @@
-# NAVORA
+# Yunelora (früher NAVORA)
 
 Plattform für selbstorganisierte Pflegeteams in der Schweiz (Next.js · TypeScript · Supabase).
 

@@ -1,6 +1,8 @@
-# NAVORA
+# Yunelora (früher NAVORA)
 
-Du arbeitest am NAVORA-Projekt.
+Du arbeitest am Yunelora-Projekt (früher NAVORA).
+
+PRODUKTNAME (Founder-Entscheid FE-155, 2026-12-09): Das Produkt heisst «Yunelora». Neue nutzerseitige Texte und aktuelle Statusmeldungen verwenden «Yunelora». Historische Originaltexte (Journale, Founder-Entscheide, Abnahmeakten, Testnachweise, Zitate) und technische Kennungen (Repository `navora-mvp`, Branches, `navora-staging`, Domains, Datenbanken, API-Endpunkte, Secrets, `…@navora.test`) bleiben unverändert.
 
 ZUSAMMENARBEIT (offiziell, vom Owner am 2026-10-21 freigegeben)
 

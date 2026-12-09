@@ -7,7 +7,8 @@
 // - `complete` answered ok, the draft call throws → «Einsatz beendet. Ob der Bericht … ist nicht bestätigt.»; no
 //   navigation; the «Bericht anlegen» step stays on the card (the report section shows it while no draft is stored).
 // - `complete` answered ok, the draft is refused → the existing text; no navigation (as before).
-// - Otherwise: navigation to the visit's own day where BK-e1c says so, else reload (as before).
+// - Otherwise: navigation to the visit's own day where BK-e1c says so; else nothing more: the command's response already
+//   carries the re-rendered page (`revalidatePath`, FIELD-57014a), so no second render.
 import {
   COMPLETE_DRAFT_INTERRUPTED_TEXT,
   COMPLETE_DRAFT_RELOADED_TEXT,
@@ -18,6 +19,7 @@ import {
   type FieldStepHooks,
   type FieldStepOutcome,
 } from "./action-failure";
+import { committedAt, type FieldCommitted } from "./committed-guard";
 import type { FieldAction } from "./rules";
 
 export type VisitActionDeps = {
@@ -33,6 +35,8 @@ export type VisitActionDeps = {
   hooks: FieldStepHooks;
   push: (href: string) => void;
   mintKey: () => string;
+  /** FIELD-57014a-F1: the card guard after an ok answer, keyed on the stored state at the tap (null clears it). */
+  setCommitted: (committed: FieldCommitted | null) => void;
 };
 
 export const DRAFT_REFUSED_PREFIX = "Einsatz abgeschlossen, aber der Bericht konnte nicht automatisch entstehen: ";
@@ -41,6 +45,7 @@ type Answer = FieldActionResult & { draft: FieldActionOutcome | null };
 
 export async function runVisitAction(action: FieldAction, deps: VisitActionDeps): Promise<FieldStepOutcome<Answer>> {
   const { hooks } = deps;
+  deps.setCommitted(null);
   const outcome = await runFieldStep<Answer>(
     action,
     deps.stateKey,
@@ -61,6 +66,11 @@ export async function runVisitAction(action: FieldAction, deps: VisitActionDeps)
   );
   if (outcome.kind !== "done") return outcome;
   const draft = outcome.result.draft;
+  // FIELD-57014a-F1: the step is stored (answered ok). Until the card shows a newer stored state, the guard marks it and
+  // hides the old buttons; it reloads once itself only where nothing below reloads or navigates already.
+  const callerReloads = draft?.kind === "interrupted" || draft?.kind === "refused";
+  const navigates = !callerReloads && action === "complete" && deps.afterCompleteHref !== null;
+  deps.setCommitted(committedAt(action, deps.stateKey, !callerReloads && !navigates));
   if (draft?.kind === "interrupted") {
     hooks.setInterrupted({
       kind: "complete",
@@ -77,7 +87,8 @@ export async function runVisitAction(action: FieldAction, deps: VisitActionDeps)
     hooks.refresh();
     return outcome;
   }
+  // FIELD-57014a: the status commands and the draft revalidate /field, so their answer already carries the fresh page;
+  // a client reload here would render it a second time.
   if (deps.afterCompleteHref && action === "complete") deps.push(deps.afterCompleteHref);
-  else hooks.refresh();
   return outcome;
 }

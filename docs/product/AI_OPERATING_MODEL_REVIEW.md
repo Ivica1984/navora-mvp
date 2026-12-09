@@ -1222,6 +1222,12 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Open (AUT-357, AUT-358, low):** the same guarantee for `/team` writes named by a test; a team-level count of «nicht aktuell» lines before Phase B.
 - **Catalogue:** unchanged; not an agent. Stage 1 synthetic only; real data stage 0.
 
+**Production with synthetic data; membership owned by the team (`aia` 2026-12-09 14:17, review 158):**
+- **Control supported (PROD brief, approved; PROD1 #2373, draft):** migrations and build only from the CI, no seed and no service-role key on production, a red job on a missing secret, no agent access outside the CI. Operations rule, no model. Production carries synthetic data only (FE-157 (b)); no AI stage changes.
+- **Control supported (FIELD-57014a-F1-FOCUS, #2374):** after the card guard, focus goes to the card heading and the saved line is read from a status region mounted before the tap. Fixed screen state, no model.
+- **Open (AUT-359, medium):** before any real team, membership changes must be the team's own (mandated member invites and removes, audited), not the founder's. **Open (AUT-360, AUT-361, low):** night-job status on production read by the CI; one seed generator for CI and PROD3.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1381,3 +1387,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-08 14:17 | `aia` | §12: block «Absence → proposal at once, gate on the ready head»: controls met on #2319 `5cd397fb` (no version bump, kill switch, night safety net, label), withdrawal closures not a team request (AUT-352, PROPOSED). No agent added or removed |
 | 2026-12-08 20:18 | `aia` | §12: block «Travel orders equals, never decides suitability»: AUTOPLAN-2 contract input supported (continuity before distance, same team only, no figure, version bump), idle colleague not ranked last (AUT-354), AUT-345 + AUT-352 in the same slice (AUT-353). No agent added or removed |
 | 2026-12-09 08:18 | `aia` | §12: block «Saved means shown as saved»: FIELD-57014a-F1 card guard supported (AUT-338/AUT-341 in build), `/team` guarantee by test (AUT-357), team-level count of stale lines (AUT-358). No agent added or removed |
+| 2026-12-09 14:17 | `aia` | §12: block «Production with synthetic data; membership owned by the team»: PROD CI-only controls and F1-FOCUS supported, team-owned membership before a real team (AUT-359), night-job status and one seed generator (AUT-360, AUT-361). No agent added or removed |

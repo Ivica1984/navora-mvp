@@ -35,7 +35,7 @@ function useAbsenceRun() {
       setPending(false);
     }
     if (!result.ok) setError(result.error ?? null);
-    router.refresh();
+    if (!result.ok) router.refresh(); // FIELD-57014a reload-after-failure: no action render came back
     return result;
   }
   return { pending, error, run };
@@ -294,7 +294,6 @@ export function OpenVisitsSection({ open: all, today, unqualifiedTeams = [] }: {
     if (outcome.kind === "done") {
       const result = outcome.result;
       if (result.ok) setTakenOverlap(memberOverlapAfterSave(shown, result.memberOverlap));
-      router.refresh();
     }
   }
 

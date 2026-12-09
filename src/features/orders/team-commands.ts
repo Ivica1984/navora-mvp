@@ -16,13 +16,15 @@ const ORDER_PATH = "/order";
 type Answer = { result?: string; reason?: string };
 
 function answer(op: string, data: unknown, error: { message: string } | null): OfferCommandResult {
+  // FIELD-57014a: every answer (also a refusal or a failed call) brings the re-rendered page in its response, so the offer
+  // card needs no client reload and the page renders once per tap (before: action render + `router.refresh()`).
+  revalidatePath(TEAM_PATH);
+  revalidatePath(ORDER_PATH);
   if (error) {
     logEvent("warn", "command.failed", { op, ...errorFields(error) });
     return { ok: false, error: "Das hat nicht geklappt. Bitte nochmals versuchen." };
   }
   const r = (data ?? {}) as Answer;
-  revalidatePath(TEAM_PATH);
-  revalidatePath(ORDER_PATH);
   if (r.result === "ok" || r.result === "duplicate") return { ok: true };
   // A lost race is a neutral state, not an error colour (template §3).
   if (r.reason === "already_taken") return { ok: false, error: "", status: ALREADY_TAKEN_TEXT };

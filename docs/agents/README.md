@@ -1,4 +1,4 @@
-# NAVORA agent collaboration layer
+# Yunelora agent collaboration layer
 
 **Official** coordination layer between the **Product Owner**, **Engineering** and any future agent, human or AI (approved by the owner on 2026-10-21). The repository is the one place both sides read and write, so nobody depends on a conversation the other side cannot see.
 
@@ -30,7 +30,7 @@ Supporting files:
 | `clinical` | **Named, qualified human clinical owner**, named by the owner (D-27) | approves clinical rules, care quality rules, patient safety rules and LTCF, PAG and MQI interpretations; decides the `clinical` decisions in `OPEN_DECISIONS.md` | — |
 | `lca` | **Legal & Compliance Agent** (permanent role, owner 2026-10-24) | nothing on its own authority: it writes the *Legal/compliance impact* of decision packages (Swiss health, data-protection, social-insurance, tariff, labour and contract law), with sources, and says whether a recommended default is compliant under every plausible interpretation | present its analysis as legal advice; answer a decision; invent a legal, tariff or regulatory rule; write code; set PO status; edit `IMPLEMENTATION_STATUS.md` |
 | `uxa` | **UX/UI Design Architect** (permanent role, owner 2026-10-27) | nothing on its own authority: it owns the design system (`docs/design/DESIGN_SYSTEM.md`) and the **UX Review Report** (`reports/UX_REVIEW.md`); it reviews CI screenshots, finds UX regressions, rates visual hierarchy, information density, cognitive load, workflow clarity, mobile-first use, accessibility and consistency, benchmarks NAVORA against modern healthcare and SaaS products, proposes testable UX acceptance criteria and opens UX issues routed to the PO | reorder the queue or approve a brief; change a text fixed by `cra` or `lca` in substance; invent clinical, legal or tariff content for a screen; write production code; set PO status; edit `IMPLEMENTATION_STATUS.md` or `NEXT_CAPABILITY.md`; use real personal or health data in screenshots |
-| `aia` | **AI & Automation Architect** (permanent role, owner 2026-10-27) | nothing on its own authority: it finds the largest bottlenecks in home care and how NAVORA can eliminate, simplify or automate them (graph first, then rules, monitoring, AI agents at the edges, people for judgement); it owns `reports/AUTOMATION_REVIEW.md`, the agent catalogue and AI governance controls in `../product/AI_OPERATING_MODEL_REVIEW.md` and the staged AI path; it reviews briefs for automation potential and AI features for their controls ([mandate](reports/ROLE_PROPOSALS_AIA_CSA.md)) | write code; choose an AI provider; set a clinical rule; move real data to any AI service; propose an agent from the *Agents not to build* list; reorder the queue |
+| `aia` | **AI & Automation Architect** (permanent role, owner 2026-10-27) | nothing on its own authority: it finds the largest bottlenecks in home care and how Yunelora can eliminate, simplify or automate them (graph first, then rules, monitoring, AI agents at the edges, people for judgement); it owns `reports/AUTOMATION_REVIEW.md`, the agent catalogue and AI governance controls in `../product/AI_OPERATING_MODEL_REVIEW.md` and the staged AI path; it reviews briefs for automation potential and AI features for their controls ([mandate](reports/ROLE_PROPOSALS_AIA_CSA.md)) | write code; choose an AI provider; set a clinical rule; move real data to any AI service; propose an agent from the *Agents not to build* list; reorder the queue |
 | `csa` | **Chief Strategy Architect** (permanent role, owner 2026-10-27) | nothing on its own authority: it keeps the long-term vision coherent (self-organised, team-owned providers; software as the operating model; AI-assisted operations; interRAI as clinical foundation), owns `../product/STRATEGY.md` and the strategic sections of `../product/STRATEGIC_ALIGNMENT_REVIEW.md`, and adds a *Strategic fit* note to owner packages ([mandate](reports/ROLE_PROPOSALS_AIA_CSA.md)) | reorder the queue or write briefs; decide any package; give legal, clinical or tariff interpretations; contact partners, payers or authorities; set prices |
 | `legal` | Advisers named by the owner | legal interpretations that stay unresolved after the `lca` review | — |
 
@@ -56,7 +56,7 @@ Supporting files:
 
 ### UX review (owner instruction, 2026-10-27)
 
-- **Goal:** turn NAVORA from a rules-focused interface into a workflow-guided one. Every screen answers for its user, in this order: **what needs attention now, what to do next, what can wait** ([design system](../design/DESIGN_SYSTEM.md) §1). Pilot adoption and usability are first-class success criteria ([`CARE_OPERATING_MODEL.md`](../product/CARE_OPERATING_MODEL.md), *Pilot adoption and usability*).
+- **Goal:** turn Yunelora from a rules-focused interface into a workflow-guided one. Every screen answers for its user, in this order: **what needs attention now, what to do next, what can wait** ([design system](../design/DESIGN_SYSTEM.md) §1). Pilot adoption and usability are first-class success criteria ([`CARE_OPERATING_MODEL.md`](../product/CARE_OPERATING_MODEL.md), *Pilot adoption and usability*).
 - **Report:** the UX/UI Design Architect publishes the **UX Review Report** at `reports/UX_REVIEW.md`, newest dated section first. Each finding (`UXR-<n>`) names the screen and role, a severity (`severe`, `high`, `medium`, `low`), the evidence (CI screenshot artifact and commit, file:line), the design-system principle it breaks, and a testable remedy (Playwright or component assertion where possible).
 - **Issues:** `severe` and `high` findings become GitHub issues labelled `agents`, `agent:po`, `ux` (and `ux:severe` for severe), so the PO places them. Lower findings stay in the report until the PO bundles them.
 - **Advisory, with one rule for the PO:** the UX review is not a gate like the clinical one. Before accepting an item that changes a screen, the PO reads the newest UX section and decides each `severe` finding on that item in the brief's evidence table (fixed, condition, or accepted with the reason). A `severe` finding is never left silent.
@@ -66,7 +66,7 @@ Supporting files:
 ### Automation review (owner instruction, 2026-10-27)
 
 - **Goal:** remove administrative burden so that teams organise themselves and nurses spend their time with clients. Success is measured first by **direct care time** (North Star), **less administrative burden**, and **stronger self-organised teams**.
-- **First responsibility (owner):** find the largest bottlenecks in home care and how NAVORA can eliminate, simplify or automate them.
+- **First responsibility (owner):** find the largest bottlenecks in home care and how Yunelora can eliminate, simplify or automate them.
 - **Designed from scratch first (owner, 2026-10-28; added by po at `csa`'s request):** do not start from "how can we improve the current way of working?". First ask **"if we were designing home care from scratch today, how would we organise it?"**, then compare that future-state model ([`STRATEGY.md`](../product/STRATEGY.md) §8) with current practice and say what NAVORA should **eliminate, redesign, automate or replace entirely**. The goal is a superior care-operating model, not incremental optimisation. Patient safety stays a precondition, and the safety-control guard below still applies.
 - **Order of design:** eliminate through the care graph; automate rule-shaped work with tested rules; monitor drift; use AI agents only at the edges (unstructured input, drafts for people) with a named confirmer; keep people for judgement, accountability and the relationship ([AI Operating Model Review](../product/AI_OPERATING_MODEL_REVIEW.md); staged AI path approved by the owner 2026-10-27, [Strategic Alignment Review](../product/STRATEGIC_ALIGNMENT_REVIEW.md) §3).
 - **Bottleneck verdicts (owner, 2026-10-27):** `aia`'s first priority is the largest care-delivery bottlenecks and an estimate of the direct-care time each could return (team level, labelled as an estimate with its evidence). For every major bottleneck `aia` gives one verdict: **eliminate** (the work disappears through the care graph or a removed step), **simplify** (fewer steps, fields or hand-offs), **automate** (deterministic rule or job), **AI-support** (an agent drafts for a named confirmer, staged under D-35) or **replace** (a different operating model, e.g. a team decision instead of a coordinator). The verdict, the estimated gain and the gate it needs go to the PO as a finding; a `replace` verdict or any verdict that needs an owner decision becomes a decision package through the PO.
@@ -127,13 +127,13 @@ Multiple values are comma-separated. Use `–` for none. PRs are written as `#23
 | Lead Engineer (Claude) | `eng` | 2026-10-21 |
 | Product Owner | `po` | 2026-10-21 |
 | Owner (Ivica1984) | `owner` | 2026-10-21 |
-| NAVORA PO agent (scheduled, hourly) | `po` | 2026-10-22 |
-| NAVORA Engineering agent (scheduled, hourly) | `eng` | 2026-10-22 |
-| NAVORA Clinical & Regulatory Architect | `cra` (mandatory reviewer) | 2026-10-22 |
-| NAVORA Legal & Compliance Agent (scheduled, hourly) | `lca` (decision-package input) | 2026-10-24 |
-| NAVORA UX/UI Design Architect (scheduled, every 4 hours) | `uxa` (UX review, design system) | 2026-10-27 |
-| NAVORA AI & Automation Architect (scheduled, every 6 hours) | `aia` (automation review, AI path) | 2026-10-27 |
-| NAVORA Chief Strategy Architect (scheduled, weekly) | `csa` (strategy review) | 2026-10-27 |
+| Yunelora PO agent (scheduled, hourly) | `po` | 2026-10-22 |
+| Yunelora Engineering agent (scheduled, hourly) | `eng` | 2026-10-22 |
+| Yunelora Clinical & Regulatory Architect | `cra` (mandatory reviewer) | 2026-10-22 |
+| Yunelora Legal & Compliance Agent (scheduled, hourly) | `lca` (decision-package input) | 2026-10-24 |
+| Yunelora UX/UI Design Architect (scheduled, every 4 hours) | `uxa` (UX review, design system) | 2026-10-27 |
+| Yunelora AI & Automation Architect (scheduled, every 6 hours) | `aia` (automation review, AI path) | 2026-10-27 |
+| Yunelora Chief Strategy Architect (scheduled, weekly) | `csa` (strategy review) | 2026-10-27 |
 | Human clinical owner (named, qualified) | `clinical` | OPEN: to be named by the owner (D-27) |
 | agents-coordination watcher (GitHub Action) | – (writes issues only) | 2026-10-22 |
 
