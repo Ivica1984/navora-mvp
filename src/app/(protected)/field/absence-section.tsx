@@ -14,9 +14,12 @@ import { OPEN_VISITS_UNQUALIFIED_TEXT, splitOpenVisits } from "@/features/field/
 import { fieldStateKey, runFieldStep, type StepInterruption } from "@/features/field/action-failure";
 import InterruptedAlert from "./interrupted-alert";
 import { useHydrated } from "@/lib/ui/use-hydrated";
+import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 
 function useAbsenceRun() {
   const router = useRouter();
+  // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
+  const guard = useWriteGuard();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // CGR-85 (cra 2026-10-28 09:30): a save that throws (lost connection) must not leave the dialog on
@@ -26,6 +29,7 @@ function useAbsenceRun() {
   async function run<R extends { ok: boolean; error?: string }>(fn: () => Promise<R>): Promise<R> {
     setPending(true);
     setError(null);
+    const tap = guard.tap();
     let result: R;
     try {
       result = await fn();
@@ -36,9 +40,10 @@ function useAbsenceRun() {
     }
     if (!result.ok) setError(result.error ?? null);
     if (!result.ok) router.refresh(); // FIELD-57014a reload-after-failure: no action render came back
+    else guard.committed(tap);
     return result;
   }
-  return { pending, error, run };
+  return { pending, error, run, guard };
 }
 
 /**
@@ -60,7 +65,7 @@ export function AbsenceControl({ today, colleagues }: { today: string; colleague
   // TEAM-AUTOPLAN-3 R6: state 1 (released, at once) and state 2 (the proposal, its own command) of the result.
   const [released, setReleased] = useState<string | null>(null);
   const [proposal, setProposal] = useState<ProposalView | null>(null);
-  const { pending, error, run } = useAbsenceRun();
+  const { pending, error, run, guard } = useAbsenceRun();
   const earliest = earliestAbsenceStart(today);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -195,6 +200,7 @@ export function AbsenceControl({ today, colleagues }: { today: string; colleague
                 <button type="button" ref={closeRef} onClick={close} className="min-h-11 rounded-lg border border-sky-800 px-3 font-semibold">Schliessen</button>
               </>
             )}
+            <WriteCommittedLine guard={guard} />
             {error && <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>}
           </div>
         )}
@@ -209,9 +215,9 @@ export function AbsenceControl({ today, colleagues }: { today: string; colleague
  */
 export function AbsenceList({ today, absences }: { today: string; absences: TeamAbsence[] }) {
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
-  const { pending, error, run } = useAbsenceRun();
+  const { pending, error, run, guard } = useAbsenceRun();
   const mine = absences.filter((a) => a.is_me);
-  if (absences.length === 0) return null;
+  if (absences.length === 0 && !guard.shown) return null;
 
   return (
     <section aria-label="Abwesenheit" data-testid="absence-list" className="mb-4 grid gap-2 rounded-2xl border-l-4 border-sky-700 bg-sky-50 p-3 text-sm">
@@ -220,6 +226,7 @@ export function AbsenceList({ today, absences }: { today: string; absences: Team
           Du bist abwesend: {mine.map((a) => formatAbsencePeriod(a.starts_at, a.ends_at)).join(", ")}. Deine Einsätze sind im Team offen.
         </p>
       )}
+      <WriteCommittedLine guard={guard} />
       {error && <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>}
       <ul aria-label="Abwesend im Team" className="grid gap-1">
         {absences.map((a) => (
@@ -263,6 +270,8 @@ export function OpenVisitsSection({ open: all, today, unqualifiedTeams = [] }: {
   const [takenOverlap, setTakenOverlap] = useState(false);
   // FIELD-ERR-F2 (PO amendment 09:39, decision 3): a take that threw, and the stored open list at the failure.
   const [interrupted, setInterrupted] = useState<StepInterruption | null>(null);
+  // F1-GUARD: after an ok take, the saved line while the carried render has not landed.
+  const guard = useWriteGuard();
   // UX2-22 (uxa 16:10, po 16:24; ADR-124): visits of a team where her qualification is missing are not offered; when
   // nothing else is open, the section keeps its heading without a count, in `info`, and one line only.
   const { shown: open, withheld } = splitOpenVisits(all, unqualifiedTeams);
@@ -275,7 +284,7 @@ export function OpenVisitsSection({ open: all, today, unqualifiedTeams = [] }: {
     );
   }
   // FIELD-ERR-F2: the section stays while it shows an interruption, even when the reloaded list is empty.
-  if (open.length === 0 && !interrupted) return null;
+  if (open.length === 0 && !interrupted && !guard.shown) return null;
   const openKey = fieldStateKey(all.map((o) => o.visit_id));
   // UX1-6a: while collapsed, the earliest visit of today she may take stays one tap away in the header.
   const first = expanded ? null : earliestTakeableToday(open, today);
@@ -288,7 +297,7 @@ export function OpenVisitsSection({ open: all, today, unqualifiedTeams = [] }: {
       "take",
       openKey,
       () => takeOpenVisit({ visitId, idempotencyKey: crypto.randomUUID(), memberOverlapShown: shown }),
-      { setPending: (on) => setPending(on ? visitId : null), setError, setInterrupted, refresh: () => router.refresh() },
+      { setPending: (on) => setPending(on ? visitId : null), setError, setInterrupted, refresh: () => router.refresh(), guard },
       { refreshOnRefusal: true },
     );
     if (outcome.kind === "done") {
@@ -307,6 +316,7 @@ export function OpenVisitsSection({ open: all, today, unqualifiedTeams = [] }: {
         </button>
       </div>
       <InterruptedAlert interruption={interrupted} currentKey={openKey} />
+      <WriteCommittedLine guard={guard} />
       {error && <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>}
       {takenOverlap && (
         <p role="status" data-testid="member-overlap-after-save" data-tone="info" className="rounded-lg border border-stone-300 bg-white p-2 text-stone-700">

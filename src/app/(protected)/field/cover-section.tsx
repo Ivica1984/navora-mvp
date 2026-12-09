@@ -11,6 +11,7 @@ import { fieldStateKey, runFieldStep, type StepInterruption } from "@/features/f
 import InterruptedAlert from "./interrupted-alert";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 import { markCommittedWrite } from "@/lib/ui/committed-write";
+import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 
 /**
  * COVER1 on /field: visits a neighbouring team could not cover, offered without client identity,
@@ -23,13 +24,16 @@ export default function CoverSection({ offers, mine }: { offers: CoverOffer[]; m
   const [error, setError] = useState<string | null>(null);
   // FIELD-ERR-F2: a step that threw, and the stored offers and own covers at the failure (CGR-297 (1)).
   const [interrupted, setInterrupted] = useState<StepInterruption | null>(null);
-  if (offers.length === 0 && mine.length === 0 && !interrupted) return null;
+  // F1-GUARD: after an ok take or return, the saved line while the carried render has not landed.
+  const guard = useWriteGuard();
+  if (offers.length === 0 && mine.length === 0 && !interrupted && !guard.shown) return null;
   const stateKey = fieldStateKey(offers.map((o) => o.visit_id), mine.map((m) => m.visit_id));
   const hooks = (visitId: string) => ({
     setPending: (on: boolean) => setPending(on ? visitId : null),
     setError,
     setInterrupted,
     refresh: () => router.refresh(),
+    guard,
   });
 
   async function accept(visitId: string) {
@@ -68,6 +72,7 @@ export default function CoverSection({ offers, mine }: { offers: CoverOffer[]; m
         </>
       )}
       <InterruptedAlert interruption={interrupted} currentKey={stateKey} />
+      <WriteCommittedLine guard={guard} />
       {error && <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>}
       {mine.length > 0 && (
         <>

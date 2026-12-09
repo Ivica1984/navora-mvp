@@ -16,6 +16,7 @@ import { CANCEL_CONSEQUENCE } from "@/features/field/rules";
 import InterruptionFollowupForm from "@/components/lifecycle/InterruptionFollowupForm";
 import { fieldStateKey, runFieldStep, type FieldStepKind, type StepInterruption } from "@/features/field/action-failure";
 import InterruptedAlert from "./interrupted-alert";
+import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 
 /**
  * C1 on the /field card: cancel before start, record a no-show after arrival, and its outcome.
@@ -42,9 +43,11 @@ export default function VisitLifecycle({ visitId, status, notes, afterToday = fa
   // FIELD-ERR-F2: a step that threw, and the stored status and notes of this visit at the failure (CGR-297 (1)).
   const [stepInterrupted, setStepInterrupted] = useState<StepInterruption | null>(null);
   const stateKey = fieldStateKey(status, notes.map((n) => [n.kind, n.reason_code, n.note, n.created_at]));
+  // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
+  const guard = useWriteGuard();
 
   async function run(kind: FieldStepKind, call: () => Promise<{ ok: boolean; error?: string }>) {
-    const outcome = await runFieldStep(kind, stateKey, call, { setPending, setError, setInterrupted: setStepInterrupted, refresh: () => router.refresh() });
+    const outcome = await runFieldStep(kind, stateKey, call, { setPending, setError, setInterrupted: setStepInterrupted, refresh: () => router.refresh(), guard });
     // A throw or a refusal keeps the form open with its typed text; Escape and «Abbrechen» are never held (UX1-28).
     if (outcome.kind !== "done") return;
     setMode("idle");
@@ -55,7 +58,7 @@ export default function VisitLifecycle({ visitId, status, notes, afterToday = fa
   const canNoShow = status === "on_the_way" && !afterToday;
   const needsOutcome = status === "no_show" && !outcome;
   const canInterrupt = canEndNotCompleted(status) && !afterToday;
-  if (!canCancel && !canInterrupt && !cancelled && !noShow && !interrupted) return null;
+  if (!canCancel && !canInterrupt && !cancelled && !noShow && !interrupted && !guard.shown) return null;
   const showCancel = canCancel && (mode === "cancel" || (cancelRequested && mode === "idle"));
   const closeCancel = () => { setMode("idle"); onCancelClosed?.(); };
 
@@ -113,6 +116,7 @@ export default function VisitLifecycle({ visitId, status, notes, afterToday = fa
         </div>
       ))}
       <InterruptedAlert interruption={stepInterrupted} currentKey={stateKey} />
+      <WriteCommittedLine guard={guard} />
       {error && (
         <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>
       )}

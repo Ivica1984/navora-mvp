@@ -9,6 +9,7 @@ import { HOLD_CONSEQUENCE } from "@/features/field/rules";
 import { fieldStateKey, runFieldStep, type FieldStepKind, type StepInterruption } from "@/features/field/action-failure";
 import InterruptedAlert from "./interrupted-alert";
 import { useHydrated } from "@/lib/ui/use-hydrated";
+import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 
 /** AUT-256 / FIELD-ERR-F2: submit without a form action, so a throw or refusal never resets the typed text. */
 const onSubmitForm = (handle: (form: FormData) => void) => (event: React.FormEvent<HTMLFormElement>) => {
@@ -45,9 +46,11 @@ export default function QualitySection({
   // FIELD-ERR-F2: a step that threw, and the stored events and holds of this visit at the failure (CGR-297 (1)).
   const [interrupted, setInterrupted] = useState<StepInterruption | null>(null);
   const stateKey = fieldStateKey(items.map((i) => [i.kind, i.id, i.status]));
+  // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
+  const guard = useWriteGuard();
 
   async function run(kind: FieldStepKind, call: () => Promise<{ ok: boolean; error?: string }>) {
-    const outcome = await runFieldStep(kind, stateKey, call, { setPending, setError, setInterrupted, refresh: () => router.refresh() });
+    const outcome = await runFieldStep(kind, stateKey, call, { setPending, setError, setInterrupted, refresh: () => router.refresh(), guard });
     if (outcome.kind !== "done") return;
     setMode("idle");
     onHoldClosed?.();
@@ -83,6 +86,7 @@ export default function QualitySection({
       )}
 
       <InterruptedAlert interruption={interrupted} currentKey={stateKey} />
+      <WriteCommittedLine guard={guard} />
       {error && (
         <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">
           {error}

@@ -97,7 +97,7 @@ import { placeLine } from "@/features/field/place";
 import { TAKE_HEADING, takeBlocksLine, visitHeading } from "@/features/field/heading";
 import { TAKE_ENDED_STATUS, takeEndedText } from "@/features/field/take-end";
 import { TAKE_CANNOT_GO_LINE, fieldMoreItems, showTakeCannotGoLine } from "@/features/field/more-actions";
-import { RenderMarkerProvider } from "@/lib/ui/write-guard";
+import { RenderMarkerProvider, WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 
 type Props = {
   day: string;
@@ -868,6 +868,8 @@ function ObservationForm({
 
   // FIELD-ERR-F2: an observation that threw; `key` is the list of observations this card showed then.
   const [interrupted, setInterrupted] = useState<StepInterruption | null>(null);
+  // F1-GUARD (F1-OBS absorbed): after an ok observation, the saved line while the carried render has not landed.
+  const guard = useWriteGuard();
 
   async function save(form: FormData) {
     const outcome = await runFieldStep(
@@ -880,7 +882,7 @@ function ObservationForm({
         supersedesId,
         idempotencyKey: crypto.randomUUID(),
       }),
-      { setPending, setError, setInterrupted, refresh: () => router.refresh() },
+      { setPending, setError, setInterrupted, refresh: () => router.refresh(), guard },
     );
     if (outcome.kind !== "done") return;
     setFormKey((k) => k + 1); // clears the form for the next observation
@@ -914,6 +916,7 @@ function ObservationForm({
         <span>Für die Übergabe markieren</span>
       </label>
       <InterruptedAlert interruption={interrupted} currentKey={notesKey} />
+      <WriteCommittedLine guard={guard} />
       {error && (
         <p role="alert" data-testid="command-error" className="rounded-lg border border-amber-800 bg-amber-50 p-2 font-semibold text-stone-900">
           {error}

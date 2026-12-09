@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { runFieldStep } from "@/features/field/action-failure";
 import {
   COMMITTED_RELOAD_AFTER_MS,
   COMMITTED_STALE_AFTER_MS,
@@ -63,21 +64,72 @@ describe("F1-GUARD: committed-write guard rule", () => {
 });
 
 // The sites wired so far; the package's final list follows in the ready report. Each takes the marker before the call
-// and reports the ok answer, and renders the line.
-const WIRED = ["src/app/(protected)/field/report-section.tsx", "src/app/(protected)/team/case-lifecycle.tsx"];
+// and reports the ok answer (itself, or through `runFieldStep`'s `guard` hook), and renders the line.
+const OWN_RUN = [
+  "src/app/(protected)/field/report-section.tsx",
+  "src/app/(protected)/team/case-lifecycle.tsx",
+  "src/app/(protected)/field/absence-section.tsx",
+];
+const STEP_HOOK = [
+  "src/app/(protected)/field/absence-section.tsx",
+  "src/app/(protected)/field/cover-section.tsx",
+  "src/app/(protected)/field/quality-section.tsx",
+  "src/app/(protected)/field/visit-lifecycle.tsx",
+  "src/app/(protected)/field/field-client.tsx",
+];
 
 describe("F1-GUARD: wiring", () => {
-  it.each(WIRED)("%s takes the marker at the tap, reports the ok answer and renders the line", (file) => {
+  it.each([...new Set([...OWN_RUN, ...STEP_HOOK])])("%s has a guard and renders its line", (file) => {
     const source = readFileSync(file, "utf8");
     expect(source).toContain("useWriteGuard()");
-    expect(source).toMatch(/guard\.tap\(\)/);
-    expect(source).toMatch(/guard\.committed\(tap\)/);
     expect(source).toContain("<WriteCommittedLine guard={guard}");
+  });
+
+  it.each(OWN_RUN)("%s takes the marker at the tap and reports the ok answer", (file) => {
+    const source = readFileSync(file, "utf8");
+    expect(source).toMatch(/const tap = guard\.tap\(\);/);
+    expect(source).toMatch(/guard\.committed\(tap\)/);
+  });
+
+  it.each(STEP_HOOK)("%s passes the guard to runFieldStep", (file) => {
+    expect(readFileSync(file, "utf8")).toMatch(/refresh: \(\) => router\.refresh\(\),\s*guard\b/);
   });
 
   it("/field and /team pass the render marker to their write sites", () => {
     expect(readFileSync("src/app/(protected)/field/field-client.tsx", "utf8")).toContain("<RenderMarkerProvider marker={renderedAt}>");
     expect(readFileSync("src/app/(protected)/team/team-client.tsx", "utf8")).toContain("<RenderMarkerProvider marker={renderedAt}>");
     expect(readFileSync("src/app/(protected)/team/page.tsx", "utf8")).toContain("renderedAt={renderedAt}");
+  });
+});
+
+describe("F1-GUARD: runFieldStep reports only an ok answer to the guard", () => {
+  const hooks = () => {
+    const calls: string[] = [];
+    return {
+      calls,
+      hooks: {
+        setPending: () => {},
+        setError: () => {},
+        setInterrupted: () => {},
+        refresh: () => calls.push("refresh"),
+        guard: { tap: () => (calls.push("tap"), 7), committed: (at: number | null) => calls.push(`committed:${at}`) },
+      },
+    };
+  };
+
+  it("ok: tap before the call, committed with that marker, no reload", async () => {
+    const h = hooks();
+    const outcome = await runFieldStep("observe", "k", async () => (h.calls.push("call"), { ok: true }), h.hooks);
+    expect(outcome.kind).toBe("done");
+    expect(h.calls).toEqual(["tap", "call", "committed:7"]);
+  });
+
+  it("refused or interrupted: never committed", async () => {
+    const refused = hooks();
+    await runFieldStep("observe", "k", async () => ({ ok: false, error: "nein" }), refused.hooks, { refreshOnRefusal: true });
+    expect(refused.calls).toEqual(["tap", "refresh"]);
+    const thrown = hooks();
+    await runFieldStep("observe", "k", async () => { throw new Error("lost"); }, thrown.hooks);
+    expect(thrown.calls).toEqual(["tap", "refresh"]);
   });
 });
