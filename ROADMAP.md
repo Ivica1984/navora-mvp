@@ -1,4 +1,4 @@
-# NAVORA — Product Roadmap
+# Yunelora — Product Roadmap
 
 **Stand:** 7. November 2026, 12:39 (M1.3 gemergt, MERGE1, COORD-7); zuvor 6. November 2026 (Founder-Richtung Pilotphasen nachgeführt); zuvor 28. Oktober 2026, Tabellen mit den Registern abgeglichen (erstellt 21. Oktober 2026; ersetzt die Übergabe-Roadmap vom 9. Oktober 2026). **Owner:** Product Owner (`po`). **Roadmap = PLANNED**, priorisiert nach Umsetzung des Geschäftsmodells: jede Phase schliesst eine Lücke zwischen Zuweisung und abrechenbarer, fachlich sicherer Pflege. Termine, Budget und Personen **OPEN**. Statuslegende: `MASTER_CONTEXT.md`.
 
@@ -11,7 +11,7 @@ Versorgungskette (`ARCHITECTURE.md`): Zuweisung → Fall → Matching → Teamen
 Wertlogik (ambulante Pflege Schweiz): Erlös pro Stunde = OKP-Beitrag nach KLV Art. 7a (Kategorien A/B/C) + Patientenbeteiligung + Restfinanzierung (Kanton/Gemeinde). Jede Phase wird daran gemessen, ob sie abrechenbare Minuten pro bezahlter Stunde erhöht oder Erlösverlust durch fehlende Grundlagen verhindert: Bedarfsabklärung, ärztliche Anordnung (für B), Kostenträger, Zulassung.
 
 
-**KI als Kernsäule (Owner-Direktive 2026-11-03, DECIDED):** NAVORA ist eine AI-first-Plattform. Jede Phase und jede Fähigkeit wird darauf geprüft, welche Koordinations-, Verwaltungs-, Prüf-, Kommunikations- und Dokumentationsarbeit die KI-Schicht übernehmen oder vorbereiten kann. Klinische und verantwortliche Entscheide bleiben bei Menschen. Details: `docs/product/AI_FIRST_ARCHITECTURE_UPDATE.md`, `AI_OPPORTUNITY_MAP.md`, `AI_CAPABILITY_ROADMAP.md`.
+**KI als Kernsäule (Owner-Direktive 2026-11-03, DECIDED):** Yunelora ist eine AI-first-Plattform. Jede Phase und jede Fähigkeit wird darauf geprüft, welche Koordinations-, Verwaltungs-, Prüf-, Kommunikations- und Dokumentationsarbeit die KI-Schicht übernehmen oder vorbereiten kann. Klinische und verantwortliche Entscheide bleiben bei Menschen. Details: `docs/product/AI_FIRST_ARCHITECTURE_UPDATE.md`, `AI_OPPORTUNITY_MAP.md`, `AI_CAPABILITY_ROADMAP.md`.
 
 **Founder-Richtung 2026-11-06 (DECIDED, `docs/product/FOUNDER_DECISIONS.md` FE-019 bis FE-030):** Pilotregionen Basel-Stadt und Basel-Landschaft. **Phase A** (geplant bis 12.03.2027): Produktprüfung mit einem simulierten Partner (simuliertes Pflegeheim) und synthetischen Daten; kein echter Partner nötig. **Phase B** (Datum offen): Suche einer realen Pilotorganisation, nach aktueller Richtung ein Pflegeheim, sobald Produkt und Freigaben bereit sind. Pflegeheime gehören zum Umfang; interRAI-Inhalte nur nach Lizenzprüfung durch `lca`. D-35 Regel A bleibt in Kraft. Ausführung und Meilensteine: `docs/product/ARCHITECTURE_REVIEW_AND_IMPLEMENTATION_BLUEPRINT_V2.md` (Version 2.1).
 
