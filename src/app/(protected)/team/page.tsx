@@ -16,11 +16,14 @@ import { getTeamShiftOffers } from "@/features/orders/team-queries";
 import { getMyTeamInvoiceDrafts, getMyTeamPrices } from "@/features/invoices/queries";
 import TeamClient from "./team-client";
 import { HydrationGate } from "@/components/layout/hydration-gate";
+import { instantNow } from "@/features/field/time";
 
 // J2: requests offered to the caller's teams — the team decides (Teamautonomie).
 // J3: the team plans visits for its own cases.
 export default async function TeamPage() {
   await connection();
+  // F1-GUARD: the instant this render ran; a write site compares it to the one at its tap (committed-write guard).
+  const renderedAt = instantNow();
   // J6: continuity per client for the current month.
   // J5: monthly billing estimate for the team.
   const month = monthStart(todayInZurich());
@@ -67,7 +70,7 @@ export default async function TeamPage() {
   // TEAM-HYDRATE H1–H3: nothing on the page is tappable before hydration; the «nicht bereit» line after 8 s.
   return (
     <HydrationGate notReadyLine>
-      <TeamClient offers={offers} cases={cases} continuity={continuity} billing={billing} month={month} lifecycle={lifecycle} planStatus={planStatus} visitAlerts={visitAlerts.rows} visitAlertsUnavailable={visitAlerts.unavailable} signals={signals} runState={runState} gpNotices={gpNotices} pushStatus={pushStatus} outsideWatched={outsideWatched} admissions={admissions} leavers={leavers} leaverReports={leaverReports} successorItems={successorItems} assessments={assessments} instruments={instruments} openSuggestions={openSuggestions} lookbackStops={toTeamLookbackStops(lookbackStops)} shiftOffers={shiftOffers} invoiceDrafts={invoiceDrafts} teamPrices={teamPrices} />
+      <TeamClient offers={offers} cases={cases} continuity={continuity} billing={billing} month={month} lifecycle={lifecycle} planStatus={planStatus} visitAlerts={visitAlerts.rows} visitAlertsUnavailable={visitAlerts.unavailable} signals={signals} runState={runState} gpNotices={gpNotices} pushStatus={pushStatus} outsideWatched={outsideWatched} admissions={admissions} leavers={leavers} leaverReports={leaverReports} successorItems={successorItems} assessments={assessments} instruments={instruments} openSuggestions={openSuggestions} lookbackStops={toTeamLookbackStops(lookbackStops)} shiftOffers={shiftOffers} invoiceDrafts={invoiceDrafts} teamPrices={teamPrices} renderedAt={renderedAt} />
     </HydrationGate>
   );
 }

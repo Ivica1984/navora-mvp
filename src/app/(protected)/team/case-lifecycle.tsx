@@ -5,6 +5,7 @@ import { closeCase, pauseCase, reopenCase, resumeCase } from "@/features/lifecyc
 import { CLOSE_REASONS, PAUSE_REASONS, REASON_LABEL, reasonError } from "@/features/lifecycle/rules";
 import type { CaseLifecycle } from "@/features/lifecycle/queries";
 import { useHydrated } from "@/lib/ui/use-hydrated";
+import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 
 /** C1 on the /team case card: pause, resume, close (with reasons). Closed cases are listed separately for reopening. */
 /** `operations`: Operations closes (and, in the closed list, reopens); pausing stays with the team. */
@@ -13,13 +14,17 @@ export default function CaseLifecycleControls({ item, operations = false }: { it
   const [mode, setMode] = useState<"idle" | "pause" | "close">("idle");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
+  const guard = useWriteGuard();
 
   async function run(call: () => Promise<{ ok: boolean; error?: string }>) {
     setPending(true);
     setError(null);
+    const tap = guard.tap();
     const result = await call();
     setPending(false);
     if (!result.ok) return setError(result.error ?? "Konnte nicht gespeichert werden.");
+    guard.committed(tap);
     setMode("idle");
   }
 
@@ -33,6 +38,7 @@ export default function CaseLifecycleControls({ item, operations = false }: { it
         </p>
       )}
       {error && <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>}
+      <WriteCommittedLine guard={guard} />
       {mode === "idle" && (
         <div className="flex flex-wrap gap-2">
           {item.lifecycle === "active" && !operations && (

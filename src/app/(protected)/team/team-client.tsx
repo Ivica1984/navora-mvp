@@ -79,6 +79,7 @@ import HintsUnavailableNotice from "@/components/visits/HintsUnavailableNotice";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 import { markCommittedWrite, useElapsed } from "@/lib/ui/committed-write";
 import { StaleViewLine } from "@/components/layout/stale-view-line";
+import { RenderMarkerProvider } from "@/lib/ui/write-guard";
 import { OFFER_DECLINED_LINE, OFFER_TAKEN_LINE, STALE_AFTER_WRITE_SECONDS, WRITE_UNKNOWN_LINE } from "@/lib/ui/stale-view-text";
 
 function hoursSince(iso: string) {
@@ -111,6 +112,7 @@ export default function TeamClient({
   shiftOffers = [],
   invoiceDrafts = [],
   teamPrices = [],
+  renderedAt,
 }: {
   offers: TeamOffer[];
   cases: TeamCase[];
@@ -153,6 +155,8 @@ export default function TeamClient({
   invoiceDrafts?: TeamInvoiceRow[];
   /** BK-f (0155): the current price per hour of each of the caller's teams. */
   teamPrices?: TeamPriceRow[];
+  /** F1-GUARD: the instant the server rendered the page (the render marker of the committed-write guard). */
+  renderedAt?: number;
 }) {
   const suggestionsEntry = suggestionsLink(openSuggestions);
   const gpByCase = latestNoticeByCase(gpNotices);
@@ -163,6 +167,8 @@ export default function TeamClient({
   const run = useSignalRunState(runState);
 
   return (
+    // F1-GUARD: the render marker for the committed-write guard of every write site on the page.
+    <RenderMarkerProvider marker={renderedAt}>
     <div className="min-h-screen bg-stone-100 text-emerald-950">
       <header className="bg-emerald-950 px-4 pb-4 pt-3 text-white">
         <div className="mx-auto flex max-w-xl flex-wrap items-center justify-between gap-1">
@@ -271,6 +277,7 @@ export default function TeamClient({
         </p>
       </main>
     </div>
+    </RenderMarkerProvider>
   );
 }
 

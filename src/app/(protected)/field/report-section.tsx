@@ -26,6 +26,7 @@ import {
 import type { TakeInvoiceState } from "@/features/invoices/queries";
 import { fieldInvoiceLine } from "@/features/invoices/rules";
 import { useHydrated } from "@/lib/ui/use-hydrated";
+import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 
 const TONE_CLASS = {
   open: "border-amber-500 bg-amber-50",
@@ -61,6 +62,8 @@ export default function ReportSection({
 }) {
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const router = useRouter();
+  // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
+  const guard = useWriteGuard();
   const [mode, setMode] = useState<"idle" | "edit" | "correct" | "withdraw" | "return">("idle");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -80,6 +83,7 @@ export default function ReportSection({
     setError(null);
     setInterrupted(null);
     const failedKey = reportStateKey(report);
+    const tap = guard.tap();
     const outcome = await settleFieldAction(call, "Bericht konnte nicht gespeichert werden.");
     setPending(false);
     if (outcome.kind === "interrupted") {
@@ -95,6 +99,7 @@ export default function ReportSection({
       router.refresh(); // FIELD-57014a reload-after-failure: no action render came back
       return;
     }
+    guard.committed(tap);
     setMode("idle");
   }
 
@@ -122,6 +127,7 @@ export default function ReportSection({
         <h3 className="font-bold">Bericht</h3>
         <p data-testid="report-status" className="text-xs font-bold">{view.label}</p>
       </div>
+      <WriteCommittedLine guard={guard} />
 
       {report?.summary && mode === "idle" && !(report.status === "draft" && view.actions.includes("sign")) && (
         <p className="whitespace-pre-wrap">{report.summary}</p>

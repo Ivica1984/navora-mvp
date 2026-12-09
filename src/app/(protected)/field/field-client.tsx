@@ -97,6 +97,7 @@ import { placeLine } from "@/features/field/place";
 import { TAKE_HEADING, takeBlocksLine, visitHeading } from "@/features/field/heading";
 import { TAKE_ENDED_STATUS, takeEndedText } from "@/features/field/take-end";
 import { TAKE_CANNOT_GO_LINE, fieldMoreItems, showTakeCannotGoLine } from "@/features/field/more-actions";
+import { RenderMarkerProvider } from "@/lib/ui/write-guard";
 
 type Props = {
   day: string;
@@ -196,6 +197,8 @@ export default function FieldClient({ day, renderedAt, isToday, today: todayProp
   }, [movedId]);
 
   return (
+    // F1-GUARD: the render marker for the committed-write guard of every write site on the page.
+    <RenderMarkerProvider marker={renderedAt}>
     <div className="min-h-screen bg-stone-100 text-emerald-950">
       <header className="sticky top-0 z-10 bg-emerald-950 px-4 pb-4 pt-3 text-white shadow-md">
         <div className="mx-auto flex max-w-xl flex-wrap items-center justify-between gap-x-2 gap-y-1">
@@ -421,6 +424,7 @@ export default function FieldClient({ day, renderedAt, isToday, today: todayProp
         </p>
       </main>
     </div>
+    </RenderMarkerProvider>
   );
 }
 
