@@ -27,6 +27,12 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-09 / STG-SMK-P13 #2352, `ci` 48202986599, Job 147959908160 (`app`)] Gelernte Lektion: Eine neue Statuszeile wird vor dem Push mit dem vollständigen `agents-check` geprüft, nicht mit einem abgeschnittenen Ausschnitt
+- **Was war das Fehlerbild?** `app` rot auf `536a1c31`: «IMPLEMENTATION_STATUS.md: row "STG-SMK-P13" has 4 cells, expected 9»; drei Unit-Dateien zu `docs/agents` folgten rot.
+- **Was war die technische Ursache?** `eng` schrieb die Zeile mit 4 statt 9 Spalten. Der lokale `npm test` lief vor dem Einfügen der Zeile, und die Ausgabe von `node scripts/agents-check.mjs` wurde nur mit `tail -3` gelesen, das die Fehlerzeile oben abschnitt.
+- **Die verbindliche Lösungsregel ab jetzt:** Nach jeder Änderung an `docs/agents/*.md` läuft `node scripts/agents-check.mjs` ungekürzt (erste Zeile muss `agents: ok` sein) und die Unit-Dateien `agents-layer`, `coord6-freeze`, `cond1-clinical-categories` laufen danach; eine neue Tabellenzeile wird aus einer bestehenden Zeile derselben Tabelle kopiert (Spaltenzahl aus dem Tabellenkopf).
+- **Abgesichert durch:** `agents-check` in CI (`app`); lokal die Regel oben (keine zusätzliche Automatik).
+
 ### [2026-12-08 / `staging-smoke` 48145106545, job 147792673919 (Pfad 13)] Gelernte Lektion: Ein Smoke-Pfad darf nicht annehmen, dass der erste Vorschlag einer Staging-Woche mindestens zwei Zeilen hat
 - **Was war das Fehlerbild?** Pfad 13 rot auf `7af00a91`: `heim-message` zeigte «Alle Zeilen wurden entfernt. Es gibt nichts zu übernehmen.» statt «Vorschlag übernommen: …»; Pfade 14–22 liefen nicht.
 - **Was war die technische Ursache?** Der gespeicherte Vorschlag (`institution_draft_proposals` seq 704, Woche 2029-11-05, gelesen in `begin read only`) hatte genau eine Zeile, weil die Woche noch die Einteilungen eines früheren Laufs trug (seq 494 vom 2026-12-06). Der Test wählt für die erste Zeile «eine andere Person» und, wenn es keine gibt, «— Dienst entfernen —» (`tests/staging-smoke/founder-click-paths.spec.ts` Zeile 1124–1126). Mit einer Zeile leert das den Vorschlag; das Produkt lehnt korrekt mit `nothing_to_apply` ab. Testannahme, kein Produktfehler.

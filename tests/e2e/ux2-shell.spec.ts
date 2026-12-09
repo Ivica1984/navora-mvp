@@ -216,7 +216,10 @@ test.describe("UX2-1 on a desktop (1440 × 900)", () => {
     await expect(sidebar.getByRole("button", { name: "Abmelden" })).toBeVisible();
     // UX2-12 (part): the product name is not a heading.
     await expect(sidebar.getByRole("heading")).toHaveCount(0);
-    await expect(sidebar.getByText("NAVORA", { exact: true })).toBeVisible();
+    await expect(sidebar.getByText("Yunelora", { exact: true })).toBeVisible();
+    // RN-1a: the landmark carries the new product name, and the old one is no longer shown there.
+    await expect(page.getByRole("complementary", { name: "Yunelora" })).toBeVisible();
+    await expect(sidebar.getByText("NAVORA", { exact: true })).toHaveCount(0);
     await noHorizontalScroll(page, DESKTOP.width);
   });
 
