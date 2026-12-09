@@ -419,6 +419,19 @@ export type HandOption = { value: string; text: string };
 export type HandChange = { kind: "person"; index: number; value: string; to: string } | { kind: "removed"; index: number };
 
 /**
+ * STG-SMK-P13 (PO decision 2026-12-08 22:39 CET, journal 2026-12-08-2239-po.md F): whether path 13 can use a stored
+ * week proposal. Path 13 changes row 0 by hand (another person if its select offers one, else «— Dienst entfernen —»)
+ * and must then take over at least one row. staging-smoke 48145106545 was red because the proposal of its week had
+ * exactly one row without another person (residue of an earlier applied proposal); removing that row leaves nothing,
+ * and the product correctly refuses (`nothing_to_apply`, «Alle Zeilen wurden entfernt. Es gibt nichts zu übernehmen.»).
+ * Usable: at least two rows, or row 0 offers another person. Test code only; no assertion of path 13 changes.
+ */
+export function path13UsableProposal(rowCount: number, firstRowOptions: ReadonlyArray<HandOption>): boolean {
+  if (rowCount < 1) return false;
+  return rowCount >= 2 || firstRowOptions.slice(1).some((o) => o.value !== "");
+}
+
+/**
  * HD-3b-F-MONAT-STG path 18 fix (PO decision variant (a), #2057 comment 7323236565): the one row path 18 changes by hand.
  * The first option of a row is the proposed person (`handChoices` in src/features/home-plan/proposal.ts puts it first),
  * "" is «— Dienst entfernen —». (1) If a row offers another person, the first such row gets that person (one with the
