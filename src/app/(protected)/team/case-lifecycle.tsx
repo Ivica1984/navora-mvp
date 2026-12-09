@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { closeCase, pauseCase, reopenCase, resumeCase } from "@/features/lifecycle/commands";
 import { CLOSE_REASONS, PAUSE_REASONS, REASON_LABEL, reasonError } from "@/features/lifecycle/rules";
@@ -10,6 +11,7 @@ import { useHydrated } from "@/lib/ui/use-hydrated";
 /** `operations`: Operations closes (and, in the closed list, reopens); pausing stays with the team. */
 export default function CaseLifecycleControls({ item, operations = false }: { item: CaseLifecycle; operations?: boolean }) {
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
+  const router = useRouter();
   const [mode, setMode] = useState<"idle" | "pause" | "close">("idle");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -21,6 +23,7 @@ export default function CaseLifecycleControls({ item, operations = false }: { it
     setPending(false);
     if (!result.ok) return setError(result.error ?? "Konnte nicht gespeichert werden.");
     setMode("idle");
+    router.refresh();
   }
 
   const field = "min-h-11 rounded-lg border border-stone-300 bg-white px-2";
@@ -107,6 +110,7 @@ export function ClosedCases({ items }: { items: CaseLifecycle[] }) {
 }
 
 function ClosedCase({ item }: { item: CaseLifecycle }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -123,6 +127,7 @@ function ClosedCase({ item }: { item: CaseLifecycle }) {
           const result = await reopenCase({ caseId: item.case_id, reason: String(f.get("reason") ?? ""), idempotencyKey: crypto.randomUUID() });
           setPending(false);
           if (!result.ok) return setError(result.error);
+          router.refresh();
         }} className="mt-1 grid gap-2">
           <label className="grid gap-1 text-xs font-semibold">
             Begründung

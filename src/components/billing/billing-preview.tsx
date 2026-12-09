@@ -24,7 +24,7 @@ export default function BillingPreview({ rows, month }: { rows: BillingPreviewRo
     const result = await generateBillableFacts({ month });
     setPending(false);
     setMessage(result.ok ? `${result.created} neue Abrechnungsfakten erfasst.` : result.error);
-    if (!result.ok) router.refresh(); // FIELD-57014a reload-after-failure: no action render came back
+    router.refresh();
   }
 
   return (

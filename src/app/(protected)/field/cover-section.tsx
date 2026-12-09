@@ -37,6 +37,7 @@ export default function CoverSection({ offers, mine }: { offers: CoverOffer[]; m
     if (outcome.kind === "done") {
       // TEAM-HYDRATE H4: the take committed; the route's error boundary says «gespeichert» if the reload fails.
       markCommittedWrite();
+      router.refresh();
     }
   }
 
@@ -81,12 +82,12 @@ export default function CoverSection({ offers, mine }: { offers: CoverOffer[]; m
                   const reason = String(new FormData(e.currentTarget).get("reason") ?? "").trim();
                   if (reason.length < 3) return setError("Bitte einen Grund angeben.");
                   void (async () => {
-                    // FIELD-57014a: answered ok, `withdrawCover` revalidates /field; its answer carries the fresh page.
-                    await runFieldStep(
+                    const outcome = await runFieldStep(
                       "withdraw_cover", stateKey,
                       () => withdrawCover({ visitId: m.visit_id, reason, idempotencyKey: crypto.randomUUID() }),
                       hooks(m.visit_id), { refreshOnRefusal: true },
                     );
+                    if (outcome.kind === "done") router.refresh();
                   })();
                 }}>
                   <input name="reason" required minLength={3} maxLength={300} placeholder="Grund" aria-label="Grund für die Rückgabe"

@@ -25,7 +25,7 @@ export default function HintsUnavailableNotice() {
         {VISIT_ALERTS_UNAVAILABLE_MISSING} {VISIT_ALERTS_UNAVAILABLE_NEXT}
       </p>
       <button type="button" disabled={pending} aria-busy={pending || undefined}
-        onClick={() => startTransition(() => router.refresh())} // FIELD-57014a user-reload: the person asks for it, no write
+        onClick={() => startTransition(() => router.refresh())}
         className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-amber-700 bg-white px-3 font-semibold text-amber-900 disabled:opacity-60">
         {VISIT_ALERTS_RELOAD_LABEL}
       </button>
