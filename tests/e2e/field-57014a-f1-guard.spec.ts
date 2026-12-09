@@ -174,7 +174,10 @@ test.describe("F1-GUARD: an ok write whose carried render is late", () => {
       await report.getByRole("button", { name: "Gegenzeichnen" }).click();
       const result = await sample("countersign", report, tappedAt, (LOCK_SECONDS + 10) * 1000, answeredAt, async () => {
         const text = ((await status.textContent({ timeout: 1000 }).catch(() => null)) ?? "").trim();
-        return { old: text.startsWith("Unterschrieben – Gegenzeichnung offen"), done: text === "Bericht abgeschlossen" };
+        // «Wird gespeichert …» on the button while the call is pending is a mark; the old state is the old status with
+        // «Gegenzeichnen» offered again, as if nothing had happened.
+        const offered = await report.getByRole("button", { name: "Gegenzeichnen" }).isVisible().catch(() => false);
+        return { old: text.startsWith("Unterschrieben – Gegenzeichnung offen") && offered, done: text === "Bericht abgeschlossen" };
       });
       expect(
         psql(`select count(*) from public.visit_reports where visit_id = '${VISIT}' and status = 'final' and countersigned_by = '${NURSE_ID}'`),
