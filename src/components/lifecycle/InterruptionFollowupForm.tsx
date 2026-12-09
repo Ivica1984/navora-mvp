@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { recordInterruptionFollowup } from "@/features/lifecycle/commands";
 import { FOLLOWUP_DECISIONS, FOLLOWUP_NOTICE, REASON_LABEL, reasonError } from "@/features/lifecycle/rules";
+import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 
 /**
  * CSR1 / CGR-25: the one decision that ends the signal of a visit ended as not completed. Used on /field, /team and
@@ -12,6 +13,9 @@ export default function InterruptionFollowupForm({ visitId, label = "Entscheid e
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // F1-GUARD (`aia` condition 1, gate `cra`): after an ok answer, the saved line next to the reopened button while the
+  // carried render has not landed. It is added; the open signal and its next step are never hidden or replaced.
+  const guard = useWriteGuard();
 
   async function submit(form: FormData) {
     const decision = String(form.get("decision") ?? "");
@@ -20,17 +24,22 @@ export default function InterruptionFollowupForm({ visitId, label = "Entscheid e
     if (problem) return setError(problem);
     setPending(true);
     setError(null);
+    const tap = guard.tap();
     const result = await recordInterruptionFollowup({ visitId, decision, note, idempotencyKey: crypto.randomUUID() });
     setPending(false);
     if (!result.ok) return setError(result.error ?? "Konnte nicht gespeichert werden.");
+    guard.committed(tap);
     setOpen(false);
   }
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="min-h-11 rounded-lg bg-amber-800 px-3 font-bold text-white">
-        {label}
-      </button>
+      <>
+        <WriteCommittedLine guard={guard} />
+        <button type="button" onClick={() => setOpen(true)} className="min-h-11 rounded-lg bg-amber-800 px-3 font-bold text-white">
+          {label}
+        </button>
+      </>
     );
   }
   return (

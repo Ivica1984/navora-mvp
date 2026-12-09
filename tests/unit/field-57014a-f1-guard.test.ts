@@ -69,6 +69,8 @@ const OWN_RUN = [
   "src/app/(protected)/field/report-section.tsx",
   "src/app/(protected)/team/case-lifecycle.tsx",
   "src/app/(protected)/field/absence-section.tsx",
+  "src/components/door/SafetyAlertForm.tsx",
+  "src/components/lifecycle/InterruptionFollowupForm.tsx",
 ];
 const STEP_HOOK = [
   "src/app/(protected)/field/absence-section.tsx",
