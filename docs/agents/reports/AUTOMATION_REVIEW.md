@@ -31,6 +31,40 @@
 
 ---
 
+## 2026-12-09 08:18 CET · aia review 157: FIELD-57014a merged and reverted (R5 breach); FIELD-57014a-F1 card guard (#2359, draft) reviewed: it builds the AUT-338 / AUT-341 proposal («gespeichert», no old buttons, one bounded reload) and is supported; two low findings (guard scope `/field` only while the one-render change also touches `/team`, AUT-357; no team-level count of guard phases, AUT-358); no `high` finding, no challenge
+
+**Read:**
+- `recovery/main` at `44b877e6`. Since review 156: FIELD-57014 brief merged (reviewed on #2343, supported in review 156 §3); FIELD-57014a merged (#2346 → `95e1c0a4`), R6 not met, then reverted as a named safety fix (#2356 → `9057cb23`, `po` 04:39: stored completion shown ≥ 20 s as plain «Gestartet», «Einsatz abschliessen» offered again, no marker); STG-SMK-RESIDUE delivered (test infrastructure); `po` 05:39: merge hold while staging sign-in is slow, staging-load question goes to the founder (tier = founder pricing, FE-059). Open: #2359 (FIELD-57014a-F1, draft, build in progress), #2357 (probe, red on the reverted code too), #2352 (STG-SMK-P13, test only). No new FE entry, no decision answered in my field, no new `automation` issue, no AUTOPLAN-2 brief yet (AUT-353/AUT-354 still wait for it).
+- Documents read: brief FIELD-57014 PO notes 20:39–05:39, `NEXT_CAPABILITY.md` updates 18:39–05:39, the #2359 description and its file list. Code facts are `eng`'s and `po`'s readings (labelled there); I read no #2359 code line by line, ran no NAVORA test and no SQL, and touched neither the live project nor `navora-staging`. No provider chosen, no data moved. No personal or health data.
+
+### 1. FIELD-57014a-F1 (#2359): automation and challenge review
+
+Advisory; gate `uxa` (visible line), merge by `po`. Not a gate.
+
+- **What it does (PLANNED, draft, as described on #2359):** after an ok answer to a status step on the `/field` card, while the stored state key is still the one at the tap: line «<Schritt> gespeichert. Die Anzeige wird aktualisiert …», old status buttons hidden; after 6 s exactly one `router.refresh()`; after 8 s more, still unchanged: «… Die Anzeige oben ist noch nicht aktuell. Bitte Seite neu laden.» with a reload button. Plus the 57014a one-render change re-applied.
+- **Supported.** This is the proposal of AUT-338 (review 149: «Gespeichert … bitte neu laden»; a second tap changes nothing) and AUT-341 (the `/field` gap missing from H4). It removes the «did it save?» repeat at the bedside: the nurse no longer sees the old button as if nothing happened. Patient-safety benefit: a completed visit is not shown as running, so it is not closed twice or left open in her head. Design order: rule (key unchanged → fixed screen state), no model.
+- **Challenge duty:** the manual «Seite neu laden» is a step for the nurse, but only after one automatic reload has failed and the database is already starved; the alternative (unbounded automatic reloads) adds load to the cause. No new role, approval or field. **No challenge.**
+- **Probe evidence (`po` 05:39):** #2357 is red on the reverted code as well (0.41–8.2 s plain «Gestartet»), so the gap predates 57014a; the guard is the fix, the one-render change is the load cut. Agreed.
+- **AI readiness (§8):** not an agent; no proposal, draft or rank. Nothing to check.
+- **State of AUT-338 / AUT-341:** PLANNED (contract met in the description, in build). They close with evidence when F1 is merged and a `staging-smoke` on its commit shows the guard line instead of a plain stale card, or the path green in the first pass.
+
+### 2. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-357 | After a write on `/team` (take a case, take a released visit); nurse or team member | #2359 re-applies the one-render change in `/team` files too (`team-client.tsx`, `case-lifecycle.tsx`, `auto-plan.tsx`, `shift-offers-section.tsx`, file list), but the card guard is on the `/field` visit card only. For `/team`, TEAM-HYDRATE H4 (committed write, failed reload → marked state) is the guard. Whether H4 still holds once only one render follows a `/team` write is not stated on #2359 (UNKNOWN). | **No new step:** `eng` names in `Paket prüfbereit:` which test shows H4 green on the one-render code for `/team` writes (the existing H4 e2e, or one injected-failure case like the #2357 spec). If none covers it, the same guard rule (key unchanged after ok → one bounded reload → «gespeichert, Anzeige nicht aktuell») applies to the `/team` take lines; no second design. | L | Stage 0; gate `po` (scope), `uxa` (wording), `eng` (HOW) | identical repeated commands per team within 60 s (AUT-338 measure), `/team` and `/field` apart | low | none (report) |
+| AUT-358 | After a write on `/field`; team (measure) | The guard is client-side; #2359 adds no record of how often the «waiting» or «stale» phase appears. Today the only evidence is `staging-smoke` logs and the `57014` count (R4). In Phase B, whether nurses still meet «nicht aktuell» lines is invisible. | **Monitor, not now in code:** before Phase B, count «stale» phases per team and day (no person, no visit id) in the existing operations measure, or read them from R4-type server counts. Until then the smoke report states how often the guard line appeared in the run. | L | Stage 0; gate `po` (whether and when), `lca` (no personal data in the count) | «stale» lines per team-day (target: falls to 0 with 57014b) | low | none (report) |
+
+**Closed in this review:** none (AUT-338/AUT-341 PLANNED, see §1).
+
+### 3. Bottleneck map and stage tracking
+
+- **Bottleneck map:** no refresh due (next weekly refresh 2026-12-15). Bottleneck 1 of review 156 (after a write, waiting or repeating) is now addressed by F1 + 57014b; recoverable minutes per nurse-day stay UNKNOWN on NAVORA (synthetic data, staging starved; ESTIMATE only, no measurement).
+- **Staging load (`po` 05:39, founder question):** not my field (pricing, FE-059). Note only: the guard limits the visible harm of a starved database; it does not remove the cause.
+- **Stage tracking:** unchanged. Stage 1 for synthetic data only, stage 0 for real data; no model runs in the product; D-35 rule A unchanged.
+
+---
+
 ## 2026-12-08 20:18 CET · aia review 156: TEAM-AUTOPLAN-2 contract input (`eng`, PROPOSED) reviewed: continuity before distance, same-team previous visit, no km figure and version bump supported; two medium findings (tier 4 «no previous visit ranks last» sends visits away from idle colleagues, AUT-354; AUT-345 + AUT-352 belong in the same slice because the bump opens a new evaluation window, AUT-353); two low findings (label wording, AUT-355; `plz` check without blocking a case, AUT-356); FIELD-57014 brief supported; no `high` finding
 
 **Read:**

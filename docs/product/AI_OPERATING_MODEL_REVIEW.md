@@ -1217,6 +1217,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Measure placement proposed (AUT-353, PROPOSED, medium):** AUT-345 + AUT-352 fixed in the same slice as the bump, so the new version's first window counts only member requests.
 - **Catalogue:** unchanged; `plan3_day_proposal` gains a rank version, not a new agent. Stage 1 synthetic only; real data stage 0.
 
+**Saved means shown as saved (`aia` 2026-12-09 08:18, review 157):**
+- **Control supported (FIELD-57014a-F1, #2359, PLANNED, draft):** after an ok write on the `/field` card whose state has not reached the screen, the card shows «gespeichert», hides the old buttons, reloads once, then says «nicht aktuell» with a reload button; never the old buttons as if nothing happened (AUT-338, AUT-341). Fixed rule, no model.
+- **Open (AUT-357, AUT-358, low):** the same guarantee for `/team` writes named by a test; a team-level count of «nicht aktuell» lines before Phase B.
+- **Catalogue:** unchanged; not an agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1375,3 +1380,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-08 08:18 | `aia` | §12: block «Absence → proposal at once, no silent deputy»: AUTOPLAN-3 contract input R2–R4 supported, person change auditable and hand assignment kept (AUT-349), correction rate per trigger (AUT-351). No agent added or removed |
 | 2026-12-08 14:17 | `aia` | §12: block «Absence → proposal at once, gate on the ready head»: controls met on #2319 `5cd397fb` (no version bump, kill switch, night safety net, label), withdrawal closures not a team request (AUT-352, PROPOSED). No agent added or removed |
 | 2026-12-08 20:18 | `aia` | §12: block «Travel orders equals, never decides suitability»: AUTOPLAN-2 contract input supported (continuity before distance, same team only, no figure, version bump), idle colleague not ranked last (AUT-354), AUT-345 + AUT-352 in the same slice (AUT-353). No agent added or removed |
+| 2026-12-09 08:18 | `aia` | §12: block «Saved means shown as saved»: FIELD-57014a-F1 card guard supported (AUT-338/AUT-341 in build), `/team` guarantee by test (AUT-357), team-level count of stale lines (AUT-358). No agent added or removed |
