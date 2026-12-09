@@ -15,6 +15,7 @@ import {
   path5StartDay,
   path18FirstDayOffset,
   path18HandChange,
+  path13UsableProposal,
   PATH18_FIRST_DAY,
   PATH18_MAX_MONTHS,
   SMOKE_EMAILS,
@@ -397,5 +398,31 @@ describe("stationSmokeAccounts (HEIM-ACL paths 19–21)", () => {
     } catch (e) {
       expect(String(e)).not.toContain("secret-value");
     }
+  });
+});
+
+// STG-SMK-P13 (PO decision 2026-12-08 22:39 CET): path 13 moves on to the next week when its hand change of row 0 would
+// leave no row to take over (the one-row residue proposal of staging-smoke 48145106545).
+describe("path13UsableProposal (STG-SMK-P13)", () => {
+  const me = { value: "p-me", text: "Mia Test (80 %)" };
+  const remove = { value: "", text: "— Dienst entfernen —" };
+  const other = { value: "p-x", text: "Xenia Test (60 %)" };
+
+  it("refuses the one-row proposal without another person (staging-smoke 48145106545)", () => {
+    expect(path13UsableProposal(1, [me, remove])).toBe(false);
+  });
+
+  it("refuses an empty proposal", () => {
+    expect(path13UsableProposal(0, [])).toBe(false);
+  });
+
+  it("accepts one row when row 0 offers another person", () => {
+    expect(path13UsableProposal(1, [me, other, remove])).toBe(true);
+    expect(path13UsableProposal(1, [me, remove, other])).toBe(true);
+  });
+
+  it("accepts two or more rows even when row 0 offers no other person (row 0 removed, the rest taken over)", () => {
+    expect(path13UsableProposal(2, [me, remove])).toBe(true);
+    expect(path13UsableProposal(5, [me])).toBe(true);
   });
 });
