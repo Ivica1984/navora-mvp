@@ -209,12 +209,19 @@ export type FieldStepHooks = {
   setError: (text: string | null) => void;
   setInterrupted: (interruption: StepInterruption | null) => void;
   refresh: () => void;
+  /**
+   * F1-GUARD (PO decision 2026-12-09 19:39): the committed-write guard of the site (`useWriteGuard`). The render marker
+   * is taken before the call and the guard is told of an ok answer; refusals and interruptions never reach it.
+   */
+  guard?: { tap: () => number | null; committed: (tap: number | null) => void; blocked?: boolean };
 };
 
 export type FieldStepOutcome<R> =
   | { kind: "done"; result: R }
   | { kind: "refused"; result: R; error: string }
-  | { kind: "interrupted" };
+  | { kind: "interrupted" }
+  /** AUT-363: the site's guard still shows a stored act not yet rendered; nothing was sent. */
+  | { kind: "blocked" };
 
 export const STEP_REFUSED_FALLBACK = "Konnte nicht gespeichert werden.";
 
@@ -230,9 +237,12 @@ export async function runFieldStep<R extends FieldActionResult>(
   hooks: FieldStepHooks,
   options: { refusedFallback?: string; refreshOnRefusal?: boolean } = {},
 ): Promise<FieldStepOutcome<R>> {
+  // AUT-363: a stored act that the screen does not show yet is never sent a second time (the control is disabled too).
+  if (hooks.guard?.blocked) return { kind: "blocked" };
   hooks.setPending(true);
   hooks.setError(null);
   hooks.setInterrupted(null);
+  const tap = hooks.guard ? hooks.guard.tap() : null;
   let caught: { interrupted: true } | { interrupted: false; result: R };
   try {
     caught = await catchInterruption(call);
@@ -245,7 +255,10 @@ export async function runFieldStep<R extends FieldActionResult>(
     return { kind: "interrupted" };
   }
   const result = caught.result;
-  if (result && result.ok === true) return { kind: "done", result };
+  if (result && result.ok === true) {
+    hooks.guard?.committed(tap);
+    return { kind: "done", result };
+  }
   const error = result?.error ?? options.refusedFallback ?? STEP_REFUSED_FALLBACK;
   hooks.setError(error);
   if (options.refreshOnRefusal) hooks.refresh();
@@ -264,8 +277,9 @@ export function keyForIntent(held: HeldIntentKey | null, intent: string, mint: (
   return held && held.intent === intent ? held : { intent, key: mint() };
 }
 
-export function heldAfterOutcome(held: HeldIntentKey, outcome: { kind: "done" | "refused" | "interrupted" }): HeldIntentKey | null {
-  return outcome.kind === "interrupted" ? held : null;
+export function heldAfterOutcome(held: HeldIntentKey, outcome: { kind: "done" | "refused" | "interrupted" | "blocked" }): HeldIntentKey | null {
+  // AUT-363: «blocked» sent nothing, so the intent is still open and keeps its key, like an interruption.
+  return outcome.kind === "interrupted" || outcome.kind === "blocked" ? held : null;
 }
 
 export function correctionIntent(eventId: number | string, correctedAt: string, reason: string): string {

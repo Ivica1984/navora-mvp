@@ -11,8 +11,10 @@ import { voidAssessment } from "@/features/assessment/commands";
 import { VOID_CONFIRM_SENTENCE, VOID_SUBMIT_LABEL, type VoidChoice } from "@/features/assessment/rules";
 import VoidReasonForm from "./assessment-void-fields";
 import { ErrorText } from "./error-text";
+import type { WriteGuard } from "@/lib/ui/write-guard";
 
-export default function AssessmentVoidForm({ recordId, onClose }: { recordId: string; onClose: () => void }) {
+/** F1-GUARD: `guard` is the assessment section's; the form closes after an ok answer, the section shows the saved line. */
+export default function AssessmentVoidForm({ recordId, onClose, guard }: { recordId: string; onClose: () => void; guard?: WriteGuard }) {
   const [choice, setChoice] = useState<VoidChoice | null>(null);
   const [text, setText] = useState("");
   const [asking, setAsking] = useState(false);
@@ -21,8 +23,10 @@ export default function AssessmentVoidForm({ recordId, onClose }: { recordId: st
 
   async function run() {
     if (!choice) return;
+    if (guard?.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
     setPending(true);
     setError(null);
+    const tap = guard ? guard.tap() : null;
     const result = await voidAssessment({
       recordId,
       reasonKind: choice,
@@ -35,6 +39,7 @@ export default function AssessmentVoidForm({ recordId, onClose }: { recordId: st
       setError(result.error);
       return;
     }
+    guard?.committed(tap);
     onClose();
   }
 

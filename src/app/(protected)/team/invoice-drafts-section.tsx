@@ -22,6 +22,7 @@ import {
   VOID_AFTER_SEND_TEXT,
 } from "@/features/invoices/rules";
 import { useHydrated } from "@/lib/ui/use-hydrated";
+import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 
 function day(iso: string | null) {
   if (!iso) return "";
@@ -60,14 +61,19 @@ function InvoiceDraftCard({ row }: { row: TeamInvoiceRow }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
+  const guard = useWriteGuard();
 
   async function run(call: () => Promise<{ ok: boolean; error?: string }>) {
+    if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
     setBusy(true);
     setError(null);
+    const tap = guard.tap();
     const res = await call();
     setBusy(false);
     if (!res.ok) setError(res.error ?? "Nicht gespeichert.");
     if (!res.ok) router.refresh(); // FIELD-57014a reload-after-failure: no action render came back
+    else guard.committed(tap);
   }
 
   const refused = row.state === "refused";
@@ -99,7 +105,7 @@ function InvoiceDraftCard({ row }: { row: TeamInvoiceRow }) {
           <button
             type="button"
             data-testid="invoice-send"
-            disabled={busy || !hydrated}
+            disabled={busy || guard.blocked || !hydrated}
             onClick={() => run(() => sendTeamInvoiceDraft({ draftId: row.id, idempotencyKey: crypto.randomUUID() }))}
             className="min-h-11 rounded-lg bg-emerald-800 px-4 font-semibold text-white disabled:opacity-60"
           >
@@ -112,7 +118,7 @@ function InvoiceDraftCard({ row }: { row: TeamInvoiceRow }) {
         <button
           type="button"
           data-testid="invoice-retry"
-          disabled={busy || !hydrated}
+          disabled={busy || guard.blocked || !hydrated}
           onClick={() => run(() => rebuildTeamInvoiceDraft({ reportId: row.report_id, idempotencyKey: crypto.randomUUID() }))}
           className="min-h-11 justify-self-start rounded-lg border border-emerald-800 px-4 font-semibold text-emerald-900 disabled:opacity-60"
         >
@@ -120,6 +126,7 @@ function InvoiceDraftCard({ row }: { row: TeamInvoiceRow }) {
         </button>
       )}
       {error && <p role="alert" className="text-xs font-semibold text-red-800">{error}</p>}
+      <WriteCommittedLine guard={guard} />
     </article>
   );
 }

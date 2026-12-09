@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { recordInterruptionFollowup } from "@/features/lifecycle/commands";
 import { FOLLOWUP_DECISIONS, FOLLOWUP_NOTICE, REASON_LABEL, reasonError } from "@/features/lifecycle/rules";
+import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 
 /**
  * CSR1 / CGR-25: the one decision that ends the signal of a visit ended as not completed. Used on /field, /team and
@@ -12,25 +13,35 @@ export default function InterruptionFollowupForm({ visitId, label = "Entscheid e
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // F1-GUARD (`aia` condition 1, gate `cra`): after an ok answer, the saved line next to the reopened button while the
+  // carried render has not landed. It is added; the open signal and its next step are never hidden or replaced.
+  const guard = useWriteGuard();
 
   async function submit(form: FormData) {
     const decision = String(form.get("decision") ?? "");
     const note = String(form.get("note") ?? "");
     const problem = reasonError(decision, note, FOLLOWUP_DECISIONS);
     if (problem) return setError(problem);
+    if (guard.blocked) return; // AUT-363: the stored decision is not shown yet; nothing is sent again
     setPending(true);
     setError(null);
+    const tap = guard.tap();
     const result = await recordInterruptionFollowup({ visitId, decision, note, idempotencyKey: crypto.randomUUID() });
     setPending(false);
     if (!result.ok) return setError(result.error ?? "Konnte nicht gespeichert werden.");
+    guard.committed(tap);
     setOpen(false);
   }
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="min-h-11 rounded-lg bg-amber-800 px-3 font-bold text-white">
-        {label}
-      </button>
+      <>
+        <WriteCommittedLine guard={guard} />
+        {/* AUT-363: not offered again while the saved line shows; the open signal stays as it is. */}
+        <button type="button" onClick={() => setOpen(true)} disabled={guard.blocked} className="min-h-11 rounded-lg bg-amber-800 px-3 font-bold text-white disabled:opacity-60">
+          {label}
+        </button>
+      </>
     );
   }
   return (
@@ -51,7 +62,7 @@ export default function InterruptionFollowupForm({ visitId, label = "Entscheid e
         <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+        <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
           {pending ? "Wird gespeichert …" : "Entscheid speichern"}
         </button>
         <button type="button" onClick={() => { setOpen(false); setError(null); }} className="min-h-11 rounded-lg border border-stone-300 font-semibold">

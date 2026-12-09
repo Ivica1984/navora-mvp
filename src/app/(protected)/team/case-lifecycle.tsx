@@ -5,6 +5,7 @@ import { closeCase, pauseCase, reopenCase, resumeCase } from "@/features/lifecyc
 import { CLOSE_REASONS, PAUSE_REASONS, REASON_LABEL, reasonError } from "@/features/lifecycle/rules";
 import type { CaseLifecycle } from "@/features/lifecycle/queries";
 import { useHydrated } from "@/lib/ui/use-hydrated";
+import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 
 /** C1 on the /team case card: pause, resume, close (with reasons). Closed cases are listed separately for reopening. */
 /** `operations`: Operations closes (and, in the closed list, reopens); pausing stays with the team. */
@@ -13,13 +14,18 @@ export default function CaseLifecycleControls({ item, operations = false }: { it
   const [mode, setMode] = useState<"idle" | "pause" | "close">("idle");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
+  const guard = useWriteGuard();
 
   async function run(call: () => Promise<{ ok: boolean; error?: string }>) {
+    if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
     setPending(true);
     setError(null);
+    const tap = guard.tap();
     const result = await call();
     setPending(false);
     if (!result.ok) return setError(result.error ?? "Konnte nicht gespeichert werden.");
+    guard.committed(tap);
     setMode("idle");
   }
 
@@ -33,16 +39,17 @@ export default function CaseLifecycleControls({ item, operations = false }: { it
         </p>
       )}
       {error && <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>}
+      <WriteCommittedLine guard={guard} />
       {mode === "idle" && (
         <div className="flex flex-wrap gap-2">
           {item.lifecycle === "active" && !operations && (
-            <button type="button" onClick={() => setMode("pause")} className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold">Pausieren</button>
+            <button type="button" onClick={() => setMode("pause")} disabled={guard.blocked} className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold disabled:opacity-60">Pausieren</button>
           )}
           {item.lifecycle === "paused" && !operations && (
-            <button type="button" disabled={pending || !hydrated} onClick={() => run(() => resumeCase({ caseId: item.case_id, idempotencyKey: crypto.randomUUID() }))}
+            <button type="button" disabled={pending || guard.blocked || !hydrated} onClick={() => run(() => resumeCase({ caseId: item.case_id, idempotencyKey: crypto.randomUUID() }))}
               className="min-h-11 rounded-lg bg-emerald-800 px-3 font-bold text-white disabled:opacity-60">Fortsetzen</button>
           )}
-          <button type="button" onClick={() => setMode("close")} className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold">Fall abschliessen</button>
+          <button type="button" onClick={() => setMode("close")} disabled={guard.blocked} className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold disabled:opacity-60">Fall abschliessen</button>
         </div>
       )}
       {mode !== "idle" && (
@@ -82,7 +89,7 @@ export default function CaseLifecycleControls({ item, operations = false }: { it
             <p className="text-xs text-stone-600">Alle künftigen geplanten Einsätze werden abgesagt; Berichte, Qualitätsereignisse und Abrechnungsfakten bleiben unverändert.</p>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+            <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
               {pending ? "Wird gespeichert …" : mode === "pause" ? "Pausieren" : "Abschliessen"}
             </button>
             <button type="button" onClick={() => setMode("idle")} className="min-h-11 rounded-lg border border-stone-300 font-semibold">Abbrechen</button>
@@ -110,25 +117,31 @@ function ClosedCase({ item }: { item: CaseLifecycle }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // F1-GUARD: after an ok reopen, the saved line while the carried render has not landed.
+  const guard = useWriteGuard();
   return (
     <article aria-label={`Abgeschlossen ${item.client_name ?? ""}`} className="rounded-xl bg-white p-3 text-sm shadow-sm">
       <p className="font-semibold">{item.client_name ?? "Klient:in"} · {item.team_name}</p>
       <p className="text-xs text-stone-600">Abgeschlossen: {REASON_LABEL[item.last_reason ?? ""] ?? item.last_reason}</p>
       {error && <p role="alert" className="font-semibold text-rose-800">{error}</p>}
+      <WriteCommittedLine guard={guard} />
       {!open ? (
-        <button type="button" onClick={() => setOpen(true)} className="mt-1 min-h-11 px-1 font-semibold underline underline-offset-4">Wiedereröffnen</button>
+        <button type="button" onClick={() => setOpen(true)} disabled={guard.blocked} className="mt-1 min-h-11 px-1 font-semibold underline underline-offset-4 disabled:opacity-60">Wiedereröffnen</button>
       ) : (
         <form action={async (f) => {
+          if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
           setPending(true);
+          const tap = guard.tap();
           const result = await reopenCase({ caseId: item.case_id, reason: String(f.get("reason") ?? ""), idempotencyKey: crypto.randomUUID() });
           setPending(false);
           if (!result.ok) return setError(result.error);
+          guard.committed(tap);
         }} className="mt-1 grid gap-2">
           <label className="grid gap-1 text-xs font-semibold">
             Begründung
             <input name="reason" required minLength={3} maxLength={500} className="min-h-11 rounded-lg border border-stone-300 bg-white px-2" />
           </label>
-          <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">Wiedereröffnen</button>
+          <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">Wiedereröffnen</button>
         </form>
       )}
     </article>
