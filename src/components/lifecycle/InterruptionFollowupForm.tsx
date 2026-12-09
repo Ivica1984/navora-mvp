@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { recordInterruptionFollowup } from "@/features/lifecycle/commands";
 import { FOLLOWUP_DECISIONS, FOLLOWUP_NOTICE, REASON_LABEL, reasonError } from "@/features/lifecycle/rules";
@@ -10,7 +9,6 @@ import { FOLLOWUP_DECISIONS, FOLLOWUP_NOTICE, REASON_LABEL, reasonError } from "
  * /operations (team members and coordination roles; the database checks who may). PROVISIONAL until D-31.
  */
 export default function InterruptionFollowupForm({ visitId, label = "Entscheid erfassen" }: { visitId: string; label?: string }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +24,6 @@ export default function InterruptionFollowupForm({ visitId, label = "Entscheid e
     setPending(false);
     if (!result.ok) return setError(result.error ?? "Konnte nicht gespeichert werden.");
     setOpen(false);
-    router.refresh();
   }
 
   if (!open) {

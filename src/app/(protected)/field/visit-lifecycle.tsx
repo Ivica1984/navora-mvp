@@ -49,7 +49,6 @@ export default function VisitLifecycle({ visitId, status, notes, afterToday = fa
     if (outcome.kind !== "done") return;
     setMode("idle");
     onCancelClosed?.();
-    router.refresh();
   }
 
   const canCancel = status === "planned" || status === "on_the_way";
