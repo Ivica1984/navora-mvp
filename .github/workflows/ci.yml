@@ -566,3 +566,44 @@ jobs:
         run: |
           supabase db push --db-url "$STAGING_DB_URL"
           echo "::notice title=staging::migrations applied to navora-staging at $(git rev-parse --short HEAD)"
+
+  # PROD1 (brief docs/agents/briefs/PROD.md; founder live 2026-12-09, issue #2368: production now, synthetic data only,
+  # FE-062/FE-063): the repository's migrations go to the Supabase project `yunelora-prod` (Zurich eu-central-2, Free
+  # plan, created 2026-12-09) ONLY from CI, ONLY on a push to recovery/main (a merge commit), and ONLY after the four
+  # required jobs AND the `staging` job are green, so every migration has run on navora-staging first. No dry run on a
+  # pull request: the connection string is an ENVIRONMENT secret of `production`, whose deployment-branch rule allows
+  # recovery/main only, so no pull-request workflow (even a modified one) can read it. Never the seed (public sign-in
+  # passwords, FE-066); never a reset; no Supabase account token. Unlike staging, a missing or wrong secret makes the
+  # job red (brief PROD1): production must never silently fall behind. Not one of the four required checks.
+  prod:
+    name: prod (migrations → yunelora-prod)
+    needs: [app, db, e2e, ui-screenshots, staging]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/recovery/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    concurrency:
+      group: prod-yunelora
+      cancel-in-progress: false
+    env:
+      PROD_PROJECT_REF: kndqexpgvfxaghhzhfjt
+      PROD_DB_URL: ${{ secrets.PROD_DB_URL }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Secret present and pointing at yunelora-prod? (never printed)
+        run: |
+          if [ -z "$PROD_DB_URL" ]; then
+            echo "::error title=prod secrets::environment secret PROD_DB_URL (environment production) not set; nothing sent to yunelora-prod"
+            exit 1
+          fi
+          case "$PROD_DB_URL" in
+            *"postgres.$PROD_PROJECT_REF:"*|*"@db.$PROD_PROJECT_REF.supabase.co"*) echo "::notice title=prod secrets::present, project yunelora-prod" ;;
+            *) echo "::error title=prod secrets::PROD_DB_URL does not name the project yunelora-prod"; exit 1 ;;
+          esac
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.121.0
+      - name: Apply migrations to yunelora-prod (push to recovery/main only)
+        run: |
+          supabase db push --db-url "$PROD_DB_URL"
+          echo "::notice title=prod::migrations applied to yunelora-prod at $(git rev-parse --short HEAD)"
