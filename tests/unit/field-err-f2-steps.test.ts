@@ -125,7 +125,7 @@ describe("runVisitAction: status buttons and the report draft after «Beenden» 
     let n = 0;
     const d: VisitActionDeps = {
       visitId: "v1", stateKey: "visit-key", reportKey: "none", afterCompleteHref: null,
-      hooks: r.hooks, push, mintKey: () => `key-${++n}`, ...over, createDraft,
+      hooks: r.hooks, push, mintKey: () => `key-${++n}`, setCommitted: vi.fn(), ...over, createDraft,
     };
     return { d, r, push, createDraft };
   }

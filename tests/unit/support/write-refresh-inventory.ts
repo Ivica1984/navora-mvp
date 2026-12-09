@@ -30,7 +30,7 @@ export type RefreshCall = {
   /** The call is the `refresh` hook of a step runner (`refresh: () => router.refresh()`), which runs it only after a
    * throw or a refusal (`runFieldStep`, unit-tested in field-err-f2). */
   inStepHook: boolean;
-  /** `reload-after-failure` or `user-reload` from a `// FIELD-57014a <marker>` comment on the line or the line before. */
+  /** `reload-after-failure`, `user-reload` or `bounded-reload` (FIELD-57014a-F1 card guard) from a `// FIELD-57014a <marker>` comment on the line or the line before. */
   marker: string | null;
 };
 
@@ -199,7 +199,7 @@ export function refreshCalls(route: string): RefreshCall[] {
           && ts.isIdentifier(fn.parent.name) && fn.parent.name.text === "refresh";
         const lines = sf.text.split("\n");
         const near = `${lines[line - 2] ?? ""}\n${lines[line - 1] ?? ""}`;
-        const m = /FIELD-57014a (reload-after-failure|user-reload)/.exec(near);
+        const m = /FIELD-57014a (reload-after-failure|user-reload|bounded-reload)/.exec(near);
         calls.push({ file: rel(file), line, text: n.getText(), inStepHook, marker: m ? m[1] : null });
       }
       ts.forEachChild(n, visit);

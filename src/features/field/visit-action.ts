@@ -19,6 +19,7 @@ import {
   type FieldStepHooks,
   type FieldStepOutcome,
 } from "./action-failure";
+import { committedAt, type FieldCommitted } from "./committed-guard";
 import type { FieldAction } from "./rules";
 
 export type VisitActionDeps = {
@@ -34,6 +35,8 @@ export type VisitActionDeps = {
   hooks: FieldStepHooks;
   push: (href: string) => void;
   mintKey: () => string;
+  /** FIELD-57014a-F1: the card guard after an ok answer, keyed on the stored state at the tap (null clears it). */
+  setCommitted: (committed: FieldCommitted | null) => void;
 };
 
 export const DRAFT_REFUSED_PREFIX = "Einsatz abgeschlossen, aber der Bericht konnte nicht automatisch entstehen: ";
@@ -42,6 +45,7 @@ type Answer = FieldActionResult & { draft: FieldActionOutcome | null };
 
 export async function runVisitAction(action: FieldAction, deps: VisitActionDeps): Promise<FieldStepOutcome<Answer>> {
   const { hooks } = deps;
+  deps.setCommitted(null);
   const outcome = await runFieldStep<Answer>(
     action,
     deps.stateKey,
@@ -62,6 +66,11 @@ export async function runVisitAction(action: FieldAction, deps: VisitActionDeps)
   );
   if (outcome.kind !== "done") return outcome;
   const draft = outcome.result.draft;
+  // FIELD-57014a-F1: the step is stored (answered ok). Until the card shows a newer stored state, the guard marks it and
+  // hides the old buttons; it reloads once itself only where nothing below reloads or navigates already.
+  const callerReloads = draft?.kind === "interrupted" || draft?.kind === "refused";
+  const navigates = !callerReloads && action === "complete" && deps.afterCompleteHref !== null;
+  deps.setCommitted(committedAt(action, deps.stateKey, !callerReloads && !navigates));
   if (draft?.kind === "interrupted") {
     hooks.setInterrupted({
       kind: "complete",

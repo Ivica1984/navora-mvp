@@ -67,6 +67,12 @@ describe("FIELD-57014a: one render per write on /team and /field", () => {
     expect([...new Set(unmarked)]).toEqual([]);
   });
 
+  it("FIELD-57014a-F1: exactly one bounded reload on the pages, the /field card guard", () => {
+    const bounded = SCOPE.flatMap((r) => refreshCalls(r)).filter((c) => c.marker === "bounded-reload");
+    expect([...new Set(bounded.map((c) => `${c.file}:${c.line}`))]).toHaveLength(1);
+    expect(bounded[0].file).toBe("src/app/(protected)/field/field-client.tsx");
+  });
+
   it("allowlists name only functions that exist on the pages", () => {
     const names = new Set(SCOPE.flatMap((r) => actionUses(r)).map((u) => u.action));
     for (const name of [...Object.keys(READ_ONLY), ...Object.keys(LOCAL_ANSWER)]) expect(names.has(name)).toBe(true);
@@ -82,7 +88,7 @@ describe("FIELD-57014a: the /field status buttons rely on the action's render (r
       command: vi.fn(async () => ({ ok: true })),
       createDraft: vi.fn(async () => ({ ok: true })),
       visitId: "v1", stateKey: "visit-key", reportKey: "none", afterCompleteHref: null,
-      hooks, push, mintKey: () => `key-${++n}`, ...over,
+      hooks, push, mintKey: () => `key-${++n}`, setCommitted: vi.fn(), ...over,
     };
     return { d, hooks, push };
   }

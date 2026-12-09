@@ -70,6 +70,8 @@ import { createReportDraft } from "@/features/field/report-commands";
 import { catchInterruption, correctionIntent, fieldStateKey, heldAfterOutcome, keyForIntent, reportStateKey, runFieldStep, type HeldIntentKey, type StepInterruption } from "@/features/field/action-failure";
 import { runVisitAction } from "@/features/field/visit-action";
 import InterruptedAlert from "./interrupted-alert";
+import CommittedLine, { useCommittedGuard } from "./committed-line";
+import type { FieldCommitted } from "@/features/field/committed-guard";
 import type { CountersignItem, DoorNote, ReturnedItem, SafetyAlert, SafetyAlertHistoryEntry, TeamOpenReport } from "@/features/field/queries";
 import { AccessRow, SafetyAlertRow } from "@/components/door/SafetyAlertForm";
 import type { CoverOffer, MyCover } from "@/features/cover/queries";
@@ -480,6 +482,8 @@ function VisitCard({
   const [error, setError] = useState<string | null>(null);
   // FIELD-ERR-F2: a status step that threw, with the stored state at the failure.
   const [interrupted, setInterrupted] = useState<StepInterruption | null>(null);
+  // FIELD-57014a-F1: a status step that answered ok, with the stored state at the tap (card guard).
+  const [committed, setCommitted] = useState<FieldCommitted | null>(null);
   // UX1-8: the card's "Mehr" menu (first tap) and the action chosen in it (second tap opens its form with the consequence).
   const [moreOpen, setMoreOpen] = useState(false);
   const [moreAction, setMoreAction] = useState<"cancel" | "hold" | null>(null);
@@ -531,6 +535,11 @@ function VisitCard({
     refresh: () => router.refresh(),
   };
 
+  // FIELD-57014a-F1: while the card still shows the state of an ok step, the guard line replaces the old buttons.
+  // FIELD-57014a bounded-reload: at most one reload, only if the carried render has not arrived after the bound.
+  const committedNow = useCommittedGuard(committed, setCommitted, visitKey, () => router.refresh());
+  const shownActions = committedNow ? [] : actions;
+
   async function run(action: FieldAction) {
     setPending(action);
     await runVisitAction(action, {
@@ -544,6 +553,7 @@ function VisitCard({
       hooks: stepHooks,
       push: (href) => router.push(href),
       mintKey: () => crypto.randomUUID(),
+      setCommitted,
     });
   }
 
@@ -673,6 +683,8 @@ function VisitCard({
 
       <InterruptedAlert interruption={interrupted} currentKey={interrupted?.scope === "report" ? reportKey : visitKey} className="mt-3" />
 
+      <CommittedLine committed={committedNow} className="mt-3" />
+
       {error && (
         <p role="alert" data-testid="command-error" className="mt-3 rounded-lg border border-amber-800 bg-amber-50 p-3 text-sm font-semibold text-stone-900">
           {error}
@@ -681,9 +693,9 @@ function VisitCard({
 
       {canMove && <MoveToToday visit={visit} today={today} />}
 
-      {actions.length > 0 && (
-        <div className={`mt-4 grid gap-2 ${actions.length > 1 ? "grid-cols-[2fr_1fr]" : ""}`}>
-          {actions.map((action, index) => (
+      {shownActions.length > 0 && (
+        <div className={`mt-4 grid gap-2 ${shownActions.length > 1 ? "grid-cols-[2fr_1fr]" : ""}`}>
+          {shownActions.map((action, index) => (
             <button
               key={action}
               type="button"
