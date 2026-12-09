@@ -11,6 +11,7 @@ import { fieldStateKey, runFieldStep, type StepInterruption } from "@/features/f
 import InterruptedAlert from "./interrupted-alert";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 import { markCommittedWrite } from "@/lib/ui/committed-write";
+import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 
 /**
  * COVER1 on /field: visits a neighbouring team could not cover, offered without client identity,
@@ -23,13 +24,16 @@ export default function CoverSection({ offers, mine }: { offers: CoverOffer[]; m
   const [error, setError] = useState<string | null>(null);
   // FIELD-ERR-F2: a step that threw, and the stored offers and own covers at the failure (CGR-297 (1)).
   const [interrupted, setInterrupted] = useState<StepInterruption | null>(null);
-  if (offers.length === 0 && mine.length === 0 && !interrupted) return null;
+  // F1-GUARD: after an ok take or return, the saved line while the carried render has not landed.
+  const guard = useWriteGuard();
+  if (offers.length === 0 && mine.length === 0 && !interrupted && !guard.shown) return null;
   const stateKey = fieldStateKey(offers.map((o) => o.visit_id), mine.map((m) => m.visit_id));
   const hooks = (visitId: string) => ({
     setPending: (on: boolean) => setPending(on ? visitId : null),
     setError,
     setInterrupted,
     refresh: () => router.refresh(),
+    guard,
   });
 
   async function accept(visitId: string) {
@@ -54,7 +58,7 @@ export default function CoverSection({ offers, mine }: { offers: CoverOffer[]; m
                 <p className="font-semibold">{slot(o.visit_date, o.time_start, o.time_end)}</p>
                 <p>{o.area ?? "Ort offen"} · Team {o.team_name} · {o.services?.join(", ") ?? "–"} · {offerMinutes(o.minutes_a, o.minutes_b, o.minutes_c)}</p>
                 {o.required_qualification && <p className="text-xs">nur {QUALIFICATION_LABEL[o.required_qualification]}</p>}
-                <button type="button" disabled={pending !== null || !hydrated} onClick={() => accept(o.visit_id)}
+                <button type="button" disabled={pending !== null || guard.blocked || !hydrated} onClick={() => accept(o.visit_id)}
                   className="min-h-11 rounded-lg bg-violet-800 font-bold text-white disabled:opacity-60">
                   {pending === o.visit_id ? "Wird gespeichert …" : "Einsatz übernehmen"}
                 </button>
@@ -68,6 +72,7 @@ export default function CoverSection({ offers, mine }: { offers: CoverOffer[]; m
         </>
       )}
       <InterruptedAlert interruption={interrupted} currentKey={stateKey} />
+      <WriteCommittedLine guard={guard} />
       {error && <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>}
       {mine.length > 0 && (
         <>
@@ -91,7 +96,7 @@ export default function CoverSection({ offers, mine }: { offers: CoverOffer[]; m
                 }}>
                   <input name="reason" required minLength={3} maxLength={300} placeholder="Grund" aria-label="Grund für die Rückgabe"
                     className="min-h-11 flex-1 rounded-lg border border-stone-300 bg-white px-2" />
-                  <button type="submit" disabled={pending !== null} className="min-h-11 rounded-lg border border-violet-800 px-3 font-semibold">Zurückgeben</button>
+                  <button type="submit" disabled={pending !== null || guard.blocked} className="min-h-11 rounded-lg border border-violet-800 px-3 font-semibold disabled:opacity-60">Zurückgeben</button>
                 </form>
               </li>
             ))}
