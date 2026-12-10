@@ -26,7 +26,7 @@ import {
 import type { TakeInvoiceState } from "@/features/invoices/queries";
 import { fieldInvoiceLine } from "@/features/invoices/rules";
 import { useHydrated } from "@/lib/ui/use-hydrated";
-import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
+import { WriteCommittedLine, joinDescribedBy, useWriteGuard } from "@/lib/ui/write-guard";
 
 const TONE_CLASS = {
   open: "border-amber-500 bg-amber-50",
@@ -199,7 +199,7 @@ export default function ReportSection({
           className="grid gap-2"
         >
           <SummaryField />
-          <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+          <button type="submit" disabled={pending || guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
             {pending ? "Wird gespeichert …" : "Berichtsentwurf erstellen"}
           </button>
           <p className="text-xs text-secondary">
@@ -217,7 +217,7 @@ export default function ReportSection({
         >
           <SummaryField initial={report.summary ?? ""} />
           <div className="grid grid-cols-2 gap-2">
-            <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+            <button type="submit" disabled={pending || guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
               {pending ? "Wird gespeichert …" : "Entwurf speichern"}
             </button>
             <button type="button" onClick={() => setMode("idle")} className="min-h-11 rounded-lg border border-stone-300 font-semibold">
@@ -245,7 +245,7 @@ export default function ReportSection({
           </label>
           <SummaryField initial={report.summary ?? ""} />
           <div className="grid grid-cols-2 gap-2">
-            <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+            <button type="submit" disabled={pending || guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
               {pending ? "Wird gespeichert …" : "Neue Fassung anlegen"}
             </button>
             <button type="button" onClick={() => setMode("idle")} className="min-h-11 rounded-lg border border-stone-300 font-semibold">
@@ -300,7 +300,7 @@ export default function ReportSection({
           <button
             type="submit"
             disabled={pending || guard.blocked || draftWait !== null}
-            aria-describedby={draftWait ? `report-sign-wait-${report.report_id}` : undefined}
+            aria-describedby={joinDescribedBy(draftWait && `report-sign-wait-${report.report_id}`, guard.describedBy)}
             className="min-h-12 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60"
           >
             {pending ? "Wird gespeichert …" : "Bericht unterschreiben"}
@@ -313,7 +313,7 @@ export default function ReportSection({
         <button
           type="button"
           data-testid="withdraw-correction"
-          onClick={() => setMode("withdraw")} disabled={guard.blocked}
+          onClick={() => setMode("withdraw")} disabled={guard.blocked} aria-describedby={guard.describedBy}
           className="min-h-11 rounded-lg border border-stone-300 bg-white font-semibold disabled:opacity-60"
         >
           Korrektur zurückziehen
@@ -330,7 +330,7 @@ export default function ReportSection({
             <button
               type="button"
               data-testid="withdraw-correction-confirm"
-              disabled={pending || guard.blocked}
+              disabled={pending || guard.blocked} aria-describedby={guard.describedBy}
               onClick={() => run("withdraw", () => withdrawReportCorrection({ reportId: report.report_id, idempotencyKey: crypto.randomUUID() }))}
               className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60"
             >
@@ -358,7 +358,7 @@ export default function ReportSection({
           </label>
           <p data-testid="return-confirmation" className="text-xs text-emerald-900/80">{returnConfirmation(report.signed_by_name, report.performer_access_ended === true)}</p>
           <div className="grid grid-cols-2 gap-2">
-            <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-amber-700 font-bold text-white disabled:opacity-60">
+            <button type="submit" disabled={pending || guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-amber-700 font-bold text-white disabled:opacity-60">
               {pending ? "Wird gespeichert …" : "Zurückgeben"}
             </button>
             <button type="button" onClick={() => setMode("idle")} className="min-h-11 rounded-lg border border-stone-300 font-semibold">
@@ -377,7 +377,7 @@ export default function ReportSection({
           {view.actions.includes("countersign") && (
             <button
               type="button"
-              disabled={pending || guard.blocked || !hydrated}
+              disabled={pending || guard.blocked || !hydrated} aria-describedby={guard.describedBy}
               onClick={() => run("countersign", () => countersignReport({ reportId: report.report_id, idempotencyKey: crypto.randomUUID() }))}
               className="col-span-2 min-h-11 rounded-lg bg-blue-800 font-bold text-white disabled:opacity-60"
             >
@@ -387,14 +387,14 @@ export default function ReportSection({
           {view.actions.includes("return") && (
             <button
               type="button"
-              onClick={() => setMode("return")} disabled={guard.blocked}
+              onClick={() => setMode("return")} disabled={guard.blocked} aria-describedby={guard.describedBy}
               className="col-span-2 min-h-11 rounded-lg border border-amber-600 bg-white font-semibold text-amber-900 disabled:opacity-60"
             >
               Zurückgeben
             </button>
           )}
           {view.actions.includes("correct") && (
-            <button type="button" onClick={() => setMode("correct")} disabled={guard.blocked} className="col-span-2 min-h-11 rounded-lg border border-stone-300 bg-white font-semibold disabled:opacity-60">
+            <button type="button" onClick={() => setMode("correct")} disabled={guard.blocked} aria-describedby={guard.describedBy} className="col-span-2 min-h-11 rounded-lg border border-stone-300 bg-white font-semibold disabled:opacity-60">
               Bericht korrigieren
             </button>
           )}

@@ -61,7 +61,7 @@ export default function AutoPlan({ caseId, status, items }: { caseId: string; st
             <span className="font-semibold">{item.service}</span> ({item.category}, {item.minutes} min):{" "}
             <span data-testid="schedule">{describeSchedule(item) ?? "nicht automatisch geplant"}</span>{" "}
             {editing !== item.id && (
-              <button type="button" className="underline disabled:opacity-60" disabled={guard.blocked} onClick={() => setEditing(item.id)}>Rhythmus festlegen</button>
+              <button type="button" className="underline disabled:opacity-60" disabled={guard.blocked} aria-describedby={guard.describedBy} onClick={() => setEditing(item.id)}>Rhythmus festlegen</button>
             )}
             {editing === item.id && (
               <ScheduleForm item={item} pending={pending || guard.blocked}
@@ -84,12 +84,12 @@ export default function AutoPlan({ caseId, status, items }: { caseId: string; st
       {!toggling ? (
         <div className="flex flex-wrap gap-2">
           {on && (
-            <button type="button" disabled={pending || guard.blocked || !hydrated} className="min-h-11 rounded-lg bg-emerald-800 px-3 font-bold text-white disabled:opacity-60"
+            <button type="button" disabled={pending || guard.blocked || !hydrated} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-emerald-800 px-3 font-bold text-white disabled:opacity-60"
               onClick={() => run(() => planFromCarePlan({ caseId, idempotencyKey: crypto.randomUUID() }))}>
               Jetzt planen
             </button>
           )}
-          <button type="button" className="min-h-11 rounded-lg border border-stone-400 px-3 font-semibold disabled:opacity-60" disabled={guard.blocked} onClick={() => setToggling(true)}>
+          <button type="button" className="min-h-11 rounded-lg border border-stone-400 px-3 font-semibold disabled:opacity-60" disabled={guard.blocked} aria-describedby={guard.describedBy} onClick={() => setToggling(true)}>
             {on ? "Serie stoppen" : "Serie fortsetzen"}
           </button>
         </div>
@@ -106,7 +106,7 @@ export default function AutoPlan({ caseId, status, items }: { caseId: string; st
           </label>
           {on && <p className="text-xs text-stone-600">Künftige, vom Team nicht veränderte Einsätze der Serie werden entfernt.</p>}
           <div className="grid grid-cols-2 gap-2">
-            <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+            <button type="submit" disabled={pending || guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
               {on ? "Serie stoppen" : "Serie fortsetzen"}
             </button>
             <button type="button" onClick={() => setToggling(false)} className="min-h-11 rounded-lg border border-stone-300 font-semibold">Abbrechen</button>

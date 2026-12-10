@@ -38,7 +38,7 @@ export default function InterruptionFollowupForm({ visitId, label = "Entscheid e
       <>
         <WriteCommittedLine guard={guard} />
         {/* AUT-363: not offered again while the saved line shows; the open signal stays as it is. */}
-        <button type="button" onClick={() => setOpen(true)} disabled={guard.blocked} className="min-h-11 rounded-lg bg-amber-800 px-3 font-bold text-white disabled:opacity-60">
+        <button type="button" onClick={() => setOpen(true)} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-amber-800 px-3 font-bold text-white disabled:opacity-60">
           {label}
         </button>
       </>
@@ -62,7 +62,7 @@ export default function InterruptionFollowupForm({ visitId, label = "Entscheid e
         <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+        <button type="submit" disabled={pending || guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
           {pending ? "Wird gespeichert …" : "Entscheid speichern"}
         </button>
         <button type="button" onClick={() => { setOpen(false); setError(null); }} className="min-h-11 rounded-lg border border-stone-300 font-semibold">

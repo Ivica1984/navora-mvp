@@ -79,7 +79,7 @@ import HintsUnavailableNotice from "@/components/visits/HintsUnavailableNotice";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 import { markCommittedWrite, useElapsed } from "@/lib/ui/committed-write";
 import { StaleViewLine } from "@/components/layout/stale-view-line";
-import { RenderMarkerProvider, WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
+import { RenderMarkerProvider, WriteCommittedLine, joinDescribedBy, useWriteGuard } from "@/lib/ui/write-guard";
 import { OFFER_DECLINED_LINE, OFFER_TAKEN_LINE, STALE_AFTER_WRITE_SECONDS, WRITE_UNKNOWN_LINE } from "@/lib/ui/stale-view-text";
 
 function hoursSince(iso: string) {
@@ -709,7 +709,7 @@ function ReviewTask({ caseId, reason, facts }: { caseId: string; reason: string 
           </span>
         </span>
       )}
-      <button type="button" onClick={done} disabled={pending || guard.blocked || !hydrated} className="justify-self-start min-h-11 px-1 font-semibold underline underline-offset-4 disabled:opacity-60">
+      <button type="button" onClick={done} disabled={pending || guard.blocked || !hydrated} aria-describedby={guard.describedBy} className="justify-self-start min-h-11 px-1 font-semibold underline underline-offset-4 disabled:opacity-60">
         {pending ? "Wird gespeichert …" : "Entschieden – erledigt"}
       </button>
       {error && <ErrorText message={error} />}
@@ -754,7 +754,7 @@ function GpInformedTask({ caseId }: { caseId: string }) {
     <li data-testid="inform-gp-task" className="grid gap-1">
       <span>☐ {TASK_LABEL.inform_gp}</span>
       {!open ? (
-        <button type="button" onClick={() => setOpen(true)} disabled={guard.blocked} className="justify-self-start min-h-11 px-1 font-semibold underline underline-offset-4 disabled:opacity-60">
+        <button type="button" onClick={() => setOpen(true)} disabled={guard.blocked} aria-describedby={guard.describedBy} className="justify-self-start min-h-11 px-1 font-semibold underline underline-offset-4 disabled:opacity-60">
           Informiert – erfassen
         </button>
       ) : (
@@ -774,7 +774,7 @@ function GpInformedTask({ caseId }: { caseId: string }) {
             </div>
           </fieldset>
           <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 px-4 font-semibold text-white disabled:opacity-60">
+            <button type="submit" disabled={pending || guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-emerald-800 px-4 font-semibold text-white disabled:opacity-60">
               {pending ? "Wird gespeichert …" : "Informiert speichern"}
             </button>
             <button type="button" onClick={() => setOpen(false)} className="min-h-11 px-2 font-semibold underline underline-offset-4">
@@ -847,7 +847,7 @@ function Continuity({ teamCase, members, continuity }: { teamCase: TeamCase; mem
       {error && <ErrorText message={error} />}
       <WriteCommittedLine guard={guard} />
       {!editing ? (
-        <button type="button" onClick={() => setEditing(true)} disabled={guard.blocked} className="justify-self-start min-h-11 px-1 font-semibold underline underline-offset-4 disabled:opacity-60">
+        <button type="button" onClick={() => setEditing(true)} disabled={guard.blocked} aria-describedby={guard.describedBy} className="justify-self-start min-h-11 px-1 font-semibold underline underline-offset-4 disabled:opacity-60">
           {hasPrimary ? "Bezugspflege ändern" : "Bezugspflege bestimmen"}
         </button>
       ) : (
@@ -876,7 +876,7 @@ function Continuity({ teamCase, members, continuity }: { teamCase: TeamCase; mem
             </label>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+            <button type="submit" disabled={pending || guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
               {pending ? "Wird gespeichert …" : "Speichern"}
             </button>
             <button type="button" onClick={() => setEditing(false)} className="min-h-11 rounded-lg border border-stone-300 font-semibold">
@@ -961,7 +961,7 @@ function CarePlan({ caseId, items, assessment = null, canReview = false }: {
                 <strong>{i.category}</strong> · {i.service} · {i.minutes} min · {i.frequency} · Überprüfung {i.review_date}
                 {i.goal && <span className="block text-xs text-secondary">Ziel: {i.goal}</span>}
               </span>
-              <button type="button" onClick={() => setRetiring(i.id)} disabled={guard.blocked} className="min-h-11 px-2 text-xs font-semibold underline disabled:opacity-60">
+              <button type="button" onClick={() => setRetiring(i.id)} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 px-2 text-xs font-semibold underline disabled:opacity-60">
                 Beenden
               </button>
             </li>
@@ -974,7 +974,7 @@ function CarePlan({ caseId, items, assessment = null, canReview = false }: {
             Grund für das Beenden
             <input name="reason" required minLength={3} maxLength={300} className={field} />
           </label>
-          <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-rose-800 font-bold text-white disabled:opacity-60">
+          <button type="submit" disabled={pending || guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-rose-800 font-bold text-white disabled:opacity-60">
             Beenden
           </button>
           <button type="button" onClick={() => setRetiring(null)} className="min-h-11 rounded-lg border border-stone-300 font-semibold">
@@ -985,7 +985,7 @@ function CarePlan({ caseId, items, assessment = null, canReview = false }: {
       <ErrorText message={error} />
       <WriteCommittedLine guard={guard} />
       {!adding ? (
-        <button type="button" onClick={() => setAdding(true)} disabled={guard.blocked} className="mt-1 min-h-11 px-2 font-semibold underline disabled:opacity-60">
+        <button type="button" onClick={() => setAdding(true)} disabled={guard.blocked} aria-describedby={guard.describedBy} className="mt-1 min-h-11 px-2 font-semibold underline disabled:opacity-60">
           Leistung hinzufügen
         </button>
       ) : (
@@ -1022,7 +1022,7 @@ function CarePlan({ caseId, items, assessment = null, canReview = false }: {
             </label>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+            <button type="submit" disabled={pending || guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
               Leistung speichern
             </button>
             <button type="button" onClick={() => setAdding(false)} className="min-h-11 rounded-lg border border-stone-300 font-semibold">
@@ -1105,7 +1105,7 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
         <Flags flags={flags} />
         <OverlapAfterSave note={after} />
         <MemberOverlapAfterSave note={memberAfter} />
-        <button type="button" onClick={() => { setSlot(initialSlot); setResponsibleId(initialResponsible); setAfter(null); setMemberAfter(null); setOpen(true); }} disabled={guard.blocked} className="mt-3 min-h-11 w-full rounded-xl border-2 border-emerald-800 font-bold text-emerald-900 disabled:opacity-60">
+        <button type="button" onClick={() => { setSlot(initialSlot); setResponsibleId(initialResponsible); setAfter(null); setMemberAfter(null); setOpen(true); }} disabled={guard.blocked} aria-describedby={guard.describedBy} className="mt-3 min-h-11 w-full rounded-xl border-2 border-emerald-800 font-bold text-emerald-900 disabled:opacity-60">
           {assessmentDone ? "Einsatz planen" : "Abklärungsbesuch planen"}
         </button>
       </>
@@ -1157,7 +1157,7 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
       <ErrorText message={error} />
       <div className="grid grid-cols-[2fr_1fr] gap-2">
         <button type="submit" disabled={pending || guard.blocked}
-          aria-describedby={[overlap.note ? `overlap-plan-${caseId}` : "", memberOverlap.note ? `member-overlap-plan-${caseId}` : ""].filter(Boolean).join(" ") || undefined} className="min-h-11 rounded-xl bg-emerald-800 font-bold text-white disabled:opacity-60">
+          aria-describedby={joinDescribedBy(overlap.note && `overlap-plan-${caseId}`, memberOverlap.note && `member-overlap-plan-${caseId}`, guard.describedBy)} className="min-h-11 rounded-xl bg-emerald-800 font-bold text-white disabled:opacity-60">
           {pending ? "Wird gespeichert …" : "Einsatz speichern"}
         </button>
         <button type="button" onClick={() => { setOpen(false); setError(null); }} className="min-h-11 rounded-xl border border-stone-300 font-semibold">
@@ -1263,10 +1263,10 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
         </div>
         {isPlanned && mode === "view" && (
           <div className="flex shrink-0 gap-1">
-            <button type="button" onClick={() => { setSlot(visitSlot); setAfter(null); setMemberAfter(null); setMode("move"); }} disabled={guard.blocked} className="min-h-11 px-2 font-semibold underline underline-offset-4 disabled:opacity-60">
+            <button type="button" onClick={() => { setSlot(visitSlot); setAfter(null); setMemberAfter(null); setMode("move"); }} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 px-2 font-semibold underline underline-offset-4 disabled:opacity-60">
               Verschieben
             </button>
-            <button type="button" onClick={() => setMode("remove")} disabled={guard.blocked} className="min-h-11 px-2 font-semibold text-rose-800 underline underline-offset-4 disabled:opacity-60">
+            <button type="button" onClick={() => setMode("remove")} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 px-2 font-semibold text-rose-800 underline underline-offset-4 disabled:opacity-60">
               Entfernen
             </button>
           </div>
@@ -1291,9 +1291,11 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
           </label>
           <div className="grid grid-cols-2 gap-2">
             <button type="submit" disabled={pending || guard.blocked}
-              aria-describedby={mode === "move"
-                ? [overlap.note ? `overlap-move-${visit.visit_id}` : "", memberOverlap.note ? `member-overlap-move-${visit.visit_id}` : ""].filter(Boolean).join(" ") || undefined
-                : undefined}
+              aria-describedby={joinDescribedBy(
+                mode === "move" && overlap.note && `overlap-move-${visit.visit_id}`,
+                mode === "move" && memberOverlap.note && `member-overlap-move-${visit.visit_id}`,
+                guard.describedBy,
+              )}
               className={`min-h-11 rounded-lg font-bold text-white disabled:opacity-60 ${mode === "move" ? "bg-emerald-800" : "bg-rose-800"}`}>
               {mode === "move" ? "Verschieben" : "Entfernen"}
             </button>
