@@ -16,7 +16,9 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 // `public.quality_event_types` (read by every /field render, written by no command of this flow) for LOCK_SECONDS.
 //
 // Fixture: local Supabase only (port 54322), Testorganisation C (Testteam C, Testfall C1), three own visits today in
-// status `started` at 22:30, 23:00 and 23:30 (F1 uses 22:00; FIELD-ERR-F1/F2 use 07:00 … 21:50). Synthetic only.
+// status `started` at 04:30, 05:00 and 05:30 (F1 uses 22:00, F1-CORR 22:30, F1-GUARD 01:10, F1-GUARD repeat 03:20 and
+// 03:50; FIELD-ERR-F1/F2 use 07:00 … 21:50). Moved from 22:30/23:00/23:30 at the merge-up of 2026-12-10: F1-CORR's
+// 22:30 visit on the same case made the card locator match two articles (`e2e` job 149000386788). Synthetic only.
 // The lock holder is ended in afterAll in any case. No fixed rule, no AI; fixed screen states only.
 const NURSE = "teamc.test@navora.test";
 const PASSWORD = "navora-local-only";
@@ -25,9 +27,9 @@ const TEAM_C = "00000000-0000-4000-a000-000000000161";
 const CASE_C1 = "00000000-0000-4000-a000-000000000261";
 const NURSE_ID = "00000000-0000-4000-a000-000000000960";
 const VISITS = {
-  keyboard: { id: "00000000-0000-4000-a000-0000000f1f01", start: "22:30", end: "22:55" },
-  elsewhere: { id: "00000000-0000-4000-a000-0000000f1f02", start: "23:00", end: "23:25" },
-  inTime: { id: "00000000-0000-4000-a000-0000000f1f03", start: "23:30", end: "23:55" },
+  keyboard: { id: "00000000-0000-4000-a000-0000000f1f01", start: "04:30", end: "04:55" },
+  elsewhere: { id: "00000000-0000-4000-a000-0000000f1f02", start: "05:00", end: "05:25" },
+  inTime: { id: "00000000-0000-4000-a000-0000000f1f03", start: "05:30", end: "05:55" },
 } as const;
 const LOCK_TAG = "field-57014a-f1-focus-lock";
 const DB_URL = process.env.E2E_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
