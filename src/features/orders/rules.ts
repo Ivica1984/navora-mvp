@@ -76,6 +76,19 @@ export function parseOrderDayWindow(params: URLSearchParams): { from: string; to
   return { from: new Date(a).toISOString(), to: new Date(b).toISOString() };
 }
 
+const ORDER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * R-SMK-CAP-A (PO decision 2026-12-10 19:39 on #2453): the `id` of GET /api/order/state. Exactly one parameter `id`
+ * holding one well-formed uuid (returned lower-cased); a missing, empty, padded, malformed or repeated id is `null`,
+ * and the route then reads nothing (400).
+ */
+export function parseOrderStateId(params: URLSearchParams): string | null {
+  const ids = params.getAll("id");
+  if (ids.length !== 1 || !ORDER_ID.test(ids[0])) return null;
+  return ids[0].toLowerCase();
+}
+
 /** A client (member of a client account) with no organisation role lands on /order; everyone else as before. */
 export function homePathFor(roles: ReadonlyArray<string>, isClient: boolean): string {
   if (isClient && roles.length === 0) return CLIENT_ORDER_PATH;

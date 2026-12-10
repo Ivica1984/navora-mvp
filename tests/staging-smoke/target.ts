@@ -138,12 +138,41 @@ export function orderListAtCap(shown: number, cap = API_ROW_CAP): boolean {
   return shown >= cap;
 }
 
-/** The failure of a path whose fresh order may be cut from /order at the cap: named, never «element(s) not found». */
+/**
+ * The failure of a path whose fresh order may be cut from /order at the cap and whose id the smoke does not hold, so it
+ * cannot read the order through GET /api/order/state either: named, never «element(s) not found», never a pass.
+ */
 export function orderRowBeyondCapError(site: string, cap = API_ROW_CAP): Error {
   return new Error(
     `staging-smoke: R-SMK-CAP: ${site}: /order is at the API row cap (${cap}) and shows the OC4 line; the fresh order ranks behind the cut, `
-      + "so its cover state is not read from the list (bounded read pending, PO decision on #2449)",
+      + "and no order id was read, so its cover state cannot be read through /api/order/state",
   );
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** R-SMK-CAP-A (PO decision 2026-12-10 19:39 on #2453): the query of GET /api/order/state for one order id. */
+export function orderStateQuery(orderId: string): string {
+  if (!UUID.test(orderId)) throw new Error(`staging-smoke: R-SMK-CAP: «${orderId}» is no order id; /api/order/state is not read`);
+  return new URLSearchParams({ id: orderId }).toString();
+}
+
+export type OrderState = { headline: string; detail: string | null };
+
+/**
+ * R-SMK-CAP-A: the answer of GET /api/order/state, checked. Exactly the two /order cover lines `{ headline, detail }`
+ * (headline a non-empty string, detail a string or null); any other shape (an error body, an extra key, a missing
+ * line) fails the path, never reads as a state.
+ */
+export function parseOrderState(body: unknown): OrderState {
+  const bad = (why: string) => new Error(`staging-smoke: R-SMK-CAP: /api/order/state answered ${why}; no cover state is read`);
+  if (body === null || typeof body !== "object" || Array.isArray(body)) throw bad("no object");
+  const keys = Object.keys(body).sort();
+  if (keys.length !== 2 || keys[0] !== "detail" || keys[1] !== "headline") throw bad(`the keys ${JSON.stringify(keys)}`);
+  const { headline, detail } = body as { headline: unknown; detail: unknown };
+  if (typeof headline !== "string" || headline.trim() === "") throw bad("no headline");
+  if (detail !== null && typeof detail !== "string") throw bad("a detail that is no text");
+  return { headline, detail };
 }
 
 /**

@@ -83,6 +83,8 @@ export default function OrderForm({ accountId, today, postcodes, activities }: {
   const [summary, setSummary] = useState<{ fields: OrderFields; preview: OrderPreview; key: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  // R-SMK-CAP-A: the id of the order just confirmed, as a data attribute only (no visible text changes).
+  const [doneId, setDoneId] = useState<string | null>(null);
 
   const resolution = resolveOrderDate(dateWords, today);
   const current = (): OrderFields => orderFieldsFrom(form, accountId, today);
@@ -136,6 +138,7 @@ export default function OrderForm({ accountId, today, postcodes, activities }: {
                 // UXR-199: clear the form, so pressing on again cannot send the same order a second time.
                 setForm({ ...EMPTY_ORDER_FORM });
                 setDone(preview.sentence);
+                setDoneId(r.orderId);
                 setSummary(null);
                 router.refresh();
               } else {
@@ -161,6 +164,7 @@ export default function OrderForm({ accountId, today, postcodes, activities }: {
         e.preventDefault();
         setError(null);
         setDone(null);
+        setDoneId(null);
         const fields = current();
         start(async () => {
           const r = await previewClientOrder(fields);
@@ -179,7 +183,7 @@ export default function OrderForm({ accountId, today, postcodes, activities }: {
         });
       }}
     >
-      <div ref={doneRef} tabIndex={-1} role="status" data-testid="order-done" className="text-sm font-semibold text-emerald-900">
+      <div ref={doneRef} tabIndex={-1} role="status" data-testid="order-done" data-order-id={done && doneId ? doneId : undefined} className="text-sm font-semibold text-emerald-900">
         {done && <p>Auftrag bestätigt: {done}</p>}
       </div>
       {problems.length > 0 && (

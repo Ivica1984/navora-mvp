@@ -8,7 +8,7 @@ import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, freeDayOffsetPaged, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDayPaged, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, awaitGuardedStored, GUARD_POLL_MS, type GuardPhase, type Role } from "./target";
+import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, freeDayOffsetPaged, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDayPaged, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, awaitGuardedStored, GUARD_POLL_MS, type GuardPhase, type Role } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
 // `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
@@ -183,21 +183,35 @@ function clientOrderDays(page: Page) {
 }
 
 /**
- * R-SMK-CAP (PO decision 2026-12-10 18:39 on #2449): the row of a fresh order on the /order page the browser shows now.
- * The shown count is read from the heading first. At the API row cap the OC4 line `client-orders-incomplete` must be
- * visible (the cut stays proven), and the path fails with a named R-SMK-CAP error instead of looking for a row that
- * ranks behind the cut. Below the cap the row is returned and asserted as before; no assertion is removed.
+ * R-SMK-CAP (PO decisions 2026-12-10 18:39 on #2449 and 19:39 on #2453, R-SMK-CAP-A): asserts the cover state of a fresh
+ * order on the /order page the browser shows now. The shown count is read from the heading first.
+ * - Below the API row cap: the order's row is asserted on the page exactly as before (no assertion removed).
+ * - At the cap: the OC4 line `client-orders-incomplete` must be visible (the cut stays proven, never silent); the fresh
+ *   order ranks behind the cut, so its two cover lines are read through GET /api/order/state (the client's own session,
+ *   `client_orders()` filtered by id, the same strings as the /order row) and asserted with the same patterns. Any
+ *   answer other than 200 with exactly `{ headline, detail }` fails the path; without an order id it fails named.
  */
-async function clientOrderRow(page: Page, site: string, row: (list: Locator) => Locator): Promise<Locator> {
+async function expectClientOrderCover(page: Page, site: string, orderId: string | null, row: (list: Locator) => Locator,
+  headline: RegExp, detail?: RegExp) {
   const heading = page.getByRole("heading", { level: 2, name: /^Ihre Aufträge/ });
   await expect(heading, `${site}: /order list heading`).toHaveText(/^Ihre Aufträge \(\d+\)$/);
   const shown = orderListShown((await heading.textContent()) ?? "");
   if (orderListAtCap(shown)) {
     await expect(page.getByTestId("client-orders-incomplete"), `${site}: OC4 line at the row cap`).toBeVisible();
-    console.log(`[smoke-action] ${site}: /order shows ${shown} rows (row cap), OC4 line visible`);
-    throw orderRowBeyondCapError(site);
+    if (!orderId) throw orderRowBeyondCapError(site);
+    const res = await page.request.get(`/api/order/state?${orderStateQuery(orderId)}`, { failOnStatusCode: false });
+    if (res.status() !== 200) {
+      throw new Error(`staging-smoke: R-SMK-CAP: ${site}: /api/order/state answered HTTP ${res.status()} for the fresh order; no cover state is read`);
+    }
+    const state = parseOrderState(await res.json());
+    console.log(`[smoke-action] ${site}: /order shows ${shown} rows (row cap), OC4 line visible; cover read through /api/order/state: «${state.headline}»`);
+    expect(state.headline, `${site}: cover state (/api/order/state)`).toMatch(headline);
+    if (detail) expect(state.detail ?? "", `${site}: cover detail (/api/order/state)`).toMatch(detail);
+    return;
   }
-  return row(page.getByTestId("client-orders"));
+  const r = row(page.getByTestId("client-orders"));
+  await expect(r.getByTestId("order-cover-state")).toHaveText(headline);
+  if (detail) await expect(r.getByTestId("order-cover-detail")).toHaveText(detail);
 }
 
 async function order(page: Page, day: string, start: string, end: string) {
@@ -211,7 +225,10 @@ async function order(page: Page, day: string, start: string, end: string) {
   await form.getByRole("checkbox", { name: "Grundpflege", exact: true }).check();
   await clickAndSettle(page, form.getByRole("button", { name: "Weiter zur Zusammenfassung" }));
   await clickAndSettle(page, page.getByTestId("order-summary").getByRole("button", { name: "Bestätigen & Absenden" }));
-  await expect(page.getByTestId("order-done")).toContainText("Auftrag bestätigt");
+  const done = page.getByTestId("order-done");
+  await expect(done).toContainText("Auftrag bestätigt");
+  // R-SMK-CAP-A: the confirmed order's id (null only for a duplicate confirm); read at the row cap through /api/order/state.
+  return done.getAttribute("data-order-id");
 }
 
 /**
@@ -268,9 +285,8 @@ test("path 1: client orders → another team never sees it → Basel nurse takes
   const now = Date.now();
   const day = zurichDay(now, await freeDayOffsetPaged(now, 40, clientOrderDays(page)));
   const when = `${deDate(day)} 07:00`;
-  await order(page, day, "07:00", "15:30");
-  const open = await clientOrderRow(page, "path 1 (placed)", (list) => list.locator("li", { hasText: when }).last());
-  await expect(open.getByTestId("order-cover-state")).toHaveText(/^Noch nicht gedeckt/);
+  const orderId = await order(page, day, "07:00", "15:30");
+  await expectClientOrderCover(page, "path 1 (placed)", orderId, (list) => list.locator("li", { hasText: when }).last(), /^Noch nicht gedeckt/);
 
   await signIn(page, "pflegeNord");
   await page.goto("/team");
@@ -282,9 +298,8 @@ test("path 1: client orders → another team never sees it → Basel nurse takes
 
   await signIn(page, "kunde");
   await page.goto("/order");
-  const covered = await clientOrderRow(page, "path 1 (taken)", (list) => list.locator("li", { hasText: when }).last());
-  await expect(covered.getByTestId("order-cover-state")).toHaveText(/^Gedeckt · Person benannt, geprüft für HF$/);
-  await expect(covered.getByTestId("order-cover-detail")).toHaveText(/^Team .+ · übernommen um \d\d:\d\d$/);
+  await expectClientOrderCover(page, "path 1 (taken)", orderId, (list) => list.locator("li", { hasText: when }).last(),
+    /^Gedeckt · Person benannt, geprüft für HF$/, /^Team .+ · übernommen um \d\d:\d\d$/);
 });
 
 test("path 2: a 22:00–07:00 night taken by the nurse is one «Übernommene Schicht» card on her /field day (390 px)", async ({ page }) => {
@@ -516,8 +531,8 @@ test("path 5: the home orders a gap externally, the Basel nurse takes it, the ho
   await expect(cellOf().getByTestId("heim-cell-status")).toContainText("+ 1 extern von");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await page.goto("/order");
-  const covered = await clientOrderRow(page, "path 5", (list) => list.locator(`li[data-order-id="${orderId}"]`));
-  await expect(covered.getByTestId("order-cover-state")).toHaveText(/^Gedeckt · Person benannt, geprüft für HF$/);
+  await expectClientOrderCover(page, "path 5", orderId, (list) => list.locator(`li[data-order-id="${orderId}"]`),
+    /^Gedeckt · Person benannt, geprüft für HF$/);
 });
 
 test("path 6: the home orders a gap externally and withdraws it; the gap stays and /order reads «Zurückgezogen» (390 px)", async ({ page }) => {
@@ -581,8 +596,8 @@ test("path 6: the home orders a gap externally and withdraws it; the gap stays a
   await expect(cellOf()).toHaveAttribute("data-status", "gap");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await page.goto("/order");
-  const withdrawn = await clientOrderRow(page, "path 6", (list) => list.locator(`li[data-order-id="${orderId}"]`));
-  await expect(withdrawn.getByTestId("order-cover-state")).toHaveText(/^Zurückgezogen · Beginn /);
+  await expectClientOrderCover(page, "path 6", orderId, (list) => list.locator(`li[data-order-id="${orderId}"]`),
+    /^Zurückgezogen · Beginn /);
 });
 
 // FE-128 (brief HD.md §5b, PO amendment 2026-11-25 10:39): staging holds the home's planning inputs empty (0171/0172
