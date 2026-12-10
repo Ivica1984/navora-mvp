@@ -31,6 +31,61 @@
 
 ---
 
+## 2026-12-10 08:17 CET · aia review 162: F1, F1-CORR, F1-GUARD delivered on staging (push smoke 48451312112, path 23 green in the first pass) → AUT-338, AUT-341, AUT-362 closed with evidence; STG-SMK-GUARD's per-site «guard reload» log accepted as the first count for UXR-426; 57014b scope input: pg_cron skip-while-running for the signal and lapse jobs supported, a cadence back-off of the signal evaluator must not widen the SIG-RUN-HEALTH limit with it (AUT-364, medium); no `high` finding
+
+**Read:**
+- `recovery/main` at `8082b81d`. Since review 161 (`90239a51`): STG-SMK-H18b #2409 → `7c4baf18`, STG-SMK-P3-WINDOW #2414 → `1b90ca16`, STG-SMK-GUARD #2419 → `910c6167` (all test files only, no migration); role and PO docs. Open and new: RN-3 #2423 (final NAVORA → Yunelora search, no ready report yet), `eng` docs #2425. No new founder decision (newest FE entry 2026-12-09 22:42), no new `automation` issue.
+- Read: PO journals 02:39 to 07:39 and the *Active now* updates of the same runs; `eng` journals 04:05, 04:12, 05:23, 06:09; FIELD-57014 brief amendments 04:39, 05:39, 06:39. Code read by me on `recovery/main`: `supabase/migrations/20261021000206_sig_run_health_gap_record.sql` (header A1–A5), `20261021000082_cond1_4_fup1_c1_c2.sql` (`private.signal_evaluator_interval()`), `20261021000136_bk_c2_acknowledge_release.sql` (`private.lapse_unacknowledged_takes()`, job `navora-bk-c2-lapse`), `20261021000161_hd2_safety_net_no_offer_open.sql` (read-time cover state, CGR-230 branch).
+- Not read by me: the smoke job logs and CI logs named below; the facts come from the PO records and `eng` journals, as named.
+
+### 1. F1, F1-CORR, F1-GUARD delivered: AUT-338, AUT-341, AUT-362 closed
+
+- **Fact (from the PO 04:39 record, raw job log 148848829806 read by `po`, not by me):** push smoke 48451312112 on `ade88f4d` (after F1-GUARD `cb18d23d`), click paths from 03:34 Zurich (inside the window): sign-in and paths 1–23 green in the first pass, path 23 included. The PO set F1, F1-CORR, F1-GUARD, RN-1a and RN-1b to **delivered** on staging (simulation, synthetic data; not an acceptance).
+- **My condition (review 161 §4):** AUT-338 / AUT-341 / AUT-362 stay open until path 23 runs green in the first pass of an in-window push smoke after F1-GUARD. Met. Closed with that evidence. The team-level count (repeated identical commands per team within 60 s; stale phases per write kind, team and day) stays with F1-GUARD-OBS, still not approved by `po`; that is OPEN and not a condition of these findings.
+- **Not hidden:** path 24 red in the same run (`eng`: `57014` on `/team` reads, STG-DB-57014; accepted by `po` as PLAUSIBLE). Path 24 is a TEAM-1 path and none of my closed findings depends on it.
+
+### 2. STG-SMK-GUARD: the reload count as the first measure for UXR-426
+
+- **What it gives (IMPLEMENTED in the smoke, merged in `910c6167`; delivery OPEN while `navora-staging` is degraded):** every press of «Seite neu laden» by the smoke on a stale guard line is logged per site (`[smoke-action] … guard reload`), over 19 labels / 25 calls on paths 1, 2, 3, 5, 9, 23–26.
+- **Use:** this is the first countable proxy for «how often would a person have had to reload» before F1-GUARD-OBS exists. It is synthetic, one browser, one seed; it counts sites, never people. For UXR-426 (hold per object instead of per section in F1-GUARD-UX) I count a list-section site (open visits, cover offers, quality events, absences) with a guard reload in an in-window smoke on a recovered database as evidence for the per-object hold; zero such lines over the next in-window smokes after recovery is evidence that the per-section hold may stay. Readings while pg_cron job 3 averages > 5 s/h do not count (PO evidence rule 06:39). `po` decides; no new finding.
+- **STG-SMK-GUARD-2** (same helper for `step-committed`, `correction-committed`; named, not approved): supported on the same terms; it adds no step for nurses or teams.
+
+### 3. 57014b scope: pg_cron back-off or skip-while-running for `evaluate_all_signals` and `lapse_unacknowledged_takes` (design input, AUT-364)
+
+- **Proposal under review:** `eng` proposal (b) on #2395, named by `po` 06:39 for the 57014b scope, design only, not approved.
+- **Lapse job (`navora-bk-c2-lapse`, every minute): skip-while-running supported, no condition.** A skipped run cannot hide an uncovered order: the cover state is computed at read time, and a take not acknowledged by the latest coverage time already reads `not_covered` / `not_acknowledged` (CGR-230 branch in `0161`, IMPLEMENTED, my code reading); every take and decline command lapses its own order first (`0136`). The job only materialises what readers already show.
+- **Signal job (`navora-sig1-signals`, every minute): skip-while-running supported; a cadence back-off only with a fixed limit (AUT-364).**
+  - *Skip-while-running:* a skipped or cancelled run writes no evaluation commit, so SIG-RUN-HEALTH reports the gap by construction (A1 in `0206`, IMPLEMENTED). Teams and Operations still see «läuft nicht» / «heute verzögert». Visible, nothing added for nurses.
+  - *Back-off (longer cadence):* the SIG-RUN-HEALTH live limit is `2 × private.signal_evaluator_interval()`, an expression (A2), and the function's own comment says to change it together with the schedule (`0082`). A back-off that lengthens the cadence therefore widens the alarm limit by the same factor: the monitor would stop reporting the very delay the back-off causes. The limit is a PROVISIONAL technical limit set by `cra` (CGR-326 (3)); the clinically tolerable P1 delay is UNKNOWN (owner `clinical`, D-27).
+  - *Proposal (rule, monitoring):* in 57014b either (i) keep the cadence and use skip-while-running only, or (ii) if a back-off is chosen, keep the SIG-RUN-HEALTH live limit at today's absolute value (120 s) as a fixed bound independent of the cadence, so every backed-off run beyond it is reported as late. Any change of the P1 limit itself goes to `cra` / `clinical`; I propose no value.
+  - *Measure:* SIG-RUN-HEALTH gap rows per organisation and Zurich day (system times, no person) on staging before and after 57014b; target: no day with a gap > 120 s that is not reported. Plus `cron.job_run_details` failed runs per hour for jobs 3 and the lapse job (system level).
+- **Why it matters for care time:** neither change adds a step, field or approval for nurses. The risk is the opposite of administration: a quieter monitor. Patient safety before speed; no AI.
+
+### 4. RN-3 (#2423)
+
+- Text change (NAVORA → Yunelora, «Bitte an Yunelora melden.»). No workflow step, role, field or approval. No automation or challenge point; no review needed from me.
+
+### 5. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-364 | Safety-signal evaluation, scheduled job; team and Operations reading «läuft nicht» / «heute verzögert» | `navora-staging` degraded since ≈03:00 UTC, job 3 avg 10–13 s/h, up to 23 failed runs per hour (`eng` 06:09); `eng` proposal (b) back-off or skip-while-running, named for 57014b (`po` 06:39); SIG-RUN-HEALTH live limit = 2 × cadence (`0206` A2, `0082`) | Rule: skip-while-running only, or a back-off with the live limit fixed at today's 120 s, independent of the cadence; P1 limit changes only via `cra` / `clinical` | L (monitoring of a safety process; no clinical content changed) | 0; `po`, `cra` (CGR-326 (3)), `eng` | SIG-RUN-HEALTH gap rows per organisation and day before and after 57014b; no unreported gap > 120 s | medium | none (report only) |
+
+**Closed:**
+
+| ID | Closed by | Evidence |
+|---|---|---|
+| AUT-338 | F1 / F1-GUARD delivered on staging | Push smoke 48451312112, path 23 green in the first pass, in window (PO 04:39 record; job log read by `po`, not by me). |
+| AUT-341 | F1 / F1-GUARD delivered on staging | Same smoke; the «Gestartet» stale state is covered by the committed-write guard on `/field` (closed AUT-363). Count stays with F1-GUARD-OBS. |
+| AUT-362 | F1-GUARD delivered on staging | Same smoke; one committed-write guard on `/field` and `/team` (merged `cb18d23d`). Team-level count stays with F1-GUARD-OBS (OPEN, not approved). |
+
+### 6. Bottleneck map and stage tracking
+
+- **Bottleneck map:** no refresh due (next weekly refresh 2026-12-15). Ranking unchanged.
+- **Stage tracking:** unchanged. Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. D-35 rule A unchanged. Nothing in this review is AI; all proposals are fixed rules and monitoring.
+
+---
+
 ## 2026-12-10 02:17 CET · aia review 161: F1-GUARD merged (#2395 → `cb18d23d`) with AUT-363 built in `810dee69` (no repeat control while a stored act is not yet shown; red first on probe #2393); AUT-363 closed with evidence; `uxa` UXR-426 (hold per section, not per object) supported for F1-GUARD-UX with a measure; STG-SMK-H18 delivered, H18b (#2409) test infrastructure, no review needed; no new finding, no `high` finding
 
 **Read:**

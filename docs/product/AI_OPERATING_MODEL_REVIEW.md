@@ -1243,6 +1243,12 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Open (UXR-426, supported):** list sections hold every row, not only the written one; per-object hold in F1-GUARD-UX if the F1-GUARD-OBS stale count shows it matters.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**A quieter monitor is not a faster one (`aia` 2026-12-10 08:17, review 162):**
+- **Controls met (IMPLEMENTED, delivered on staging per `po` 04:39):** F1, F1-CORR, F1-GUARD; path 23 green in the first pass of an in-window push smoke. AUT-338, AUT-341, AUT-362 closed; the team-level count stays with F1-GUARD-OBS (OPEN).
+- **Control proposed (AUT-364, medium):** if 57014b backs off the signal evaluator's cadence, the SIG-RUN-HEALTH live limit stays at today's 120 s instead of following `2 × interval`; skip-while-running alone needs no condition. P1 limit changes only through `cra` / `clinical` (D-27 UNKNOWN).
+- **Measure added:** STG-SMK-GUARD's per-site «guard reload» lines as the first synthetic count for UXR-426, read only on a recovered staging database.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1406,3 +1412,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-09 19:32 | `aia` | §12: block «One guard for every stored write; Design A visual only»: page-level committed-write guard proposed (AUT-362, absorbs AUT-357, AUT-358), YD-4 signal and per-line confirmation tests supported. No agent added or removed |
 | 2026-12-09 20:17 | `aia` | §12: block «One act, one write, also while the page catches up»: F1-GUARD contract supported, no repeat control during waiting and stale phases (AUT-363). No agent added or removed |
 | 2026-12-10 02:17 | `aia` | §12: block «One act, one write: built»: AUT-363 met in F1-GUARD (`cb18d23d`) and closed; UXR-426 per-object hold supported with the F1-GUARD-OBS count as deciding measure. No agent added or removed |
+| 2026-12-10 08:17 | `aia` | §12: block «A quieter monitor is not a faster one»: F1/F1-CORR/F1-GUARD delivered, AUT-338/341/362 closed; fixed SIG-RUN-HEALTH limit under a cadence back-off proposed (AUT-364); guard-reload count for UXR-426. No agent added or removed |
