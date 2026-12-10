@@ -113,7 +113,8 @@ describe("F1-GUARD: wiring", () => {
     const source = readFileSync(file, "utf8");
     expect(source).toMatch(/guard: WriteGuard|guard\?: WriteGuard/);
     expect(source).toMatch(/const tap = guard(\.tap\(\)| \? guard\.tap\(\) : null);/);
-    expect(source).toMatch(/guard\??\.committed\(tap\)/);
+    // F1-GUARD-UX (UXR-429): a site with several steps passes the act of the sent step as a second argument.
+    expect(source).toMatch(/guard\??\.committed\(tap(\)|, )/);
   });
 
   it.each(STEP_HOOK)("%s passes the guard to runFieldStep", (file) => {

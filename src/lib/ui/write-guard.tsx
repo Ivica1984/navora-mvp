@@ -11,6 +11,7 @@ import {
   writeBlockedFor,
   writeCommitKey,
   writeDelay,
+  writeLineId,
   writeShownFor,
   writeShownSlots,
   writeTap,
@@ -29,8 +30,11 @@ export function RenderMarkerProvider({ marker, children }: { marker: number | un
 export type WriteGuard = {
   /** Call right before the write: the render marker at the tap. */
   tap: () => number | null;
-  /** Call after the write answered ok, with the value `tap` returned. */
-  committed: (tap: number | null) => void;
+  /**
+   * Call after the write answered ok, with the value `tap` returned. F1-GUARD-UX (UXR-429): `act`, the name of the step
+   * sent, where the site has several; it is named first in the line instead of the site's own `act`.
+   */
+  committed: (tap: number | null, act?: string) => void;
   /** The guard while it shows (render marker unchanged since the tap), else null. */
   shown: WriteCommitted | null;
   /**
@@ -59,20 +63,17 @@ export function joinDescribedBy(...ids: (string | false | null | undefined)[]): 
 /** F1-GUARD-UX (UXR-429, UXR-426 variant 2): the site's own act name and whether its hold stays section-wide. */
 export type WriteGuardOptions = { act?: string; holdsSection?: boolean };
 
-/** F1-GUARD-UX: an id part from an object key (letters, digits, `_`, `-` only). */
-function idPart(key: string): string {
-  return key.replace(/[^A-Za-z0-9_-]/g, "_");
-}
-
 /**
  * One guard per write site. Without a `RenderMarkerProvider` above it, it never shows.
  *
  * F1-GUARD-UX (UXR-426): the returned guard is the site slot (today's behaviour: a commit holds back the whole site).
- * `forObject(key)` gives the guard of one object of the site: its commit holds back only that object, and a site commit
- * still holds it back too. Use `forObject` only where the server itself refuses a conflicting second act on a sibling
+ * `forObject(key, place?)` gives the guard of one object of the site: its commit holds back only that object, and a site
+ * commit still holds it back too. `place` only keeps the line id unique where one object shows at two places. Use `forObject` only where the server itself refuses a conflicting second act on a sibling
  * object (contract 14:39); every other site keeps the site slot and passes `holdsSection`.
  */
-export function useWriteGuard(options: WriteGuardOptions = {}): WriteGuard & { forObject: (key: string) => WriteGuard } {
+export function useWriteGuard(
+  options: WriteGuardOptions = {},
+): WriteGuard & { forObject: (key: string, place?: string) => WriteGuard } {
   const { act, holdsSection = false } = options;
   const marker = useContext(RenderMarker);
   const router = useRouter();
@@ -120,15 +121,18 @@ export function useWriteGuard(options: WriteGuardOptions = {}): WriteGuard & { f
     };
   }, []);
   const tap = useCallback(() => writeTap(markerRef.current), []);
-  const commitFor = useCallback((key: string | undefined, at: number | null) => setState((current) => writeCommitKey(current, key, at)), []);
+  const commitFor = useCallback(
+    (key: string | undefined, at: number | null, act?: string) => setState((current) => writeCommitKey(current, key, at, act)),
+    [],
+  );
 
-  const view = (key: string | undefined): WriteGuard => {
+  const view = (key: string | undefined, place?: string): WriteGuard => {
     const shown = writeShownFor(state, key, marker);
     const blocked = writeBlockedFor(state, key, marker);
-    const id = key === undefined ? lineId : `${lineId}-${idPart(key)}`;
+    const id = writeLineId(lineId, key, place);
     return {
       tap,
-      committed: (at) => commitFor(key, at),
+      committed: (at, stepAct) => commitFor(key, at, stepAct),
       shown,
       blocked,
       lineId: id,
@@ -138,7 +142,7 @@ export function useWriteGuard(options: WriteGuardOptions = {}): WriteGuard & { f
       holdsSection: holdsSection && key === undefined,
     };
   };
-  return { ...view(undefined), forObject: (key: string) => view(key) };
+  return { ...view(undefined), forObject: (key: string, place?: string) => view(key, place) };
 }
 
 /**
@@ -163,7 +167,7 @@ export function WriteCommittedLine({ guard, className = "", quiet = false }: { g
           data-phase={committed.phase}
           className={`grid gap-2 rounded-lg border border-stone-300 bg-stone-50 p-2 text-sm font-semibold text-stone-900 ${className}`}
         >
-          <p>{writeTextFor(committed, guard.act, guard.holdsSection)}</p>
+          <p>{writeTextFor(committed, committed.act ?? guard.act, guard.holdsSection)}</p>
           {stale && (
             <button
               type="button"

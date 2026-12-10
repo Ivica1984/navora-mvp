@@ -1,5 +1,11 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
+
+import { WriteCommittedLine, type WriteGuard } from "@/lib/ui/write-guard";
 import * as rule from "@/features/field/write-guard";
 import * as offers from "@/features/orders/offer-rules";
 
@@ -67,5 +73,24 @@ describe("F1-GUARD-UX: shift offers wiring", () => {
   it("the take button label still begins with the act name", () => {
     expect(source).toMatch(/`Übernehmen mit \$\{/);
     expect(source).toMatch(/>\s*Bestätigen\s*</);
+  });
+});
+
+describe("F1-GUARD-UX: the line names the act of the sent step", () => {
+  const guardWith = (act: string | undefined, siteAct?: string): WriteGuard => ({
+    tap: () => null,
+    committed: () => {},
+    shown: act === undefined ? { marker: 1, phase: "waiting" } : { marker: 1, phase: "waiting", act },
+    blocked: true,
+    lineId: "guard-line-1",
+    describedBy: "guard-line-1",
+    act: siteAct,
+  });
+
+  it("the step's act is named first; without one the site's own act; without both today's text", () => {
+    const line = (g: WriteGuard) => renderToStaticMarkup(createElement(WriteCommittedLine, { guard: g }));
+    expect(line(guardWith("Bestätigen", "Site"))).toContain("<p>Bestätigen gespeichert. Die Anzeige wird aktualisiert …</p>");
+    expect(line(guardWith(undefined, "Site"))).toContain("<p>Site gespeichert. Die Anzeige wird aktualisiert …</p>");
+    expect(line(guardWith(undefined))).toContain(`<p>${rule.WRITE_SAVED_TEXT}</p>`);
   });
 });

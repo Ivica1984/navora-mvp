@@ -23,8 +23,11 @@ import { COMMITTED_RELOAD_AFTER_MS, COMMITTED_STALE_AFTER_MS, type CommittedPhas
 
 export { COMMITTED_RELOAD_AFTER_MS, COMMITTED_STALE_AFTER_MS };
 
-/** A write that answered ok, and the page's render marker at the tap. */
-export type WriteCommitted = { marker: number; phase: CommittedPhase };
+/**
+ * A write that answered ok, and the page's render marker at the tap. F1-GUARD-UX (UXR-429): `act` is the name of the
+ * step that was sent, where a site has several (for example a shift offer: take, confirm, release, decline).
+ */
+export type WriteCommitted = { marker: number; phase: CommittedPhase; act?: string };
 
 /** The marker at the tap, or null where the page passes none (the guard is then inert). */
 export function writeTap(marker: number | undefined): number | null {
@@ -32,8 +35,10 @@ export function writeTap(marker: number | undefined): number | null {
 }
 
 /** After an ok answer: the guard state, or null when there is no marker to compare. */
-export function writeCommittedAt(tap: number | null): WriteCommitted | null {
-  return tap === null ? null : { marker: tap, phase: "waiting" };
+export function writeCommittedAt(tap: number | null, act?: string): WriteCommitted | null {
+  if (tap === null) return null;
+  const name = act?.trim();
+  return name ? { marker: tap, phase: "waiting", act: name } : { marker: tap, phase: "waiting" };
 }
 
 /** The guard shows only while the page still carries the render marker of the tap. */
@@ -96,13 +101,23 @@ export function writeSlot(key: string | undefined): string {
  * After an ok answer for object `key` (undefined = the whole site): the new state. Inert without a marker. Entries of an
  * older marker are dropped (a render has already landed for them, so they can never show again).
  */
-export function writeCommitKey(state: WriteKeyed, key: string | undefined, tap: number | null): WriteKeyed {
-  const committed = writeCommittedAt(tap);
+export function writeCommitKey(state: WriteKeyed, key: string | undefined, tap: number | null, act?: string): WriteKeyed {
+  const committed = writeCommittedAt(tap, act);
   if (committed === null) return state;
   const next: Record<string, WriteCommitted> = {};
   for (const [slot, entry] of Object.entries(state)) if (entry.marker === tap) next[slot] = entry;
   next[writeSlot(key)] = committed;
   return next;
+}
+
+/**
+ * The id of the visible line of one place: the site's base id, or one per object and place. One object may show at two
+ * places (a shift order on two team cards), so `place` keeps each id unique in the page. Letters, digits, `_`, `-`, `:`.
+ */
+export function writeLineId(base: string, key?: string, place?: string): string {
+  const part = (t: string) => t.replace(/[^A-Za-z0-9_-]/g, "_");
+  if (key === undefined) return base;
+  return place === undefined ? `${base}-${part(key)}` : `${base}-${part(key)}-${part(place)}`;
 }
 
 /** What object `key` shows now: the site slot first, else its own slot; only while the marker is the one at the tap. */

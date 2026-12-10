@@ -113,6 +113,17 @@ export const CANNOT_STEP: ConfirmStep = {
   back: "Zurück",
 };
 export const DECLINE_STEP: ConfirmStep = { sentence: "Euer Team sieht dieses Angebot danach nicht mehr.", action: "Ablehnen", back: "Zurück" };
+/**
+ * F1-GUARD-UX (UXR-429; contract on #2395: act names reuse the labels already on screen, no new wording): the act named
+ * first in the committed line of a shift offer card, per step sent. PROPOSED, wording gate `uxa`.
+ */
+export const SHIFT_OFFER_ACT = {
+  take: "Übernehmen",
+  ack: "Bestätigen",
+  cannot: CANNOT_STEP.action,
+  decline: DECLINE_STEP.action,
+} as const satisfies Record<string, string>;
+export type ShiftOfferOp = keyof typeof SHIFT_OFFER_ACT;
 /** UXR-224: one line under «Bestätigen». */
 export const ACK_FINAL_LINE = "Mit dem Bestätigen bist du fest eingeteilt.";
 /**
