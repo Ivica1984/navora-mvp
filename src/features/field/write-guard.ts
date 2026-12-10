@@ -69,3 +69,88 @@ export const WRITE_STALE_TEXT = "Gespeichert. Die Anzeige ist noch nicht aktuell
 export function writeText(committed: WriteCommitted): string {
   return committed.phase === "stale" ? WRITE_STALE_TEXT : WRITE_SAVED_TEXT;
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// F1-GUARD-UX (contract `eng` on #2395, approved by `po` 2026-12-10 14:39 with the 15:15 HOW 2 correction; UXR-426,
+// UXR-429). Fixed, checkable screen rule; no write, key, audit, right or migration; no AI.
+//
+// UXR-426, hold per object: a site keeps its committed state per object key. The site slot (no key) holds back every
+// object of the site, exactly as the single slot did before. An object slot holds back only that object. Allowed only
+// where the server itself refuses a conflicting second act on a sibling object (confirmed per site); every other site
+// stays section-wide and says so in its line (`writeTextFor(…, holdsSection)`).
+// Every entry carries the render marker of its tap, so any new render clears every slot at once: no new staleness rule.
+// The bounded reload stays one per render marker per site, however many objects reach the reload phase under it.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** The committed state of one write site, per slot. Treat as opaque; read it only through the functions below. */
+export type WriteKeyed = Readonly<Record<string, WriteCommitted>>;
+
+const SITE_SLOT = "site";
+
+/** The slot of an object key; `undefined` is the site slot (today's behaviour). */
+export function writeSlot(key: string | undefined): string {
+  return key === undefined ? SITE_SLOT : `object:${key}`;
+}
+
+/**
+ * After an ok answer for object `key` (undefined = the whole site): the new state. Inert without a marker. Entries of an
+ * older marker are dropped (a render has already landed for them, so they can never show again).
+ */
+export function writeCommitKey(state: WriteKeyed, key: string | undefined, tap: number | null): WriteKeyed {
+  const committed = writeCommittedAt(tap);
+  if (committed === null) return state;
+  const next: Record<string, WriteCommitted> = {};
+  for (const [slot, entry] of Object.entries(state)) if (entry.marker === tap) next[slot] = entry;
+  next[writeSlot(key)] = committed;
+  return next;
+}
+
+/** What object `key` shows now: the site slot first, else its own slot; only while the marker is the one at the tap. */
+export function writeShownFor(state: WriteKeyed, key: string | undefined, marker: number | undefined): WriteCommitted | null {
+  const site = writeShown(state[SITE_SLOT] ?? null, marker);
+  if (site !== null || key === undefined) return site;
+  return writeShown(state[writeSlot(key)] ?? null, marker);
+}
+
+/** AUT-363 per object: whether the controls of object `key` are held back. */
+export function writeBlockedFor(state: WriteKeyed, key: string | undefined, marker: number | undefined): boolean {
+  return writeBlocked(writeShownFor(state, key, marker));
+}
+
+/** The slots that show now (each with its own phase and timer). */
+export function writeShownSlots(state: WriteKeyed, marker: number | undefined): [string, WriteCommitted][] {
+  return Object.entries(state).filter(([, entry]) => writeShown(entry, marker) !== null);
+}
+
+/**
+ * The phase of `slot` ran out: the new state, and whether to ask the page reload now. `refreshedFor` is the marker for
+ * which this site already asked its one reload (null: none yet); a second slot under the same marker asks none.
+ */
+export function writeAdvanceSlot(
+  state: WriteKeyed,
+  slot: string,
+  refreshedFor: number | null,
+): { next: WriteKeyed; refresh: boolean } {
+  const entry = state[slot];
+  if (entry === undefined || writeDelay(entry) === null) return { next: state, refresh: false };
+  const step = writeAdvance(entry);
+  return { next: { ...state, [slot]: step.next }, refresh: step.refresh && refreshedFor !== entry.marker };
+}
+
+/**
+ * PROPOSED wording (gate `uxa`; PO 14:39: placement inside the existing line of the section, no new element). Said only
+ * by a site that stays section-wide, so a person knows why the other objects of the section are held back too.
+ */
+export const WRITE_SECTION_HOLD_TEXT = "Bis dahin sind die Aktionen in diesem Bereich gesperrt.";
+
+/**
+ * UXR-429: the line with the act name first («<Act> gespeichert. …»), or today's text without one. The act name is the
+ * site's own (taken from the button label already on screen; `uxa`, and `cra` for the safety forms). `holdsSection`
+ * appends the section-wide hold sentence inside the same line.
+ */
+export function writeTextFor(committed: WriteCommitted, act?: string, holdsSection = false): string {
+  const base = writeText(committed);
+  const name = act?.trim();
+  const line = name ? `${name} ${base.charAt(0).toLowerCase()}${base.slice(1)}` : base;
+  return holdsSection ? `${line} ${WRITE_SECTION_HOLD_TEXT}` : line;
+}
