@@ -79,6 +79,7 @@ import HintsUnavailableNotice from "@/components/visits/HintsUnavailableNotice";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 import { markCommittedWrite, useElapsed } from "@/lib/ui/committed-write";
 import { StaleViewLine } from "@/components/layout/stale-view-line";
+import { WRITE_ACT } from "@/features/field/write-acts";
 import { RenderMarkerProvider, WriteCommittedLine, joinDescribedBy, useWriteGuard } from "@/lib/ui/write-guard";
 import { OFFER_DECLINED_LINE, OFFER_TAKEN_LINE, STALE_AFTER_WRITE_SECONDS, WRITE_UNKNOWN_LINE } from "@/lib/ui/stale-view-text";
 
@@ -696,7 +697,7 @@ function ReviewTask({ caseId, reason, facts }: { caseId: string; reason: string 
     const result = await completeCaseTask({ caseId, kind: "review_after_pause", idempotencyKey: crypto.randomUUID() });
     setPending(false);
     if (!result.ok) setError(result.error);
-    else guard.committed(tap);
+    else guard.committed(tap, WRITE_ACT.reviewTask);
   }
   return (
     <li data-testid="review-after-pause" className="grid gap-1">
@@ -746,7 +747,7 @@ function GpInformedTask({ caseId }: { caseId: string }) {
       setError(result.error);
       return;
     }
-    guard.committed(tap);
+    guard.committed(tap, WRITE_ACT.gpInformed);
     setOpen(false);
   }
 
@@ -818,7 +819,7 @@ function Continuity({ teamCase, members, continuity }: { teamCase: TeamCase; mem
       setError(result.error);
       return;
     }
-    guard.committed(tap);
+    guard.committed(tap, WRITE_ACT.continuity);
     setEditing(false);
   }
 
@@ -896,7 +897,9 @@ function CarePlan({ caseId, items, assessment = null, canReview = false }: {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
-  const guard = useWriteGuard();
+  // F1-GUARD-UX (UXR-426 variant 2): one guard for the care plan lines, section-wide (add and retire are not refused
+  // per line by the server for a sibling line); the line says so.
+  const guard = useWriteGuard({ holdsSection: true });
 
   async function add(form: FormData) {
     if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
@@ -918,7 +921,7 @@ function CarePlan({ caseId, items, assessment = null, canReview = false }: {
       setError(result.error);
       return;
     }
-    guard.committed(tap);
+    guard.committed(tap, WRITE_ACT.carePlanAdd);
     setAdding(false);
   }
 
@@ -936,7 +939,7 @@ function CarePlan({ caseId, items, assessment = null, canReview = false }: {
       setError(result.error);
       return;
     }
-    guard.committed(tap);
+    guard.committed(tap, WRITE_ACT.carePlanRetire);
     setRetiring(null);
   }
 
@@ -1091,7 +1094,7 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
       setError(result.error);
       return;
     }
-    guard.committed(tap);
+    guard.committed(tap, WRITE_ACT.planVisit);
     setFlags(result.flags);
     setAfter(overlapNote(savedDay, overlapAfterSave(shown, result.overlap), today));
     setMemberAfter(memberOverlapNote(memberOverlapAfterSave(memberShown, result.memberOverlap), overlapMember(members, responsible)));
@@ -1219,7 +1222,7 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
       setError(result.error);
       return;
     }
-    guard.committed(tap);
+    guard.committed(tap, mode === "move" ? WRITE_ACT.plannedVisitMove : WRITE_ACT.plannedVisitRemove);
     setReleased(result.released);
     if (mode === "move") {
       setAfter(overlapNote(savedDay, overlapAfterSave(shown, result.overlap), today));

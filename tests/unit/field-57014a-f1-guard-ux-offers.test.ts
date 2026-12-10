@@ -13,8 +13,8 @@ import * as offers from "@/features/orders/offer-rules";
 // HOW 2 correction, confirmed 15:39): the first site with a hold per object is the /team shift offers (`take_order`
 // takes a per-person lock and re-checks the live take; `acknowledge_take`, `release_named_take` and `decline_order` each
 // lock their own order row and refuse per order: per-function check on #2447, 2026-12-10 16:25). Object key: the
-// `order_id` (one order may show on two cards, one per team). Act name: the label of the step the person sent, taken
-// from the screen (UXR-429; wording PROPOSED, gate `uxa`). Fixed screen rule; no write, key, audit, right or migration.
+// `order_id` (one order may show on two cards, one per team). Act name: the step the person sent, as a noun (UXR-429;
+// founder instruction 2026-12-10 21:15; wording PROPOSED, gate `uxa`). Fixed screen rule; no write, key, audit, right or migration.
 
 const p = rule as unknown as Record<string, (...a: unknown[]) => unknown>;
 const o = offers as unknown as Record<string, unknown>;
@@ -46,14 +46,11 @@ describe("F1-GUARD-UX: one line id per place", () => {
   });
 });
 
-describe("F1-GUARD-UX: shift offer act names are the labels on screen", () => {
-  it("each sent step names its own label", () => {
+describe("F1-GUARD-UX: shift offer act names", () => {
+  // Founder instruction 2026-12-10 21:15 (live): nouns instead of the verb labels; PROPOSED, gate `uxa`.
+  it("each sent step names its own act as a noun", () => {
     const acts = o.SHIFT_OFFER_ACT as Record<string, string> | undefined;
-    expect(acts).toBeDefined();
-    expect(acts?.take).toBe("Übernehmen");
-    expect(acts?.ack).toBe("Bestätigen");
-    expect(acts?.cannot).toBe(offers.CANNOT_STEP.action);
-    expect(acts?.decline).toBe(offers.DECLINE_STEP.action);
+    expect(acts).toEqual({ take: "Übernahme", ack: "Bestätigung", cannot: "Freigabe", decline: "Ablehnung" });
   });
 });
 

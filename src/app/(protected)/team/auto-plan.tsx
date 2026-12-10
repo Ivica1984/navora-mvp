@@ -5,6 +5,7 @@ import { planFromCarePlan, setAutoPlanning, setCarePlanSchedule } from "@/featur
 import type { PlanStatus } from "@/features/planning/queries";
 import { BLOCKED_LABEL, WEEKDAYS, describeSchedule, orderNotice, scheduleError, type Schedule } from "@/features/planning/rules";
 import { useHydrated } from "@/lib/ui/use-hydrated";
+import { WRITE_ACT } from "@/features/field/write-acts";
 import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 
 export type ScheduledItem = Schedule & { id: string; service: string; category: string; minutes: number };
@@ -28,7 +29,7 @@ export default function AutoPlan({ caseId, status, items }: { caseId: string; st
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Zurich" });
   const notice = orderNotice(status?.b_until ?? null, items, today);
 
-  async function run(call: () => Promise<{ ok: boolean; error?: string; notes?: string[] }>, after?: () => void) {
+  async function run(act: string, call: () => Promise<{ ok: boolean; error?: string; notes?: string[] }>, after?: () => void) {
     if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
     setPending(true);
     setError(null);
@@ -36,7 +37,7 @@ export default function AutoPlan({ caseId, status, items }: { caseId: string; st
     const result = await call();
     setPending(false);
     if (!result.ok) return setError(result.error ?? "Konnte nicht gespeichert werden.");
-    guard.committed(tap);
+    guard.committed(tap, act);
     setNotes(result.notes ?? []);
     after?.();
   }
@@ -66,7 +67,7 @@ export default function AutoPlan({ caseId, status, items }: { caseId: string; st
             {editing === item.id && (
               <ScheduleForm item={item} pending={pending || guard.blocked}
                 onCancel={() => setEditing(null)}
-                onSubmit={(input) => run(() => setCarePlanSchedule({ ...input, itemId: item.id, idempotencyKey: crypto.randomUUID() }), () => setEditing(null))}
+                onSubmit={(input) => run(WRITE_ACT.scheduleSet, () => setCarePlanSchedule({ ...input, itemId: item.id, idempotencyKey: crypto.randomUUID() }), () => setEditing(null))}
                 onLocalError={setError} />
             )}
           </li>
@@ -85,7 +86,7 @@ export default function AutoPlan({ caseId, status, items }: { caseId: string; st
         <div className="flex flex-wrap gap-2">
           {on && (
             <button type="button" disabled={pending || guard.blocked || !hydrated} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-emerald-800 px-3 font-bold text-white disabled:opacity-60"
-              onClick={() => run(() => planFromCarePlan({ caseId, idempotencyKey: crypto.randomUUID() }))}>
+              onClick={() => run(WRITE_ACT.planNow, () => planFromCarePlan({ caseId, idempotencyKey: crypto.randomUUID() }))}>
               Jetzt planen
             </button>
           )}
@@ -98,7 +99,7 @@ export default function AutoPlan({ caseId, status, items }: { caseId: string; st
           e.preventDefault();
           const reason = String(new FormData(e.currentTarget).get("reason") ?? "").trim();
           if (reason.length < 3) return setError("Bitte einen Grund angeben.");
-          run(() => setAutoPlanning({ caseId, enabled: !on, reason, idempotencyKey: crypto.randomUUID() }), () => setToggling(false));
+          run(WRITE_ACT.seriesToggle, () => setAutoPlanning({ caseId, enabled: !on, reason, idempotencyKey: crypto.randomUUID() }), () => setToggling(false));
         }}>
           <label className="grid gap-1 text-xs font-semibold">
             Grund

@@ -26,6 +26,7 @@ import {
 import type { TakeInvoiceState } from "@/features/invoices/queries";
 import { fieldInvoiceLine } from "@/features/invoices/rules";
 import { useHydrated } from "@/lib/ui/use-hydrated";
+import { REPORT_ACT } from "@/features/field/write-acts";
 import { WriteCommittedLine, joinDescribedBy, useWriteGuard } from "@/lib/ui/write-guard";
 
 const TONE_CLASS = {
@@ -100,7 +101,7 @@ export default function ReportSection({
       router.refresh(); // FIELD-57014a reload-after-failure: no action render came back
       return;
     }
-    guard.committed(tap);
+    guard.committed(tap, REPORT_ACT[kind]);
     setMode("idle");
   }
 
