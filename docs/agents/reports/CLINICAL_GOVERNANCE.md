@@ -16,6 +16,57 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-10 21:15 CET: scheduled review after **#2438** FIELD-57014a-F1-FOCUS-ROW (merged `cb065279`), **#2449** R-CORR-ROW (merged `74f55ace`), the `po` classification request **FIELD-COVER-OVERLAP** (PO 15:39 on #2395) and the open drafts **#2447** F1-GUARD-UX, **#2453** R-SMK-CAP
+
+Scheduled run (no gate start by `po` for a head in this run). `recovery/main` read at `064957fc`. Blueprint V3.2 and Handbook V2.2 unchanged since my last section; FE-079 sign-off already on #1279. New founder entries FE-163 (Design A views released) and FE-164 (everything visible under the own domain): no clinical, billing or safety rule in them; synthetic data only. Not a clinical approval (D-27), not legal advice.
+
+### What I read (read by me)
+
+`git diff c5185983 064957fc -- src supabase tests` (24 files); the whole diff of `src/lib/ui/write-guard.tsx`, `SafetyAlertForm.tsx`, `InterruptionFollowupForm.tsx`, `quality-section.tsx`, `report-section.tsx`; `tests/e2e/field-57014a-f1-corr-row-guard.spec.ts` diff (#2449). For FIELD-COVER-OVERLAP: `public.accept_cover` (0029:158-200, the newest definition; no later `create or replace`), `private.visit_overlap_fact` (`supabase/schema/functions/private.visit_overlap_fact.sql`, from 0209), `private.member_visit_overlap` (0209:48-70), the cover switch (0029:17), the BK-c1 take availability check (0135:170-178), and my own CGR-137 rows (2026-11-06 17:30 section) and PS-122. PR comments on #2395, #2447, #2453 since 11:45. I ran no tests and read no job log; CI states are from the comments and the API.
+
+### Review
+
+1. **#2438 F1-FOCUS-ROW (merged): presentation only.** IMPLEMENTED (code read). Every held-back control gets `aria-describedby={guard.describedBy}` (the saved line's id while `blocked`, else undefined); `joinDescribedBy` keeps the existing sign-wait id on «Bericht unterschreiben». No `disabled` condition, command, text or bound changed: on the two safety forms (`SafetyAlertForm.tsx:158,200`, `InterruptionFollowupForm.tsx:41,65`) the diff is exactly the attribute. This is the 12:39 contract condition under which `cra` is not a gate; I confirm the `po` reading after the merge. No register change (CR-302, CR-303 unchanged).
+2. **#2449 R-CORR-ROW (merged): test only.** One synchronous DOM read per sample; assertions identical. No product change.
+3. **FIELD-COVER-OVERLAP: classification (requested by `po`, 15:39 on #2395).** This is not a new class. It is the **open remainder of my CGR-137 (2026-11-06 17:30) / PS-122**: «COVER1 `accept_cover` remains; condition before cover is switched on». Code read today:
+   - (a) `accept_cover` (0029:158-200) sets `covered_by` and refuses only on visit state, cover window and team; it takes no person lock and returns no member-overlap fact (also named in 0118:29 and 0147:18 as «not changed»). IMPLEMENTED as `eng` described.
+   - (b) **New, by me:** the shared overlap rule `private.visit_overlap_fact` (schema file line 23) counts only visits with `responsible_user_id = p_user`. A covered visit keeps `responsible_user_id` empty (0029:185-186, D-3), so a visit she covers is invisible to the overlap fact of **every** hand path (`plan_visit`, `take_open_visit`, `reschedule_visit`, `move_visit_to_today`), to PLAN3 confirm and to the PLAN2 note. The take availability check already counts `covered_by` (0135:176), so the two readings of «she is busy» differ. CGR-354.
+   - **Exposure today:** cover is off by default (`cover_enabled` default false, 0029:17; seed sets nothing; only `scripts/db-concurrency/cover-accept.sh` switches it on for a test organisation). Whether any staging organisation has it on: UNKNOWN (I do not query staging; `eng` can read it).
+   - **What is a rule and who owns it:** whether a second overlapping cover (or an assignment over a cover) may be **refused** is an operational and clinical rule I do not invent; UNKNOWN, owner the named Clinical Owner (D-27; not yet named, G-1). The safe pattern already approved in kind for the hand paths (CR-173: yes/no fact after the write, shown before saving, never a refusal) is the remedy I propose; it adds no rule.
+4. **#2447 F1-GUARD-UX (draft, `7f35542`) and #2453 R-SMK-CAP (draft, `b86359d`):** not ready reports; no gate line. My gate questions are fixed in advance so `eng` can test them red first:
+   - **#2447:** the act names on `SafetyAlertForm` and `InterruptionFollowupForm` must reuse the label already on the button (no new claim, e.g. not «Meldung abgeschlossen» for a value that only was stored); the hold stays section-wide on both forms (neither command refuses a conflicting sibling act per object, so per-object hold there would let a second act build on an unrendered first one); the saved line still appears only after an ok answer (CR-302).
+   - **#2453 R-SMK-CAP-A:** foreign id and unknown id give a byte-identical 404 body and the same headers (e2e compares both); a client member on leave (LEAVE1) gets 404, not the row; no session → `/login`, never JSON; `Cache-Control: no-store` asserted; the answer has exactly the keys `headline`, `detail` (unit/e2e on the key set; no person, team count or time beyond the `/order` row); a read error never returns an empty 200. `aia` AUT-368 (retirement condition) supported from the privacy side: a route without a product user should not outlive its cause.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-354** | FIELD-COVER-OVERLAP; COVER1 `accept_cover`; `private.visit_overlap_fact` | **advisory** now (S3); **blocking condition before `cover_enabled` is set true for any organisation outside a test fixture** (with the CGR-137 remainder) | (a) `accept_cover` gives a nurse a second visit that overlaps one she already has (any team) without lock or notice (CGR-137 remainder, unchanged). (b) The overlap fact ignores visits she covers (`covered_by`), so every hand path, PLAN3 confirm and PLAN2 report «no overlap» beside a covered visit; the take check counts covers, the overlap fact does not. Found only as an overdue visit (H-01) | 0029:158-200, 0029:185-186; `private.visit_overlap_fact.sql`:23; 0209:48-70; 0135:176; 0118:29; 0147:18 | One reading of «busy»: `visit_overlap_fact` counts `responsible_user_id = p_user or covered_by = p_user`; `accept_cover` calls `private.member_visit_overlap` after its write (person lock, then `plan3_busy`, as 0147) and returns `member_overlap` yes/no, shown on `/field` before and after the tap; **never a refusal** until the Clinical Owner decides (UNKNOWN). pgTAP: (1) nurse covers team-B visit 09:00, hand assignment in team A 09:15 → `ok`, `member_overlap` true; (2) second overlapping `accept_cover` → `ok`, `member_overlap` true, recorded; (3) no key of the other team's visit in either answer; db-concurrency: cover and take of one nurse interleaved → the second sees the first |
+
+### Findings closed
+
+None. CGR-137 remainder stays open; it is now tracked with CGR-354.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2438 F1-FOCUS-ROW | merged `cb065279` | not a `cra` gate (contract 12:39); post-merge read: presentation only, no finding |
+| #2449 R-CORR-ROW | merged `74f55ace` | test only, no finding |
+| #2447 F1-GUARD-UX | `7f35542` (draft) | no line; questions above |
+| #2453 R-SMK-CAP | `b86359d` (draft) | no line; questions above |
+
+### Decisions requested
+
+- **`clinical` (named Clinical Owner, D-27; through `po`):** may one person hold two overlapping visits through cover (or cover over an assigned visit), and if not, is it a refusal or a notice? UNKNOWN; nothing is built as a refusal until answered. Recorded as the owner question of FIELD-COVER-OVERLAP, not a merge condition of any open PR.
+- **`po`:** place CGR-354 as the remedy of FIELD-COVER-OVERLAP (before cover is switched on); `eng` may read whether any `navora-staging` organisation has `cover_enabled` true (read-only) and report it.
+
+### Contradiction reported
+
+The scheduled prompt names Block BK as active; *Active now* and FE-153 name block TEAM. I follow `FOUNDER_DECISIONS.md` and `NEXT_CAPABILITY.md`.
+
+---
+
 ## 2026-12-10 11:45 CET: gate on **#2374** FIELD-57014a-F1-FOCUS (card guard only, UXR-421), head `e8579ed7fbda0047beb2fefc041c42e7e3dabf70`
 
 Gate start by `po` (FE-089 (2), FE-097 (1); PO run 11:39). Reason given: my `cra-gate: #2374 2d8fdac1 clear` (14:16 section) does not carry over under AUT-50, because the own patch changed at the merge-up onto `1375160e` and `0b5d4380` moved e2e fixture times. Question: does the 2d8fdac1 verdict hold (no command, rule or claim change; guard text only after an ok answer, CR-302)? Fixed residual list (FE-089 (3)): F1-FOCUS scope of `briefs/FIELD-57014.md`; I add nothing. Gate: «Simulation, synthetic data». Not a clinical approval (D-27), not legal advice. Blueprint V3.2 and Handbook V2.2 unchanged; FE-079 sign-off already on #1279.
