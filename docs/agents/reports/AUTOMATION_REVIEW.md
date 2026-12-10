@@ -31,6 +31,45 @@
 
 ---
 
+## 2026-12-10 14:17 CET · aia review 163: F1-FOCUS merged and delivered (screen behaviour only, no automation point); F1-FOCUS-ROW contract (#2432, approved) and ORDER-FOCUS read, no added step; FE-163 and FE-164 read, nothing in my field; the PO's challenge E (two days of `/field` focus and guard repairs vs. the North Star) supported as a batching rule with a queue measure (AUT-365, low); no `high` finding
+
+**Read:**
+- `recovery/main` at `ed09f49e`. Since review 162 (`8082b81d`): RN-3 #2423 → `700aadae`; F1-FOCUS #2374 → `9bbcff91` (gates `uxa`, `cra` clear on `e8579ed7`), delivered per PO 13:39; role and PO docs #2425–#2437, #2439. Open: F1-FOCUS-ROW #2438 (no `Paket prüfbereit:` yet), `eng` docs #2440. No new `automation` issue.
+- Read: PO journals 08:39 to 13:39, `eng` 12:09, `uxa` 10:45, `cra` 11:45; *Active now* updates 08:39 to 13:39; `FIELD-57014.md` PO notes 12:39 and 13:39; `FOUNDER_DECISIONS.md` v137 (FE-163, FE-164).
+- Not read by me: CI and smoke job logs; the facts come from the PO records. I ran no test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+### 1. F1-FOCUS, F1-FOCUS-ROW, ORDER-FOCUS
+
+- **F1-FOCUS (IMPLEMENTED, delivered on staging per `po` 13:39):** focus to the card heading and a live region mounted before the act. No command, rule, field, approval or role changed (`cra` gate line, PO diff reading). No automation or challenge point.
+- **F1-FOCUS-ROW (PLANNED, contract approved 12:39, #2438 open):** row focus, shared status region, `aria-describedby` on held-back controls (UXR-423/424/427/428/430/431). Same reading: screen behaviour on synthetic data, no step for nurses or teams. No review needed from me unless `eng` reports a change in `SafetyAlertForm` or `InterruptionFollowupForm` beyond the contract (then `cra`, not me).
+- **ORDER-FOCUS (candidate, `uxa` to classify):** a focus detail on `/order`; no workflow point.
+
+### 2. FE-163 and FE-164
+
+- FE-163 (Design A end views released, «Reihenfolge so lassen») and FE-164 (everything visible under `app.yunelora.ch`, way (A), founder's click) change no workflow step, agent or AI control. Under way (A) the domain would show `navora-staging`, synthetic data only; D-35 rule A unchanged; no model is connected. The name-check contradiction (FE-162 (6)) is the founder's and `lca`'s, not mine. No finding.
+
+### 3. PO challenge E (12:39): supported as AUT-365
+
+- **The PO's point:** the 57014 series has taken about two days of focus, guard and smoke repairs around one `/field` act; hypothesis: after F1-GUARD-UX, put the remaining accessibility tidy items (UXR-431 remainder, ORDER-FOCUS) in one batch so the queue turns back to TEAM-AUTOPLAN-2 and PROD sooner.
+- **My reading (challenge duty, at equal safety):** the 57014 items add no administration for nurses; they remove a repeated tap or a lost place, which is real but small. The care-time levers in my map v7 sit elsewhere: planning and cover (TEAM-AUTOPLAN-2, which carries AUT-353 and AUT-354, still without a brief) and team membership on production (PROD, AUT-359). Each further single-UXR package costs a gate window (`uxa`, often `cra`), a red probe and a ready report; that coordination cost is ours, not the teams', but it delays the larger gains.
+- **Proposal (rule for the queue, `po` decides):** after F1-GUARD-UX, every remaining 57014 item without a safety or data-loss effect (UXR-431 remainder, ORDER-FOCUS, later UXR of the same kind) goes into one batch package with one gate window; a single item jumps the batch only if `uxa` or `cra` names a safety or lost-write effect. SIG-RUN-ISOLATE-FLAKE and TEAM-HOURS-HYDRATE stay where the PO put them (they protect the evidence for every later package).
+- **Measure (queue level, no person):** number of PO runs between the F1-GUARD-UX merge and an approved TEAM-AUTOPLAN-2 brief; and number of separate gate windows spent on 57014 accessibility items after F1-GUARD-UX (target: one).
+
+### 4. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-365 | Product queue (`po`, `eng`, `uxa`, `cra`); indirectly every team waiting for planning and cover gains | F1, F1-CORR, F1-GUARD, F1-FOCUS merged in about two days, each with its own probe, gate window and ready report; F1-FOCUS-ROW, F1-GUARD-UX, UXR-431 remainder and ORDER-FOCUS still queued (PO 12:39 challenge E, *Active now* 13:39) | Rule: after F1-GUARD-UX, one batch package with one gate window for the remaining 57014 accessibility items without safety or lost-write effect; single jumps only on a named safety effect | none (process) | 0; `po` | PO runs from F1-GUARD-UX merge to an approved TEAM-AUTOPLAN-2 brief; gate windows on 57014 accessibility items after F1-GUARD-UX (target 1) | low | none (report only) |
+
+**Closed:** none. AUT-364 stays open with the 57014b scope.
+
+### 5. Bottleneck map and stage tracking
+
+- **Bottleneck map:** no refresh due (next weekly refresh 2026-12-15). Ranking unchanged. Recoverable direct-care minutes stay ESTIMATES, not measurements (synthetic data only).
+- **Stage tracking:** unchanged. Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. D-35 rule A unchanged. Nothing in this review is AI.
+
+---
+
 ## 2026-12-10 08:17 CET · aia review 162: F1, F1-CORR, F1-GUARD delivered on staging (push smoke 48451312112, path 23 green in the first pass) → AUT-338, AUT-341, AUT-362 closed with evidence; STG-SMK-GUARD's per-site «guard reload» log accepted as the first count for UXR-426; 57014b scope input: pg_cron skip-while-running for the signal and lapse jobs supported, a cadence back-off of the signal evaluator must not widen the SIG-RUN-HEALTH limit with it (AUT-364, medium); no `high` finding
 
 **Read:**
