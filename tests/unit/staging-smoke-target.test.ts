@@ -6,6 +6,9 @@ import {
   settleBody,
   API_ROW_CAP,
   assertBelowRowCap,
+  orderListShown,
+  orderListAtCap,
+  orderRowBeyondCapError,
   busyFromOrderLines,
   freeDayOffset,
   mondaysOverlapping,
@@ -205,6 +208,33 @@ describe("assertBelowRowCap (STAB1-F4)", () => {
     expect(() => assertBelowRowCap(1000)).toThrow(/API row cap \(1000\)/);
     expect(() => assertBelowRowCap(5, 5)).toThrow(/later orders may be hidden/);
     expect(() => assertBelowRowCap(-1)).toThrow(RangeError);
+  });
+});
+
+describe("R-SMK-CAP: /order list at the API row cap (PO decision 2026-12-10 18:39 on #2449)", () => {
+  // Staging fact (eng, read-only, 2026-12-10 ~18:2x): the smoke client has 1018 upcoming orders; /order shows 1000
+  // (ORDER_LIST_ROW_CAP, OC4) and every fresh smoke order ranks behind row 1000 (paths 1 and 5 red, «element(s) not found»).
+  it("reads the count of the /order heading «Ihre Aufträge (N)»", () => {
+    expect(orderListShown("Ihre Aufträge (1000)")).toBe(1000);
+    expect(orderListShown("Ihre Aufträge (0)")).toBe(0);
+    expect(orderListShown(" Ihre Aufträge (17) ")).toBe(17);
+  });
+  it("fails closed when the heading has no count (the list read failed, ORDER-F1 (b)) or is something else", () => {
+    expect(() => orderListShown("Ihre Aufträge")).toThrow(/R-SMK-CAP/);
+    expect(() => orderListShown("Rechnungen (3)")).toThrow(/R-SMK-CAP/);
+    expect(() => orderListShown("")).toThrow(/R-SMK-CAP/);
+  });
+  it("is at the cap from 1000 shown rows on (the page then must show the OC4 line)", () => {
+    expect(orderListAtCap(999)).toBe(false);
+    expect(orderListAtCap(1000)).toBe(true);
+    expect(orderListAtCap(3, 3)).toBe(true);
+    expect(() => orderListAtCap(-1)).toThrow(RangeError);
+  });
+  it("names the cut row instead of «element(s) not found», never a pass", () => {
+    const e = orderRowBeyondCapError("path 1");
+    expect(e).toBeInstanceOf(Error);
+    expect(e.message).toMatch(/^staging-smoke: R-SMK-CAP: path 1: /);
+    expect(e.message).toMatch(/row cap \(1000\)/);
   });
 });
 

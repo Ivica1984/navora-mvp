@@ -23,6 +23,8 @@ const fields = z.object({
 
 export type OrderFields = z.infer<typeof fields>;
 
+const ORDER_UUID = z.uuid();
+
 export type OrderPreview = {
   problems: string[];
   sentence: string | null;
@@ -92,7 +94,7 @@ export async function previewClientOrder(input: unknown): Promise<{ ok: true; pr
 
 export async function confirmClientOrder(
   input: unknown,
-): Promise<{ ok: true } | { ok: false; error: string; problems?: string[]; conflictActivities?: string[] }> {
+): Promise<{ ok: true; orderId: string | null } | { ok: false; error: string; problems?: string[]; conflictActivities?: string[] }> {
   const p = fields.extend({ idempotencyKey: z.uuid() }).safeParse(input);
   if (!p.success) return { ok: false, error: "Bitte die Angaben prüfen." };
   const { supabase } = await requireUser();
@@ -104,10 +106,14 @@ export async function confirmClientOrder(
     logEvent("warn", "command.failed", { op: "confirm_client_order", ...errorFields(error) });
     return { ok: false, error: "Absenden fehlgeschlagen." };
   }
-  const r = (data ?? {}) as { result?: string; problems?: string[]; conflict_activities?: string[] };
+  const r = (data ?? {}) as { result?: string; order_id?: unknown; problems?: string[]; conflict_activities?: string[] };
   if (r.result === "ok" || r.result === "duplicate") {
     revalidatePath(CLIENT_ORDER_PATH);
-    return { ok: true };
+    // R-SMK-CAP-A: the new order's id (the database returns it on `ok` only), so the client's page can name the order it
+    // just confirmed (`data-order-id` on «Auftrag bestätigt»; read by the staging smoke at the row cap). Only a uuid is
+    // passed on; a duplicate (same idempotency key) has none.
+    const orderId = typeof r.order_id === "string" && ORDER_UUID.safeParse(r.order_id).success ? r.order_id : null;
+    return { ok: true, orderId };
   }
   if (r.result === "invalid") {
     const problems = r.problems ?? [];

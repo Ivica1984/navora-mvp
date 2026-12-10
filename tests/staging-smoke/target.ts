@@ -121,6 +121,61 @@ export function assertBelowRowCap(rows: number, cap = API_ROW_CAP): void {
 }
 
 /**
+ * R-SMK-CAP (PO decision 2026-12-10 18:39 on #2449; eng classification 18:25): the smoke client crossed the row cap
+ * (1018 upcoming orders, ~70 new per day). `client_orders()` lists upcoming orders by start ascending, so every fresh
+ * smoke order (always later than the old ones) is cut from /order and its row does not exist. Each /order read of the
+ * smoke therefore reads the shown count from the heading «Ihre Aufträge (N)» first: at the cap the OC4 line must be
+ * visible (the cut is proven, never silent), and a row that may be cut is not looked for in the list.
+ */
+export function orderListShown(heading: string): number {
+  const m = /^Ihre Aufträge \((\d+)\)$/.exec(heading.trim());
+  if (!m) throw new Error(`staging-smoke: R-SMK-CAP: the /order heading «${heading.trim()}» names no count; the list was not read`);
+  return Number(m[1]);
+}
+
+export function orderListAtCap(shown: number, cap = API_ROW_CAP): boolean {
+  if (!Number.isInteger(shown) || shown < 0) throw new RangeError("orderListAtCap: shown must be a count");
+  return shown >= cap;
+}
+
+/**
+ * The failure of a path whose fresh order may be cut from /order at the cap and whose id the smoke does not hold, so it
+ * cannot read the order through GET /api/order/state either: named, never «element(s) not found», never a pass.
+ */
+export function orderRowBeyondCapError(site: string, cap = API_ROW_CAP): Error {
+  return new Error(
+    `staging-smoke: R-SMK-CAP: ${site}: /order is at the API row cap (${cap}) and shows the OC4 line; the fresh order ranks behind the cut, `
+      + "and no order id was read, so its cover state cannot be read through /api/order/state",
+  );
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** R-SMK-CAP-A (PO decision 2026-12-10 19:39 on #2453): the query of GET /api/order/state for one order id. */
+export function orderStateQuery(orderId: string): string {
+  if (!UUID.test(orderId)) throw new Error(`staging-smoke: R-SMK-CAP: «${orderId}» is no order id; /api/order/state is not read`);
+  return new URLSearchParams({ id: orderId }).toString();
+}
+
+export type OrderState = { headline: string; detail: string | null };
+
+/**
+ * R-SMK-CAP-A: the answer of GET /api/order/state, checked. Exactly the two /order cover lines `{ headline, detail }`
+ * (headline a non-empty string, detail a string or null); any other shape (an error body, an extra key, a missing
+ * line) fails the path, never reads as a state.
+ */
+export function parseOrderState(body: unknown): OrderState {
+  const bad = (why: string) => new Error(`staging-smoke: R-SMK-CAP: /api/order/state answered ${why}; no cover state is read`);
+  if (body === null || typeof body !== "object" || Array.isArray(body)) throw bad("no object");
+  const keys = Object.keys(body).sort();
+  if (keys.length !== 2 || keys[0] !== "detail" || keys[1] !== "headline") throw bad(`the keys ${JSON.stringify(keys)}`);
+  const { headline, detail } = body as { headline: unknown; detail: unknown };
+  if (typeof headline !== "string" || headline.trim() === "") throw bad("no headline");
+  if (detail !== null && typeof detail !== "string") throw bad("a detail that is no text");
+  return { headline, detail };
+}
+
+/**
  * ORDER-CAP OC6 path (C1, PO decision 2026-12-08 02:39 CET on #2300): with OC1/OC2 the staging smoke account still
  * held 802 upcoming + 198 recent orders = 1000 /order rows (2026-12-08 ~02:05), so reading the whole list to find free
  * days kept every run at the row cap. The smoke now reads only the days of the window it searches, through
