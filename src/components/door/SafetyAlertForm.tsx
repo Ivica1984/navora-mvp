@@ -145,7 +145,7 @@ export default function SafetyAlertForm({
     });
     setPending(false);
     if (!result.ok) return setError(result.error);
-    guard.committed(tap);
+    guard.committed(tap, category.label); // F1-GUARD-UX: the category on screen (`cra`)
     setOpen(false);
     onSaved?.();
   }

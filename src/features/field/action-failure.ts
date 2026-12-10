@@ -7,6 +7,8 @@
 // on the card, reloaded from the server, is what counts (CGR-297 (1)). «Bericht abgeschlossen» still comes only from
 // the stored status (CGR-02, CGR-297 (5)); nothing here is optimistic and nothing retries in the background.
 
+import { STEP_ACT } from "./write-acts";
+
 export type FieldActionResult = { ok: boolean; error?: string };
 
 export type FieldActionOutcome =
@@ -213,7 +215,7 @@ export type FieldStepHooks = {
    * F1-GUARD (PO decision 2026-12-09 19:39): the committed-write guard of the site (`useWriteGuard`). The render marker
    * is taken before the call and the guard is told of an ok answer; refusals and interruptions never reach it.
    */
-  guard?: { tap: () => number | null; committed: (tap: number | null) => void; blocked?: boolean };
+  guard?: { tap: () => number | null; committed: (tap: number | null, act?: string) => void; blocked?: boolean };
 };
 
 export type FieldStepOutcome<R> =
@@ -256,7 +258,7 @@ export async function runFieldStep<R extends FieldActionResult>(
   }
   const result = caught.result;
   if (result && result.ok === true) {
-    hooks.guard?.committed(tap);
+    hooks.guard?.committed(tap, STEP_ACT[kind]); // F1-GUARD-UX (UXR-429): the line names the step
     return { kind: "done", result };
   }
   const error = result?.error ?? options.refusedFallback ?? STEP_REFUSED_FALLBACK;

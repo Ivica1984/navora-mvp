@@ -5,6 +5,7 @@ import { closeCase, pauseCase, reopenCase, resumeCase } from "@/features/lifecyc
 import { CLOSE_REASONS, PAUSE_REASONS, REASON_LABEL, reasonError } from "@/features/lifecycle/rules";
 import type { CaseLifecycle } from "@/features/lifecycle/queries";
 import { useHydrated } from "@/lib/ui/use-hydrated";
+import { WRITE_ACT } from "@/features/field/write-acts";
 import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 
 /** C1 on the /team case card: pause, resume, close (with reasons). Closed cases are listed separately for reopening. */
@@ -17,7 +18,7 @@ export default function CaseLifecycleControls({ item, operations = false }: { it
   // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
   const guard = useWriteGuard();
 
-  async function run(call: () => Promise<{ ok: boolean; error?: string }>) {
+  async function run(act: string, call: () => Promise<{ ok: boolean; error?: string }>) {
     if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
     setPending(true);
     setError(null);
@@ -25,7 +26,7 @@ export default function CaseLifecycleControls({ item, operations = false }: { it
     const result = await call();
     setPending(false);
     if (!result.ok) return setError(result.error ?? "Konnte nicht gespeichert werden.");
-    guard.committed(tap);
+    guard.committed(tap, act);
     setMode("idle");
   }
 
@@ -46,7 +47,7 @@ export default function CaseLifecycleControls({ item, operations = false }: { it
             <button type="button" onClick={() => setMode("pause")} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold disabled:opacity-60">Pausieren</button>
           )}
           {item.lifecycle === "paused" && !operations && (
-            <button type="button" disabled={pending || guard.blocked || !hydrated} aria-describedby={guard.describedBy} onClick={() => run(() => resumeCase({ caseId: item.case_id, idempotencyKey: crypto.randomUUID() }))}
+            <button type="button" disabled={pending || guard.blocked || !hydrated} aria-describedby={guard.describedBy} onClick={() => run(WRITE_ACT.caseResume, () => resumeCase({ caseId: item.case_id, idempotencyKey: crypto.randomUUID() }))}
               className="min-h-11 rounded-lg bg-emerald-800 px-3 font-bold text-white disabled:opacity-60">Fortsetzen</button>
           )}
           <button type="button" onClick={() => setMode("close")} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold disabled:opacity-60">Fall abschliessen</button>
@@ -62,7 +63,7 @@ export default function CaseLifecycleControls({ item, operations = false }: { it
             const problem = reasonError(code, note, allowed);
             if (problem) return setError(problem);
             const end = String(f.get("end") ?? "");
-            run(() => mode === "pause"
+            run(mode === "pause" ? WRITE_ACT.casePause : WRITE_ACT.caseClose, () => mode === "pause"
               ? pauseCase({ caseId: item.case_id, reasonCode: code, note, expectedEnd: end || null, idempotencyKey: crypto.randomUUID() })
               : closeCase({ caseId: item.case_id, reasonCode: code, note, idempotencyKey: crypto.randomUUID() }));
           }}
@@ -135,7 +136,7 @@ function ClosedCase({ item }: { item: CaseLifecycle }) {
           const result = await reopenCase({ caseId: item.case_id, reason: String(f.get("reason") ?? ""), idempotencyKey: crypto.randomUUID() });
           setPending(false);
           if (!result.ok) return setError(result.error);
-          guard.committed(tap);
+          guard.committed(tap, WRITE_ACT.caseReopen);
         }} className="mt-1 grid gap-2">
           <label className="grid gap-1 text-xs font-semibold">
             Begründung

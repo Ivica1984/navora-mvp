@@ -25,7 +25,9 @@ export default function CoverSection({ offers, mine }: { offers: CoverOffer[]; m
   // FIELD-ERR-F2: a step that threw, and the stored offers and own covers at the failure (CGR-297 (1)).
   const [interrupted, setInterrupted] = useState<StepInterruption | null>(null);
   // F1-GUARD: after an ok take or return, the saved line while the carried render has not landed.
-  const guard = useWriteGuard();
+  // F1-GUARD-UX (UXR-426 variant 2): stays section-wide, because `accept_cover` does not refuse a second cover that
+  // overlaps the nurse's other visits (`eng` 2026-12-10 15:15 on #2395); the line says so.
+  const guard = useWriteGuard({ holdsSection: true });
   if (offers.length === 0 && mine.length === 0 && !interrupted && !guard.shown) return null;
   const stateKey = fieldStateKey(offers.map((o) => o.visit_id), mine.map((m) => m.visit_id));
   const hooks = (visitId: string) => ({

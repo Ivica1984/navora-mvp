@@ -12,7 +12,9 @@ import {
   CANNOT_STEP,
   DECLINE_STEP,
   offerPlaceLine,
+  SHIFT_OFFER_ACT,
   TAKE_FOOTER,
+  type ShiftOfferOp,
   type ConfirmStep as ConfirmStepWords,
 } from "@/features/orders/offer-rules";
 import {
@@ -31,7 +33,11 @@ export const SHIFT_OFFERS_UNAVAILABLE = "Schichtangebote konnten nicht geladen w
 /** `offers === null`: the list read failed (ORDER-F1-F3 (c)); only this section says so, the rest of /team stands. */
 export default function ShiftOffersSection({ offers }: { offers: TeamShiftOffer[] | null }) {
   const [notice, setNotice] = useState<string | null>(null);
-  // F1-GUARD: one guard for the section; a card may change or leave the list once the carried render lands.
+  // F1-GUARD-UX (UXR-426): a hold per order, not per section. Each command is refused by the server per order
+  // (`take_order`: per-person lock and live-take re-check; ack, release, decline: their own order row locked and
+  // re-read; check on #2447 2026-12-10 16:25), so an ok act on one offer never makes another offer's act unsafe. The
+  // key is the `order_id`: one order may show on two cards (one per team), and both are held back. A new render clears
+  // every hold at once (unchanged).
   const guard = useWriteGuard();
   return (
     <section aria-labelledby="shift-offers-heading" className="grid gap-3" data-testid="shift-offers">
@@ -44,7 +50,6 @@ export default function ShiftOffersSection({ offers }: { offers: TeamShiftOffer[
           </button>
         </div>
       )}
-      <WriteCommittedLine guard={guard} />
       {offers === null && (
         <p role="alert" data-testid="shift-offers-failed" className="rounded-lg border border-rose-300 bg-rose-50 p-2 text-sm font-semibold text-rose-800">
           {SHIFT_OFFERS_UNAVAILABLE}
@@ -55,7 +60,7 @@ export default function ShiftOffersSection({ offers }: { offers: TeamShiftOffer[
         <ul className="grid gap-3" aria-label="Schichtangebote">
           {offers.map((o) => (
             <li key={`${o.row.order_id}-${o.row.team_id}`}>
-              <ShiftOfferCard offer={o} onNotice={setNotice} guard={guard} />
+              <ShiftOfferCard offer={o} onNotice={setNotice} guard={guard.forObject(o.row.order_id, o.row.team_id)} />
             </li>
           ))}
         </ul>
@@ -109,7 +114,7 @@ function ShiftOfferCard({ offer, onNotice, guard }: { offer: TeamShiftOffer; onN
   const [chosen, setChosen] = useState<string | null>(view.kind === "offer" ? view.preselected : null);
   const [step, setStep] = useState<"cannot" | "decline" | null>(null);
 
-  async function run(op: string, call: () => Promise<OfferCommandResult>) {
+  async function run(op: ShiftOfferOp, call: () => Promise<OfferCommandResult>) {
     if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
     setPending(op);
     setError(null);
@@ -120,7 +125,7 @@ function ShiftOfferCard({ offer, onNotice, guard }: { offer: TeamShiftOffer; onN
     if (r.status) onNotice(r.status);
     // TEAM-HYDRATE H4: a committed command lets the route's error boundary say «gespeichert» if the reload fails.
     if (r.ok) markCommittedWrite();
-    if (r.ok) guard.committed(tap);
+    if (r.ok) guard.committed(tap, SHIFT_OFFER_ACT[op]);
     if (!r.ok && r.error) setError(r.error);
   }
 
@@ -164,6 +169,7 @@ function ShiftOfferCard({ offer, onNotice, guard }: { offer: TeamShiftOffer; onN
             {PAGE_LABEL.field}
           </Link>
         )}
+        <WriteCommittedLine guard={guard} />
         {error && <p role="alert" data-testid="shift-offer-error" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm font-semibold text-rose-800">{error}</p>}
         {view.actions && step === "cannot" && (
           <ConfirmStep
@@ -223,6 +229,7 @@ function ShiftOfferCard({ offer, onNotice, guard }: { offer: TeamShiftOffer; onN
           </label>
         ))}
       </fieldset>
+      <WriteCommittedLine guard={guard} />
       {error && <p role="alert" data-testid="shift-offer-error" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm font-semibold text-rose-800">{error}</p>}
       {step === "decline" ? (
         <ConfirmStep

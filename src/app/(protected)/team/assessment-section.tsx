@@ -28,6 +28,7 @@ import {
 import { memberLabel } from "@/features/team/rules";
 import AssessmentVoidForm from "./assessment-void-form";
 import { ErrorText } from "./error-text";
+import { WRITE_ACT } from "@/features/field/write-acts";
 import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 
@@ -114,7 +115,7 @@ export default function AssessmentSection({
       setError(result.error);
       return;
     }
-    guard.committed(tap);
+    guard.committed(tap, mode?.kind === "supersede" ? WRITE_ACT.assessmentReplace : WRITE_ACT.assessment);
     setMode(null);
   }
 
@@ -129,7 +130,7 @@ export default function AssessmentSection({
       setError(result.error);
       return;
     }
-    guard.committed(tap);
+    guard.committed(tap, WRITE_ACT.assessmentConfirm);
   }
 
   const prefill = mode?.kind === "supersede" ? mode.record : null;

@@ -22,6 +22,7 @@ import {
   VOID_AFTER_SEND_TEXT,
 } from "@/features/invoices/rules";
 import { useHydrated } from "@/lib/ui/use-hydrated";
+import { WRITE_ACT } from "@/features/field/write-acts";
 import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 
 function day(iso: string | null) {
@@ -64,7 +65,7 @@ function InvoiceDraftCard({ row }: { row: TeamInvoiceRow }) {
   // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
   const guard = useWriteGuard();
 
-  async function run(call: () => Promise<{ ok: boolean; error?: string }>) {
+  async function run(act: string, call: () => Promise<{ ok: boolean; error?: string }>) {
     if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
     setBusy(true);
     setError(null);
@@ -73,7 +74,7 @@ function InvoiceDraftCard({ row }: { row: TeamInvoiceRow }) {
     setBusy(false);
     if (!res.ok) setError(res.error ?? "Nicht gespeichert.");
     if (!res.ok) router.refresh(); // FIELD-57014a reload-after-failure: no action render came back
-    else guard.committed(tap);
+    else guard.committed(tap, act);
   }
 
   const refused = row.state === "refused";
@@ -106,7 +107,7 @@ function InvoiceDraftCard({ row }: { row: TeamInvoiceRow }) {
             type="button"
             data-testid="invoice-send"
             disabled={busy || guard.blocked || !hydrated} aria-describedby={guard.describedBy}
-            onClick={() => run(() => sendTeamInvoiceDraft({ draftId: row.id, idempotencyKey: crypto.randomUUID() }))}
+            onClick={() => run(WRITE_ACT.invoiceSend, () => sendTeamInvoiceDraft({ draftId: row.id, idempotencyKey: crypto.randomUUID() }))}
             className="min-h-11 rounded-lg bg-emerald-800 px-4 font-semibold text-white disabled:opacity-60"
           >
             {SEND_BUTTON}
@@ -119,7 +120,7 @@ function InvoiceDraftCard({ row }: { row: TeamInvoiceRow }) {
           type="button"
           data-testid="invoice-retry"
           disabled={busy || guard.blocked || !hydrated} aria-describedby={guard.describedBy}
-          onClick={() => run(() => rebuildTeamInvoiceDraft({ reportId: row.report_id, idempotencyKey: crypto.randomUUID() }))}
+          onClick={() => run(WRITE_ACT.invoiceRebuild, () => rebuildTeamInvoiceDraft({ reportId: row.report_id, idempotencyKey: crypto.randomUUID() }))}
           className="min-h-11 justify-self-start rounded-lg border border-emerald-800 px-4 font-semibold text-emerald-900 disabled:opacity-60"
         >
           Neu prüfen

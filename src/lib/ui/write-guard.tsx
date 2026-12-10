@@ -6,7 +6,19 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { RELOAD_PAGE_LABEL } from "@/features/field/action-failure";
-import { writeAdvance, writeBlocked, writeCommittedAt, writeDelay, writeShown, writeTap, writeText, type WriteCommitted } from "@/features/field/write-guard";
+import {
+  writeAdvanceSlot,
+  writeBlockedFor,
+  writeCommitKey,
+  writeDelay,
+  writeLineId,
+  writeShownFor,
+  writeShownSlots,
+  writeTap,
+  writeTextFor,
+  type WriteCommitted,
+  type WriteKeyed,
+} from "@/features/field/write-guard";
 
 const RenderMarker = createContext<number | undefined>(undefined);
 
@@ -18,8 +30,11 @@ export function RenderMarkerProvider({ marker, children }: { marker: number | un
 export type WriteGuard = {
   /** Call right before the write: the render marker at the tap. */
   tap: () => number | null;
-  /** Call after the write answered ok, with the value `tap` returned. */
-  committed: (tap: number | null) => void;
+  /**
+   * Call after the write answered ok, with the value `tap` returned. F1-GUARD-UX (UXR-429): `act`, the name of the step
+   * sent, where the site has several; it is named first in the line instead of the site's own `act`.
+   */
+  committed: (tap: number | null, act?: string) => void;
   /** The guard while it shows (render marker unchanged since the tap), else null. */
   shown: WriteCommitted | null;
   /**
@@ -34,6 +49,10 @@ export type WriteGuard = {
    * `aria-describedby`, so a held-back control says why it is held back. It adds no text and changes no rule.
    */
   describedBy: string | undefined;
+  /** F1-GUARD-UX (UXR-429): the act name the line names first, or undefined for today's text. */
+  act?: string;
+  /** F1-GUARD-UX (UXR-426 variant 2): the line adds the section-wide hold sentence. */
+  holdsSection?: boolean;
 };
 
 /** F1-FOCUS-ROW (UXR-428): one `aria-describedby` value from several ids (empty ones dropped), or undefined. */
@@ -41,34 +60,89 @@ export function joinDescribedBy(...ids: (string | false | null | undefined)[]): 
   return ids.filter(Boolean).join(" ") || undefined;
 }
 
-/** One guard per write site. Without a `RenderMarkerProvider` above it, it never shows. */
-export function useWriteGuard(): WriteGuard {
+/** F1-GUARD-UX (UXR-429, UXR-426 variant 2): the site's own act name and whether its hold stays section-wide. */
+export type WriteGuardOptions = { act?: string; holdsSection?: boolean };
+
+/**
+ * One guard per write site. Without a `RenderMarkerProvider` above it, it never shows.
+ *
+ * F1-GUARD-UX (UXR-426): the returned guard is the site slot (today's behaviour: a commit holds back the whole site).
+ * `forObject(key, place?)` gives the guard of one object of the site: its commit holds back only that object, and a site
+ * commit still holds it back too. `place` only keeps the line id unique where one object shows at two places. Use `forObject` only where the server itself refuses a conflicting second act on a sibling
+ * object (contract 14:39); every other site keeps the site slot and passes `holdsSection`.
+ */
+export function useWriteGuard(
+  options: WriteGuardOptions = {},
+): WriteGuard & { forObject: (key: string, place?: string) => WriteGuard } {
+  const { act, holdsSection = false } = options;
   const marker = useContext(RenderMarker);
   const router = useRouter();
-  const [state, setState] = useState<WriteCommitted | null>(null);
+  const [state, setState] = useState<WriteKeyed>({});
   const markerRef = useRef(marker);
   const routerRef = useRef(router);
+  const refreshedFor = useRef<number | null>(null); // the one bounded reload per render marker per site
+  const timers = useRef(new Map<string, { entry: WriteCommitted; timer: ReturnType<typeof setTimeout> }>());
   useEffect(() => {
     markerRef.current = marker;
     routerRef.current = router;
   });
-  const shown = writeShown(state, marker);
   const lineId = useId();
+  // One timer per showing slot, kept while its entry is unchanged, so a commit of object B does not restart A's phase.
   useEffect(() => {
-    if (!shown) return;
-    const delay = writeDelay(shown);
-    if (delay === null) return;
-    const timer = setTimeout(() => {
-      const step = writeAdvance(shown);
-      if (step.refresh) routerRef.current.refresh(); // F1-GUARD: the one bounded reload while the carried render is late
-      setState(step.next);
-    }, delay);
-    return () => clearTimeout(timer);
-  }, [shown]);
+    const showing = new Map(writeShownSlots(state, marker));
+    for (const [slot, t] of timers.current) {
+      if (showing.get(slot) !== t.entry) {
+        clearTimeout(t.timer);
+        timers.current.delete(slot);
+      }
+    }
+    for (const [slot, entry] of showing) {
+      if (timers.current.has(slot)) continue;
+      const delay = writeDelay(entry);
+      if (delay === null) continue;
+      const timer = setTimeout(() => {
+        timers.current.delete(slot);
+        const step = writeAdvanceSlot({ [slot]: entry }, slot, refreshedFor.current);
+        if (step.refresh) {
+          refreshedFor.current = entry.marker;
+          routerRef.current.refresh(); // F1-GUARD: the one bounded reload per render marker while the render is late
+        }
+        const next = step.next[slot];
+        setState((current) => (current[slot] === entry && next ? { ...current, [slot]: next } : current));
+      }, delay);
+      timers.current.set(slot, { entry, timer });
+    }
+  }, [state, marker]);
+  useEffect(() => {
+    const running = timers.current;
+    return () => {
+      for (const t of running.values()) clearTimeout(t.timer);
+      running.clear();
+    };
+  }, []);
   const tap = useCallback(() => writeTap(markerRef.current), []);
-  const committed = useCallback((at: number | null) => setState(writeCommittedAt(at)), []);
-  const blocked = writeBlocked(shown);
-  return { tap, committed, shown, blocked, lineId, describedBy: blocked ? lineId : undefined };
+  const commitFor = useCallback(
+    (key: string | undefined, at: number | null, act?: string) => setState((current) => writeCommitKey(current, key, at, act)),
+    [],
+  );
+
+  const view = (key: string | undefined, place?: string): WriteGuard => {
+    const shown = writeShownFor(state, key, marker);
+    const blocked = writeBlockedFor(state, key, marker);
+    const id = writeLineId(lineId, key, place);
+    return {
+      tap,
+      committed: (at, stepAct) => commitFor(key, at, stepAct),
+      shown,
+      blocked,
+      lineId: id,
+      describedBy: blocked ? id : undefined,
+      act,
+      // A site commit seen from an object holds back the section: the line says so where the site is section-wide.
+      holdsSection: holdsSection && key === undefined,
+    };
+  };
+  return { ...view(undefined), forObject: (key: string, place?: string) => view(key, place) };
 }
 
 /**
@@ -93,7 +167,7 @@ export function WriteCommittedLine({ guard, className = "", quiet = false }: { g
           data-phase={committed.phase}
           className={`grid gap-2 rounded-lg border border-stone-300 bg-stone-50 p-2 text-sm font-semibold text-stone-900 ${className}`}
         >
-          <p>{writeText(committed)}</p>
+          <p>{writeTextFor(committed, committed.act ?? guard.act, guard.holdsSection)}</p>
           {stale && (
             <button
               type="button"
