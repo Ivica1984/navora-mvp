@@ -736,3 +736,62 @@ export function isPath26AbsenceText(text: string): boolean {
 
 /** TEAM-AUTOPLAN-3 R6/R7: the proposal line the /field dialog shows after a proposal run that wrote lines. */
 export const AFTER_ABSENCE_PROPOSED = /^Vorschlag erstellt für \d+ (Einsatz|Einsätze), \d+ ohne Vorschlag \(nächste 7 Tage\)\.$/;
+
+/**
+ * STG-SMK-GUARD (PO amendment 2026-12-10 04:39, brief docs/agents/briefs/FIELD-57014.md; `eng` proposal on #2395).
+ * Staging case: push smoke 48450395557, path 23 «assessment record»: the record was stored (HTTP 200), the render carried
+ * by the answer was late (one `57014` ten seconds later), F1-GUARD showed its line, asked its one bounded reload after
+ * 6 s and showed «Seite neu laden» 8 s later; the smoke waited 20 s for the stored state only and was red although the
+ * product did what a person needs. After a guarded write the smoke now waits at most GUARD_WAIT_MS for
+ *   - the stored state, counted only while no F1-GUARD line shows (a client-side change such as a form that closes at
+ *     once is not the stored state while the line says the display is not yet current), or
+ *   - the stale line («Gespeichert. Die Anzeige ist noch nicht aktuell. Bitte Seite neu laden.»): then «Seite neu
+ *     laden» is pressed exactly once and the spec's own assertions decide on the loaded page.
+ * Everything else is a named failure `STG-SMK-GUARD: <site>`: nothing within the bound, a line that never reaches
+ * «Seite neu laden», and a stored state that shows only after the step budget without the line ever showing (a late
+ * render without the guard line is a product failure, never a pass). No write is repeated (AUT-363: the guarded control
+ * stays held back while the line shows); no assertion is weakened; no other timeout changes. Fixed rule; no AI.
+ */
+export const GUARD_WAIT_MS = 30_000;
+/** The step budget of the smoke (`expect.timeout` of playwright.staging-smoke.config.ts). */
+export const GUARD_STEP_MS = 20_000;
+export const GUARD_POLL_MS = 250;
+/** F1-GUARD's line on the page (`data-phase` of `write-committed`), or none. */
+export type GuardPhase = "none" | "waiting" | "reloaded" | "stale";
+export type GuardPort = {
+  now(): number;
+  sleep(ms: number): Promise<void>;
+  /** The most advanced F1-GUARD line on the page (stale over reloaded over waiting), or "none". */
+  phase(): Promise<GuardPhase>;
+  /** Whether the step's stored state is shown. */
+  stored(): Promise<boolean>;
+  /** Presses «Seite neu laden» on the stale line and waits for the page load. */
+  reload(): Promise<void>;
+};
+export type GuardOutcome = { kind: "stored"; ms: number; lineSeen: boolean } | { kind: "reloaded"; ms: number };
+
+export async function awaitGuardedStored(site: string, port: GuardPort): Promise<GuardOutcome> {
+  const start = port.now();
+  let lineSeen = false;
+  for (;;) {
+    const phase = await port.phase();
+    const ms = port.now() - start;
+    if (phase !== "none") lineSeen = true;
+    if (phase === "stale") {
+      await port.reload(); // exactly once; the caller's assertions run on the loaded page
+      return { kind: "reloaded", ms };
+    }
+    if (phase === "none" && (await port.stored())) {
+      if (ms > GUARD_STEP_MS && !lineSeen) {
+        throw new Error(`STG-SMK-GUARD: ${site}: gespeicherter Zustand erst nach ${ms} ms und ohne Hinweiszeile (Produktfehler: späte Anzeige ohne F1-GUARD-Zeile)`);
+      }
+      return { kind: "stored", ms, lineSeen };
+    }
+    if (ms >= GUARD_WAIT_MS) {
+      throw new Error(phase === "none"
+        ? `STG-SMK-GUARD: ${site}: ${lineSeen ? "Hinweiszeile verschwand, gespeicherter Zustand" : "weder gespeicherter Zustand noch Hinweiszeile"} nach ${ms} ms nicht sichtbar`
+        : `STG-SMK-GUARD: ${site}: Hinweiszeile nach ${ms} ms noch in Phase ${phase}, nicht «Seite neu laden»`);
+    }
+    await port.sleep(GUARD_POLL_MS);
+  }
+}
