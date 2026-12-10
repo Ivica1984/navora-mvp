@@ -129,11 +129,27 @@ test.describe("F1-CORR: an ok time correction whose carried render is slow", () 
       let guardSeen = 0;
       const until = tappedAt + (LOCK_SECONDS + 10) * 1000;
       while (Date.now() < until) {
-        const text = ((await row.textContent({ timeout: 1000 }).catch(() => null)) ?? "").trim();
-        const formOpen = (await row.getByLabel("Richtige Uhrzeit").count().catch(() => 0)) > 0;
-        const guard = await row.getByTestId("correction-committed").isVisible().catch(() => false);
-        const cardText = (await card.textContent({ timeout: 1000 }).catch(() => "")) ?? "";
-        const marked = guard || CARD_MARKERS.test(cardText) || (await page.getByTestId("route-error").count()) > 0;
+        // R-CORR-ROW (`ci` push 48575287630 on bfc24c86, job 149254012861): one sample is one DOM state. The former sampler
+        // read text, form, guard and card in five separate round trips (~20 ms apart); a render landing between the text
+        // read (old row, guard on) and the guard read (corrected row, guard off) produced `old=true` for a state the page
+        // never showed (the row's guard key and its time come from the same props, so they change in one React commit).
+        // All values are now read in one synchronous pass in the page, so a sample can no longer mix two renders. The
+        // assertion is unchanged.
+        const snap = await row
+          .evaluate((li) => {
+            const guardEl = li.querySelector<HTMLElement>('[data-testid="correction-committed"]');
+            const box = guardEl?.getBoundingClientRect();
+            return {
+              text: (li.textContent ?? "").trim(),
+              formOpen: li.querySelector('input[name="time"]') !== null,
+              guard: !!guardEl && !!box && box.width > 0 && box.height > 0 && getComputedStyle(guardEl).visibility !== "hidden",
+              cardText: li.closest("article")?.textContent ?? "",
+              routeError: document.querySelector('[data-testid="route-error"]') !== null,
+            };
+          }, undefined, { timeout: 1000 })
+          .catch(() => ({ text: "", formOpen: false, guard: false, cardText: "", routeError: false }));
+        const { text, formOpen, guard } = snap;
+        const marked = guard || CARD_MARKERS.test(snap.cardText) || snap.routeError;
         const corrected = text.includes("korrigiert");
         const old = answeredAt !== null && !formOpen && !corrected && text.includes(oldTime) && !marked;
         if (old) silentOld += 1;
