@@ -124,17 +124,17 @@ export default function VisitLifecycle({ visitId, status, notes, afterToday = fa
       {mode === "idle" && !showCancel && (canNoShow || needsOutcome || canInterrupt) && (
         <div className="flex flex-wrap gap-2">
           {canNoShow && (
-            <button type="button" onClick={() => setMode("no_show")} disabled={guard.blocked} className="min-h-11 rounded-lg border border-rose-500 bg-white px-3 font-semibold text-rose-900 disabled:opacity-60">
+            <button type="button" onClick={() => setMode("no_show")} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg border border-rose-500 bg-white px-3 font-semibold text-rose-900 disabled:opacity-60">
               Nicht angetroffen
             </button>
           )}
           {canInterrupt && (
-            <button type="button" onClick={() => setMode("interrupt")} disabled={guard.blocked} className="min-h-11 rounded-lg border border-amber-600 bg-white px-3 font-semibold text-amber-900 disabled:opacity-60">
+            <button type="button" onClick={() => setMode("interrupt")} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg border border-amber-600 bg-white px-3 font-semibold text-amber-900 disabled:opacity-60">
               Nicht abgeschlossen beenden
             </button>
           )}
           {needsOutcome && (
-            <button type="button" onClick={() => setMode("outcome")} disabled={guard.blocked} className="min-h-11 rounded-lg bg-rose-800 px-3 font-bold text-white disabled:opacity-60">
+            <button type="button" onClick={() => setMode("outcome")} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-rose-800 px-3 font-bold text-white disabled:opacity-60">
               Ergebnis erfassen
             </button>
           )}

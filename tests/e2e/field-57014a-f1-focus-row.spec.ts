@@ -1,9 +1,10 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-// F1-FOCUS-ROW (UXR-423; placed by `po` after F1-FOCUS #2374, *Active now* 2026-12-10). RED PROBE: written on the
-// F1-FOCUS head `e8579ed7` (no row region, no focus target on close), expected red there. Contract: `eng` proposal on
-// the probe PR; `po` decides the scope.
+// F1-FOCUS-ROW (UXR-423; placed by `po` after F1-FOCUS #2374, *Active now* 2026-12-10). Red first: probe #2432 (head
+// `8fda2af6`, `ci` 48522796579, `e2e` job 149069630726: the two UXR-423 cases failed on the F1-FOCUS code). Contract
+// approved by `po` 2026-12-10 12:39 (HOW 1-6). Package branch `feature/field-57014a-f1-focus-row` keeps those two cases
+// unchanged in their assertions and adds the UXR-430/UXR-431 case (card heading scrolled into view when focused).
 //
 // Target (HOW, `eng`, from `uxa` UXR-423 and the 10:45 gate answer on #2374):
 //   1. While the correction form of a time-line row is open, an empty `role="status"` region `correction-committed-region`
@@ -27,6 +28,8 @@ const NURSE_ID = "00000000-0000-4000-a000-000000000960";
 const VISITS = {
   cancel: { id: "00000000-0000-4000-a000-0000000f1f04", start: "00:35", end: "00:50" },
   correct: { id: "00000000-0000-4000-a000-0000000f1f05", start: "01:40", end: "01:55" },
+  // UXR-430: a started card whose «Einsatz abschliessen» leads to the card guard (06:40, no other spec of org C uses it).
+  tall: { id: "00000000-0000-4000-a000-0000000f1f06", start: "06:40", end: "06:55" },
 } as const;
 const LOCK_TAG = "field-57014a-f1-focus-row-lock";
 const REASON = "Synthetische Korrektur F1-FOCUS-ROW";
@@ -166,5 +169,56 @@ test.describe("F1-FOCUS-ROW: focus and announcement when a time-line row's corre
       lock.kill();
     }
     await expect(row).toContainText("korrigiert", { timeout: 20_000 });
+  });
+
+  test("UXR-430/431: a card heading above the viewport is scrolled into view when the guard focuses it (390 × 844)", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page);
+    await page.goto("/field");
+    const card = page.getByRole("article", { name: new RegExp(`${VISITS.tall.start} – ${VISITS.tall.end}`) });
+    await expect(card.getByTestId("visit-status")).toHaveText("Gestartet");
+    const button = card.getByRole("button", { name: "Einsatz abschliessen" });
+    await expect(button).toBeVisible();
+    const heading = card.locator("h2").first();
+
+    // Test-only: room below the page (a spacer outside the app's content), then focus the button without scrolling and
+    // scroll so the card heading lies just above the viewport, as on a tall card read from its bottom.
+    const placed = await page.evaluate(({ start, end }) => {
+      const article = [...document.querySelectorAll("article")].find((a) => (a.getAttribute("aria-label") ?? "").includes(`${start} – ${end}`));
+      const h2 = article?.querySelector("h2");
+      const b = [...(article?.querySelectorAll("button") ?? [])].find((x) => x.textContent?.trim() === "Einsatz abschliessen");
+      if (!h2 || !b) return null;
+      const spacer = document.createElement("div");
+      spacer.style.height = "2000px";
+      spacer.setAttribute("data-test-spacer", "uxr-430");
+      document.body.appendChild(spacer);
+      b.focus({ preventScroll: true });
+      window.scrollTo(0, h2.getBoundingClientRect().bottom + window.scrollY + 4);
+      return { headingBottom: h2.getBoundingClientRect().bottom, buttonFocused: document.activeElement === b };
+    }, VISITS.tall);
+    expect(placed, "card heading and «Einsatz abschliessen» found").not.toBeNull();
+    expect(placed?.buttonFocused, "«Einsatz abschliessen» focused").toBe(true);
+    expect(placed?.headingBottom ?? 0, "precondition: the heading lies above the viewport").toBeLessThan(0);
+
+    const lock = await holdLock(20);
+    try {
+      await page.keyboard.press("Enter");
+      await expect(card.getByTestId("step-committed")).toBeVisible({ timeout: 10_000 });
+      await expect(heading, `focus after the guard replaced the button: ${await activeDescription(page)}`).toBeFocused();
+      const rect = await heading.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom, height: window.innerHeight };
+      });
+      expect(rect.top, "UXR-430: heading top inside the viewport").toBeGreaterThanOrEqual(0);
+      expect(rect.bottom, "UXR-430: heading bottom inside the viewport").toBeLessThanOrEqual(rect.height);
+      // UXR-431: the shared focus look on the focused heading.
+      await expect(heading).toHaveClass(/(^|\s)outline-none(\s|$)/);
+      await expect(heading).toHaveClass(/focus-visible:ring-emerald-900/);
+    } finally {
+      releaseLock();
+      lock.kill();
+    }
+    expect(psql(`select status from public.care_visits where id = '${VISITS.tall.id}'`), "the write is stored").toBe("completed");
   });
 });

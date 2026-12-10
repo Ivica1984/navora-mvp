@@ -98,6 +98,7 @@ import { TAKE_HEADING, takeBlocksLine, visitHeading } from "@/features/field/hea
 import { TAKE_ENDED_STATUS, takeEndedText } from "@/features/field/take-end";
 import { TAKE_CANNOT_GO_LINE, fieldMoreItems, showTakeCannotGoLine } from "@/features/field/more-actions";
 import { RenderMarkerProvider, WriteCommittedLine, useWriteGuard, type WriteGuard } from "@/lib/ui/write-guard";
+import { FOCUS_TARGET_CLASS, focusInView } from "@/lib/ui/focus-target";
 
 type Props = {
   day: string;
@@ -577,7 +578,7 @@ function VisitCard({
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-lg font-bold tabular-nums">{time}</p>
-          <h2 ref={headingRef} tabIndex={-1} className="text-base font-semibold">{heading}</h2>
+          <h2 ref={headingRef} tabIndex={-1} className={`text-base font-semibold ${FOCUS_TARGET_CLASS}`}>{heading}</h2>
           {blocksLine && (
             <p data-testid="take-blocks" className="mt-1 text-sm text-stone-800">
               {blocksLine}
@@ -844,7 +845,7 @@ function ObservationEntry({ visitId, note, locked, notesKey }: { visitId: string
         </p>
         {/* CGR-01: only the author changes her observation; a colleague adds her own. */}
         {note.own && !locked && (
-          <button type="button" onClick={() => setEditing(true)} disabled={guard.blocked} className="min-h-11 shrink-0 px-2 font-semibold underline underline-offset-4 disabled:opacity-60">
+          <button type="button" onClick={() => setEditing(true)} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 shrink-0 px-2 font-semibold underline underline-offset-4 disabled:opacity-60">
             Ändern
           </button>
         )}
@@ -938,7 +939,7 @@ function ObservationForm({
         {/* UX1-7: the always-open "Neue Beobachtung" form is an outline button, so the card keeps one filled button (its
             status action); the opened "Beobachtung ändern" form keeps its filled submit. */}
         {/* AUT-363: held back while the saved line shows, so the stored observation is not sent a second time. */}
-        <button type="submit" disabled={pending || guard.blocked} className={onDone
+        <button type="submit" disabled={pending || guard.blocked} aria-describedby={guard.describedBy} className={onDone
           ? "min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60"
           : "min-h-11 rounded-lg border-2 border-emerald-800 bg-white font-bold text-emerald-900 disabled:opacity-60"}>
           {pending ? "Wird gespeichert …" : supersedesId ? "Änderung speichern" : "Beobachtung speichern"}
@@ -996,8 +997,24 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
   // FIELD-57014a bounded-reload: at most one reload, only if the carried render has not arrived after the bound.
   const committedNow = useCommittedGuard(committed, setCommitted, correctionGuardKey(eventKey, event, target), () => router.refresh());
 
+  // F1-FOCUS-ROW (UXR-423): when the correction form closes («Abbrechen» or an ok save), its focused control leaves the
+  // DOM. Focus then goes to «Korrigieren» if shown, else to the row's label (`tabIndex=-1`); never into the live region,
+  // and only where focus was on <body> or inside this row (focus put elsewhere by the person is never taken).
+  const rowRef = useRef<HTMLDivElement>(null);
+  const labelRef = useRef<HTMLParagraphElement>(null);
+  const openRef = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    const closed = wasEditing.current && !editing;
+    wasEditing.current = editing;
+    if (!closed) return;
+    const active = document.activeElement;
+    const inRow = active !== null && rowRef.current !== null && rowRef.current.contains(active);
+    if (active === null || active === document.body || inRow) focusInView(openRef.current ?? labelRef.current);
+  }, [editing]);
+
   async function save(form: FormData) {
-    if (!event.id) return;
+    if (!event.id || pending) return;
     const time = String(form.get("time") ?? "");
     const reason = String(form.get("reason") ?? "");
     const correctedAt = zurichLocalToIso(zurichDate(event.recorded_at ?? event.at), time);
@@ -1024,9 +1041,10 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
   }
 
   return (
-    <div className="rounded-lg bg-stone-50 p-2" aria-label={`${label} ${zurichTime(event.at)}`}>
+    // UXR-424: the row's name belongs to a group (a plain div cannot carry a name).
+    <div ref={rowRef} role="group" className="rounded-lg bg-stone-50 p-2" aria-label={`${label} ${zurichTime(event.at)}`}>
       <div className="flex items-center justify-between gap-2">
-        <p>
+        <p ref={labelRef} tabIndex={-1} className={FOCUS_TARGET_CLASS}>
           <span className="font-semibold">{label}</span>{" "}
           <span className="tabular-nums">{zurichTime(event.at)}</span>
           {event.corrected && event.recorded_at && (
@@ -1039,6 +1057,7 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
         {!editing && !locked && event.id && !committedNow && (
           <button
             type="button"
+            ref={openRef}
             onClick={() => setEditing(true)}
             className="min-h-11 shrink-0 rounded-lg px-3 font-semibold text-emerald-900 underline underline-offset-4"
           >
@@ -1046,7 +1065,8 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
           </button>
         )}
       </div>
-      <CommittedLine committed={committedNow} testId="correction-committed" className="mt-2" />
+      {/* UXR-423: the row region is mounted while the form is open (before the submitting tap) and while the guard shows. */}
+      <CommittedLine committed={committedNow} testId="correction-committed" className="mt-2" mountedRegion={editing || committedNow !== null} />
       {editing && (
         // AUT-256 / FIELD-ERR-F2: submitted without a form action, so the typed reason stays after a throw or refusal.
         <form method="post"
@@ -1084,7 +1104,9 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
             </p>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+            {/* UXR-423 (`uxa` benchmark note 3): `aria-disabled`, not `disabled`, while pending, so the button keeps focus
+                during the call; `save` refuses a second send while pending. */}
+            <button type="submit" aria-disabled={pending || undefined} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white aria-disabled:opacity-60">
               {pending ? "Wird gespeichert …" : "Korrektur speichern"}
             </button>
             <button type="button" onClick={() => { setEditing(false); setError(null); setInterrupted(null); }} className="min-h-11 rounded-lg border border-stone-300 font-semibold">
@@ -1259,7 +1281,7 @@ function MoveToToday({ visit, today }: { visit: FieldVisit; today: string }) {
     // the link beside it. UX2-21 (UXR-41): focus lands on the sentence, so it is not also a live region (read once).
     return (
       <div className="mt-4 grid gap-2 rounded-xl border border-stone-300 bg-stone-50 p-3 text-sm">
-        <p ref={dayNoteRef} tabIndex={-1} data-testid="move-day-changed" data-tone="info" className="rounded-lg border border-stone-300 bg-white p-2 text-stone-700">
+        <p ref={dayNoteRef} tabIndex={-1} data-testid="move-day-changed" data-tone="info" className={`rounded-lg border border-stone-300 bg-white p-2 text-stone-700 ${FOCUS_TARGET_CLASS}`}>
           {DAY_CHANGED_RELOAD}
         </p>
         <Link href="/field" className="flex min-h-11 items-center justify-center rounded-xl border border-stone-300 bg-white px-3 font-semibold text-emerald-950">
@@ -1287,7 +1309,7 @@ function MoveToToday({ visit, today }: { visit: FieldVisit; today: string }) {
       {dayNote && (
         // VIS1-10 (UXR-39): the new date as a fact, at the top of the open form, tone `info`, focus on it. UX2-21: no
         // `role="status"`, the focus already reads it.
-        <p ref={dayNoteRef} tabIndex={-1} data-testid="move-day-changed" data-tone="info" className="rounded-lg border border-stone-300 bg-white p-2 font-semibold text-stone-700">
+        <p ref={dayNoteRef} tabIndex={-1} data-testid="move-day-changed" data-tone="info" className={`rounded-lg border border-stone-300 bg-white p-2 font-semibold text-stone-700 ${FOCUS_TARGET_CLASS}`}>
           {dayNote}
         </p>
       )}

@@ -105,7 +105,7 @@ function InvoiceDraftCard({ row }: { row: TeamInvoiceRow }) {
           <button
             type="button"
             data-testid="invoice-send"
-            disabled={busy || guard.blocked || !hydrated}
+            disabled={busy || guard.blocked || !hydrated} aria-describedby={guard.describedBy}
             onClick={() => run(() => sendTeamInvoiceDraft({ draftId: row.id, idempotencyKey: crypto.randomUUID() }))}
             className="min-h-11 rounded-lg bg-emerald-800 px-4 font-semibold text-white disabled:opacity-60"
           >
@@ -118,7 +118,7 @@ function InvoiceDraftCard({ row }: { row: TeamInvoiceRow }) {
         <button
           type="button"
           data-testid="invoice-retry"
-          disabled={busy || guard.blocked || !hydrated}
+          disabled={busy || guard.blocked || !hydrated} aria-describedby={guard.describedBy}
           onClick={() => run(() => rebuildTeamInvoiceDraft({ reportId: row.report_id, idempotencyKey: crypto.randomUUID() }))}
           className="min-h-11 justify-self-start rounded-lg border border-emerald-800 px-4 font-semibold text-emerald-900 disabled:opacity-60"
         >

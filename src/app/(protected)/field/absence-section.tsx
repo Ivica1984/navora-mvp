@@ -127,8 +127,9 @@ export function AbsenceControl({ today, colleagues }: { today: string; colleague
         className="min-h-11 shrink-0 rounded-lg border border-white/80 px-3 text-sm font-semibold text-white">
         Ich kann nicht arbeiten
       </button>
-      {/* F1-GUARD: an ok save without a notice closes the dialog; the saved line then stands next to the trigger. */}
-      {!open && <WriteCommittedLine guard={guard} className="mt-1" />}
+      {/* F1-GUARD: an ok save without a notice closes the dialog; the saved line then stands next to the trigger.
+          F1-FOCUS-ROW (UXR-427): its region stays mounted (quiet while the dialog shows the line), so the line is announced. */}
+      <WriteCommittedLine guard={guard} className="mt-1" quiet={open} />
       <dialog ref={dialogRef} aria-labelledby={headingId} onClose={onClosed} onCancel={holdWhileSending} onKeyDown={keepTab}
         className="w-[calc(100%-2rem)] max-w-xl rounded-2xl bg-transparent p-0 backdrop:bg-black/50">
         {open && (
@@ -180,7 +181,7 @@ export function AbsenceControl({ today, colleagues }: { today: string; colleague
                 </div>
                 <p className="text-xs text-sky-950/80">Kein Grund nötig. Gilt für alle Teams der Person. Die Einsätze in dieser Zeit sind sofort im jeweiligen Team offen; Einsätze, die schon laufen, bleiben, wo sie sind.</p>
                 <div className="flex gap-2">
-                  <button type="submit" ref={saveRef} disabled={pending || guard.blocked} data-testid="absence-save" className="min-h-11 flex-1 rounded-lg bg-sky-800 font-bold text-white disabled:opacity-60">
+                  <button type="submit" ref={saveRef} disabled={pending || guard.blocked} aria-describedby={guard.describedBy} data-testid="absence-save" className="min-h-11 flex-1 rounded-lg bg-sky-800 font-bold text-white disabled:opacity-60">
                     {pending ? "Wird gespeichert …" : "Speichern"}
                   </button>
                   <button type="button" onClick={close} disabled={pending} className="min-h-11 rounded-lg border border-sky-800 px-3 font-semibold disabled:opacity-60">Abbrechen</button>
@@ -249,8 +250,8 @@ export function AbsenceList({ today, absences }: { today: string; absences: Team
               }}>
                 <input type="date" name="until" required min={today} aria-label="Neues Ende" className="min-h-11 rounded-lg border border-stone-300 bg-white px-2" />
                 <input type="time" name="untilTime" aria-label="Neues Ende Uhrzeit (optional)" className="min-h-11 rounded-lg border border-stone-300 bg-white px-2" />
-                <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg border border-sky-800 px-3 font-semibold disabled:opacity-60">Verkürzen</button>
-                <button type="button" disabled={pending || guard.blocked || !hydrated} className="min-h-11 rounded-lg border border-sky-800 px-3 font-semibold disabled:opacity-60"
+                <button type="submit" disabled={pending || guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg border border-sky-800 px-3 font-semibold disabled:opacity-60">Verkürzen</button>
+                <button type="button" disabled={pending || guard.blocked || !hydrated} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg border border-sky-800 px-3 font-semibold disabled:opacity-60"
                   onClick={() => void run(() => changeAbsence({ absenceId: a.absence_id, withdraw: true, until: null, untilTime: null, idempotencyKey: crypto.randomUUID() }))}>
                   Zurückziehen
                 </button>
@@ -335,7 +336,7 @@ export function OpenVisitsSection({ open: all, today, unqualifiedTeams = [] }: {
           <p className="font-semibold">
             Heute · {formatTime(first.time_start) ?? "Zeit offen"}{first.time_end ? `–${formatTime(first.time_end)}` : ""} · {first.client_name ?? "Klient:in"}
           </p>
-          <button type="button" disabled={pending !== null || guard.blocked || !hydrated} onClick={() => take(first.visit_id, false)}
+          <button type="button" disabled={pending !== null || guard.blocked || !hydrated} aria-describedby={guard.describedBy} onClick={() => take(first.visit_id, false)}
             className="min-h-11 shrink-0 rounded-lg bg-orange-700 px-3 font-bold text-white disabled:opacity-60">
             {pending === first.visit_id ? "Wird gespeichert …" : "Übernehmen"}
           </button>
@@ -356,7 +357,7 @@ export function OpenVisitsSection({ open: all, today, unqualifiedTeams = [] }: {
                 <p className="text-xs font-semibold text-amber-800">überschneidet sich mit deinem Einsatz {formatTime(o.overlaps_my_visit)}</p>
               )}
               {o.may_take ? (
-                <button type="button" disabled={pending !== null || guard.blocked || !hydrated} onClick={() => take(o.visit_id, Boolean(o.overlaps_my_visit))}
+                <button type="button" disabled={pending !== null || guard.blocked || !hydrated} aria-describedby={guard.describedBy} onClick={() => take(o.visit_id, Boolean(o.overlaps_my_visit))}
                   className="min-h-11 rounded-lg bg-orange-700 font-bold text-white disabled:opacity-60">
                   {pending === o.visit_id ? "Wird gespeichert …" : "Übernehmen"}
                 </button>

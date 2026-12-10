@@ -178,7 +178,7 @@ function ShiftOfferCard({ offer, onNotice, guard }: { offer: TeamShiftOffer; onN
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                disabled={pending !== null || guard.blocked || !hydrated}
+                disabled={pending !== null || guard.blocked || !hydrated} aria-describedby={guard.describedBy}
                 aria-busy={pending === "ack"}
                 onClick={() => run("ack", () => acknowledgeShiftTake({ orderId: row.order_id, idempotencyKey: crypto.randomUUID() }))}
                 className="min-h-11 rounded-lg bg-emerald-900 px-4 font-semibold text-white disabled:opacity-60"
@@ -187,7 +187,7 @@ function ShiftOfferCard({ offer, onNotice, guard }: { offer: TeamShiftOffer; onN
               </button>
               <button
                 type="button"
-                disabled={pending !== null || guard.blocked}
+                disabled={pending !== null || guard.blocked} aria-describedby={guard.describedBy}
                 onClick={() => setStep("cannot")}
                 className="min-h-11 rounded-lg border border-emerald-900 px-4 font-semibold text-emerald-900 disabled:opacity-60"
               >
@@ -236,7 +236,7 @@ function ShiftOfferCard({ offer, onNotice, guard }: { offer: TeamShiftOffer; onN
           {view.chooseLabel !== null && (
             <button
               type="button"
-              disabled={pending !== null || guard.blocked || !chosen || !hydrated}
+              disabled={pending !== null || guard.blocked || !chosen || !hydrated} aria-describedby={guard.describedBy}
               aria-busy={pending === "take"}
               onClick={() =>
                 chosen && run("take", () => takeShiftOrder({ orderId: row.order_id, teamId: row.team_id, memberId: chosen, idempotencyKey: crypto.randomUUID() }))
@@ -248,7 +248,7 @@ function ShiftOfferCard({ offer, onNotice, guard }: { offer: TeamShiftOffer; onN
           )}
           <button
             type="button"
-            disabled={pending !== null || guard.blocked}
+            disabled={pending !== null || guard.blocked} aria-describedby={guard.describedBy}
             onClick={() => setStep("decline")}
             className="min-h-11 rounded-lg border border-emerald-900 px-4 font-semibold text-emerald-900 disabled:opacity-60"
           >

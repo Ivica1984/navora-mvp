@@ -187,7 +187,7 @@ export default function AssessmentSection({
           {r.assessor_is_me && r.state === "unconfirmed" && !r.superseded_by && (
             <button
               type="button"
-              disabled={pending || guard.blocked || !hydrated}
+              disabled={pending || guard.blocked || !hydrated} aria-describedby={guard.describedBy}
               onClick={() => confirm(r.id)}
               className="min-h-11 rounded-lg bg-emerald-800 px-3 font-bold text-white disabled:opacity-60"
             >
@@ -198,7 +198,7 @@ export default function AssessmentSection({
             <button
               type="button"
               onClick={() => setMode({ kind: "supersede", record: r })}
-              disabled={guard.blocked}
+              disabled={guard.blocked} aria-describedby={guard.describedBy}
               className="min-h-11 px-2 text-xs font-semibold underline disabled:opacity-60"
             >
               Korrigieren (ersetzen)
@@ -209,7 +209,7 @@ export default function AssessmentSection({
             <button
               type="button"
               onClick={() => setVoiding(r.id)}
-              disabled={guard.blocked}
+              disabled={guard.blocked} aria-describedby={guard.describedBy}
               className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 text-xs font-semibold disabled:opacity-60"
             >
               {VOID_COMMAND_LABEL}
@@ -251,7 +251,7 @@ export default function AssessmentSection({
       <ErrorText message={error} testId="assessment-error" />
       <WriteCommittedLine guard={guard} />
       {mode === null ? (
-        <button type="button" onClick={() => setMode({ kind: "new" })} disabled={guard.blocked} className="mt-1 min-h-11 px-2 font-semibold underline disabled:opacity-60">
+        <button type="button" onClick={() => setMode({ kind: "new" })} disabled={guard.blocked} aria-describedby={guard.describedBy} className="mt-1 min-h-11 px-2 font-semibold underline disabled:opacity-60">
           Bedarfsabklärung erfassen
         </button>
       ) : (
@@ -347,7 +347,7 @@ export default function AssessmentSection({
             </label>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+            <button type="submit" disabled={pending || guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
               {mode.kind === "supersede" ? "Ersatz speichern" : "Bedarfsabklärung speichern"}
             </button>
             <button type="button" onClick={() => setMode(null)} className="min-h-11 rounded-lg border border-stone-300 font-semibold">

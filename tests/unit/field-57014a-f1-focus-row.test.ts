@@ -13,7 +13,7 @@ import { WriteCommittedLine, type WriteGuard } from "@/lib/ui/write-guard";
  * `e8579ed7`: every case below is expected to fail there. Screen states only; no rule, no AI; synthetic nothing.
  */
 
-const idle: WriteGuard = { tap: () => null, committed: () => {}, shown: null, blocked: false };
+const idle: WriteGuard = { tap: () => null, committed: () => {}, shown: null, blocked: false, lineId: "line", describedBy: undefined };
 
 describe("UXR-427: the shared F1-GUARD line keeps an empty status region mounted before the act", () => {
   it("renders an empty role=status region while nothing is committed", () => {
