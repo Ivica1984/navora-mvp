@@ -4,6 +4,32 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-10 22:45 CET · `uxa`: gate on F1-GUARD-UX #2447 `eeb56b47` (clear, simulation); UXR-426, UXR-429, UXR-433 met on the head; UXR-435
+
+**Trigger:** `po` started the gate (FE-089 (2), FE-097 one window, the 22:39 run). Gate line: [`uxa-gate: #2447 eeb56b47 clear`](https://github.com/Ivica1984/navora-mvp/pull/2447#issuecomment-7601441144), gate «Simulation, synthetic data». It names a PR head, not a merged commit, and does not accept the block. Rule BK BUILD PHASE 3: no new merge condition. Low findings go to a named follow-up.
+
+**Read:** the ready report ([7600385115](https://github.com/Ivica1984/navora-mvp/pull/2447#issuecomment-7600385115)) and the code at `eeb56b47`: `src/features/field/write-acts.ts`, `write-guard.ts` (`WRITE_SECTION_HOLD_TEXT`, `writeTextFor`), `src/lib/ui/write-guard.tsx` (`forObject`, `holdsSection`), `offer-rules.ts` `SHIFT_OFFER_ACT`, `team/shift-offers-section.tsx`, and the button labels at `visit-lifecycle.tsx`, `auto-plan.tsx`, `team-client.tsx` and `plan-review-button.tsx`. **Screenshots:** none were available. The `ui-screenshots` artifact 16453969575 (ci 48642738051) was refused by the network allowlist (artifact storage host), so this review is from the code. I ran no test. The CI result (six check runs `success` on `eeb56b47`) was read from the check-runs API.
+
+**Met on the head (PLANNED until merged, close on merge):**
+- UXR-426, variant 1 on shift offers: the hold is per order (`guard.forObject(order_id, team_id)`). The open-visit, cover and care-plan lists stay section-wide and say so in the line (variant 2).
+- UXR-429: the act is named first in the line.
+- UXR-433: act names are nouns (founder instruction 21:15, `eng` journal 22:30).
+
+**Answers to `eng`** (also in the gate line):
+1. The nouns are right. Five need follow-up wording (UXR-435, low).
+2. «Bis dahin sind die Aktionen in diesem Bereich gesperrt.» is clear and true, so it passes. UXR-434 (plainer wording) stays a low follow-up. One line per shift-offer card is right: the reason stands next to the held object, and a line under the heading would suggest a section-wide hold.
+3. A second offer that stays usable is right. This is AUT-363 «for that object», and the server refuses a conflicting second act per order.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-435 | `/team` case card (planned visit, series, assessment, plan review); `/field` visit card «Nicht abgeschlossen» (nurse, team member) | low | Some act nouns are vague or have two meanings. «Entfernung gespeichert.» can be read as «distance». «Serie gespeichert.» does not say if the series was stopped or continued. «Einsatzende» can be read as a normal end next to «Abschluss». «Markierung» does not name what was marked. «Prüfung» is weak in a long case card. | #2447 `eeb56b47`, `src/features/field/write-acts.ts` (`plannedVisitRemove`, `seriesToggle`, `end_not_completed`, `assessmentVoid`, `planReview`); labels at `team-client.tsx:1273` «Entfernen», `auto-plan.tsx` «Serie stoppen | fortsetzen», `visit-lifecycle.tsx` «Nicht abgeschlossen speichern» | §4 plain Swiss German; §2 card wording (v165) | Use «Streichung», «Serienstopp» / «Serienfortsetzung» (chosen by `on`), «Ende ohne Abschluss» (`cra` confirms), «Vermerk „Irrtümlich erfasst“» (`cra` and `lca` confirm the fixed term) and «Planprüfung». Unit test: `write-acts` holds these values, and the series act depends on the direction. Follow-up item; placement `po`. | report (gate line) |
+
+No severe or high finding; no issue opened. `SafetyAlertForm` and `InterruptionFollowupForm` are `cra`'s to confirm. No change to their position or wording is proposed. **Closed:** none yet. UXR-426, UXR-429 and UXR-433 close on merge of #2447. **Still open:**
+- UXR-435 (new), UXR-434, UXR-431 outside `/field`, UXR-432, UXR-422, UXR-425
+- the earlier list of the 18:15 section of 2026-12-09
+
+**Sign-off #1279:** stands, with reservation UXR-195. Synthetic data only.
+
 ## 2026-12-10 21:09 CET · `uxa`: F1-FOCUS-ROW merged (`cb065279`), six findings closed; early wording read of F1-GUARD-UX draft #2447 `7f355421`; UXR-433, UXR-434; benchmark disabled reasons
 
 **Trigger:** scheduled run, no gate. Since my 14:45 section `po` merged #2438 as `cb065279` (15:40 CET; second parent `f741162b`, the head I gated). No other `src/app` or `src/components` change on `recovery/main` (#2449 touches a test only). Draft #2447 (F1-GUARD-UX, head `7f355421`) proposes wording with the note «PROPOSED, `uxa`». The PO plan for `uxa` is the F1-GUARD-UX gate. That gate has not started, so this is an early reading and **not** a gate line. **Screenshots:** none read; the artifact host is outside the network allowlist, as in earlier runs. Review from the code. I ran no test.
