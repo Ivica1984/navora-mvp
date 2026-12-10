@@ -123,14 +123,41 @@ test.describe("FIELD-57014a-F1: a committed «Einsatz abschliessen» whose carri
       let guardSeen = 0;
       const until = tappedAt + (LOCK_SECONDS + 10) * 1000;
       while (Date.now() < until) {
-        const status = ((await card.getByTestId("visit-status").textContent({ timeout: 1000 }).catch(() => null)) ?? "–").trim();
-        const offered = await button.isVisible().catch(() => false);
-        const pending = await card.getByText("Wird gespeichert …").isVisible().catch(() => false);
-        const pageText = (await page.locator("body").textContent({ timeout: 1000 }).catch(() => "")) ?? "";
-        const marked = MARKERS.test(pageText) || (await page.getByTestId("route-error").count()) > 0;
+        // R-CORR-SAMPLE-2 (same cause as R-CORR-ROW, job 149254012861): one sample is one DOM state. Status, button,
+        // pending text, page markers and guard were read in up to six separate round trips; a render landing between the
+        // status read (old «Gestartet») and the marker read (guard already gone) gave an `old` sample the page never showed.
+        // All values are now read in one synchronous pass in the page, with the same meaning as the former locators
+        // (visible = non-empty box and not `visibility: hidden`, as Playwright's `isVisible`). The assertion is unchanged.
+        const snap = await card
+          .evaluate((article) => {
+            const shown = (el: Element | null | undefined): boolean => {
+              if (!el) return false;
+              const box = el.getBoundingClientRect();
+              return box.width > 0 && box.height > 0 && getComputedStyle(el).visibility !== "hidden";
+            };
+            const norm = (t: string | null | undefined) => (t ?? "").replace(/\s+/g, " ").trim();
+            const buttons = Array.from(article.querySelectorAll("button"));
+            // getByText("Wird gespeichert …"): the element whose own text holds it.
+            const walker = document.createTreeWalker(article, NodeFilter.SHOW_TEXT);
+            let pending = false;
+            for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+              if (norm(n.textContent).includes("Wird gespeichert …") && shown(n.parentElement)) pending = true;
+            }
+            return {
+              status: norm(article.querySelector('[data-testid="visit-status"]')?.textContent) || "–",
+              offered: buttons.some((b) => norm(b.textContent).toLowerCase().includes("einsatz abschliessen") && shown(b)),
+              pending,
+              pageText: document.body.textContent ?? "",
+              routeError: document.querySelector('[data-testid="route-error"]') !== null,
+              guard: shown(article.querySelector('[data-testid="step-committed"]')),
+            };
+          }, undefined, { timeout: 1000 })
+          .catch(() => ({ status: "–", offered: false, pending: false, pageText: "", routeError: false, guard: false }));
+        const { status, offered, pending } = snap;
+        const marked = MARKERS.test(snap.pageText) || snap.routeError;
         const old = status === "Gestartet" && offered && !pending && !marked;
         if (old) silentOld += 1;
-        if (status === "Gestartet" && (await card.getByTestId("step-committed").isVisible().catch(() => false))) guardSeen += 1;
+        if (status === "Gestartet" && snap.guard) guardSeen += 1;
         samples.push(`${Date.now() - tappedAt}ms status=${status} offered=${offered} pending=${pending} marked=${marked} guard=${guardSeen}`);
         if (status === "Abgeschlossen") break;
         await page.waitForTimeout(250);

@@ -117,7 +117,9 @@ function watchAnswer(page: Page): () => number | null {
   return () => answeredAt;
 }
 
-type Sample = { old: boolean; done: boolean };
+/** One sample: one synchronous DOM read in the page (R-CORR-SAMPLE-2), so its values never come from two renders. */
+type Sample = { old: boolean; done: boolean; guard: boolean; routeError: boolean };
+const NO_SAMPLE: Sample = { old: false, done: false, guard: false, routeError: false };
 
 /**
  * Samples the place of the write every 250 ms until the stored state shows without the guard line or the bound runs
@@ -129,19 +131,21 @@ async function sample(
   tappedAt: number,
   boundMs: number,
   answeredAt: () => number | null,
-  read: () => Promise<Sample>,
+  read: () => Promise<Sample>, // one atomic DOM read of state and marks
 ): Promise<{ silentOld: number; guardSeen: number }> {
   const samples: string[] = [];
   let silentOld = 0;
   let guardSeen = 0;
   while (Date.now() < tappedAt + boundMs) {
-    // The state is read before and after the marks, and a sample counts as old only when both reads show the old state:
-    // the reads are not atomic, so a mark read just before the answer was applied (CI 48388497697: one such sample per
-    // test) or just before the carried render landed must not pair with a state read on the other side of that change.
+    // R-CORR-SAMPLE-2 (same cause as R-CORR-ROW, job 149254012861): each read is one DOM state, state and marks
+    // together. The marks are now judged on the same DOM state as the second read (formerly a separate read between the
+    // two state reads, which could belong to another render). Two reads in a row are still taken, and a sample counts as
+    // old only when both show the old state: a read just before the answer was applied (CI 48388497697: one such sample
+    // per test) must not count alone. The assertion is unchanged.
     const before = await read();
-    const guard = await place.getByTestId("write-committed").isVisible().catch(() => false);
-    const marked = guard || (await place.page().getByTestId("route-error").count()) > 0;
     const state = await read();
+    const guard = state.guard;
+    const marked = state.guard || state.routeError;
     const old = answeredAt() !== null && before.old && state.old && !marked;
     if (old) silentOld += 1;
     if (guard && !state.done) guardSeen += 1;
@@ -176,13 +180,30 @@ test.describe("F1-GUARD: an ok write whose carried render is late", () => {
     const tappedAt = Date.now();
     try {
       await report.getByRole("button", { name: "Gegenzeichnen" }).click();
-      const result = await sample("countersign", report, tappedAt, (LOCK_SECONDS + 10) * 1000, answeredAt, async () => {
-        const text = ((await status.textContent({ timeout: 1000 }).catch(() => null)) ?? "").trim();
-        // «Wird gespeichert …» on the button while the call is pending is a mark; the old state is the old status with
-        // «Gegenzeichnen» offered again, as if nothing had happened.
-        const offered = await report.getByRole("button", { name: "Gegenzeichnen" }).isVisible().catch(() => false);
-        return { old: text.startsWith("Unterschrieben – Gegenzeichnung offen") && offered, done: text === "Bericht abgeschlossen" };
-      });
+      // «Wird gespeichert …» on the button while the call is pending is a mark; the old state is the old status with
+      // «Gegenzeichnen» offered again, as if nothing had happened.
+      const read = () =>
+        report
+          .evaluate((el) => {
+            const shown = (n: Element | null | undefined): boolean => {
+              if (!n) return false;
+              const box = n.getBoundingClientRect();
+              return box.width > 0 && box.height > 0 && getComputedStyle(n).visibility !== "hidden";
+            };
+            const norm = (t: string | null | undefined) => (t ?? "").replace(/\s+/g, " ").trim();
+            const text = norm(el.querySelector('[data-testid="report-status"]')?.textContent);
+            const offered = Array.from(el.querySelectorAll("button")).some(
+              (b) => norm(b.textContent).toLowerCase().includes("gegenzeichnen") && shown(b),
+            );
+            return {
+              old: text.startsWith("Unterschrieben – Gegenzeichnung offen") && offered,
+              done: text === "Bericht abgeschlossen",
+              guard: shown(el.querySelector('[data-testid="write-committed"]')),
+              routeError: document.querySelector('[data-testid="route-error"]') !== null,
+            };
+          }, undefined, { timeout: 1000 })
+          .catch(() => NO_SAMPLE);
+      const result = await sample("countersign", report, tappedAt, (LOCK_SECONDS + 10) * 1000, answeredAt, read);
       expect(
         psql(`select count(*) from public.visit_reports where visit_id = '${VISIT}' and status = 'final' and countersigned_by = '${NURSE_ID}'`),
         "the countersignature is stored",
@@ -216,12 +237,31 @@ test.describe("F1-GUARD: an ok write whose carried render is late", () => {
     const tappedAt = Date.now();
     try {
       await form.getByRole("button", { name: "Pausieren" }).click();
-      const result = await sample("pause", lifecycle, tappedAt, (LOCK_SECONDS + 15) * 1000, answeredAt, async () => {
-        const paused = await lifecycle.getByTestId("case-paused").isVisible().catch(() => false);
-        const formOpen = (await lifecycle.getByRole("form", { name: "Fall pausieren" }).count().catch(() => 0)) > 0;
-        const runningButton = await lifecycle.getByRole("button", { name: "Pausieren" }).isVisible().catch(() => false);
-        return { old: !paused && !formOpen && runningButton, done: paused };
-      });
+      const read = () =>
+        lifecycle
+          .evaluate((el) => {
+            const shown = (n: Element | null | undefined): boolean => {
+              if (!n) return false;
+              const box = n.getBoundingClientRect();
+              return box.width > 0 && box.height > 0 && getComputedStyle(n).visibility !== "hidden";
+            };
+            const norm = (t: string | null | undefined) => (t ?? "").replace(/\s+/g, " ").trim();
+            const paused = shown(el.querySelector('[data-testid="case-paused"]'));
+            const formOpen = Array.from(el.querySelectorAll("form")).some(
+              (f) => (f.getAttribute("aria-label") ?? "").toLowerCase().includes("fall pausieren") && shown(f),
+            );
+            const runningButton = Array.from(el.querySelectorAll("button")).some(
+              (b) => norm(b.textContent).toLowerCase().includes("pausieren") && shown(b),
+            );
+            return {
+              old: !paused && !formOpen && runningButton,
+              done: paused,
+              guard: shown(el.querySelector('[data-testid="write-committed"]')),
+              routeError: document.querySelector('[data-testid="route-error"]') !== null,
+            };
+          }, undefined, { timeout: 1000 })
+          .catch(() => NO_SAMPLE);
+      const result = await sample("pause", lifecycle, tappedAt, (LOCK_SECONDS + 15) * 1000, answeredAt, read);
       expect(
         psql(`select count(*) from public.case_lifecycle_events where case_id = '${GUARD_CASE}' and kind = 'pause'`),
         "the pause is stored",
