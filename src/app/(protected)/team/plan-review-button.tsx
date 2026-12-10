@@ -10,6 +10,7 @@
 import { useState } from "react";
 import ConfirmStep from "@/app/(protected)/admin/confirm-step";
 import { ErrorText } from "./error-text";
+import { WRITE_ACT } from "@/features/field/write-acts";
 import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 import { reviewCarePlan } from "@/features/assessment/commands";
 import { REVIEW_CONFIRM_ACTION, reviewConfirmSentence, reviewLabel, type AssessmentRecord } from "@/features/assessment/rules";
@@ -32,7 +33,7 @@ export default function PlanReviewButton({ caseId, current }: { caseId: string; 
       setError(result.error);
       return;
     }
-    guard.committed(tap);
+    guard.committed(tap, WRITE_ACT.planReview);
     setAsking(false);
   }
 

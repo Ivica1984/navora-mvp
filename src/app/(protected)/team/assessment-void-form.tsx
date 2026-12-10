@@ -11,6 +11,7 @@ import { voidAssessment } from "@/features/assessment/commands";
 import { VOID_CONFIRM_SENTENCE, VOID_SUBMIT_LABEL, type VoidChoice } from "@/features/assessment/rules";
 import VoidReasonForm from "./assessment-void-fields";
 import { ErrorText } from "./error-text";
+import { WRITE_ACT } from "@/features/field/write-acts";
 import type { WriteGuard } from "@/lib/ui/write-guard";
 
 /** F1-GUARD: `guard` is the assessment section's; the form closes after an ok answer, the section shows the saved line. */
@@ -39,7 +40,7 @@ export default function AssessmentVoidForm({ recordId, onClose, guard }: { recor
       setError(result.error);
       return;
     }
-    guard?.committed(tap);
+    guard?.committed(tap, WRITE_ACT.assessmentVoid);
     onClose();
   }
 

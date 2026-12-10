@@ -99,21 +99,24 @@ describe("F1-GUARD: wiring", () => {
 
   it.each([...new Set([...OWN_RUN, ...STEP_HOOK])])("%s has a guard and renders its line", (file) => {
     const source = readFileSync(file, "utf8");
-    expect(source).toContain("useWriteGuard()");
+    // F1-GUARD-UX: a section-wide list passes `{ holdsSection: true }`.
+    expect(source).toMatch(/useWriteGuard\((\{ holdsSection: true \})?\)/);
     expect(source).toContain("<WriteCommittedLine guard={guard}");
   });
 
   it.each(OWN_RUN)("%s takes the marker at the tap and reports the ok answer", (file) => {
     const source = readFileSync(file, "utf8");
     expect(source).toMatch(/const tap = guard\.tap\(\);/);
-    expect(source).toMatch(/guard\.committed\(tap\)/);
+    // F1-GUARD-UX (UXR-429): the act of the sent step may follow the tap.
+    expect(source).toMatch(/guard\.committed\(tap(\)|, )/);
   });
 
   it.each(PARENT_GUARD)("%s reports the ok answer to the guard it is given", (file) => {
     const source = readFileSync(file, "utf8");
     expect(source).toMatch(/guard: WriteGuard|guard\?: WriteGuard/);
     expect(source).toMatch(/const tap = guard(\.tap\(\)| \? guard\.tap\(\) : null);/);
-    expect(source).toMatch(/guard\??\.committed\(tap\)/);
+    // F1-GUARD-UX (UXR-429): a site with several steps passes the act of the sent step as a second argument.
+    expect(source).toMatch(/guard\??\.committed\(tap(\)|, )/);
   });
 
   it.each(STEP_HOOK)("%s passes the guard to runFieldStep", (file) => {
@@ -127,14 +130,14 @@ describe("F1-GUARD: wiring", () => {
       expect(start, name).toBeGreaterThan(0);
       const next = source.indexOf("\nfunction ", start + 10);
       const body = source.slice(start, next === -1 ? undefined : next);
-      expect(body, name).toContain("const guard = useWriteGuard();");
+      expect(body, name).toMatch(/const guard = useWriteGuard\((\{ holdsSection: true \})?\);/);
       expect(body, name).toContain("const tap = guard.tap();");
-      expect(body, name).toMatch(/guard\.committed\(tap\)/);
+      expect(body, name).toMatch(/guard\.committed\(tap(\)|, )/); // F1-GUARD-UX: the act may follow the tap
       expect(body, name).toContain("<WriteCommittedLine guard={guard} />");
     }
     // CarePlan: both of its writes report.
     const care = source.slice(source.indexOf("\nfunction CarePlan("), source.indexOf("\nfunction ", source.indexOf("\nfunction CarePlan(") + 10));
-    expect(care.match(/guard\.committed\(tap\)/g)).toHaveLength(2);
+    expect(care.match(/guard\.committed\(tap(\)|, )/g)).toHaveLength(2);
   });
 
   it("/field and /team pass the render marker to their write sites", () => {

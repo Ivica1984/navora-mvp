@@ -14,6 +14,7 @@ import { OPEN_VISITS_UNQUALIFIED_TEXT, splitOpenVisits } from "@/features/field/
 import { fieldStateKey, runFieldStep, type StepInterruption } from "@/features/field/action-failure";
 import InterruptedAlert from "./interrupted-alert";
 import { useHydrated } from "@/lib/ui/use-hydrated";
+import { WRITE_ACT } from "@/features/field/write-acts";
 import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 
 function useAbsenceRun() {
@@ -26,7 +27,7 @@ function useAbsenceRun() {
   // "Wird gespeichert …" with Escape and "Abbrechen" held (UX1-28). `pending` is reset in `finally`; the throw becomes
   // the generic `failed` refusal, shown where every refusal is shown. A retry is safe: an overlapping absence is
   // refused as `overlaps` (0046), so it cannot create a duplicate.
-  async function run<R extends { ok: boolean; error?: string }>(fn: () => Promise<R>): Promise<R> {
+  async function run<R extends { ok: boolean; error?: string }>(act: string, fn: () => Promise<R>): Promise<R> {
     // AUT-363: the stored absence is not shown yet; nothing is sent again (the controls are disabled as well).
     if (guard.blocked) return { ok: false } as R;
     setPending(true);
@@ -42,7 +43,7 @@ function useAbsenceRun() {
     }
     if (!result.ok) setError(result.error ?? null);
     if (!result.ok) router.refresh(); // FIELD-57014a reload-after-failure: no action render came back
-    else guard.committed(tap);
+    else guard.committed(tap, act);
     return result;
   }
   return { pending, error, run, guard };
@@ -142,7 +143,7 @@ export function AbsenceControl({ today, colleagues }: { today: string; colleague
                 const [teamId, userId] = String(f.get("who") ?? "").split("|");
                 const me = colleagues.find((c) => c.teamId === teamId && c.userId === userId)?.isMe ?? false;
                 const v = (k: string) => (String(f.get(k) ?? "").trim() || null);
-                void run(() => recordAbsence({
+                void run(WRITE_ACT.absenceRecord, () => recordAbsence({
                   teamId, userId: me ? null : userId, from: v("from"), until: v("until"),
                   fromTime: v("fromTime"), untilTime: v("untilTime"), idempotencyKey: crypto.randomUUID(),
                 })).then((r) => {
@@ -246,13 +247,13 @@ export function AbsenceList({ today, absences }: { today: string; absences: Team
                 const f = new FormData(e.currentTarget);
                 const until = String(f.get("until") ?? "").trim() || null;
                 const untilTime = String(f.get("untilTime") ?? "").trim() || null;
-                void run(() => changeAbsence({ absenceId: a.absence_id, withdraw: false, until, untilTime, idempotencyKey: crypto.randomUUID() }));
+                void run(WRITE_ACT.absenceShorten, () => changeAbsence({ absenceId: a.absence_id, withdraw: false, until, untilTime, idempotencyKey: crypto.randomUUID() }));
               }}>
                 <input type="date" name="until" required min={today} aria-label="Neues Ende" className="min-h-11 rounded-lg border border-stone-300 bg-white px-2" />
                 <input type="time" name="untilTime" aria-label="Neues Ende Uhrzeit (optional)" className="min-h-11 rounded-lg border border-stone-300 bg-white px-2" />
                 <button type="submit" disabled={pending || guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg border border-sky-800 px-3 font-semibold disabled:opacity-60">Verkürzen</button>
                 <button type="button" disabled={pending || guard.blocked || !hydrated} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg border border-sky-800 px-3 font-semibold disabled:opacity-60"
-                  onClick={() => void run(() => changeAbsence({ absenceId: a.absence_id, withdraw: true, until: null, untilTime: null, idempotencyKey: crypto.randomUUID() }))}>
+                  onClick={() => void run(WRITE_ACT.absenceWithdraw, () => changeAbsence({ absenceId: a.absence_id, withdraw: true, until: null, untilTime: null, idempotencyKey: crypto.randomUUID() }))}>
                   Zurückziehen
                 </button>
               </form>
@@ -279,7 +280,9 @@ export function OpenVisitsSection({ open: all, today, unqualifiedTeams = [] }: {
   // FIELD-ERR-F2 (PO amendment 09:39, decision 3): a take that threw, and the stored open list at the failure.
   const [interrupted, setInterrupted] = useState<StepInterruption | null>(null);
   // F1-GUARD: after an ok take, the saved line while the carried render has not landed.
-  const guard = useWriteGuard();
+  // F1-GUARD-UX (UXR-426 variant 2): stays section-wide (no per-object server refusal confirmed for this list), and the
+  // line says so.
+  const guard = useWriteGuard({ holdsSection: true });
   // UX2-22 (uxa 16:10, po 16:24; ADR-124): visits of a team where her qualification is missing are not offered; when
   // nothing else is open, the section keeps its heading without a count, in `info`, and one line only.
   const { shown: open, withheld } = splitOpenVisits(all, unqualifiedTeams);

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { recordInterruptionFollowup } from "@/features/lifecycle/commands";
 import { FOLLOWUP_DECISIONS, FOLLOWUP_NOTICE, REASON_LABEL, reasonError } from "@/features/lifecycle/rules";
+import { WRITE_ACT } from "@/features/field/write-acts";
 import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 
 /**
@@ -29,7 +30,7 @@ export default function InterruptionFollowupForm({ visitId, label = "Entscheid e
     const result = await recordInterruptionFollowup({ visitId, decision, note, idempotencyKey: crypto.randomUUID() });
     setPending(false);
     if (!result.ok) return setError(result.error ?? "Konnte nicht gespeichert werden.");
-    guard.committed(tap);
+    guard.committed(tap, WRITE_ACT.interruptionFollowup);
     setOpen(false);
   }
 
