@@ -38,7 +38,7 @@ export function orderListNotices(shown: number, counts: ClientOrderCounts | null
     return {
       older: null,
       incomplete: atCap
-        ? `Die Liste ist möglicherweise unvollständig: Es werden höchstens ${ORDER_LIST_ROW_CAP} Aufträge angezeigt. Bitte Yunelora melden.`
+        ? `Die Liste ist möglicherweise unvollständig: Es werden höchstens ${ORDER_LIST_ROW_CAP} Aufträge angezeigt. Bitte an Yunelora melden.`
         : null,
     };
   }
@@ -49,7 +49,7 @@ export function orderListNotices(shown: number, counts: ClientOrderCounts | null
       : null;
   const incomplete =
     shown < expected || atCap
-      ? `Die Liste ist unvollständig: ${expected} laufende, kommende und kürzlich beendete Aufträge, angezeigt ${shown}. Kommende Aufträge können fehlen. Bitte Yunelora melden.`
+      ? `Die Liste ist unvollständig: ${expected} laufende, kommende und kürzlich beendete Aufträge, angezeigt ${shown}. Kommende Aufträge können fehlen. Bitte an Yunelora melden.`
       : null;
   return { older, incomplete };
 }

@@ -14,6 +14,9 @@ const ZONE = "Europe/Zurich";
  * (iii) the covering member also sees reason and author of a correction, (iv) coordination roles outside the team see
  * that a visit time was corrected (old and new value, time) but not the reason (RLS3-4b, 0070), (v) no export after the
  * access end. Still the employer's draft (G-19 item 2: gaps a and f).
+ * v3: product name changed from NAVORA to Yunelora by RN-1b (#2389, merged b61d95b8, 2026-12-09), same content, no
+ * re-acknowledgement (`lca` RN-1b-F-lca1). An acknowledgement row with v3 written before b61d95b8 saw «NAVORA», one
+ * written after saw «Yunelora»; in Phase A no real person has acknowledged (synthetic accounts only).
  */
 export const NOTICE_VERSION = "work1-notice-v3";
 export const NOTICE_TITLE = "Information zu deinem Arbeitstag";
