@@ -60,6 +60,23 @@ create trigger zz_ci_sri_fault before insert or update on private.signal_evaluat
   for each row execute function private.zz_ci_sri_fault();
 SQL
 
+# SIG-RUN-ISOLATE-FLAKE regression case: a scheduler-like run is in flight when (a) starts. It takes A's SIG1 lock as
+# private.evaluate_all_signals does at run level, holds it 3 s and then runs the entry point itself and commits, as a
+# pg_cron run that started just before (a) would (red db job 148268124337 started 0.04 s before a cron minute). It sets
+# no fault, so it records no failure of A.
+PGAPPNAME=sri-inflight psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 > /dev/null 2>&1 <<SQL &
+begin;
+select pg_advisory_xact_lock(hashtext('navora.sig1'), hashtext('$ORG_A'));
+select pg_sleep(3);
+select private.evaluate_all_signals();
+commit;
+SQL
+inflight=$!
+for _ in $(seq 1 50); do  # until the in-flight run holds A's lock (at most 10 s)
+  [ "$(psql "$DB_URL" -X -At -c "select count(*) from pg_locks where $LOCK_A")" != "0" ] && break
+  sleep 0.2
+done
+
 echo "(a) a run with a failed organisation A keeps A's lock while it continues"
 out1=$(mktemp)
 PGAPPNAME=sri-run psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 > "$out1" 2>&1 <<SQL &
@@ -95,6 +112,7 @@ for _ in $(seq 1 150); do  # until session 1 has fired (at most 30 s)
 done
 if [ -z "$holder" ]; then
   wait "$runner" || true
+  wait "$inflight" || true
   cat "$out1"
   echo "not ok - session 1 never reported a fired fault"; exit 1
 fi
@@ -106,6 +124,7 @@ rollback;
 SQL
 )
 wait "$runner" || true
+wait "$inflight" || true
 echo "$probe"
 cat "$out1"
 fail=0
