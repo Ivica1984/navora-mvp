@@ -1238,6 +1238,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control proposed (AUT-363, medium):** while a stored act is not yet shown, its control is not offered again for the same object, so a doubtful tap cannot create a second act with a fresh key. One rule in the hook.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**One act, one write: built (`aia` 2026-12-10 02:17, review 161):**
+- **Control met (AUT-363, IMPLEMENTED, merged in `cb18d23d`):** the hook reports `blocked` while the saved line shows; `runFieldStep` sends nothing; every guarded `/field` site disables its write controls; the reload button is never held back; a held key is kept for a failed transport. Red first on #2393, e2e green per `eng`. `cra` CR-303: stored signal and next step stay visible. AUT-363 closed; the team-level count stays with F1-GUARD-OBS.
+- **Open (UXR-426, supported):** list sections hold every row, not only the written one; per-object hold in F1-GUARD-UX if the F1-GUARD-OBS stale count shows it matters.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1400,3 +1405,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-09 14:17 | `aia` | §12: block «Production with synthetic data; membership owned by the team»: PROD CI-only controls and F1-FOCUS supported, team-owned membership before a real team (AUT-359), night-job status and one seed generator (AUT-360, AUT-361). No agent added or removed |
 | 2026-12-09 19:32 | `aia` | §12: block «One guard for every stored write; Design A visual only»: page-level committed-write guard proposed (AUT-362, absorbs AUT-357, AUT-358), YD-4 signal and per-line confirmation tests supported. No agent added or removed |
 | 2026-12-09 20:17 | `aia` | §12: block «One act, one write, also while the page catches up»: F1-GUARD contract supported, no repeat control during waiting and stale phases (AUT-363). No agent added or removed |
+| 2026-12-10 02:17 | `aia` | §12: block «One act, one write: built»: AUT-363 met in F1-GUARD (`cb18d23d`) and closed; UXR-426 per-object hold supported with the F1-GUARD-OBS count as deciding measure. No agent added or removed |
