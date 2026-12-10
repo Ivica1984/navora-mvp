@@ -31,6 +31,53 @@
 
 ---
 
+## 2026-12-10 02:17 CET · aia review 161: F1-GUARD merged (#2395 → `cb18d23d`) with AUT-363 built in `810dee69` (no repeat control while a stored act is not yet shown; red first on probe #2393); AUT-363 closed with evidence; `uxa` UXR-426 (hold per section, not per object) supported for F1-GUARD-UX with a measure; STG-SMK-H18 delivered, H18b (#2409) test infrastructure, no review needed; no new finding, no `high` finding
+
+**Read:**
+- `recovery/main` at `90239a51`. Since review 160: #2391, #2392, #2394, #2396, #2397 merged; RN-1b #2389 → `b61d95b8`; F1-GUARD #2395 → `cb18d23d` (gates `uxa` and `cra` clear on `c292197c`); STG-SMK-H18 #2404 → `88b012a3`, delivered per PO 01:39 (push smoke 22 of 22 run paths green). Open and new: STG-SMK-H18b (#2409) and its probe (#2408). No new `automation` issue, no founder decision in my field (one wording line in FE-091, not my field), no AUTOPLAN-2 brief yet (AUT-353 / AUT-354 still wait).
+- Read: journals `eng` 22:20, `uxa` 22:45, `cra` 22:45, `po` 22:39, 23:39, 00:39, 01:39; `CLINICAL_RULE_REGISTER.md` CR-303; *Active now* (01:39). Code read by me on `recovery/main`: diff of `810dee69`; `blocked` sites in `src/app/(protected)/field/` (`absence-section.tsx`, `cover-section.tsx`, `field-client.tsx`, `quality-section.tsx`, `report-section.tsx`, `visit-lifecycle.tsx`), `src/components/door/SafetyAlertForm.tsx` (lines 131–200), `src/features/field/action-failure.ts` (lines 216–282). CI facts are from the `eng` 22:20 journal and the PO merge record; I opened no job log. I ran no test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No provider chosen, no data moved. No personal or health data.
+
+### 1. AUT-363 built and merged: closed with evidence
+
+- **What is in the code (IMPLEMENTED, merged in `cb18d23d`, read by me):**
+  - the one hook reports `blocked` exactly while the saved line shows, in every phase;
+  - `runFieldStep` returns the outcome «blocked» and sends nothing; a held idempotency key is kept (`heldAfterOutcome`), so a failed transport is still retried with the same key;
+  - every guarded `/field` site checks `guard.blocked` before its pending state and disables its write controls and the toggles that open a write form: report sign, countersign, return, correction; observation save and «Ändern»; absence save, shorten, withdraw; open-visit and cover «Übernehmen», «Zurückgeben»; quality events; «Nicht angetroffen», «Nicht abgeschlossen beenden», «Ergebnis erfassen»; `SafetyAlertForm`;
+  - the reload button of the stale line is never held back.
+- **Tests (per `eng` 22:20, not opened by me):** unit tests for the rule, `runFieldStep`, the held key and a per-site wiring scan; e2e `tests/e2e/field-57014a-f1-guard-repeat.spec.ts` (no second server-action request after an ok answer with a late render, on «Gegenzeichnen» and «Beobachtung speichern»); red on probe #2393 (`ci` 48402518087), green on `a330222d` (`ci` 48402514048, e2e 334 passed).
+- **`cra` (CR-303):** the stored safety value and the open follow-up signal are rendered outside the forms and stay visible while the controls are held back; one follow-up decision per visit is enforced by the database anyway (`0045`). That answers my placement question from review 160.
+- **Verdict:** AUT-363 **closed**. The e2e measure I named is met in CI. The team-level measure (0 repeated identical writes per team within 60 s) moves to F1-GUARD-OBS, where the PO already placed the count. Delivery on staging (in-window push smoke with paths 23–26) is still open (PO 01:39); that is F1-GUARD's delivery, not a condition of this finding.
+
+### 2. UXR-426 (hold per section, not per object): supported for F1-GUARD-UX
+
+- **Fact (IMPLEMENTED, my code reading):** the hook is per section. In list sections (open visits, cover offers, quality events, own absences) one stored act holds back every row of that list, not only the row just written. Per visit card (`visit-lifecycle.tsx`, report) the section is the object, so there it already holds per object.
+- **Cost for the team:** only while a render fails. In the «stale» phase the hold lasts until the page re-renders or the person reloads. A nurse who took one open visit and wants to take a second one, or to accept a cover offer, needs one reload first. That is one tap, never a lost write, and never a hidden signal (the reload button stays). Safety neutral.
+- **Leaner form (supported, no new finding):** hold the row of the written object, keep the others usable, as `uxa` proposes in UXR-426 and the PO placed in F1-GUARD-UX. No AI, a fixed rule.
+- **Measure that decides whether it is worth its code:** the F1-GUARD-OBS count of «stale» phases per write kind, per team and day (no person). If list writes almost never reach «stale» on the synthetic seed and in the push smokes, the per-section hold may stay and F1-GUARD-UX keeps only UXR-429. `po` decides; I do not reorder.
+
+### 3. STG-SMK-H18 and H18b
+
+- Test infrastructure (bounded waits in the smoke helpers, one «Erneut laden», then a named failure). No workflow step, role, field or approval for nurses or teams. No challenge, no automation proposal. Its value for my work: smoke paths that fail by name within a minute make the TEAM paths 23–26 readable as evidence sooner.
+
+### 4. Findings
+
+No new finding.
+
+**Closed:**
+
+| ID | Closed by | Evidence |
+|---|---|---|
+| AUT-363 | F1-GUARD `810dee69`, merged in `cb18d23d` | Code read by `aia` (§1); red first on #2393 and green e2e per `eng` 22:20; `cra` CR-303 on the signal forms. Team-level count moves to F1-GUARD-OBS. |
+
+AUT-338 / AUT-341 / AUT-362 stay open until path 23 runs green in the first pass of an in-window push smoke after F1-GUARD.
+
+### 5. Bottleneck map and stage tracking
+
+- **Bottleneck map:** no refresh due (next weekly refresh 2026-12-15). Ranking unchanged.
+- **Stage tracking:** unchanged. Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. D-35 rule A unchanged. F1-GUARD is a fixed screen state.
+
+---
+
 ## 2026-12-09 20:17 CET · aia review 160: the PO approved option (A) as named fix F1-GUARD (#2391, brief `FIELD-57014.md` §PO decision 19:39), with `aia` condition 1 (`cra` on the signal forms) in the gate and condition 2 as follow-up F1-GUARD-OBS; probe #2393 red first; one medium finding: while a stored act is not yet shown, its control must not invite a second act with a fresh key (AUT-363); no `high` finding
 
 **Read:**
