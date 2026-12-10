@@ -16,6 +16,46 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-10 22:40 CET: gate on **#2447** FIELD-57014a-F1-GUARD-UX (UXR-426, UXR-429), head `eeb56b4797d96fd79537f8bcfdbe5659c7798d06`
+
+Gate start by `po` (run 22:39, FE-089 (2), FE-097 one window). `cra` is required because the diff changes `SafetyAlertForm.tsx` and `InterruptionFollowupForm.tsx` beyond the aria attribute. Fixed residual list: contract `eng` on #2395 (7587148035), approved `po` 14:39, HOW 2 correction 15:15; I add no merge condition (BK BUILD PHASE 3). Gate: «Simulation, synthetic data». Not a clinical approval (D-27), not legal advice. Blueprint V3.2 and Handbook V2.2 unchanged; FE-079 sign-off already on #1279. `recovery/main` read at `1cf46ddd`.
+
+### What I read (read by me)
+
+`git diff recovery/main...eeb56b47 -- src` (whole diff of `src/lib/ui/write-guard.tsx`, `src/features/field/write-guard.ts`, `src/features/field/write-acts.ts`, `src/features/field/action-failure.ts`, `src/features/orders/offer-rules.ts`, both safety forms); `SafetyAlertForm.tsx` at the head (lines 115-200); `InterruptionFollowupForm.tsx` at the head; every `useWriteGuard(` and `forObject` call site at the head; `quality-section.tsx:158` (the `quality_hold` step calls only `setQualityHold`); the test diff (`tests/unit/field-57014a-f1-guard-ux*.test.ts`, `tests/e2e/field-57014a-f1-guard-ux-offers.spec.ts`). **CI:** six check runs `completed/success` on `eeb56b47` (API: app, db, e2e, ui-screenshots, staging, codeql). I ran no tests and read no job log.
+
+### Review against my 21:15 questions
+
+1. **Act names on the safety forms reuse text already on screen, and make no claim about the value.** IMPLEMENTED (code read).
+   - `SafetyAlertForm.tsx:148`: `guard.committed(tap, category.label)`. `category` is the component prop (line 121), fixed per form instance; it is the label shown in the row (line 45) and the legend (line 174). The line reads «<Kategorie> gespeichert. Die Anzeige wird aktualisiert …» (`write-guard.ts` `writeTextFor`, `WRITE_SAVED_TEXT`). It names the category that was written, not the value, the source or a clinical status; the stored value keeps coming only from the server render. **eng question (1): no, it does not read as a clinical statement about the value.** Category labels come from the alert category table, not from this PR; a label that itself carried a value would be a content issue of that table, not of this line.
+   - `InterruptionFollowupForm.tsx:33`: `WRITE_ACT.interruptionFollowup` = «Entscheid», the noun of the button «Entscheid speichern» (line 53 at head). **eng question (2): acceptable.** It says a decision was stored, not which one, and replaces no stored signal or next step.
+   - `quality_hold` → «Abrechnungssperre» (`write-acts.ts:27`): the step only sets a hold (`setQualityHold`); lifting runs elsewhere, so «Abrechnungssperre gespeichert» cannot be shown for a lift. Correct for billing integrity.
+   - Founder instruction 21:15 (act names are nouns) is followed; my 21:15 wording «reuse the label on the button» is met in substance (on-screen noun), and I do not ask for verb labels.
+2. **Hold stays section-wide on both safety forms.** IMPLEMENTED. Both call `useWriteGuard()` with no `forObject` (`SafetyAlertForm.tsx:131`, `InterruptionFollowupForm.tsx:19`), i.e. the site slot, unchanged behaviour. The only `forObject` user is the shift-offer list (`shift-offers-section.tsx:63`), keyed per order (and team as place); each order is its own server act with its own row lock (eng per-function check 16:25 on #2447). A site commit still holds every object (`writeShownFor`: site slot first). Any new render clears every slot (marker rule unchanged); the bounded reload stays one per marker per site (`refreshedFor`).
+3. **Saved line only after an ok answer (CR-302).** IMPLEMENTED. Both safety forms return on `!result.ok` before `guard.committed` (`SafetyAlertForm.tsx:147`; `InterruptionFollowupForm.tsx:32`); `runFieldStep` calls `committed` only when `result.ok === true` (`action-failure.ts:260`). Unit test «an ok step reports the tap with the act of its kind; a refusal reports nothing» covers the step path. CR-302 unchanged.
+4. **Rules.** No command, RPC, migration, right, refusal or bound changed. The act names are fixed screen text (PROPOSED, wording gate `uxa`), not a clinical, tariff, LTCF, PAG or MQI rule; no row in the Clinical Rule Register.
+
+### Findings
+
+None new. CGR-354 (FIELD-COVER-OVERLAP) unchanged and not touched by this PR.
+
+### Findings closed
+
+None.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2447 F1-GUARD-UX | `eeb56b47` | `cra-gate: #2447 eeb56b47 clear` (Simulation, synthetic data) |
+| #2453 R-SMK-CAP | `c88d5071` | not asked in this window; 21:15 questions stand |
+
+### Decisions requested
+
+None new. Open from 21:15: `clinical` (via `po`) on overlapping covers (UNKNOWN); `po` placement of CGR-354.
+
+---
+
 ## 2026-12-10 21:15 CET: scheduled review after **#2438** FIELD-57014a-F1-FOCUS-ROW (merged `cb065279`), **#2449** R-CORR-ROW (merged `74f55ace`), the `po` classification request **FIELD-COVER-OVERLAP** (PO 15:39 on #2395) and the open drafts **#2447** F1-GUARD-UX, **#2453** R-SMK-CAP
 
 Scheduled run (no gate start by `po` for a head in this run). `recovery/main` read at `064957fc`. Blueprint V3.2 and Handbook V2.2 unchanged since my last section; FE-079 sign-off already on #1279. New founder entries FE-163 (Design A views released) and FE-164 (everything visible under the own domain): no clinical, billing or safety rule in them; synthetic data only. Not a clinical approval (D-27), not legal advice.
