@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { RELOAD_PAGE_LABEL } from "@/features/field/action-failure";
 import { committedAdvance, committedDelay, committedShown, committedText, type FieldCommitted } from "@/features/field/committed-guard";
 
@@ -33,29 +33,60 @@ export function useCommittedGuard(
   return shown;
 }
 
-/** The visible line of the guard (status role: it reports, it does not interrupt). */
+/**
+ * FIELD-57014a-F1-FOCUS (UXR-421): moves focus to the card heading when the guard first replaces the tapped button.
+ * Only on the transition «no guard» → «guard», and only where focus was on <body> (the tapped button left the DOM) or
+ * inside this card's <article>; focus put elsewhere by the person is never taken. Never moves focus into the live region.
+ */
+export function useCommittedFocus(
+  shown: FieldCommitted | null,
+  articleRef: RefObject<HTMLElement | null>,
+  headingRef: RefObject<HTMLElement | null>,
+): void {
+  const wasShown = useRef(false);
+  useEffect(() => {
+    const now = shown !== null;
+    const first = now && !wasShown.current;
+    wasShown.current = now;
+    if (!first) return;
+    const active = document.activeElement;
+    const inCard = active !== null && articleRef.current !== null && articleRef.current.contains(active);
+    if (active === null || active === document.body || inCard) headingRef.current?.focus({ preventScroll: true });
+  }, [shown, articleRef, headingRef]);
+}
+
+/**
+ * The guard's visible line (status role: it reports, it does not interrupt).
+ *
+ * FIELD-57014a-F1-FOCUS (UXR-421), card guard only (`mountedRegion`): the `role="status"` region is always mounted
+ * (empty, no classes, so no layout change), so that the guard text appearing in it is announced; the visible line
+ * inside it carries the classes and the margin and has no role of its own (no nested status). Without `mountedRegion`
+ * (the F1-CORR row guard) the behaviour is unchanged: the line itself carries the role and is mounted with its text;
+ * extending the mounted region to rows is F1-FOCUS-ROW.
+ */
 export default function CommittedLine({
   committed,
   className = "",
   testId = "step-committed",
+  mountedRegion = false,
 }: {
   committed: FieldCommitted | null;
   className?: string;
   /** F1-CORR: the row guard has its own test id, so card and row locators never match each other. */
   testId?: string;
+  /** F1-FOCUS: keep an empty `role="status"` region mounted before the act (test id `<testId>-region`). */
+  mountedRegion?: boolean;
 }) {
-  if (!committed) return null;
-  const stale = committed.phase === "stale";
-  return (
+  const line = committed ? (
     <div
-      role="status"
+      role={mountedRegion ? undefined : "status"}
       data-testid={testId}
       data-step={committed.kind}
       data-phase={committed.phase}
       className={`grid gap-2 rounded-lg border border-stone-300 bg-stone-50 p-2 text-sm font-semibold text-stone-900 ${className}`}
     >
       <p>{committedText(committed)}</p>
-      {stale && (
+      {committed.phase === "stale" && (
         <button
           type="button"
           data-testid={`${testId}-reload`}
@@ -65,6 +96,12 @@ export default function CommittedLine({
           {RELOAD_PAGE_LABEL}
         </button>
       )}
+    </div>
+  ) : null;
+  if (!mountedRegion) return line;
+  return (
+    <div role="status" data-testid={`${testId}-region`}>
+      {line}
     </div>
   );
 }

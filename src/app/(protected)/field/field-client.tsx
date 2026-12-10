@@ -70,7 +70,7 @@ import { createReportDraft } from "@/features/field/report-commands";
 import { catchInterruption, correctionIntent, fieldStateKey, heldAfterOutcome, keyForIntent, reportStateKey, runFieldStep, type HeldIntentKey, type StepInterruption } from "@/features/field/action-failure";
 import { runVisitAction } from "@/features/field/visit-action";
 import InterruptedAlert from "./interrupted-alert";
-import CommittedLine, { useCommittedGuard } from "./committed-line";
+import CommittedLine, { useCommittedFocus, useCommittedGuard } from "./committed-line";
 import { committedAt, correctionGuardKey, type CorrectionTarget, type FieldCommitted } from "@/features/field/committed-guard";
 import type { CountersignItem, DoorNote, ReturnedItem, SafetyAlert, SafetyAlertHistoryEntry, TeamOpenReport } from "@/features/field/queries";
 import { AccessRow, SafetyAlertRow } from "@/components/door/SafetyAlertForm";
@@ -542,6 +542,9 @@ function VisitCard({
   // FIELD-57014a-F1: while the card still shows the state of an ok step, the guard line replaces the old buttons.
   // FIELD-57014a bounded-reload: at most one reload, only if the carried render has not arrived after the bound.
   const committedNow = useCommittedGuard(committed, setCommitted, visitKey, () => router.refresh());
+  // FIELD-57014a-F1-FOCUS (UXR-421): when the guard replaces the tapped button, focus goes to the card heading.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useCommittedFocus(committedNow, articleRef, headingRef);
   const shownActions = committedNow ? [] : actions;
 
   async function run(action: FieldAction) {
@@ -574,7 +577,7 @@ function VisitCard({
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-lg font-bold tabular-nums">{time}</p>
-          <h2 className="text-base font-semibold">{heading}</h2>
+          <h2 ref={headingRef} tabIndex={-1} className="text-base font-semibold">{heading}</h2>
           {blocksLine && (
             <p data-testid="take-blocks" className="mt-1 text-sm text-stone-800">
               {blocksLine}
@@ -687,7 +690,7 @@ function VisitCard({
 
       <InterruptedAlert interruption={interrupted} currentKey={interrupted?.scope === "report" ? reportKey : visitKey} className="mt-3" />
 
-      <CommittedLine committed={committedNow} className="mt-3" />
+      <CommittedLine committed={committedNow} className="mt-3" mountedRegion />
 
       {error && (
         <p role="alert" data-testid="command-error" className="mt-3 rounded-lg border border-amber-800 bg-amber-50 p-3 text-sm font-semibold text-stone-900">
