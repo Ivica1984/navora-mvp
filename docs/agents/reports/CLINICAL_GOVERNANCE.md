@@ -16,6 +16,52 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-10 23:41 CET: gate on **#2453** R-SMK-CAP with R-SMK-CAP-A (`GET /api/order/state`), head `c88d507178231c78e9fe569b066fe3c4316c8cec`
+
+Gate start by `po` (FE-089 (2), FE-097; window 23:39, fire ca. 23:45). Contract: `po` 18:39 on #2449 and 19:39 on #2453; gate `cra` on the access negatives and on strings identical to `/order`; no `uxa`. Fixed residual list (FE-089 (3)): STG-SMK-GROWTH, ORDER-CAP-F1 (CGR-351, `p_id`) and AUT-368 stay named follow-ups and are no merge condition; I add nothing to them. Gate: «Simulation, synthetic data». This names a PR head, not a merged commit; it does not accept the block, is not a clinical approval (D-27) and is not legal advice. Blueprint V3.2 and Handbook V2.2 unchanged; FE-079 sign-off already on #1279.
+
+**Carried on this branch:** my 22:40 section (gate #2447 `eeb56b47` clear) and its journal file were pushed to `gov/review-2026-12-10-2115` after #2457 had merged (21:41 UTC), so they are not on `recovery/main`. This PR carries them unchanged (commit `45ad1f39`). The gate line itself was posted on #2447 at 21:42 UTC, before the merge.
+
+### What I read (read by me)
+
+`git diff origin/recovery/main...c88d5071` (12 files): `src/app/api/order/state/route.ts` (whole), `src/features/orders/rules.ts` (`parseOrderStateId`), `src/features/orders/commands.ts` (`confirmClientOrder` returns `orderId`), `src/app/(protected)/order/order-form.tsx` (`data-order-id`), `supabase/tests/database/228_r_smk_cap_a_order_state_read.test.sql` (whole), `tests/e2e/order-state-api.spec.ts` (whole), the unit test list of `tests/unit/r-smk-cap-a-order-state.test.ts`, `tests/staging-smoke/founder-click-paths.spec.ts` and `target.ts` diffs; `clientCoverLines` and `ClientCoverInput` in `src/features/orders/offer-rules.ts:244-300`; `src/app/(protected)/order/page.tsx:57-58`. The check runs on this head through the API (six, all `success`); `mergeable_state` `clean`. I ran no tests and read no job log.
+
+### Gate questions and answers (IMPLEMENTED on the head)
+
+1. **Can the route return a row `/order` would not show this client?** No. It reads `rpc("client_orders").select(COLUMNS).eq("id", id).limit(2)` with the user's JWT (`route.ts:28`), the same function `/order` reads (`queries.ts:84`); no new function, grant or migration. The id filter only narrows. Tests: pgTAP 228 (positive controls, foreign both ways, unknown, the 30-day OC2 window, LEAVE1-3 after the access end); e2e: foreign and unknown give the same status, body and headers, `/order` does not show the foreign row, a nurse without a client account gets 404, no session → `/login` redirect, never JSON. Note: past the API row cap, the route reaches rows `client_orders()` returns but the capped `/order` list cuts. That is the purpose of the route; the OC4 line stays asserted on the page (`founder-click-paths.spec.ts`, `expectClientOrderCover`). No finding.
+2. **Are the strings exactly the `/order` lines?** Yes. Both use `clientCoverLines` (`route.ts:47`, `page.tsx:58`). The route selects all seven fields of `ClientCoverInput` (`route.ts:16` against `offer-rules.ts:244-252`), so no branch reads a field the route left out. The answer has exactly `{ headline, detail }` (e2e `Object.keys`; unit). The e2e compares the route against the rendered row before and after the take.
+3. **`data-order-id` on «Auftrag bestätigt»?** Acceptable. It is the opaque id of the client's own order she just confirmed, only on `ok` and only when it is a uuid (`commands.ts`, `ORDER_UUID`); a duplicate confirm gives none. It is no health data and no person data, and it shows no visible text.
+4. **My questions of 21:15:** all met. Byte-identical 404 for foreign and unknown (e2e and unit); LEAVE1-3 → no row (pgTAP 228 §4); no session → `/login` (e2e); `Cache-Control: no-store` asserted (e2e, unit); exact key set (e2e, unit); a read error, transport failure or more than one row → 500, never an empty 200 (unit, `route.ts:30-45`).
+
+**Smoke change (safety reading):** below the cap the row is asserted on the page exactly as before (no assertion removed). At the cap the OC4 line must be visible, and a missing id or any non-200 fails the path by name (`target.ts`, `orderRowBeyondCapError`). No silent pass.
+
+**Clinical, billing and rule reading:** no clinical, tariff, qualification, LTCF, PAG or MQI rule changed; no hard-coded rule added. The Clinical Rule Register is unchanged. D-35 not touched: no client or staff data go to any AI service.
+
+### Findings
+
+None opened. AUT-368 (retirement condition of the route) is still supported from the privacy side as the named follow-up; it is no merge condition.
+
+### Findings closed
+
+None.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2453 R-SMK-CAP + R-SMK-CAP-A | `c88d5071` | `cra-gate: #2453 c88d5071 clear` («Simulation, synthetic data») |
+| #2447 F1-GUARD-UX | merged `546431a8` (head `eeb56b47`) | line of 22:40 holds; carried on this branch |
+
+### Decisions requested
+
+None new. Still open from 21:15: `clinical` (through `po`) on overlapping covers (CGR-354, UNKNOWN).
+
+### Contradiction reported
+
+The scheduled prompt names Block BK as active; *Active now* and FE-153 name block TEAM. I follow `FOUNDER_DECISIONS.md` and `NEXT_CAPABILITY.md`.
+
+---
+
 ## 2026-12-10 22:40 CET: gate on **#2447** FIELD-57014a-F1-GUARD-UX (UXR-426, UXR-429), head `eeb56b4797d96fd79537f8bcfdbe5659c7798d06`
 
 Gate start by `po` (run 22:39, FE-089 (2), FE-097 one window). `cra` is required because the diff changes `SafetyAlertForm.tsx` and `InterruptionFollowupForm.tsx` beyond the aria attribute. Fixed residual list: contract `eng` on #2395 (7587148035), approved `po` 14:39, HOW 2 correction 15:15; I add no merge condition (BK BUILD PHASE 3). Gate: «Simulation, synthetic data». Not a clinical approval (D-27), not legal advice. Blueprint V3.2 and Handbook V2.2 unchanged; FE-079 sign-off already on #1279. `recovery/main` read at `1cf46ddd`.
