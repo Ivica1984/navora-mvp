@@ -16,6 +16,42 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-10 11:45 CET: gate on **#2374** FIELD-57014a-F1-FOCUS (card guard only, UXR-421), head `e8579ed7fbda0047beb2fefc041c42e7e3dabf70`
+
+Gate start by `po` (FE-089 (2), FE-097 (1); PO run 11:39). Reason given: my `cra-gate: #2374 2d8fdac1 clear` (14:16 section) does not carry over under AUT-50, because the own patch changed at the merge-up onto `1375160e` and `0b5d4380` moved e2e fixture times. Question: does the 2d8fdac1 verdict hold (no command, rule or claim change; guard text only after an ok answer, CR-302)? Fixed residual list (FE-089 (3)): F1-FOCUS scope of `briefs/FIELD-57014.md`; I add nothing. Gate: «Simulation, synthetic data». Not a clinical approval (D-27), not legal advice. Blueprint V3.2 and Handbook V2.2 unchanged; FE-079 sign-off already on #1279.
+
+### What I read (read by me)
+
+The own patch of the old head (`git diff 1b9bdf43 2d8fdac1 -- src tests`) against the own patch of the new head (`git diff 1375160e e8579ed7 -- src tests`), compared line by line; the whole new `src/app/(protected)/field/committed-line.tsx` (`useCommittedFocus`, `CommittedLine`) and the `field-client.tsx` diff. **CI:** six check runs `completed/success` on `e8579ed7` (API: app, db, e2e, ui-screenshots, staging, codeql). I ran no tests and read no job log.
+
+### Review
+
+1. **Only presentation changed between the two heads.** IMPLEMENTED (code read). The difference is the new `mountedRegion` prop (default `false`): with it, the always-mounted empty `role="status"` region wraps the line and the line itself has no role (no nested status); without it, the line keeps its own `role="status"` exactly as on the base. `field-client.tsx:693` passes `mountedRegion` only for the card guard; the F1-CORR row guard (`field-client.tsx:1049`, `testId="correction-committed"`) is unchanged and gets the mounted region only with F1-FOCUS-ROW. The remaining changes are the merge context (import line, offsets).
+2. **No command, rule or claim change.** The diff touches no server action, migration, `committed-guard.ts` bound or text. The announced text is still `committedText(committed)` and appears only when `committedNow` is set, i.e. after an ok answer (CR-302); the stale reload button is unchanged and never held back. Focus moves only on the transition «no guard → guard» and only from `<body>` or inside the card, never into the live region; it hides no signal.
+3. **Fixture move `0b5d4380`.** Only the three synthetic visit times (22:30/23:00/23:30 → 04:30/05:00/05:30) and the comment changed; the assertions in `tests/e2e/field-57014a-f1-focus.spec.ts` are identical between the heads (line diff read by me). Synthetic data only.
+
+My 2d8fdac1 verdict holds. No register change: no new or changed hard-coded rule (CR-302 and CR-303 unchanged).
+
+### Findings
+
+None opened.
+
+### Findings closed
+
+None.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2374 FIELD-57014a-F1-FOCUS | `e8579ed7` | `cra-gate: #2374 e8579ed7 clear` («Simulation, synthetic data»). Holds only for this head; any later push needs a new line. |
+
+### Decisions requested
+
+None for `po`, `clinical`, `legal` or `owner`.
+
+---
+
 ## 2026-12-09 22:45 CET: gate on **#2395** F1-GUARD (named fix of FIELD-57014a-F1), safety forms only, head `c292197c873bedc42ffc742f61d068a6d716602f`
 
 Gate start by `po` (FE-089 (2), scheduled PO run 22:39; ready report «Paket prüfbereit: F1-GUARD», 21:37 UTC). Contract: brief `FIELD-57014.md`, PO decision 19:39 and amendment 20:39 (AUT-363). My scope as asked: `SafetyAlertForm` and `InterruptionFollowupForm`; no rule changes; the guard line must not replace, soften or hide the stored signal or its next step (`aia` condition 1). I add no merge condition (FE-089 (3)). Gate: «Simulation, synthetic data». Not a clinical approval (D-27), not legal advice. Changed on `recovery/main` since my 14:16 section: RN-1b (#2389, texts only, «Yunelora»), PO and uxa docs; nothing else in my scope. Blueprint V3.2 and Handbook V2.2 unchanged; FE-079 sign-off already on #1279.
