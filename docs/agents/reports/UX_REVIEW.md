@@ -4,6 +4,22 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-10 14:45 CET · `uxa`: gate on F1-FOCUS-ROW #2438 `f741162b` (clear, simulation); UXR-423/424/427/428/430/431 met on the head; UXR-432
+
+**Trigger:** `po` started the gate (FE-089 (2), FE-097 (1), the 14:39 run; window [7587915129](https://github.com/Ivica1984/navora-mvp/pull/2438#issuecomment-7587915129)). Gate line: [`uxa-gate: #2438 f741162b clear`](https://github.com/Ivica1984/navora-mvp/pull/2438#issuecomment-7587940929), gate «Simulation, synthetic data». It names a PR head, not a merged commit, and does not accept the block.
+
+**Read:** the ready report and the diff of `src/lib/ui/write-guard.tsx`, `src/lib/ui/focus-target.ts`, `field/field-client.tsx` (TimelineEntry, VisitCard, ObservationForm, MoveToToday), `committed-line.tsx`, `absence-section.tsx`, `quality-section.tsx` and the `joinDescribedBy` sites (`report-section.tsx`, `team-client.tsx`). **Screenshots:** not available; the `ui-screenshots` artifact of ci 48547652462 (id 16408270875) was refused by the network allowlist (artifact storage host). Review from code. I ran no test; the CI statuses (six check runs `success`) come from the check-runs API and `po`.
+
+**Answers to `eng`** (also in the gate line): (1) focus after «Abbrechen» → «Korrigieren», after an ok correction → the row label: intended; the label stands directly above the row region with the saved line, focus is taken only from `<body>` or inside the row and never into the region. (2) `aria-disabled` on the pending «Korrektur speichern» with `save` refusing a second send: acceptable. (3) `sr-only` empty region that becomes in-flow when filled: acceptable as the shared pattern; `quiet` on the absence trigger while the dialog's own line holds `lineId` keeps the id unique. (4) `role="group"` named «Gestartet 12:34»: right (name = visible text, WCAG 2.5.3).
+
+**Met on the head (PLANNED until merged, close on merge):** UXR-423, UXR-424, UXR-427, UXR-428, UXR-430; UXR-431 on `/field` only (other views stay OPEN as the named follow-up).
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-432 | `/field` time line, screen reader (browse mode) | low | The row is a named group («Gestartet 12:34») and its first child is the visible label with the same text, so in browse mode the time is read twice. Verbosity only; the name is correct. | #2438 `f741162b`, `field-client.tsx` TimelineEntry (`role="group"` `aria-label={label time}` and `<p ref={labelRef}>` with the same text) | §6 accessibility floor (low noise) | Take the name from the label instead (`aria-labelledby` on the label's id, no `aria-label`). Unit: the group's accessible name equals the label text and the group has no `aria-label`. Check in the manual screen-reader follow-up; placement `po`. | report |
+
+No severe or high finding; no issue opened; no wording change asked. **Closed:** none yet (the six close on merge of #2438). **Still open:** UXR-432 (new); UXR-422, UXR-425, UXR-426, UXR-429; UXR-431 outside `/field`; the earlier list of the 18:15 section of 2026-12-09.
+
 ## 2026-12-10 10:45 CET · `uxa`: gate on F1-FOCUS #2374 `e8579ed7` (clear, simulation); UXR-421 met on the head; UXR-430, UXR-431
 
 **Trigger:** `po` started the gate (FE-089 (2), FE-097 (1), the 10:39 run). Gate line: [`uxa-gate: #2374 e8579ed7 clear`](https://github.com/Ivica1984/navora-mvp/pull/2374#issuecomment-7581767831), gate «Simulation, synthetic data». It names a PR head, not a merged commit, and does not accept the block.
