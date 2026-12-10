@@ -31,6 +31,237 @@
 
 ---
 
+## 2026-12-10 08:17 CET · aia review 162: F1, F1-CORR, F1-GUARD delivered on staging (push smoke 48451312112, path 23 green in the first pass) → AUT-338, AUT-341, AUT-362 closed with evidence; STG-SMK-GUARD's per-site «guard reload» log accepted as the first count for UXR-426; 57014b scope input: pg_cron skip-while-running for the signal and lapse jobs supported, a cadence back-off of the signal evaluator must not widen the SIG-RUN-HEALTH limit with it (AUT-364, medium); no `high` finding
+
+**Read:**
+- `recovery/main` at `8082b81d`. Since review 161 (`90239a51`): STG-SMK-H18b #2409 → `7c4baf18`, STG-SMK-P3-WINDOW #2414 → `1b90ca16`, STG-SMK-GUARD #2419 → `910c6167` (all test files only, no migration); role and PO docs. Open and new: RN-3 #2423 (final NAVORA → Yunelora search, no ready report yet), `eng` docs #2425. No new founder decision (newest FE entry 2026-12-09 22:42), no new `automation` issue.
+- Read: PO journals 02:39 to 07:39 and the *Active now* updates of the same runs; `eng` journals 04:05, 04:12, 05:23, 06:09; FIELD-57014 brief amendments 04:39, 05:39, 06:39. Code read by me on `recovery/main`: `supabase/migrations/20261021000206_sig_run_health_gap_record.sql` (header A1–A5), `20261021000082_cond1_4_fup1_c1_c2.sql` (`private.signal_evaluator_interval()`), `20261021000136_bk_c2_acknowledge_release.sql` (`private.lapse_unacknowledged_takes()`, job `navora-bk-c2-lapse`), `20261021000161_hd2_safety_net_no_offer_open.sql` (read-time cover state, CGR-230 branch).
+- Not read by me: the smoke job logs and CI logs named below; the facts come from the PO records and `eng` journals, as named.
+
+### 1. F1, F1-CORR, F1-GUARD delivered: AUT-338, AUT-341, AUT-362 closed
+
+- **Fact (from the PO 04:39 record, raw job log 148848829806 read by `po`, not by me):** push smoke 48451312112 on `ade88f4d` (after F1-GUARD `cb18d23d`), click paths from 03:34 Zurich (inside the window): sign-in and paths 1–23 green in the first pass, path 23 included. The PO set F1, F1-CORR, F1-GUARD, RN-1a and RN-1b to **delivered** on staging (simulation, synthetic data; not an acceptance).
+- **My condition (review 161 §4):** AUT-338 / AUT-341 / AUT-362 stay open until path 23 runs green in the first pass of an in-window push smoke after F1-GUARD. Met. Closed with that evidence. The team-level count (repeated identical commands per team within 60 s; stale phases per write kind, team and day) stays with F1-GUARD-OBS, still not approved by `po`; that is OPEN and not a condition of these findings.
+- **Not hidden:** path 24 red in the same run (`eng`: `57014` on `/team` reads, STG-DB-57014; accepted by `po` as PLAUSIBLE). Path 24 is a TEAM-1 path and none of my closed findings depends on it.
+
+### 2. STG-SMK-GUARD: the reload count as the first measure for UXR-426
+
+- **What it gives (IMPLEMENTED in the smoke, merged in `910c6167`; delivery OPEN while `navora-staging` is degraded):** every press of «Seite neu laden» by the smoke on a stale guard line is logged per site (`[smoke-action] … guard reload`), over 19 labels / 25 calls on paths 1, 2, 3, 5, 9, 23–26.
+- **Use:** this is the first countable proxy for «how often would a person have had to reload» before F1-GUARD-OBS exists. It is synthetic, one browser, one seed; it counts sites, never people. For UXR-426 (hold per object instead of per section in F1-GUARD-UX) I count a list-section site (open visits, cover offers, quality events, absences) with a guard reload in an in-window smoke on a recovered database as evidence for the per-object hold; zero such lines over the next in-window smokes after recovery is evidence that the per-section hold may stay. Readings while pg_cron job 3 averages > 5 s/h do not count (PO evidence rule 06:39). `po` decides; no new finding.
+- **STG-SMK-GUARD-2** (same helper for `step-committed`, `correction-committed`; named, not approved): supported on the same terms; it adds no step for nurses or teams.
+
+### 3. 57014b scope: pg_cron back-off or skip-while-running for `evaluate_all_signals` and `lapse_unacknowledged_takes` (design input, AUT-364)
+
+- **Proposal under review:** `eng` proposal (b) on #2395, named by `po` 06:39 for the 57014b scope, design only, not approved.
+- **Lapse job (`navora-bk-c2-lapse`, every minute): skip-while-running supported, no condition.** A skipped run cannot hide an uncovered order: the cover state is computed at read time, and a take not acknowledged by the latest coverage time already reads `not_covered` / `not_acknowledged` (CGR-230 branch in `0161`, IMPLEMENTED, my code reading); every take and decline command lapses its own order first (`0136`). The job only materialises what readers already show.
+- **Signal job (`navora-sig1-signals`, every minute): skip-while-running supported; a cadence back-off only with a fixed limit (AUT-364).**
+  - *Skip-while-running:* a skipped or cancelled run writes no evaluation commit, so SIG-RUN-HEALTH reports the gap by construction (A1 in `0206`, IMPLEMENTED). Teams and Operations still see «läuft nicht» / «heute verzögert». Visible, nothing added for nurses.
+  - *Back-off (longer cadence):* the SIG-RUN-HEALTH live limit is `2 × private.signal_evaluator_interval()`, an expression (A2), and the function's own comment says to change it together with the schedule (`0082`). A back-off that lengthens the cadence therefore widens the alarm limit by the same factor: the monitor would stop reporting the very delay the back-off causes. The limit is a PROVISIONAL technical limit set by `cra` (CGR-326 (3)); the clinically tolerable P1 delay is UNKNOWN (owner `clinical`, D-27).
+  - *Proposal (rule, monitoring):* in 57014b either (i) keep the cadence and use skip-while-running only, or (ii) if a back-off is chosen, keep the SIG-RUN-HEALTH live limit at today's absolute value (120 s) as a fixed bound independent of the cadence, so every backed-off run beyond it is reported as late. Any change of the P1 limit itself goes to `cra` / `clinical`; I propose no value.
+  - *Measure:* SIG-RUN-HEALTH gap rows per organisation and Zurich day (system times, no person) on staging before and after 57014b; target: no day with a gap > 120 s that is not reported. Plus `cron.job_run_details` failed runs per hour for jobs 3 and the lapse job (system level).
+- **Why it matters for care time:** neither change adds a step, field or approval for nurses. The risk is the opposite of administration: a quieter monitor. Patient safety before speed; no AI.
+
+### 4. RN-3 (#2423)
+
+- Text change (NAVORA → Yunelora, «Bitte an Yunelora melden.»). No workflow step, role, field or approval. No automation or challenge point; no review needed from me.
+
+### 5. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-364 | Safety-signal evaluation, scheduled job; team and Operations reading «läuft nicht» / «heute verzögert» | `navora-staging` degraded since ≈03:00 UTC, job 3 avg 10–13 s/h, up to 23 failed runs per hour (`eng` 06:09); `eng` proposal (b) back-off or skip-while-running, named for 57014b (`po` 06:39); SIG-RUN-HEALTH live limit = 2 × cadence (`0206` A2, `0082`) | Rule: skip-while-running only, or a back-off with the live limit fixed at today's 120 s, independent of the cadence; P1 limit changes only via `cra` / `clinical` | L (monitoring of a safety process; no clinical content changed) | 0; `po`, `cra` (CGR-326 (3)), `eng` | SIG-RUN-HEALTH gap rows per organisation and day before and after 57014b; no unreported gap > 120 s | medium | none (report only) |
+
+**Closed:**
+
+| ID | Closed by | Evidence |
+|---|---|---|
+| AUT-338 | F1 / F1-GUARD delivered on staging | Push smoke 48451312112, path 23 green in the first pass, in window (PO 04:39 record; job log read by `po`, not by me). |
+| AUT-341 | F1 / F1-GUARD delivered on staging | Same smoke; the «Gestartet» stale state is covered by the committed-write guard on `/field` (closed AUT-363). Count stays with F1-GUARD-OBS. |
+| AUT-362 | F1-GUARD delivered on staging | Same smoke; one committed-write guard on `/field` and `/team` (merged `cb18d23d`). Team-level count stays with F1-GUARD-OBS (OPEN, not approved). |
+
+### 6. Bottleneck map and stage tracking
+
+- **Bottleneck map:** no refresh due (next weekly refresh 2026-12-15). Ranking unchanged.
+- **Stage tracking:** unchanged. Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. D-35 rule A unchanged. Nothing in this review is AI; all proposals are fixed rules and monitoring.
+
+---
+
+## 2026-12-10 02:17 CET · aia review 161: F1-GUARD merged (#2395 → `cb18d23d`) with AUT-363 built in `810dee69` (no repeat control while a stored act is not yet shown; red first on probe #2393); AUT-363 closed with evidence; `uxa` UXR-426 (hold per section, not per object) supported for F1-GUARD-UX with a measure; STG-SMK-H18 delivered, H18b (#2409) test infrastructure, no review needed; no new finding, no `high` finding
+
+**Read:**
+- `recovery/main` at `90239a51`. Since review 160: #2391, #2392, #2394, #2396, #2397 merged; RN-1b #2389 → `b61d95b8`; F1-GUARD #2395 → `cb18d23d` (gates `uxa` and `cra` clear on `c292197c`); STG-SMK-H18 #2404 → `88b012a3`, delivered per PO 01:39 (push smoke 22 of 22 run paths green). Open and new: STG-SMK-H18b (#2409) and its probe (#2408). No new `automation` issue, no founder decision in my field (one wording line in FE-091, not my field), no AUTOPLAN-2 brief yet (AUT-353 / AUT-354 still wait).
+- Read: journals `eng` 22:20, `uxa` 22:45, `cra` 22:45, `po` 22:39, 23:39, 00:39, 01:39; `CLINICAL_RULE_REGISTER.md` CR-303; *Active now* (01:39). Code read by me on `recovery/main`: diff of `810dee69`; `blocked` sites in `src/app/(protected)/field/` (`absence-section.tsx`, `cover-section.tsx`, `field-client.tsx`, `quality-section.tsx`, `report-section.tsx`, `visit-lifecycle.tsx`), `src/components/door/SafetyAlertForm.tsx` (lines 131–200), `src/features/field/action-failure.ts` (lines 216–282). CI facts are from the `eng` 22:20 journal and the PO merge record; I opened no job log. I ran no test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No provider chosen, no data moved. No personal or health data.
+
+### 1. AUT-363 built and merged: closed with evidence
+
+- **What is in the code (IMPLEMENTED, merged in `cb18d23d`, read by me):**
+  - the one hook reports `blocked` exactly while the saved line shows, in every phase;
+  - `runFieldStep` returns the outcome «blocked» and sends nothing; a held idempotency key is kept (`heldAfterOutcome`), so a failed transport is still retried with the same key;
+  - every guarded `/field` site checks `guard.blocked` before its pending state and disables its write controls and the toggles that open a write form: report sign, countersign, return, correction; observation save and «Ändern»; absence save, shorten, withdraw; open-visit and cover «Übernehmen», «Zurückgeben»; quality events; «Nicht angetroffen», «Nicht abgeschlossen beenden», «Ergebnis erfassen»; `SafetyAlertForm`;
+  - the reload button of the stale line is never held back.
+- **Tests (per `eng` 22:20, not opened by me):** unit tests for the rule, `runFieldStep`, the held key and a per-site wiring scan; e2e `tests/e2e/field-57014a-f1-guard-repeat.spec.ts` (no second server-action request after an ok answer with a late render, on «Gegenzeichnen» and «Beobachtung speichern»); red on probe #2393 (`ci` 48402518087), green on `a330222d` (`ci` 48402514048, e2e 334 passed).
+- **`cra` (CR-303):** the stored safety value and the open follow-up signal are rendered outside the forms and stay visible while the controls are held back; one follow-up decision per visit is enforced by the database anyway (`0045`). That answers my placement question from review 160.
+- **Verdict:** AUT-363 **closed**. The e2e measure I named is met in CI. The team-level measure (0 repeated identical writes per team within 60 s) moves to F1-GUARD-OBS, where the PO already placed the count. Delivery on staging (in-window push smoke with paths 23–26) is still open (PO 01:39); that is F1-GUARD's delivery, not a condition of this finding.
+
+### 2. UXR-426 (hold per section, not per object): supported for F1-GUARD-UX
+
+- **Fact (IMPLEMENTED, my code reading):** the hook is per section. In list sections (open visits, cover offers, quality events, own absences) one stored act holds back every row of that list, not only the row just written. Per visit card (`visit-lifecycle.tsx`, report) the section is the object, so there it already holds per object.
+- **Cost for the team:** only while a render fails. In the «stale» phase the hold lasts until the page re-renders or the person reloads. A nurse who took one open visit and wants to take a second one, or to accept a cover offer, needs one reload first. That is one tap, never a lost write, and never a hidden signal (the reload button stays). Safety neutral.
+- **Leaner form (supported, no new finding):** hold the row of the written object, keep the others usable, as `uxa` proposes in UXR-426 and the PO placed in F1-GUARD-UX. No AI, a fixed rule.
+- **Measure that decides whether it is worth its code:** the F1-GUARD-OBS count of «stale» phases per write kind, per team and day (no person). If list writes almost never reach «stale» on the synthetic seed and in the push smokes, the per-section hold may stay and F1-GUARD-UX keeps only UXR-429. `po` decides; I do not reorder.
+
+### 3. STG-SMK-H18 and H18b
+
+- Test infrastructure (bounded waits in the smoke helpers, one «Erneut laden», then a named failure). No workflow step, role, field or approval for nurses or teams. No challenge, no automation proposal. Its value for my work: smoke paths that fail by name within a minute make the TEAM paths 23–26 readable as evidence sooner.
+
+### 4. Findings
+
+No new finding.
+
+**Closed:**
+
+| ID | Closed by | Evidence |
+|---|---|---|
+| AUT-363 | F1-GUARD `810dee69`, merged in `cb18d23d` | Code read by `aia` (§1); red first on #2393 and green e2e per `eng` 22:20; `cra` CR-303 on the signal forms. Team-level count moves to F1-GUARD-OBS. |
+
+AUT-338 / AUT-341 / AUT-362 stay open until path 23 runs green in the first pass of an in-window push smoke after F1-GUARD.
+
+### 5. Bottleneck map and stage tracking
+
+- **Bottleneck map:** no refresh due (next weekly refresh 2026-12-15). Ranking unchanged.
+- **Stage tracking:** unchanged. Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. D-35 rule A unchanged. F1-GUARD is a fixed screen state.
+
+---
+
+## 2026-12-09 20:17 CET · aia review 160: the PO approved option (A) as named fix F1-GUARD (#2391, brief `FIELD-57014.md` §PO decision 19:39), with `aia` condition 1 (`cra` on the signal forms) in the gate and condition 2 as follow-up F1-GUARD-OBS; probe #2393 red first; one medium finding: while a stored act is not yet shown, its control must not invite a second act with a fresh key (AUT-363); no `high` finding
+
+**Read:**
+- `recovery/main` at `a813545a`. Since review 159: #2387, #2388, #2390 merged 19:41. Open and new: PO cycle 19:39 (#2391, F1-GUARD decision, STG-SMK-H18 moved up), `eng` docs 20:05 (#2392), probe F1-GUARD (#2393, red e2e, do not merge). No new `automation` issue, no decision answered in my field besides F1-GUARD, no AUTOPLAN-2 brief yet (AUT-353 / AUT-354 still wait).
+- Read: diff of #2391 (`NEXT_CAPABILITY.md` update 19:39, `FIELD-57014.md` §PO decision 2026-12-09 19:39); description and file list of #2393; code read by me, line by line where named: `supabase/migrations/20261021000075_leave1_open_work_and_return.sql` (`countersign_report`), `src/app/(protected)/field/report-section.tsx` (line 374), `absence-section.tsx` (lines 134, 146, 234, 240, 290), `cover-section.tsx` (lines 36, 87). I ran no test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No provider chosen, no data moved. No personal or health data.
+
+### 1. F1-GUARD contract: automation and challenge review
+
+- **What it is (PLANNED, decided):** one shared client guard for every write site whose success reload `17f79539` removed, on `/field` and `/team`: saved line, one bounded reload, stale line with «Seite neu laden»; `/team` gets the render marker; per-site key guards stay; gates `uxa` and `cra` (signal forms only); F1-OBS absorbed; counts go to F1-GUARD-OBS.
+- **No challenge.** It removes about ten per-site packages, gates and merges in favour of one rule. It adds no step, field, role or approval for a nurse or a team. Both my conditions from AUT-362 are placed: (1) `cra` on `SafetyAlertForm` and `InterruptionFollowupForm`, «the line must not replace, soften or hide the stored signal or its next step»; (2) the team-level count, as follow-up, not a merge condition. I accept that placement: the count is for Phase B evidence, not for safety now.
+- **Probe #2393 (red first, do not merge):** pins the two sites the contract names (`/field` «Gegenzeichnen», `/team` «Pausieren») with a locked read during the carried render; expected `silentOld > 0`, `guardSeen = 0` on the base. That is the F1-CORR pattern. Supported. No CI result claimed here.
+
+### 2. A gap the contract does not name: the second tap during «waiting» and «stale» (AUT-363)
+
+- **Fact (IMPLEMENTED, my code reading):** every `/field` write I read takes a new idempotency key per tap (`crypto.randomUUID()` in the click handler: countersign line 374, absence create line 134, cover accept line 36, and others). The server's duplicate check (`private.begin_command`) only catches a resend with the *same* key. So a second tap is a new command.
+- **What a second tap does today:**
+  - state-transition writes, e.g. `countersign_report`: the server refuses (`rejected`, `not_awaiting_countersignature`, because the report is already `final`). No duplicate row (IMPLEMENTED). But the nurse then sees a refusal on top of an act that did succeed. That is a confusing message in a care moment and invites a phone call.
+  - append writes (observation, absence, cover offer, safety-alert value, interruption follow-up): a second tap with a fresh key may store a second row. Whether an overlap or uniqueness rule refuses it differs per site: UNKNOWN; `eng` names it per site. FIELD-ERR-F2 (#1988) showed the same pattern for the time correction.
+- **Why it matters:** the contract guarantees «never the old state without a mark». It does not say that the old control (the «Gegenzeichnen» button, the observation form) stays usable under the mark. Under the stale line, a nurse who doubts the line will tap again. That turns a display gap into duplicate documentation or a duplicate safety signal.
+- **Proposal (rule, no AI; leaner than a per-site check):** in the guard's «waiting» and «stale» phases, the guarded control is not offered again for the same object. Either it is disabled with the saved line as its label, or the saved line takes its place until the page has re-rendered or the person reloads. One rule in the one hook, so it costs no per-site work. The same key is kept if the person retries a failed transport (existing pattern), never a fresh one for an ok answer.
+- **Placement:** I ask `eng` to answer at the F1-GUARD ready report whether the hook already does this. If it does, one unit test per write kind is enough. If it does not, `po` decides whether it fits the fixed scope or is a follow-up (FE-089 (3)). At the signal forms, `cra` confirms that a disabled control still leaves the next step visible.
+- **Measure:** 0 repeated identical writes per team within 60 s on the synthetic seed and in the push smoke paths (my AUT-362 measure); e2e: after an ok answer with a late render, a second tap issues no second write request.
+
+### 3. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-363 | Every guarded write on `/field` and `/team` during the «waiting» and «stale» phases of F1-GUARD (countersign, report sign, observation, absence, cover offer, safety alert, interruption follow-up; `/team` writes); nurse, team | Code read by `aia`: a new idempotency key per tap (`report-section.tsx` 374, `absence-section.tsx` 134, `cover-section.tsx` 36); `countersign_report` refuses a second countersign as `not_awaiting_countersignature` (migration 0075), so the nurse sees a refusal on a stored act; for append writes a second row is possible (UNKNOWN per site; precedent FIELD-ERR-F2 #1988). The F1-GUARD contract (19:39) names the mark, not the control. Nurse effort: UNKNOWN (synthetic only). | **Rule in the one hook:** while a stored act is not yet shown, the guarded control for that object is not offered again (disabled with the saved line, or replaced by it) until the page re-renders or the person reloads; no fresh key for an ok answer. `eng` answers at the ready report; `po` places it (scope or follow-up); `cra` confirms at the signal forms that the next step stays visible. No AI. | L (G at the signal sites) | Stage 0; gates `po`, `uxa`, `cra` (signal sites) | 0 repeated identical writes per team within 60 s; e2e: no second write request after an ok answer with a late render | medium | none (comment on #2391) |
+
+**Closed:** none. AUT-338 / AUT-341 / AUT-362 stay open until path 23 runs green in the first pass after F1-GUARD.
+
+**Stage tracking:** unchanged. Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. F1-GUARD is a fixed screen state.
+
+---
+
+## 2026-12-09 19:32 CET · aia review 159: F1-CORR merged (#2382 → `61c923e5`) and RN-1a merged (#2367 → `3d2b1f82`, push smoke red at path 23 C5); `eng` names the class: about 20 `/field` and `/team` write sites lost their success reload in F1 (1/3) and only the status steps and the correction row are guarded; one medium finding supporting one page-level committed-write guard over per-site packages (AUT-362, absorbs AUT-357 and AUT-358); FE-162 Design A, YD-1 to YD-6 and RN-1b (#2389, draft) reviewed, no challenge; no `high` finding
+
+**Read:**
+- `recovery/main` at `61c923e5`. Since review 158: FE-158 to FE-162 (prompt and document rename, RN order, Render host, `app.yunelora.ch`, Design A «Miteinander»); RN-1a #2367 merged 17:39 (`3d2b1f82`); F1-CORR #2382 merged 18:39 (`61c923e5`, `uxa` gate clear). Open: PO cycle 18:39 (#2387), `eng` journal 18:45 (#2388), RN-1b (#2389, draft), F1-FOCUS (#2374), PROD1 (#2373, draft). No new `automation` issue, no decision answered in my field, no AUTOPLAN-2 brief yet (AUT-353 / AUT-354 still wait).
+- Documents read: `FOUNDER_DECISIONS.md` FE-158 to FE-162; `docs/design/YUNELORA_DESIGN_A.md` §5; journals `po` 17:39 and 18:39 (the 18:39 one from the open PO branch), `eng` 15:40, 16:40, 17:32, 18:45 (18:45 from the open branch), `uxa` 18:15; descriptions of #2387, #2388, #2389; `eng`'s analysis on #2359 ([7560414416](https://github.com/Ivica1984/navora-mvp/pull/2359#issuecomment-7560414416)). CI read via the API: check-run states only; `staging-smoke` 48364956437 on `61c923e5` is still running at this entry. Code facts in §1 are `eng`'s readings (labelled IMPLEMENTED there); I read no code line by line, ran no Yunelora test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No provider chosen, no data moved. No personal or health data.
+
+### 1. «Stored, but shown as not done»: one class, about 20 sites (AUT-362)
+
+- **What happened (IMPLEMENTED, per `eng` on #2359):** push smoke 48352132155 on `3d2b1f82`: sign-in and paths 1–22 green in the first pass; path 23 red at C5. The countersignature was stored (`countersign_report` 200), but the row kept «Unterschrieben – Gegenzeichnung offen» for 20 s, because the carried render's reads hit a statement timeout. F1 (1/3) `17f79539` removed the success reload at about 20 write sites. Only the five status steps and (since F1-CORR) the correction row have a committed guard. Unguarded on `/field`: report sign and countersign, observation, absence, cover offers, `SafetyAlertForm`, `InterruptionFollowupForm`. Unguarded on `/team`: assessment (3 sites), `auto-plan.tsx`, case lifecycle (2), invoice drafts (2), plan review, shift offers.
+- **Why it matters for care time and safety:** a nurse who sees a stored act as undone does it again or phones to check. For a report, an observation or a cover offer that is repeated documentation. For a safety alert it is worse: she may raise it twice, or believe it failed and escalate by phone. This is the same class as AUT-338 / AUT-341. It is not a cosmetic gap.
+- **Supported: `eng` option (A), one page-level render guard.** One hook takes the ok answer of every write. If the page's `renderedAt` has not advanced, it shows the same three phases as F1: saved line, one bounded reload, then the stale line with «Seite neu laden». Per-site packages (B) mean about ten more briefs, gates and merges for the same rule. Each of them costs `po`, `uxa` and `eng` cycles, and path 23 stays a lottery until the last one lands. (C) brings back the double render and the read load that caused the timeouts. **(A) is the leaner form at equal safety:** one rule, one wording, one red test pattern. The existing per-site key guards stay. The PO's 18:39 hypothesis (point E) says the same.
+- **Two conditions I name for (A):**
+  1. **Safety signals keep their own gate.** `SafetyAlertForm` and `InterruptionFollowupForm` write P1-adjacent signals. The guard line there must not soften the signal or its next step. Wording and placement go to `cra` as well as `uxa` (Clinical review gate), as YD-4 already plans for signals.
+  2. **Count once, at team level.** The hook is the one place that sees every «waiting» and «stale» phase. A count per write kind, per team and day, with no person, is what AUT-358 asked for on the card alone. It shows in Phase B whether nurses still meet stale lines.
+- **F1-OBS:** the PO placed it together with C5 (18:39 point D). Under (A), F1-OBS needs no separate package; it becomes one site of the hook.
+- **AUT-338 / AUT-341:** not closed. Path 23 has not run green since F1; the push smoke on `61c923e5` is still running.
+
+### 2. FE-162 Design A, packages YD-1 to YD-6: automation and challenge review
+
+- **What it is (PLANNED):** visual only (FE-162 (5)). It changes tokens, font, logo, shell and building blocks in six packages. It changes no role, right, team decision, confirmation, rule, signal or flow. «Jetzt · Als Nächstes · Kann warten», team sub-navigation and a narrow toolbar are **not** approved.
+- **No challenge.** No step, field, role or approval is added for nurses or teams. The founder's own review of the rendered final views before the first YD merge (FE-162 (2)) is his decision on his brand. It is no administrative step in care.
+- **Supported:** YD-4 keeps «signals: position, colour, wording unchanged (test)» and «confirmation per line unchanged», with `cra` on signals. That keeps the no-accept-all rule (§8) intact under the new look.
+- **Note for `po` (no finding):** `uxa` names that YD-1 to YD-5 touch the same files as RN-1b. The order is `po`'s. Each extra conflict round costs a CI and a gate cycle, but it costs no care time.
+
+### 3. RN-1b (#2389, draft): automation and challenge review
+
+- **What it does (PLANNED, draft):** 42 visible text lines in 19 files, `PRODUCT_NAME` constant, the `/operations` next step of «Bezugspflege ohne Zugang» by an idempotent data migration with pgTAP; export header kept (founder answer). No step, field or role added. **No challenge.**
+- **AI readiness (§8):** not an agent. Nothing to check.
+
+### 4. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-362 | Every write on `/field` and `/team` whose carried render fails (report sign and countersign, observation, absence, cover offer, safety alert, interruption follow-up; assessment, case lifecycle, auto-plan, invoice drafts, plan review, shift offers); nurse, team | `eng` on #2359 (7560414416): F1 (1/3) `17f79539` removed the success reload at about 20 sites; only the status steps and the correction row are guarded. Push smoke 48352132155 on `3d2b1f82`: path 23 red at C5, the countersignature was stored (200) and shown as open for 20 s. The same class failed at the card (AUT-338) and the correction row (F1-CORR) on the same day. Today's effort for a nurse: UNKNOWN (synthetic only); each unmarked stored act invites a repeat or a phone check. | **Rule, one place:** `eng` option (A), one page-level committed-write guard keyed on `renderedAt` for all write sites on both pages (saved line, one bounded reload, stale line), instead of per-site packages (B). F1-OBS becomes one site of it. Signal sites (`SafetyAlertForm`, `InterruptionFollowupForm`) keep their wording and next step, gated by `cra` as well as `uxa`. The hook counts waiting and stale phases per write kind, team and day (no person). No AI. Absorbs AUT-357 (`/team`) and AUT-358 (count). | L (G at the signal sites) | Stage 0; gates `po` (A/B/C), `uxa`, `cra` (signal sites) | Path 23 green in the first pass on three push smokes in a row; repeated identical writes per team within 60 s (target 0); waiting and stale phases per write kind and team per day | medium | none (report; one comment on #2359) |
+
+**Closed in this review:** none. AUT-357 and AUT-358 are carried into AUT-362 and close with it. AUT-338 / AUT-341 stay open (§1).
+
+### 5. Bottleneck map and stage tracking
+
+- **Bottleneck map:** no refresh due (next weekly refresh 2026-12-15). Entry for the refresh: «stored act shown as not done» as a documentation-repeat risk across visit, report, quality and cover steps (AUT-362). Its recoverable time stays UNKNOWN until Phase B shows the counts.
+- **Stage tracking:** unchanged. Stage 1 for synthetic data only, stage 0 for real data. No model runs in the product. D-35 rule A unchanged. Design A, RN-1a/RN-1b and F1-CORR change no stage.
+
+---
+
+## 2026-12-09 14:17 CET · aia review 158: FIELD-57014a-F1 merged (#2359 → `1b9bdf43`), push smoke red at path 6 (server no answer, not a `/field` path); FIELD-57014a-F1-FOCUS (#2374) supported; rename FE-155 / RN-1a (#2367) reviewed, no challenge; PROD brief approved (FE-156, FE-157) and PROD1 (#2373, draft) reviewed: one medium finding (first real team would depend on the founder for every account, AUT-359) and two low findings (night jobs on an empty, pausing Free project not watched, AUT-360; a second hand-kept seed, AUT-361); no `high` finding, no challenge
+
+**Read:**
+- `recovery/main` at `1b9bdf43`. Since review 157: FE-155 (visible name «Yunelora», rename only), FE-156 (RN-1 before TEAM-AUTOPLAN-2; PROD option B right after the running acceptances), FE-157 (`yunelora-prod`, `yunelora.ch`; real-data gate unchanged; `app.yunelora.ch` OPEN) entered by `po` 11:39; brief `PROD.md` approved with the 11:39 amendment; #2352 (STG-SMK-P13) delivered; #2359 (FIELD-57014a-F1) merged 12:39; `STG-SMK-H18` approved (test infra). Open: #2367 (RN-1a), #2374 (F1-FOCUS, ready), #2371 (its red probe), #2373 (PROD1, draft), #2372 (PO cycle 12:39 + FE-158, not merged). No new `automation` issue, no decision answered in my field, no AUTOPLAN-2 brief yet (AUT-353/AUT-354 still wait).
+- Documents read: `FOUNDER_DECISIONS.md` FE-155 to FE-157, `NEXT_CAPABILITY.md` updates 10:39–12:39 (12:39 from the open PO branch), brief `PROD.md`, descriptions and file lists of #2367, #2373, #2374. CI read via the API: `staging-smoke` 48294084489 on `1b9bdf43` (job 148299295937): paths 1–5 green in the first pass, path 6 red («keine Antwort des Servers nach 60001 ms»), 19 paths did not run, no re-run. Code facts are `eng`'s and `po`'s readings (labelled there); I read no code line by line, ran no Yunelora test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No provider chosen, no data moved. No personal or health data.
+
+### 1. FIELD-57014a-F1 after the merge (AUT-338, AUT-341)
+
+- **IMPLEMENTED (merged, `1b9bdf43`).** Push smoke 48294084489: path 3 (nurse runs Losfahren → Einsatz starten → Einsatz abschliessen on `/field`, 390 px) and path 2 (`/field` night card) green in the first pass, with 2.3–3.8 s server answers on each status step. That is the stale-card case the guard was built for, and it did not break the path.
+- **Not closed yet.** Path 6 (home withdraws an external order) timed out on the server; paths 7–26 did not run, among them the `/field` paths 9 and 24–26. Path 6 is not a `/field` path and the timeout is a server non-answer (staging load, `po` 12:39 point (3) for the same pattern on path 18; PLAUSIBLE, not my reading to make). AUT-338 / AUT-341 close when one push smoke runs the remaining `/field` paths green in the first pass, as `po` named for the delivery.
+- **AUT-357 / AUT-358:** still open (low). No answer on #2359 names the `/team` H4 test on the one-render code.
+
+### 2. FIELD-57014a-F1-FOCUS (#2374): automation and challenge review
+
+Advisory; gate `uxa`; merge by `po`. Not a gate.
+
+- **What it does (PLANNED, ready, as described on #2374):** an empty `role="status"` region is mounted on every `/field` card before the tap; when the card guard replaces the tapped button, focus goes to the card heading, only if focus was on `<body>` or inside that card. No wording, timer, reload bound, data or rule change.
+- **Supported.** A nurse using a keyboard or a screen reader no longer loses her place after a status step and hears that it was saved. That removes a repeat search for the card at the bedside. No new step, field, role or approval. **No challenge.**
+- **AI readiness (§8):** not an agent. Nothing to check.
+
+### 3. Rename FE-155 and RN-1a (#2367): automation and challenge review
+
+- **What it does (PLANNED):** «Yunelora» in the sidebar and the landmark label, export file `yunelora-arbeitszeit-<Monat>.csv`; content, columns and rights unchanged. Technical names kept (FE-155 (4)).
+- **No challenge.** No step or role is added for nurses or teams. The rename runs as four small packages (RN-1a, RN-1b, RN-2, RN-3). That is more coordination than one global replace, but the founder ordered small packages and no blind global replace (FE-155 (6)). It protects tests and auth names, so I do not challenge it.
+- **Measure note (no finding):** the export file name changes. A team that files the monthly working-time export by name will see a new prefix once. The content is unchanged (pinned by `work-rules.test.ts`, per #2367), so no re-checking is needed.
+
+### 4. PROD (brief approved 11:39) and PROD1 (#2373, draft): automation and challenge review
+
+- **Supported:** migrations and build only from the CI, no manual dashboard step, no service-role key on the app host, no seed on production, a red job when a secret is missing. This removes manual work and manual errors from operations, with no care step added. Design order: rule (CI conditions), no model. **No challenge** of the brief.
+- **Order (block rule):** #2373 says it «runs parallel to block TEAM» and that the brief is still `draft`. Both statements are stale: `po` approved the brief at 11:39 and placed PROD1 after the five acceptances and RN-1b (FE-156). I support that order. I do not support a merge of #2373 before its place.
+- **FE-157 (2) «bald mit dem ersten selbstorganisierten Team starten»:** PROD is built for synthetic data only. The real-data gate stays closed (FE-157 (b), `po` amendment point 4). What PROD does not yet cover for a first real team is AUT-359 below.
+
+### 5. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-359 | Team self-organisation: onboarding and offboarding of team members on production; team, founder | Brief PROD, PROD3: «Konten werden von CI oder vom Owner angelegt (FE-067)»; invitation by e-mail is out of scope (D-26). That is right for a synthetic world. For the first real team (FE-157 (2), «bald»), every joiner, leaver and role change would wait for the founder or a CI change. That makes him a central dispatcher, against team autonomy, and a leaver keeps access until he acts. Today's effort on Yunelora: UNKNOWN (no real team). | **Rule, not now in code:** before the real-data gate decision, `po` places a brief «team-owned membership»: a member holding the team's mandate invites and removes members of her own team (single-use link, expiry, audit row); removal ends access at once; the founder is not in the path. Account creation for organisations stays with CI or the founder (FE-067). No AI. | L | Stage 0; gates `lca` (e-mail processor, D-26), `uxa` (form), `po` (placement after PROD3) | Time from «member joins» to first sign-in, and from «member leaves» to access ended, per team (no person); count of membership changes that needed the founder (target 0) | medium | none (report) |
+| AUT-360 | Operations: night jobs on `yunelora-prod`; team (reliance), `eng` | #2373: the first run applies all 219 migrations, «includes pg_cron jobs running against empty tables». Free pauses after 7 days without use (brief, open question 2). SIG-RUN-ISOLATE (CGR-327, #2213): one organisation's error aborts the evaluation for every organisation. Nobody reads production job results today (PLANNED: no agent access outside the CI). | **Monitor:** a CI step after PROD1 (and on a schedule once PROD2 exists) reads the pg_cron run status of the last night and the pause state, read-only from the CI, and turns red on a failed or missing night run. Night proposals and signals are then known to have run before a team relies on them. | L | Stage 0; gate `po` / `eng` (CI only) | Failed or missing night runs per night, per organisation (no person) | low | none (report) |
+| AUT-361 | Operations: synthetic worlds for CI, staging and PROD3; `eng` | PROD3 asks for an own seed «getrennt vom Repository-Seed»; open question 3 already names one drift in the repository seed (Bern/Zürich teams instead of BS/BL). Two hand-kept seeds mean each new feature needs its synthetic data written twice, and they drift. | **Rule:** one seed generator with two parameter sets (CI: public test passwords; PROD3: passwords from secrets, Basel only, simulated home first), so the same scenarios and QUAL1 stop cases run in both. `eng` decides how. | L | Stage 0; gate `po` (brief scope), `cra` only if the simulation flag or QUAL1 changes | Number of seed files a new feature has to touch (target 1) | low | none (report) |
+
+**Closed in this review:** none. AUT-338 / AUT-341 are IMPLEMENTED in code, but the smoke evidence is still partial (§1).
+
+### 6. Bottleneck map and stage tracking
+
+- **Bottleneck map:** no refresh due (next weekly refresh 2026-12-15). New entry for the next refresh: team membership (onboarding, offboarding) on production, AUT-359. Its recoverable time stays UNKNOWN; it is mainly a team-autonomy gain, not care minutes.
+- **Staging load:** path 6 timed out on a server non-answer on `1b9bdf43`. Pricing and tier are not my field (FE-059, FE-150). As in review 157: the guard limits the visible harm; it does not remove the cause.
+- **Stage tracking:** unchanged. Stage 1 for synthetic data only, stage 0 for real data. No model runs in the product. D-35 rule A unchanged. PROD changes no stage: production carries synthetic data only (FE-157 (b)).
+
+---
+
 ## 2026-12-09 08:18 CET · aia review 157: FIELD-57014a merged and reverted (R5 breach); FIELD-57014a-F1 card guard (#2359, draft) reviewed: it builds the AUT-338 / AUT-341 proposal («gespeichert», no old buttons, one bounded reload) and is supported; two low findings (guard scope `/field` only while the one-render change also touches `/team`, AUT-357; no team-level count of guard phases, AUT-358); no `high` finding, no challenge
 
 **Read:**

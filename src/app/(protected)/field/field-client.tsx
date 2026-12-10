@@ -71,7 +71,7 @@ import { catchInterruption, correctionIntent, fieldStateKey, heldAfterOutcome, k
 import { runVisitAction } from "@/features/field/visit-action";
 import InterruptedAlert from "./interrupted-alert";
 import CommittedLine, { useCommittedFocus, useCommittedGuard } from "./committed-line";
-import type { FieldCommitted } from "@/features/field/committed-guard";
+import { committedAt, correctionGuardKey, type CorrectionTarget, type FieldCommitted } from "@/features/field/committed-guard";
 import type { CountersignItem, DoorNote, ReturnedItem, SafetyAlert, SafetyAlertHistoryEntry, TeamOpenReport } from "@/features/field/queries";
 import { AccessRow, SafetyAlertRow } from "@/components/door/SafetyAlertForm";
 import type { CoverOffer, MyCover } from "@/features/cover/queries";
@@ -97,6 +97,7 @@ import { placeLine } from "@/features/field/place";
 import { TAKE_HEADING, takeBlocksLine, visitHeading } from "@/features/field/heading";
 import { TAKE_ENDED_STATUS, takeEndedText } from "@/features/field/take-end";
 import { TAKE_CANNOT_GO_LINE, fieldMoreItems, showTakeCannotGoLine } from "@/features/field/more-actions";
+import { RenderMarkerProvider, WriteCommittedLine, useWriteGuard, type WriteGuard } from "@/lib/ui/write-guard";
 
 type Props = {
   day: string;
@@ -196,6 +197,8 @@ export default function FieldClient({ day, renderedAt, isToday, today: todayProp
   }, [movedId]);
 
   return (
+    // F1-GUARD: the render marker for the committed-write guard of every write site on the page.
+    <RenderMarkerProvider marker={renderedAt}>
     <div className="min-h-screen bg-stone-100 text-emerald-950">
       <header className="sticky top-0 z-10 bg-emerald-950 px-4 pb-4 pt-3 text-white shadow-md">
         <div className="mx-auto flex max-w-xl flex-wrap items-center justify-between gap-x-2 gap-y-1">
@@ -421,6 +424,7 @@ export default function FieldClient({ day, renderedAt, isToday, today: todayProp
         </p>
       </main>
     </div>
+    </RenderMarkerProvider>
   );
 }
 
@@ -686,7 +690,7 @@ function VisitCard({
 
       <InterruptedAlert interruption={interrupted} currentKey={interrupted?.scope === "report" ? reportKey : visitKey} className="mt-3" />
 
-      <CommittedLine committed={committedNow} className="mt-3" />
+      <CommittedLine committed={committedNow} className="mt-3" mountedRegion />
 
       {error && (
         <p role="alert" data-testid="command-error" className="mt-3 rounded-lg border border-amber-800 bg-amber-50 p-3 text-sm font-semibold text-stone-900">
@@ -809,6 +813,8 @@ function Observations({
 
 function ObservationEntry({ visitId, note, locked, notesKey }: { visitId: string; note: FieldNote; locked: boolean; notesKey: string }) {
   const [editing, setEditing] = useState(false);
+  // F1-GUARD: the change form closes after an ok answer; the entry shows the saved line until the carried render lands.
+  const guard = useWriteGuard();
   if (editing) {
     return (
       <ObservationForm
@@ -818,11 +824,13 @@ function ObservationEntry({ visitId, note, locked, notesKey }: { visitId: string
         initialContent={note.content}
         initialHandover={note.for_handover}
         onDone={() => setEditing(false)}
+        guard={guard}
       />
     );
   }
   return (
     <div className="rounded-lg bg-stone-50 p-2">
+      <WriteCommittedLine guard={guard} className="mb-1" />
       <p className="whitespace-pre-wrap">{note.content}</p>
       {/* OBS1-1/-4: a recorded fact in `info` tone; the observation is never hidden or reordered by it. */}
       {showsQualificationMarker(note.author_qualification_missing) && (
@@ -836,7 +844,7 @@ function ObservationEntry({ visitId, note, locked, notesKey }: { visitId: string
         </p>
         {/* CGR-01: only the author changes her observation; a colleague adds her own. */}
         {note.own && !locked && (
-          <button type="button" onClick={() => setEditing(true)} className="min-h-11 shrink-0 px-2 font-semibold underline underline-offset-4">
+          <button type="button" onClick={() => setEditing(true)} disabled={guard.blocked} className="min-h-11 shrink-0 px-2 font-semibold underline underline-offset-4 disabled:opacity-60">
             Ändern
           </button>
         )}
@@ -852,6 +860,7 @@ function ObservationForm({
   initialContent = "",
   initialHandover = false,
   onDone,
+  guard: outer,
 }: {
   visitId: string;
   supersedesId: string | null;
@@ -859,6 +868,8 @@ function ObservationForm({
   initialContent?: string;
   initialHandover?: boolean;
   onDone?: () => void;
+  /** F1-GUARD: the guard of the entry around the form, when the form closes after an ok answer. */
+  guard?: WriteGuard;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -867,6 +878,10 @@ function ObservationForm({
 
   // FIELD-ERR-F2: an observation that threw; `key` is the list of observations this card showed then.
   const [interrupted, setInterrupted] = useState<StepInterruption | null>(null);
+  // F1-GUARD (F1-OBS absorbed): after an ok observation, the saved line while the carried render has not landed. A change
+  // form closes on success, so it reports to the entry's guard instead of its own.
+  const own = useWriteGuard();
+  const guard = outer ?? own;
 
   async function save(form: FormData) {
     const outcome = await runFieldStep(
@@ -879,7 +894,7 @@ function ObservationForm({
         supersedesId,
         idempotencyKey: crypto.randomUUID(),
       }),
-      { setPending, setError, setInterrupted, refresh: () => router.refresh() },
+      { setPending, setError, setInterrupted, refresh: () => router.refresh(), guard },
     );
     if (outcome.kind !== "done") return;
     setFormKey((k) => k + 1); // clears the form for the next observation
@@ -913,6 +928,7 @@ function ObservationForm({
         <span>Für die Übergabe markieren</span>
       </label>
       <InterruptedAlert interruption={interrupted} currentKey={notesKey} />
+      <WriteCommittedLine guard={guard} />
       {error && (
         <p role="alert" data-testid="command-error" className="rounded-lg border border-amber-800 bg-amber-50 p-2 font-semibold text-stone-900">
           {error}
@@ -921,7 +937,8 @@ function ObservationForm({
       <div className={`grid gap-2 ${onDone ? "grid-cols-2" : ""}`}>
         {/* UX1-7: the always-open "Neue Beobachtung" form is an outline button, so the card keeps one filled button (its
             status action); the opened "Beobachtung ändern" form keeps its filled submit. */}
-        <button type="submit" disabled={pending} className={onDone
+        {/* AUT-363: held back while the saved line shows, so the stored observation is not sent a second time. */}
+        <button type="submit" disabled={pending || guard.blocked} className={onDone
           ? "min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60"
           : "min-h-11 rounded-lg border-2 border-emerald-800 bg-white font-bold text-emerald-900 disabled:opacity-60"}>
           {pending ? "Wird gespeichert …" : supersedesId ? "Änderung speichern" : "Beobachtung speichern"}
@@ -971,6 +988,13 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
   const eventKey = fieldStateKey(event.at, event.corrected, event.recorded_at, event.reason);
   // PO amendment 09:39, decision 1 (a): one key per correction intent, kept until a definitive answer.
   const heldKey = useRef<HeldIntentKey | null>(null);
+  // F1-CORR (PO 2026-12-09 15:39): an ok correction, with the row's stored key at the tap and the values it stored. While
+  // the row still shows that key (and not yet the stored correction), the guard line marks it: one bounded reload, then
+  // the stale line with the reload button. Never the old time without a mark.
+  const [committed, setCommitted] = useState<FieldCommitted | null>(null);
+  const [target, setTarget] = useState<CorrectionTarget | null>(null);
+  // FIELD-57014a bounded-reload: at most one reload, only if the carried render has not arrived after the bound.
+  const committedNow = useCommittedGuard(committed, setCommitted, correctionGuardKey(eventKey, event, target), () => router.refresh());
 
   async function save(form: FormData) {
     if (!event.id) return;
@@ -984,6 +1008,7 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
     const eventId = event.id;
     const held = keyForIntent(heldKey.current, correctionIntent(eventId, correctedAt, reason), () => crypto.randomUUID());
     heldKey.current = held;
+    setCommitted(null);
     const outcome = await runFieldStep(
       "correct_time",
       eventKey,
@@ -993,6 +1018,9 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
     heldKey.current = heldAfterOutcome(held, outcome);
     if (outcome.kind !== "done") return;
     setEditing(false);
+    // F1-CORR: no second refresh (57014a: one render per write); the guard reloads once only if the carried render is late.
+    setTarget({ at: correctedAt, reason });
+    setCommitted(committedAt("correct_time", eventKey, true));
   }
 
   return (
@@ -1008,7 +1036,7 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
             </span>
           )}
         </p>
-        {!editing && !locked && event.id && (
+        {!editing && !locked && event.id && !committedNow && (
           <button
             type="button"
             onClick={() => setEditing(true)}
@@ -1018,6 +1046,7 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
           </button>
         )}
       </div>
+      <CommittedLine committed={committedNow} testId="correction-committed" className="mt-2" />
       {editing && (
         // AUT-256 / FIELD-ERR-F2: submitted without a form action, so the typed reason stays after a throw or refusal.
         <form method="post"

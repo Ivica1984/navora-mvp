@@ -8,7 +8,7 @@ import {
 
 describe("SIG2-8: the push payload", () => {
   it("is the one fixed text and the /field link, nothing else", () => {
-    expect(PUSH_TEXT).toBe("NAVORA: Ein Sicherheitssignal wartet auf dich.");
+    expect(PUSH_TEXT).toBe("Yunelora: Ein Sicherheitssignal wartet auf dich.");
     expect(PUSH_URL).toBe("/field?von=push");
     expect(JSON.parse(PUSH_PAYLOAD)).toEqual({ text: PUSH_TEXT, url: PUSH_URL });
   });

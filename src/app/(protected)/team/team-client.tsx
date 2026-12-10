@@ -79,6 +79,7 @@ import HintsUnavailableNotice from "@/components/visits/HintsUnavailableNotice";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 import { markCommittedWrite, useElapsed } from "@/lib/ui/committed-write";
 import { StaleViewLine } from "@/components/layout/stale-view-line";
+import { RenderMarkerProvider, WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 import { OFFER_DECLINED_LINE, OFFER_TAKEN_LINE, STALE_AFTER_WRITE_SECONDS, WRITE_UNKNOWN_LINE } from "@/lib/ui/stale-view-text";
 
 function hoursSince(iso: string) {
@@ -111,6 +112,7 @@ export default function TeamClient({
   shiftOffers = [],
   invoiceDrafts = [],
   teamPrices = [],
+  renderedAt,
 }: {
   offers: TeamOffer[];
   cases: TeamCase[];
@@ -153,6 +155,8 @@ export default function TeamClient({
   invoiceDrafts?: TeamInvoiceRow[];
   /** BK-f (0155): the current price per hour of each of the caller's teams. */
   teamPrices?: TeamPriceRow[];
+  /** F1-GUARD: the instant the server rendered the page (the render marker of the committed-write guard). */
+  renderedAt?: number;
 }) {
   const suggestionsEntry = suggestionsLink(openSuggestions);
   const gpByCase = latestNoticeByCase(gpNotices);
@@ -163,6 +167,8 @@ export default function TeamClient({
   const run = useSignalRunState(runState);
 
   return (
+    // F1-GUARD: the render marker for the committed-write guard of every write site on the page.
+    <RenderMarkerProvider marker={renderedAt}>
     <div className="min-h-screen bg-stone-100 text-emerald-950">
       <header className="bg-emerald-950 px-4 pb-4 pt-3 text-white">
         <div className="mx-auto flex max-w-xl flex-wrap items-center justify-between gap-1">
@@ -271,6 +277,7 @@ export default function TeamClient({
         </p>
       </main>
     </div>
+    </RenderMarkerProvider>
   );
 }
 
@@ -679,12 +686,17 @@ function ReviewTask({ caseId, reason, facts }: { caseId: string; reason: string 
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
+  const guard = useWriteGuard();
   async function done() {
+    if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
     setPending(true);
     setError(null);
+    const tap = guard.tap();
     const result = await completeCaseTask({ caseId, kind: "review_after_pause", idempotencyKey: crypto.randomUUID() });
     setPending(false);
     if (!result.ok) setError(result.error);
+    else guard.committed(tap);
   }
   return (
     <li data-testid="review-after-pause" className="grid gap-1">
@@ -697,10 +709,11 @@ function ReviewTask({ caseId, reason, facts }: { caseId: string; reason: string 
           </span>
         </span>
       )}
-      <button type="button" onClick={done} disabled={pending || !hydrated} className="justify-self-start min-h-11 px-1 font-semibold underline underline-offset-4 disabled:opacity-60">
+      <button type="button" onClick={done} disabled={pending || guard.blocked || !hydrated} className="justify-self-start min-h-11 px-1 font-semibold underline underline-offset-4 disabled:opacity-60">
         {pending ? "Wird gespeichert …" : "Entschieden – erledigt"}
       </button>
       {error && <ErrorText message={error} />}
+      <WriteCommittedLine guard={guard} />
     </li>
   );
 }
@@ -711,6 +724,8 @@ function GpInformedTask({ caseId }: { caseId: string }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
+  const guard = useWriteGuard();
   const field = "min-h-11 rounded-lg border border-stone-300 bg-white px-2";
 
   async function save(form: FormData) {
@@ -721,14 +736,17 @@ function GpInformedTask({ caseId }: { caseId: string }) {
       setError(problem === "future" ? GP_MESSAGES.future : GP_MESSAGES.invalid);
       return;
     }
+    if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
     setPending(true);
     setError(null);
+    const tap = guard.tap();
     const result = await recordGpInformed({ caseId, informedOn, channel, idempotencyKey: crypto.randomUUID() });
     setPending(false);
     if (!result.ok) {
       setError(result.error);
       return;
     }
+    guard.committed(tap);
     setOpen(false);
   }
 
@@ -736,7 +754,7 @@ function GpInformedTask({ caseId }: { caseId: string }) {
     <li data-testid="inform-gp-task" className="grid gap-1">
       <span>☐ {TASK_LABEL.inform_gp}</span>
       {!open ? (
-        <button type="button" onClick={() => setOpen(true)} className="justify-self-start min-h-11 px-1 font-semibold underline underline-offset-4">
+        <button type="button" onClick={() => setOpen(true)} disabled={guard.blocked} className="justify-self-start min-h-11 px-1 font-semibold underline underline-offset-4 disabled:opacity-60">
           Informiert – erfassen
         </button>
       ) : (
@@ -756,7 +774,7 @@ function GpInformedTask({ caseId }: { caseId: string }) {
             </div>
           </fieldset>
           <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-emerald-800 px-4 font-semibold text-white disabled:opacity-60">
+            <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 px-4 font-semibold text-white disabled:opacity-60">
               {pending ? "Wird gespeichert …" : "Informiert speichern"}
             </button>
             <button type="button" onClick={() => setOpen(false)} className="min-h-11 px-2 font-semibold underline underline-offset-4">
@@ -767,6 +785,7 @@ function GpInformedTask({ caseId }: { caseId: string }) {
         </form>
       )}
       {error && <ErrorText message={error} />}
+      <WriteCommittedLine guard={guard} />
     </li>
   );
 }
@@ -776,13 +795,17 @@ function Continuity({ teamCase, members, continuity }: { teamCase: TeamCase; mem
   const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
+  const guard = useWriteGuard();
   const hasPrimary = !!teamCase.primary_nurse_id;
   const field = "min-h-11 rounded-lg border border-stone-300 bg-white px-2";
 
   async function save(form: FormData) {
+    if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
     setPending(true);
     setError(null);
     const deputy = String(form.get("deputy") ?? "");
+    const tap = guard.tap();
     const result = await setPrimaryNurse({
       caseId: teamCase.case_id,
       primaryId: String(form.get("primary") ?? ""),
@@ -795,6 +818,7 @@ function Continuity({ teamCase, members, continuity }: { teamCase: TeamCase; mem
       setError(result.error);
       return;
     }
+    guard.committed(tap);
     setEditing(false);
   }
 
@@ -821,8 +845,9 @@ function Continuity({ teamCase, members, continuity }: { teamCase: TeamCase; mem
       )}
       {continuity && <p className="text-xs text-secondary" data-testid="continuity">Diesen Monat: {formatContinuity(continuity)}</p>}
       {error && <ErrorText message={error} />}
+      <WriteCommittedLine guard={guard} />
       {!editing ? (
-        <button type="button" onClick={() => setEditing(true)} className="justify-self-start min-h-11 px-1 font-semibold underline underline-offset-4">
+        <button type="button" onClick={() => setEditing(true)} disabled={guard.blocked} className="justify-self-start min-h-11 px-1 font-semibold underline underline-offset-4 disabled:opacity-60">
           {hasPrimary ? "Bezugspflege ändern" : "Bezugspflege bestimmen"}
         </button>
       ) : (
@@ -851,7 +876,7 @@ function Continuity({ teamCase, members, continuity }: { teamCase: TeamCase; mem
             </label>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+            <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
               {pending ? "Wird gespeichert …" : "Speichern"}
             </button>
             <button type="button" onClick={() => setEditing(false)} className="min-h-11 rounded-lg border border-stone-300 font-semibold">
@@ -870,10 +895,14 @@ function CarePlan({ caseId, items, assessment = null, canReview = false }: {
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
+  const guard = useWriteGuard();
 
   async function add(form: FormData) {
+    if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
     setPending(true);
     setError(null);
+    const tap = guard.tap();
     const result = await addCarePlanItem({
       caseId,
       service: String(form.get("service") ?? ""),
@@ -889,6 +918,7 @@ function CarePlan({ caseId, items, assessment = null, canReview = false }: {
       setError(result.error);
       return;
     }
+    guard.committed(tap);
     setAdding(false);
   }
 
@@ -896,14 +926,17 @@ function CarePlan({ caseId, items, assessment = null, canReview = false }: {
 
   async function retire(form: FormData) {
     if (!retiring) return;
+    if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
     setPending(true);
     setError(null);
+    const tap = guard.tap();
     const result = await retireCarePlanItem({ itemId: retiring, reason: String(form.get("reason") ?? ""), idempotencyKey: crypto.randomUUID() });
     setPending(false);
     if (!result.ok) {
       setError(result.error);
       return;
     }
+    guard.committed(tap);
     setRetiring(null);
   }
 
@@ -928,7 +961,7 @@ function CarePlan({ caseId, items, assessment = null, canReview = false }: {
                 <strong>{i.category}</strong> · {i.service} · {i.minutes} min · {i.frequency} · Überprüfung {i.review_date}
                 {i.goal && <span className="block text-xs text-secondary">Ziel: {i.goal}</span>}
               </span>
-              <button type="button" onClick={() => setRetiring(i.id)} className="min-h-11 px-2 text-xs font-semibold underline">
+              <button type="button" onClick={() => setRetiring(i.id)} disabled={guard.blocked} className="min-h-11 px-2 text-xs font-semibold underline disabled:opacity-60">
                 Beenden
               </button>
             </li>
@@ -941,7 +974,7 @@ function CarePlan({ caseId, items, assessment = null, canReview = false }: {
             Grund für das Beenden
             <input name="reason" required minLength={3} maxLength={300} className={field} />
           </label>
-          <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-rose-800 font-bold text-white disabled:opacity-60">
+          <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-rose-800 font-bold text-white disabled:opacity-60">
             Beenden
           </button>
           <button type="button" onClick={() => setRetiring(null)} className="min-h-11 rounded-lg border border-stone-300 font-semibold">
@@ -950,8 +983,9 @@ function CarePlan({ caseId, items, assessment = null, canReview = false }: {
         </form>
       )}
       <ErrorText message={error} />
+      <WriteCommittedLine guard={guard} />
       {!adding ? (
-        <button type="button" onClick={() => setAdding(true)} className="mt-1 min-h-11 px-2 font-semibold underline">
+        <button type="button" onClick={() => setAdding(true)} disabled={guard.blocked} className="mt-1 min-h-11 px-2 font-semibold underline disabled:opacity-60">
           Leistung hinzufügen
         </button>
       ) : (
@@ -988,7 +1022,7 @@ function CarePlan({ caseId, items, assessment = null, canReview = false }: {
             </label>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+            <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
               Leistung speichern
             </button>
             <button type="button" onClick={() => setAdding(false)} className="min-h-11 rounded-lg border border-stone-300 font-semibold">
@@ -1008,6 +1042,8 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
+  const guard = useWriteGuard();
   const [flags, setFlags] = useState<string[]>([]);
   // VIS2-1: the slot as she types it, for the overlap sentence (the inputs stay uncontrolled).
   const initialSlot = { date: shiftDay(todayInZurich(), 1), start: "08:00", end: "08:45" };
@@ -1024,6 +1060,7 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
   const [memberAfter, setMemberAfter] = useState<string | null>(null);
 
   async function plan(form: FormData) {
+    if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
     setPending(true);
     setError(null);
     setAfter(null);
@@ -1034,6 +1071,7 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
     const m = minutesFromForm((k) => String(form.get(k) ?? ""));
     const responsible = String(form.get("responsible") ?? "");
     // Review (e) on #1825: a thrown call (lost connection) ends in a neutral sentence and re-enables the button.
+    const tap = guard.tap();
     const result = await settleAction(() => planVisit({
       caseId,
       date: String(form.get("date") ?? ""),
@@ -1053,6 +1091,7 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
       setError(result.error);
       return;
     }
+    guard.committed(tap);
     setFlags(result.flags);
     setAfter(overlapNote(savedDay, overlapAfterSave(shown, result.overlap), today));
     setMemberAfter(memberOverlapNote(memberOverlapAfterSave(memberShown, result.memberOverlap), overlapMember(members, responsible)));
@@ -1062,10 +1101,11 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
   if (!open) {
     return (
       <>
+        <WriteCommittedLine guard={guard} />
         <Flags flags={flags} />
         <OverlapAfterSave note={after} />
         <MemberOverlapAfterSave note={memberAfter} />
-        <button type="button" onClick={() => { setSlot(initialSlot); setResponsibleId(initialResponsible); setAfter(null); setMemberAfter(null); setOpen(true); }} className="mt-3 min-h-11 w-full rounded-xl border-2 border-emerald-800 font-bold text-emerald-900">
+        <button type="button" onClick={() => { setSlot(initialSlot); setResponsibleId(initialResponsible); setAfter(null); setMemberAfter(null); setOpen(true); }} disabled={guard.blocked} className="mt-3 min-h-11 w-full rounded-xl border-2 border-emerald-800 font-bold text-emerald-900 disabled:opacity-60">
           {assessmentDone ? "Einsatz planen" : "Abklärungsbesuch planen"}
         </button>
       </>
@@ -1116,7 +1156,7 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
       <MemberOverlapNote id={`member-overlap-plan-${caseId}`} note={memberOverlap.note} answered={memberOverlap.answered} kind={memberOverlap.kind} />
       <ErrorText message={error} />
       <div className="grid grid-cols-[2fr_1fr] gap-2">
-        <button type="submit" disabled={pending}
+        <button type="submit" disabled={pending || guard.blocked}
           aria-describedby={[overlap.note ? `overlap-plan-${caseId}` : "", memberOverlap.note ? `member-overlap-plan-${caseId}` : ""].filter(Boolean).join(" ") || undefined} className="min-h-11 rounded-xl bg-emerald-800 font-bold text-white disabled:opacity-60">
           {pending ? "Wird gespeichert …" : "Einsatz speichern"}
         </button>
@@ -1132,6 +1172,8 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
   const [mode, setMode] = useState<"view" | "move" | "remove">("view");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
+  const guard = useWriteGuard();
   const [released, setReleased] = useState(false);
   const isPlanned = visit.status === "planned";
   // VIS2-1: the chosen slot of a move, for the overlap sentence.
@@ -1147,6 +1189,7 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
   const [memberAfter, setMemberAfter] = useState<string | null>(null);
 
   async function submit(form: FormData) {
+    if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
     setPending(true);
     setError(null);
     setReleased(false);
@@ -1157,6 +1200,7 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
     const savedDay = String(form.get("date") ?? "");
     const reason = String(form.get("reason") ?? "");
     // Review (e) on #1825: a thrown call (lost connection) ends in a neutral sentence and re-enables the button.
+    const tap = guard.tap();
     const result = await settleAction(() =>
       mode === "move"
         ? rescheduleVisit({
@@ -1175,6 +1219,7 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
       setError(result.error);
       return;
     }
+    guard.committed(tap);
     setReleased(result.released);
     if (mode === "move") {
       setAfter(overlapNote(savedDay, overlapAfterSave(shown, result.overlap), today));
@@ -1218,10 +1263,10 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
         </div>
         {isPlanned && mode === "view" && (
           <div className="flex shrink-0 gap-1">
-            <button type="button" onClick={() => { setSlot(visitSlot); setAfter(null); setMemberAfter(null); setMode("move"); }} className="min-h-11 px-2 font-semibold underline underline-offset-4">
+            <button type="button" onClick={() => { setSlot(visitSlot); setAfter(null); setMemberAfter(null); setMode("move"); }} disabled={guard.blocked} className="min-h-11 px-2 font-semibold underline underline-offset-4 disabled:opacity-60">
               Verschieben
             </button>
-            <button type="button" onClick={() => setMode("remove")} className="min-h-11 px-2 font-semibold text-rose-800 underline underline-offset-4">
+            <button type="button" onClick={() => setMode("remove")} disabled={guard.blocked} className="min-h-11 px-2 font-semibold text-rose-800 underline underline-offset-4 disabled:opacity-60">
               Entfernen
             </button>
           </div>
@@ -1245,7 +1290,7 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
             <input name="reason" required minLength={3} maxLength={300} className={field} />
           </label>
           <div className="grid grid-cols-2 gap-2">
-            <button type="submit" disabled={pending}
+            <button type="submit" disabled={pending || guard.blocked}
               aria-describedby={mode === "move"
                 ? [overlap.note ? `overlap-move-${visit.visit_id}` : "", memberOverlap.note ? `member-overlap-move-${visit.visit_id}` : ""].filter(Boolean).join(" ") || undefined
                 : undefined}
@@ -1266,6 +1311,7 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
         </p>
       )}
       <ErrorText message={error} />
+      <WriteCommittedLine guard={guard} />
     </div>
   );
 }

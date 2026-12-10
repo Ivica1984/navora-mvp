@@ -240,5 +240,5 @@ export function evaluatorDownText(row: EvaluatorHealth): string {
 
 /** What it means for the team (SIG2-11 (2)): no outside channel is shown as active, signals need an open page. */
 export const EVALUATOR_DOWN_CONSEQUENCE =
-  "Signale erscheinen nur, solange eine NAVORA-Seite geöffnet ist; ausserhalb der App wird keine Benachrichtigung als aktiv angezeigt. " +
+  "Signale erscheinen nur, solange eine Yunelora-Seite geöffnet ist; ausserhalb der App wird keine Benachrichtigung als aktiv angezeigt. " +
   "Bitte die Administration bzw. den Betrieb der Plattform informieren.";

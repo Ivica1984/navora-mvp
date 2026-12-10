@@ -47,13 +47,28 @@ export const PRECONDITIONS = Object.freeze([
 ]);
 
 /**
- * TEAM-1-F1: fixed table of day windows, in minutes of the Zurich day, read at the start of the click paths. `paths`
- * follow the same rule as PRECONDITIONS (last tests of the serial file).
+ * TEAM-1-F1: fixed table of day windows, in minutes of the Zurich day, read at the start of the click paths. The paths
+ * of the TEAM-1-F1 class (23–26) are the last tests of the serial file. STG-SMK-P3-WINDOW: path 3 is not; leaving it
+ * out by `--grep-invert` removes it from the run without failing it, so the serial group goes on with path 4 (as a
+ * manual selection of one middle path already does, STG-SMK-SELECT). No later path needs path 3 to have run in the
+ * same smoke: its only lasting write, the team's synthetic price, is set only when none exists and stays on staging.
  * path 23: `durchgangSlots` (tests/e2e/support/durchgang-time.ts) needs ≥ 02:20 (earliest correction 120 min back stays
  * on the day) and ≤ about 22:00 at the path's own start (care visit ends by 23:40). Paths 1–22 take about 30 minutes
  * on staging (run 47448644422: 23:58:19 → 00:28:07 UTC+1), so the start must be ≤ 21:10 (50 min margin).
  */
 export const TIME_WINDOWS = Object.freeze([
+  // STG-SMK-P3-WINDOW (PO 2026-12-10 00:39): path 3 needs its own start between 00:30 and 23:20 Zurich
+  // (smokePath3SlotSearch: the shift and its corrected times stay on one day). Smokes 48422786448 and 48422885749
+  // started their click paths at 00:16 and 00:20 and ended red only on that guard. Before path 3 run exactly the sign-in
+  // check, path 1 and path 2, none with an own timeout, so path 3 starts at most 3 × 180 s (config timeout) after the
+  // click paths: the window ends 10 minutes before the guard's 23:20 (measured on staging: 2.1–2.5 min, runs above).
+  Object.freeze({
+    id: "path-3-day-window",
+    label: "path 3 day window 00:30–23:10 Zurich at the start of the click paths (STG-SMK-P3-WINDOW, TEAM-1-F1 class)",
+    paths: Object.freeze(["path 3"]),
+    fromMinute: 30,
+    toMinute: 23 * 60 + 10,
+  }),
   Object.freeze({
     id: "team-1-path-23-day-window",
     label: "TEAM-1 path 23 day window 02:20–21:10 Zurich at the start of the click paths (TEAM-1-F1)",

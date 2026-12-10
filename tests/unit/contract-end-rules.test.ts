@@ -114,7 +114,7 @@ describe("her own notice (ADM2-14 a) and the start date (ADM2-6)", () => {
     const c = readMyContractEnd({ end_date: "2026-11-12", access_ends_on: "2026-11-13" });
     expect(c).toEqual({ end_date: "2026-11-12", access_ends_on: "2026-11-13" });
     expect(myContractEndText(c!)).toBe(
-      "Dein Vertrag endet am 12.11.2026. Ab 13.11.2026 hast du keinen Zugang mehr zu NAVORA. Exportiere vorher deine bestätigten Arbeitstage.");
+      "Dein Vertrag endet am 12.11.2026. Ab 13.11.2026 hast du keinen Zugang mehr zu Yunelora. Exportiere vorher deine bestätigten Arbeitstage.");
     expect(readMyContractEnd(null)).toBeNull();
     expect(readMyContractEnd({ end_date: "x" })).toBeNull();
   });

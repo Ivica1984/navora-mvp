@@ -38,4 +38,14 @@ describe("orderListNotices (ORDER-CAP)", () => {
   it("a race (an order confirmed between the two reads) shows more rows than counted: no false alarm", () => {
     expect(orderListNotices(33, { upcoming: 2, recent_past: 30, older: 0 }).incomplete).toBeNull();
   });
+
+  it("RN-3 (uxa wording on #2389, PO 2026-12-09 21:39): both cap lines end with «Bitte an Yunelora melden.»", () => {
+    const counted = orderListNotices(ORDER_LIST_ROW_CAP, { upcoming: 1180, recent_past: 40, older: 0 }).incomplete;
+    const uncounted = orderListNotices(ORDER_LIST_ROW_CAP, null).incomplete;
+    for (const line of [counted, uncounted]) {
+      expect(line).not.toBeNull();
+      expect(line!.endsWith(" Bitte an Yunelora melden.")).toBe(true);
+      expect(line).not.toContain("Bitte Yunelora melden.");
+    }
+  });
 });

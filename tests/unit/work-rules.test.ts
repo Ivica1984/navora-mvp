@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  NOTICE_PARAGRAPHS, NOTICE_VERSION, unexportedText, buildCsv, buildPayload, elapsedMinutes, endInstant, openQuestions,
+  NOTICE_PARAGRAPHS, NOTICE_VERSION, unexportedText, buildCsv, exportFilename, buildPayload, elapsedMinutes, endInstant, openQuestions,
   proposalSegments, visitCorrectionHref, visitSegmentChanged, zurichInstant, zurichLocalWithOffset, VISIT_TIME_HINT,
   type DayDraft, type MonthExport,
 } from "@/features/work/rules";
@@ -111,7 +111,7 @@ describe("information text (WORK1-8)", () => {
 
   it("v2 names the log instead of 'nobody else, the administration included' (gap c)", () => {
     const text = NOTICE_PARAGRAPHS.join(" ");
-    expect(text).toContain("NAVORA protokolliert deine Bestätigungen und Exporte");
+    expect(text).toContain("Yunelora protokolliert deine Bestätigungen und Exporte");
     expect(text).toContain("Datum, Fassung und Korrekturgrund");
     expect(text).toContain("Monat und Anzahl Tage, nie Uhrzeiten oder Notizen");
     expect(text).toContain("nur für einen angegebenen Prüfzweck gelesen");
@@ -124,7 +124,7 @@ describe("information text (WORK1-8)", () => {
     expect(text).toContain("wie viel der bestätigten bezahlten Arbeitszeit auf direkte Pflege entfällt");
     expect(text).toContain("Planung im Team und der Auswertung des Pilotbetriebs");
     expect(text).toContain("erst ab drei Personen und fünf bestätigten Arbeitstagen");
-    expect(NOTICE_PARAGRAPHS).toContain("NAVORA prüft keine Pausen-, Ruhe- oder Höchstarbeitszeiten.");
+    expect(NOTICE_PARAGRAPHS).toContain("Yunelora prüft keine Pausen-, Ruhe- oder Höchstarbeitszeiten.");
   });
 });
 
@@ -200,5 +200,18 @@ describe("visit segments and the visit's time correction (WORK1-C4)", () => {
       { kind: "travel", start: "2026-10-22T06:00:00Z", end: "2026-10-22T06:20:00Z" },
       { kind: "care", start: "2026-10-22T06:20:00Z", end: "2026-10-22T07:00:00Z" },
     ]);
+  });
+});
+
+// RN-1a (founder 2026-12-09, rename answer 2): only the visible file name changes; the file's content stays unchanged.
+describe("exportFilename (RN-1a)", () => {
+  it("names the month file with the new product name", () => {
+    expect(exportFilename("2026-12")).toBe("yunelora-arbeitszeit-2026-12.csv");
+    expect(exportFilename("2026-12")).not.toMatch(/navora/i);
+  });
+  it("keeps the CSV content: header line and columns unchanged", () => {
+    const csv = buildCsv({ month: "2026-12", days: [], unconfirmed: [] });
+    expect(csv).toContain("# NAVORA Arbeitszeit 2026-12 (von der Pflegenden bestätigt und exportiert)");
+    expect(csv).toContain("datum;art;beginn;ende;minuten;fassung;bestaetigt_am");
   });
 });

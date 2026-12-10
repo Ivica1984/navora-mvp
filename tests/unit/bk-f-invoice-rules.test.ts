@@ -18,7 +18,7 @@ import {
 
 describe("BK-f invoice label (contract point 1)", () => {
   it("is exactly the contract text", () => {
-    expect(INVOICE_LABEL).toBe("Simulierte Rechnung – synthetische Daten, Beispielpreis, kein Tarif, keine Zahlung über NAVORA");
+    expect(INVOICE_LABEL).toBe("Simulierte Rechnung – synthetische Daten, Beispielpreis, kein Tarif, keine Zahlung über Yunelora");
   });
 });
 

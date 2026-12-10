@@ -4,6 +4,8 @@
 // The client reloads only after a write that threw or was refused without a render, or when the person taps a reload.
 //
 // Static guard over the source files; the runtime count is the e2e `field-57014a-one-render.spec.ts`.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { FieldStepHooks } from "@/features/field/action-failure";
 import type { FieldAction } from "@/features/field/rules";
@@ -67,10 +69,16 @@ describe("FIELD-57014a: one render per write on /team and /field", () => {
     expect([...new Set(unmarked)]).toEqual([]);
   });
 
-  it("FIELD-57014a-F1: exactly one bounded reload on the pages, the /field card guard", () => {
+  it("FIELD-57014a-F1 and F1-CORR: exactly two bounded reloads on the pages, the /field card guard and row guard", () => {
     const bounded = SCOPE.flatMap((r) => refreshCalls(r)).filter((c) => c.marker === "bounded-reload");
-    expect([...new Set(bounded.map((c) => `${c.file}:${c.line}`))]).toHaveLength(1);
-    expect(bounded[0].file).toBe("src/app/(protected)/field/field-client.tsx");
+    const sites = [...new Map(bounded.map((c) => [`${c.file}:${c.line}`, c])).values()];
+    expect(sites).toHaveLength(2);
+    // Both are the reload argument of the guard hook (one bounded reload per committed write), never a free call.
+    const lines = readFileSync(join(process.cwd(), "src/app/(protected)/field/field-client.tsx"), "utf8").split("\n");
+    for (const site of sites) {
+      expect(site.file).toBe("src/app/(protected)/field/field-client.tsx");
+      expect(lines[site.line - 1]).toMatch(/useCommittedGuard\(.*\(\) => router\.refresh\(\)\);$/);
+    }
   });
 
   it("allowlists name only functions that exist on the pages", () => {

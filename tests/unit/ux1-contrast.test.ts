@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { PRODUCT_NAME } from "@/lib/brand";
 
 // UX1-17 (ADR-105, UXR-2): no text colour with an opacity below 80 % under src/app/(protected), src/app/(auth) and
 // src/components. Secondary text uses the one class `text-secondary` (globals.css). Documented exceptions for
@@ -54,7 +55,7 @@ describe("UX1-17: secondary text is readable", () => {
 // UX1-16: /login addresses every user. Code comments are not user-facing and are stripped before the scan.
 // Widened by po 2026-10-28 02:10 (uxa UXR-17): the panel "… Die Sitzung wird serverseitig geprüft." is gone.
 const LOGIN_DIR = "src/app/(auth)/login";
-const LOGIN_FORBIDDEN = ["Admin / Coach", "Attention Center", "Operations-Lage", "Teams Übersicht", "Navora", "serverseitig"];
+const LOGIN_FORBIDDEN = ["Admin / Coach", "Attention Center", "Operations-Lage", "Teams Übersicht", "Navora", "NAVORA", "serverseitig"];
 
 function withoutComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
@@ -70,7 +71,9 @@ describe("UX1-16: one sign-in page for every role", () => {
 
   it("the page heading is the same for every role", () => {
     const text = readFileSync(join(LOGIN_DIR, "page.tsx"), "utf8");
-    expect(text).toContain("Bei NAVORA anmelden");
+    // RN-1b: the heading reads the central product name (src/lib/brand.ts, asserted «Yunelora» in rn-1b-visible-name).
+    expect(text).toContain("Bei {PRODUCT_NAME} anmelden");
+    expect(PRODUCT_NAME).toBe("Yunelora");
   });
 
   it("UXR-17: the explanatory panel is removed and nothing replaces it", () => {

@@ -56,34 +56,52 @@ export function useCommittedFocus(
 }
 
 /**
- * The guard's live region and visible line. FIELD-57014a-F1-FOCUS: the `role="status"` region is always mounted (empty,
- * no classes, so no layout change), so that the guard text appearing in it is announced; the visible line inside it
- * carries the classes and the margin. Status role: it reports, it does not interrupt.
+ * The guard's visible line (status role: it reports, it does not interrupt).
+ *
+ * FIELD-57014a-F1-FOCUS (UXR-421), card guard only (`mountedRegion`): the `role="status"` region is always mounted
+ * (empty, no classes, so no layout change), so that the guard text appearing in it is announced; the visible line
+ * inside it carries the classes and the margin and has no role of its own (no nested status). Without `mountedRegion`
+ * (the F1-CORR row guard) the behaviour is unchanged: the line itself carries the role and is mounted with its text;
+ * extending the mounted region to rows is F1-FOCUS-ROW.
  */
-export default function CommittedLine({ committed, className = "" }: { committed: FieldCommitted | null; className?: string }) {
-  const stale = committed?.phase === "stale";
-  return (
-    <div role="status" data-testid="step-committed-region">
-      {committed && (
-        <div
-          data-testid="step-committed"
-          data-step={committed.kind}
-          data-phase={committed.phase}
-          className={`grid gap-2 rounded-lg border border-stone-300 bg-stone-50 p-2 text-sm font-semibold text-stone-900 ${className}`}
+export default function CommittedLine({
+  committed,
+  className = "",
+  testId = "step-committed",
+  mountedRegion = false,
+}: {
+  committed: FieldCommitted | null;
+  className?: string;
+  /** F1-CORR: the row guard has its own test id, so card and row locators never match each other. */
+  testId?: string;
+  /** F1-FOCUS: keep an empty `role="status"` region mounted before the act (test id `<testId>-region`). */
+  mountedRegion?: boolean;
+}) {
+  const line = committed ? (
+    <div
+      role={mountedRegion ? undefined : "status"}
+      data-testid={testId}
+      data-step={committed.kind}
+      data-phase={committed.phase}
+      className={`grid gap-2 rounded-lg border border-stone-300 bg-stone-50 p-2 text-sm font-semibold text-stone-900 ${className}`}
+    >
+      <p>{committedText(committed)}</p>
+      {committed.phase === "stale" && (
+        <button
+          type="button"
+          data-testid={`${testId}-reload`}
+          onClick={() => window.location.reload()}
+          className="min-h-11 rounded-lg border border-stone-400 bg-white font-semibold"
         >
-          <p>{committedText(committed)}</p>
-          {stale && (
-            <button
-              type="button"
-              data-testid="step-committed-reload"
-              onClick={() => window.location.reload()}
-              className="min-h-11 rounded-lg border border-stone-400 bg-white font-semibold"
-            >
-              {RELOAD_PAGE_LABEL}
-            </button>
-          )}
-        </div>
+          {RELOAD_PAGE_LABEL}
+        </button>
       )}
+    </div>
+  ) : null;
+  if (!mountedRegion) return line;
+  return (
+    <div role="status" data-testid={`${testId}-region`}>
+      {line}
     </div>
   );
 }

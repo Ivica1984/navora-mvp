@@ -19,15 +19,19 @@ const sha = "1aeb5459f0c3d2e1b4a5968778695a4b3c2d1e0f";
 /** A Zurich wall time on 2026-12-05 (UTC+1, winter) and on 2026-07-01 (UTC+2, summer). */
 const winter = (hhmm: string) => Date.parse(`2026-12-05T${hhmm}:00+01:00`);
 const summer = (hhmm: string) => Date.parse(`2026-07-01T${hhmm}:00+02:00`);
+/** The TEAM-1-F1 class windows (paths 23–26); STG-SMK-P3-WINDOW adds path 3's window in front of them. */
+const teamWindows = () => TIME_WINDOWS.filter((w) => !w.paths.includes("path 3"));
+const team = <T extends { paths: string[] }>(o: T[]) => o.filter((w) => !w.paths.includes("path 3"));
 
 describe("the day window table", () => {
   it("path 23 has one window 02:20–21:10, path 24 (TEAM-2) one 02:20–20:50, path 25 (TEAM-AUTOPLAN-1) one 02:20–20:30, path 26 (TEAM-AUTOPLAN-3) one 02:20–20:10; their paths are the last tests of the serial file", () => {
-    expect(TIME_WINDOWS.map((w) => [w.paths, w.fromMinute, w.toMinute])).toEqual([[["path 23"], 140, 1270], [["path 24"], 140, 1250], [["path 25"], 140, 1230], [["path 26"], 140, 1210]]);
-    const paths = TIME_WINDOWS.flatMap((w) => w.paths);
+    // STG-SMK-P3-WINDOW: path 3 (00:30–23:10) is the one window of a middle path; its own tests are in stg-smk-p3-window.test.ts.
+    expect(TIME_WINDOWS.map((w) => [w.paths, w.fromMinute, w.toMinute])).toEqual([[["path 3"], 30, 1390], [["path 23"], 140, 1270], [["path 24"], 140, 1250], [["path 25"], 140, 1230], [["path 26"], 140, 1210]]);
+    const paths = teamWindows().flatMap((w) => w.paths);
     expect(titles.slice(-paths.length).map((t) => t.split(":")[0])).toEqual(paths);
   });
   it("the window lies inside what durchgangSlots accepts, with ≥ 45 minutes left for paths 1–22 before its end", () => {
-    const [w] = TIME_WINDOWS;
+    const [w] = teamWindows();
     expect(durchgangSlots(winter("02:19"))).toBeNull();
     expect(durchgangSlots(winter("02:20"))).not.toBeNull();
     const startOfLastSlot = winter(`${String(Math.floor(w.toMinute / 60)).padStart(2, "0")}:${String(w.toMinute % 60).padStart(2, "0")}`);
@@ -61,7 +65,7 @@ describe("outsideWindows (Zurich time, both offsets)", () => {
       expect(o[0]).toMatchObject({ now: t, window: "02:20–20:50" });
     }
     for (const t of ["00:00", "02:19", "21:11", "23:59"]) {
-      const o = outsideWindows(winter(t));
+      const o = team(outsideWindows(winter(t)));
       expect(o, t).toHaveLength(4);
       expect(o[0]).toMatchObject({ paths: ["path 23"], now: t, window: "02:20–21:10" });
       expect(o[1]).toMatchObject({ paths: ["path 24"], now: t, window: "02:20–20:50" });
@@ -78,11 +82,17 @@ describe("output lines and the grep pattern", () => {
   it("inside the window with every secret: nothing left out", () => {
     expect(outputLines(secrets, winter("12:00"))).toEqual(["missing=", "paths=", "outside=", "grep_invert="]);
   });
-  it("outside every window with every secret: only paths 23–26 are left out (paths 1–22 still run)", () => {
-    const lines = outputLines(secrets, winter("23:30"));
+  it("outside every TEAM-1-F1 window with every secret: only paths 23–26 are left out (paths 1–22 still run)", () => {
+    const lines = outputLines(secrets, winter("21:30"));
     expect(lines.slice(0, 3)).toEqual(["missing=", "paths=", "outside=path 23,path 24,path 25,path 26"]);
     const re = new RegExp(lines[3].slice("grep_invert=".length));
     expect(titles.filter((t) => re.test(t)).map((t) => t.split(":")[0])).toEqual(["path 23", "path 24", "path 25", "path 26"]);
+  });
+  it("STG-SMK-P3-WINDOW: at 23:30 path 3 is left out too (its window ends 23:10)", () => {
+    const lines = outputLines(secrets, winter("23:30"));
+    expect(lines.slice(0, 3)).toEqual(["missing=", "paths=", "outside=path 3,path 23,path 24,path 25,path 26"]);
+    const re = new RegExp(lines[3].slice("grep_invert=".length));
+    expect(titles.filter((t) => re.test(t)).map((t) => t.split(":")[0])).toEqual(["path 3", "path 23", "path 24", "path 25", "path 26"]);
   });
   it("between 20:51 and 21:10 only paths 24–26 are left out; path 23 still runs", () => {
     const lines = outputLines(secrets, winter("21:00"));

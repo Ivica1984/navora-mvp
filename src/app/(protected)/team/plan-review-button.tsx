@@ -10,6 +10,7 @@
 import { useState } from "react";
 import ConfirmStep from "@/app/(protected)/admin/confirm-step";
 import { ErrorText } from "./error-text";
+import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 import { reviewCarePlan } from "@/features/assessment/commands";
 import { REVIEW_CONFIRM_ACTION, reviewConfirmSentence, reviewLabel, type AssessmentRecord } from "@/features/assessment/rules";
 
@@ -17,16 +18,21 @@ export default function PlanReviewButton({ caseId, current }: { caseId: string; 
   const [asking, setAsking] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
+  const guard = useWriteGuard();
 
   async function review() {
+    if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
     setPending(true);
     setError(null);
+    const tap = guard.tap();
     const result = await reviewCarePlan({ caseId, recordId: current.id, idempotencyKey: crypto.randomUUID() });
     setPending(false);
     if (!result.ok) {
       setError(result.error);
       return;
     }
+    guard.committed(tap);
     setAsking(false);
   }
 
@@ -45,7 +51,8 @@ export default function PlanReviewButton({ caseId, current }: { caseId: string; 
         <button
           type="button"
           onClick={() => setAsking(true)}
-          className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 text-left text-xs font-semibold"
+          disabled={guard.blocked}
+          className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 text-left text-xs font-semibold disabled:opacity-60"
         >
           {reviewLabel(current)}
         </button>
@@ -53,6 +60,7 @@ export default function PlanReviewButton({ caseId, current }: { caseId: string; 
       <p className="text-xs text-secondary">Leistungen, die nicht mehr passen, änderst du wie bisher einzeln.</p>
       {/* UX2-30 (3) (UXR-58): the screen's one error line (UX2-14 changes it in one place). */}
       <ErrorText message={error} testId="plan-review-error" />
+      <WriteCommittedLine guard={guard} />
     </div>
   );
 }

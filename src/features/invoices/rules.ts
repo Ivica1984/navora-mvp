@@ -6,7 +6,7 @@
 
 /** Contract point 1: on every invoice view. */
 export const INVOICE_LABEL =
-  "Simulierte Rechnung – synthetische Daten, Beispielpreis, kein Tarif, keine Zahlung über NAVORA";
+  "Simulierte Rechnung – synthetische Daten, Beispielpreis, kein Tarif, keine Zahlung über Yunelora";
 
 export const INVOICE_STATES = ["draft", "sent", "void", "refused"] as const;
 export type InvoiceState = (typeof INVOICE_STATES)[number];
@@ -124,10 +124,10 @@ export const VOID_AFTER_SEND_TEXT =
 export const CLIENT_VOID_TEXT = "Ungültig: Das Team hat den Bericht korrigiert. Eine neue Rechnung folgt, sobald das Team sie sendet.";
 
 export const SEND_BUTTON = "Bestätigen und senden";
-export const SEND_HINT = "Der Auftraggeber sieht die Rechnung danach unter «Rechnungen». NAVORA zieht kein Geld ein.";
+export const SEND_HINT = "Der Auftraggeber sieht die Rechnung danach unter «Rechnungen». Yunelora zieht kein Geld ein.";
 
 /** /team: the label next to the team's own price (contract point 2 (a), W-7). */
-export const PRICE_LABEL = "Beispielwert, kein Tarif. Euer Team legt den Preis selbst fest; NAVORA gibt keinen Wert vor.";
+export const PRICE_LABEL = "Beispielwert, kein Tarif. Euer Team legt den Preis selbst fest; Yunelora gibt keinen Wert vor.";
 
 /**
  * The team's price per hour as typed («68», «68.50», «68,50»): CHF with at most 2 decimals, above 0 and below 1000

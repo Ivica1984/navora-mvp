@@ -92,10 +92,10 @@ describe("UX1-21: lead line and headings of the WORK1 notice (lca 2026-10-27 11:
     expect(NOTICE_HEADINGS).toEqual([
       "Wer deine Einsatzzeiten sieht",
       "Was nur du siehst",
-      "Was NAVORA protokolliert und was die Administration sieht",
+      "Was Yunelora protokolliert und was die Administration sieht",
       "Was du tust (auch vor dem Ende deines Zugangs)",
       "Der Anteil für das ganze Team",
-      "Was NAVORA nicht prüft",
+      "Was Yunelora nicht prüft",
     ]);
     expect(NOTICE_HEADINGS).toHaveLength(NOTICE_PARAGRAPHS.length);
   });
@@ -103,7 +103,7 @@ describe("UX1-21: lead line and headings of the WORK1 notice (lca 2026-10-27 11:
   it("leave the version, the paragraphs' count and the draft hint unchanged (PO decision: no version bump)", () => {
     expect(NOTICE_VERSION).toBe("work1-notice-v3");
     expect(NOTICE_PARAGRAPHS).toHaveLength(6);
-    expect(NOTICE_PARAGRAPHS[5]).toBe("NAVORA prüft keine Pausen-, Ruhe- oder Höchstarbeitszeiten.");
+    expect(NOTICE_PARAGRAPHS[5]).toBe("Yunelora prüft keine Pausen-, Ruhe- oder Höchstarbeitszeiten.");
     expect(NOTICE_DRAFT_HINT).toBe("Entwurf für die Arbeitgeberin (Testbetrieb mit synthetischen Daten).");
   });
 });

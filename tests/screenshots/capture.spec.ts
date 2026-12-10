@@ -17,6 +17,20 @@ import {
 import { installFault, letNextReadEvaluate, openFixtureSignal, restore as restoreF1 } from "../e2e/support/sig-run-isolate-f1";
 import { cleanup as cleanupAbsence, COLLEAGUE, fixture as absenceFixture, teamOf, VISIT_FROM, VISIT_TO } from "../e2e/support/team-autoplan3";
 import { zurichDay } from "../e2e/support/durchgang-time";
+import {
+  holdQualityTypesLock,
+  NURSE_EMAIL as F1_CORR_NURSE,
+  releaseQualityTypesLock,
+  seedStartedVisit as seedF1CorrVisit,
+  SHOT_VISITS as F1_CORR_VISITS,
+} from "../e2e/support/f1-corr";
+import {
+  holdLock as holdF1GuardLock,
+  NURSE_EMAIL as F1_GUARD_NURSE,
+  releaseLock as releaseF1GuardLock,
+  seedF1Guard,
+  SHOT_FIXTURES as F1_GUARD_FIXTURES,
+} from "../e2e/support/f1-guard";
 
 // UX1-14 (ADR-103): every protected route on the synthetic seed, at 390 × 844 and 1440 × 900, signed in with each
 // role that may open it. The routes per person come from the same table as the menu (src/lib/auth/nav.ts), plus the
@@ -379,5 +393,99 @@ for (const viewport of VIEWPORTS) {
       for (const s of states) cleanupAbsence(s.key);
     }
     reportContrast("team-autoplan3", viewport.name, findings);
+  });
+}
+
+// F1-CORR (PO 2026-12-09 15:39, `uxa` gate): the row guard line on the /field time line after an ok time correction
+// whose carried render is late (locked read, fixture tests/e2e/support/f1-corr.ts). Captured in its waiting phase
+// («Korrektur gespeichert. Die Anzeige wird aktualisiert …»). The stale phase uses the same CommittedLine as the F1 card
+// guard; on this fixture the render arrives when the locked read hits the role's statement timeout, before the stale
+// bound, so it is not captured here (named limit). Same render-error and contrast rules as every other capture.
+for (const viewport of VIEWPORTS) {
+  test(`F1-CORR: row guard after an ok time correction on /field at ${viewport.name}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    const visit = F1_CORR_VISITS[viewport.name];
+    const { newTime } = seedF1CorrVisit(visit);
+    await signIn(page, F1_CORR_NURSE);
+    await page.goto("/field");
+    const card = page.getByRole("article", { name: new RegExp(`${visit.start} – ${visit.end}`) });
+    await card.getByText("Zeiten ansehen und korrigieren").click();
+    const row = card.getByRole("list", { name: "Zeitverlauf" }).getByRole("listitem").filter({ hasText: "Gestartet" });
+    await row.getByRole("button", { name: "Korrigieren" }).click();
+    await row.getByLabel("Richtige Uhrzeit").fill(newTime);
+    await row.getByLabel("Begründung").fill("Synthetische Korrektur F1-CORR Bild");
+    const lock = await holdQualityTypesLock(20);
+    const findings: ContrastFinding[] = [];
+    try {
+      await row.getByRole("button", { name: "Korrektur speichern" }).click();
+      const line = row.getByTestId("correction-committed");
+      await expect(line).toHaveAttribute("data-phase", "waiting", { timeout: 10_000 });
+      await card.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: fileName("teamc-nurse", "/field_korrektur_gespeichert", viewport.name), fullPage: true });
+      findings.push(...(await contrastFindings(page, "/field (F1-CORR row guard waiting)")));
+    } finally {
+      releaseQualityTypesLock();
+      lock.kill();
+    }
+    await expect(row).toContainText("korrigiert", { timeout: 20_000 });
+    expect(errors, "uncaught page errors").toEqual([]);
+    reportContrast("f1-corr", viewport.name, findings);
+  });
+}
+
+// F1-GUARD (PO 2026-12-09 19:39, gates `uxa` and `cra`): the committed-write line after an ok write whose carried render
+// is late (locked read, fixture tests/e2e/support/f1-guard.ts), at the two sites of the red e2e: «Gegenzeichnen» on the
+// /field report and «Pausieren» on the /team case card. Captured in the waiting phase («Gespeichert. Die Anzeige wird
+// aktualisiert …»); the stale phase is the same component with the reload button (named limit: the locked read ends
+// before the stale bound). Same render-error and contrast rules as every other capture.
+for (const viewport of VIEWPORTS) {
+  test(`F1-GUARD: committed-write line on /field and /team at ${viewport.name}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    const f = F1_GUARD_FIXTURES[viewport.name];
+    seedF1Guard(f);
+    await signIn(page, F1_GUARD_NURSE);
+    const findings: ContrastFinding[] = [];
+
+    await page.goto("/field");
+    const report = page.getByRole("article", { name: new RegExp(`${f.visit.start} – ${f.visit.end}`) }).getByTestId("visit-report");
+    await expect(report.getByTestId("report-status")).toHaveText("Unterschrieben – Gegenzeichnung offen");
+    const fieldLock = await holdF1GuardLock("public.quality_event_types", 20);
+    try {
+      await report.getByRole("button", { name: "Gegenzeichnen" }).click();
+      await expect(report.getByTestId("write-committed")).toHaveAttribute("data-phase", "waiting", { timeout: 10_000 });
+      await report.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: fileName("teamc-nurse", "/field_gegengezeichnet_gespeichert", viewport.name), fullPage: true });
+      findings.push(...(await contrastFindings(page, "/field (F1-GUARD countersign waiting)")));
+    } finally {
+      releaseF1GuardLock();
+      fieldLock.kill();
+    }
+    await expect(report.getByTestId("report-status")).toHaveText("Bericht abgeschlossen", { timeout: 20_000 });
+
+    await page.goto("/team");
+    const lifecycle = page.getByRole("article", { name: new RegExp(`Fall ${f.caseName}`) }).getByTestId("case-lifecycle");
+    await lifecycle.getByRole("button", { name: "Pausieren" }).click();
+    const form = lifecycle.getByRole("form", { name: "Fall pausieren" });
+    await form.locator("select[name=code]").selectOption("hospital_stay");
+    const teamLock = await holdF1GuardLock("public.assessment_instruments", 5);
+    try {
+      await form.getByRole("button", { name: "Pausieren" }).click();
+      await expect(lifecycle.getByTestId("write-committed")).toHaveAttribute("data-phase", "waiting", { timeout: 4_000 });
+      await lifecycle.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: fileName("teamc-nurse", "/team_pausiert_gespeichert", viewport.name), fullPage: true });
+      findings.push(...(await contrastFindings(page, "/team (F1-GUARD pause waiting)")));
+    } finally {
+      releaseF1GuardLock();
+      teamLock.kill();
+    }
+    await expect(lifecycle.getByTestId("case-paused")).toBeVisible({ timeout: 20_000 });
+    expect(errors, "uncaught page errors").toEqual([]);
+    reportContrast("f1-guard", viewport.name, findings);
   });
 }

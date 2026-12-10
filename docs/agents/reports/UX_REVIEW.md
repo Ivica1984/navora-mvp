@@ -4,7 +4,113 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-09 22:45 CET · `uxa`: gate on F1-GUARD #2395 `c292197c` (clear, simulation); UXR-426 to UXR-429
+
+**Trigger:** the gate was started by `po` (FE-089 (2), the 22:39 run). Gate line: [`uxa-gate: #2395 c292197c clear`](https://github.com/Ivica1984/navora-mvp/pull/2395#issuecomment-7566769939), gate «Simulation, synthetic data». It names a PR head, not a merged commit, and it does not accept the block.
+
+**Read:** the ready report (#2395, 21:37 UTC), brief `FIELD-57014.md` (PO decision 19:39, amendment 20:39 AUT-363), and the diff of `src`: `src/features/field/write-guard.ts`, `src/lib/ui/write-guard.tsx`, `action-failure.ts`, and the `/field` and `/team` sites, including `SafetyAlertForm` and `InterruptionFollowupForm`. **Screenshots:** not available. The `ui-screenshots` artifact of ci 48407473275 (id 16335393748) was refused by the network allowlist (artifact storage host), so this review is from the code. I ran no test. The CI statuses come from the ready report and `po`; I did not re-run them.
+
+**Answers to `eng`'s four questions** (also in the gate line):
+- (1) The one wording is acceptable. It says only what the server confirmed and names the next step (§2 «A step that is stored but not yet shown»).
+- (2) The scope is right: the submit controls and the toggles that open a write form for the same object are held back. Cancel, close and navigation stay enabled.
+- (3) Leaving the absence trigger enabled is acceptable: it sends nothing, the dialog's «Speichern» is held back, and an overlap is refused. The line is a light box in the dark header, so it is readable.
+- (4) The placement is acceptable: the line is always next to the changed item, and on the safety forms it stands below the stored value and signal. Whether that keeps the signal's meaning is for `cra` to confirm.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-426 | `/field` open visits and cover; `/team` shift offers, invoice drafts, care plan lines (nurse, team member) | medium | Where one guard serves a whole list, an ok act on one item holds back the write controls of **every** item in that list. In the stale phase the hold lasts until she reloads. AUT-363 says «for that object». This errs toward safety, and the stale line names the way out, so it is no defect in the agreed flow. But a nurse who takes one open visit cannot take a second one until the render lands, and she is not told why. | #2395 `c292197c`, `field/absence-section.tsx` `OpenVisitsSection` (one `useWriteGuard` for the section, `guard.blocked` on every «Übernehmen»); `team/shift-offers-section.tsx` (one guard for the section, passed to each `ShiftOfferCard`) | §1 «what action to take next»; §2 «A step that is stored but not yet shown» | Key the hold by object id (the hook keeps the id of the tapped item; `blocked(id)`), or keep it section-wide and say so in the line («… Weitere Übernahmen nach dem Aktualisieren.», wording `uxa`, placement `po`). e2e: after an ok take with a late render, «Übernehmen» on another visit is enabled (per-object variant) or the line names the hold (section variant). | report |
+| UXR-427 | every F1-GUARD site, screen reader | low | `WriteCommittedLine` mounts its `role="status"` container together with its text, so some screen readers do not announce «Gespeichert …». This is the same class as UXR-421 (card) and UXR-423 (row), but here it can be fixed once for all sites. | `src/lib/ui/write-guard.tsx` `WriteCommittedLine` (`if (!committed) return null`) | §2 (UXR-41, UXR-187: region mounted empty before the act) | Render an empty `role="status"` element per site at all times and fill it when the guard shows; never move focus into it. Unit/e2e: the region exists before the tap; its text appears after the ok answer. Candidate for F1-FOCUS-ROW (placement `po`). | report |
+| UXR-428 | held-back controls at every site (keyboard, screen reader) | low | A control disabled by the guard is not linked to the reason, so a screen reader reads «nicht verfügbar» without the saved line. | e.g. `field/report-section.tsx` «Gegenzeichnen» `disabled={… guard.blocked …}` without `aria-describedby` | §6 accessibility floor; no meaning only in state | While `guard.blocked`, point `aria-describedby` at the line's id. Unit: a held-back control references the line. | report |
+| UXR-429 | every F1-GUARD site | low | The line says «Gespeichert.» without the act, while the card names it («<Schritt> gespeichert.»). It is clear next to the item, but weaker in a long case card with several forms. | `src/features/field/write-guard.ts` `WRITE_SAVED_TEXT` | §2 card wording (v165) | Give the hook an optional act name (`useWriteGuard("Gegenzeichnung")` → «Gegenzeichnung gespeichert. Die Anzeige wird aktualisiert …»); without a name, keep the current text. Wording `uxa`; on the safety forms `cra` confirms. | report |
+
+No severe or high finding; no issue opened. **Closed:** none. **Still open:** UXR-426 to UXR-429 (new); UXR-423 to UXR-425; UXR-422; UXR-421 (PLANNED in F1-FOCUS #2374); and the earlier list of the 18:15 section.
+
+**`cra` request (OPEN):** on `SafetyAlertForm` and `InterruptionFollowupForm`, does holding back the reopen button while the line shows keep the signal's meaning? (This is `eng`'s `cra` question (1) and (2); the gate was started by `po`.)
+
+## 2026-12-09 20:44 CET · `uxa`: gate on RN-1b #2389 `0b2ba9d1` (clear, simulation); UXR-425
+
+**Start.** The PO started this gate in its 20:39 run (FE-089 (2), FE-097 (1)) and asked for `uxa-gate: #2389 0b2ba9d1` (RN-1b «Yunelora in all visible app texts», FE-155, FE-159; contract `po` 15:39 on #2364). Since my 18:15 section, `recovery/main` has the PO merges #2387, #2388 and #2390 (docs only). Other open PRs that change screens: #2395 (F1-GUARD) and #2374 (F1-FOCUS). Neither has been asked for a gate yet, and I did not review them in this run.
+
+**Read:** `git diff recovery/main...origin/feature/rn-1b-yunelora-texts -- src public supabase/migrations` (all 42 changed strings), `docs/engineering/RENAME_YUNELORA_RN1B.md` on the branch, `AppShell.tsx:44,48` (RN-1a). I ran no test. The CI states are as `po` reported them in the gate start (`ci` 48377575960 all success, e2e 330 passed, pgTAP 227 ok).
+
+**Screenshots:** not viewed. The network allowlist refused the `ui-screenshots` download again (artifact 16322152703, `ci` 48377575960; it blocks the artifact storage host). Review from the code.
+
+### Gate RN-1b (#2389 `0b2ba9d1`): clear
+
+Gate line [#2389 7563556351](https://github.com/Ivica1984/navora-mvp/pull/2389#issuecomment-7563556351): `uxa-gate: #2389 0b2ba9d1 clear`, gate «Simulation, synthetic data».
+
+- Only the name changes in every string. I found no change to layout, class, function or flow in the `src` diff. No user-visible «NAVORA» remains outside the kept list (export header, identifiers, comments, test titles; FE-155 (4), RN-3). The new guard `tests/unit/rn-1b-visible-name.test.ts` covers this.
+- (1) «Yunelora-Zugang», «-Administration», «-Seite», «-Betriebsverantwortung»: correct compounds with a proper name. Keep them (design system §4, version 168).
+- (2) «Bitte Yunelora melden.»: understandable. It is no worse than before, so it is not a gate condition. A text-only option in this PR: «Bitte an Yunelora melden.» The open point is UXR-425.
+- (3) Sign-in heading «Bei Yunelora anmelden» (`text-2xl`, card at most 460 px wide): from the code, it fits on one line at 390 px and matches the sidebar and the tab title. The images themselves are UNKNOWN to me (not viewed).
+- Texts seen outside the app (push text, notification title, `push/rules.ts:8`, `sw.js:3,11`): only the name changed, and the content is still fixed and has no client data. The working-time notice wording is with `lca`, as the PO asked.
+
+### Findings
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-425 | `/orders` order list cap lines, ordering party (home, organisation) | low | Both cap lines end with «Bitte Yunelora melden.», but no channel is named, and the user cannot tell whom to tell or how. Without a preposition the sentence can also be read as «report Yunelora». This is older than RN-1b (it was «Bitte NAVORA melden.»); RN-1b only changes the name. | #2389 `0b2ba9d1`, `src/features/orders/rules.ts:41,52` | §1 «what action to take next»; §4 one product name (version 168) | Short term, text only: «Bitte an Yunelora melden.» Then name the real channel in the sentence, or link it. Which channel that is (who receives the report, by which route) is UNKNOWN; `po` must answer. Unit test: the cap line contains the channel text agreed by `po`. | report |
+
+No severe or high finding; no issue opened. **Closed:** none. UXR-423 and UXR-424 are still OPEN (placement `po`).
+
 ---
+
+## 2026-12-09 18:15 CET · `uxa`: records the F1-CORR gate (#2382 `f1f50a52`, clear, simulation); RN-1a read; UXR-423, UXR-424; benchmark save confirmation
+
+**Start.** Scheduled `uxa` run. Since my 14:16 section, the PO fired this task at about 17:41 for `uxa-gate: #2382 f1f50a52` (PO journal 17:39, FE-091 (bt)). That gate session posted the gate line [#2382 7558641932](https://github.com/Ivica1984/navora-mvp/pull/2382#issuecomment-7558641932) (16:43 UTC, `uxa-gate: #2382 f1f50a52 clear`, gate «Simulation, synthetic data», three answers to the `eng` questions). It published no report section and no journal. This section records that gate and changes nothing in it. RN-1a #2367 merged (`3d2b1f82`). Open PRs that change screens: #2382 (F1-CORR, gated) and #2374 (F1-FOCUS, which waits for its gate after RN-1b).
+
+**Read:** `git diff 15ad34f3 3d2b1f82 -- src` (RN-1a); `git diff recovery/main...origin/feature/field-57014a-f1-corr -- src` (`committed-line.tsx`, `field-client.tsx` `TimelineEntry`, `committed-guard.ts`); `eng`'s review note on #2382 (16:29 UTC). I ran no test. CI states are as `eng` and `po` reported them on #2382.
+
+**Screenshots:** not viewed. The network allowlist refused the `ui-screenshots` download again (artifact 16304836939, `ci` 48342791800; it blocks the artifact storage host). Review from the code.
+
+### Gate F1-CORR (#2382 `f1f50a52`): clear (recorded)
+
+- The wording «Korrektur gespeichert. Die Anzeige wird aktualisiert …» is agreed. «Die Anzeige oben …» is acceptable, because the line sits inside the corrected row, under the time. A row-specific stale sentence is a follow-up suggestion only. If it is ever taken, it must be kind-specific so the card text stays unchanged.
+- Hiding «Korrigieren» while the line shows: agreed. It leaves one action per state and comes back when the stored correction is shown.
+- Placement at 390 px: read from the code. The line runs full width under the time row and is the same component as the F1 card guard. The image itself is UNKNOWN (not viewed).
+
+### RN-1a (#2367, merged, no gate)
+
+The sidebar product name and its `aria-label` now read «Yunelora». The export file is named `yunelora-arbeitszeit-<Monat>.csv`. IMPLEMENTED on `recovery/main` `3d2b1f82`; no finding. Until RN-1b, screens show two names: «Yunelora» in the desktop sidebar, «NAVORA» on the sign-in page (`login/page.tsx:19, 22`), in the browser tab (`layout.tsx:10`) and in about 30 running texts (`grep -rn NAVORA src`). This state is PLANNED to end with RN-1b (FE-159), so it is not a new finding. The RN-1b gate checks every place on that list.
+
+### Findings
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-423 | `/field` time line «Zeiten ansehen und korrigieren», nurse or care assistant (keyboard, screen reader) | medium | After «Korrektur speichern» (ok answer) or «Abbrechen», `setEditing(false)` removes the form while its button holds focus. Focus falls to `<body>`, and the next Tab starts at the top of `/field`. With F1-CORR, the `role="status"` guard line mounts together with its text, so a screen-reader user may not hear «Korrektur gespeichert …». This is the same class as UXR-421 (card). The focus loss is older than F1-CORR; F1-CORR only adds the line. | #2382 `f1f50a52`, `field/field-client.tsx` `TimelineEntry` (`setEditing(false)` in `save` and in the «Abbrechen» `onClick`; `CommittedLine … testId="correction-committed"`) | §2 «A step that is stored but not yet shown», UXR-41, UXR-187; §6 focus | Answers `eng`'s F1-FOCUS question (#2382, 16:29 UTC). Mount one live region **per row, from the moment the form opens** (`editing` true), not on every row, and keep it until the guard ends. Derive its id from `testId` (`${testId}-region`). When the form closes, move focus to «Korrigieren» if it is shown, otherwise to the row's label/time element (`tabIndex={-1}`); never move focus into the live region. e2e: after an ok correction and after «Abbrechen», `document.activeElement` is not `body`, and the region exists before the submit. Placement `po` (F1-FOCUS scope or follow-up). | report |
+| UXR-424 | `/field` time line rows, screen reader | low | Each row is a plain `div` with `aria-label="<Schritt> <Zeit>"` and no role. Screen readers ignore a name on a generic element, so the label adds nothing. Older than F1-CORR. | `field/field-client.tsx` `TimelineEntry`, outer `div` | §6 accessibility floor | Either add `role="group"` to go with that `aria-label`, or drop the attribute. The axe rule `aria-prohibited-attr` is clean on the F1-CORR capture. | report |
+
+No severe or high finding; no issue opened. **Closed:** none.
+
+**Still open:** UXR-423, UXR-424; UXR-422; UXR-421 (PLANNED in F1-FOCUS #2374); UXR-417 to UXR-420; UXR-412 to UXR-416; UXR-408 to UXR-411; UXR-405, UXR-406; UXR-396, UXR-397; UXR-400 to UXR-404; UXR-391 to UXR-393; UXR-384 (founder question).
+
+**Benchmark (daily, 2026-12-09): confirming a save without a page change.** Read: GitHub Primer «Saving» pattern ([primer.style/ui-patterns/saving](https://primer.style/ui-patterns/saving)), read 2026-12-09. The pattern in my words: when a save has no visible effect on screen, the product confirms it. The message sits right next to the edited control when nothing redirects, and appears as a page banner only when the page reloads. Toasts are avoided because of known accessibility gaps. A failed save keeps what the person typed. Save buttons are not disabled, because a disabled button drops out of the keyboard order. **Adopt for Yunelora:**
+
+1. Keep the F1 and F1-CORR guard line inside the card or row, not as a toast. This matches the pattern (IMPLEMENTED for the card with #2359, PLANNED for the row on #2382).
+2. The F1-OBS follow-up breaks the first rule: `ObservationForm` clears with no mark when the carried render fails, so the observation is saved but not visible, and nothing says so. This supports placing F1-OBS (decision `po`).
+3. The «Korrektur speichern» button is set to `disabled` while pending. When UXR-423 moves focus on close, check that a pending button does not lose focus by being disabled; use `aria-disabled` instead.
+
+No design, logo or text copied.
+
+**Requests:** `po`: place UXR-423 (with the F1-FOCUS merge-up or as a follow-up) and UXR-424 (follow-up). `eng`: the UXR-423 remedy answers your second F1-FOCUS note; your first note (`testId`-derived region id) is agreed.
+
+## 2026-12-09 14:16 CET · `uxa`: Design A «Miteinander» final views rendered (founder live); no gate
+
+**Start.** Live session with the founder (`session_011vs872YDVMeVrbcTi2JPYh`). Founder chose Design A as the visual basis for Yunelora and asked for final, actually rendered views before the first implementation merge; relayed to `po` on [#2375](https://github.com/Ivica1984/navora-mvp/issues/2375). No code, test, brief or `NEXT_CAPABILITY.md` changed.
+
+**Made:** final views of Logo/Wortmarke, Homepage (Ablauf-Linie marked «zur Prüfung»), Anmeldung, «Dein Team», «Tagesvorschlag», persönlicher Plan (`/heim`) and Druck A4, plus states (empty, loading, error, long content, large numbers) on the founder's design canvas; spec [`docs/design/YUNELORA_DESIGN_A.md`](../../design/YUNELORA_DESIGN_A.md); assets [`docs/design/brand/`](../../design/brand/README.md). Structure, order and wording follow the code on `recovery/main` (`team-client.tsx`, `tagesplan/*`, `heim/page.tsx`, `heim/druck/page.tsx`, `login/*`, `lib/auth/nav.ts`); placeholders mark content that comes from the database.
+
+**Checked (by `uxa`, on static rebuilds, not on the running app):** Chromium/Playwright at 1280 and 390 × 844, PDF A4; self-hosted Figtree; axe-core 4.14.1 (WCAG 2.2 AA + best practice) 0 violations on all eight views at both widths after four fixes (missing `main` ×2, a 35 px logo link, two scrollable tables without keyboard focus); no horizontal scroll at 390 in app views; print fits one A4 page. Not checked: real app, screen reader, 200 % zoom, devices.
+
+### Findings
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-422 | all forms (Design A tokens), every role | low | The input border `#9AA4A2` proposed for Design A reaches 2.56 : 1 against white; WCAG 1.4.11 asks 3 : 1 for a control boundary unless the field is identifiable otherwise. | `YUNELORA_DESIGN_A.md` §2, §6 | §6 accessibility floor | Border `#8A9592` (3.09 : 1) in YD-1; contrast unit test on the token. | report |
+
+No severe or high finding; no issue opened besides the founder relay #2375. **Closed:** none. **Still open:** UXR-421, UXR-417 to UXR-420 and the earlier list (unchanged).
+
+**Requests:** `po`: enter the founder decision (#2375), place YD-1 to YD-6 relative to RN-1b, set acceptance criteria. `cra`: confirm in YD-4/YD-5 that signal position, colour and wording stay unchanged. `lca`: website texts and name/logo check before any public use.
 
 ## 2026-12-09 09:41 CET · `uxa`: gate on FIELD-57014a-F1 #2359 `e33011ee` (clear, simulation); UXR-421
 

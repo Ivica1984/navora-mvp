@@ -5,6 +5,7 @@ import { planFromCarePlan, setAutoPlanning, setCarePlanSchedule } from "@/featur
 import type { PlanStatus } from "@/features/planning/queries";
 import { BLOCKED_LABEL, WEEKDAYS, describeSchedule, orderNotice, scheduleError, type Schedule } from "@/features/planning/rules";
 import { useHydrated } from "@/lib/ui/use-hydrated";
+import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 
 export type ScheduledItem = Schedule & { id: string; service: string; category: string; minutes: number };
 
@@ -21,16 +22,21 @@ export default function AutoPlan({ caseId, status, items }: { caseId: string; st
   const [notes, setNotes] = useState<string[]>([]);
   const [toggling, setToggling] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
+  // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
+  const guard = useWriteGuard();
   const on = status?.auto_planning ?? true;
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Zurich" });
   const notice = orderNotice(status?.b_until ?? null, items, today);
 
   async function run(call: () => Promise<{ ok: boolean; error?: string; notes?: string[] }>, after?: () => void) {
+    if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
     setPending(true);
     setError(null);
+    const tap = guard.tap();
     const result = await call();
     setPending(false);
     if (!result.ok) return setError(result.error ?? "Konnte nicht gespeichert werden.");
+    guard.committed(tap);
     setNotes(result.notes ?? []);
     after?.();
   }
@@ -55,10 +61,10 @@ export default function AutoPlan({ caseId, status, items }: { caseId: string; st
             <span className="font-semibold">{item.service}</span> ({item.category}, {item.minutes} min):{" "}
             <span data-testid="schedule">{describeSchedule(item) ?? "nicht automatisch geplant"}</span>{" "}
             {editing !== item.id && (
-              <button type="button" className="underline" onClick={() => setEditing(item.id)}>Rhythmus festlegen</button>
+              <button type="button" className="underline disabled:opacity-60" disabled={guard.blocked} onClick={() => setEditing(item.id)}>Rhythmus festlegen</button>
             )}
             {editing === item.id && (
-              <ScheduleForm item={item} pending={pending}
+              <ScheduleForm item={item} pending={pending || guard.blocked}
                 onCancel={() => setEditing(null)}
                 onSubmit={(input) => run(() => setCarePlanSchedule({ ...input, itemId: item.id, idempotencyKey: crypto.randomUUID() }), () => setEditing(null))}
                 onLocalError={setError} />
@@ -67,6 +73,7 @@ export default function AutoPlan({ caseId, status, items }: { caseId: string; st
         ))}
       </ul>
 
+      <WriteCommittedLine guard={guard} />
       {error && <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>}
       {notes.length > 0 && (
         <ul className="list-disc pl-5 text-xs text-emerald-900/80" aria-label="Hinweise zur Planung">
@@ -77,12 +84,12 @@ export default function AutoPlan({ caseId, status, items }: { caseId: string; st
       {!toggling ? (
         <div className="flex flex-wrap gap-2">
           {on && (
-            <button type="button" disabled={pending || !hydrated} className="min-h-11 rounded-lg bg-emerald-800 px-3 font-bold text-white disabled:opacity-60"
+            <button type="button" disabled={pending || guard.blocked || !hydrated} className="min-h-11 rounded-lg bg-emerald-800 px-3 font-bold text-white disabled:opacity-60"
               onClick={() => run(() => planFromCarePlan({ caseId, idempotencyKey: crypto.randomUUID() }))}>
               Jetzt planen
             </button>
           )}
-          <button type="button" className="min-h-11 rounded-lg border border-stone-400 px-3 font-semibold" onClick={() => setToggling(true)}>
+          <button type="button" className="min-h-11 rounded-lg border border-stone-400 px-3 font-semibold disabled:opacity-60" disabled={guard.blocked} onClick={() => setToggling(true)}>
             {on ? "Serie stoppen" : "Serie fortsetzen"}
           </button>
         </div>
@@ -99,7 +106,7 @@ export default function AutoPlan({ caseId, status, items }: { caseId: string; st
           </label>
           {on && <p className="text-xs text-stone-600">Künftige, vom Team nicht veränderte Einsätze der Serie werden entfernt.</p>}
           <div className="grid grid-cols-2 gap-2">
-            <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+            <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
               {on ? "Serie stoppen" : "Serie fortsetzen"}
             </button>
             <button type="button" onClick={() => setToggling(false)} className="min-h-11 rounded-lg border border-stone-300 font-semibold">Abbrechen</button>

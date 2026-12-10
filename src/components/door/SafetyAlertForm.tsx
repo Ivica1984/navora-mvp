@@ -6,6 +6,7 @@ import {
   ALERT_NOTE_MAX, ALERT_SOURCES, ALERT_SOURCE_LABEL, ALERT_VALUES, accessHistory, accessLine, alertMetaLine, alertValueError, alertValueText,
   alertValueTone,
 } from "@/features/door/rules";
+import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 
 export type AlertCategoryView = { code: string; label: string; help_text: string | null; refuses_codes: boolean };
 export type AlertValueView = {
@@ -125,6 +126,9 @@ export default function SafetyAlertForm({
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // F1-GUARD (`aia` condition 1, gate `cra`): after an ok answer, the saved line next to the reopened button while the
+  // carried render has not landed. It is added; the stored value, its signal and next step are never hidden or replaced.
+  const guard = useWriteGuard();
 
   async function submit(form: FormData) {
     const value = String(form.get("value") ?? "");
@@ -132,22 +136,29 @@ export default function SafetyAlertForm({
     const source = String(form.get("source") ?? "");
     const problem = alertValueError(value, note, category.refuses_codes);
     if (problem) return setError(problem);
+    if (guard.blocked) return; // AUT-363: the stored value is not shown yet; nothing is sent again
     setPending(true);
     setError(null);
+    const tap = guard.tap();
     const result = await recordSafetyAlertValue({
       caseId, category: category.code, value, note, source, refusesCodes: category.refuses_codes, idempotencyKey: crypto.randomUUID(),
     });
     setPending(false);
     if (!result.ok) return setError(result.error);
+    guard.committed(tap);
     setOpen(false);
     onSaved?.();
   }
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="min-h-11 justify-self-start rounded-lg border border-emerald-800 px-3 text-sm font-semibold text-emerald-900">
-        {label}
-      </button>
+      <>
+        <WriteCommittedLine guard={guard} />
+        {/* AUT-363: not offered again while the saved line shows; the stored value and its signal stay as they are. */}
+        <button type="button" onClick={() => setOpen(true)} disabled={guard.blocked} className="min-h-11 justify-self-start rounded-lg border border-emerald-800 px-3 text-sm font-semibold text-emerald-900 disabled:opacity-60">
+          {label}
+        </button>
+      </>
     );
   }
   const noteId = `alert-note-${caseId}-${category.code}`;
@@ -186,7 +197,7 @@ export default function SafetyAlertForm({
         <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+        <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
           {pending ? "Wird gespeichert …" : "Speichern"}
         </button>
         <button type="button" onClick={() => { setOpen(false); setError(null); }} className="min-h-11 rounded-lg border border-stone-300 font-semibold">

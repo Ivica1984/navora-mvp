@@ -1222,6 +1222,33 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Open (AUT-357, AUT-358, low):** the same guarantee for `/team` writes named by a test; a team-level count of «nicht aktuell» lines before Phase B.
 - **Catalogue:** unchanged; not an agent. Stage 1 synthetic only; real data stage 0.
 
+**Production with synthetic data; membership owned by the team (`aia` 2026-12-09 14:17, review 158):**
+- **Control supported (PROD brief, approved; PROD1 #2373, draft):** migrations and build only from the CI, no seed and no service-role key on production, a red job on a missing secret, no agent access outside the CI. Operations rule, no model. Production carries synthetic data only (FE-157 (b)); no AI stage changes.
+- **Control supported (FIELD-57014a-F1-FOCUS, #2374):** after the card guard, focus goes to the card heading and the saved line is read from a status region mounted before the tap. Fixed screen state, no model.
+- **Open (AUT-359, medium):** before any real team, membership changes must be the team's own (mandated member invites and removes, audited), not the founder's. **Open (AUT-360, AUT-361, low):** night-job status on production read by the CI; one seed generator for CI and PROD3.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**One guard for every stored write; Design A visual only (`aia` 2026-12-09 19:32, review 159):**
+- **Control proposed (AUT-362, medium):** one page-level committed-write guard on `/field` and `/team` (option (A) on #2359), so no stored act is ever shown as undone without a mark. Signal sites keep wording and next step (`cra`). One team-level count of waiting and stale phases per write kind (no person). Fixed screen state, no model. Absorbs AUT-357 and AUT-358.
+- **Control supported (FE-162, YD-4):** signals unchanged in position, colour and wording by test; confirmation per line unchanged. The no-accept-all rule (§8) holds under the new look.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**One act, one write, also while the page catches up (`aia` 2026-12-09 20:17, review 160):**
+- **Control supported (F1-GUARD, PO decision 19:39):** one committed-write guard on `/field` and `/team`; `cra` on the signal forms; counts as follow-up F1-GUARD-OBS. Fixed screen state, no model.
+- **Control proposed (AUT-363, medium):** while a stored act is not yet shown, its control is not offered again for the same object, so a doubtful tap cannot create a second act with a fresh key. One rule in the hook.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**One act, one write: built (`aia` 2026-12-10 02:17, review 161):**
+- **Control met (AUT-363, IMPLEMENTED, merged in `cb18d23d`):** the hook reports `blocked` while the saved line shows; `runFieldStep` sends nothing; every guarded `/field` site disables its write controls; the reload button is never held back; a held key is kept for a failed transport. Red first on #2393, e2e green per `eng`. `cra` CR-303: stored signal and next step stay visible. AUT-363 closed; the team-level count stays with F1-GUARD-OBS.
+- **Open (UXR-426, supported):** list sections hold every row, not only the written one; per-object hold in F1-GUARD-UX if the F1-GUARD-OBS stale count shows it matters.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**A quieter monitor is not a faster one (`aia` 2026-12-10 08:17, review 162):**
+- **Controls met (IMPLEMENTED, delivered on staging per `po` 04:39):** F1, F1-CORR, F1-GUARD; path 23 green in the first pass of an in-window push smoke. AUT-338, AUT-341, AUT-362 closed; the team-level count stays with F1-GUARD-OBS (OPEN).
+- **Control proposed (AUT-364, medium):** if 57014b backs off the signal evaluator's cadence, the SIG-RUN-HEALTH live limit stays at today's 120 s instead of following `2 × interval`; skip-while-running alone needs no condition. P1 limit changes only through `cra` / `clinical` (D-27 UNKNOWN).
+- **Measure added:** STG-SMK-GUARD's per-site «guard reload» lines as the first synthetic count for UXR-426, read only on a recovered staging database.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1381,3 +1408,8 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-08 14:17 | `aia` | §12: block «Absence → proposal at once, gate on the ready head»: controls met on #2319 `5cd397fb` (no version bump, kill switch, night safety net, label), withdrawal closures not a team request (AUT-352, PROPOSED). No agent added or removed |
 | 2026-12-08 20:18 | `aia` | §12: block «Travel orders equals, never decides suitability»: AUTOPLAN-2 contract input supported (continuity before distance, same team only, no figure, version bump), idle colleague not ranked last (AUT-354), AUT-345 + AUT-352 in the same slice (AUT-353). No agent added or removed |
 | 2026-12-09 08:18 | `aia` | §12: block «Saved means shown as saved»: FIELD-57014a-F1 card guard supported (AUT-338/AUT-341 in build), `/team` guarantee by test (AUT-357), team-level count of stale lines (AUT-358). No agent added or removed |
+| 2026-12-09 14:17 | `aia` | §12: block «Production with synthetic data; membership owned by the team»: PROD CI-only controls and F1-FOCUS supported, team-owned membership before a real team (AUT-359), night-job status and one seed generator (AUT-360, AUT-361). No agent added or removed |
+| 2026-12-09 19:32 | `aia` | §12: block «One guard for every stored write; Design A visual only»: page-level committed-write guard proposed (AUT-362, absorbs AUT-357, AUT-358), YD-4 signal and per-line confirmation tests supported. No agent added or removed |
+| 2026-12-09 20:17 | `aia` | §12: block «One act, one write, also while the page catches up»: F1-GUARD contract supported, no repeat control during waiting and stale phases (AUT-363). No agent added or removed |
+| 2026-12-10 02:17 | `aia` | §12: block «One act, one write: built»: AUT-363 met in F1-GUARD (`cb18d23d`) and closed; UXR-426 per-object hold supported with the F1-GUARD-OBS count as deciding measure. No agent added or removed |
+| 2026-12-10 08:17 | `aia` | §12: block «A quieter monitor is not a faster one»: F1/F1-CORR/F1-GUARD delivered, AUT-338/341/362 closed; fixed SIG-RUN-HEALTH limit under a cadence back-off proposed (AUT-364); guard-reload count for UXR-426. No agent added or removed |

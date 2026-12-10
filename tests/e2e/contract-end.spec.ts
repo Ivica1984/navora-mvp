@@ -37,7 +37,7 @@ test("day 14: /work shows her the date her access ends (ADM2-14 a)", async ({ pa
   const notice = page.getByTestId("contract-end-notice");
   await expect(notice).toBeVisible();
   await expect(notice).toContainText(`Dein Vertrag endet am ${zurichDay(14)}.`);
-  await expect(notice).toContainText(`Ab ${zurichDay(15)} hast du keinen Zugang mehr zu NAVORA.`);
+  await expect(notice).toContainText(`Ab ${zurichDay(15)} hast du keinen Zugang mehr zu Yunelora.`);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 

@@ -8,7 +8,7 @@ import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, freeDayOffsetPaged, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDayPaged, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, type Role } from "./target";
+import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, freeDayOffsetPaged, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDayPaged, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, awaitGuardedStored, GUARD_POLL_MS, type GuardPhase, type Role } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
 // `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
@@ -102,6 +102,38 @@ async function tapWriteAndSettle(page: Page, target: Locator, label: string) {
   await finishAction(answered, started, label);
 }
 
+/**
+ * STG-SMK-GUARD (PO amendment 2026-12-10 04:39, brief FIELD-57014.md): after a write at an F1-GUARD site
+ * (`useWriteGuard`, line `write-committed`), wait at most GUARD_WAIT_MS for the step's stored state (counted only while
+ * no guard line shows) or for the stale line; on the stale line press «Seite neu laden» exactly once and log it. The
+ * rule and its named failures are in `awaitGuardedStored` (target.ts, unit tests tests/unit/stg-smk-guard.test.ts).
+ * The step's own assertions follow unchanged. `stored` reads the state only (no wait, no write).
+ */
+async function guardedStored(page: Page, site: string, stored: () => Promise<boolean>) {
+  const lines = page.getByTestId("write-committed");
+  const rank: Record<GuardPhase, number> = { none: 0, waiting: 1, reloaded: 2, stale: 3 };
+  const outcome = await awaitGuardedStored(site, {
+    now: () => Date.now(),
+    sleep: (ms) => page.waitForTimeout(ms),
+    phase: async () => {
+      const phases = (await lines.evaluateAll((els) => els.map((e) => e.getAttribute("data-phase") ?? "waiting"))) as GuardPhase[];
+      return phases.reduce<GuardPhase>((top, p) => (rank[p] > rank[top] ? p : top), "none");
+    },
+    stored: async () => stored().catch(() => false),
+    reload: async () => {
+      const button = page.locator('[data-testid="write-committed"][data-phase="stale"]').first().getByTestId("write-committed-reload");
+      const loaded = page.waitForEvent("load"); // a full page load (window.location.reload), not a server action
+      await button.click();
+      await loaded;
+    },
+  });
+  if (outcome.kind === "reloaded") {
+    console.log(`[smoke-action] ${test.info().title.slice(0, 7)} ${site}: guard reload («Seite neu laden») nach ${outcome.ms} ms`);
+  } else if (outcome.lineSeen) {
+    console.log(`[smoke-action] ${test.info().title.slice(0, 7)} ${site}: guard line shown, stored state after ${outcome.ms} ms without a press (poll ${GUARD_POLL_MS} ms)`);
+  }
+}
+
 const escapeRegExp = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** A POST to the app: a server action (header `next-action`) or the native form POST before hydration. */
@@ -191,6 +223,7 @@ async function takeAsHerself(page: Page, when: string) {
   await expect(card.getByTestId("shift-offer-tag")).toHaveText("Neues Angebot");
   await expect(card.getByRole("radio", { name: "Ich (Pflegekraft)" })).toBeChecked();
   await clickAndSettle(page, card.getByRole("button", { name: "Übernehmen mit Pflegekraft" }));
+  await guardedStored(page, "shift offer take", async () => (await page.getByTestId("shift-offer-card").filter({ hasText: when }).last().getByTestId("shift-offer-tag").textContent())?.trim() === "Übernommen");
   const taken = page.getByTestId("shift-offer-card").filter({ hasText: when }).last();
   await expect(taken.getByTestId("shift-offer-tag")).toHaveText("Übernommen");
   await expect(taken.getByTestId("shift-offer-line")).toHaveText(/^Ihr habt diese Schicht übernommen\. Es geht: \S/);
@@ -202,6 +235,9 @@ test("staging is up and each demo account can sign in", async ({ page }) => {
   // Wakes a sleeping Render instance (navigationTimeout 90 s in the config).
   await page.goto("/login");
   await expect(page.getByRole("button", { name: "Anmelden" })).toBeVisible();
+  // RN-1b (FE-155, FE-159): the sign-in page and the browser title name the product Yunelora (every run passes here).
+  await expect(page.getByRole("heading", { name: "Bei Yunelora anmelden" })).toBeVisible();
+  await expect(page).toHaveTitle("Yunelora");
   for (const role of ["kunde", "pflegeBs", "pflegeNord"] as const) {
     await signIn(page, role);
     expect(new URL(page.url()).pathname).not.toMatch(/^\/login/);
@@ -303,6 +339,7 @@ test("path 3: nurse signs a worked shift → invoice draft → team sends it →
   await page.reload();
   const report = page.getByRole("article", { name: new RegExp(`${from} – ${to}`) }).getByTestId("visit-report");
   await clickAndSettle(page, report.getByRole("form", { name: "Bericht prüfen und unterschreiben" }).getByRole("button", { name: "Bericht unterschreiben" }));
+  await guardedStored(page, "path 3 report sign", async () => (await report.getByTestId("report-status").textContent())?.trim() === "Bericht abgeschlossen");
   await expect(report.getByTestId("report-status")).toHaveText("Bericht abgeschlossen");
   await expect(report.getByTestId("report-invoice-line")).toHaveText("Rechnungsentwurf für das Team erstellt.");
 
@@ -312,6 +349,7 @@ test("path 3: nurse signs a worked shift → invoice draft → team sends it →
   const draft = drafts.locator('[data-testid="invoice-draft"][data-state="draft"]').filter({ hasText: deDate(day) }).first();
   await expect(draft.getByTestId("invoice-hours")).toHaveText("0.17 Std.");
   await clickAndSettle(page, draft.getByRole("button", { name: SEND_BUTTON }));
+  await guardedStored(page, "path 3 invoice send", async () => drafts.locator('[data-testid="invoice-draft"][data-state="sent"]').filter({ hasText: deDate(day) }).first().isVisible());
   await expect(drafts.locator('[data-testid="invoice-draft"][data-state="sent"]').filter({ hasText: deDate(day) }).first()).toBeVisible();
 
   await signIn(page, "kunde");
@@ -1835,6 +1873,7 @@ async function path23Visit(page: Page, slot: { from: string; to: string }, clien
   await expect(review.getByTestId("report-facts")).toContainText("Leistungen");
   await review.getByLabel("Zusammenfassung (optional)").fill(`Synthetischer Bericht (${label}), staging-smoke Pfad ${path}.`);
   await clickAndSettle(page, review.getByRole("button", { name: "Bericht unterschreiben" }), `${label} sign`);
+  await guardedStored(page, `path ${path} ${label} sign`, async () => (await report.getByTestId("report-status").textContent())?.trim() === signed);
   await expect(report.getByTestId("report-status"), `path ${path} ${label}: ${signed}`).toHaveText(signed);
   await expect(report.getByTestId("command-error")).toHaveCount(0);
 }
@@ -1927,6 +1966,7 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   await plan.getByLabel("Bis").fill(assessment.to);
   await plan.getByLabel("A", { exact: true }).fill(String(ASSESSMENT_MINUTES));
   await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan assessment");
+  await guardedStored(page, "path 23 plan assessment", async () => (await plan.count()) === 0);
   await expect(plan, "path 23: the assessment visit is saved (no QUAL1 refusal)").toHaveCount(0);
   await expect(teamCase.getByRole("list", { name: "Geplante Einsätze" })).toContainText(`${assessment.from}–${assessment.to}`);
 
@@ -1946,6 +1986,7 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   await asm1.getByLabel("Minuten C", { exact: true }).fill(String(CARE_MINUTES));
   await asm1.getByLabel("Zeitraum C", { exact: true }).fill("pro Tag");
   await clickAndSettle(page, asm1.getByRole("button", { name: "Bedarfsabklärung speichern" }), "assessment record");
+  await guardedStored(page, "path 23 assessment record", async () => assessmentSection.getByTestId("assessment-current").filter({ hasText: `Bedarfsabklärung vom ${deDate(today)}` }).isVisible());
   const current = assessmentSection.getByTestId("assessment-current");
   await expect(current, "path 23: the ASM1 record is saved").toContainText(`Bedarfsabklärung vom ${deDate(today)}`);
   await expect(current.getByTestId("assessment-state")).toHaveText("Status: bestätigt");
@@ -1961,6 +2002,7 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   await item.getByLabel("Überprüfung am").fill(zurichDay(Date.now(), 60));
   await item.getByLabel(/Pflegeziel/).fill("Selbständig waschen am Lavabo");
   await clickAndSettle(page, item.getByRole("button", { name: "Leistung speichern" }), "care-plan item");
+  await guardedStored(page, "path 23 care-plan item", async () => (await carePlan.innerText()).includes("Ziel: Selbständig waschen am Lavabo"));
   await expect(carePlan).toContainText("Ziel: Selbständig waschen am Lavabo");
   await expect(carePlan.getByTestId("plan-assessment").getByTestId("plan-basis")).toContainText("Bedarfsabklärung vom");
 
@@ -1975,6 +2017,7 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   await expect(assistOption, "path 23 C5: the care assistant is offered as responsible").toHaveCount(1);
   await plan.getByLabel(/^Verantwortlich/).selectOption((await assistOption.getAttribute("value")) ?? "");
   await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan care-assistant visit");
+  await guardedStored(page, "path 23 plan care-assistant visit", async () => (await plan.count()) === 0);
   await expect(plan, "path 23 C5: the care assistant's C visit is saved (no QUAL1 refusal)").toHaveCount(0);
   await expect(teamCase.getByRole("list", { name: "Geplante Einsätze" })).toContainText(`${delegated.from}–${delegated.to}`);
 
@@ -1988,6 +2031,7 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   await plan.getByLabel("C", { exact: true }).fill(String(CARE_MINUTES));
   await plan.getByLabel(/^Verantwortlich/).selectOption({ label: "Team (noch niemand)" });
   await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan care visit");
+  await guardedStored(page, "path 23 plan care visit", async () => (await plan.count()) === 0);
   await expect(plan, "path 23: the care visit is saved").toHaveCount(0);
   const planned = teamCase.getByRole("list", { name: "Geplante Einsätze" });
   await expect(planned).toContainText(`${care.from}–${care.to}`);
@@ -2027,6 +2071,7 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   await page.waitForURL(new RegExp(`datum=${today}`));
   const countersign = page.getByRole("article", { name: new RegExp(`${delegated.from} – ${delegated.to}, ${client}`) }).getByTestId("visit-report");
   await tapWriteAndSettle(page, countersign.getByRole("button", { name: "Gegenzeichnen" }), "countersign");
+  await guardedStored(page, "path 23 countersign", async () => (await countersign.getByTestId("report-status").textContent())?.trim() === "Bericht abgeschlossen");
   await expect(countersign.getByTestId("report-status"), "path 23 C5: report final after the countersignature").toHaveText("Bericht abgeschlossen");
   await expect(countersign.getByTestId("command-error")).toHaveCount(0);
 
@@ -2054,6 +2099,7 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   const retire = carePlan.getByRole("form", { name: "Leistung beenden" });
   await retire.getByLabel("Grund für das Beenden").fill("Testlauf beendet (staging-smoke Pfad 23)");
   await clickAndSettle(page, retire.getByRole("button", { name: "Beenden" }), "retire item");
+  await guardedStored(page, "path 23 retire item", async () => !(await carePlan.innerText()).includes("Ziel: Selbständig waschen am Lavabo"));
   await expect(carePlan, "path 23: the care-plan item is retired").not.toContainText("Ziel: Selbständig waschen am Lavabo");
   const lifecycle = teamCase.getByTestId("case-lifecycle");
   await clickAndSettle(page, lifecycle.getByRole("button", { name: "Fall abschliessen" }));
@@ -2061,6 +2107,7 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   // The label wraps the select, so its name includes the options: the select is taken by its field name.
   await close.locator("select[name=code]").selectOption("goal_reached");
   await clickAndSettle(page, close.getByRole("button", { name: "Abschliessen" }), "close case");
+  await guardedStored(page, "path 23 close case", async () => (await teamCase.count()) === 0);
   await expect(teamCase, "path 23: the case left her active list").toHaveCount(0);
   await expect(page.getByRole("article", { name: `Abgeschlossen ${client}` })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
@@ -2106,6 +2153,7 @@ async function withdrawPath24Absences(page: Page): Promise<number> {
     if (index < 0) return withdrawn;
     const item = items.nth(index);
     await tapWriteAndSettle(page, item.getByRole("button", { name: "Zurückziehen" }), "withdraw absence");
+    await guardedStored(page, "path 24 withdraw absence", async () => (await items.allTextContents()).filter((t) => t.startsWith("Du ·") && isPath24AbsenceText(t)).length < texts.filter((t) => t.startsWith("Du ·") && isPath24AbsenceText(t)).length);
     await expect(page.getByTestId("absence-list").getByTestId("command-error")).toHaveCount(0);
     await expect.poll(async () => (await items.allTextContents()).filter((t) => t.startsWith("Du ·") && isPath24AbsenceText(t)).length,
       { message: "path 24: the absence is withdrawn", timeout: 20_000 }).toBeLessThan(texts.filter((t) => t.startsWith("Du ·") && isPath24AbsenceText(t)).length);
@@ -2177,6 +2225,7 @@ test("path 24: the care assistant's absence releases her visit into «Offen im T
   await plan.getByLabel("Bis").fill(assessment.to);
   await plan.getByLabel("A", { exact: true }).fill(String(ASSESSMENT_MINUTES));
   await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan assessment");
+  await guardedStored(page, "path 24 plan assessment", async () => (await plan.count()) === 0);
   await expect(plan, "path 24: the assessment visit is saved").toHaveCount(0);
   await path23Visit(page, assessment, client, CORRECTION_BACK.assessment, "Abklärungsbesuch", "Bericht abgeschlossen", 24);
 
@@ -2203,6 +2252,7 @@ test("path 24: the care assistant's absence releases her visit into «Offen im T
   await expect(assistOption, "path 24: the care assistant is offered as responsible").toHaveCount(1);
   await plan.getByLabel(/^Verantwortlich/).selectOption((await assistOption.getAttribute("value")) ?? "");
   await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan care-assistant visit");
+  await guardedStored(page, "path 24 plan care-assistant visit", async () => (await plan.count()) === 0);
   await expect(plan, "path 24: the care assistant's C visit is saved (no QUAL1 refusal)").toHaveCount(0);
   await expect(page.getByTestId("command-error")).toHaveCount(0);
 
@@ -2236,6 +2286,7 @@ test("path 24: the care assistant's absence releases her visit into «Offen im T
   const open = await openInTeam(page);
   await expect(openEntry(open), "path 24: the released visit appears exactly once in «Offen im Team»").toHaveCount(1);
   await tapWriteAndSettle(page, openEntry(open).getByRole("button", { name: "Übernehmen" }), "take open visit");
+  await guardedStored(page, "path 24 take open visit", async () => (await openEntry(open).count()) === 0);
   await expect(open.getByTestId("command-error"), "path 24: the take is not refused").toHaveCount(0);
   await expect(openEntry(open), "path 24: taken, no longer open").toHaveCount(0);
   await expect(responsibleOf(cardOf(page)), "path 24: the visit is now hers").toHaveText("du");
@@ -2251,6 +2302,7 @@ test("path 24: the care assistant's absence releases her visit into «Offen im T
   const close = lifecycle.getByRole("form", { name: "Fall abschliessen" });
   await close.locator("select[name=code]").selectOption("goal_reached");
   await clickAndSettle(page, close.getByRole("button", { name: "Abschliessen" }), "close case");
+  await guardedStored(page, "path 24 close case", async () => (await teamCase.count()) === 0);
   await expect(teamCase, "path 24: the case left her active list").toHaveCount(0);
   await expect(page.getByRole("article", { name: `Abgeschlossen ${client}` })).toBeVisible();
   await page.goto(`/field?datum=${day}`);
@@ -2331,6 +2383,7 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   await plan.getByLabel("Bis").fill(assessment.to);
   await plan.getByLabel("A", { exact: true }).fill(String(ASSESSMENT_MINUTES));
   await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan assessment");
+  await guardedStored(page, "path 25 plan assessment", async () => (await plan.count()) === 0);
   await expect(plan, "path 25: the assessment visit is saved").toHaveCount(0);
   await path23Visit(page, assessment, client, CORRECTION_BACK.assessment, "Abklärungsbesuch", "Bericht abgeschlossen", 25);
 
@@ -2345,6 +2398,7 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   await plan.getByLabel("C", { exact: true }).fill(String(PATH25_MINUTES));
   await plan.getByLabel(/^Verantwortlich/).selectOption({ label: "Team (noch niemand)" });
   await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan care visit");
+  await guardedStored(page, "path 25 plan care visit", async () => (await plan.count()) === 0);
   await expect(plan, "path 25: the care visit is saved").toHaveCount(0);
   await expect(teamCase.getByRole("list", { name: "Geplante Einsätze" })).toContainText("noch niemand verantwortlich");
 
@@ -2388,6 +2442,7 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   const close = lifecycle.getByRole("form", { name: "Fall abschliessen" });
   await close.locator("select[name=code]").selectOption("goal_reached");
   await clickAndSettle(page, close.getByRole("button", { name: "Abschliessen" }), "close case");
+  await guardedStored(page, "path 25 close case", async () => (await teamCase.count()) === 0);
   await expect(teamCase, "path 25: the case left her active list").toHaveCount(0);
   await expect(page.getByRole("article", { name: `Abgeschlossen ${client}` })).toBeVisible();
 });
@@ -2419,6 +2474,7 @@ async function withdrawPath26Absences(page: Page): Promise<number> {
     const index = texts.findIndex((t) => t.startsWith("Du ·") && isPath26AbsenceText(t));
     if (index < 0) return withdrawn;
     await tapWriteAndSettle(page, items.nth(index).getByRole("button", { name: "Zurückziehen" }), "withdraw absence");
+    await guardedStored(page, "path 26 withdraw absence", async () => mine(await items.allTextContents()) < mine(texts));
     await expect(page.getByTestId("absence-list").getByTestId("command-error")).toHaveCount(0);
     await expect.poll(async () => mine(await items.allTextContents()), { message: "path 26: the absence is withdrawn", timeout: 20_000 })
       .toBeLessThan(mine(texts));
@@ -2490,6 +2546,7 @@ test("path 26: the care assistant's absence releases her visit, the dialog names
   await plan.getByLabel("Bis").fill(assessment.to);
   await plan.getByLabel("A", { exact: true }).fill(String(ASSESSMENT_MINUTES));
   await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan assessment");
+  await guardedStored(page, "path 26 plan assessment", async () => (await plan.count()) === 0);
   await expect(plan, "path 26: the assessment visit is saved").toHaveCount(0);
   await path23Visit(page, assessment, client, CORRECTION_BACK.assessment, "Abklärungsbesuch", "Bericht abgeschlossen", 26);
 
@@ -2524,6 +2581,7 @@ test("path 26: the care assistant's absence releases her visit, the dialog names
   await expect(assistOption, "path 26: the care assistant is offered as responsible").toHaveCount(1);
   await plan.getByLabel(/^Verantwortlich/).selectOption((await assistOption.getAttribute("value")) ?? "");
   await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan care-assistant visit");
+  await guardedStored(page, "path 26 plan care-assistant visit", async () => (await plan.count()) === 0);
   await expect(plan, "path 26: the care assistant's C visit is saved (no QUAL1 refusal)").toHaveCount(0);
   await expect(page.getByTestId("command-error")).toHaveCount(0);
 
@@ -2582,6 +2640,7 @@ test("path 26: the care assistant's absence releases her visit, the dialog names
   const close = lifecycle.getByRole("form", { name: "Fall abschliessen" });
   await close.locator("select[name=code]").selectOption("goal_reached");
   await clickAndSettle(page, close.getByRole("button", { name: "Abschliessen" }), "close case");
+  await guardedStored(page, "path 26 close case", async () => (await teamCase.count()) === 0);
   await expect(teamCase, "path 26: the case left her active list").toHaveCount(0);
   await expect(page.getByRole("article", { name: `Abgeschlossen ${client}` })).toBeVisible();
   await page.goto(`/field?datum=${day}`);

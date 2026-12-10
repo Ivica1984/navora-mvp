@@ -14,16 +14,19 @@ const ZONE = "Europe/Zurich";
  * (iii) the covering member also sees reason and author of a correction, (iv) coordination roles outside the team see
  * that a visit time was corrected (old and new value, time) but not the reason (RLS3-4b, 0070), (v) no export after the
  * access end. Still the employer's draft (G-19 item 2: gaps a and f).
+ * v3: product name changed from NAVORA to Yunelora by RN-1b (#2389, merged b61d95b8, 2026-12-09), same content, no
+ * re-acknowledgement (`lca` RN-1b-F-lca1). An acknowledgement row with v3 written before b61d95b8 saw «NAVORA», one
+ * written after saw «Yunelora»; in Phase A no real person has acknowledged (synthetic accounts only).
  */
 export const NOTICE_VERSION = "work1-notice-v3";
 export const NOTICE_TITLE = "Information zu deinem Arbeitstag";
 export const NOTICE_PARAGRAPHS: readonly string[] = [
-  "NAVORA speichert, wann ein Einsatz beginnt, unterbrochen und abgeschlossen wird und wann du losfährst. Die Mitglieder deines Teams und Personen, die dein Team vertreten (Stellvertretung), sehen diese Statuszeiten der Einsätze, damit ihr die Pflege koordinieren könnt. Wird die Zeit eines Einsatzes korrigiert, sehen die Mitglieder deines Teams den Grund der Korrektur und wer korrigiert hat. Auch wer dein Team vertritt (Vertretung), sieht den Grund und wer korrigiert hat. Koordinationsrollen ausserhalb deines Teams sehen nur, dass eine Einsatzzeit korrigiert wurde (alter und neuer Wert, Zeitpunkt der Korrektur), nicht den Grund und nicht, wer korrigiert hat.",
-  "Aus deinen eigenen Statuszeiten schlägt NAVORA dir deinen Arbeitstag vor. Diesen Vorschlag, deine Bestätigung, frühere Fassungen und deine Notizen siehst nur du.",
-  "NAVORA protokolliert deine Bestätigungen und Exporte: bei einer Bestätigung Datum, Fassung und Korrekturgrund, bei einem Export Monat und Anzahl Tage, nie Uhrzeiten oder Notizen. Dieses Protokoll liest die Administration deiner Organisation; es wird nur für einen angegebenen Prüfzweck gelesen. Ausserhalb einer solchen Prüfung sieht die Administration nur, wie viele bestätigte Tage du noch nicht exportiert hast (eine Zahl, keine Daten, Zeiten oder Inhalte), damit sie dich vor dem Ende deines Zugangs an den Export erinnern kann.",
-  "Du ergänzt Beginn und Ende des Arbeitstags, Pausen von 30 Minuten oder mehr und Arbeit ausserhalb der Einsätze und bestätigst den Tag. Den bestätigten Monat exportierst du selbst als Datei und gibst ihn deiner Arbeitgeberin. NAVORA schickt nichts automatisch. Nach dem Ende deines Zugangs kannst du nicht mehr exportieren; Tage, die bis dahin nicht exportiert sind, bleiben unexportiert.",
+  "Yunelora speichert, wann ein Einsatz beginnt, unterbrochen und abgeschlossen wird und wann du losfährst. Die Mitglieder deines Teams und Personen, die dein Team vertreten (Stellvertretung), sehen diese Statuszeiten der Einsätze, damit ihr die Pflege koordinieren könnt. Wird die Zeit eines Einsatzes korrigiert, sehen die Mitglieder deines Teams den Grund der Korrektur und wer korrigiert hat. Auch wer dein Team vertritt (Vertretung), sieht den Grund und wer korrigiert hat. Koordinationsrollen ausserhalb deines Teams sehen nur, dass eine Einsatzzeit korrigiert wurde (alter und neuer Wert, Zeitpunkt der Korrektur), nicht den Grund und nicht, wer korrigiert hat.",
+  "Aus deinen eigenen Statuszeiten schlägt Yunelora dir deinen Arbeitstag vor. Diesen Vorschlag, deine Bestätigung, frühere Fassungen und deine Notizen siehst nur du.",
+  "Yunelora protokolliert deine Bestätigungen und Exporte: bei einer Bestätigung Datum, Fassung und Korrekturgrund, bei einem Export Monat und Anzahl Tage, nie Uhrzeiten oder Notizen. Dieses Protokoll liest die Administration deiner Organisation; es wird nur für einen angegebenen Prüfzweck gelesen. Ausserhalb einer solchen Prüfung sieht die Administration nur, wie viele bestätigte Tage du noch nicht exportiert hast (eine Zahl, keine Daten, Zeiten oder Inhalte), damit sie dich vor dem Ende deines Zugangs an den Export erinnern kann.",
+  "Du ergänzt Beginn und Ende des Arbeitstags, Pausen von 30 Minuten oder mehr und Arbeit ausserhalb der Einsätze und bestätigst den Tag. Den bestätigten Monat exportierst du selbst als Datei und gibst ihn deiner Arbeitgeberin. Yunelora schickt nichts automatisch. Nach dem Ende deines Zugangs kannst du nicht mehr exportieren; Tage, die bis dahin nicht exportiert sind, bleiben unexportiert.",
   "Dein Team sieht pro Monat nur einen Anteil für das ganze Team: wie viel der bestätigten bezahlten Arbeitszeit auf direkte Pflege entfällt. Er dient der Planung im Team und der Auswertung des Pilotbetriebs. Er wird erst ab drei Personen und fünf bestätigten Arbeitstagen gezeigt, nie mit Zahlen einer einzelnen Person.",
-  "NAVORA prüft keine Pausen-, Ruhe- oder Höchstarbeitszeiten.",
+  "Yunelora prüft keine Pausen-, Ruhe- oder Höchstarbeitszeiten.",
 ];
 /**
  * UX1-21 (`uxa` UXR-3; `lca` 2026-10-27 11:41 on D-23, L-1 "confirm with change"; PO 16:25): a lead line and one heading
@@ -37,10 +40,10 @@ export const NOTICE_LEAD =
 export const NOTICE_HEADINGS: readonly string[] = [
   "Wer deine Einsatzzeiten sieht",
   "Was nur du siehst",
-  "Was NAVORA protokolliert und was die Administration sieht",
+  "Was Yunelora protokolliert und was die Administration sieht",
   "Was du tust (auch vor dem Ende deines Zugangs)",
   "Der Anteil für das ganze Team",
-  "Was NAVORA nicht prüft",
+  "Was Yunelora nicht prüft",
 ];
 /** Shown with the text: it is a draft for the employer (go-live gate G-19), not the employer's adopted information. */
 export const NOTICE_DRAFT_HINT = "Entwurf für die Arbeitgeberin (Testbetrieb mit synthetischen Daten).";
@@ -294,6 +297,14 @@ export type MonthExport = { month: string; days: ExportDay[]; unconfirmed: strin
 function csvCell(v: string | number): string {
   const s = String(v);
   return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/**
+ * RN-1a (founder 2026-12-09, rename NAVORA → Yunelora, answer 2): the visible file name of her month export. Only the
+ * name changes; content, columns and format of the file stay as they are (the CSV header line keeps its text).
+ */
+export function exportFilename(month: string): string {
+  return `yunelora-arbeitszeit-${month}.csv`;
 }
 
 /**

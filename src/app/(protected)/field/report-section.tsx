@@ -26,6 +26,7 @@ import {
 import type { TakeInvoiceState } from "@/features/invoices/queries";
 import { fieldInvoiceLine } from "@/features/invoices/rules";
 import { useHydrated } from "@/lib/ui/use-hydrated";
+import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 
 const TONE_CLASS = {
   open: "border-amber-500 bg-amber-50",
@@ -61,6 +62,8 @@ export default function ReportSection({
 }) {
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const router = useRouter();
+  // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
+  const guard = useWriteGuard();
   const [mode, setMode] = useState<"idle" | "edit" | "correct" | "withdraw" | "return">("idle");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -76,10 +79,12 @@ export default function ReportSection({
   if (!view) return null;
 
   async function run(kind: ReportActionKind, call: () => Promise<FieldActionResult>) {
+    if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
     setPending(true);
     setError(null);
     setInterrupted(null);
     const failedKey = reportStateKey(report);
+    const tap = guard.tap();
     const outcome = await settleFieldAction(call, "Bericht konnte nicht gespeichert werden.");
     setPending(false);
     if (outcome.kind === "interrupted") {
@@ -95,6 +100,7 @@ export default function ReportSection({
       router.refresh(); // FIELD-57014a reload-after-failure: no action render came back
       return;
     }
+    guard.committed(tap);
     setMode("idle");
   }
 
@@ -122,6 +128,7 @@ export default function ReportSection({
         <h3 className="font-bold">Bericht</h3>
         <p data-testid="report-status" className="text-xs font-bold">{view.label}</p>
       </div>
+      <WriteCommittedLine guard={guard} />
 
       {report?.summary && mode === "idle" && !(report.status === "draft" && view.actions.includes("sign")) && (
         <p className="whitespace-pre-wrap">{report.summary}</p>
@@ -192,7 +199,7 @@ export default function ReportSection({
           className="grid gap-2"
         >
           <SummaryField />
-          <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+          <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
             {pending ? "Wird gespeichert …" : "Berichtsentwurf erstellen"}
           </button>
           <p className="text-xs text-secondary">
@@ -210,7 +217,7 @@ export default function ReportSection({
         >
           <SummaryField initial={report.summary ?? ""} />
           <div className="grid grid-cols-2 gap-2">
-            <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+            <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
               {pending ? "Wird gespeichert …" : "Entwurf speichern"}
             </button>
             <button type="button" onClick={() => setMode("idle")} className="min-h-11 rounded-lg border border-stone-300 font-semibold">
@@ -238,7 +245,7 @@ export default function ReportSection({
           </label>
           <SummaryField initial={report.summary ?? ""} />
           <div className="grid grid-cols-2 gap-2">
-            <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+            <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
               {pending ? "Wird gespeichert …" : "Neue Fassung anlegen"}
             </button>
             <button type="button" onClick={() => setMode("idle")} className="min-h-11 rounded-lg border border-stone-300 font-semibold">
@@ -292,7 +299,7 @@ export default function ReportSection({
           </div>
           <button
             type="submit"
-            disabled={pending || draftWait !== null}
+            disabled={pending || guard.blocked || draftWait !== null}
             aria-describedby={draftWait ? `report-sign-wait-${report.report_id}` : undefined}
             className="min-h-12 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60"
           >
@@ -306,8 +313,8 @@ export default function ReportSection({
         <button
           type="button"
           data-testid="withdraw-correction"
-          onClick={() => setMode("withdraw")}
-          className="min-h-11 rounded-lg border border-stone-300 bg-white font-semibold"
+          onClick={() => setMode("withdraw")} disabled={guard.blocked}
+          className="min-h-11 rounded-lg border border-stone-300 bg-white font-semibold disabled:opacity-60"
         >
           Korrektur zurückziehen
         </button>
@@ -323,7 +330,7 @@ export default function ReportSection({
             <button
               type="button"
               data-testid="withdraw-correction-confirm"
-              disabled={pending}
+              disabled={pending || guard.blocked}
               onClick={() => run("withdraw", () => withdrawReportCorrection({ reportId: report.report_id, idempotencyKey: crypto.randomUUID() }))}
               className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60"
             >
@@ -351,7 +358,7 @@ export default function ReportSection({
           </label>
           <p data-testid="return-confirmation" className="text-xs text-emerald-900/80">{returnConfirmation(report.signed_by_name, report.performer_access_ended === true)}</p>
           <div className="grid grid-cols-2 gap-2">
-            <button type="submit" disabled={pending} className="min-h-11 rounded-lg bg-amber-700 font-bold text-white disabled:opacity-60">
+            <button type="submit" disabled={pending || guard.blocked} className="min-h-11 rounded-lg bg-amber-700 font-bold text-white disabled:opacity-60">
               {pending ? "Wird gespeichert …" : "Zurückgeben"}
             </button>
             <button type="button" onClick={() => setMode("idle")} className="min-h-11 rounded-lg border border-stone-300 font-semibold">
@@ -370,7 +377,7 @@ export default function ReportSection({
           {view.actions.includes("countersign") && (
             <button
               type="button"
-              disabled={pending || !hydrated}
+              disabled={pending || guard.blocked || !hydrated}
               onClick={() => run("countersign", () => countersignReport({ reportId: report.report_id, idempotencyKey: crypto.randomUUID() }))}
               className="col-span-2 min-h-11 rounded-lg bg-blue-800 font-bold text-white disabled:opacity-60"
             >
@@ -380,14 +387,14 @@ export default function ReportSection({
           {view.actions.includes("return") && (
             <button
               type="button"
-              onClick={() => setMode("return")}
-              className="col-span-2 min-h-11 rounded-lg border border-amber-600 bg-white font-semibold text-amber-900"
+              onClick={() => setMode("return")} disabled={guard.blocked}
+              className="col-span-2 min-h-11 rounded-lg border border-amber-600 bg-white font-semibold text-amber-900 disabled:opacity-60"
             >
               Zurückgeben
             </button>
           )}
           {view.actions.includes("correct") && (
-            <button type="button" onClick={() => setMode("correct")} className="col-span-2 min-h-11 rounded-lg border border-stone-300 bg-white font-semibold">
+            <button type="button" onClick={() => setMode("correct")} disabled={guard.blocked} className="col-span-2 min-h-11 rounded-lg border border-stone-300 bg-white font-semibold disabled:opacity-60">
               Bericht korrigieren
             </button>
           )}
