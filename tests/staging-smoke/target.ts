@@ -121,6 +121,32 @@ export function assertBelowRowCap(rows: number, cap = API_ROW_CAP): void {
 }
 
 /**
+ * R-SMK-CAP (PO decision 2026-12-10 18:39 on #2449; eng classification 18:25): the smoke client crossed the row cap
+ * (1018 upcoming orders, ~70 new per day). `client_orders()` lists upcoming orders by start ascending, so every fresh
+ * smoke order (always later than the old ones) is cut from /order and its row does not exist. Each /order read of the
+ * smoke therefore reads the shown count from the heading «Ihre Aufträge (N)» first: at the cap the OC4 line must be
+ * visible (the cut is proven, never silent), and a row that may be cut is not looked for in the list.
+ */
+export function orderListShown(heading: string): number {
+  const m = /^Ihre Aufträge \((\d+)\)$/.exec(heading.trim());
+  if (!m) throw new Error(`staging-smoke: R-SMK-CAP: the /order heading «${heading.trim()}» names no count; the list was not read`);
+  return Number(m[1]);
+}
+
+export function orderListAtCap(shown: number, cap = API_ROW_CAP): boolean {
+  if (!Number.isInteger(shown) || shown < 0) throw new RangeError("orderListAtCap: shown must be a count");
+  return shown >= cap;
+}
+
+/** The failure of a path whose fresh order may be cut from /order at the cap: named, never «element(s) not found». */
+export function orderRowBeyondCapError(site: string, cap = API_ROW_CAP): Error {
+  return new Error(
+    `staging-smoke: R-SMK-CAP: ${site}: /order is at the API row cap (${cap}) and shows the OC4 line; the fresh order ranks behind the cut, `
+      + "so its cover state is not read from the list (bounded read pending, PO decision on #2449)",
+  );
+}
+
+/**
  * ORDER-CAP OC6 path (C1, PO decision 2026-12-08 02:39 CET on #2300): with OC1/OC2 the staging smoke account still
  * held 802 upcoming + 198 recent orders = 1000 /order rows (2026-12-08 ~02:05), so reading the whole list to find free
  * days kept every run at the row cap. The smoke now reads only the days of the window it searches, through
