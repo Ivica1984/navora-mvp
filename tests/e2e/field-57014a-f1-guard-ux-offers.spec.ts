@@ -198,7 +198,7 @@ test.describe("F1-GUARD-UX UXR-426: /team shift offers are held per order", () =
       releaseLock();
       lock.kill();
     }
-    await expect(card.getByText("Synthetisch: Körperpflege (F1-GUARD-UX)")).toBeVisible({ timeout: 20_000 });
+    await expect(card.getByText("Synthetisch: Körperpflege (F1-GUARD-UX)", { exact: true })).toBeVisible({ timeout: 20_000 });
     await expect(card.getByTestId("write-committed")).toHaveCount(0);
     await expect(card.getByRole("button", { name: "Leistung hinzufügen" })).toBeEnabled();
   });
