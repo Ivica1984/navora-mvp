@@ -1254,6 +1254,13 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Proposed (AUT-365, low):** after F1-GUARD-UX, remaining 57014 accessibility items without safety or lost-write effect go into one batch with one gate window, so the queue returns to TEAM-AUTOPLAN-2 and PROD (supports PO challenge E, 12:39).
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**One component, not one package per screen (`aia` 2026-12-10 20:17, review 164):**
+- **Delivered (IMPLEMENTED, per `po` 16:39 and 18:39):** F1-FOCUS-ROW, screen behaviour only; R-CORR-ROW a test change. No control added or changed.
+- **Proposed (AUT-366, low):** one shared «committed write» component as the 57014b deliverable; new write sites only through it (supports PO challenge E, 15:39).
+- **Control question for `cra` (AUT-367, medium):** a cover on `/field` has no overlap check (`eng` 15:15, PLAUSIBLE); refuse, warn or allow is UNKNOWN until `cra` and the Clinical Owner decide; any agent that later proposes a cover must pass the same check and never decide it.
+- **Retirement condition (AUT-368, low):** the smoke-only read route of R-SMK-CAP-A stops being called once STG-SMK-GROWTH holds; then a product user or removal.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1419,3 +1426,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-10 02:17 | `aia` | §12: block «One act, one write: built»: AUT-363 met in F1-GUARD (`cb18d23d`) and closed; UXR-426 per-object hold supported with the F1-GUARD-OBS count as deciding measure. No agent added or removed |
 | 2026-12-10 08:17 | `aia` | §12: block «A quieter monitor is not a faster one»: F1/F1-CORR/F1-GUARD delivered, AUT-338/341/362 closed; fixed SIG-RUN-HEALTH limit under a cadence back-off proposed (AUT-364); guard-reload count for UXR-426. No agent added or removed |
 | 2026-12-10 14:17 | `aia` | §12: block «Batch the small items, turn back to the big ones»: F1-FOCUS delivered, no control change; batching rule for remaining 57014 accessibility items proposed (AUT-365). No agent added or removed |
+| 2026-12-10 20:17 | `aia` | §12: block «One component, not one package per screen»: F1-FOCUS-ROW delivered, no control change; shared committed-write component (AUT-366), cover overlap control question for `cra` (AUT-367), retirement condition for the R-SMK-CAP-A route (AUT-368). No agent added or removed |

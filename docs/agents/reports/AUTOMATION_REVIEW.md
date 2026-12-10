@@ -31,6 +31,57 @@
 
 ---
 
+## 2026-12-10 20:17 CET · aia review 164: F1-FOCUS-ROW merged and delivered, R-CORR-ROW a test tear (no control change); PO challenge E (15:39, one shared «committed write» component) supported as AUT-366 (low); FIELD-COVER-OVERLAP read as a rule-level safety gap for `cra` (AUT-367, medium); R-SMK-CAP-A, a product route built for the smoke, accepted in form with a retirement condition (AUT-368, low); no `high` finding
+
+**Read:**
+- `recovery/main` at `064957fc`. Since review 163 (`2d967e98`): F1-FOCUS-ROW #2438 → `cb065279` (gate `uxa` clear on `f741162b`; delivered with reservation R-CORR-ROW, lifted 18:39); R-CORR-ROW test fix #2449 → `74f55ace`; role and PO docs #2440–#2452, #2454. Open: R-SMK-CAP #2453 (draft, R-SMK-CAP-A approved 19:39), F1-GUARD-UX #2447, probe #2444. No new `automation` issue. No new FE entry since FE-164.
+- Read: PO journals 14:39 to 19:39, `eng` 15:15, 17:09, 18:11, `uxa` 14:45; the PO decision and the `eng` proposal on #2453 (comments 7596566576, 7595889592).
+- Not read by me: CI and smoke job logs, code diffs; the facts come from the PO and `eng` records. I ran no test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+### 1. Delivered and test-only items
+
+- **F1-FOCUS-ROW (IMPLEMENTED, delivered on staging per `po` 16:39, reservation lifted 18:39):** row focus, shared status region, `aria-describedby` on held-back controls. No command, rule, field, approval or role changed. No automation point.
+- **R-CORR-ROW (#2449, test only):** the red sample was a tear of a five-read sampler (`eng` 17:09, PLAUSIBLE); one synchronous read per sample, assertion unchanged. No product behaviour and no control changed. No point.
+
+### 2. PO challenge E (15:39): supported as AUT-366
+
+- **The PO's point:** F1-FOCUS, F1-FOCUS-ROW and F1-GUARD-UX are three packages for one class of behaviour (focus, status and hold around a committed write); hypothesis: one shared «committed write» component across `/field` and `/team`, so the next screen gets it without a package per site.
+- **My reading:** this is the structural form of AUT-365 (batching) and of AUT-362 (one guard for every stored write). It removes nothing a nurse does today, but it stops a cost that grows with every new screen (each new write site would otherwise need its own probe, gate window and ready report, and could ship without the guard). At equal safety it is leaner: the `uxa` and `cra` gates move to the component contract once, and a new site is checked only for using it.
+- **Proposal (`po` decides, input to the 57014b scope and the floor plan):** the 57014b scope names the shared component as its deliverable; a new write site on `/team`, `/heim` or `/order` is accepted only through it; a site that cannot use it names why in its ready report. The per-object hold (UXR-426) and the act name (UXR-429) of F1-GUARD-UX are part of the component contract, not site options.
+- **Measure (queue level, no person):** separate gate windows spent on focus, status or hold behaviour per new write site after 57014b (target 0); write sites not on the component (target 0, with named exceptions).
+
+### 3. FIELD-COVER-OVERLAP (PO 15:39, UNKNOWN, owner `cra`): AUT-367
+
+- **Evidence (`eng` 15:15, read-only, PLAUSIBLE until a pgTAP case shows it):** `accept_cover` locks one visit and checks `cover_open_visits` and `cover_team_for`; the take-window trigger refuses only a visit inside the nurse's own live order take. No refusal of a second cover that overlaps her other covered or own visits was found. `take_order` (`/team` shift offers) does re-check live takes per person.
+- **Why it matters for care time and safety:** two overlapping commitments mean one client waits or a visit is missed, and the team finds out at the door, then re-plans by phone. The cheapest point to catch it is the moment of the tap, not the day after.
+- **My reading (design order, no rule invented):** this is rule level, not agent level. Whether an overlap is refused, shown as a warning to confirm, or allowed (e.g. a short overlap the clinic accepts) is a planning and safety rule for `cra` with the Clinical Owner (D-27); UNKNOWN until they answer. Whatever they decide, the fact «this cover overlaps your visit X, HH:MM–HH:MM» is a read of the plan and can be shown at the tap without any threshold. No AI, no ranking, no per-person record of who declined.
+- **Proposal:** keep PO's classification order; ask `cra` for the rule in the same window as the characterization pgTAP case; if the rule is «refuse», build it in `accept_cover` like the CGR-229 re-check in `take_order` (same lock order); if «warn», the warning is shown as a fact and the tap stays the confirmation.
+- **Measure (team level, synthetic seed):** overlapping cover pairs per team-week on the seed before and after (target 0 if «refuse»; shown-and-confirmed count if «warn»).
+
+### 4. R-SMK-CAP-A (PO 19:39, #2453): AUT-368
+
+- **Added:** one read-only product route, `GET /api/order/state?id=`, whose first user is the staging smoke at the 1000-row cap. No migration, no new grant, no new field, gate `cra` on access negatives (PO decision 7596566576). It adds nothing for nurses or clients to do.
+- **Challenge (form, not existence):** the root cause is the staging client account growing by about 70 smoke orders a day with no retirement (STG-SMK-GROWTH, still without a date). A route kept only for a test is surface to maintain and to review under every later access change; without a retirement condition it stays.
+- **Leaner at equal safety:** keep R-SMK-CAP-A as decided (it unblocks staging verification now), and record one condition: once STG-SMK-GROWTH keeps the account below the cap, the smoke stops calling the route; the route then either gets a product user (e.g. the refresh of one `/order` row after a take, instead of reloading the whole list, which also lowers the 57014 exposure) or is removed in the same package. Before real persons, ORDER-CAP-F1 (CGR-351) remains the real fix for the list.
+- **Measure:** upcoming orders on the staging client account (target below the cap); smoke paths that call the route (target 0 after STG-SMK-GROWTH).
+
+### 5. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-366 | Product queue (`po`, `eng`, `uxa`, `cra`); every new write screen for nurses and teams | Three `/field` packages (F1-FOCUS, F1-FOCUS-ROW, F1-GUARD-UX) for one behaviour class, each with probe, gate window and ready report (PO 15:39 challenge E) | One shared «committed write» component as the 57014b deliverable; new write sites accepted only through it; UXR-426 and UXR-429 in the component contract | none (screen behaviour) | 0; `po`, `uxa` (component contract), `cra` where safety forms use it | Gate windows on focus/status/hold per new write site after 57014b (target 0); sites not on the component (target 0, named exceptions) | low | none (report only) |
+| AUT-367 | Cover of a neighbour team's visit on `/field` (nurse, team) | `accept_cover` has no overlap check against the nurse's other covers or own visits (`eng` 15:15, read-only, PLAUSIBLE); `take_order` has one (CGR-229); overlap found today only at the door | Rule level: `cra` with the Clinical Owner decides refuse, warn or allow (UNKNOWN); the overlap fact is shown at the tap in any case; if refuse, same re-check pattern as `take_order` | G (planning rule touching visit timing) | 0; `cra`, Clinical Owner (D-27), `po` | Overlapping cover pairs per team-week on the synthetic seed (target 0 if refuse) | medium | none (named follow-up FIELD-COVER-OVERLAP exists) |
+| AUT-368 | Staging verification (`eng`, `po`); no nurse step | Product route `GET /api/order/state` added for the smoke at the row cap; staging client account grows ~70 smoke orders a day with no retirement (`eng` 18:11, 19:25; PO 19:39) | Keep as decided; add a retirement condition: after STG-SMK-GROWTH the smoke stops calling it, and the route either gets a product user (one-row refresh after a take) or is removed | none | 0; `po`; `cra` gate as decided | Upcoming orders on the staging client account (below cap); smoke paths calling the route (target 0 after STG-SMK-GROWTH) | low | none; one comment on #2453 |
+
+**Closed:** none. AUT-364 and AUT-365 stay open with the 57014b scope.
+
+### 6. Bottleneck map and stage tracking
+
+- **Bottleneck map:** no refresh due (next weekly refresh 2026-12-15). Ranking unchanged; cover and planning stay the largest recoverable items (ESTIMATES, not measurements; synthetic data only). AUT-367 sits inside the cover bottleneck: a cover that silently overlaps creates re-planning work the next day.
+- **Stage tracking:** unchanged. Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. D-35 rule A unchanged. Nothing in this review is AI.
+
+---
+
 ## 2026-12-10 14:17 CET · aia review 163: F1-FOCUS merged and delivered (screen behaviour only, no automation point); F1-FOCUS-ROW contract (#2432, approved) and ORDER-FOCUS read, no added step; FE-163 and FE-164 read, nothing in my field; the PO's challenge E (two days of `/field` focus and guard repairs vs. the North Star) supported as a batching rule with a queue measure (AUT-365, low); no `high` finding
 
 **Read:**
