@@ -736,3 +736,28 @@ export function isPath26AbsenceText(text: string): boolean {
 
 /** TEAM-AUTOPLAN-3 R6/R7: the proposal line the /field dialog shows after a proposal run that wrote lines. */
 export const AFTER_ABSENCE_PROPOSED = /^Vorschlag erstellt für \d+ (Einsatz|Einsätze), \d+ ohne Vorschlag \(nächste 7 Tage\)\.$/;
+
+/**
+ * STG-SMK-GUARD probe (red first, do not merge): today's smoke without the helper. It waits for the stored state for the
+ * step budget only and knows nothing of F1-GUARD's line.
+ */
+export const GUARD_WAIT_MS = 30_000;
+export const GUARD_STEP_MS = 20_000;
+export const GUARD_POLL_MS = 250;
+export type GuardPhase = "none" | "waiting" | "reloaded" | "stale";
+export type GuardPort = {
+  now(): number;
+  sleep(ms: number): Promise<void>;
+  phase(): Promise<GuardPhase>;
+  stored(): Promise<boolean>;
+  reload(): Promise<void>;
+};
+export type GuardOutcome = { kind: "stored"; ms: number; lineSeen: boolean } | { kind: "reloaded"; ms: number };
+export async function awaitGuardedStored(site: string, port: GuardPort): Promise<GuardOutcome> {
+  const start = port.now();
+  while (port.now() - start < GUARD_STEP_MS) {
+    if (await port.stored()) return { kind: "stored", ms: port.now() - start, lineSeen: false };
+    await port.sleep(GUARD_POLL_MS);
+  }
+  throw new Error(`${site}: not shown within ${GUARD_STEP_MS} ms`);
+}
