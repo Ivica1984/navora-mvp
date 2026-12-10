@@ -13,15 +13,22 @@
 # The fault: a trigger on private.signal_evaluations that raises only in a session that set navora.ci_fault_org to A
 # (the scheduler and every other session never set it, so they are not affected). It is committed for the length of
 # this script and dropped on exit. Session 1 rolls back, so it commits nothing; session 2 writes nothing.
-# Session 1 retries the run (at most 20 times, 1 s apart) while the scheduler happens to hold A's lock, because then A is
-# skipped (as designed) and the fault cannot fire.
+# SIG-RUN-ISOLATE-FLAKE: the pg_cron job navora-sig1-signals (every minute) is paused BEFORE (a) and every in-flight run
+# of it has ended, for (a) and (c) alike (resumed on exit). Cause (PLAUSIBLE) of the red db job 148268124337 (2026-12-09, (a) started
+# 11:48:59.96, 0.04 s before a cron minute): a scheduler run took A's lock, so session 1 skipped A (as designed); the
+# scheduler then waited on a row session 1 had written uncommitted (signal_scheduler_runs / signal evaluations of a later
+# organisation) while still holding A's transaction lock until session 1 ended. Session 1's retries could therefore
+# never take A (try-lock), and the probe after 29 s saw A held by neither session 1 nor free (holder_is_run=false,
+# poll_gets_lock=false). A test-timing cycle of two sessions, not a defect of 0207: a scheduler run and a page poll write
+# in their own short transactions and never hold rows for 20 s. With no scheduler run in flight, session 1 is the only
+# SIG1 writer, so the fault fires in its first attempt; the bounded retry stays only as a backstop.
 #   (c) SIG-RUN-ISOLATE-F1 F6 (CGR-330), at a real COMMIT: a scheduled run with a fault in organisation A AFTER A's
 #       evaluation row is written (the B2 point: the deferred 0206 recorder event of A is queued by then) commits. Then
 #       no signal_evaluations, signal_evaluation_commits or signal_run_delays row of A was written by the run (A's
 #       committed-evaluation time is unchanged, no gap record for A by that run), B's commit row was (B advanced),
 #       and private.signal_run_state(A) reads late_live = true under a test clock at which B, committed by the run, is on
 #       time. pgTAP 212 and (a) roll back, so only this phase shows that the queued recorder event of A's failed
-#       subtransaction is discarded at commit. The pg_cron job navora-sig1-signals is paused for this phase only (and
+#       subtransaction is discarded at commit. The pg_cron job navora-sig1-signals stays paused from before (a) (and is
 #       resumed on exit), so every write is attributable to the run; the run commits one evaluation of every other
 #       organisation and one failure count of A, as the scheduler itself would. «Written by the run» = xmin at or above
 #       the run's transaction id: its organisation blocks and the recorder's own handler are subtransactions with later
@@ -77,6 +84,40 @@ for _ in $(seq 1 50); do  # until the in-flight run holds A's lock (at most 10 s
   sleep 0.2
 done
 
+# SIG-RUN-ISOLATE-FLAKE: pause the scheduler job, give the pg_cron worker time to read the change, then wait until no run
+# of it is in flight: no session runs private.evaluate_all_signals and no session other than this probe holds a SIG1
+# evaluation lock (at most 90 s, fail closed). From here until exit no scheduler run can take A's lock under (a) or (c).
+paused=$(psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 <<SQL
+do \$\$ begin
+  if to_regclass('cron.job') is not null then
+    perform cron.alter_job(j.jobid, active := false) from cron.job j where j.jobname = 'navora-sig1-signals';
+  end if;
+end \$\$;
+create function pg_temp.job_state() returns text language plpgsql as \$\$
+declare r text;
+begin
+  if to_regclass('cron.job') is null then return 'no_cron'; end if;
+  execute \$q\$select coalesce(string_agg(j.active::text, ','), 'no_job') from cron.job j where j.jobname = 'navora-sig1-signals'\$q\$ into r;
+  return r;
+end \$\$;
+select pg_temp.job_state();
+SQL
+)
+echo "scheduler job active: $paused"
+case "$paused" in false|no_cron|no_job) ;; *) echo "not ok - the scheduler job could not be paused ($paused)"; exit 1 ;; esac
+sleep 2
+busy=unknown
+for _ in $(seq 1 90); do
+  busy=$(psql "$DB_URL" -X -At -c "select (select count(*) from pg_locks l where l.locktype = 'advisory' and l.granted and l.objsubid = 2
+    and l.classid::text::bigint = (hashtext('navora.sig1')::bigint & 4294967295) and l.pid <> pg_backend_pid())
+    + (select count(*) from pg_stat_activity a where a.pid <> pg_backend_pid() and a.state is distinct from 'idle'
+       and a.query ilike '%evaluate_all_signals%')")
+  [ "$busy" = "0" ] && break
+  sleep 1
+done
+[ "$busy" = "0" ] || { echo "not ok - a SIG1 evaluation was still in flight after 90 s ($busy)"; exit 1; }
+echo "ok - the scheduler job is paused and no scheduled run is in flight"
+
 echo "(a) a run with a failed organisation A keeps A's lock while it continues"
 out1=$(mktemp)
 PGAPPNAME=sri-run psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 > "$out1" 2>&1 <<SQL &
@@ -119,6 +160,8 @@ fi
 probe=$(psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 <<SQL
 begin;
 select 'holder_is_run=' || exists (select 1 from pg_locks where pid = $holder and $LOCK_A);
+select 'a_lock_holders=' || coalesce(string_agg(l.pid || ':' || coalesce(a.application_name, ''), ',' order by l.pid), 'none')
+  from pg_locks l join pg_stat_activity a using (pid) where $LOCK_A;
 select 'poll_gets_lock=' || pg_try_advisory_xact_lock(hashtext('navora.sig1'), hashtext('$ORG_A'));
 rollback;
 SQL
@@ -165,31 +208,6 @@ drop trigger if exists zz_ci_sri_fault_after on private.signal_evaluations;
 create trigger zz_ci_sri_fault_after after insert or update on private.signal_evaluations
   for each row execute function private.zz_ci_sri_fault_after();
 SQL
-# Pause the scheduler job and wait until no run of it is in flight (at most 90 s), so every write below is the run's.
-paused=$(psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 <<SQL
-do \$\$ begin
-  if to_regclass('cron.job') is not null then
-    perform cron.alter_job(j.jobid, active := false) from cron.job j where j.jobname = 'navora-sig1-signals';
-  end if;
-end \$\$;
-create function pg_temp.job_state() returns text language plpgsql as \$\$
-declare r text;
-begin
-  if to_regclass('cron.job') is null then return 'no_cron'; end if;
-  execute \$q\$select coalesce(string_agg(j.active::text, ','), 'no_job') from cron.job j where j.jobname = 'navora-sig1-signals'\$q\$ into r;
-  return r;
-end \$\$;
-select pg_temp.job_state();
-SQL
-)
-echo "scheduler job active: $paused"
-for _ in $(seq 1 90); do
-  busy=$(psql "$DB_URL" -X -At -c "select count(*) from pg_locks l where l.locktype = 'advisory' and l.granted and l.objsubid = 2
-    and l.classid::text::bigint = (hashtext('navora.sig1')::bigint & 4294967295) and l.pid <> pg_backend_pid()")
-  [ "$busy" = "0" ] && break
-  sleep 1
-done
-[ "$busy" = "0" ] || { echo "not ok - a SIG1 evaluation was still in flight after 90 s ($busy locks)"; exit 1; }
 # One clean committed run first, as the paused scheduler would have done, so A and B both have a committed evaluation
 # (on a fresh local database the scheduler never ran); then 1 s, so the faulted run's commit time of B is later.
 psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 -c "select private.evaluate_all_signals()" > /dev/null
