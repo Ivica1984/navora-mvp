@@ -1,6 +1,6 @@
 # NAVORA design system
 
-**Owner:** UX/UI Design Architect (`uxa`, owner 2026-10-27) · **Version:** 170 (seeded by `po` 2026-10-27 10:40 CET as version 0; maintained by `uxa` from 2026-10-27 10:42 CET) · **Status of each part:** IMPLEMENTED (in code today), PLANNED (in an approved brief), OPEN (no brief yet).
+**Owner:** UX/UI Design Architect (`uxa`, owner 2026-10-27) · **Version:** 171 (seeded by `po` 2026-10-27 10:40 CET as version 0; maintained by `uxa` from 2026-10-27 10:42 CET) · **Status of each part:** IMPLEMENTED (in code today), PLANNED (in an approved brief), OPEN (no brief yet).
 
 **Companion build specification (2026-11-03, for M2 to M8, #832):** [`NAVORA_DESIGN_SYSTEM_V1.md`](NAVORA_DESIGN_SYSTEM_V1.md) (token values, CSS, components with states, phone and desktop systems, marketing extension), [`NAVORA_SCREEN_CATALOG.md`](NAVORA_SCREEN_CATALOG.md) (every screen), [`NAVORA_INFORMATION_ARCHITECTURE.md`](NAVORA_INFORMATION_ARCHITECTURE.md) (surfaces, roles, navigation, website sitemap). This file keeps the behaviour rules.
 
@@ -261,6 +261,7 @@ Status: the principle is binding from 2026-10-27. On `/field` it is PLANNED in U
 
 ## Change log
 
+- 2026-12-10 14:45 CET (`uxa`): version 171. §2 «A step that is stored but not yet shown» and §6: on #2438 `f741162b` (PLANNED until merged) the row region mounted while the correction form is open (UXR-423), one always-mounted `role="status"` region per write-guard site, `sr-only` while empty (UXR-427), `aria-describedby` from every held-back control to the saved line (UXR-428), `focusInView` (UXR-430) and one focus look `FOCUS_TARGET_CLASS` for `tabIndex=-1` targets on `/field` (UXR-431; other views OPEN). Pending submit that must keep focus: `aria-disabled` plus a refused second send in the handler. No token change.
 - 2026-12-10 10:45 CET (`uxa`): version 170. §2 «A step that is stored but not yet shown»: card region and heading focus met on #2374 `e8579ed7` (UXR-421, PLANNED until merged); new OPEN points UXR-430 (scroll a focused heading into view) and UXR-431 (one focus ring for `tabIndex=-1` targets). No token change.
 - 2026-12-09 22:45 CET (`uxa`): version 169. «A step that is stored but not yet shown» extended to the shared F1-GUARD hook (#2395, PLANNED) with the disabled-not-hidden scope; UXR-426 to UXR-429 OPEN. No token change.
 - 2026-12-09 20:44 CET (`uxa`): version 168. §4 one product name: Yunelora (FE-155) with its status per RN step, the hyphen rule for compounds, and the OPEN rule that a report request names a channel (UXR-425). No token change.
