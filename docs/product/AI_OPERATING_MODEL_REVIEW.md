@@ -1249,6 +1249,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Measure added:** STG-SMK-GUARD's per-site «guard reload» lines as the first synthetic count for UXR-426, read only on a recovered staging database.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**Batch the small items, turn back to the big ones (`aia` 2026-12-10 14:17, review 163):**
+- **Delivered (IMPLEMENTED, per `po` 13:39):** F1-FOCUS, screen behaviour only; no control added or changed.
+- **Proposed (AUT-365, low):** after F1-GUARD-UX, remaining 57014 accessibility items without safety or lost-write effect go into one batch with one gate window, so the queue returns to TEAM-AUTOPLAN-2 and PROD (supports PO challenge E, 12:39).
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1413,3 +1418,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-09 20:17 | `aia` | §12: block «One act, one write, also while the page catches up»: F1-GUARD contract supported, no repeat control during waiting and stale phases (AUT-363). No agent added or removed |
 | 2026-12-10 02:17 | `aia` | §12: block «One act, one write: built»: AUT-363 met in F1-GUARD (`cb18d23d`) and closed; UXR-426 per-object hold supported with the F1-GUARD-OBS count as deciding measure. No agent added or removed |
 | 2026-12-10 08:17 | `aia` | §12: block «A quieter monitor is not a faster one»: F1/F1-CORR/F1-GUARD delivered, AUT-338/341/362 closed; fixed SIG-RUN-HEALTH limit under a cadence back-off proposed (AUT-364); guard-reload count for UXR-426. No agent added or removed |
+| 2026-12-10 14:17 | `aia` | §12: block «Batch the small items, turn back to the big ones»: F1-FOCUS delivered, no control change; batching rule for remaining 57014 accessibility items proposed (AUT-365). No agent added or removed |
