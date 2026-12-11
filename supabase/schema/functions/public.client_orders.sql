@@ -24,7 +24,12 @@ AS $function$
   cross join public.partner_requests p
   -- HD-2: one reading of the cover for /order and the home plan (private.order_client_state).
   cross join lateral private.order_client_state(p.id, k.at) c
-  where p.order_kind is not null and private.is_client_member(p.client_account_id)
+  where p.order_kind is not null
+    -- FIELD-57014b R2 (1): the caller's client accounts are read ONCE per call (uncorrelated, through her own membership
+    -- rows), not once per order; private.is_client_member stays the one membership rule (same answer: a member row of
+    -- the caller for that account and her access open).
+    and p.client_account_id in (select m.client_account_id from public.client_account_members m
+                                where m.user_id = (select auth.uid()) and private.is_client_member(m.client_account_id))
     and not (select private.access_ended((select auth.uid())))  -- LEAVE1-3; ORDER-F1: read once per call, not per row
     and p.ends_at >= k.at - interval '30 days'  -- ORDER-CAP OC2: past orders of the last 30 days only
   order by (p.ends_at < k.at),  -- false first: running and upcoming orders before past ones
