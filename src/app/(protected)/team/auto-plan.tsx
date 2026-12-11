@@ -5,6 +5,7 @@ import { planFromCarePlan, setAutoPlanning, setCarePlanSchedule } from "@/featur
 import type { PlanStatus } from "@/features/planning/queries";
 import { BLOCKED_LABEL, WEEKDAYS, describeSchedule, orderNotice, scheduleError, type Schedule } from "@/features/planning/rules";
 import { useHydrated } from "@/lib/ui/use-hydrated";
+import { instantOrClock, useServerInstant } from "@/lib/ui/use-render-instant";
 import { WRITE_ACT } from "@/features/field/write-acts";
 import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 
@@ -26,7 +27,9 @@ export default function AutoPlan({ caseId, status, items }: { caseId: string; st
   // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
   const guard = useWriteGuard();
   const on = status?.auto_planning ?? true;
-  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Zurich" });
+  // TEAM-HOURS-HYDRATE: the Zurich day of the server's render instant until hydration, then of the device clock.
+  const now = useServerInstant();
+  const today = new Date(instantOrClock(now)).toLocaleDateString("sv-SE", { timeZone: "Europe/Zurich" });
   const notice = orderNotice(status?.b_until ?? null, items, today);
 
   async function run(act: string, call: () => Promise<{ ok: boolean; error?: string; notes?: string[] }>, after?: () => void) {

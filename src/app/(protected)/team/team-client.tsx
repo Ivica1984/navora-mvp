@@ -81,10 +81,12 @@ import { markCommittedWrite, useElapsed } from "@/lib/ui/committed-write";
 import { StaleViewLine } from "@/components/layout/stale-view-line";
 import { WRITE_ACT } from "@/features/field/write-acts";
 import { RenderMarkerProvider, WriteCommittedLine, joinDescribedBy, useWriteGuard } from "@/lib/ui/write-guard";
+import { instantOrClock, useServerInstant } from "@/lib/ui/use-render-instant";
 import { OFFER_DECLINED_LINE, OFFER_TAKEN_LINE, STALE_AFTER_WRITE_SECONDS, WRITE_UNKNOWN_LINE } from "@/lib/ui/stale-view-text";
 
-function hoursSince(iso: string) {
-  return Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 3_600_000));
+// TEAM-HOURS-HYDRATE: `now` is the server's render instant until hydration (`useServerInstant`), then the device clock.
+function hoursSince(iso: string, now: number) {
+  return Math.max(0, Math.floor((now - Date.parse(iso)) / 3_600_000));
 }
 
 export default function TeamClient({
@@ -285,6 +287,7 @@ export default function TeamClient({
 // CSR1 / CGR-04: a visit that did not happen, or is stuck, stays visible to the whole team until it moves on or a
 // person closes it. CSR1 / CGR-25: a visit ended as not completed stays until someone records the follow-up decision. CSR1 / CGR-24: a report correction not final after the report_not_final threshold stays until it is final. Thresholds are PROVISIONAL (D-28, clinical); no clinical instruction is given here.
 function VisitAlerts({ alerts, openSignals }: { alerts: TeamVisitAlert[]; openSignals: SignalRow[] }) {
+  const now = useServerInstant(); // TEAM-HOURS-HYDRATE: «seit N min» hydrates as the server rendered it
   // UX2-16 (`cra` 17:30 answer 3; ADR-133): red while a P1 entry is shown in full, amber otherwise; empty list as before.
   const frame = visitAlertFrame(alerts, openSignals);
   if (frame === null) return null;
@@ -316,7 +319,7 @@ function VisitAlerts({ alerts, openSignals }: { alerts: TeamVisitAlert[]; openSi
                 // CSR1 / CGR-32: computed from the absence (fixed label, no reason); the visit keeps its responsible member.
                 <p key={label} data-testid="visit-alert-flag" className="font-semibold text-rose-900">{label}</p>
               ))}
-              <p className="text-xs text-stone-600">{formatAge(a.since)} · {a.team_name} · {visitAlertHandling(a.taken)}</p>
+              <p className="text-xs text-stone-600">{formatAge(a.since, now)} · {a.team_name} · {visitAlertHandling(a.taken)}</p>
               {a.exception_type === "visit_interrupted" && (
                 // CSR1 / CGR-25: ends only with this decision (PROVISIONAL, D-31).
                 <div className="mt-2"><InterruptionFollowupForm visitId={a.visit_id} /></div>
@@ -354,6 +357,7 @@ function OfferDone({ title, done }: { title: string; done: { decision: "accept" 
 }
 
 function OfferCard({ offer }: { offer: TeamOffer }) {
+  const now = useServerInstant(); // TEAM-HOURS-HYDRATE: «seit N h offen» hydrates as the server rendered it
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const router = useRouter();
   const [pending, setPending] = useState<"accept" | "decline" | null>(null);
@@ -407,7 +411,7 @@ function OfferCard({ offer }: { offer: TeamOffer }) {
         <div>
           <h2 className="font-bold">{offer.request_title}</h2>
           <p className="text-sm text-secondary">
-            {offer.region} · für {offer.team_name} · seit {hoursSince(offer.created_at)} h offen
+            {offer.region} · für {offer.team_name} · seit {hoursSince(offer.created_at, instantOrClock(now))} h offen
           </p>
         </div>
         <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${urgencyBadgeClass(offer.urgency)}`}>

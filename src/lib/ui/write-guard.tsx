@@ -27,6 +27,14 @@ export function RenderMarkerProvider({ marker, children }: { marker: number | un
   return <RenderMarker.Provider value={marker}>{children}</RenderMarker.Provider>;
 }
 
+/**
+ * TEAM-HOURS-HYDRATE: the instant the server rendered the page (`renderedAt`), or `undefined` without a provider. Read it
+ * through `useServerInstant` (`./use-render-instant`) for display text derived from "now"; never for a command or rule.
+ */
+export function useRenderMarker(): number | undefined {
+  return useContext(RenderMarker);
+}
+
 export type WriteGuard = {
   /** Call right before the write: the render marker at the tap. */
   tap: () => number | null;
