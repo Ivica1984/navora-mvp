@@ -1279,6 +1279,12 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Stage tracking:** AI1-F1 not placed (W50 status #2482), so no entry condition of the next stage moved. 0 AI call reservations on staging.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**One busy fact, a test that cannot be empty (`aia` 2026-12-11 20:20, review 168):**
+- **Delivered (IMPLEMENTED, per `po` 17:39):** FIELD-57014b (index and set-based readers); no control added or changed. AUT-373 stays open (residue not bounded).
+- **Proposed (AUT-374, medium):** the `app` job fails when an included test file collects zero cases, so green CI cannot hide a test that never ran; replaces a manual log read.
+- **Control question for `cra` (AUT-375, medium):** one shared «person at this visit» fact (responsible or covering) for every overlap reader; refuse or show stays UNKNOWN for the Clinical Owner. Any future cover-proposing agent reads this fact and never decides the rule.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1448,3 +1454,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-11 02:22 | `aia` | §12: block «One rule per class, a monitor that is red only when something broke»: F1-GUARD-UX, R-SMK-CAP, SIG-RUN-ISOLATE-FLAKE without control change; one clock guard for all protected routes (AUT-369), window-aware smoke verdict (AUT-370). No agent added or removed |
 | 2026-12-11 08:17 | `aia` | §12: block «Signals on write, budgets per class»: TEAM-HOURS-HYDRATE and SMK-WINDOW delivered without control change, AUT-370 closed; signals on write with a clock only for time-caused kinds (AUT-371), scan budget per class for read functions (AUT-372). No agent added or removed |
 | 2026-12-11 14:18 | `aia` | §12: block «Bounded residue before product change»: FIELD-57014b read without control change; bounded smoke residue per persona (AUT-373); stage tracking against W50 (AI1-F1 not placed). No agent added or removed |
+| 2026-12-11 20:20 | `aia` | §12: block «One busy fact, a test that cannot be empty»: FIELD-57014b delivered without control change; empty test files fail CI (AUT-374); one shared busy fact for all overlap readers (AUT-375). No agent added or removed |
