@@ -8,7 +8,7 @@ import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, freeDayOffsetPaged, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDayPaged, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, awaitGuardedStored, GUARD_POLL_MS, type GuardPhase, type Role } from "./target";
+import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, freeDayOffsetPaged, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDayPaged, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, awaitGuardedStored, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, path23Slots, type FieldCardFacts, type BusyMinutes, type Role } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
 // `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
@@ -103,14 +103,17 @@ async function tapWriteAndSettle(page: Page, target: Locator, label: string) {
 }
 
 /**
- * STG-SMK-GUARD (PO amendment 2026-12-10 04:39, brief FIELD-57014.md): after a write at an F1-GUARD site
- * (`useWriteGuard`, line `write-committed`), wait at most GUARD_WAIT_MS for the step's stored state (counted only while
- * no guard line shows) or for the stale line; on the stale line press «Seite neu laden» exactly once and log it. The
- * rule and its named failures are in `awaitGuardedStored` (target.ts, unit tests tests/unit/stg-smk-guard.test.ts).
- * The step's own assertions follow unchanged. `stored` reads the state only (no wait, no write).
+ * STG-SMK-GUARD (PO amendment 2026-12-10 04:39, brief FIELD-57014.md): after a write at a guarded site, wait at most
+ * GUARD_WAIT_MS for the step's stored state (counted only while no guard line shows) or for the stale line; on the stale
+ * line press its «Seite neu laden» exactly once and log it. The rule and its named failures are in `awaitGuardedStored`
+ * (target.ts, unit tests tests/unit/stg-smk-guard.test.ts, tests/unit/smk-p23.test.ts).
+ * SMK-P23 (a): every guard line of the app counts (GUARD_LINE_TEST_IDS: F1-GUARD `write-committed`, the /field card
+ * guard `step-committed`, the time-line row guard `correction-committed`), not only F1-GUARD's.
+ * SMK-P23 (b): `refusal` (optional) reads the step's visible `command-error`; a refusal fails the step at once, named.
+ * The step's own assertions follow unchanged. `stored` and `refusal` read the state only (no wait, no write).
  */
-async function guardedStored(page: Page, site: string, stored: () => Promise<boolean>) {
-  const lines = page.getByTestId("write-committed");
+async function guardedStored(page: Page, site: string, stored: () => Promise<boolean>, refusal?: Locator) {
+  const lines = page.locator(GUARD_LINE_TEST_IDS.map((id) => `[data-testid="${id}"]`).join(", "));
   const rank: Record<GuardPhase, number> = { none: 0, waiting: 1, reloaded: 2, stale: 3 };
   const outcome = await awaitGuardedStored(site, {
     now: () => Date.now(),
@@ -121,17 +124,23 @@ async function guardedStored(page: Page, site: string, stored: () => Promise<boo
     },
     stored: async () => stored().catch(() => false),
     reload: async () => {
-      const button = page.locator('[data-testid="write-committed"][data-phase="stale"]').first().getByTestId("write-committed-reload");
+      const staleLine = page.locator(GUARD_LINE_TEST_IDS.map((id) => `[data-testid="${id}"][data-phase="stale"]`).join(", ")).first();
+      const id = await staleLine.getAttribute("data-testid");
+      const button = staleLine.getByTestId(`${id}-reload`);
       const loaded = page.waitForEvent("load"); // a full page load (window.location.reload), not a server action
       await button.click();
       await loaded;
     },
+    refusal: refusal
+      ? async () => ((await refusal.count()) > 0 ? (await refusal.first().textContent().catch(() => null)) : null)
+      : undefined,
   });
   if (outcome.kind === "reloaded") {
     console.log(`[smoke-action] ${test.info().title.slice(0, 7)} ${site}: guard reload («Seite neu laden») nach ${outcome.ms} ms`);
   } else if (outcome.lineSeen) {
     console.log(`[smoke-action] ${test.info().title.slice(0, 7)} ${site}: guard line shown, stored state after ${outcome.ms} ms without a press (poll ${GUARD_POLL_MS} ms)`);
   }
+  return outcome;
 }
 
 const escapeRegExp = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -236,19 +245,19 @@ async function order(page: Page, day: string, start: string, end: string) {
  * that are not finished, `nurseBusyFromFieldCards`). Fails closed: if neither the day list nor the empty-day line
  * renders (an error page, a timeout), path 3 stops here instead of choosing a slot it cannot check.
  */
-async function nurseBusyOn(page: Page, day: string) {
+async function nurseBusyOn(page: Page, day: string, path = "path 3", busyOf: (cards: readonly FieldCardFacts[]) => BusyMinutes[] = nurseBusyFromFieldCards) {
   await signIn(page, "pflegeBs");
   await page.goto(`/field?datum=${day}`);
   const list = page.getByRole("list", { name: "Einsätze", exact: true });
-  await expect(list.or(page.getByText("Keine Einsätze deiner Teams an diesem Tag.")), "path 3: her /field day is read before the slot is chosen")
+  await expect(list.or(page.getByText("Keine Einsätze deiner Teams an diesem Tag.")), `${path}: her /field day is read before the slot is chosen`)
     .toBeVisible({ timeout: 30_000 });
   const cards = await list.locator(":scope > li > article").evaluateAll((articles) => articles.map((a) => ({
     name: a.getAttribute("aria-label") ?? "",
     status: a.querySelector('[data-testid="visit-status"]')?.textContent ?? "",
     responsible: Array.from(a.querySelectorAll("dt")).find((dt) => dt.textContent === "Verantwortlich")?.nextElementSibling?.textContent ?? "",
   })));
-  const busy = nurseBusyFromFieldCards(cards);
-  console.log(`[smoke-action] path 3: ${cards.length} /field cards of ${day}, ${busy.length} busy for her`);
+  const busy = busyOf(cards);
+  console.log(`[smoke-action] ${path}: ${cards.length} /field cards of ${day}, ${busy.length} busy for her`);
   return busy;
 }
 
@@ -356,17 +365,25 @@ test("path 3: nurse signs a worked shift → invoice draft → team sends it →
   await expect(card).toHaveCount(1);
   for (const [button, status] of [["Losfahren", "Unterwegs"], ["Einsatz starten", "Gestartet"], ["Einsatz abschliessen", "Abgeschlossen"]] as const) {
     await tapWriteAndSettle(page, card.getByRole("button", { name: button }), button);
+    // SMK-P23 (a): the card guard (`step-committed`) is read; on its stale line «Seite neu laden» is pressed once.
+    await guardedStored(page, `path 3 ${button}`, async () => (await card.getByTestId("visit-status").textContent())?.trim() === status, card.getByTestId("command-error"));
     await expect(card).toContainText(status);
   }
   const worked = Date.now();
   await card.getByText("Zeiten ansehen und korrigieren").click();
   const timeline = card.getByRole("list", { name: "Zeitverlauf" });
   for (const [event, back] of [["Losgefahren", 14], ["Gestartet", 12], ["Abgeschlossen", 2]] as const) {
+    // SMK-P23 (a): after a guard reload the time line is closed again (a <details>); it is opened once more, no write.
+    if (!(await timeline.isVisible())) await card.getByText("Zeiten ansehen und korrigieren").click();
     const row = timeline.getByRole("listitem").filter({ hasText: event });
     await clickAndSettle(page, row.getByRole("button", { name: "Korrigieren" }));
     await row.getByLabel("Richtige Uhrzeit").fill(minutesBack(worked, back));
     await row.getByLabel("Begründung").fill("Testlauf: simulierte Einsatzdauer");
     await clickAndSettle(page, row.getByRole("button", { name: "Korrektur speichern" }));
+    // SMK-P23 (a): the row guard (`correction-committed`) is read; on its stale line «Seite neu laden» is pressed once.
+    await guardedStored(page, `path 3 correction ${event}`,
+      async () => (await row.getByLabel("Richtige Uhrzeit").count()) === 0 && (await row.innerText()).includes("korrigiert"),
+      row.getByTestId("command-error"));
     await expect(row.getByLabel("Richtige Uhrzeit")).toHaveCount(0);
   }
   await page.reload();
@@ -1883,6 +1900,8 @@ async function path23Visit(page: Page, slot: { from: string; to: string }, clien
   await expect(card, `path ${path} ${label}: the planned visit is in her day`).toContainText("Geplant");
   for (const [button, status] of [["Losfahren", "Unterwegs"], ["Einsatz starten", "Gestartet"], ["Einsatz abschliessen", "Abgeschlossen"]] as const) {
     await tapWriteAndSettle(page, card.getByRole("button", { name: button }), `${label} ${button}`);
+    // SMK-P23 (a): the card guard (`step-committed`) is read; on its stale line «Seite neu laden» is pressed once.
+    await guardedStored(page, `path ${path} ${label} ${button}`, async () => (await card.getByTestId("visit-status").textContent())?.trim() === status, card.getByTestId("command-error"));
     await expect(card, `path ${path} ${label}: ${button}`).toContainText(status);
     await expect(card.getByTestId("command-error")).toHaveCount(0);
   }
@@ -1892,11 +1911,17 @@ async function path23Visit(page: Page, slot: { from: string; to: string }, clien
   const steps: [string, number][] = [["Losgefahren", back.departed], ["Gestartet", back.started]];
   if (back.completed !== undefined) steps.push(["Abgeschlossen", back.completed]);
   for (const [event, minutes] of steps) {
+    // SMK-P23 (a): after a guard reload the time line is closed again (a <details>); it is opened once more, no write.
+    if (!(await timeline.isVisible())) await card.getByText("Zeiten ansehen und korrigieren").click();
     const row = timeline.getByRole("listitem").filter({ hasText: event });
     await clickAndSettle(page, row.getByRole("button", { name: "Korrigieren" }));
     await row.getByLabel("Richtige Uhrzeit").fill(minutesBack(now, minutes));
     await row.getByLabel("Begründung").fill(F3_REASON);
-    await clickAndSettle(page, row.getByRole("button", { name: "Korrektur speichern" }), `${label} correction ${event}`);
+    // SMK-P23 (i) (eng 08:31): a write tap counts only its own write request, never a poll; then the row guard.
+    await tapWriteAndSettle(page, row.getByRole("button", { name: "Korrektur speichern" }), `${label} correction ${event}`);
+    await guardedStored(page, `path ${path} ${label} correction ${event}`,
+      async () => (await row.getByLabel("Richtige Uhrzeit").count()) === 0 && (await row.innerText()).includes("korrigiert"),
+      row.getByTestId("command-error"));
     await expect(row.getByLabel("Richtige Uhrzeit"), `path ${path} ${label}: ${event} correction saved`).toHaveCount(0);
     await expect(row).toContainText("korrigiert");
   }
@@ -1913,8 +1938,13 @@ async function path23Visit(page: Page, slot: { from: string; to: string }, clien
 
 test("path 23: referral → case → the Basel team takes it → assessment → care plan → day proposal → care visit → report → billable facts, then the case is closed (390 px)", async ({ page }) => {
   test.setTimeout(600_000);
-  const slots = durchgangSlots();
+  if (durchgangSlots() === null) throw new Error(PATH23_WINDOW_REFUSAL);
+  // SMK-P23 (b): the slots come after the Basel nurse's live takes and open visits of today, read as herself on /field
+  // (path 3 of the same run leaves a live take; plan_visit refuses a visit inside it, CGR-289 (c)).
+  const busy = await nurseBusyOn(page, zurichDay(), "path 23", path23BusyFromFieldCards);
+  const slots = path23Slots(Date.now(), busy);
   if (slots === null) throw new Error(PATH23_WINDOW_REFUSAL);
+  console.log(`[smoke-action] path 23: assessment ${slots.assessment.from}–${slots.assessment.to}, care ${slots.care.from}–${slots.care.to}`);
   const { assessment, care } = slots;
   const delegated = path23DelegatedSlot(slots);
   if (delegated === null) throw new Error("path 23 C5: no 15-minute gap between the assessment and the care visit");
@@ -1998,8 +2028,8 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   await plan.getByLabel("Von").fill(assessment.from);
   await plan.getByLabel("Bis").fill(assessment.to);
   await plan.getByLabel("A", { exact: true }).fill(String(ASSESSMENT_MINUTES));
-  await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan assessment");
-  await guardedStored(page, "path 23 plan assessment", async () => (await plan.count()) === 0);
+  await tapWriteAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan assessment");
+  await guardedStored(page, "path 23 plan assessment", async () => (await plan.count()) === 0, plan.getByTestId("command-error"));
   await expect(plan, "path 23: the assessment visit is saved (no QUAL1 refusal)").toHaveCount(0);
   await expect(teamCase.getByRole("list", { name: "Geplante Einsätze" })).toContainText(`${assessment.from}–${assessment.to}`);
 
@@ -2049,8 +2079,8 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   const assistOption = plan.getByLabel(/^Verantwortlich/).locator("option", { hasText: ASSISTANT_NAME_S });
   await expect(assistOption, "path 23 C5: the care assistant is offered as responsible").toHaveCount(1);
   await plan.getByLabel(/^Verantwortlich/).selectOption((await assistOption.getAttribute("value")) ?? "");
-  await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan care-assistant visit");
-  await guardedStored(page, "path 23 plan care-assistant visit", async () => (await plan.count()) === 0);
+  await tapWriteAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan care-assistant visit");
+  await guardedStored(page, "path 23 plan care-assistant visit", async () => (await plan.count()) === 0, plan.getByTestId("command-error"));
   await expect(plan, "path 23 C5: the care assistant's C visit is saved (no QUAL1 refusal)").toHaveCount(0);
   await expect(teamCase.getByRole("list", { name: "Geplante Einsätze" })).toContainText(`${delegated.from}–${delegated.to}`);
 
@@ -2063,8 +2093,8 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   await plan.getByLabel("Bis").fill(care.to);
   await plan.getByLabel("C", { exact: true }).fill(String(CARE_MINUTES));
   await plan.getByLabel(/^Verantwortlich/).selectOption({ label: "Team (noch niemand)" });
-  await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan care visit");
-  await guardedStored(page, "path 23 plan care visit", async () => (await plan.count()) === 0);
+  await tapWriteAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan care visit");
+  await guardedStored(page, "path 23 plan care visit", async () => (await plan.count()) === 0, plan.getByTestId("command-error"));
   await expect(plan, "path 23: the care visit is saved").toHaveCount(0);
   const planned = teamCase.getByRole("list", { name: "Geplante Einsätze" });
   await expect(planned).toContainText(`${care.from}–${care.to}`);

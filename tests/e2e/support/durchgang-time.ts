@@ -94,7 +94,7 @@ export function effectiveEventTimes(events: EventRow[], corrections: CorrectionR
 
 /** Bounds of the run window in minutes of the Zurich day. */
 const EARLIEST_RUN_MINUTE = 140; // 02:20: the earliest correction (120 min back) stays after 00:00 with 20 min margin
-const LAST_SLOT_END_MINUTE = 23 * 60 + 40; // 23:40: the care visit ends before midnight, 20 min before the day guard
+export const LAST_SLOT_END_MINUTE = 23 * 60 + 40; // 23:40: the care visit ends before midnight, 20 min before the day guard
 
 /**
  * The two slots of the run, both today and in the future: the assessment starts at the next full five minutes plus five,

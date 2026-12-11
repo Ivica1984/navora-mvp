@@ -4,7 +4,9 @@
 // not a verification (FE-071 (4)). Passwords come only from the environment (GitHub repository secrets); they are
 // never written to a file, a log line, an artifact or a comment.
 
-import { hhmm, zurichDay, zurichMinuteOfDay } from "../e2e/support/durchgang-time";
+import { ASSESSMENT_MINUTES, CARE_MINUTES, LAST_SLOT_END_MINUTE, durchgangSlots, hhmm, zurichDay, zurichMinuteOfDay, type DurchgangSlots } from "../e2e/support/durchgang-time";
+import { TAKE_HEADING } from "@/features/field/heading";
+import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 
 /** The only host the smoke may open. Changing it is a reviewed code change, not a setting. */
 export const STAGING_HOSTS = Object.freeze(["navora-staging.onrender.com"]);
@@ -403,6 +405,58 @@ export function nurseBusyFromFieldCards(cards: readonly FieldCardFacts[]): BusyM
     }
   }
   return out.filter(([a, b]) => b > a);
+}
+
+/**
+ * SMK-P23 (b) (eng 2026-12-11 09:25 on #2468; PO 16:39: SMK-P23 feature code may start): path 23 planned its assessment
+ * into the window of the Basel nurse's live path-3 take of the same run (staging-smoke 48692082748: take 03:41–03:51,
+ * assessment 03:45–04:30). `public.plan_visit` refuses that correctly (`member_take_window`, CGR-289 (c)), and the PLAN3
+ * day proposer would not propose the care visit to her either. A path-3 take stays live after its shift is signed, so
+ * its card reads «Abgeschlossen» and `nurseBusyFromFieldCards` (which drops finished visits) does not see it.
+ * Busy for path 23 = her open cards as for path 3, plus every «Übernommene Schicht» card whatever its visit status,
+ * except a take that no longer holds (TAKE_ENDED_STATUS). A superset: an extra interval only moves path 23 later.
+ */
+export function path23BusyFromFieldCards(cards: readonly FieldCardFacts[]): BusyMinutes[] {
+  const takeSuffix = `, ${TAKE_HEADING}`;
+  return nurseBusyFromFieldCards(cards.flatMap((c) => {
+    if (!c.name.endsWith(takeSuffix)) return [c];
+    if (c.status.trim() === TAKE_ENDED_STATUS) return [];
+    return [{ name: c.name, status: "", responsible: "du" }]; // listed only to its named member: hers, live
+  }));
+}
+
+/** The gap between assessment end and care-visit start in `durchgangSlots` (the care assistant's slot, DELEGATED_MINUTES). */
+const DELEGATED_GAP_MINUTES = 15;
+
+/** Minutes the Basel nurse is held by path 23: assessment, the 15-minute care-assistant gap, care visit (superset). */
+export const PATH23_SPAN_MINUTES = ASSESSMENT_MINUTES + DELEGATED_GAP_MINUTES + CARE_MINUTES;
+
+/**
+ * SMK-P23 (b): the slots of path 23, as `durchgangSlots(nowMs)` (same window, same refusal as `null`), moved to the first
+ * five-minute start at which the whole span assessment → care visit meets none of her `busy` intervals of today. Throws
+ * when no such span ends by 23:40 (a named refusal, never a skip). Same durations and gap, so `path23DelegatedSlot`
+ * and every correction stay as they were.
+ */
+export function path23Slots(nowMs: number, busy: readonly BusyMinutes[]): DurchgangSlots | null {
+  const base = durchgangSlots(nowMs);
+  if (base === null) return null;
+  const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  let a = min(base.assessment.from);
+  for (let moved = true; moved; ) {
+    moved = false;
+    for (const [x, y] of busy) {
+      if (x < a + PATH23_SPAN_MINUTES && y > a) {
+        a = Math.ceil(y / 5) * 5;
+        moved = true;
+      }
+    }
+  }
+  if (a + PATH23_SPAN_MINUTES > LAST_SLOT_END_MINUTE) {
+    throw new Error(`staging-smoke path 23: Vorbedingung fehlt: kein freies Zeitfenster von ${PATH23_SPAN_MINUTES} Minuten mehr heute vor ${hhmm(LAST_SLOT_END_MINUTE)} (Übernahmen und Einsätze der Pflegekraft belegen den Tag)`);
+  }
+  const aTo = a + ASSESSMENT_MINUTES;
+  const cFrom = aTo + DELEGATED_GAP_MINUTES;
+  return { assessment: { from: hhmm(a), to: hhmm(aTo) }, care: { from: hhmm(cFrom), to: hhmm(cFrom + CARE_MINUTES) } };
 }
 
 /** True when [fromMs, toMs) meets a busy interval of `day` (Zurich); the clock-change hour is read widest. */
@@ -813,6 +867,14 @@ export const GUARD_STEP_MS = 20_000;
 export const GUARD_POLL_MS = 250;
 /** F1-GUARD's line on the page (`data-phase` of `write-committed`), or none. */
 export type GuardPhase = "none" | "waiting" | "reloaded" | "stale";
+/**
+ * SMK-P23 (a) (eng 2026-12-11 12:12 on #2468): the three guard lines of the app with the same phases and the same
+ * «Seite neu laden» button (`<test id>-reload`): F1-GUARD (`useWriteGuard`), the /field card guard of a status step and
+ * the /field time-line row guard of a time correction (FIELD-57014a-F1, F1-CORR; committed-line.tsx). Staging-smoke
+ * 48710431540 path 23: `start_visit` was stored, the card showed `step-committed` up to its stale line, and the smoke,
+ * reading only `write-committed`, never pressed reload.
+ */
+export const GUARD_LINE_TEST_IDS = ["write-committed", "step-committed", "correction-committed"] as const;
 export type GuardPort = {
   now(): number;
   sleep(ms: number): Promise<void>;
@@ -822,6 +884,11 @@ export type GuardPort = {
   stored(): Promise<boolean>;
   /** Presses «Seite neu laden» on the stale line and waits for the page load. */
   reload(): Promise<void>;
+  /**
+   * SMK-P23 (b): the step's visible refusal text (`command-error` of its form, card or row), or null. A refusal is an
+   * answer of the product, never a lost write: it fails the step at once and is named in the message.
+   */
+  refusal?(): Promise<string | null>;
 };
 export type GuardOutcome = { kind: "stored"; ms: number; lineSeen: boolean } | { kind: "reloaded"; ms: number };
 
@@ -835,6 +902,10 @@ export async function awaitGuardedStored(site: string, port: GuardPort): Promise
     if (phase === "stale") {
       await port.reload(); // exactly once; the caller's assertions run on the loaded page
       return { kind: "reloaded", ms };
+    }
+    if (phase === "none" && port.refusal) {
+      const text = (await port.refusal())?.trim();
+      if (text) throw new Error(`STG-SMK-GUARD: ${site}: Ablehnung sichtbar nach ${ms} ms: «${text}»`);
     }
     if (phase === "none" && (await port.stored())) {
       if (ms > GUARD_STEP_MS && !lineSeen) {
