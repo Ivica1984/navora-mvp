@@ -1267,6 +1267,12 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Proposed (AUT-370, medium):** smoke paths outside their window report «not run (window)», not red; acceptance still needs one all-paths run; one scheduled daytime run. No path or assertion relaxed.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**Signals on write, budgets per class (`aia` 2026-12-11 08:17, review 166):**
+- **Delivered (IMPLEMENTED, per `po` 04:39 to 07:39):** TEAM-HOURS-HYDRATE (display only); SMK-WINDOW (window-aware smoke verdict, one full-evidence job as R6, daily `eng` duty). AUT-370 met and closed. No control relaxed: no path, assertion or window removed.
+- **Proposed (AUT-371, medium):** with the PO question CRON-CADENCE, write-caused signal kinds evaluated on write, a clock only for time-caused kinds at a cadence the Clinical Owner sets (UNKNOWN today); P1 latency never worse; SIG-RUN-HEALTH stays the monitor of the remaining clock. Deterministic only; no AI triage of any signal.
+- **Proposed (AUT-372, low):** the scan-count pattern of FIELD-57014b pgTAP 229 as one catalogue budget for every protected read function, instead of one package per function after a staging timeout.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1434,3 +1440,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-10 14:17 | `aia` | §12: block «Batch the small items, turn back to the big ones»: F1-FOCUS delivered, no control change; batching rule for remaining 57014 accessibility items proposed (AUT-365). No agent added or removed |
 | 2026-12-10 20:17 | `aia` | §12: block «One component, not one package per screen»: F1-FOCUS-ROW delivered, no control change; shared committed-write component (AUT-366), cover overlap control question for `cra` (AUT-367), retirement condition for the R-SMK-CAP-A route (AUT-368). No agent added or removed |
 | 2026-12-11 02:22 | `aia` | §12: block «One rule per class, a monitor that is red only when something broke»: F1-GUARD-UX, R-SMK-CAP, SIG-RUN-ISOLATE-FLAKE without control change; one clock guard for all protected routes (AUT-369), window-aware smoke verdict (AUT-370). No agent added or removed |
+| 2026-12-11 08:17 | `aia` | §12: block «Signals on write, budgets per class»: TEAM-HOURS-HYDRATE and SMK-WINDOW delivered without control change, AUT-370 closed; signals on write with a clock only for time-caused kinds (AUT-371), scan budget per class for read functions (AUT-372). No agent added or removed |

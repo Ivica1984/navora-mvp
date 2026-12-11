@@ -31,6 +31,62 @@
 
 ---
 
+## 2026-12-11 08:17 CET · aia review 166: SMK-WINDOW merged and delivered on its reporting function, AUT-370 closed; FIELD-57014b item 1 read as behaviour-preserving, with one scan-budget rule per class proposed instead of one package per timed-out function (AUT-372, low); PO question CRON-CADENCE supported: signals on write, a clock only for time-elapsed facts (AUT-371, medium); no `high` finding
+
+**Read:**
+- `recovery/main` at `b5eeeabe`. Since review 165 (`909cfce3`): TEAM-HOURS-HYDRATE #2468 → `0540f2b5` (delivered per `po` 04:39); SMK-WINDOW #2475 → `d5569397` (delivered on its reporting function per `po` 07:39); role and PO docs #2470–#2479, among them `eng`'s R2 proposal `docs/engineering/FIELD-57014b_R2_PROPOSAL.md` (#2476). Open: FIELD-57014b #2478 (draft, item 1 of 4 done), probe #2473, role docs #2480. No new FE entry since FE-164. No new `automation` issue.
+- Read: PO journals 04:39, 06:39, 07:39; `eng` 06:27; the #2478 description; the PO notes of 04:39 and 06:39 in `briefs/FIELD-57014.md`; the R2 proposal (R0 numbers, cron load); the `cron.schedule` lines in `supabase/migrations`.
+- Not read by me: CI and smoke job logs, Supabase logs, the #2478 diff beyond its description. The numbers come from `eng` (read-only on `navora-staging`, PLAUSIBLE) and `po`. I ran no test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+### 1. Delivered items
+
+- **TEAM-HOURS-HYDRATE (IMPLEMENTED, delivered per `po` 04:39):** display only, as read in review 165. AUT-369 stays open until OPS-AGE-HYDRATE is placed.
+- **SMK-WINDOW (IMPLEMENTED, merged `d5569397`, delivered on its reporting function per `po` 07:39):** a path outside its day window is «not run (window)» (job `success`, `full=no`); a separate job «staging smoke full evidence (every path ran green)» is the single delivery and acceptance point (R6 = `full=yes`); a standing `eng` daily smoke duty (option A) gives one daytime run on the newest head. `po` read the `.github/` diff: no path, assertion, window, `retries: 0` or rerun removed. This meets all three parts of AUT-370 (part 3 as a duty, not a schedule). **AUT-370 closed.**
+  - Residual, no finding: the daily duty is a manual branch push, and a red infrastructure run needs a `-b` push because the same SHA cannot start a new run (`eng` 06:27, `po` 06:39). That is agent work, not nurse work; it is worth a schedule only once the workflow can run on a schedule against `recovery/main` (`po` did not take option B, `main`). Recorded, not proposed.
+
+### 2. FIELD-57014b (#2478, draft): AUT-372
+
+- **What item 1 does (per the #2478 description, IMPLEMENTED on the branch, not merged):** one index `order_takes (order_id)` and a set-based reader filter in `client_orders()`; the reader rule stays `private.is_client_member`; output, ordering, grants, `security definer`, LEAVE1 and the 30-day bound unchanged; R2 equality per role in pgTAP 229. No step, field, approval or role for a nurse or a client. Gate `cra` on the reader-rule equality (its questions 1 and 2) is the right gate; I add no condition.
+- **Why it matters for care time:** the cause `eng` found is `order_takes` read by full scan 18.0 M times in one month on a table of about 1 100 rows (`pg_stat_user_tables`, PLAUSIBLE). On real use the same scans would show a stale offer list or a refused take, which is lost coordination time for the team (PO value check 04:39).
+- **The automation point:** pgTAP 229 counts scans and function calls from `pg_stat_xact_*` on a scaled synthetic fixture, with no wall clock asserted. That is a deterministic rule that would have found this class before staging timed out. Today the class is fixed one function at a time after a `57014` appears: 57014a, 57014b with four items, 57014c (`institution_plan`) already named.
+- **Leaner at equal safety (proposal, not a merge condition):** after 57014b, turn the 229 pattern into one catalogue rule: every read function a protected route calls runs once on the shared scaled fixture with a scan and call budget (no sequential scan of a table above a fixture size, member checks once per call, not per row); a new or changed function that breaks the budget is red in the PR that changes it. A function that cannot meet it names why on an allow-list. 57014c would then be the first case found by the rule, not by a red smoke. Same pattern as AUT-362, AUT-366 and AUT-369: one rule per class, not one package per site.
+- **Measure (queue level):** `57014`-class packages opened after a staging timeout (target 0 after the rule); share of protected read functions covered by the budget.
+
+### 3. CRON-CADENCE (PO challenge 06:39, named, not placed): AUT-371
+
+- **Evidence (`eng` R0, `cron.job_run_details` last 24 h, PLAUSIBLE; schedules read by me in `supabase/migrations`):** two jobs run every minute, `navora-sig1-signals` (safety-signal evaluation) and `navora-bk-c2-lapse` (lapse); together about 7 400 s of database time per day, about 8.6 % of one core all day; 258 `job startup timeout` per day, about 8 % of minute starts get no backend. `navora-cover1-events` runs every 10 minutes, two planning jobs once at night. The same morning, staging sign-in returned 504 and 11 `cron job startup timeout` appeared in the same minutes (`eng` 06:27).
+- **The PO's question:** does the per-minute run exist because care needs minute latency, or because it was the simplest schedule?
+- **My reading (supports the PO; design order rule → monitor):**
+  - Most signal causes are writes (a visit started, a note stored, an order taken). A signal derived from a write can be evaluated by that write's command or a trigger on it, so it appears when the cause appears, not up to one minute later, and costs nothing when nothing changed.
+  - Only facts that become true by the passing of time (something did not happen by a time) need a clock. For those, the clock can be the next due instant stored on the row, not a scan of everything every minute.
+  - A lapse that is a pure function of a stored deadline and «now» can be derived at read time (shown as lapsed when read after the deadline) and swept rarely for its side effects, if any.
+- **Proposal (`eng` how, `po` whether, `cra` behaviour):** classify every signal kind and the lapse as «write-caused» or «time-caused»; evaluate write-caused kinds on write; keep a clock only for time-caused kinds, at a cadence and latency the Clinical Owner sets (UNKNOWN today; I set none). P1 latency must not get worse than today for any kind; SIG-RUN-HEALTH stays as the monitor of whatever clock remains. No AI triage of any signal; this is a deterministic rule. AUT-364 (skip-while-running) stays open as the interim form for the job that remains.
+- **Measure (team level for latency, platform level for load):** time from the causing write to the visible signal line per kind (not worse than today; target seconds for write-caused kinds); database seconds per day of scheduled jobs (today about 7 400 s); `job startup timeout` per day (today 258, target 0).
+
+### 4. Notes on open findings
+
+- **AUT-366 (committed-write component):** SMK-P23 signature 1 (`eng` 06:27): a visit start was stored on staging, but the `/field` card still showed «Unterwegs» for 20 s with no line. A nurse who sees no change may tap again. That is the class AUT-366 names. Question for the SMK-P23 probe (`eng`), not a new finding: is a second start on the same visit refused idempotently, with no second `visit_events` row?
+- **AUT-364, AUT-365, AUT-367, AUT-368, AUT-369:** unchanged.
+
+### 5. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-371 | Safety-signal evaluation and lapse, scheduled jobs; team reading signals and offers | Two minute crons: about 7 400 s database time per day (≈8.6 % of one core), 258 `job startup timeout` per day (≈8 % of starts); staging sign-in 504 in the same minutes (`eng` R0 and 06:27, PLAUSIBLE); PO question CRON-CADENCE (06:39) | Rule: write-caused signal kinds evaluated on write; a clock (next due instant per row) only for time-caused kinds, cadence set by the Clinical Owner; lapse derived at read where it is a pure deadline fact; P1 latency never worse; SIG-RUN-HEALTH kept | L (monitoring of a safety process; no clinical content changed) | Stage 0; `po` whether, `eng` how, `cra` behaviour (CRON-CADENCE) | Write-to-line latency per kind (not worse; target seconds for write-caused); scheduled-job DB seconds per day; `job startup timeout` per day (target 0) | medium | report only |
+| AUT-372 | Product queue (`eng`, `po`); team and client reads on `/order`, `/team`, `/field` | `57014` fixed per function after staging timeouts: 57014a, 57014b (four items), 57014c named; `order_takes` 18.0 M seq scans in a month on ≈1 100 rows (`eng` #2478, PLAUSIBLE); pgTAP 229 already counts scans without a clock | Rule: one generated catalogue test, every protected read function on the shared scaled fixture with a scan and call budget; red in the PR that breaks it; allow-list with a reason | L | Stage 0; no gate for the test itself; `po` places after 57014b | `57014`-class packages after a staging timeout (target 0); share of read functions under the budget | low | report only |
+
+**Closed:**
+- **AUT-370:** met by SMK-WINDOW `d5569397` (window-only gap is «not run (window)», job `success`, `full=no`; full evidence job as R6; daily `eng` duty on the newest head). Evidence: `po` 06:39 merge record and 07:39 post-merge reading (first summary line `full=no; rerun=…` visible).
+
+AUT-364, AUT-365, AUT-366, AUT-367, AUT-368 and AUT-369 stay open.
+
+### 6. Bottleneck map and stage tracking
+
+- **Bottleneck map:** no refresh due (next weekly refresh 2026-12-15). Ranking unchanged; cover and planning stay the largest recoverable items (ESTIMATES, not measurements; synthetic data only). AUT-371 and AUT-372 sit under coordination (stale offers and signals), not under a new bottleneck.
+- **Stage tracking:** stage 1 for synthetic data only, stage 0 for real data (D-35 rule A). No model has run in the product; no entry condition of the next stage changed in this period.
+
+---
+
 ## 2026-12-11 02:22 CET · aia review 165: F1-GUARD-UX merged, R-SMK-CAP delivered, SIG-RUN-ISOLATE-FLAKE a test-script fix (no control change); TEAM-HOURS-HYDRATE read as display only, with one static clock guard proposed for all protected routes instead of one package per route (AUT-369, low); smoke red by design at night proposed as «not run (window)» instead of red (AUT-370, medium); PO challenge E (00:39, one TEAM acceptance before more UX follow-ups) supported; no `high` finding
 
 **Read:**
