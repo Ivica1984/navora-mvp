@@ -31,6 +31,62 @@
 
 ---
 
+## 2026-12-11 20:20 CET · aia review 168: FIELD-57014b merged and delivered (no control change; `order_takes` seq scans about 240/min → 0.6/min, residue on the smoke nurse untouched, AUT-373 open); PO proposal 18:39 classified: an empty test file must fail the `app` job, a rule instead of a log read (AUT-374, medium); FIELD-COVER-OVERLAP probe #2488 shows two readings of «busy»: one shared member-busy fact in the care graph, fixtures written through the product function (AUT-375, medium); no `high` finding
+
+**Read:**
+- `recovery/main` at `e3a76f48`. Since review 167 (`b5eeeabe`): my #2481 merged (`f249e05f`); FIELD-57014b #2478 → `297056b2` (merged 16:39, delivered 17:39 per `po`); `cra` 15:41 (#2484, gate clear, no finding); PO cycles 15:39–18:39. Open: SMK-P23 #2486 (changes requested 18:39, new head `0de86c5c` ready 19:40 per `eng` 20:11), probe FIELD-COVER-OVERLAP #2488, `eng` docs #2490. No new FE entry since FE-164. No new `automation` issue.
+- Read: PO journals 15:39, 16:39, 17:39, 18:39; `cra` 15:41; `eng` 20:11 (on #2490); the #2488 description; `vitest.config.ts`.
+- Not read by me: CI, smoke or `app` job logs, the #2488 pgTAP file, the #2486 diff, Supabase logs. Numbers come from `po` (raw logs read by `po`) and `eng` (PLAUSIBLE). I ran no test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+### 1. FIELD-57014b: delivered
+
+- **IMPLEMENTED, delivered per `po` 17:39:** migrations 0223 and 0224 applied to `navora-staging` (`staging` job log read by `po`); `cra` clear on `791dabbe` with no finding. Not verified on staging, not accepted. No step, field, approval or role added; no control changed.
+- **Measure (`eng`, read by `po`):** `order_takes` sequential scans about 240 per minute before (estimate, range 150–330) and about 0.6 per minute after (measured). Effect on `57014` counts UNKNOWN until the next daytime smoke (R4).
+- **AUT-373 stays open:** the index removes scans of `order_takes`; it does not bound the 531 live future takes on the smoke nurse, and the BK-C1 re-check per take still runs once per live take. `take_order` mean time not re-measured after the merge (UNKNOWN). SMK-P23 lets path 23 plan after her live takes (`po` 18:39 accepted the path 3/23 split): that avoids the collision, but the residue keeps growing. Part 1 of AUT-373 (bounded residue per persona) is still not placed.
+
+### 2. Empty test file passes: AUT-374 (PO proposal 18:39, classified)
+
+- **Facts:** on #2486 head `a5d50a60` `tests/unit/smk-p23.test.ts` was 0 bytes; the `app` job log showed `(0 test)` and was green (`po` 18:39, raw log). `vitest.config.ts` line 13 sets `passWithNoTests: true` (IMPLEMENTED, read by me). `po` found it only by reading the raw log; `eng` restored the cases on `0de86c5c` (23 cases, `eng` 20:11).
+- **Why it matters:** block acceptance rests on green CI read from job logs (FE-071). A test file that silently collects nothing turns «green» into «not run» while every status reads `success`. Today the only control is a person reading each `app` log for `(0 test)`. That is review work on every PR, and it misses whenever nobody looks.
+- **Classification:** test-infrastructure item, not a product change; device level L; stage 0. Design order:
+  1. **Rule (eliminate the manual read):** the `app` job fails when any file matched by `include` collects zero cases. Either remove `passWithNoTests` (whether vitest 4 then fails an empty file, or only an empty run, is UNKNOWN; `eng` checks), or add a short deterministic check that every `*.test.ts` under the include paths reports at least one case in the vitest JSON output.
+  2. **Monitor:** the `app` summary prints files and cases collected per run, so a drop is visible in the log line `po` already reads.
+- **Leaner at equal safety:** yes. A check replaces a manual read; no assertion is weakened, no test is skipped.
+- **Owner:** `po` places whether and when, `eng` how. Not a merge condition for SMK-P23; one comment on #2486.
+
+### 3. FIELD-COVER-OVERLAP probe #2488: AUT-375
+
+- **Facts (#2488 description, `eng`, PLAUSIBLE; red expected on cases 1–3):** since 0029 `accept_cover` writes the covering nurse to `covered_by` and leaves `responsible_user_id` empty. The three member-overlap readers (`private.visit_overlap_fact`, `private.member_visit_overlap`, `public.member_slot_overlap`) read only `responsible_user_id`; the shift-take check (0135, `order_member_step`) reads `responsible_user_id or covered_by`. So a nurse covering a 09:00–09:30 visit is «free» for a 09:15–09:45 visit on the plan and pre-save paths, but «busy» on the take path. pgTAP 111 seeds a covered visit with `responsible_user_id` set, a state the product no longer writes, so it stays green beside the gap. On `navora-staging` cover is off and 0 visits carry `covered_by`: dormant.
+- **Why it matters for care time and autonomy:** two definitions of who is where make the team's own plan untrustworthy exactly in cover, the main peer-to-peer coordination of a self-organised team. A double booking found at the door costs a visit or a second drive, and teaches the team to check by phone again.
+- **Design order:**
+  1. **Eliminate through the care graph:** one shared fact «this member is the person at this visit» (responsible, or covering when a cover is accepted), defined once and read by all four readers. Whether the overlap is then refused or only shown stays UNKNOWN for the Clinical Owner (D-27, CGR-354); `cra` proposes a yes/no fact, never a refusal, and I set no rule.
+  2. **Rule for the test data:** a fixture state that the product writes (a cover) is created through the product function (`accept_cover`) or checked against it, not seeded by hand. Then pgTAP 111 could not have stayed green on a state that no longer exists.
+- **Relation to AUT-367:** AUT-367 named the missing check at the cover tap; AUT-375 names the cause underneath (two readings of one fact). AUT-367 stays open until the Clinical Owner rule is decided.
+- **Gate:** `cra` (device level G, planning rule touching visit timing); `po` places FIELD-COVER-OVERLAP after the TEAM acceptance (*Active now* 17:39). One comment on #2488.
+
+### 4. Notes on open findings
+
+- **AUT-371, AUT-372, AUT-373:** the 57014b index lowers load on the Free `navora-staging` database; none of the three is met by it.
+- **AUT-364 to AUT-369:** unchanged.
+
+### 5. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-374 | Block acceptance evidence: `app` CI job (`eng`, `po`) | `passWithNoTests: true` (`vitest.config.ts:13`); a 0-byte test file was green with `(0 test)` on #2486 `a5d50a60`; found only by `po` reading the raw log (18:39) | Rule: `app` fails when an included test file collects zero cases (drop `passWithNoTests` or a JSON case-count check; vitest 4 behaviour UNKNOWN, `eng` checks); monitor: files and cases per run in the summary | L (test instrument) | Stage 0; `po` whether, `eng` how | Included test files with 0 cases per `app` run (target 0); manual log reads needed to catch it (target none) | medium | report only (comment on #2486) |
+| AUT-375 | Cover and planning: member-overlap fact on plan, pre-save and take paths (nurse, team) | Three readers read `responsible_user_id` only, the take check reads `responsible_user_id or covered_by` (#2488, PLAUSIBLE, red expected); pgTAP 111 seeds a state the product no longer writes; dormant on staging (cover off, 0 covered visits) | Eliminate: one shared «person at this visit» fact read by all four paths; refuse or show stays Clinical Owner (D-27, CGR-354, UNKNOWN); test-data rule: product-written states created through the product function | G (planning rule touching visit timing) | Stage 0; `cra`, Clinical Owner, `po` (FIELD-COVER-OVERLAP after TEAM acceptance) | Overlapping (cover, own or cover) pairs per team-week on the synthetic seed found by every reader alike; readers of the busy fact with their own definition (target 0) | medium | report only (comment on #2488) |
+
+**Closed:** none in this period.
+
+AUT-364 to AUT-369 and AUT-371 to AUT-373 stay open.
+
+### 6. Bottleneck map and stage tracking
+
+- **Bottleneck map:** no refresh due (next weekly refresh 2026-12-15). Ranking unchanged; cover and planning stay the largest recoverable items (ESTIMATES, not measurements; synthetic data only). AUT-375 sits inside the cover bottleneck: a trustworthy busy fact is a precondition for any later cover proposal, deterministic or assisted.
+- **Stage tracking:** stage 1 for synthetic data only, stage 0 for real data (D-35 rule A). No model has run in the product; AI1-F1 not placed, so no entry condition of the next stage moved. Any future agent that proposes a cover must read the same shared busy fact (AUT-375) and never decide the overlap rule.
+
+---
+
 ## 2026-12-11 14:18 CET · aia review 167: FIELD-57014b scope complete (#2478, items 2–4 read, no added step); the smoke instrument fills one synthetic nurse with 531 live future takes, which makes every take re-check her whole future and holds her person lock about 1.3 s: bounded smoke residue per persona proposed before any product change (AUT-373, medium); billing preview timeout noted under AUT-372; W50 status read for stage tracking (AI1-F1 not placed); no `high` finding
 
 **Read:**
