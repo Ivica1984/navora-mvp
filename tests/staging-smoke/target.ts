@@ -408,6 +408,13 @@ export function nurseBusyFromFieldCards(cards: readonly FieldCardFacts[]): BusyM
 }
 
 /**
+ * A take card's accessible name (`cardAccessibleName` with TAKE_HEADING in place of the client): «Einsatz <time>,
+ * Übernommene Schicht», plus «, <i> von <n> zu dieser Zeit» (`sameSlotLine`) when another card has the same time. The
+ * time part has no comma. Without the optional suffix a signed take sharing its slot would be read as a finished visit.
+ */
+const FIELD_TAKE_CARD = new RegExp(`^Einsatz [^,]+, ${TAKE_HEADING}(?:, \\d+ von \\d+ zu dieser Zeit)?$`);
+
+/**
  * SMK-P23 (b) (eng 2026-12-11 09:25 on #2468; PO 16:39: SMK-P23 feature code may start): path 23 planned its assessment
  * into the window of the Basel nurse's live path-3 take of the same run (staging-smoke 48692082748: take 03:41–03:51,
  * assessment 03:45–04:30). `public.plan_visit` refuses that correctly (`member_take_window`, CGR-289 (c)), and the PLAN3
@@ -417,9 +424,8 @@ export function nurseBusyFromFieldCards(cards: readonly FieldCardFacts[]): BusyM
  * except a take that no longer holds (TAKE_ENDED_STATUS). A superset: an extra interval only moves path 23 later.
  */
 export function path23BusyFromFieldCards(cards: readonly FieldCardFacts[]): BusyMinutes[] {
-  const takeSuffix = `, ${TAKE_HEADING}`;
   return nurseBusyFromFieldCards(cards.flatMap((c) => {
-    if (!c.name.endsWith(takeSuffix)) return [c];
+    if (!FIELD_TAKE_CARD.test(c.name)) return [c];
     if (c.status.trim() === TAKE_ENDED_STATUS) return [];
     return [{ name: c.name, status: "", responsible: "du" }]; // listed only to its named member: hers, live
   }));
