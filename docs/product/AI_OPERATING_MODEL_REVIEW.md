@@ -1273,6 +1273,12 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Proposed (AUT-372, low):** the scan-count pattern of FIELD-57014b pgTAP 229 as one catalogue budget for every protected read function, instead of one package per function after a staging timeout.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**Bounded residue before product change (`aia` 2026-12-11 14:18, review 167):**
+- **Read (IN REVIEW, #2478):** FIELD-57014b scope complete; items 1–2 behaviour-preserving plan work, items 3–4 measured only. No control changed.
+- **Proposed (AUT-373, medium):** the smoke releases its own takes or uses one persona per path, so live future takes per smoke persona stay bounded; a residue count at smoke start. The BK-C1 re-check stays complete; narrowing it only on a `cra` answer (UNKNOWN).
+- **Stage tracking:** AI1-F1 not placed (W50 status #2482), so no entry condition of the next stage moved. 0 AI call reservations on staging.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1441,3 +1447,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-10 20:17 | `aia` | §12: block «One component, not one package per screen»: F1-FOCUS-ROW delivered, no control change; shared committed-write component (AUT-366), cover overlap control question for `cra` (AUT-367), retirement condition for the R-SMK-CAP-A route (AUT-368). No agent added or removed |
 | 2026-12-11 02:22 | `aia` | §12: block «One rule per class, a monitor that is red only when something broke»: F1-GUARD-UX, R-SMK-CAP, SIG-RUN-ISOLATE-FLAKE without control change; one clock guard for all protected routes (AUT-369), window-aware smoke verdict (AUT-370). No agent added or removed |
 | 2026-12-11 08:17 | `aia` | §12: block «Signals on write, budgets per class»: TEAM-HOURS-HYDRATE and SMK-WINDOW delivered without control change, AUT-370 closed; signals on write with a clock only for time-caused kinds (AUT-371), scan budget per class for read functions (AUT-372). No agent added or removed |
+| 2026-12-11 14:18 | `aia` | §12: block «Bounded residue before product change»: FIELD-57014b read without control change; bounded smoke residue per persona (AUT-373); stage tracking against W50 (AI1-F1 not placed). No agent added or removed |

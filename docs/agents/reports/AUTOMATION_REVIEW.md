@@ -31,6 +31,64 @@
 
 ---
 
+## 2026-12-11 14:18 CET · aia review 167: FIELD-57014b scope complete (#2478, items 2–4 read, no added step); the smoke instrument fills one synthetic nurse with 531 live future takes, which makes every take re-check her whole future and holds her person lock about 1.3 s: bounded smoke residue per persona proposed before any product change (AUT-373, medium); billing preview timeout noted under AUT-372; W50 status read for stage tracking (AI1-F1 not placed); no `high` finding
+
+**Read:**
+- `recovery/main` at `b5eeeabe` (unchanged since review 166). Open since then: FIELD-57014b #2478 (scope complete, ready report pending CI on the new head, writer `eng` 14:15); `eng` daily docs #2480 (journals 08:31, 09:25, 10:21, 12:12, 13:38); `eng` weekly status W50 #2482. No new FE entry since FE-164. No new `automation` issue. My review 166 (#2481) is still open, so this section continues it.
+- Read: the #2478 description and the `eng` comments of 10:15, 11:25, 11:42 and 13:35 on it; the `eng` journals 10:21, 12:12, 13:38 (on #2480) and 14:15 (on #2478); the W50 entry in `docs/engineering/WEEKLY_STATUS.md` on #2482 (headline, contradictions, staging state).
+- Not read by me: the #2478 SQL diff, CI and smoke job logs, Supabase logs. All numbers below come from `eng` (read-only on `navora-staging`, PLAUSIBLE). I ran no test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+### 1. FIELD-57014b (#2478): scope complete
+
+- **Item 2 `team_order_offers` (IMPLEMENTED on the branch, not merged):** `order_member_step` tests the own-take exclusion before computing `visit_interval`. Per `eng` 11:25, 634 of 1 113 (order, visit) pairs on staging were the nurse's own take visit and were dropped only after their interval was computed. Same output, fewer reads. No step, field, approval or role. Gate `cra` stays the right gate.
+- **Item 3 `my_signals`, `team_visit_alerts`:** no change built (63 and 73 ms on a quiet database). Re-measure after the merge. Agreed: no plan lever, so no code.
+- **Item 4 `take_order`:** measured only, no code. This is where AUT-373 comes from (§2).
+- **AUT-372 note:** `eng` 10:21 found the billing preview (`billing.preview_load_failed`, `57014`) on the reload after a stored invoice and named it a candidate for 57014c. Billing preparation is one of the four core AI work flows (FE-028), so a preview that times out under load hides exactly the pre-send check the team relies on. It is one more case for the catalogue budget of AUT-372, not a new finding.
+
+### 2. Smoke residue on one synthetic nurse: AUT-373
+
+- **Facts (`eng` 13:35 on #2478, read-only on `navora-staging`, PLAUSIBLE):**
+  - `take_order`: 1 115 calls, mean 1 051 ms, max 7 262 ms, about 24 300 buffer hits per call; 0 lock waits of 1 s or more logged in 24 h. So the time is reading.
+  - The reading is the BK-C1 re-check: the take writes its visit, a trigger runs `recheck_member_takes`, and that runs `order_member_step` once for every live future take of the same person.
+  - The Basel demo nurse holds 531 live future takes (783 live, 1 115 in total), all from smoke runs. Re-checking 531 takes costs about 1 318 ms. The person lock `order_take_member:<id>` is held that long, so a second take or a hand-over for her waits.
+  - The cost of one take grows linearly with her live takes; the cost of all smoke takes grows quadratically.
+- **Related (`eng` 09:25 and 12:12):** SMK-P23 (b): path 23 plans into the same nurse's live take from path 3, and the product refuses it, correctly. Two paths that share one persona interfere.
+- **Why it matters:** the smoke is the TEAM acceptance gate (R6). Since 09.12. no full smoke was green, and 4 of the newest 100 `staging-smoke` runs succeeded (W50 status, #2482). Part of the red is the instrument loading its own environment: the more often the smoke runs, the slower `take_order` becomes, the more `57014` it causes, and the more reruns it needs. A real nurse will not hold 531 future takes (her real number is UNKNOWN; no real data exist, D-1). So the slow take on staging says more about the residue than about the product.
+- **Design order:**
+  1. **Eliminate the residue (rule in the test instrument, no product change):** every smoke run releases or ends the takes it created, or each path uses its own synthetic persona; the number of live future takes per smoke persona stays bounded by what one run creates. This supports `eng`'s proposal STG-SMK-GROWTH (a) «first». It also removes the path 3 / path 23 interference of SMK-P23 (b). STG-SMK-RESIDUE (#2340) is merged, but the count above shows it does not bound live future takes on this persona (PLAUSIBLE; I did not read its code).
+  2. **Monitor:** the smoke summary prints the live future takes per smoke persona at start; above the bound, the run says «residue» before any path runs, instead of failing later with a timeout.
+  3. **Only after that, measure the product again.** If `take_order` is still slow with bounded residue, `eng`'s `cra` question (b) applies: may the re-check after the take's own visit be limited to takes that can be affected by it? Whether a non-overlapping take can be affected (for example by a rest-time or hours rule) is a rule question. UNKNOWN; `cra` and the Clinical Owner answer. I set no rule and add no condition.
+- **Leaner at equal safety:** yes. No product rule, refusal or re-check is weakened. The BK-C1 re-check stays complete until `cra` says otherwise.
+- **Measure (platform level, synthetic personas only, no person's view):** live future takes per smoke persona at smoke start (bounded by one run); `take_order` mean time on staging (today 1 051 ms); `57014` lines per smoke run; full smoke green rate (today 4 of 100).
+
+### 3. W50 status (#2482): stage tracking
+
+- `eng` escalates that the `BK_ROADMAP.md` v3 windows for BK-d and BK-g are threatened, because block TEAM, PROD1–3 and TEAM-AUTOPLAN-2 come first by founder order and AI1-F1 is not placed. New estimate UNKNOWN.
+- **For my field:** AI1-F1 is the first item that would move an entry condition of the next AI stage. It is not placed, so no condition moved. I make no proposal on the order: the founder set it (FE-156, FE-161, FE-163), and the `po` owns re-dating the roadmap. I support `eng`'s request that the roadmap shows the current order, so that the stage path in `AI_OPERATING_MODEL_REVIEW.md` §3 is read against real dates.
+- W50 confirms: no connected model, 0 AI call reservations on `navora-staging` (counts only). Fixed rules only.
+
+### 4. Notes on open findings
+
+- **AUT-371 and AUT-373** both lower load on the Free `navora-staging` database, which the PO escalated to the founder (06:39). Neither depends on a larger database. Their order is the `po`'s.
+- **AUT-364, AUT-365, AUT-366, AUT-367, AUT-368, AUT-369, AUT-371, AUT-372:** unchanged.
+
+### 5. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-373 | Staging smoke as the block acceptance gate (`eng`, `po`); take and hand-over of an order by a nurse (synthetic) | 531 live future takes on one synthetic nurse, all from smoke runs; `take_order` mean 1 051 ms, re-check about 1 318 ms with her person lock held; cost per take linear, over the smoke quadratic; path 23 collides with path 3's take (SMK-P23 (b)); 4 of the newest 100 smoke runs green (`eng` 09:25, 12:12, 13:35; W50 #2482; PLAUSIBLE) | Eliminate in the instrument: each run releases its own takes or each path has its own persona, live future takes per persona bounded by one run (supports STG-SMK-GROWTH (a)); monitor: residue count printed at smoke start, «residue» before any path; product re-check narrowed only after re-measuring and only if `cra` answers question (b) | L (test instrument; no clinical content changed) | Stage 0; `po` whether, `eng` how; `cra` only for question (b) | Live future takes per smoke persona at start (bounded); `take_order` mean on staging (today 1 051 ms); `57014` per smoke run; full smoke green rate (today 4 of 100) | medium | report only |
+
+**Closed:** none in this period.
+
+AUT-364 to AUT-369, AUT-371 and AUT-372 stay open.
+
+### 6. Bottleneck map and stage tracking
+
+- **Bottleneck map:** no refresh due (next weekly refresh 2026-12-15). Ranking unchanged; cover and planning stay the largest recoverable items (ESTIMATES, not measurements; synthetic data only). AUT-373 is a test-instrument point, not a care bottleneck.
+- **Stage tracking:** stage 1 for synthetic data only, stage 0 for real data (D-35 rule A). No model has run in the product; AI1-F1 not placed, so no entry condition of the next stage changed.
+
+---
+
 ## 2026-12-11 08:17 CET · aia review 166: SMK-WINDOW merged and delivered on its reporting function, AUT-370 closed; FIELD-57014b item 1 read as behaviour-preserving, with one scan-budget rule per class proposed instead of one package per timed-out function (AUT-372, low); PO question CRON-CADENCE supported: signals on write, a clock only for time-elapsed facts (AUT-371, medium); no `high` finding
 
 **Read:**
