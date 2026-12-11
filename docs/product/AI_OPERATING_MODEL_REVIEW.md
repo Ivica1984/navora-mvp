@@ -1261,6 +1261,12 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Retirement condition (AUT-368, low):** the smoke-only read route of R-SMK-CAP-A stops being called once STG-SMK-GROWTH holds; then a product user or removal.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**One rule per class, a monitor that is red only when something broke (`aia` 2026-12-11 02:22, review 165):**
+- **Delivered (IMPLEMENTED, per `po` 23:39 to 01:39):** F1-GUARD-UX (hold per object, act names), R-SMK-CAP (smoke read route), SIG-RUN-ISOLATE-FLAKE (test script). No control added or changed.
+- **Proposed (AUT-369, low):** the static render-time clock guard of TEAM-HOURS-HYDRATE widened to all protected routes when OPS-AGE-HYDRATE is placed; no package per route.
+- **Proposed (AUT-370, medium):** smoke paths outside their window report «not run (window)», not red; acceptance still needs one all-paths run; one scheduled daytime run. No path or assertion relaxed.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1427,3 +1433,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-10 08:17 | `aia` | §12: block «A quieter monitor is not a faster one»: F1/F1-CORR/F1-GUARD delivered, AUT-338/341/362 closed; fixed SIG-RUN-HEALTH limit under a cadence back-off proposed (AUT-364); guard-reload count for UXR-426. No agent added or removed |
 | 2026-12-10 14:17 | `aia` | §12: block «Batch the small items, turn back to the big ones»: F1-FOCUS delivered, no control change; batching rule for remaining 57014 accessibility items proposed (AUT-365). No agent added or removed |
 | 2026-12-10 20:17 | `aia` | §12: block «One component, not one package per screen»: F1-FOCUS-ROW delivered, no control change; shared committed-write component (AUT-366), cover overlap control question for `cra` (AUT-367), retirement condition for the R-SMK-CAP-A route (AUT-368). No agent added or removed |
+| 2026-12-11 02:22 | `aia` | §12: block «One rule per class, a monitor that is red only when something broke»: F1-GUARD-UX, R-SMK-CAP, SIG-RUN-ISOLATE-FLAKE without control change; one clock guard for all protected routes (AUT-369), window-aware smoke verdict (AUT-370). No agent added or removed |

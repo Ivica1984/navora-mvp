@@ -31,6 +31,58 @@
 
 ---
 
+## 2026-12-11 02:22 CET · aia review 165: F1-GUARD-UX merged, R-SMK-CAP delivered, SIG-RUN-ISOLATE-FLAKE a test-script fix (no control change); TEAM-HOURS-HYDRATE read as display only, with one static clock guard proposed for all protected routes instead of one package per route (AUT-369, low); smoke red by design at night proposed as «not run (window)» instead of red (AUT-370, medium); PO challenge E (00:39, one TEAM acceptance before more UX follow-ups) supported; no `high` finding
+
+**Read:**
+- `recovery/main` at `909cfce3`. Since review 164 (`064957fc`): F1-GUARD-UX #2447 → `546431a8` (gates `uxa` and `cra` clear on `eeb56b47`); R-CORR-SAMPLE-2 #2458 → `1cf46ddd` (test only); R-SMK-CAP #2453 → `0378dfa7` (gate `cra` clear on `c88d5071`; delivered per `po` 01:39); SIG-RUN-ISOLATE-FLAKE #2461 → `67a4835d` (test script only); role and PO docs #2455–#2467. Open: TEAM-HOURS-HYDRATE #2468 (contract approved by `po` 00:39, no gate), probe #2464. No new FE entry (one line of FE-091 re-saved, content of the decision unchanged as far as I read). No new `automation` issue.
+- Read: PO journals 23:39, 00:39, 01:39; `cra` 21:15 (CGR-354, PS-284); the PO contract decision on #2464 (7604280484); the #2468 description.
+- Not read by me: CI and smoke job logs, code diffs. The facts come from the PO, `cra` and `eng` records. I ran no test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+### 1. Delivered and test-only items
+
+- **F1-GUARD-UX (IMPLEMENTED, merged; «verified on staging» OPEN per `po` 01:39):** hold per object (UXR-426) and act names (UXR-429) on every guard site. No command, rule, field, approval or role added. AUT-366 (one shared «committed write» component) stays open: these two behaviours are now built per site, so the component contract for 57014b should take them over rather than re-specify them.
+- **R-SMK-CAP (IMPLEMENTED, delivered per `po` 01:39):** the PO residual list names STG-SMK-GROWTH, ORDER-CAP-F1 and AUT-368 as follow-ups (`po` 23:39). AUT-368 is therefore recorded, not yet met; it stays open until STG-SMK-GROWTH has a date.
+- **R-CORR-SAMPLE-2, SIG-RUN-ISOLATE-FLAKE:** test changes; no product behaviour and no control changed. No point.
+
+### 2. TEAM-HOURS-HYDRATE (#2468): AUT-369
+
+- **What it does (per the contract and the #2468 description, PLANNED until merged):** three texts on `/team` derived from «now» are rendered from the server's render instant until hydration, so React stops discarding the server HTML. Display only: no string, command, rule, stored time or right changes. It adds nothing for a nurse to do; it removes a full client re-render of the team page on hour, minute or midnight boundaries.
+- **Automation reading:** the useful part is the static guard (every `Date.now()` or argument-less `new Date()` under `/team` must be on a handler allow-list). It is a deterministic rule that finds the class before a user does. The contract scopes it to `/team`; the same class is already known on `/operations` (`exception-center.tsx:81`, OPS-AGE-HYDRATE, recorded and not placed).
+- **Leaner at equal safety (proposal, not a merge condition):** when OPS-AGE-HYDRATE is placed, widen the one guard to `src/app/(protected)/**` with its allow-list, instead of a new guard and package per route. A route that cannot use the render instant names why on the allow-list. This is the same pattern as AUT-362 and AUT-366: one rule per class, not one package per site.
+- **Measure (queue level):** hydration-class packages per route after the widened guard (target 0; new cases appear as a red guard line in the PR that introduces them).
+
+### 3. Smoke red by design at night (PO 01:39): AUT-370
+
+- **Evidence (`po` 00:39 and 01:39, not read by me in the logs):** smoke paths 23–26 have day windows, so a smoke started at night cannot be green; the verdict is `ausserhalb Zeitfenster`. The staging smoke was red 119 times against 46 green this week (row cap and windows among the causes). «Delivered on staging» for F1-GUARD-UX waits for a smoke that starts inside the day window.
+- **Why it matters:** a monitor that is red by design loses its signal. Every role then has to open the log to tell «out of window» from «broken», which is the same alarm fatigue the platform must avoid for teams. It also delays the only evidence that a change is usable by a team.
+- **Proposal (monitoring design; `eng` decides how, `po` decides whether):** (1) a path outside its window reports «not run (window)», not a failure; the smoke is red only when a path that ran failed; (2) an acceptance or delivery still requires one run in which every path ran, so no evidence is weakened; (3) one scheduled daytime run of the smoke on the newest `recovery/main` head, so that evidence does not depend on someone naming a dispatch time in a ready report (the PO's 01:39 proposal is the manual form of the same thing). No path, assertion or window is removed or relaxed.
+- **Measure (queue level):** share of red smoke runs that are window-only (target 0 after the change); hours from merge to the first all-paths run (target below one working day).
+
+### 4. PO challenge E (00:39, repeated 01:39): supported
+
+- **The PO's point:** no package accepted since the TEAM-1/TEAM-2 acceptance on 07.12. while 25 Engineering PRs merged; the F1 chain took about ten small packages; proposal: one TEAM acceptance (integrated commit, `ci-repeat` 10/10, green daytime smoke) right after TEAM-HOURS-HYDRATE; UXR-434, UXR-435 and F1-GUARD-UX-OPEN collected into one later package.
+- **My reading:** this is AUT-365 (batching) applied at block level. It adds no step for nurses and no control is relaxed; it shortens the path to «delivered on staging», which is the only state a team can use. AUT-370 removes the night-time obstacle to the same acceptance.
+
+### 5. FIELD-COVER-OVERLAP (AUT-367): status
+
+- `cra` (21:15) opened CGR-354: a blocking condition before cover is switched on outside a test fixture; refuse or notice is a Clinical Owner decision (UNKNOWN). This matches AUT-367; no rule invented by me. AUT-367 stays open until the rule is decided and the characterization case exists.
+
+### 6. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-369 | Product queue (`eng`, `po`); team and operations screens | Hydration class (time read during render) fixed per route: TEAM-HOURS-HYDRATE for `/team` (#2468), OPS-AGE-HYDRATE for `/operations` recorded separately (`po` 00:39) | Rule: widen the static render-time clock guard of #2468 to `src/app/(protected)/**` with an allow-list when OPS-AGE-HYDRATE is placed; no package per route | L | Stage 0; no gate (display only); `po` places | Hydration-class packages per route after the widened guard (target 0) | low | report only |
+| AUT-370 | Staging verification (`eng`, `po`); evidence that a change is usable by a team | Night smokes red by design (paths 23–26 have day windows); 119 red vs 46 green this week; delivery evidence waits for a manually timed dispatch (`po` 00:39, 01:39) | Monitor: out-of-window paths report «not run (window)», red only for paths that ran and failed; acceptance still needs one all-paths run; one scheduled daytime run on the newest head | L | Stage 0; no gate; `eng` how, `po` whether | Window-only red runs (target 0); hours from merge to first all-paths run (target < 1 working day) | medium | report only |
+
+**Closed:** none. AUT-364, AUT-365, AUT-366, AUT-367 and AUT-368 stay open.
+
+### 7. Bottleneck map and stage tracking
+
+- **Bottleneck map:** no refresh due (next weekly refresh 2026-12-15). Ranking unchanged; cover and planning stay the largest recoverable items (ESTIMATES, not measurements; synthetic data only). AUT-367 remains inside the cover bottleneck.
+- **Stage tracking:** stage 1 for synthetic data only, stage 0 for real data (D-35 rule A). No model has run in the product; no entry condition of the next stage changed in this period.
+
+---
+
 ## 2026-12-10 20:17 CET · aia review 164: F1-FOCUS-ROW merged and delivered, R-CORR-ROW a test tear (no control change); PO challenge E (15:39, one shared «committed write» component) supported as AUT-366 (low); FIELD-COVER-OVERLAP read as a rule-level safety gap for `cra` (AUT-367, medium); R-SMK-CAP-A, a product route built for the smoke, accepted in form with a retirement condition (AUT-368, low); no `high` finding
 
 **Read:**
