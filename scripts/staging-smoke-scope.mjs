@@ -10,6 +10,7 @@
 // a newer one, so the run of a code merge (448e9c4) was cancelled and the next run (docs-only merge 4310526) skipped
 // the click paths: the code merge was never smoked automatically. With the base «last green smoke» a skipped or
 // cancelled code merge is carried into the next run. No green base found, or anything unreadable → run.
+// SMK-WINDOW: a run with full=no (paths left out by their day window) is never a base (clickedFull below).
 //   node scripts/staging-smoke-scope.mjs <event> <ref> <sha>   → prints run=true|false (for $GITHUB_OUTPUT)
 import { execFileSync } from "node:child_process";
 
@@ -27,6 +28,21 @@ export function decide(event, ref, files) {
 
 /** The job of a staging-smoke run that clicks the paths (the scope and notify jobs never count). */
 const SMOKE_JOB = (name) => typeof name === "string" && name.startsWith("staging smoke (");
+/** SMK-WINDOW (ii): the job that succeeds only when every path ran and is green (full=yes). */
+export const FULL_JOB = (name) => typeof name === "string" && name.startsWith("staging smoke full evidence");
+
+/**
+ * SMK-WINDOW: did this run's click paths all run green? Since SMK-WINDOW a run whose paths were partly left out by
+ * their day window succeeds with full=no, so it is not «clicked green» for the base: the run must have its full
+ * evidence job green. A run from before SMK-WINDOW has no such job; there a successful click-path job was full
+ * (the window gap failed the job then), so the old rule stands for it.
+ * @param {Array<{name:string,conclusion:string|null}>} jobs
+ */
+export function clickedFull(jobs) {
+  if (!Array.isArray(jobs) || !jobs.some((j) => SMOKE_JOB(j?.name) && j.conclusion === "success")) return false;
+  const full = jobs.filter((j) => FULL_JOB(j?.name));
+  return full.length === 0 ? true : full.some((j) => j.conclusion === "success");
+}
 
 /**
  * Pick the base commit: the newest successful staging-smoke run whose click-path job really ran green and whose
@@ -51,7 +67,7 @@ export function pickBase(runs, jobsOf, isAncestor, sha) {
     if (!ancestor) continue;
     const jobs = jobsOf(r.id);
     if (!jobs) return { base: null, why: `jobs of run ${r.id} unreadable` }; // doubt → no base → run
-    if (jobs.some((j) => SMOKE_JOB(j.name) && j.conclusion === "success")) {
+    if (clickedFull(jobs)) {
       return { base: r.head_sha, runId: r.id, why: `last green smoke: run ${r.id} on ${r.head_sha}` };
     }
   }

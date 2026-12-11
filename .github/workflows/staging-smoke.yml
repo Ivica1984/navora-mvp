@@ -65,7 +65,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90   # after a merge: up to 50 min for `ci`, up to 20 min for Render, then the click paths
     outputs:
-      verdict: ${{ steps.verdict.outputs.state }}            # green | green-selected | red | precondition-missing | outside-window
+      verdict: ${{ steps.verdict.outputs.state }}            # green | green-selected | red | precondition-missing | not-run-window
+      full: ${{ steps.verdict.outputs.full }}                 # SMK-WINDOW (ii): yes only when every path ran and is green
       precondition_missing: ${{ steps.pre.outputs.missing }} # secret NAMES only
       precondition_paths: ${{ steps.pre.outputs.paths }}
       outside_paths: ${{ steps.pre.outputs.outside }}        # TEAM-1-F1: path labels outside their Zurich day window
@@ -117,6 +118,8 @@ jobs:
       # the verdict is the own non-green state «Vorbedingung fehlt». Only secret NAMES reach the output, never a value.
       # TEAM-1-F1: in the same step, a path whose Zurich day window does not contain this moment is left out too
       # (verdict «ausserhalb Zeitfenster»); the step runs right before the click paths, after the deploy wait.
+      # SMK-WINDOW (i): when every path that ran is green, that gap is «nicht gelaufen (Zeitfenster)», job success with
+      # a warning and full=no (kein Liefernachweis); a red path stays red.
       - name: Preconditions of the click paths (secrets of accounts the founder makes by hand)
         id: pre
         env:
@@ -165,6 +168,9 @@ jobs:
           after="$(node scripts/staging-served-commit.mjs)"
           echo "SERVED_AFTER=${after}" >> "$GITHUB_ENV"
           echo "FAILED_PATHS=$(node scripts/staging-smoke-verdict.mjs count)" >> "$GITHUB_ENV"
+          # SMK-WINDOW: the path labels of the last-failed set (from the first run's JSON report, read before a rerun
+          # overwrites it), so the summary names the rerun paths. Labels only, never an error text.
+          echo "RERUN_PATHS=$(node scripts/staging-smoke-verdict.mjs names test-results/staging-smoke-report/report.json)" >> "$GITHUB_ENV"
           if [ "$after" != "$SERVED_BEFORE" ]; then
             echo "::warning title=staging-smoke::Render served ${SERVED_BEFORE:-unknown} before and ${after:-unknown} after the click paths: a deploy went live during the run; a red path may be the instance swap, not an app defect"
           else
@@ -211,6 +217,20 @@ jobs:
           SELECTED_PATHS: ${{ steps.select.outputs.selected }}
         run: node scripts/staging-smoke-verdict.mjs
 
+  # SMK-WINDOW (ii): the one place delivery and acceptance evidence is read from. This job succeeds only when the
+  # verdict is full=yes (every path ran and is green in its final result); otherwise it is skipped. Its name must not
+  # start with «staging smoke (» (scripts/staging-smoke-scope.mjs counts that job as the click-path job).
+  # scripts/staging-smoke-daily.mjs and the scope base read this job's conclusion.
+  full:
+    name: staging smoke full evidence (every path ran green)
+    needs: [smoke]
+    if: needs.smoke.outputs.full == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - run: echo "::notice title=staging-smoke full::full=yes on ${GITHUB_SHA} (every click path ran and is green)"
+
   # STAB1 (e): a red smoke (or an unmet precondition) is reported where `po` and `eng` read: a comment on the pull
   # request merged as this commit, otherwise an issue labelled `agents`. Only the run link, the commit and the failed
   # step names are written; never a log line (a log could echo a typed value).
@@ -244,8 +264,6 @@ jobs:
           # STG-SMK-PRE: the class of the non-green verdict, so «Vorbedingung fehlt» is not read as a regression.
           if [ "$VERDICT" = "precondition-missing" ]; then
             class="Vorbedingung fehlt (not a regression): every path that ran is green; ${PRE_PATHS} not run, missing secrets ${PRE_MISSING} (founder step). Not green and not a verification of those paths."
-          elif [ "$VERDICT" = "outside-window" ]; then
-            class="ausserhalb Zeitfenster (not a regression): every path that ran is green; ${OUTSIDE_PATHS} not run because the click paths started outside its Zurich day window (TEAM-1-F1). Not green and not a verification of those paths."
           elif [ -n "$PRE_MISSING" ]; then
             class="red (a path that ran failed); also Vorbedingung fehlt: ${PRE_PATHS} not run, missing secrets ${PRE_MISSING}."
           elif [ -n "$OUTSIDE_PATHS" ]; then

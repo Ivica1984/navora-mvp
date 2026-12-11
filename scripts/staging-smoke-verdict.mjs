@@ -13,12 +13,14 @@
 // N is the size of Playwright's own `--last-failed` set from the first run (`.last-run.json`: failed tests plus the
 // tests a serial group did not run after a failure), read before the rerun overwrites it.
 //   node scripts/staging-smoke-verdict.mjs count   → prints N (or nothing when unreadable)
+//   node scripts/staging-smoke-verdict.mjs names <report.json> → SMK-WINDOW: the path labels of the --last-failed set
+//                                                     («path 25, path 26»), read from the first run's JSON report
 //   node scripts/staging-smoke-verdict.mjs         → env PATHS_OUTCOME, RERUN_OUTCOME, SERVED_BEFORE, SERVED_AFTER,
 //                                                     FAILED_PATHS, PRECONDITION_MISSING, PRECONDITION_PATHS,
-//                                                     OUTSIDE_PATHS, SELECTED_PATHS; exits 1 unless green or
-//                                                     green-selected; writes state=<green|green-selected|red|
-//                                                     precondition-missing|outside-window>
-//                                                     to GITHUB_OUTPUT
+//                                                     OUTSIDE_PATHS, SELECTED_PATHS, RERUN_PATHS; exits 1 unless
+//                                                     green, green-selected or not-run-window; writes
+//                                                     state=<green|green-selected|red|precondition-missing|
+//                                                     not-run-window> and full=<yes|no> to GITHUB_OUTPUT
 // STG-SMK-PRE (PO 2026-12-02 22:39): a missing precondition (scripts/staging-smoke-preconditions.mjs: secrets of
 // accounts the founder makes by hand) is its own non-green state. The paths that need it did not run; the others
 // decide as above. State «precondition-missing» only when everything that ran is green; a red path stays «red» and
@@ -27,9 +29,17 @@
 // own state `green-selected` (job success; the message names the paths that ran and says it is not a full smoke) or
 // `red`. A precondition counts only when one of its paths was selected.
 // TEAM-1-F1 (PO 2026-12-05 02:39): a path left out because the click paths started outside its Zurich day window
-// (scripts/staging-smoke-preconditions.mjs TIME_WINDOWS) gives the own non-green state `outside-window` («ausserhalb
+// (scripts/staging-smoke-preconditions.mjs TIME_WINDOWS) gave (until SMK-WINDOW, below) the own non-green state `outside-window` («ausserhalb
 // Zeitfenster») when everything that ran is green; a red path stays `red`, a missing precondition stays
 // `precondition-missing` (the founder step is the more important message); each message names the other class too.
+// SMK-WINDOW (contract approved by `po` 2026-12-11 04:39 on #2468, items (i) and (ii); red probe #2473):
+//   (i)  the window-only case is no longer a failure: state `not-run-window` («nicht gelaufen (Zeitfenster)»), job
+//        success with a warning that names the paths and says «kein Liefernachweis». A red path stays `red`, a missing
+//        precondition stays `precondition-missing` (both non-green, unchanged). No path, assertion or window changes.
+//   (ii) `full` is true only for state `green`: every path ran and each is green in its final result within the one
+//        rerun this table already allows (a proven deploy grants no extra rerun). `green-selected`, `not-run-window`,
+//        `precondition-missing` and `red` are never full. The job writes full=yes|no and the summary names the rerun
+//        paths (rerun=…); delivery and acceptance evidence is a run with full=yes (job «staging smoke full evidence»).
 import { appendFileSync, readFileSync } from "node:fs";
 
 export const LAST_RUN = "test-results/staging-smoke/.last-run.json";
@@ -84,18 +94,60 @@ function baseVerdict({ paths, rerun = "", before = "", after = "", failed = null
   return { green: false, rerun: false, message: `red: deploy ${b} → ${a} changed, but the rerun did not run` };
 }
 
+/**
+ * SMK-WINDOW: the labels («path 25», «sign-in check») of the tests in Playwright's --last-failed set, read from the
+ * first run's JSON report (spec id → title). Only the label before the first «:» of a title is returned, never an
+ * error text. Unknown ids are named «unknown test»; a missing or malformed report gives [].
+ * @param {unknown} report parsed Playwright JSON report (or its text)
+ * @param {unknown} lastRun parsed `.last-run.json` (or its text)
+ * @returns {string[]}
+ */
+export function rerunLabels(report, lastRun) {
+  try {
+    const r = typeof report === "string" ? JSON.parse(report) : report;
+    const l = typeof lastRun === "string" ? JSON.parse(lastRun) : lastRun;
+    const ids = Array.isArray(l?.failedTests) ? l.failedTests : [];
+    const titles = new Map();
+    const walk = (suite) => {
+      for (const sp of suite?.specs ?? []) if (sp && typeof sp.id === "string") titles.set(sp.id, String(sp.title ?? ""));
+      for (const s of suite?.suites ?? []) walk(s);
+    };
+    for (const s of r?.suites ?? []) walk(s);
+    const label = (t) => {
+      const m = /^(path \d+)\b/.exec(t);
+      if (m) return m[1];
+      return t.startsWith("staging is up") ? "sign-in check" : "unknown test";
+    };
+    const out = [];
+    for (const id of ids) {
+      const t = titles.get(id);
+      const x = t === undefined ? "unknown test" : label(t);
+      if (!out.includes(x)) out.push(x);
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 const list = (v) => (Array.isArray(v) ? v : String(v ?? "").split(",")).map((x) => String(x).trim()).filter(Boolean);
 
 /**
  * @param {{ paths: string, rerun?: string, before?: string, after?: string, failed?: number | string | null,
  *           missing?: string | string[], skipped?: string | string[], outside?: string | string[],
- *           selected?: string | string[] }} input
+ *           selected?: string | string[]}} input
  *   missing: secret names of an unmet precondition; skipped: the path labels that therefore did not run;
  *   selected: STG-SMK-SELECT, the path labels of a manual selection (empty = every path).
- * @returns {{ green: boolean, rerun: boolean, state: "green" | "green-selected" | "red" | "precondition-missing" | "outside-window",
- *             message: string }}
+ * @returns {{ green: boolean, rerun: boolean, full: boolean,
+ *             state: "green" | "green-selected" | "red" | "precondition-missing" | "not-run-window", message: string }}
  */
 export function verdict(input) {
+  const v = decideState(input);
+  // SMK-WINDOW (ii): full evidence only for a plain `green` (every path ran; final result green within the one rerun).
+  return { ...v, full: v.state === "green" && v.green === true };
+}
+
+function decideState(input) {
   const base = baseVerdict(input);
   const selected = list(input.selected);
   const pick = (v) => (selected.length ? list(v).filter((p) => selected.includes(p)) : list(v));
@@ -115,11 +167,12 @@ export function verdict(input) {
   if (!missing.length && !outside.length) return { ...base, state: base.green ? "green" : "red" };
   if (!missing.length) {
     if (!base.green) return { green: false, rerun: base.rerun, state: "red", message: `${base.message}; also ${win}` };
+    // SMK-WINDOW (i): not a failure (job success with a warning), never full evidence.
     return {
-      green: false,
+      green: true,
       rerun: base.rerun,
-      state: "outside-window",
-      message: `${win}. Every path that ran: ${base.message}. Not green until a run started inside the window ran those paths.`,
+      state: "not-run-window",
+      message: `${win}. Every path that ran: ${base.message}. Nicht gelaufen (Zeitfenster), kein Fehler; full=no: kein Liefernachweis, delivery or acceptance needs a run in which every path ran (full=yes).`,
     };
   }
   const pre = `Vorbedingung fehlt: ${skipped.length ? skipped.join(", ") : "paths with a precondition"} not run; missing secrets ${missing.join(", ")} (founder step)`;
@@ -134,6 +187,16 @@ export function verdict(input) {
 }
 
 function main(args) {
+  if (args[0] === "names") {
+    let labels = [];
+    try {
+      labels = rerunLabels(readFileSync(args[1] ?? "", "utf8"), readFileSync(LAST_RUN, "utf8"));
+    } catch {
+      labels = [];
+    }
+    process.stdout.write(labels.join(", "));
+    return;
+  }
   if (args[0] === "count") {
     let n = null;
     try {
@@ -156,18 +219,21 @@ function main(args) {
     outside: e.OUTSIDE_PATHS ?? "",
     selected: e.SELECTED_PATHS ?? "",
   });
-  const level = !v.green ? "error" : v.rerun ? "warning" : "notice";
-  console.log(`::${level} title=staging-smoke verdict::${v.message}`);
+  const full = v.full ? "yes" : "no";
+  const rerunPaths = list(e.RERUN_PATHS ?? "");
+  const rerunLine = `rerun=${v.rerun ? (rerunPaths.length ? rerunPaths.join(", ") : "unknown paths") : "none"}`;
+  const level = !v.green ? "error" : v.rerun || !v.full ? "warning" : "notice";
+  console.log(`::${level} title=staging-smoke verdict::${v.message} (full=${full}; ${rerunLine})`);
   if (e.GITHUB_OUTPUT) {
     try {
-      appendFileSync(e.GITHUB_OUTPUT, `state=${v.state}\n`);
+      appendFileSync(e.GITHUB_OUTPUT, `state=${v.state}\nfull=${full}\n`);
     } catch {
       // the exit code below still decides the job
     }
   }
   if (e.GITHUB_STEP_SUMMARY) {
     try {
-      appendFileSync(e.GITHUB_STEP_SUMMARY, `### staging-smoke verdict\n\n${v.message}\n`);
+      appendFileSync(e.GITHUB_STEP_SUMMARY, `### staging-smoke verdict\n\n${v.message}\n\nstate=${v.state}\nfull=${full}\n${rerunLine}\n`);
     } catch {
       // the summary is a convenience; the log line above carries the verdict
     }
