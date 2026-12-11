@@ -1,6 +1,7 @@
 "use client";
 
 import { useHydrated } from "./use-hydrated";
+import { useRenderMarker } from "./write-guard";
 
 // UX1-20 from /field (ci 48045319881): text derived from "now" during render (the running minutes of a visit) must be
 // the same in the server HTML and in React's hydration pass, or React discards the server HTML and renders the whole
@@ -15,6 +16,24 @@ export function renderInstant(hydrated: boolean, renderedAt: number | undefined)
   return renderedAt;
 }
 
+/**
+ * The instant to derive display text from: the server's render instant from `useServerInstant`/`useRenderInstant`, or
+ * the device clock once that is `undefined` (after hydration). The one sanctioned clock read for render text on /team
+ * (TEAM-HOURS-HYDRATE guard, `tests/unit/team-hours-hydrate.test.ts`).
+ */
+export function instantOrClock(instant: number | undefined): number {
+  return instant ?? Date.now();
+}
+
 export function useRenderInstant(renderedAt: number | undefined): number | undefined {
   return renderInstant(useHydrated(), renderedAt);
+}
+
+/**
+ * TEAM-HOURS-HYDRATE (contract on #2464, `po` 2026-12-11 00:39): `useRenderInstant` fed by the page's render marker
+ * (`RenderMarkerProvider marker={renderedAt}`), so a component deep in the tree needs no `renderedAt` prop. Server render
+ * and hydration pass: the server's instant; after hydration, or without a provider: `undefined` (= device clock).
+ */
+export function useServerInstant(): number | undefined {
+  return useRenderInstant(useRenderMarker());
 }

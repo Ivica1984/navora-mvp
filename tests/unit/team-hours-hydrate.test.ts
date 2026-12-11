@@ -1,9 +1,12 @@
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// TEAM-HOURS-HYDRATE (eng proposal 2026-12-10 10:09 on #2427, placed by `po` 2026-12-10 12:39 after
-// SIG-RUN-ISOLATE-FLAKE). RED PROBE on the base code: do not merge.
+// TEAM-HOURS-HYDRATE (eng proposal 2026-12-10 10:09 on #2427, placed by `po` 2026-12-10 12:39; contract on #2464 approved
+// by `po` 2026-12-11 00:39). Cases (1)–(3) are the red probe of #2464 (red on `recovery/main` 936bc868, CI app job
+// 149594190277), kept unchanged; the fix (`useServerInstant` in `src/lib/ui/use-render-instant.ts`) turns them green.
 //
 // Same class as UX1-20 on /field (`tests/unit/ux1-20-field-hydration-clock.test.ts`): text on /team that is derived
 // from "now" during render differs between the server HTML and React's hydration pass when a unit boundary (minute,
@@ -31,6 +34,7 @@ vi.mock("next/navigation", () => ({
 const { default: TeamClient } = await import("@/app/(protected)/team/team-client");
 const { default: AutoPlan } = await import("@/app/(protected)/team/auto-plan");
 const { RenderMarkerProvider } = await import("@/lib/ui/write-guard");
+const { instantOrClock, renderInstant } = await import("@/lib/ui/use-render-instant");
 
 const RENDERED_AT = Date.parse("2026-12-10T22:59:59.900Z"); // 23:59:59.900 Europe/Zurich
 const HYDRATION_LAG_MS = 300;
@@ -52,7 +56,7 @@ function teamMarkupAt(clock: number, extra: Record<string, unknown>) {
   return renderToString(createElement(TeamClient, { ...base, ...extra } as never));
 }
 
-describe("TEAM-HOURS-HYDRATE (red probe): /team text hydrates as the server rendered it", () => {
+describe("TEAM-HOURS-HYDRATE: /team text hydrates as the server rendered it", () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -112,5 +116,130 @@ describe("TEAM-HOURS-HYDRATE (red probe): /team text hydrates as the server rend
     const server = markup(RENDERED_AT);
     expect(server).not.toContain("plan-order-notice");
     expect(markup(RENDERED_AT + HYDRATION_LAG_MS)).toBe(server);
+  });
+});
+
+const OFFER = {
+  request_id: "r1",
+  request_title: "Synthetische Anfrage",
+  region: "Basel-Stadt",
+  team_id: "t1",
+  team_name: "Team Synth",
+  urgency: "normal",
+  my_team_declined: false,
+};
+
+describe("TEAM-HOURS-HYDRATE: the instant the text is derived from", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("positive: a later server render (router.refresh) shows its own instant, not the first one", () => {
+    const created = new Date(RENDERED_AT - 2 * 3_600_000).toISOString(); // 2 h before the first render
+    const offer = { ...OFFER, created_at: created };
+    const first = teamMarkupAt(RENDERED_AT, { offers: [offer] });
+    expect(first).toContain("seit <!-- -->2<!-- --> h offen");
+    const laterRenderedAt = RENDERED_AT + 3_600_000; // the next server render, one hour later
+    vi.setSystemTime(laterRenderedAt);
+    const later = renderToString(createElement(TeamClient, { ...base, renderedAt: laterRenderedAt, offers: [offer] } as never));
+    expect(later).toContain("seit <!-- -->3<!-- --> h offen");
+  });
+
+  it("positive: the text follows renderedAt, not the clock, while not hydrated (clock a day later)", () => {
+    const offer = { ...OFFER, created_at: new Date(RENDERED_AT - 5 * 3_600_000).toISOString() };
+    expect(teamMarkupAt(RENDERED_AT + 86_400_000, { offers: [offer] })).toContain("seit <!-- -->5<!-- --> h offen");
+  });
+
+  it("negative: without renderedAt the server render uses the device clock and does not crash (old path)", () => {
+    const offer = { ...OFFER, created_at: new Date(RENDERED_AT - 4 * 3_600_000).toISOString() };
+    vi.setSystemTime(RENDERED_AT + 3_600_000);
+    const html = renderToString(createElement(TeamClient, { ...base, renderedAt: undefined, offers: [offer] } as never));
+    expect(html).toContain("seit <!-- -->5<!-- --> h offen");
+  });
+
+  it("negative: a non-finite renderedAt falls back to the device clock, never NaN text", () => {
+    const offer = { ...OFFER, created_at: new Date(RENDERED_AT - 4 * 3_600_000).toISOString() };
+    vi.setSystemTime(RENDERED_AT);
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY]) {
+      const html = renderToString(createElement(TeamClient, { ...base, renderedAt: bad, offers: [offer] } as never));
+      expect(html).toContain("seit <!-- -->4<!-- --> h offen");
+      expect(html).not.toContain("NaN");
+    }
+  });
+
+  it("negative: after hydration (or for a card mounted on the client) the device clock is read, as before", () => {
+    expect(renderInstant(true, RENDERED_AT)).toBeUndefined();
+    vi.setSystemTime(RENDERED_AT + 42);
+    expect(instantOrClock(renderInstant(true, RENDERED_AT))).toBe(RENDERED_AT + 42);
+    expect(instantOrClock(renderInstant(false, RENDERED_AT))).toBe(RENDERED_AT);
+  });
+});
+
+// Guard: a new render-time clock read in /team text must fail CI. Every `Date.now()` and argument-less `new Date()` in
+// `src/app/(protected)/team/**/*.tsx` must be on this allow-list (event handlers only); render text reads the instant
+// through `useServerInstant` + `instantOrClock` (`src/lib/ui/use-render-instant.ts`).
+const TEAM_DIR = join(process.cwd(), "src/app/(protected)/team");
+const CLOCK_READ = /\bDate\.now\s*\(|\bnew\s+Date\s*\(\s*\)|\bnew\s+Date\b(?!\s*\()/;
+const ALLOWED: { file: string; line: string; why: string }[] = [
+  { file: "team-client.tsx", line: "setDone({ decision, at: Date.now() });", why: "OfferCard decide handler, after the write answered" },
+];
+
+function tsxFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return tsxFiles(path);
+    return name.endsWith(".tsx") ? [path] : [];
+  });
+}
+
+describe("TEAM-HOURS-HYDRATE guard: no render-time clock read in /team", () => {
+  it("every Date.now() / argument-less new Date() under team/ is on the handler allow-list", () => {
+    const found: string[] = [];
+    for (const path of tsxFiles(TEAM_DIR)) {
+      const file = relative(TEAM_DIR, path);
+      readFileSync(path, "utf8")
+        .split("\n")
+        .forEach((text, i) => {
+          if (!CLOCK_READ.test(text)) return;
+          if (text.trim().startsWith("//") || text.trim().startsWith("*")) return; // comments
+          if (ALLOWED.some((a) => a.file === file && text.trim() === a.line)) return;
+          found.push(`${file}:${i + 1}: ${text.trim()}`);
+        });
+    }
+    expect(found).toEqual([]);
+  });
+
+  it("formatAge under team/ always gets the instant (its default argument reads the device clock)", () => {
+    // `formatAge(sinceIso, now = Date.now())` lives in src/features/operations/exceptions.ts, so the read above cannot see it.
+    const oneArg = /\bformatAge\(\s*[^,()]*(\([^()]*\))?[^,()]*\)/;
+    expect(oneArg.test("formatAge(a.since)")).toBe(true);
+    expect(oneArg.test("formatAge(a.since, now)")).toBe(false);
+    const found: string[] = [];
+    for (const path of tsxFiles(TEAM_DIR)) {
+      readFileSync(path, "utf8")
+        .split("\n")
+        .forEach((text, i) => {
+          if (oneArg.test(text)) found.push(`${relative(TEAM_DIR, path)}:${i + 1}: ${text.trim()}`);
+        });
+    }
+    expect(found).toEqual([]);
+  });
+
+  it("each allow-list entry still exists (a stale entry would hide nothing but mislead)", () => {
+    for (const a of ALLOWED) {
+      const lines = readFileSync(join(TEAM_DIR, a.file), "utf8").split("\n").map((l) => l.trim());
+      expect(lines, `${a.file}: ${a.why}`).toContain(a.line);
+    }
+  });
+
+  it("the pattern catches the three read forms and leaves new Date(x) alone", () => {
+    expect(CLOCK_READ.test("const t = Date.now();")).toBe(true);
+    expect(CLOCK_READ.test("new Date().toISOString()")).toBe(true);
+    expect(CLOCK_READ.test("const d = new Date;")).toBe(true);
+    expect(CLOCK_READ.test("new Date(iso).getTime()")).toBe(false);
+    expect(CLOCK_READ.test("new Date(instantOrClock(now))")).toBe(false);
   });
 });
