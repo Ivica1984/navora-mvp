@@ -50,10 +50,13 @@ begin
                   and (v.visit_date is null
                        or ((v.visit_date + coalesce(v.time_start, time '00:00')) at time zone 'UTC')
                           between o.starts_at - interval '32 hours' and o.ends_at + interval '6 hours')
-                  and private.visit_interval(v) && tstzrange(o.starts_at, o.ends_at, '[)')
                   -- BK-E1B (CGR-232): the visit written from a take of THIS order never counts.
-                  and not exists (select 1 from public.order_takes vt
-                                  where vt.id = v.order_take_id and vt.order_id = o.id))
+                  -- FIELD-57014b item 2: tested first, inside the CASE, so its interval is never computed (staging:
+                  -- 634 of 1 126 visit_interval calls of one team_order_offers() were such visits). Same rows: «not A
+                  -- and B» equals «case when A then false else B end»; A (exists) is never null.
+                  and case when exists (select 1 from public.order_takes vt
+                                        where vt.id = v.order_take_id and vt.order_id = o.id) then false
+                           else private.visit_interval(v) && tstzrange(o.starts_at, o.ends_at, '[)') end)
      or exists (select 1 from public.order_takes k
                 join public.partner_requests q on q.id = k.order_id
                 where k.member_id = p_user_id and k.released_at is null and k.order_id <> o.id
