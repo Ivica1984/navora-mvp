@@ -120,7 +120,11 @@ describe("STG-SMK-GUARD in the smoke spec", () => {
   });
 
   it("presses «Seite neu laden» only inside the helper and logs every press", () => {
-    expect(spec.match(/write-committed-reload/g)?.length).toBe(1);
+    // SMK-P23 (a): the helper presses the stale line's own button (`<guard line test id>-reload`, GUARD_LINE_TEST_IDS);
+    // still exactly one press site in the whole spec, and it is inside guardedStored.
+    expect(spec.match(/-reload/g)?.length).toBe(1);
+    const helper = spec.slice(spec.indexOf("async function guardedStored("), spec.indexOf("\n}\n", spec.indexOf("async function guardedStored(")));
+    expect(helper.match(/-reload/g)?.length).toBe(1);
     expect(spec).toMatch(/\[smoke-action\][^\n]*guard reload/);
   });
 });
