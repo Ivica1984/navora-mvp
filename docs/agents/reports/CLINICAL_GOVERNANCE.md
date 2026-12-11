@@ -16,6 +16,47 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-11 15:41 CET: gate on **#2478** FIELD-57014b (R2, behaviour-preserving plan and index work), head `791dabbef06d42bacecec78ca1df77e8e9eb10a6`
+
+Gate start by `po` (BK BUILD PHASE 2, FE-089/FE-091; PO run 15:39, block TEAM, FE-153). Contract: PO decision 2026-12-11 06:39 on #2468, R2 scope = `eng` §3 items 1–4, behaviour-preserving only. BK BUILD PHASE 3: I add no merge condition; the named follow-ups (STG-SMK-GROWTH, AUT-372, AUT-373, `take_order` re-check narrowing (b), FIELD-57014c, CRON-CADENCE) stay follow-ups. Gate: «Simulation, synthetic data». This names a PR head, not a merged commit; it does not accept the block, is not a clinical approval (D-27) and is not legal advice. Blueprint V3.2 and Handbook V2.2 unchanged; FE-079 sign-off already on #1279.
+
+### What I read (read by me)
+
+`git diff origin/recovery/main...791dabbe` for `supabase/migrations/20261021000223_*`, `20261021000224_*`, `supabase/schema/functions/public.client_orders.sql`, `supabase/schema/functions/private.order_member_step.sql` (whole migrations); `private.is_client_member` (`20261021000129_bk_a_client_order.sql:168-175`, its only definition); `public.client_account_members` (same file :30-35, primary key `(client_account_id, user_id)`); the headers and assertions of pgTAP 229 and 230. The six check runs on this head through the API (all `success`); the `db` job log: `Files=224, Tests=9401, Result: PASS`, 229 and 230 `ok`. I ran no tests myself.
+
+### Gate questions and answers (IMPLEMENTED on the head)
+
+1. **Same reader rule in `client_orders()`?** Yes, by construction. `is_client_member(x)` = «a row `(x, auth.uid())` in `client_account_members`» and not `access_ended(auth.uid())`. The new filter `p.client_account_id in (select m.client_account_id … where m.user_id = auth.uid() and is_client_member(m.client_account_id))` selects exactly the accounts for which that row exists, with the same access-end term. Null account: old `is_client_member(null)` is false, new `null in (…)` is null; both drop the row. Several memberships: `IN` is a semi-join, no row is duplicated, every own account is kept. Ended access: both empty (and the outer LEAVE1-3 term is unchanged). No caller (anon, service role with `auth.uid()` null, team member) gains a row. pgTAP 229 §4 compares row for row and in order against a frozen 0217 copy for a member, another account's member, a team member and an ended access. A member of two accounts is not a fixture case; the equality above holds by reading, so this is no finding.
+2. **Does the index hurt a writer of `order_takes`?** Not in behaviour. `order_takes_order` is a plain, non-unique b-tree: it adds no constraint, refusal or lock order to take or release, only index maintenance per insert/update of `order_id`. Note for deployment (no finding, no merge condition): `create index` without `concurrently` holds a SHARE lock on `order_takes` while it builds; on staging and synthetic volume that is brief. For a later production table of real size this belongs to the PROD1 migration path, not to this PR.
+3. **`case when A then false else B end` = `not A and B`?** Yes, in a `WHERE` for every visit. A is `exists`, never null. A true: both false. A false: both B (true, false or null; null filters the row in both). Visit without `order_take_id`: A false, B as before. A take of another order: A false, B as before (CGR-224 overlap still counts). Visit without a date: unbounded interval, B true as before unless it was written from a take of this order, which was excluded before too (CGR-232).
+4. **Can a refusal path of `order_member_step` differ?** No. Only the term order inside one `exists` of the availability branch (step 3) changes; steps 0, 1 (QUAL1-2, -4), 2 (activities), the other availability terms (absences, live take of another overlapping order, BK-C2 `member_cannot`) and the return values are byte-identical. pgTAP 230 compares every `(order, team, member)` step against a frozen copy and the offer list of `team_order_offers()`; the take and concurrency pgTAP files are unchanged and green in this `db` job.
+
+**Clinical, billing and rule reading:** qualification (CGR-204, CGR-205 (d)), activity (CGR-218/219), availability (CGR-224, CGR-232) and LEAVE1-3 keep their exact rule. No clinical, tariff, qualification, LTCF, PAG or MQI rule changed; no hard-coded rule added (the ORDER-F1 date windows are unchanged text). Clinical Rule Register unchanged. D-35 not touched.
+
+### Findings
+
+None opened.
+
+### Findings closed
+
+None.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2478 FIELD-57014b (R2) | `791dabbe` | `cra-gate: #2478 791dabbe clear` («Simulation, synthetic data») |
+
+### Decisions requested
+
+None new. Still open: `clinical` (through `po`) on overlapping covers (CGR-354, UNKNOWN).
+
+### Contradiction reported
+
+The scheduled prompt names Block BK as active; *Active now* and FE-153 name block TEAM. I follow `FOUNDER_DECISIONS.md` and `NEXT_CAPABILITY.md`.
+
+---
+
 ## 2026-12-10 23:41 CET: gate on **#2453** R-SMK-CAP with R-SMK-CAP-A (`GET /api/order/state`), head `c88d507178231c78e9fe569b066fe3c4316c8cec`
 
 Gate start by `po` (FE-089 (2), FE-097; window 23:39, fire ca. 23:45). Contract: `po` 18:39 on #2449 and 19:39 on #2453; gate `cra` on the access negatives and on strings identical to `/order`; no `uxa`. Fixed residual list (FE-089 (3)): STG-SMK-GROWTH, ORDER-CAP-F1 (CGR-351, `p_id`) and AUT-368 stay named follow-ups and are no merge condition; I add nothing to them. Gate: «Simulation, synthetic data». This names a PR head, not a merged commit; it does not accept the block, is not a clinical approval (D-27) and is not legal advice. Blueprint V3.2 and Handbook V2.2 unchanged; FE-079 sign-off already on #1279.
