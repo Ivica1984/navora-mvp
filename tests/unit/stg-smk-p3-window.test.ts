@@ -83,13 +83,14 @@ describe("output lines and the grep pattern", () => {
 });
 
 describe("verdict", () => {
-  it("everything that ran is green, path 3 left out → «ausserhalb Zeitfenster», never green, not a regression", () => {
+  // SMK-WINDOW (i) (PO 2026-12-11 04:39): job success with a warning, never full evidence.
+  it("everything that ran is green, path 3 left out → «ausserhalb Zeitfenster» as not-run-window, never full, not a regression", () => {
     const v = verdict({ paths: "success", rerun: "", before: sha, after: sha, failed: 0, outside: "path 3,path 23,path 24,path 25,path 26" });
-    expect(v).toMatchObject({ green: false, state: "outside-window" });
+    expect(v).toMatchObject({ green: true, full: false, state: "not-run-window" });
     expect(v.message).toMatch(/^ausserhalb Zeitfenster: path 3, path 23, path 24, path 25, path 26 not run/);
   });
   it("a path that ran is red → still «red» (the window never hides a regression)", () => {
     const v = verdict({ paths: "failure", rerun: "skipped", before: sha, after: sha, failed: 1, outside: "path 3" });
-    expect(v).toMatchObject({ green: false, state: "red" });
+    expect(v).toMatchObject({ green: false, full: false, state: "red" });
   });
 });

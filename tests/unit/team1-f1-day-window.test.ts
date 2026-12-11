@@ -115,36 +115,40 @@ describe("output lines and the grep pattern", () => {
   });
 });
 
-describe("verdict «ausserhalb Zeitfenster» (own non-green state)", () => {
-  it("everything that ran is green → «outside-window», never green, names the path", () => {
+// SMK-WINDOW (i) (PO 2026-12-11 04:39, #2468): the window-only case was the own non-green state `outside-window`; it is
+// now `not-run-window`: job success with a warning, never full evidence (full=no, «kein Liefernachweis»).
+describe("verdict «ausserhalb Zeitfenster» (SMK-WINDOW: not-run-window, never full)", () => {
+  it("everything that ran is green → «not-run-window», job success but never full, names the path", () => {
     const v = verdict({ paths: "success", rerun: "", before: sha, after: sha, failed: 0, outside: "path 23" });
-    expect(v).toMatchObject({ green: false, state: "outside-window" });
+    expect(v).toMatchObject({ green: true, full: false, state: "not-run-window" });
+    expect(v.message).toMatch(/kein Liefernachweis/);
     expect(v.message).toMatch(/^ausserhalb Zeitfenster: path 23 not run/);
     expect(v.message).toMatch(/not a regression/);
   });
   it("a path that ran is red → «red», the window is named too", () => {
     const v = verdict({ paths: "failure", rerun: "skipped", before: sha, after: sha, failed: 1, outside: "path 23" });
-    expect(v).toMatchObject({ green: false, state: "red" });
+    expect(v).toMatchObject({ green: false, full: false, state: "red" });
     expect(v.message).toMatch(/; also ausserhalb Zeitfenster: path 23/);
   });
   it("a missing precondition stays «precondition-missing» (the founder step is the more important message)", () => {
     const v = verdict({ paths: "success", before: sha, after: sha, failed: 0, missing: "STAGING_SMOKE_PW_OPSBS", skipped: "path 23", outside: "path 23" });
-    expect(v).toMatchObject({ green: false, state: "precondition-missing" });
+    expect(v).toMatchObject({ green: false, full: false, state: "precondition-missing" });
     expect(v.message).toMatch(/also ausserhalb Zeitfenster/);
   });
   it("STG-SMK-SELECT: a selection without path 23 ignores the window; with path 23 it does not", () => {
     expect(verdict({ paths: "success", before: sha, after: sha, failed: 0, outside: "path 23", selected: "path 5" }).state).toBe("green-selected");
-    expect(verdict({ paths: "success", before: sha, after: sha, failed: 0, outside: "path 23", selected: "path 23" }).state).toBe("outside-window");
+    expect(verdict({ paths: "success", before: sha, after: sha, failed: 0, outside: "path 23", selected: "path 23" }).state).toBe("not-run-window");
   });
   it("without a window the verdict is unchanged", () => {
-    expect(verdict({ paths: "success", before: sha, after: sha, failed: 0, outside: "" }).state).toBe("green");
+    expect(verdict({ paths: "success", before: sha, after: sha, failed: 0, outside: "" })).toMatchObject({ state: "green", full: true });
   });
 });
 
 describe("workflow wiring", () => {
-  it("the verdict and the red report read the window class", () => {
+  it("the verdict and the red report read the window class (a window-only run no longer reaches the red report)", () => {
     expect(workflow).toContain("OUTSIDE_PATHS: ${{ steps.pre.outputs.outside }}");
     expect(workflow).toContain("outside_paths: ${{ steps.pre.outputs.outside }}");
-    expect(workflow).toContain('elif [ "$VERDICT" = "outside-window" ]; then');
+    expect(workflow).not.toContain('"outside-window"');
+    expect(workflow).toContain('elif [ -n "$OUTSIDE_PATHS" ]; then');
   });
 });

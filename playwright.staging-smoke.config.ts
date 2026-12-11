@@ -13,7 +13,11 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   forbidOnly: Boolean(process.env.CI),
-  reporter: process.env.CI ? [["github"], ["list"]] : "list",
+  // SMK-WINDOW: the JSON report stays on the runner (never uploaded or printed); the workflow reads only the path labels
+  // of the --last-failed set from it (scripts/staging-smoke-verdict.mjs names), so the summary names the rerun paths.
+  reporter: process.env.CI
+    ? [["github"], ["list"], ["json", { outputFile: "test-results/staging-smoke-report/report.json" }]]
+    : "list",
   outputDir: "test-results/staging-smoke",
   timeout: 180_000,
   expect: { timeout: 20_000 },
