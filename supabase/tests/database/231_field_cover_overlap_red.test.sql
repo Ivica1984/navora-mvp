@@ -37,14 +37,13 @@ create function pg_temp.v(n int) returns uuid language sql immutable as $$
   select ('a2310000-0000-4000-d000-' || lpad(n::text, 12, '0'))::uuid $$;
 -- The pre-save fact as a team-A member sees it (public, RLS context authenticated).
 create function pg_temp.slot(p_asker text, p_visit int, p_member text) returns boolean language plpgsql as $$
-declare r boolean;
+declare r boolean; d date; s time; e time;
 begin
+  -- Read date and times as the table owner first; the authenticated role cannot read the temp table d0.
+  select x.visit_date, x.time_start, x.time_end into d, s, e from public.care_visits x where x.id = pg_temp.v(p_visit);
   perform pg_temp.act_as(pg_temp.u(p_asker)::text);
   execute 'set local role authenticated';
-  select public.member_slot_overlap(null, pg_temp.v(p_visit), pg_temp.u(p_member), x.visit_date, x.time_start, x.time_end)
-    into r from (select pg_temp.t() + 2 as visit_date,
-                        (select time_start from public.care_visits where id = pg_temp.v(p_visit)) as time_start,
-                        (select time_end from public.care_visits where id = pg_temp.v(p_visit)) as time_end) x;
+  r := public.member_slot_overlap(null, pg_temp.v(p_visit), pg_temp.u(p_member), d, s, e);
   execute 'reset role';
   return r;
 end $$;
