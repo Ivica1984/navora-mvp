@@ -198,8 +198,13 @@ select cmp_ok(pg_temp.d_seq('ux', 'order_takes'), '<=', 1::bigint,
 -- 3. (b) Membership and access end are read once per call, not per order (red on the base) ------------------------
 select cmp_ok(pg_temp.d_calls('ux', 'is_client_member'), '<=', 2::bigint,
               '(b) private.is_client_member runs at most twice per call (base: once per order)');
-select cmp_ok(pg_temp.d_calls('ux', 'access_ended'), '<=', 4::bigint,
-              '(b) private.access_ended runs a constant number of times per call (base: once per order)');
+-- access_ended still runs inside the unchanged cover rule: private.order_member_step checks the member of a LIVE take
+-- (LEAVE1-3). So the bound is «once per live take in the window, plus a constant», no longer once per order.
+select cmp_ok(pg_temp.d_calls('ux', 'access_ended'), '<=',
+              (select count(*) + 4 from public.order_takes t join public.partner_requests p on p.id = t.order_id
+               where t.released_at is null and p.client_account_id = pg_temp.ax()
+                 and p.ends_at >= private.now() - interval '30 days'),
+              '(b) private.access_ended runs once per live take (cover rule, unchanged) plus a constant, not once per order');
 -- The cover is still read per order through the one reading (HD-2): this package changes no cover rule.
 select is(pg_temp.d_calls('ux', 'order_client_state'), 1220::bigint,
           'the cover of each order is still read once through private.order_client_state (unchanged rule)');
