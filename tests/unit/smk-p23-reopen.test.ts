@@ -76,7 +76,7 @@ describe("SMK-P23-REOPEN (1): after a guard reload the time line is opened again
       const loop = correctionLoop(src(), header);
       const guard = loop.indexOf("guardedStored(");
       expect(guard).toBeGreaterThanOrEqual(0);
-      expect(loop.slice(0, guard), "the guard outcome is kept").toMatch(/const \w+ = await guardedStored\($/m);
+      expect(loop.slice(0, guard), "the guard outcome is kept").toMatch(/const \w+ = await $/);
       const after = loop.slice(guard);
       expect(after).toContain("await correctionSaved(");
       expect(after.slice(after.indexOf("await correctionSaved(")), "no assertion on the row outside the helper").not.toContain("expect(");
