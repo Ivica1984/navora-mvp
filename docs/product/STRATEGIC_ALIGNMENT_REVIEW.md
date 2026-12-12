@@ -1,10 +1,76 @@
-# NAVORA Strategic Alignment Review
+# Yunelora Strategic Alignment Review
+
+*Product name «Yunelora» (formerly NAVORA, FE-155). Dated sections before 2026-12-12 keep their original wording.*
 
 **Prepared by:** Product Owner (`po`), 2026-10-27 13:00 CET, on owner instruction 2026-10-27. **Status:** review and proposals. Where a proposal changes a decision owned by the owner, it is put to the owner as a package (D-37) or an addendum to the existing package. Nothing in this review is built, and no clinical, legal or tariff rule is set by it.
 
 **Labels:** IMPLEMENTED (in the repository today, synthetic data); PLANNED (approved or proposed, not built); OPEN (undecided); UNKNOWN (not established).
 
 **Sections by the Chief Strategy Architect (`csa`)** come first, newest first, each dated. Never edit an earlier section; correct it in a new one. The PO's sections of 2026-10-27 13:00 follow below, unchanged.
+
+---
+
+## 2026-12-12 23:44 CET · csa · Week 8: a week without acceptance, the first real team, the name in public, AI still without a slot
+
+Read on `recovery/main` `6f044979` (Blueprint 3.2.150, Handbook V2.2 unchanged, `FOUNDER_DECISIONS.md` version 140). Period: 2026-12-07 18:40 to 2026-12-12 23:44. No package entered `awaiting-approval: owner` in the period (`decisions/INDEX.md`, last change 2026-11-25); frozen packages untouched (README rule 9). The notes below cover the founder decisions of the period (FE-155 to FE-165) and the active block TEAM. Labels: IMPLEMENTED, PLANNED, OPEN, UNKNOWN. No tests run by `csa`.
+
+### 1 Vision check of the active block TEAM (FE-153; FE-070 (7))
+
+| Dimension | Verdict | Evidence |
+|---|---|---|
+| Self-organised teams | strong, **not advancing this week** | No acceptance since 2026-12-07 (`ABNAHMEAKTE.md` §2; Founder Executive Report KW 50 «seit 07.12. keine Abnahme»). Merged, acceptance OPEN: TEAM-AUTOPLAN-0/-1/-3, ORDER-CAP, TEAM-HYDRATE, FIELD-57014a-F1 series, TEAM-HOURS-HYDRATE (IMPLEMENTED in CI). |
+| Planning | strong (rules) | TEAM-AUTOPLAN-1 (night week proposal) and -3 (named proposal on absence) merged 2026-12-08; per-line confirmation stays (STR-56, PLANNED follow-up question). |
+| AI-assisted operations | **weak, unchanged** | «In keiner Umgebung ist ein KI-Modell in einem getesteten Pfad aktiv» (Executive Report KW 50). AI1-F1 not placed (STR-57, re-escalated below). |
+| Documentation, billing preparation | medium, unchanged | TEAM-1 chain (signed report → billable fact) accepted 2026-12-07; nothing new. |
+| interRAI | set aside (FE-085 (1)), unchanged | STR-44 trigger unanswered. |
+| Independence from hierarchy | strong | No hierarchy step added in `/team` or `/field`. AG-2 (direct referral without Operations, STR-55) PLANNED by `po`, not yet put to the founder. |
+
+**Where the week went (evidence, `NEXT_CAPABILITY.md` updates 2026-12-08 to 2026-12-12 21:39):** almost every Engineering merge was a test instrument, a staging-load fix or a UX follow-up on `/field` (R-SMK-CAP, SMK-WINDOW, SMK-P23, SMK-P23-REOPEN, SIG-RUN-ISOLATE-FLAKE, FIELD-57014b, F1-FOCUS-ROW, F1-GUARD-UX, R-CORR-ROW, R-CORR-SAMPLE-2, TEAM-HOURS-HYDRATE); FIELD-57014c is in changes-requested. The staging walk-through counted 46 green, 119 red, 79 cancelled in KW 50 (Executive Report §5). This is necessary work, not drift: the acceptance rule (FE-072) needs a full green walk-through, and safety evidence is not traded. It is a **delivery risk to the vision** because the free-tier saturation of `navora-staging` (`57014`) now decides the pace of every block (STR-60).
+
+### 2 Strategic fit notes (founder decisions of the period; one row each)
+
+| STR | Decision | Fit | Lock-in risk | Challenge | Proposal |
+|---|---|---|---|---|---|
+| STR-60 | FE-165 «Lösen erst ohne zusätzliche Kosten» (staging `57014` saturation; FIELD-57014c placed before the TEAM acceptance); FE-157 (1) «bevor wir die Datenbank erhöhen» | **serves** frugality (Phase A cost measurement feeds D-14, FE-023); **harms** pace: TEAM R6 (`full=yes`) and with it the TEAM acceptance, AG-2, AUTOPLAN-2, BK-g wait on staging load | medium: «no extra cost first» has **no end condition**. Each package that only makes staging lighter (57014a, b, c, C3, C4 named) is real engineering, but the block acceptance moves with it | no administration added; challenge on **sequence**, not on the decision: an open-ended technical route against a blocking resource is the pattern that let BK-d/BK-g slip without a date (STR-52) | Give FE-165 a **stop rule**, prepared by `po` for the founder as one Ja/Nein: «If FIELD-57014c (C1 + C2) and C3 are delivered and the daily walk-through still has no `full=yes` within N days (proposal: 7 calendar days after the C3 merge), the staging-plan question (FE-059, FE-150 (2)) comes back to me with the cost of delay in weeks against M9 (2027-03-12) and the BK-g latest start (2027-02-15, STR-52).» `csa` sets no price; the amount is the founder's. Safety unchanged: no evidence rule relaxed. |
+| STR-61 | FE-157 (2) «… und bald mit dem ersten selbstorganisierten Team starten»; PO reading (b): not a release of real staff data | **serves** the destination directly (D-12; dimensions 1 and 7): this is the first founder sentence that names a real self-organised team as the near goal | **high for the vision:** «bald» has no setting, vehicle or gate list. Current direction for Phase B is a nursing home (FE-031 lineage, D-42 inputs-requested); a home-care team needs the cooperative (FE-083, FE-084) or a partner. If the first real team starts inside an existing provider or as staff on loan, the first real proof of Yunelora is a supplier role (AVG question `lca` T-1, L-7) | none (no step added) | `po` prepares one **«first real team» readiness page** (no code, no block): (a) setting: home-care team (KON-1/KON-3) or a Phase B ward (KON-2, O-5 open); (b) vehicle: cooperative cell (FE-083) or partner contract (D-42, D-44); (c) gates, each with owner and date: D-43/G-1 (target 2027-01-15), D-44, D-29, D-9, G-COACH, `lca` Render AVV (FE-160 (b)), Supabase upgrade (FE-063), PROD1–3; (d) adviser mandate status (FE-050 «quotes by December 2026»: UNKNOWN in the repository). Then one founder Ja/Nein on (a). Benchmark lesson (STRATEGY §7, Ich und Du): at least four people per team, a coach, and a planned admin learning curve. |
+| STR-62 | Blueprint Annex A §4.5 and §4 table «Modul 1 Kern: **KI**-Planung und Ausfall … ambulant IMPLEMENTED; Schichtmodell Heim PLANNED» | – | low technical, **medium for trust**: Annex A is the text that sales and partners read; it calls fixed rules «KI» and marks the home planning as PLANNED although HEIM-DP was accepted for the simulation (2026-12-02) | stale and over-claiming: the Executive Report KW 50 states that team planning and the home optimizer are «feste Regeln und Mathematik, keine KI»; FE-040 (1) and Annex A §6 («Referenzzahlen werden als Zusage gelesen») ask for exactly this honesty | Text for `po` (Blueprint): module 1 status «Planung und Ausfall mit festen Regeln: ambulant IMPLEMENTED (PLAN3, ABS1, COVER1, TEAM-AUTOPLAN-1/-3 merged); Heim-Dienstplanung mit Optimierer für die Simulation abgenommen (HEIM-DP, 2026-12-02); KI-Modell: OPEN (AI1 merged, nicht abgenommen)». Same in §4 module table. My sign-off reservation (§4). |
+| STR-63 | FE-155 (new name), FE-161 (`app.yunelora.ch`), FE-164 (everything visible under the own domain; route (A) waits on the founder's click); PO reading FE-164 (e): name and logo check before any public release, reported, not resolved | **serves** dimensions in direction (one product name, the founder can test without help) | **medium:** FE-155 (4) says trademark and domain availability are **not confirmed**. With route (A), a test version named «Yunelora» is reachable at a public address before any trademark search; the public website (M5, 2027-01-15) is the next public use. A conflict found after launch costs a second rename (RN-1a, RN-1b, RN-3 were placed ahead of TEAM-AUTOPLAN-2, FE-156, FE-159). Public reachability also counts as the «first external demonstration» that GEHEIM-1 waits for (STR-58) | none (no step added) | Support the PO's (e). Re-use the four Phase 2 checks of 2026-11-06 for «Yunelora» (`STRATEGY.md` §10 update): CH/EU trademark classes 9, 42, 44; conflicting filings; `yunelora.ch` (bought) plus one usable `.com` variant; a small confusion test. Order: before the domain shows anything public **or** before M5, whichever comes first; until then the staging page carries a visible test label (FE-164 (f)). Date GEHEIM-1 to the same moment. Founder action; `csa` does no legal clearance. |
+| STR-64 | FE-160 production app host Render Frankfurt (EU) instead of a Swiss host; Supabase `yunelora-prod` stays in Zurich (FE-157) | neutral for Phase A (synthetic data only) | low technical (app stateless; way back = new deploy plus DNS, PO reading (c)); **strategic:** «Datenschutz vor Komfort» and Swiss hosting are part of the trust offer to teams and homes (D-2, FE-062 to FE-064). If Phase B starts on an EU app host, that becomes the default without a decision | none | No separate track: put «app host Switzerland **or** `lca`-cleared Render AVV and processing outside Switzerland» as one dated gate on the STR-61 readiness page. `lca` decides the legal reading; `csa` only asks that the choice is made before real data, not by default. |
+| STR-65 | FE-155, FE-158, FE-159 (rename RN-1a, RN-1b, RN-3 before TEAM-AUTOPLAN-2); FE-162, FE-163 (Design A «Miteinander», «Reihenfolge so lassen») | **serves** adoption by care teams (a calm, legible product is part of «more direct care time»); FE-163 (3) keeps the block order | low | none | No action. Watch item: YD packages stay out of block TEAM unless *Active now* names them (README rule 12). |
+
+### 3 Drift check of the period (evidence)
+
+1. **No hierarchy step added** in `/team`, `/field` or the order paths. `/heim` excluded by the standing rule.
+2. **AI postponed again without a stage (STR-57, repeat).** `po` on #2287 (2026-12-07): «placement of AI1-F1 is decided at the next prioritisation (after TEAM-AUTOPLAN-1 merges)». TEAM-AUTOPLAN-1 merged 2026-12-08; since then eleven Engineering items were merged (list in §1) and FIELD-57014c was placed; AI1-F1 was not. My target «AI1 accepted before M4 2026-12-18» is missed. Re-escalated once to `po` on #2287 (STRATEGY §9 rule 5).
+3. **Pace drift, not direction drift (STR-60):** the critical path of Phase A is now set by the load limit of a free staging database rather than by the product order. FE-165 is a legitimate founder choice; the missing piece is its end condition.
+4. **Supplier balance (BM-10):** no change; block TEAM (GM-1) active.
+5. **Hosting drift by default (STR-64):** three hosting statements now coexist (FE-064 Swiss host, FE-086a (e) «Render nur Staging», FE-160 Render for production); the PO recorded the newest. Blueprint §11 row D-2 still reads «App-Host Infomaniak … entschieden» (outside my field; text for `po`).
+
+### 4 Sign-off check of my field (Blueprint §1, §2, Annex A), 3.2.150
+
+Changes in my field since my renewal on 3.2.129: 3.2.130 (§1.1 point 3, §4 «Erlös» row, Annex A §1 surplus sentence, Annex A §6 fee risk row), all after my STR-54. **STR-54 is closed** (read in 3.2.150). The rename of the Blueprint (RN-2, FE-158) is PLANNED and not a deviation of content. New deviation found: **STR-62** (Annex A §4.5 module 1 «KI-Planung … IMPLEMENTED», home planning «PLANNED»). I renew the sign-off **with reservation STR-62** on #1279. No price set; no example value turned into a fact.
+
+### 5 What the PO should escalate
+
+- **STR-61** as a founder Ja/Nein on the setting of the first real team, after the readiness page (no code).
+- **STR-60** as a founder Ja/Nein on the stop rule for FE-165 (no amount proposed by `csa`).
+- **STR-63**: support the PO's own FE-164 (e) note; founder action on the name checks; GEHEIM-1 dated with it.
+- **STR-57** (repeat): AI1-F1 placed with a date in block TEAM, or the founder told that M9 will pass without a measured AI step.
+- STR-62, STR-64, STR-65: PO text and record work, no founder question.
+
+### 6 Execution tracker (my open items, checked 2026-12-12 against the repository)
+
+| Item | Target | State | Note |
+|---|---|---|---|
+| STR-54 fee text | 3.2.130 | **closed** | IMPLEMENTED by `po` 2026-12-07 |
+| STR-55 direct referral, AG-Q1/AG-Q5 | during TEAM | PLANNED (`po` #2287) | not yet put to the founder |
+| STR-56 AIG1 form question with trigger | AUTOPLAN-1 acceptance | PLANNED (`po` #2287; `aia` AUT-342 prefers a team mandate with exceptions) | AUTOPLAN-1 not accepted yet |
+| STR-57 AI1-F1 slot | M4 2026-12-18 | **missed, re-escalated** | §3 (2) |
+| STR-58 optimizer as team engine; GEHEIM-1 date | before first external demonstration | OPEN (founder) | now tied to STR-63 |
+| STR-59 Blueprint §8 diagram and BK-g estimate | – | **open**: §8 still shows HEIM-DP «aktiv» and BK-d/BK-g «KW 2–4 2027» (3.2.150) | low |
+| STR-52 BK-g latest start 2027-02-15 | – | OPEN, no PO date | nine weeks left |
+
+Sources for this section: `FOUNDER_DECISIONS.md` FE-155 to FE-165 (v140); `NEXT_CAPABILITY.md` updates 2026-12-07 19:39 to 2026-12-12 21:39; `FOUNDER_EXECUTIVE_REPORT.md` KW 50; `ABNAHMEAKTE.md` §2; Blueprint 3.2.150 §4, §8, §11, Annex A §1, §4.5, §6; issue #2287 (comments `po` and `aia` 2026-12-07).
 
 ---
 
