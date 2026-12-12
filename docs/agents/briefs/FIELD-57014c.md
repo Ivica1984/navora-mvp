@@ -1,0 +1,121 @@
+---
+id: FIELD-57014c
+title: /field und Auftraggeberlisten laden unter Last — Zugangsprüfung einmal pro Abfrage statt pro Zeile
+author: eng (proposal); po (approval 2026-12-12 19:39)
+status: approved
+updated: 2026-12-12
+---
+
+# FIELD-57014c — `/field` and the client order list load under load (proposal by `eng`)
+
+**Status:** PROPOSED by `eng`, scheduled run 2026-12-12 19:09 Europe/Zurich. ~~Not approved.~~ **Approved by `po` 2026-12-12 19:39 with answers and amendments, see §PO status.** Per *Active now* (update 2026-12-12 18:39) `po` approves this brief **before any code**. Block TEAM (FE-153). Founder frame FE-165: «Lösen erst ohne zusätzliche Kosten» (no plan or cost change). Basis: [`docs/engineering/FIELD-57014c_BASELINE.md`](../../engineering/FIELD-57014c_BASELINE.md) §1 (window measurement and per-call root cause, read-only, synthetic users). Nothing here is invented: every figure is measured there. Figures that are estimates are labelled as estimates.
+
+## Problem
+
+The nurse's `/field` main list and the `/team` reads fail on `navora-staging` with `57014` (statement timeout) during the staging smoke. This happened three times in a row on 2026-12-12 (smokes 48987337503 and 48993502376; Render log `field.load_failed`, `field.since_last_load_failed`, `signals.load_failed`). While this keeps happening, TEAM R6 (`full=yes`) cannot close and the TEAM block cannot be accepted. The failure is fail-closed (an error page, no wrong data). It is still a care-delivery defect: a nurse who cannot load her day list cannot see her visits.
+
+Measured cause (baseline §1.3):
+- **(A)** Every RLS row helper (`private.is_org_member`, `is_team_member`, `is_client_member`) re-runs the LEAVE1 check `private.access_ended(auth.uid())` **for every row**. The restrictive policy `leave1_access_open` already does the same check **once per query** on 74 tables. On one `/field` load (8 reads, synthetic nurse) this repeated check is about **65 % of the database time** (745 calls, 604 ms of about 930 ms).
+- **(B)** `client_order_counts()` still checks client membership per order (1 408 calls, 1 004 ms of 1 044 ms). `client_orders()` was fixed for the same pattern in FIELD-57014b R2 (1).
+- **(C)** `client_orders()` cost grows with the number of synthetic smoke orders (1 406 on the smoke client account, 1 134 upcoming; STG-SMK-GROWTH).
+
+- **(E)** The order cover state is computed per order (`private.order_member_step`, about 14 ms per order and member). It is shared by `institution_plan`, `client_orders()` and `team_order_offers()`.
+
+Window share over the whole smoke 49005213215 (baseline §1.4, 71.7 min): order cover readers (`institution_plan`, `client_orders()`, `team_order_offers()`) about 40 %; team reads 19.9 %; `/field` day reads 16.7 %; `client_order_counts()` 8.2 %; signal job 4.5 %. That smoke was red again at path 23, with `57014` on `team_visit_alerts` and `field_since_last` in the Render log (18:32:32–33 UTC).
+
+## Users and journey step
+
+Nurse (`/field`, care delivery: day list, since-last, notes, reports, door notes, quality, safety alerts, status notes). Team (`/team`: visit alerts, case assessments, order offers, signals). Client (`/order`: order list and counts). Operator: fewer statement timeouts on staging.
+
+## Outcome
+
+The same pages return the same rows, but the LEAVE1 access check runs once per query instead of once per row. `/field` and `/order` spend clearly less database time per load, so the staging smoke stops hitting `57014` on these reads.
+
+## Scope (proposed order and why it deviates from pure window share)
+
+The rule from `po` is: order by measured window share, and a tie goes to `/field`. The largest group (E, about 40 %) is driven mainly by the number of synthetic smoke orders (§1.3 C), and its product fix touches qualification logic. `eng` therefore proposes: **C3 stops the growth that drives E** (test instrument only), **C1 and C2 are the product fixes** (output-identical, about 33 % of the window plus the 8.2 % of C2). The **E rewrite** stays a named follow-up and is measured again after C3. `po` decides the order (open question 1).
+
+1. **C1 — Row helpers in RLS policies without the repeated access check (lever A; `/field` 16.7 % and team reads 19.9 %).**
+   - Three new private helpers `private.rls_is_org_member(org)`, `private.rls_is_team_member(team)`, `private.rls_is_client_member(acc)`. Each holds the **same membership condition** as today's helper, **without** the trailing `not private.access_ended(...)`. Same `security definer`, `search_path ''`, `stable`. No grant to `anon`.
+   - Policies **only** on tables that carry the restrictive `leave1_access_open` policy switch to the `rls_` helper. Policies on the 4 tables without that policy stay unchanged.
+   - The old helpers are **not** changed. They are still used inside security-definer functions (`private.reads_visit`, `client_orders()`, the `order_*` functions), where no restrictive policy applies.
+   - Why the answer is the same: RLS returns a row only if a permissive policy is true **and** every restrictive policy is true. On these tables `leave1_access_open` already requires `not access_ended(auth.uid())`, for the same user. The removed term can never change the result there.
+2. **C2 — `client_order_counts()` reads the caller's client accounts once per call (lever B, 8.2 %).** This is the same change as FIELD-57014b R2 (1) for `client_orders()`. Whole-file `create or replace` from `supabase/schema/functions/public.client_order_counts.sql` (TESTS 6). `private.is_client_member` stays the one membership rule.
+3. **C3 — Smoke test data stays bounded (lever C, which drives E; STG-SMK-GROWTH).** Test-instrument change only. Every smoke order is ended or released by the run that created it, or is created in a near-future window that ages out. Any cleanup of existing synthetic residue on `navora-staging` follows a rule that `po` names (open question 3). No product change.
+4. **Not in this package (named follow-ups):** **FIELD-57014d** order cover state set-based (lever E; `order_member_step` per order; output-identical, qualification limits untouched, own brief after re-measurement); `institution_plan` beyond E; `evaluate_all_signals()` cost (CRON-CADENCE stays unplaced; 4.5 % by day).
+
+## Acceptance criteria (tests named; red first)
+
+1. **Red, then green, counted without a wall clock (pgTAP):** one `field_visits(day)` read by a synthetic team member with N visits calls `private.access_ended` a **constant** number of times, independent of N. Today it grows with N (408 calls for 21 rows on staging). The same count applies to `team_visit_alerts()` and one `/field` side read.
+2. **Equality (pgTAP):** for a fixture with members, a coordinator, a covering nurse (`reads_visit`), a client member and an ended member, the 8 `/field` reads, `team_visit_alerts()`, `team_case_assessments()`, `team_order_offers()`, `my_signals()`, `client_orders()` and `client_order_counts()` return the **same rows** before and after the change. The "before" side is a frozen copy of today's policies or functions, test-only.
+3. **Negative, LEAVE1 (pgTAP):** an ended member (`member_access_events` kind `ended`; also contract end passed; also start date in the future) reads **0 rows** from every table whose policy changed, and from every read function in criterion 2.
+4. **Negative, foreign team, foreign organisation, foreign client account:** 0 rows, unchanged.
+5. **Catalogue (pgTAP):** (a) every policy that uses an `rls_` helper is on a table that has the restrictive `leave1_access_open` policy; (b) no policy on a table without it uses an `rls_` helper; (c) the `rls_` helpers have `security definer`, `search_path ''`, no execute for `anon`; (d) the old helpers are unchanged (body compared to the frozen copy).
+6. **C2:** `client_order_counts()` calls `private.is_client_member` at most once per caller account, not per order (count), with an equality check against the frozen copy.
+7. **Staging (read-only measurement after the merge):** the per-load database time of the 8 `/field` reads for the synthetic nurse, and of `client_order_counts()`, is reported against baseline §1.3 (target: at least halved; this is an estimate, not a promise). Then one `staging-smoke` with `full=yes` without `57014`, which is TEAM R6.
+8. CI `app`, `db`, `e2e`, `ui-screenshots` and `staging` green on the head; `cra` gate clear.
+
+## Rules and their input class
+
+No rule is added or changed. This is access-control plumbing with an identical answer. LEAVE1 (access end) stays in force: it is enforced by the restrictive policy, and the catalogue test 5 proves that the policy is present.
+
+## AI leverage
+
+None. This is a database performance fix; no model is involved. Remove: none for users. The administrative gain is indirect: the day list and the order list load reliably.
+
+## Integration (FE-136)
+
+1. Views: `/field` (all day reads), `/team` (alerts, assessments, offers, signals), `/order` (list, counts). Unchanged on screen.
+2. Shared records: read only; no new table and no new column.
+3. Downstream workflows: none.
+4. Notifications and audit: none change. RLS changes are recorded by the migration itself.
+5. Deterministic rules and re-checks: LEAVE1 restrictive policy (unchanged); membership rules (same condition).
+6. Staging path: existing smoke paths 3, 23 and 24 (nurse `/field`, team, client order). No new path, because the flow does not change. Criterion 7 is the measured evidence.
+
+## Gate
+
+`cra`, on RLS equivalence and LEAVE1. Review questions from `eng`: (1) Is the restrictive-policy argument (lever A) sufficient, or do you want the old helper kept on any table with a special access path (cover nurse, coordinator)? (2) All tables at once, or `/field` and `/team` first? (3) Is the fixture in criterion 2 complete for the access paths you know?
+
+## Way back
+
+One new migration that switches the policies back to the old helpers and drops the `rls_` helpers. It is generated from the frozen copy. No data change. C2: the previous source file in a new migration.
+
+## Open questions for `po`
+
+1. Order: C1 + C2 first (product, output-identical) with C3 right after, or C3 first because it lowers the largest group (E) without product risk? And C1 for all qualifying tables in one migration (`eng` recommendation: one uniform rule, one catalogue test) or `/field` and `/team` tables first?
+2. C3 in this package, or as its own test-instrument item right after it?
+3. Which rule governs cleaning existing synthetic smoke residue on `navora-staging`, or is it only "stop the growth"? `eng` does not write on staging without a named rule.
+
+## Estimate (labelled as estimate)
+
+C1 and C2 with tests: about 3–5 hourly runs, plus CI and the `cra` gate. C3: about 1–2 runs.
+
+## Out of scope
+
+Plan or cost changes (FE-165). Signal cadence or rules (CRON-CADENCE). Any change to who may read what. New indexes, unless a measurement after C1 shows a sequential scan on a hot path (then it is proposed separately).
+
+## PO status
+
+**2026-12-12 19:39 Europe/Zurich (scheduled PO run; signal (d): TEAM-path post-merge duties of SMK-P23-REOPEN still open, new red smoke 49005213215 on `f274b117` and `eng`'s measurement on [#2504](https://github.com/Ivica1984/navora-mvp/issues/2504) 18:37 UTC):** `approved`, with the answers and amendments below. `po` read the brief and baseline §1.3–1.4 as written by `eng`; `po` did not re-measure, did not read the Render log and ran no test. Classification of the smoke red: STG-DB-57014 class per `eng` (CONFIRMED by log per `eng`; not re-verified by `po`).
+
+**Answers to the open questions:**
+1. **Order: C1 + C2 first, in one Engineering PR; C1 for all qualifying tables in one migration** (one uniform rule, one catalogue test), as `eng` recommends. Reason: C1/C2 remove a cost that every real nurse load pays (care delivery first, value order 1, ties to `/field`); C3 lowers a cost that exists mostly because of the test instrument. If the `cra` gate answers review question (1) or (2) narrower (old helper kept on a table with a special access path, or `/field` and `/team` tables first), that narrowing is inside this brief and needs no new approval.
+2. **C3 is its own test-instrument item right after C1 + C2** (`FIELD-57014c-C3`, no product change, no gate unless it touches `src/` or `supabase/`). It may be prepared as an unmerged probe while C1 + C2 is in review; it merges only after C1 + C2 (one package in build).
+3. **Cleanup rule: only «stop the growth» in this package.** No deletion or rewrite of existing synthetic residue on `navora-staging` under FIELD-57014c or C3. Smoke orders may carry audit and journal rows (auditability before comfort), and `po` does not invent a retention rule. A residue cleanup becomes its own named item **STG-SMK-RESIDUE** (OPEN): `eng` proposes the rule (which rows, by which marker, through which CI path, what happens to audit rows); `cra` and, for retention of audit data, `lca` classify it at their next gate start; `po` decides placement afterwards. No manual write on any Supabase project.
+
+**Amendments (part of the approved scope; not merge conditions of any other PR):**
+- A1 (criterion 3): the fixture also holds a covering nurse (`reads_visit` path) **whose access has ended** while her cover row still exists; she reads 0 rows from every changed table and every read function of criterion 2.
+- A2 (criterion 5): the catalogue test also fails if a future migration adds a policy with an `rls_` helper on a table that later loses `leave1_access_open` (test reads the live catalogue, not a fixed table list).
+- A3 (criterion 7): the staging measurement after the merge is read-only and is reported with the smoke run ID and the window; «at least halved» stays an estimate, not an acceptance threshold. The acceptance evidence is TEAM R6: one `staging-smoke` `full=yes` without `57014`.
+- A4: if C1 + C2 are merged and the next in-window smoke still shows `57014` on `/field` or `/team`, `eng` reports the new window share; `po` then places FIELD-57014d (lever E) or C3 by measured share. No plan or cost change (FE-165 (b)).
+
+**Gate:** `cra` (RLS equivalence and LEAVE1), started by `po` under FE-089 (2) only after `Paket prüfbereit:` on a stable, fully green head. `lca`, `uxa` not needed (no screen, no new data, no retention change). `aia` advisory.
+
+**AI label:** no model; fixed rules (RLS, LEAVE1) on synthetic data.
+
+**2026-12-12 20:39 Europe/Zurich (scheduled PO run; signal (d): `staging-smoke` 49005741480 on `087df7eb` red at proven path 7, first run and rerun; also read `eng`'s criterion-1 deviation on [#2510](https://github.com/Ivica1984/navora-mvp/pull/2510) (19:26 UTC) and `aia` review 172 on #2504 (19:19 UTC), neither a signal of its own):** status stays `approved`; decisions:
+- **D1, criterion 1 narrowed for C1 (accepted).** `eng` measured in CI (job 150764442610 vs base 150764297038; `po` did not re-read the logs) that `field_visits` and `field_notes` keep per-row calls through security-definer functions (`private.take_visit_place`, `private.observation_authorship`, `private.observation_qualification_missing`), so a constant count is not reachable by C1 alone. Criterion 1 for this PR is: (a) an upper bound per added row (≤ 1 `access_ended` per visit in `field_visits`, ≤ 5 per note in `field_notes`) and (b) fewer checks with the `rls_` policies than with the old ones, in one transaction; `team_visit_alerts()` stays constant. Reason: the measured reduction (about 5 of 6 checks per visit) is the benefit the brief asked for; the remainder is a different mechanism. Own judgement within the agreed goal (README rule 11).
+- **D2, FIELD-57014c-C4 named, not placed:** the C2 pattern (membership once per call) in the security-definer `/field` and team read models (`take_visit_place`, observation functions, the other six `/field` reads, the team reads), each whole-file with an equality test. Placed by `po` after the A4 re-measure, by measured window share, against C3 and FIELD-57014d.
+- **A5 (AUT-379 (e), privacy guard; added before the ready report):** the catalogue test also fails if any function body or view (live catalogue) references an `rls_` helper, and each `rls_` helper file carries a header comment that it is valid only inside a policy on a table with the strict `leave1_access_open`. Reason: an `rls_` helper outside a policy would skip the LEAVE1 check for a person whose access has ended (privacy; BK BUILD PHASE 3 exception class). AUT-379 (f) (role and command coverage of `leave1_access_open`) is a review question for the `cra` gate, not an amendment: criterion 5 already restricts `rls_` to permissive `to authenticated` policies under a `for all to authenticated` restrictive policy.
+- **AUT-380:** recorded for STG-SMK-RESIDUE (end residue through product paths, no deletion, audit rows kept; `lca` retention classification and the existence of a client-order end path: UNKNOWN). No change to C3.
+- **Path 7 red (49005741480):** `eng` classifies it with the Render log of that window (`57014` or not). If `57014`: STG-DB-57014 class, evidence for this package, no new item. If not: `eng` names a follow-up item with a red reproduction; it is not a merge condition of #2510.
