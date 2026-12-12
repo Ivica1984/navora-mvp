@@ -4,9 +4,13 @@
 --       (same membership rule, without the per-row LEAVE1 check that the restrictive policy already makes per query);
 --   C2  public.client_order_counts() reads the caller's client accounts once per call, not once per order.
 --
--- Red first: section 1 (count, criterion 1) and section 6 (C2 count) fail on the base (the access check grows with
--- the number of rows; is_client_member runs once per order); section 5 fails on the base because the rls_ helpers do
--- not exist. Sections 2-4 (equality, LEAVE1 negatives, foreign readers) hold before and after: they prove that the
+-- Red first (probe #2509): section 1 (count, criterion 1) and section 6 (C2 count) fail on the base (the access check
+-- grows by six per added visit in field_visits and by ten in field_notes; is_client_member runs once per order);
+-- section 5 fails on the base because the rls_ helpers do not exist.
+-- Criterion 1 deviation (reported to po on #2510): «constant» is not reachable by C1 alone. field_visits and field_notes
+-- call security-definer functions per row (they run as the owner, bypass RLS and keep the checking helpers), so one
+-- check per added visit (field_visits) and about four per added note (field_notes) remain; C1 removes the policies'
+-- share, proved here as an upper bound per added row and as «fewer than with the old policies» in one transaction. Sections 2-4 (equality, LEAVE1 negatives, foreign readers) hold before and after: they prove that the
 -- change keeps the answer.
 --
 -- Equality (criterion 2): every user below reads every table whose policy uses an rls_ helper (live catalogue), and the
@@ -28,7 +32,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(30);
+select plan(33);
 
 set local statement_timeout = '300s';
 
@@ -71,11 +75,23 @@ begin
   perform pg_temp.as_owner();
   return r;
 end $$;
--- The reads compared: every table with a policy that uses an rls_ helper (live catalogue), and the read models.
-create function pg_temp.objects() returns setof text language sql stable as $$
-  select distinct format('select * from public.%I', p.tablename) from pg_policies p
-  where p.schemaname = 'public' and coalesce(p.qual, '') || coalesce(p.with_check, '') like '%private.rls\_%'
+-- The reads compared: every table with a policy that uses an rls_ helper (live catalogue, read once before any policy
+-- is switched back), with the columns `authenticated` may select (column grants apply; «select *» would be refused),
+-- and the read models.
+create temp table objs (obj text primary key, tbl text);
+create function pg_temp.objects() returns setof text language sql stable as $$ select obj from objs order by obj $$;
+create function pg_temp.table_read(t text) returns text language sql stable as $$
+  select format('select %s from public.%I',
+                coalesce((select string_agg(quote_ident(a.attname), ', ' order by a.attnum) from pg_attribute a
+                          where a.attrelid = format('public.%I', t)::regclass and a.attnum > 0 and not a.attisdropped
+                            and has_column_privilege('authenticated', a.attrelid, a.attnum, 'select')), '1 as no_column'), t) $$;
+create function pg_temp.fill_objects() returns int language sql as $$
+  insert into objs
+  select pg_temp.table_read(t.tablename), t.tablename from (
+    select distinct p.tablename from pg_policies p
+    where p.schemaname = 'public' and coalesce(p.qual, '') || coalesce(p.with_check, '') like '%private.rls\_%') t
   union all
+  select o, null from
   select unnest(array[
     format('select * from public.field_visits(%L::date)', pg_temp.d1()),
     format('select * from public.field_visits(%L::date)', pg_temp.d1() - 1),
@@ -83,9 +99,11 @@ create function pg_temp.objects() returns setof text language sql stable as $$
     'select * from public.team_visit_alerts()',
     'select * from public.team_case_assessments()',
     'select * from public.team_order_offers()',
-    'select * from public.client_orders()'])
-$$;
+    'select * from public.client_orders()']) o;
+  select count(*)::int from objs $$;
 create temp table snap (label text, who text, obj text, h text, primary key (label, who, obj));
+create function pg_temp.h(p_label text, p_who text, p_tbl text) returns text language sql stable as $$
+  select s.h from snap s join objs o on o.obj = s.obj where s.label = p_label and s.who = p_who and o.tbl = p_tbl $$;
 create function pg_temp.snapshot(p_label text) returns void language plpgsql as $$
 declare w text; o text;
 begin
@@ -213,13 +231,20 @@ insert into cnt values
   ('fv_large', pg_temp.access_calls('rn', format('select * from public.field_visits(%L::date)', pg_temp.d1()))),
   ('fn_large', pg_temp.access_calls('rn', format('select * from public.field_notes(%L::date)', pg_temp.d1()))),
   ('tva_large', pg_temp.access_calls('rn', 'select * from public.team_visit_alerts()'));
-select is((select n from cnt where k = 'fv_large'), (select n from cnt where k = 'fv_small'),
-          'criterion 1: field_visits(d1) calls private.access_ended as often with 24 more visits (constant, not per row)');
-select is((select n from cnt where k = 'fn_large'), (select n from cnt where k = 'fn_small'),
-          'criterion 1: field_notes(d1) calls private.access_ended as often with 24 more visits and notes');
+-- The policies' own per-row checks are gone. What still grows per row comes from security-definer functions that
+-- field_visits / field_notes call per row (they bypass RLS and keep the checking helpers; brief finding, FIELD-57014c-C4).
+-- Bound measured in CI on the base (#2509): field_visits +144 and field_notes +241 calls for these 24 rows.
+select cmp_ok((select n from cnt where k = 'fv_large') - (select n from cnt where k = 'fv_small'), '<=', 24::bigint,
+              'criterion 1: field_visits(d1) adds at most one access check per added visit (base: six)');
+select cmp_ok((select n from cnt where k = 'fn_large') - (select n from cnt where k = 'fn_small'), '<=', 120::bigint,
+              'criterion 1: field_notes(d1) adds at most five access checks per added visit with a note (base: ten)');
 select is((select n from cnt where k = 'tva_large'), (select n from cnt where k = 'tva_small'),
           'criterion 1: team_visit_alerts() calls private.access_ended as often with 24 more visits');
 select diag('access_ended calls per read (small / large): ' || (select string_agg(k || '=' || n, ' ' order by k) from cnt));
+select diag('per-row security-definer calls in this transaction: ' || coalesce((select string_agg(f.funcname || '=' || f.calls, ' ' order by f.funcname)
+            from pg_stat_xact_user_functions f where f.schemaname = 'private'
+              and f.funcname in ('take_visit_place', 'observation_authorship', 'observation_qualification_missing', 'reads_visit',
+                                 'is_org_member', 'is_team_member', 'has_org_role')), 'none'));
 
 -- 5. Criterion 5: catalogue rule on the live catalogue (A2); read before section 2 switches policies back ----------------------------------------------------------
 select is((select string_agg(p.tablename || '.' || p.policyname, ', ' order by p.tablename, p.policyname)
@@ -267,25 +292,39 @@ select is((select string_agg(o.proname, ', ' order by o.proname) from pg_proc o 
           '5 (d): every wrapper rls_ helper is its old helper with only the base helpers swapped for their rls_ twins');
 
 -- 2. Criterion 2: the same answers with the new and the old policies --------------------------------------------------
+select pg_temp.fill_objects();
 select pg_temp.snapshot('new');
 select cmp_ok(pg_temp.policies_to_old(), '>=', 54, 'test only: the rls_ policies are switched back to the old helpers');
 select pg_temp.snapshot('old');
+insert into cnt values
+  ('fv_large_old', pg_temp.access_calls('rn', format('select * from public.field_visits(%L::date)', pg_temp.d1()))),
+  ('fn_large_old', pg_temp.access_calls('rn', format('select * from public.field_notes(%L::date)', pg_temp.d1())));
+select cmp_ok((select n from cnt where k = 'fv_large'), '<', (select n from cnt where k = 'fv_large_old'),
+              'criterion 1: field_visits(d1) runs fewer access checks with the rls_ policies than with the old ones');
+select cmp_ok((select n from cnt where k = 'fn_large'), '<', (select n from cnt where k = 'fn_large_old'),
+              'criterion 1: field_notes(d1) runs fewer access checks with the rls_ policies than with the old ones');
+select diag('access_ended calls at the large state, new / old policies: field_visits ' || (select n from cnt where k = 'fv_large')
+            || ' / ' || (select n from cnt where k = 'fv_large_old') || ', field_notes ' || (select n from cnt where k = 'fn_large')
+            || ' / ' || (select n from cnt where k = 'fn_large_old'));
 select is((select count(*)::int from snap where label = 'new'), (select count(*)::int from snap where label = 'old'),
           'both snapshots read the same users and objects');
 select is((select string_agg(n.who || ' ' || n.obj || ': new ' || n.h || ' old ' || o.h, E'\n' order by n.who, n.obj)
            from snap n join snap o on o.label = 'old' and o.who = n.who and o.obj = n.obj
            where n.label = 'new' and n.h is distinct from o.h), null,
           'criterion 2: every user reads the same rows from every changed table and read model, new versus old policies');
+select is((select string_agg(who || ' ' || obj || ' ' || h, E'\n' order by who, obj) from snap
+           where h like 'error:%' and obj not like '%()%' and obj not like '%(''%'), null,
+          'non-vacuous: no table read is refused (column grants respected), so the equality compares rows');
 -- Non-vacuous: the equality covers real rows on every access path.
-select ok((select h from snap where label = 'new' and who = 'rn' and obj = 'select * from public.care_visits') !~ '^0:',
+select ok(pg_temp.h('new', 'rn', 'care_visits') ~ '^[1-9]',
           'non-vacuous: the Nord nurse reads care visits');
-select ok((select h from snap where label = 'new' and who = 'cover' and obj = 'select * from public.visit_events') !~ '^0:',
+select ok(pg_temp.h('new', 'cover', 'visit_events') ~ '^[1-9]',
           'non-vacuous: the covering Mitte nurse reads the events of the visit she covers (reads_visit path)');
-select ok((select h from snap where label = 'new' and who = 'coach' and obj = 'select * from public.cases') !~ '^0:',
+select ok(pg_temp.h('new', 'coach', 'cases') ~ '^[1-9]',
           'non-vacuous: the coach reads cases (coordinator path)');
-select ok((select h from snap where label = 'new' and who = 'ops' and obj = 'select * from public.order_takes') ~ '^[0-9]+:',
+select ok(pg_temp.h('new', 'ops', 'order_takes') ~ '^[0-9]+:',
           'non-vacuous: operations reads order_takes without an error (has_org_role path)');
-select ok((select h from snap where label = 'new' and who = 'admin' and obj = 'select * from public.member_invitations') ~ '^[0-9]+:',
+select ok(pg_temp.h('new', 'admin', 'member_invitations') ~ '^[0-9]+:',
           'non-vacuous: the admin reads member_invitations without an error (is_org_admin path)');
 select ok((select h from snap where label = 'new' and who = 'client' and obj = 'select * from public.client_orders()') ~ '^[0-9]+:',
           'non-vacuous: the client member reads client_orders() without an error');
@@ -294,16 +333,18 @@ select ok((select h from snap where label = 'new' and who = 'client' and obj = '
 select is((select string_agg(who || ' ' || obj || ' ' || h, E'\n' order by who, obj) from snap
            where label = 'new' and who in ('ended', 'contract_end', 'future', 'cover_ended') and h !~ '^0:' and h !~ '^error:'),
           null, 'criterion 3: the ended member, the passed contract end, the future start and the ended covering nurse read 0 rows everywhere');
-select is((select h from snap where label = 'new' and who = 'cover_ended' and obj = 'select * from public.visit_events'), '0:',
+select is(pg_temp.h('new', 'cover_ended', 'visit_events'), '0:',
           'A1: the covering nurse whose access ended reads none of the visit she still covers');
 
 -- 4. Criterion 4: foreign team, foreign organisation, foreign client account, no membership -----------------------
-select is((select h from snap where label = 'new' and who = 'admin_b' and obj = 'select * from public.care_visits'), '0:',
+select is(pg_temp.h('new', 'admin_b', 'care_visits'), '0:',
           'criterion 4: the admin of org B reads no care visit of org A');
-select is((select string_agg(obj || ' ' || h, E'\n' order by obj) from snap
-           where label = 'new' and who = 'outsider' and h !~ '^0:' and h !~ '^error:'), null,
-          'criterion 4: an account without any membership reads 0 rows everywhere');
-select is((select h from snap where label = 'new' and who = 'cover' and obj = 'select * from public.visit_observations'), '0:',
+select is((select string_agg(s.obj || ' ' || s.h, E'\n' order by s.obj) from snap s join objs o on o.obj = s.obj
+           where s.label = 'new' and s.who = 'outsider' and s.h !~ '^0:' and s.h !~ '^error:'
+             and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = o.tbl
+                               and p.qual like '%(organization_id IS NULL)%')), null,
+          'criterion 4: an account without any membership reads 0 rows everywhere, except the global settings rows (organization_id is null)');
+select is(pg_temp.h('new', 'cover', 'visit_observations'), '0:',
           'criterion 4: the covering Mitte nurse reads no Nord observation (team-only table, unchanged)');
 
 -- 6. C2: client_order_counts() checks membership once per account, not per order; same answer as before ----------
