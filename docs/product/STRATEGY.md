@@ -1,4 +1,6 @@
-# NAVORA Strategy
+# Yunelora Strategy
+
+*Product name «Yunelora» (formerly NAVORA, FE-155). Earlier dated updates keep their original wording.*
 
 **Owner:** Chief Strategy Architect (`csa`, owner 2026-10-27). **Process:** [`../agents/README.md`](../agents/README.md), *Strategy review*. Seeded by `po` on 2026-10-27 13:30 CET from the owner's decisions of the same day; `csa` maintains it from its first run.
 
@@ -153,6 +155,17 @@ Updated by `csa` 2026-10-27 13:55 CET. Month 0 = the partner's letter of intent 
 | **Cooperative (C path), adviser mandate** | Unchanged in the repository: FE-050 named quotes by December 2026; no record of requested quotes found in this run (UNKNOWN). | quotes in December 2026 (FE-050) | `csa` estimate: a missed Q1 2027 mandate moves the first real cooperative by a year |
 | **interRAI** | Unchanged: set aside (FE-085 (1)); STR-44 trigger unanswered. | before D-42 is drafted | unchanged |
 
+**Update `csa` 2026-12-12 23:44 CET (FE-155 to FE-165).** Rows above are kept as written; where they conflict, this update wins. Dates are PO or founder targets unless marked as a `csa` estimate.
+
+| Track | Change | When it must happen | Cost of each month of delay |
+|---|---|---|---|
+| **Delivery (block TEAM)** | No acceptance since 2026-12-07. Merged, acceptance OPEN: TEAM-AUTOPLAN-0/-1/-3, ORDER-CAP, TEAM-HYDRATE, FIELD-57014a-F1 series, TEAM-HOURS-HYDRATE. Blocker: no full green staging walk-through (`full=yes`, TEAM R6) because of `57014` saturation on the free staging database; FE-165: solve without extra cost first; FIELD-57014c in changes-requested (2026-12-12 21:39). | `csa` proposal: a stop rule for FE-165 (STR-60), so the cost question returns with a date | `csa` estimate: each week without `full=yes` moves the TEAM acceptance, AG-2 and BK-g by a week; BK-g latest start 2027-02-15 (STR-52) for M9 2027-03-12 |
+| **First real team (FE-157 (2))** | Founder: «bald mit dem ersten selbstorganisierten Team starten». No setting, vehicle or gate list exists; PO reading: not a release of real staff data. | `csa` proposal: readiness page by `po` before the founder's next prioritisation; setting decided before D-42 or D-44 return (STR-61) | without it, the first real team starts in whatever vehicle is at hand, possibly a supplier role (AVG, `lca` T-1) |
+| **Production environment** | `yunelora-prod`: Supabase Zurich (empty, Free), app on Render Frankfurt, Starter (FE-157, FE-160); PROD1–3 after the running acceptances and the team block (FE-161); `app.yunelora.ch` to show the staging app via the founder's click (FE-164 (A), OPEN). | before real data: `lca` on the Render AVV and processing outside Switzerland (FE-160 (b)), Supabase upgrade (FE-063) | none in Phase A; at Phase B an unmade host choice becomes the default (STR-64) |
+| **Name and brand** | «Yunelora» replaces NAVORA in all visible texts (RN-1a, RN-1b, RN-3 IMPLEMENTED); trademark and domain availability **not confirmed** (FE-155 (4)); `yunelora.ch` bought (FE-157). | name checks before the domain shows anything public or before M5 (2027-01-15), whichever is first (STR-63) | a conflict found after the public website costs a second rename and the website itself |
+| **AI path** | Unchanged in substance: no model active in any tested path (Executive Report KW 50); AI1-F1 not placed after TEAM-AUTOPLAN-1 merged (2026-12-08). My M4 target (2026-12-18) is missed. | `csa`: a dated AI1-F1 slot in block TEAM, synthetic data, D-35 rule A unchanged (STR-57) | H-1 and H-4 reach the Phase B decision without a model measurement |
+| **Clinical rule approval (D-43), cooperative, interRAI** | Unchanged: D-43 owner target 2027-01-15 (five weeks); adviser quotes «by December 2026» (FE-050) with no record in the repository (UNKNOWN); interRAI set aside (FE-085 (1)). | as stated | as stated; all three are gates of STR-61 |
+
 ## 5 Business model hypotheses (OPEN)
 
 Each hypothesis names the evidence it needs. `csa` sets no price and no amount.
@@ -203,6 +216,13 @@ Each hypothesis names the evidence it needs. `csa` sets no price and no amount.
 
 **Status note 2026-12-07:** BM-1 and BM-7: basis **decided** by FE-115 (F3, FTE-weighted; F1, F2 forbidden); amount OPEN. BM-4: S1 now, S4 only after legal advice, decided in direction by FE-115; the payout stays OPEN. BM-3 (team-size band) is not part of FE-115 and stays a `csa` proposal for brief FEE1 only. No amount in this file is a price, fee or wage proposal.
 
+| # | Hypothesis | Status | Evidence needed | Source of evidence |
+|---|---|---|---|---|
+| BM-21 | (2026-12-12) A self-organised team takes over its own planning and administration only if the software removes the administrative learning curve that the German pilot «Ich und Du» reports as the main burden (benchmark §7): the team spends its admin minutes on decisions, not on data entry | hypothesis, `csa`; no figure | M-15 admin minutes per visit and confirm minutes per team-week (BM-19) in Phase A on staging and in the first real team; nurses' own account of admin load in the first months | Phase A measurement (synthetic, structural only); first real team (UNKNOWN) |
+| BM-22 | (2026-12-12) Running costs of the platform in Phase A (staging and production hosting, model calls) are part of the cost measurement that sets the D-14 amount (FE-023); the choices «Render Starter» (FE-160) and «no extra cost first» (FE-165) are inputs to it, not the fee | hypothesis, `csa`; no amount | the monthly infrastructure cost per active synthetic member at the end of Phase A, and the cost of the staging plan the founder may choose (STR-60) | Phase A accounts (founder); `eng` usage figures |
+
+**Status note 2026-12-12:** no change to BM-1 to BM-20. No amount in this file is a price, fee, wage or hosting proposal.
+
 ## 6 Open strategic questions for `csa`
 
 1. **How fast can the pilot move from the partner (B) to a team-owned provider (C) without a gap in licence or admission?** *Partial answer, 2026-10-27:* not by a licence transfer, which `lca` reads as impossible (D-12 note 3); only by a new licence and a new OKP admission, two procedures of about 8 weeks each, plus each client's consent to move. Earliest admission about month 4-5 if the file is complete at month 0; latest safe file date about month 7 for the 12-month sunset (§4). What is still unknown is written as STR-15.
@@ -243,7 +263,25 @@ Each hypothesis names the evidence it needs. `csa` sets no price and no amount.
 21. **New 2026-12-07:** may a team confirm a night-proposed day or week plan in one action for the lines without a warning, while lines with a warning stay per line (AIG1 form)? OPEN; founder Ja/Nein after `aia`, `cra`, `lca` and measured undo rates (STR-56).
 22. **New 2026-12-07:** does the planning optimizer, named NAVORA's core know-how (FE-141), become the engine of the team plan as well, always as a proposal the team confirms? OPEN; `po` (STR-58).
 
+23. **New 2026-12-12:** where and in which vehicle does the first real self-organised team start: a home-care team (cooperative cell, FE-083) or a ward team in the Phase B home (O-5)? OPEN; founder, after the readiness page (STR-61). *Partial evidence:* the German pilot «Ich und Du» (benchmark §7) started as four teams of one newly founded provider (a GmbH, 2017) and reported at least four members per team, a coach and management backing as conditions.
+24. **New 2026-12-12:** what ends the «no extra cost first» route for staging saturation (FE-165)? OPEN; `csa` proposes a stop rule with a date (STR-60); the cost is the founder's.
+
+*Update to question 22 (2026-12-12):* unchanged, OPEN; GEHEIM-1 is now tied to the first public reachability of the product (STR-63).
+
 ## 7 Benchmarks (one per `csa` run, newest first)
+
+### 2026-12-12 · «Ich und Du Pflege» and the project «Agile Nachbarschaftspflege» (Freiburg, Germany; Buurtzorg-inspired home care)
+
+**What it is (my words, from the source):** Ich und Du Pflege GmbH, founded 2017 in Freiburg im Breisgau, started with about 45 staff in four self-organised home-care teams plus a shared flat for people with dementia. In the project «Agile Nachbarschaftspflege» (1 April 2019 to 30 November 2021, Innovationsprogramm Pflege of the Baden-Württemberg Ministry of Social Affairs, with Fraunhofer IAO, a software firm and the CoopCare initiative) the teams planned their own tours, shifts and holidays, recruited clients and staff and kept their own financial overview, supported by a team coach. Admin time was planned into the tours of one team. The evaluation was qualitative (eight nurse interviews of about an hour in mid-2020). Nurses valued autonomy, teamwork and development; they also reported extra workload, admin and care tasks in parallel, overtime and a steep learning curve in administration and business thinking. Neighbourhood network work and the guidance of informal helpers were not refinanced. The report names gradual introduction, coaching, communication training and willingness to take responsibility as conditions; staff said a team needs at least four people to cover absence and planning. The report gives no admin-time figures and no billing or legal analysis.
+
+**Source:** Ministerium für Soziales, Gesundheit und Integration Baden-Württemberg, «Innovationsprogramm Pflege: Abschlussbericht Agile Nachbarschaftspflege» (PDF, project 2019–2021; no publication date in the document), https://sozialministerium.baden-wuerttemberg.de/fileadmin/redaktion/m-sm/intern/downloads/Downloads_Pflege/Innovationsprogramm-Pflege_Abschlussbericht_Agile-Nachbarschaftspflege.pdf (read 2026-12-12).
+
+**Where Yunelora must exceed it:**
+1. **Self-organisation without the admin learning curve.** In Freiburg the teams took over planning and business tasks by hand and paid for it with overtime. Yunelora's claim is that the software does that work (night plan proposal, take-over on absence, billing preparation from signed visits). It must show it in numbers the Freiburg report does not have: admin minutes per visit (M-15) and confirm minutes per team-week (BM-19, BM-21).
+2. **Measured, not only felt.** The German evaluation rests on eight interviews. Yunelora's Phase A gives structural measures on synthetic data; the first real team must add a small, repeated measure of admin load from the nurses themselves, per team and never per person (Blueprint §10).
+3. **A vehicle that is the teams' own.** The Freiburg teams worked inside a GmbH. Yunelora's destination is the cooperative with team cells (FE-083, FE-084). The first real team should not repeat the «inside a provider» start by default (STR-61).
+4. **Coaching as a named, lean service.** Freiburg needed a team coach; Buurtzorg has one per many teams. Yunelora's G-COACH gate exists; it should stay a service the team calls on, not a supervisor role (challenge duty).
+5. **Minimum team size as a product fact.** «At least four people» is the practitioners' figure, not a rule. Yunelora's team views and the readiness page (STR-61) should show cover capacity per team, so a team below that size sees the risk itself.
 
 ### 2026-12-07 · Cera (UK digital-first home-care provider with AI agents)
 
@@ -384,6 +422,8 @@ Owner instruction 2026-10-28 (§1). This is the reference `csa` judges packages,
 Healthcare hierarchy, administration, coordination, planning, documentation, quality management and assessment workflows stay under the challenge duty; each challenge ends in an execution path, not only a finding.
 
 ## 10 Brand (owner, 2026-11-03 to 2026-11-06)
+
+**Update `csa` 2026-12-12 23:44 CET: superseded in part by FE-155 (2026-12-09).** The product and platform name is now «Yunelora»; «Decision in force: KEEP NAVORA FOR NOW» below no longer applies to the visible name (FE-155 replaces the project-memory entry of 2026-11-03 for the visible name). Technical identifiers stay (FE-155 (4)). What carries over: the four Phase 2 checks of 2026-11-06 were written for NAVORA; for «Yunelora» they are **not done** (FE-155 (4): trademark and domain availability not confirmed). Known facts: `yunelora.ch` bought by the founder (FE-157); `app.yunelora.ch` CNAME set (FE-161). Trademark status, conflicting filings, a `.com` variant and confusion: UNKNOWN. `csa` proposal (STR-63): run the four checks for «Yunelora» before the domain shows anything public or before M5 (2027-01-15), whichever comes first; GEHEIM-1 dated to the same moment. No legal clearance by `csa`.
 
 **Decision in force: KEEP NAVORA FOR NOW.** NAVORA remains the project name, the repository name and the working product name. No rebranding activity is approved. No Engineering, Product, UX/UI, Clinical or Legal work may be delayed by branding discussions. (Owner, 2026-11-06.)
 
