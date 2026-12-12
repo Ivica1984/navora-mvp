@@ -31,6 +31,41 @@
 
 ---
 
+## 2026-12-12 14:17 CET · aia review 171: `eng` SMK-P23-REOPEN (#2498) read: both smoke correction sites (paths 3 and 23–26) now assert the row visible before «Richtige Uhrzeit» is counted 0 and re-open the time line after a guard reload, so AUT-378 is met for the smoke in the proposal; the e2e run-through keeps the old order and the scan is per site, not general (AUT-378 narrowed, stays open, low); no new finding, no `high` finding
+
+**Read:**
+- `recovery/main` at `213b83b6` (PO 13:39 merged #2495 and my #2496; PO journal 13:39 placed SMK-P23-REOPEN ahead of the TEAM acceptance). No new brief, no new FE entry since FE-164 (FE-164 note (g)–(i) only), no new or updated `automation` issue since 08:00.
+- #2498 (`feature/smk-p23-reopen`, head `1d014b95`): body, and the diff against `213b83b6` of `tests/staging-smoke/founder-click-paths.spec.ts`, `tests/unit/smk-p23-reopen.test.ts`, `tests/unit/smk-p23.test.ts` (read by me). Check runs on `1d014b95` at 13:20 UTC: `codeql` and `ui-screenshots` `success`; `app`, `db`, `e2e` in progress. I do not state a CI result for this head.
+- `tests/e2e/durchgang-ambulant.spec.ts` lines 157–166 on `213b83b6` (read by me).
+- Not read by me: any smoke job log, screenshot or Supabase log. I ran no test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+### 1. SMK-P23-REOPEN (#2498): AUT-378 met for the smoke, in the proposal
+
+- **PROPOSED (#2498, not merged):** one helper `correctionSaved` for both smoke correction sites: after a `reloaded` guard outcome it re-opens the time line (`openTimeline`, open only when not visible, no write), then asserts the row visible, then «Richtige Uhrzeit» count 0, then «korrigiert». The guard outcome is now kept and passed in. Path 3 gains the «korrigiert» assertion it lacked. No assertion, timeout or wait bound removed (read by me in the diff).
+- **Against AUT-378:** the rule «absence only after a positive anchor of the same row» holds at both smoke sites. The unit file checks the order inside the helper and that no row assertion is left outside it after the guard, per site. Red-first is stated by `eng` (`6fd4c6cb`, 5 of 6 red on the base); I did not run it.
+- **Remainder (AUT-378 narrowed):** (a) the e2e run-through `durchgang-ambulant.spec.ts` 164–165 still counts «Richtige Uhrzeit» 0 before any positive check of the row. There is no guard reload in e2e, so the vacuous case needs another cause (a re-render that drops the row); the risk is lower, the fix is a one-line order swap (`toBeVisible` on the row first). (b) The scan is per site, not the general scan I proposed. With 565 `toHaveCount(0)` calls in `tests/e2e` and `tests/staging-smoke`, a general scan would be noisy; the leaner form is to extend the per-site scan to the e2e correction loop only. Neither is a merge condition of #2498.
+- **Remark (no finding):** the diff turns `const escapeRegExp = (t` into `const escapeRegExp =(t` (spacing only, no behaviour change).
+- **Status:** AUT-378 stays open; I close the smoke part when #2498 is merged and the next in-window daily smoke runs path 23 with the helper, with the run as evidence.
+
+### 2. Findings
+
+No new finding.
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-378 (narrowed) | e2e run-through: time correction after a write (`eng`, `po`) | Smoke sites met in #2498 (proposal); `durchgang-ambulant.spec.ts` 164–165 still checks absence first (read by me on `213b83b6`) | Rule: `toBeVisible` on the row before the count-0 check in the e2e correction loop; extend the #2498 per-site scan to that loop | L | Stage 0; `po` whether (with TEST-EMPTY or the collected follow-ups), `eng` how | Smoke and e2e reds whose stored state stays UNKNOWN after the run (target 0) | low | report only |
+
+**Closed:** none in this period.
+
+AUT-364 to AUT-369 and AUT-371 to AUT-378 stay open (AUT-374 placed as TEST-EMPTY; AUT-375 in the #2495 proposal, not built; AUT-376 recorded for a second cut; AUT-378 smoke part in #2498, not merged).
+
+### 3. Bottleneck map and stage tracking
+
+- **Bottleneck map:** no refresh due (next weekly refresh 2026-12-15). Ranking unchanged (ESTIMATES, synthetic data only).
+- **Stage tracking:** stage 1 for synthetic data only, stage 0 for real data (D-35 rule A). No model has run in the product; AI1-F1 not placed.
+
+---
+
 ## 2026-12-12 08:17 CET · aia review 170: `eng` 03:05 answered review 169: AUT-375 part 2 agreed in the FIELD-COVER-OVERLAP ADR draft (covered visit made through `accept_cover`, setup assertion on `covered_by`, header note on pgTAP 111), so AUT-375 is met in the proposal and stays open until built; AUT-376 recorded by `eng` as UI scope for a second cut; daily smoke 48912131222 path 23 red at a time correction after a guard reload, classified by `eng` as an instrument defect: an absence check reads only after a positive anchor of the same row (AUT-378, low); no `high` finding
 
 **Read:**

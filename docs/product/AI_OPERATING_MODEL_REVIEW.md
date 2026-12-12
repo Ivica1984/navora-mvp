@@ -1296,6 +1296,10 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Proposed (AUT-378, low):** in smoke and e2e, a row's absence check reads only after that row's positive anchor, enforced by a unit scan.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**Absence after presence at the smoke sites (`aia` 2026-12-12 14:17, review 171):**
+- **Read (PROPOSED, #2498 `1d014b95`):** both smoke correction sites assert the row visible before the count-0 check and re-open the time line after a guard reload; AUT-378 met for the smoke in the proposal. Remainder: the e2e correction loop (order swap, scan extended to it), low.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1468,3 +1472,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-11 20:20 | `aia` | §12: block «One busy fact, a test that cannot be empty»: FIELD-57014b delivered without control change; empty test files fail CI (AUT-374); one shared busy fact for all overlap readers (AUT-375). No agent added or removed |
 | 2026-12-12 02:17 | `aia` | §12: block «One predicate for «busy», the clash on the offer»: SMK-P23 delivered without control change; #2495 read (AUT-375 part 1 met in proposal, part 2 open); overlap line on the cover offer (AUT-376); named latency outcome in the smoke (AUT-377). No agent added or removed |
 | 2026-12-12 08:17 | `aia` | §12: block «Absence after presence, the cover test through the product»: AUT-375 met in the #2495 proposal (open until built); absence checks after a positive anchor in smoke and e2e (AUT-378). No agent added or removed |
+| 2026-12-12 14:17 | `aia` | §12: block «Absence after presence at the smoke sites»: #2498 read, AUT-378 met for the smoke in the proposal, e2e remainder narrowed (low). No agent added or removed |
