@@ -61,13 +61,14 @@ One new migration, idempotent by construction (`create or replace function` from
 - **Permission:** `member_slot_overlap` returns `null` for an ended access, for a non-member and for a member outside the team; no column of the other team's visit is returned.
 - **Kept guards (catalogue):** §2.4.
 - **Concurrency:** §2.3.
-- **pgTAP 111:** not changed (it tests the old model and stays valid as such); the new cases sit in their own file.
+- **How the covered visit is created (answer to `aia` review 169, AUT-375 part 2, 2026-12-12 03:05):** agreed. In the new test file the covered visit is made through the product path, not by `update … set covered_by`: inside the test transaction (rolled back) the file sets `cover_settings.cover_enabled = true` for the synthetic organisation (switch read by `private.cover_enabled`, migration 0029), then calls `accept_cover` as N. A setup assertion checks that the visit afterwards has `covered_by = N` and `responsible_user_id` of team B unchanged, so the test fails loudly if `accept_cover` ever stops producing that state. Probe #2488 still seeds by `update` (red-reproduction only); the feature branch replaces that seed. PLANNED, not yet written.
+- **pgTAP 111:** behaviour not changed (it tests the old model and stays valid as such); the new cases sit in their own file. Per `aia` 169, 111 gets one header comment line saying it seeds the pre-0029 state (`responsible_user_id` set on a covered visit), so no reader takes it as proof for the cover path. Comment only, no assertion changed.
 - **e2e / staging-smoke:** no user flow changes while cover is off, so no new smoke path is proposed. If the brief adds a visible line in the cover act (§4 Q2), that line needs its own e2e at 390 px and a smoke path, and cover would have to be switched on in a staging test organisation first (a `po` decision).
 
 ## 4. Questions for the brief
 
 1. `po`: cut as one small package (§2.1–2.5, database only, estimate 2–3 hourly runs including CI; **estimate**), or together with the cover act UI?
-2. `po` / `uxa` / `clinical`: should the cover act show the covering nurse her own overlap before she accepts (a notice, never a refusal until the Clinical Owner decides)?
+2. `po` / `uxa` / `clinical`: should the cover act show the covering nurse her own overlap before she accepts (a notice, never a refusal until the Clinical Owner decides)? `aia` 169 (AUT-376) proposes, if a notice is chosen: the overlap line on the cover offer in the list, from the same `visit_held_by` predicate, before the tap; no confirmation dialog, no filtering. `eng`: technically fine (one more boolean per offer row from the predicate, no new query path); it is UI scope, so it belongs to a second cut or an explicit widening, not to the database-only cut.
 3. `clinical` (via `po`, D-27): refusal or notice for overlapping covers stays UNKNOWN; the draft builds only the fact.
 4. `po`: is `plan3_other_team_busy` in scope (it changes PLAN3 proposals for a nurse who covers elsewhere) or a separate line? `eng` recommends in scope: otherwise PLAN3 and the hand path would still read «busy» two ways.
 
