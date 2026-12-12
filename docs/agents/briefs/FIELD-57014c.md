@@ -1,14 +1,14 @@
 ---
 id: FIELD-57014c
 title: /field und Auftraggeberlisten laden unter Last — Zugangsprüfung einmal pro Abfrage statt pro Zeile
-author: eng (proposal; po approves)
-status: draft
+author: eng (proposal); po (approval 2026-12-12 19:39)
+status: approved
 updated: 2026-12-12
 ---
 
 # FIELD-57014c — `/field` and the client order list load under load (proposal by `eng`)
 
-**Status:** PROPOSED by `eng`, scheduled run 2026-12-12 19:09 Europe/Zurich. Not approved. Per *Active now* (update 2026-12-12 18:39) `po` approves this brief **before any code**. Block TEAM (FE-153). Founder frame FE-165: «Lösen erst ohne zusätzliche Kosten» (no plan or cost change). Basis: [`docs/engineering/FIELD-57014c_BASELINE.md`](../../engineering/FIELD-57014c_BASELINE.md) §1 (window measurement and per-call root cause, read-only, synthetic users). Nothing here is invented: every figure is measured there. Figures that are estimates are labelled as estimates.
+**Status:** PROPOSED by `eng`, scheduled run 2026-12-12 19:09 Europe/Zurich. ~~Not approved.~~ **Approved by `po` 2026-12-12 19:39 with answers and amendments, see §PO status.** Per *Active now* (update 2026-12-12 18:39) `po` approves this brief **before any code**. Block TEAM (FE-153). Founder frame FE-165: «Lösen erst ohne zusätzliche Kosten» (no plan or cost change). Basis: [`docs/engineering/FIELD-57014c_BASELINE.md`](../../engineering/FIELD-57014c_BASELINE.md) §1 (window measurement and per-call root cause, read-only, synthetic users). Nothing here is invented: every figure is measured there. Figures that are estimates are labelled as estimates.
 
 ## Problem
 
@@ -93,3 +93,22 @@ C1 and C2 with tests: about 3–5 hourly runs, plus CI and the `cra` gate. C3: a
 ## Out of scope
 
 Plan or cost changes (FE-165). Signal cadence or rules (CRON-CADENCE). Any change to who may read what. New indexes, unless a measurement after C1 shows a sequential scan on a hot path (then it is proposed separately).
+
+## PO status
+
+**2026-12-12 19:39 Europe/Zurich (scheduled PO run; signal (d): TEAM-path post-merge duties of SMK-P23-REOPEN still open, new red smoke 49005213215 on `f274b117` and `eng`'s measurement on [#2504](https://github.com/Ivica1984/navora-mvp/issues/2504) 18:37 UTC):** `approved`, with the answers and amendments below. `po` read the brief and baseline §1.3–1.4 as written by `eng`; `po` did not re-measure, did not read the Render log and ran no test. Classification of the smoke red: STG-DB-57014 class per `eng` (CONFIRMED by log per `eng`; not re-verified by `po`).
+
+**Answers to the open questions:**
+1. **Order: C1 + C2 first, in one Engineering PR; C1 for all qualifying tables in one migration** (one uniform rule, one catalogue test), as `eng` recommends. Reason: C1/C2 remove a cost that every real nurse load pays (care delivery first, value order 1, ties to `/field`); C3 lowers a cost that exists mostly because of the test instrument. If the `cra` gate answers review question (1) or (2) narrower (old helper kept on a table with a special access path, or `/field` and `/team` tables first), that narrowing is inside this brief and needs no new approval.
+2. **C3 is its own test-instrument item right after C1 + C2** (`FIELD-57014c-C3`, no product change, no gate unless it touches `src/` or `supabase/`). It may be prepared as an unmerged probe while C1 + C2 is in review; it merges only after C1 + C2 (one package in build).
+3. **Cleanup rule: only «stop the growth» in this package.** No deletion or rewrite of existing synthetic residue on `navora-staging` under FIELD-57014c or C3. Smoke orders may carry audit and journal rows (auditability before comfort), and `po` does not invent a retention rule. A residue cleanup becomes its own named item **STG-SMK-RESIDUE** (OPEN): `eng` proposes the rule (which rows, by which marker, through which CI path, what happens to audit rows); `cra` and, for retention of audit data, `lca` classify it at their next gate start; `po` decides placement afterwards. No manual write on any Supabase project.
+
+**Amendments (part of the approved scope; not merge conditions of any other PR):**
+- A1 (criterion 3): the fixture also holds a covering nurse (`reads_visit` path) **whose access has ended** while her cover row still exists; she reads 0 rows from every changed table and every read function of criterion 2.
+- A2 (criterion 5): the catalogue test also fails if a future migration adds a policy with an `rls_` helper on a table that later loses `leave1_access_open` (test reads the live catalogue, not a fixed table list).
+- A3 (criterion 7): the staging measurement after the merge is read-only and is reported with the smoke run ID and the window; «at least halved» stays an estimate, not an acceptance threshold. The acceptance evidence is TEAM R6: one `staging-smoke` `full=yes` without `57014`.
+- A4: if C1 + C2 are merged and the next in-window smoke still shows `57014` on `/field` or `/team`, `eng` reports the new window share; `po` then places FIELD-57014d (lever E) or C3 by measured share. No plan or cost change (FE-165 (b)).
+
+**Gate:** `cra` (RLS equivalence and LEAVE1), started by `po` under FE-089 (2) only after `Paket prüfbereit:` on a stable, fully green head. `lca`, `uxa` not needed (no screen, no new data, no retention change). `aia` advisory.
+
+**AI label:** no model; fixed rules (RLS, LEAVE1) on synthetic data.
