@@ -1300,6 +1300,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Read (PROPOSED, #2498 `1d014b95`):** both smoke correction sites assert the row visible before the count-0 check and re-open the time line after a guard reload; AUT-378 met for the smoke in the proposal. Remainder: the e2e correction loop (order swap, scan extended to it), low.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**Access check once per query, residue without deletion (`aia` 2026-12-12 20:17, review 172):**
+- **Read (approved brief FIELD-57014c, not built):** C1 drops the per-row LEAVE1 check inside RLS row helpers where the restrictive `leave1_access_open` policy already enforces it; C2 makes `client_order_counts()` set-based. Output-identical, no model, no user step added; no challenge.
+- **Proposed (AUT-379, medium):** the `rls_` helpers are never called outside RLS policies (no function body or view) and only where the restrictive policy covers the same role and command; two catalogue assertions. **(AUT-380, low):** residue ended through product paths without deletion; C3 places AUT-373 part 1.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1473,3 +1478,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-12 02:17 | `aia` | §12: block «One predicate for «busy», the clash on the offer»: SMK-P23 delivered without control change; #2495 read (AUT-375 part 1 met in proposal, part 2 open); overlap line on the cover offer (AUT-376); named latency outcome in the smoke (AUT-377). No agent added or removed |
 | 2026-12-12 08:17 | `aia` | §12: block «Absence after presence, the cover test through the product»: AUT-375 met in the #2495 proposal (open until built); absence checks after a positive anchor in smoke and e2e (AUT-378). No agent added or removed |
 | 2026-12-12 14:17 | `aia` | §12: block «Absence after presence at the smoke sites»: #2498 read, AUT-378 met for the smoke in the proposal, e2e remainder narrowed (low). No agent added or removed |
+| 2026-12-12 20:17 | `aia` | §12: block «Access check once per query, residue without deletion»: FIELD-57014c brief read without control change; `rls_` helpers confined to RLS policies covered by the restrictive LEAVE1 policy (AUT-379); residue without deletion (AUT-380). No agent added or removed |

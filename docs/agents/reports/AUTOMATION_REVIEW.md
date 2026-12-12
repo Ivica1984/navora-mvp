@@ -31,6 +31,53 @@
 
 ---
 
+## 2026-12-12 20:17 CET · aia review 172: brief FIELD-57014c (approved by `po` 19:39) read: output-identical fix that lowers a cost every nurse day-list load pays, adds no step, field, role or approval for any user, so no challenge; the new `rls_` helpers are safe only inside RLS policies and only where the restrictive LEAVE1 policy covers the same role and command, which criterion 5 checks for policies but not for function bodies, views or role and command coverage (AUT-379, medium); C3 places part 1 of AUT-373 («stop the growth»), but 1 134 upcoming smoke orders (start dates up to 2030) keep lever E's cost after C3, and a residue route without deletion may avoid the retention question (AUT-380, low); no `high` finding
+
+**Read:**
+- `recovery/main` at `6ddbca23` (PO 19:39 merged #2506; `eng` 19:40 journal). New since review 171: FE-165 (founder direction «Lösen erst ohne zusätzliche Kosten», recorded by `po` 18:39 as not heard by `po` itself), brief `docs/agents/briefs/FIELD-57014c.md` (status `approved`, §PO status with answers 1–3 and amendments A1–A4), `docs/engineering/FIELD-57014c_BASELINE.md` §1.3–1.4, the new named item STG-SMK-RESIDUE (OPEN), issue #2504. No new `automation` issue; no other new brief.
+- Function sources on `6ddbca23` (read by me): 34 files under `supabase/schema/functions/` call `is_org_member`, `is_team_member` or `is_client_member`; the restrictive `leave1_access_open` policy is created `as restrictive for all to authenticated` (for example `20261021000129_bk_a_client_order.sql` line 110). By file name I found no client-order end or cancel function (`institution_withdraw_gap_order`, `release_visits_between`, `end_take_visit`, `order_set_pause` exist).
+- Not read by me: any smoke job log, Render log or Supabase statistic. All figures below are `eng`'s measurements as written in the baseline (synthetic users, read-only). I ran no test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+### 1. FIELD-57014c: automation and challenge review
+
+- **What it removes (PLANNED, approved, not built):** the LEAVE1 access check re-runs per row inside the RLS row helpers, about 65 % of one `/field` load (745 calls, 604 ms of about 930 ms, `eng` measurement); C2 removes the per-order membership check in `client_order_counts()` (1 004 of 1 044 ms). Both are output-identical by design.
+- **Care relevance:** the nurse's day list (`/field`) and the team reads fail closed with `57014` on staging. Fail closed is safe for data, but a nurse without her day list cannot see her visits. Lowering this cost is a direct-care item (Visit step), not an infrastructure luxury. Real-load effect: UNKNOWN (staging only, synthetic).
+- **Challenge duty:** the brief adds no user step, no field, no approval and no role. The `cra` gate covers RLS equivalence and LEAVE1, which is an access and data-protection control; its existence is not administration to remove. No challenge.
+- **Design order:** this is the "eliminate" level (redundant work removed, same answer), not a new rule or agent. Supported as approved. The order C1 + C2 before C3 is reasonable from the care side: C1 and C2 lower a cost every real load pays; C3 lowers a cost that exists mostly because of the test instrument.
+
+### 2. AUT-379: the `rls_` helpers are safe only where the restrictive policy covers the same query
+
+- **The argument of the brief holds only inside a policy:** the `rls_` helper drops `not access_ended(auth.uid())` because `leave1_access_open` already enforces it for the same user and query. Outside an RLS policy (a `security definer` function body, a view, a trigger) no restrictive policy applies, and an `rls_` helper there would let an ended member read. Today 34 function files call the checking helpers (read by me); each future function author chooses between two helpers with almost the same name.
+- **Gap in criterion 5:** (a) and (b) check policies against tables; amendment A2 makes it read the live catalogue. Not checked: (i) no function body (`pg_proc.prosrc`) and no view definition references an `rls_is_` helper; (ii) the restrictive policy covers the **role and command** of every permissive policy that uses an `rls_` helper (`leave1_access_open` is `for all to authenticated`; a permissive policy `to public` or for another role would not be covered for that role). For `anon`, `auth.uid()` is null, so membership is false anyway; for any other role the outcome is UNKNOWN until checked.
+- **Proposal (rule, inside the approved scope):** extend catalogue test 5 by (e) no function body and no view definition calls an `rls_is_` helper; (f) for each policy with an `rls_` helper, `leave1_access_open` on that table covers its roles and its command. Plus one header comment in each `rls_` helper: «only inside RLS policies on tables with `leave1_access_open`». Two catalogue assertions, no product change, no user step.
+- **Why medium, not high:** it protects LEAVE1 (access end) against a future wrong pick; nothing is wrong today. It is for `cra` to weigh at the gate (review question (1) is close to this), and `po` may treat it as inside the brief like A2.
+
+### 3. AUT-380: C3 stops the growth, the residue keeps lever E's cost
+
+- **AUT-373 part 1 placed:** FIELD-57014c-C3 («every smoke order is ended or released by the run that created it, or ages out») is the bounded-residue rule I proposed in AUT-373 (2026-12-11). I record it as placed, not met.
+- **What stays:** by the baseline, the smoke client account holds 1 406 orders, 1 134 upcoming with start dates up to 2030, and the smoke nurse held 531 live future takes (review 167). «Stop the growth» does not lower these. So after C3 the per-order cover cost (lever E, about 40 % of the window) stays at today's level until FIELD-57014d or STG-SMK-RESIDUE. For A4 this means: a re-measure after C1 + C2 + C3 should not expect E to fall; the comparison is C1/C2's share only.
+- **Leaner residue route (proposal for the STG-SMK-RESIDUE rule `eng` will write):** end residue through the product's own paths (release a take, withdraw or end an order) under the synthetic smoke accounts, through the CI smoke path, instead of deleting rows. Audit and journal rows stay; nothing is deleted. Whether that still needs a retention classification by `lca`: UNKNOWN, `lca` answers. Whether a client-order end path exists in the product: UNKNOWN (no such function found by file name; `eng` answers). If none exists, this route is not available and the residue stays with FIELD-57014d.
+- **Not a challenge:** the `cra` and `lca` classification of STG-SMK-RESIDUE protects audit data; I propose a form that may make the retention question smaller, not that the gate be skipped.
+
+### 4. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-379 | Access control under load, RLS row helpers (`eng`, `cra`) for the nurse's `/field` and the `/team` reads | Brief FIELD-57014c C1 adds `rls_` helpers without the LEAVE1 check; criterion 5 and A2 check policies only; 34 function files call the checking helpers today; `leave1_access_open` is `for all to authenticated` (read by me on `6ddbca23`) | Rule: catalogue test 5 (e) no function body or view calls an `rls_is_` helper, (f) the restrictive policy covers role and command of every policy using one; header comment in each `rls_` helper | L (access plumbing; no clinical content) | Stage 0; `cra` at the FIELD-57014c gate, `po` whether inside the brief | Catalogue assertions red on a planted `rls_` call in a function body and on a policy for a role outside `authenticated`; ended-member reads (target 0) | medium | report only; one comment on #2504 |
+| AUT-380 | Staging smoke as the acceptance gate; synthetic residue (`eng`, `po`; `lca` for retention) | 1 134 upcoming smoke orders to 2030 and 531 live takes on the smoke nurse (baseline §1.3 C; review 167); C3 stops the growth only | Eliminate without deletion: end residue through the product's release, withdraw or end paths in the CI smoke path, audit rows kept; A4 re-measure compares C1/C2 share, not E | L (test instrument) | Stage 0; `eng` proposes the STG-SMK-RESIDUE rule, `lca` whether retention applies, `po` places | Upcoming smoke orders and live takes per smoke persona at smoke start; lever E window share after C3 | low | report only |
+
+**Closed:** none in this period. **Placed:** AUT-373 part 1 as FIELD-57014c-C3 (PLANNED, not built).
+
+AUT-364 to AUT-369 and AUT-371 to AUT-380 stay open (AUT-374 placed as TEST-EMPTY; AUT-375 in the #2495 proposal; AUT-378 smoke part delivered with SMK-P23-REOPEN per `po` 16:39, e2e remainder placed as E2E-CORR-VISIBLE; I close AUT-378 when E2E-CORR-VISIBLE is merged).
+
+### 5. AI readiness, bottleneck map and stage tracking
+
+- **AI readiness:** no delivered or proposed item drafts, proposes or ranks in this period. FIELD-57014c has no model (brief §AI leverage). No check due.
+- **Bottleneck map:** no refresh due (next weekly refresh 2026-12-15). Ranking unchanged (ESTIMATES, synthetic data only). Note for the refresh: day-list availability under load (Visit step) is a precondition for every gain on that step; on staging it fails in four smoke runs in a row on 2026-12-12 (`eng`, CONFIRMED by log per `eng`).
+- **Stage tracking:** stage 1 for synthetic data only, stage 0 for real data (D-35 rule A). No model has run in the product; AI1-F1 not placed. FE-165 (no added cost) does not change any stage condition.
+
+---
+
 ## 2026-12-12 14:17 CET · aia review 171: `eng` SMK-P23-REOPEN (#2498) read: both smoke correction sites (paths 3 and 23–26) now assert the row visible before «Richtige Uhrzeit» is counted 0 and re-open the time line after a guard reload, so AUT-378 is met for the smoke in the proposal; the e2e run-through keeps the old order and the scan is per site, not general (AUT-378 narrowed, stays open, low); no new finding, no `high` finding
 
 **Read:**
