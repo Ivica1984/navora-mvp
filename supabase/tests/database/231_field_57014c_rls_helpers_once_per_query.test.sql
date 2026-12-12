@@ -32,7 +32,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(33);
+select plan(39);
 
 set local statement_timeout = '300s';
 
@@ -290,6 +290,57 @@ select is((select string_agg(o.proname, ', ' order by o.proname) from pg_proc o 
              and (replace(r.prosrc, 'private.rls_', 'private.') <> o.prosrc or strpos(r.prosrc, 'private.rls_') = 0)), null,
           '5 (d): every wrapper rls_ helper is its old helper with only the base helpers swapped for their rls_ twins');
 
+-- 5 (A5, privacy guard, AUT-379 (e)): an rls_ helper skips the LEAVE1 check, so it may appear ONLY in a policy (5 (a)
+-- restricts which ones). Live catalogue: no function body (other than the rls_ helpers themselves, which call each
+-- other), view, materialized view, column default, check constraint, trigger or index may reference one. The helper
+-- names are read from the catalogue, so a ninth rls_ helper is covered without editing this test.
+create function pg_temp.a5_offenders() returns text language sql stable as $$
+  with h as (select '\m(' || string_agg(p.proname, '|') || ')\M' as re from pg_proc p
+             join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'private' and p.proname like 'rls\_%'),
+  hit as (
+    select 'function ' || n.nspname || '.' || p.proname as obj
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace, h
+     where n.nspname not in ('information_schema') and n.nspname !~ '^pg_'
+       and not (n.nspname = 'private' and p.proname like 'rls\_%')
+       and (p.prosrc ~ h.re or coalesce(pg_get_function_sqlbody(p.oid), '') ~ h.re)
+    union all
+    select 'view ' || v.schemaname || '.' || v.viewname from pg_views v, h
+     where v.schemaname not in ('information_schema') and v.schemaname !~ '^pg_' and v.definition ~ h.re
+    union all
+    select 'materialized view ' || v.schemaname || '.' || v.matviewname from pg_matviews v, h where v.definition ~ h.re
+    union all
+    select 'default ' || d.adrelid::regclass::text || '.' || d.adnum from pg_attrdef d, h
+     where pg_get_expr(d.adbin, d.adrelid) ~ h.re
+    union all
+    select 'constraint ' || c.conname from pg_constraint c, h where c.contype = 'c' and pg_get_constraintdef(c.oid) ~ h.re
+    union all
+    select 'trigger ' || t.tgname from pg_trigger t, h where not t.tgisinternal and pg_get_triggerdef(t.oid) ~ h.re
+    union all
+    select 'index ' || i.indexrelid::regclass::text from pg_index i, h
+     where (i.indexprs is not null or i.indpred is not null) and pg_get_indexdef(i.indexrelid) ~ h.re)
+  select string_agg(obj, ', ' order by obj) from hit
+$$;
+select is(pg_temp.a5_offenders(), null,
+          'A5: no function body, view, default, constraint, trigger or index references an rls_ helper (policies only)');
+select cmp_ok((select count(*)::int from pg_policies where coalesce(qual, '') || coalesce(with_check, '') ~ '\mrls_'), '>=', 54,
+              'A5 non-vacuous: the policies do use the rls_ helpers (the guard above reads a catalogue that has them)');
+-- A5 non-vacuous: the guard detects a reference that is planted here (rolled back), in a function body and in a view.
+create function public.a231_probe_fn(o uuid) returns boolean language sql stable set search_path to ''
+  as $p$ select private.rls_is_org_member(o) $p$;
+create view public.a231_probe_v as select private.rls_reads_case(null::uuid) as x;
+select is(pg_temp.a5_offenders(), 'function public.a231_probe_fn, view public.a231_probe_v',
+          'A5 non-vacuous: a planted function body and a planted view that call an rls_ helper are both reported');
+drop view public.a231_probe_v;
+drop function public.a231_probe_fn(uuid);
+select is(pg_temp.a5_offenders(), null, 'A5: the planted probes are gone again');
+-- A5 (b): every rls_ helper carries its validity sentence in the catalogue comment (fn-source keeps it in the canonical
+-- file; the file header note comes from MANIFEST.json «note», so regeneration cannot drop either).
+select is((select string_agg(p.proname, ', ' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'private' and p.proname like 'rls\_%'
+             and strpos(coalesce(obj_description(p.oid, 'pg_proc'), ''),
+                        'Use it ONLY in a policy of a table that carries the strict restrictive policy leave1_access_open') = 0),
+          null, 'A5 (b): all eight rls_ helpers carry the validity sentence (policy under the strict leave1_access_open only)');
+
 -- 2. Criterion 2: the same answers with the new and the old policies --------------------------------------------------
 select pg_temp.fill_objects();
 select pg_temp.snapshot('new');
@@ -388,6 +439,14 @@ begin
 end $$;
 select pg_temp.c2_read('client', 'new', 'select * from public.client_order_counts()');
 select pg_temp.c2_read('client', 'ref', 'select * from pg_temp.ref_client_order_counts()');
+-- The count must not depend on the plan. On the first C2 head (bd55468b) the uncorrelated IN was planned as a join and
+-- is_client_member ran as a per-order filter under some statistics (eng 2026-12-12 22:30, local pg16 after an
+-- autovacuum: 31 calls for 31 orders; 1 call with other statistics and in CI). The accounts are therefore read in a
+-- MATERIALIZED CTE, which PostgreSQL evaluates once per call whatever the join plan; this is asserted on the body.
+select ok(pg_get_functiondef('public.client_order_counts()'::regprocedure)
+            ~ 'mine as materialized \(\s*select m\.client_account_id from public\.client_account_members m\s+where m\.user_id = \(select auth\.uid\(\)\) and private\.is_client_member\(m\.client_account_id\)\)'
+          and pg_get_functiondef('public.client_order_counts()'::regprocedure) ~ 'p\.client_account_id in \(select mine\.client_account_id from mine\)',
+          'criterion 6: client_order_counts() reads the caller''s accounts in a materialized CTE (once per call, plan-independent)');
 select cmp_ok((select n from c2 where k = 'new'), '<=', 2::bigint,
               'criterion 6: client_order_counts() runs private.is_client_member at most twice for one account (base: once per order)');
 select is((select r from c2 where k = 'new'), (select r from c2 where k = 'ref'),

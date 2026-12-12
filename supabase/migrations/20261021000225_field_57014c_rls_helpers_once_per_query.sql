@@ -24,7 +24,8 @@
 --     (re-run: no-op); after the change it must read back exactly as written. Any other state raises and nothing is
 --     committed. pgTAP 231 proves the equivalence, the LEAVE1 negatives and the catalogue rule on the live catalogue.
 -- C2. public.client_order_counts() reads the caller's client accounts once per call through her own membership rows
---     (as client_orders() since FIELD-57014b R2 (1)); private.is_client_member stays the one membership rule.
+--     in a MATERIALIZED CTE, so «once» does not depend on the join plan; private.is_client_member stays the one
+--     membership rule. (client_orders() uses an inlined IN since FIELD-57014b R2 (1); see the PR for that finding.)
 --     Whole-file create or replace from its canonical file (TESTS 6), no text patch.
 -- Idempotent (create or replace, revoke/grant, alter policy with a check of the current expression). Way back: a new
 -- migration that switches the same policies back (the old expressions are the new ones with private.rls_ read as
@@ -426,18 +427,21 @@ AS $function$
   -- page compares it with what it received, so an API row cap never cuts the list silently (OC4). older is the count of
   -- orders that ended more than 30 days ago (OC3: counted, never listed). One row for a client member (0, 0, 0 without
   -- orders); no row for anyone else and none after an access end (LEAVE1 catalogue rule: every read model is empty for her).
-  with clock as (select private.now() as at)
+  -- FIELD-57014c (C2): the caller's client accounts are read ONCE per call through her own membership rows, not once
+  -- per order. MATERIALIZED makes «once» independent of the join plan (an inlined IN was planned as a join with
+  -- is_client_member as a per-order filter under some statistics). private.is_client_member stays the one membership
+  -- rule (same answer: a member row of the caller for that account and her access open).
+  with clock as (select private.now() as at),
+  mine as materialized (
+    select m.client_account_id from public.client_account_members m
+    where m.user_id = (select auth.uid()) and private.is_client_member(m.client_account_id))
   select (count(*) filter (where p.ends_at >= k.at))::integer,
          (count(*) filter (where p.ends_at < k.at and p.ends_at >= k.at - interval '30 days'))::integer,
          (count(*) filter (where p.ends_at < k.at - interval '30 days'))::integer
   from clock k
   cross join public.partner_requests p
   where p.order_kind is not null
-    -- FIELD-57014c (C2): the caller's client accounts are read ONCE per call (uncorrelated, through her own membership
-    -- rows), not once per order, as client_orders() since FIELD-57014b R2 (1); private.is_client_member stays the one
-    -- membership rule (same answer: a member row of the caller for that account and her access open).
-    and p.client_account_id in (select m.client_account_id from public.client_account_members m
-                                where m.user_id = (select auth.uid()) and private.is_client_member(m.client_account_id))
+    and p.client_account_id in (select mine.client_account_id from mine)
     and not (select private.access_ended((select auth.uid())))  -- LEAVE1-3, as client_orders()
   having exists (select 1 from public.client_account_members m where m.user_id = (select auth.uid()))
      and not (select private.access_ended((select auth.uid())))

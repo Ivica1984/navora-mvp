@@ -1554,6 +1554,12 @@
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''"
+      ],
+      "note": [
+        "FIELD-57014c A5 (privacy): VALID ONLY inside a permissive RLS policy `to authenticated` of a table that carries",
+        "the strict restrictive policy leave1_access_open. This helper skips the LEAVE1 access check (a person whose",
+        "access ended would pass it); that policy makes the check once per query. Anywhere else (function body, view,",
+        "default, constraint, other policy) use private.has_org_role. pgTAP 231 fails on any other use (live catalogue)."
       ]
     },
     {
@@ -1561,6 +1567,12 @@
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''"
+      ],
+      "note": [
+        "FIELD-57014c A5 (privacy): VALID ONLY inside a permissive RLS policy `to authenticated` of a table that carries",
+        "the strict restrictive policy leave1_access_open. This helper skips the LEAVE1 access check (a person whose",
+        "access ended would pass it); that policy makes the check once per query. Anywhere else (function body, view,",
+        "default, constraint, other policy) use private.is_org_member. pgTAP 231 fails on any other use (live catalogue)."
       ]
     },
     {
@@ -1568,6 +1580,12 @@
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''"
+      ],
+      "note": [
+        "FIELD-57014c A5 (privacy): VALID ONLY inside a permissive RLS policy `to authenticated` of a table that carries",
+        "the strict restrictive policy leave1_access_open. This helper skips the LEAVE1 access check (a person whose",
+        "access ended would pass it); that policy makes the check once per query. Anywhere else (function body, view,",
+        "default, constraint, other policy) use private.is_team_member. pgTAP 231 fails on any other use (live catalogue)."
       ]
     },
     {
@@ -1576,6 +1594,12 @@
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "private.rls_has_org_role("
+      ],
+      "note": [
+        "FIELD-57014c A5 (privacy): VALID ONLY inside a permissive RLS policy `to authenticated` of a table that carries",
+        "the strict restrictive policy leave1_access_open. This helper skips the LEAVE1 access check (a person whose",
+        "access ended would pass it); that policy makes the check once per query. Anywhere else (function body, view,",
+        "default, constraint, other policy) use private.is_coordinator. pgTAP 231 fails on any other use (live catalogue)."
       ]
     },
     {
@@ -1584,6 +1608,12 @@
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "private.rls_has_org_role("
+      ],
+      "note": [
+        "FIELD-57014c A5 (privacy): VALID ONLY inside a permissive RLS policy `to authenticated` of a table that carries",
+        "the strict restrictive policy leave1_access_open. This helper skips the LEAVE1 access check (a person whose",
+        "access ended would pass it); that policy makes the check once per query. Anywhere else (function body, view,",
+        "default, constraint, other policy) use private.is_intake_role. pgTAP 231 fails on any other use (live catalogue)."
       ]
     },
     {
@@ -1592,6 +1622,12 @@
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "private.rls_has_org_role("
+      ],
+      "note": [
+        "FIELD-57014c A5 (privacy): VALID ONLY inside a permissive RLS policy `to authenticated` of a table that carries",
+        "the strict restrictive policy leave1_access_open. This helper skips the LEAVE1 access check (a person whose",
+        "access ended would pass it); that policy makes the check once per query. Anywhere else (function body, view,",
+        "default, constraint, other policy) use private.is_org_admin. pgTAP 231 fails on any other use (live catalogue)."
       ]
     },
     {
@@ -1600,6 +1636,12 @@
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "private.rls_is_team_member("
+      ],
+      "note": [
+        "FIELD-57014c A5 (privacy): VALID ONLY inside a permissive RLS policy `to authenticated` of a table that carries",
+        "the strict restrictive policy leave1_access_open. This helper skips the LEAVE1 access check (a person whose",
+        "access ended would pass it); that policy makes the check once per query. Anywhere else (function body, view,",
+        "default, constraint, other policy) use private.reads_case. pgTAP 231 fails on any other use (live catalogue)."
       ]
     },
     {
@@ -1608,6 +1650,12 @@
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "private.rls_is_team_member("
+      ],
+      "note": [
+        "FIELD-57014c A5 (privacy): VALID ONLY inside a permissive RLS policy `to authenticated` of a table that carries",
+        "the strict restrictive policy leave1_access_open. This helper skips the LEAVE1 access check (a person whose",
+        "access ended would pass it); that policy makes the check once per query. Anywhere else (function body, view,",
+        "default, constraint, other policy) use private.reads_visit. pgTAP 231 fails on any other use (live catalogue)."
       ]
     }
   ]
