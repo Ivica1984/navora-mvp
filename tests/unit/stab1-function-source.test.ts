@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findTextPatches, CUTOFF } from "../../scripts/no-text-patch.mjs";
-import { missingRequired, parseFile, qualifiedName, renderFile, renderGuardTest } from "../../scripts/fn-source.mjs";
+import { missingRequired, parseFile, qualifiedName, renderAll, renderFile, renderGuardTest } from "../../scripts/fn-source.mjs";
 
 describe("STAB-1 no text patch after the cutoff", () => {
   it("refuses a new migration that patches a function by text", () => {
@@ -37,6 +37,20 @@ describe("STAB-1 function source files", () => {
     expect(text).toContain("revoke all on function public.f(uuid) from public, anon, authenticated, service_role;");
     expect(text).toContain("grant execute on function public.f(uuid) to authenticated;");
     expect(text).toContain("comment on function public.f(uuid) is 'it''s x';");
+  });
+  it("renders the MANIFEST note as a fixed header comment that regeneration keeps (FIELD-57014c A5)", () => {
+    const row = { name: "private.rls_f", signature: "private.rls_f(uuid)", definition: "CREATE OR REPLACE FUNCTION private.rls_f(uuid)\n AS $$ select 1 $$\n", acl_set: true, grantees: ["authenticated"], comment: null };
+    const files = renderAll([{ name: "private.rls_f", note: ["Valid ONLY inside an RLS policy.", "Line two."] }], [row]);
+    const text = files.get("private.rls_f.sql")!;
+    expect(text.split("\n").slice(2, 4)).toEqual(["-- Valid ONLY inside an RLS policy.", "-- Line two."]);
+    expect(text.indexOf("-- Valid ONLY")).toBeLessThan(text.indexOf("CREATE OR REPLACE"));
+    // Without a note the file is unchanged (no other canonical file moves).
+    expect(renderAll([{ name: "private.rls_f" }], [row]).get("private.rls_f.sql")).toBe(renderFile("private.rls_f", [row]));
+    expect(renderFile("private.rls_f", [row])).not.toContain("Valid ONLY");
+  });
+  it("refuses a note that is not an array of single lines", () => {
+    expect(() => renderFile("public.f", [], ["a\nb"])).toThrow(/single-line/);
+    expect(() => renderFile("public.f", [], "text" as unknown as string[])).toThrow(/single-line/);
   });
   it("reports a lost required property", () => {
     expect(missingRequired([{ name: "public.f", required: ["LEAVE1-3"] }], [{ name: "public.f", signature: "public.f(uuid)", definition: "begin end" }])).toEqual([
