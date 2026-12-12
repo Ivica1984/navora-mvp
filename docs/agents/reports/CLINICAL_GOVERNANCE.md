@@ -16,6 +16,53 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-12 23:43 CET: gate on **#2510** FIELD-57014c C1 + C2 (RLS row helpers without the per-row LEAVE1 check; `client_order_counts()` once per call), head `b815f97b845a5976647217b5af46ef247ad236ab`
+
+Gate start by `po` (PO run 23:39, [gate window](https://github.com/Ivica1984/navora-mvp/pull/2510), FE-089 (2); block TEAM, FE-153). This run was fired by the founder's «Run now» after the `po` session could not fire it (PO addendum 23:39). Contract: brief `docs/agents/briefs/FIELD-57014c.md` (approved 2026-12-12 19:39) with D1, D2 and A5 (20:39). BK BUILD PHASE 3: I add no merge condition. Gate: «Simulation, synthetic data».
+
+### What I read (read by me)
+
+Migration `20261021000225_field_57014c_rls_helpers_once_per_query.sql` (whole file); canonical files of the old helpers `private.has_org_role`, `is_org_member`, `is_team_member`, `is_coordinator`, `is_intake_role`, `is_org_admin`, `reads_case`, `reads_visit` on the head; pgTAP `231_field_57014c_rls_helpers_once_per_query.test.sql` sections 0, 1 (bounds), 5 (catalogue, A5 guard, comments) and the section headers of 2, 3, 4, 6; the brief and the PO status. CI on `b815f97b` read from the API: six check runs `success` (`app`, `db`, `e2e`, `ui-screenshots`, `staging`, `codeql`). `db` job 150817482182 log read: «fn-source: 154 definitions in 153 files match the database», `231_field_57014c_…` ok, `Files=225, Tests=9597`, `Result: PASS`; diagnostic line «access_ended calls at the large state, new / old policies: field_visits 36 / 202, field_notes 100 / 287». The «not ok» lines in that log belong to the red-first reproduction `b0-4-sig1-lock-race` (expected red, step `ok`). `staging` job 150824375757: dry run only. I ran no test.
+
+### Review questions and answers (IMPLEMENTED on the head)
+
+1. **Restrictive-policy argument for all 54 policies, the two UPDATE policies included?** Yes. Each old helper is «membership M and not E», E = `private.access_ended(auth.uid())` for the same caller (`has_org_role`, `is_org_member`, `is_team_member`: trailing term; the wrappers and `reads_case`/`reads_visit` get it only through these three, and E is constant inside their `exists`). Each `rls_` twin is exactly M (5 (d) asserts it on the live bodies). The migration switches a policy only if (i) the table carries `leave1_access_open` RESTRICTIVE, `ALL`, `{authenticated}`, with exactly the strict qual and no `with_check`, (ii) the policy is PERMISSIVE and `{authenticated}`, (iii) its expression is exactly the expected old one, and it reads the result back (0225:373-403; fails closed, 54 expected). A row is visible or writable only if a permissive policy and every restrictive policy hold; for one caller E is one value, so f(h) and not E = f(m) and not E for any expression f (NULL from E is filtered by the restrictive policy in both). For `care_visits.team_members_update_visits` and `teams.coaches_update_teams`: a `for all` policy with `using` only also serves as WITH CHECK, so not E holds on the old row and on the new row. Same role (`authenticated`) on both sides.
+2. **`member_access_events` and the four tables without `leave1_access_open` keep the checking helpers?** Agreed. `member_access_events` has a `leave1_access_open` that deliberately lets an ended person read her own rows, so the strict precondition fails there; `assessment_confirmations`, `assessment_instruments`, `assessment_records`, `regions` have no restrictive policy, so the helper's own check is the only LEAVE1 control there.
+3. **Fixture completeness?** Sufficient for the access paths that exist today: registered nurse and care assistant of the team, covering nurse of another team (`reads_visit` path), the same cover nurse after her access ended with the cover row still present (A1), coach, operations (intake), admin, a foreign organisation's admin, a client member, a user without membership, and ended access by event, by passed contract end and by a future start date. Section 2 compares every table with an `rls_` policy (live list) for every one of these users, new against old policies, as count plus order-free hash, with non-vacuous probes per path. Not present because not built: relative-portal readers, home-ward station roles on these tables; any new reader type must be added to 231 when it gets a policy on a strict table (no finding).
+4. **Catalogue test 5 (uniform rule) strict enough?** Yes for its purpose. 5 (a) reads the live catalogue, so a table that later loses or loosens `leave1_access_open` makes CI red while an `rls_` policy remains (A2). 5 (uniform) is a performance rule; a checking helper on a strict table would be safe, only slower. Limit: both read only schema `public` (CGR-355 (a)).
+5. **A5 guard coverage and AUT-379 (f)?** The guard covers function bodies (`prosrc` and SQL-standard bodies), views, materialized views, defaults, check constraints, triggers and expression or partial indexes, with helper names read from the catalogue and two planted probes. AUT-379 (f): `leave1_access_open` `for all to authenticated` covers every command and role the 54 policies serve (all are `{authenticated}`, SELECT or UPDATE; asserted by the migration and by 5 (a)). Remaining gaps: CGR-355, advisory.
+6. **(i) Text guard or DDL event trigger?** The text guard in CI is enough for Phase A and B as a control, because no DDL reaches `navora-staging` or a later production database outside a migration that runs `db` first (ADR-190). I do not ask for an event trigger. **(ii) Comment plus MANIFEST header as the home of the validity sentence?** Accepted: the catalogue comment is asserted for all eight, the header is regenerated by `fn-source` and drift-checked.
+
+**C2 (`client_order_counts()`):** same reader rule (`is_client_member` per own membership row, both trailing LEAVE1 terms kept), the `MATERIALIZED` CTE makes «once» independent of the plan; 231 section 6 compares the answer with the frozen reference for every user and bounds the calls (≤ 2). Output unchanged.
+
+**Clinical, billing and rule reading:** this is access-control plumbing with the same answer. Who may read care notes, visit reports, observations, quality events, holds, billable facts and working-time facts is unchanged; LEAVE1 (CR-106) is now enforced on these 54 policies at one point, the restrictive policy, and CI proves that point is present. No clinical, tariff, qualification, LTCF, PAG or MQI rule changed; no hard-coded rule added. Clinical Rule Register unchanged. D-35 not touched (no AI).
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-355 | #2510 (A5 guard, pgTAP 231) | advisory, S2 (follow-up, not a merge condition) | The `rls_` helpers skip LEAVE1, so their only safe place is a policy on a table with the strict `leave1_access_open`. The CI guard that keeps them there has four gaps: (a) 5 (a) and 5 (uniform) read `pg_policies` only for schema `public`; a future policy on another schema (for example `storage.objects` for document or voice-report files) that calls an `rls_` helper is not checked, and there is no `leave1_access_open` there; (b) the A5 match is case-sensitive (`~`), so an unquoted upper-case reference in a string body (`PRIVATE.RLS_IS_TEAM_MEMBER(…)` in plpgsql or a `language sql` string) is not reported; (c) table rewrite rules (`pg_rules`) are not scanned; (d) a name built at runtime (`execute format(…)`) is not detectable by text (`eng` known limit). Today none of these exists (all 86 policies in the migrations are on `public`; CI catalogue clean), so there is no exposure now. | 231:249-257 (`p.schemaname = 'public'`), 231:298-320 (`~`, no `pg_rules`); `eng` review 2026-12-12 23:20 on #2510 | In 231: drop the `public` filter in 5 (a) so every schema's policies are checked; use `~*` in `a5_offenders()`; add a `union all` over `pg_rules.definition`; plant an upper-case probe and show it reported (red first). (d) stays a named known limit in the helper comment. Owner `eng`, placement `po` (with FIELD-57014c-C4 or before the first non-`public` policy, whichever comes first). |
+
+### Findings closed
+
+None.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2510 FIELD-57014c C1 + C2 | `b815f97b` | `cra-gate: #2510 b815f97b clear` («Simulation, synthetic data»; CGR-355 advisory follow-up) |
+
+### Decisions requested
+
+None new. Still open: `clinical` (through `po`) on overlapping covers (CGR-354, UNKNOWN). `po`: placement of CGR-355.
+
+### Contradiction reported
+
+The scheduled prompt names Block BK as active; *Active now* and FE-153 name block TEAM. I follow `FOUNDER_DECISIONS.md` and `NEXT_CAPABILITY.md`.
+
+---
+
 ## 2026-12-11 15:41 CET: gate on **#2478** FIELD-57014b (R2, behaviour-preserving plan and index work), head `791dabbef06d42bacecec78ca1df77e8e9eb10a6`
 
 Gate start by `po` (BK BUILD PHASE 2, FE-089/FE-091; PO run 15:39, block TEAM, FE-153). Contract: PO decision 2026-12-11 06:39 on #2468, R2 scope = `eng` §3 items 1–4, behaviour-preserving only. BK BUILD PHASE 3: I add no merge condition; the named follow-ups (STG-SMK-GROWTH, AUT-372, AUT-373, `take_order` re-check narrowing (b), FIELD-57014c, CRON-CADENCE) stay follow-ups. Gate: «Simulation, synthetic data». This names a PR head, not a merged commit; it does not accept the block, is not a clinical approval (D-27) and is not legal advice. Blueprint V3.2 and Handbook V2.2 unchanged; FE-079 sign-off already on #1279.
