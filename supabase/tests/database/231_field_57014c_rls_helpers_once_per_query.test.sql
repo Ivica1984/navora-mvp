@@ -91,8 +91,7 @@ create function pg_temp.fill_objects() returns int language sql as $$
     select distinct p.tablename from pg_policies p
     where p.schemaname = 'public' and coalesce(p.qual, '') || coalesce(p.with_check, '') like '%private.rls\_%') t
   union all
-  select o, null from
-  select unnest(array[
+  select o, null from unnest(array[
     format('select * from public.field_visits(%L::date)', pg_temp.d1()),
     format('select * from public.field_visits(%L::date)', pg_temp.d1() - 1),
     format('select * from public.field_notes(%L::date)', pg_temp.d1()),
