@@ -131,3 +131,21 @@ Plan or cost changes (FE-165). Signal cadence or rules (CRON-CADENCE). Any chang
 - **Fixed residual list:** criteria 1–8 with D1, D2, A5. No new merge condition. Named follow-ups: `client_orders()` (same inlined `IN`, `eng` finding) joins **FIELD-57014c-C4**; runtime-built `rls_` names and `pg_rules` are not scanned by the guard: **known limits**, `cra` may judge.
 - **`cra` start:** refused by this session's permission check; task not enabled (FE-089 (2b)); founder asked for «Run now». Merge only after `cra-gate: #2510 b815f97b …` and PO_MERGE_PROCESS §4.
 
+### PO status 2026-12-13 00:39 CET (scheduled run; signal FE-105 (1) (b))
+
+- **`cra-gate: #2510 b815f97b clear`** («Simulation, synthetic data», 2026-12-12 23:43; report in #2517). All seven conditions of `PO_MERGE_PROCESS.md` §4 met on `b815f97b` ([merge record](https://github.com/Ivica1984/navora-mvp/pull/2510#issuecomment-7662165617)). **C1 + C2 merged:** #2510 → `7bef0544`. Not accepted: acceptance needs `ci` green on the integrated commit, the `staging` job log for `20261021000225`, the A3 re-measure, one `staging-smoke` with `full=yes` and no `57014` (TEAM R6), then `ci-repeat` 10/10. `po` ran no tests.
+- **Post-merge note:** the role docs merges right after (#2517, #2516, #2518) cancelled the `ci` run with the `staging` job on `7bef0544` (concurrency group). The migration reaches `navora-staging` through the `staging` job on the newest `recovery/main` commit, which contains `7bef0544`; `po` reads that log. Lesson for `po`: after an Engineering merge with a migration, merge role docs only after the `staging` job on the merge commit has finished.
+- **CGR-355** (advisory S2: guard gaps (a) non-`public` policies, (b) case-sensitive match, (c) `pg_rules`, (d) runtime names as a named limit) is **placed with FIELD-57014c-C4**, or before the first policy outside `public`, whichever comes first (as `cra` proposes). Not a condition of C3.
+
+### PO decision on C3 (2026-12-13 00:39; design note `docs/engineering/FIELD-57014c-C3_DESIGN.md` on probe #2520, PROPOSED by `eng`)
+
+C3 is its own test-instrument item (answer (2) above). Contract:
+
+1. **C3-a for paths 1, 5 and 9:** order slots inside a near window from tomorrow, `NEAR_WINDOW_DAYS` ≤ 7, free of the nurse's live takes (CGR-224) and of the client's orders; paths 5 and 9 start from +7 days instead of +120 / +900.
+2. **Path 2 keeps its 22:00–07:00 shape** (the short 23:50–00:10 shift is refused: the path proves a real night shift, not only the date change). Instead **C3-b for path 2 only:** at most one new path-2 order per Zurich night inside the near window; every other run that day reads that night's order by its id and asserts the same states. The log line says which (`created` or `re-read`); a re-read run never counts as proof of creation.
+3. **C3-c is not part of C3** (product rule, client cancellation of a person; HD.md §3; stays with STG-SMK-RESIDUE / AUT-380, gates `uxa`, `cra`).
+4. **No deletion or rewrite** of existing synthetic residue (answer (3) above).
+5. **Acceptance:** the five points of the design note §4 (probe green with paths 1, 2, 5, 9 modelled; every assertion kept; `[smoke-action]` offsets ≤ F in a green `staging-smoke`; read-only before/after counts on `navora-staging`, synthetic accounts only; measurement of `order_client_state` for ended and upcoming orders, which decides whether C3-b is needed for more paths).
+6. **Gate:** none while only `tests/`, `scripts/` and docs change; any `src/` or `supabase/` change makes it a `cra` gate. Feature work on C3 may start now (C1 + C2 is merged; one package in build).
+
+AI label: no model; fixed rules (RLS, LEAVE1, CGR-224, OC2) on synthetic data.
