@@ -101,11 +101,15 @@ describe("SMK-P23 (a): the smoke reads every guard line of the app after a write
     const visit = fnSource("path23Visit");
     const corr = visit.slice(visit.indexOf("for (const [event, minutes]"), visit.indexOf("await page.reload()"));
     const tap = corr.indexOf('tapWriteAndSettle(page, row.getByRole("button", { name: "Korrektur speichern" })');
-    const assert = corr.indexOf("toHaveCount(0)");
+    // SMK-P23-REOPEN: the saved-check (non-vacuous «Richtige Uhrzeit» count 0) and the re-open now live in the helpers
+    // `correctionSaved` and `openTimeline`; their content is asserted in tests/unit/smk-p23-reopen.test.ts.
+    const assert = corr.indexOf("correctionSaved(");
     expect(tap).toBeGreaterThanOrEqual(0);
     expect(assert).toBeGreaterThan(tap);
     expect(corr.slice(tap, assert)).toContain("guardedStored(");
-    expect(corr, "the closed time line is opened again after a guard reload").toContain("isVisible()");
+    expect(fnSource("correctionSaved")).toContain("toHaveCount(0)");
+    expect(corr, "the closed time line is opened again after a guard reload").toContain("openTimeline(");
+    expect(fnSource("openTimeline")).toContain("isVisible()");
   });
 
   it("the recorded case: waiting → reloaded → stale, the stored status only after a full page load: one reload press", async () => {

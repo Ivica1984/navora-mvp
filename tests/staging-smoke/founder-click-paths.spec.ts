@@ -143,7 +143,31 @@ async function guardedStored(page: Page, site: string, stored: () => Promise<boo
   return outcome;
 }
 
-const escapeRegExp = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/**
+ * SMK-P23-REOPEN: the time line on a /field card is a <details> that renders closed on a fresh load (`Timeline`,
+ * `open` default false), so after a guard reload its rows are not in the accessibility tree. Open it only when it is
+ * not visible (a click on an open <details> would close it); no write. Then the line must really be visible.
+ */
+async function openTimeline(card: Locator, timeline: Locator) {
+  if (!(await timeline.isVisible())) await card.getByText("Zeiten ansehen und korrigieren").click();
+  await expect(timeline, "time line open").toBeVisible();
+}
+
+/**
+ * SMK-P23-REOPEN: the saved-check of one time correction after its row guard (`correction-committed`).
+ * (1) If the guard pressed «Seite neu laden», the time line is opened again before any assertion on the row
+ *     (staging-smoke 48912131222, path 23 «Losgefahren»: row not found after the reload).
+ * (2) Non-vacuous: the row must be visible before «Richtige Uhrzeit» is counted 0 (on a hidden row the count is 0
+ *     whether the correction was stored or not); then the row must say «korrigiert». No assertion is weakened.
+ */
+async function correctionSaved(card: Locator, timeline: Locator, row: Locator, outcome: { kind: string }, site: string) {
+  if (outcome.kind === "reloaded") await openTimeline(card, timeline);
+  await expect(row, `${site}: row visible`).toBeVisible();
+  await expect(row.getByLabel("Richtige Uhrzeit"), `${site}: correction saved`).toHaveCount(0);
+  await expect(row, `${site}: row marked corrected`).toContainText("korrigiert");
+}
+
+const escapeRegExp =(t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** A POST to the app: a server action (header `next-action`) or the native form POST before hydration. */
 function isActionPost(r: { method(): string; url(): string }): boolean {
@@ -374,17 +398,18 @@ test("path 3: nurse signs a worked shift → invoice draft → team sends it →
   const timeline = card.getByRole("list", { name: "Zeitverlauf" });
   for (const [event, back] of [["Losgefahren", 14], ["Gestartet", 12], ["Abgeschlossen", 2]] as const) {
     // SMK-P23 (a): after a guard reload the time line is closed again (a <details>); it is opened once more, no write.
-    if (!(await timeline.isVisible())) await card.getByText("Zeiten ansehen und korrigieren").click();
+    await openTimeline(card, timeline);
     const row = timeline.getByRole("listitem").filter({ hasText: event });
     await clickAndSettle(page, row.getByRole("button", { name: "Korrigieren" }));
     await row.getByLabel("Richtige Uhrzeit").fill(minutesBack(worked, back));
     await row.getByLabel("Begründung").fill("Testlauf: simulierte Einsatzdauer");
     await clickAndSettle(page, row.getByRole("button", { name: "Korrektur speichern" }));
     // SMK-P23 (a): the row guard (`correction-committed`) is read; on its stale line «Seite neu laden» is pressed once.
-    await guardedStored(page, `path 3 correction ${event}`,
+    const saved = await guardedStored(page, `path 3 correction ${event}`,
       async () => (await row.getByLabel("Richtige Uhrzeit").count()) === 0 && (await row.innerText()).includes("korrigiert"),
       row.getByTestId("command-error"));
-    await expect(row.getByLabel("Richtige Uhrzeit")).toHaveCount(0);
+    // SMK-P23-REOPEN (1)+(2): re-open after a reload, then a non-vacuous saved-check.
+    await correctionSaved(card, timeline, row, saved, `path 3 correction ${event}`);
   }
   await page.reload();
   const report = page.getByRole("article", { name: new RegExp(`${from} – ${to}`) }).getByTestId("visit-report");
@@ -1912,18 +1937,18 @@ async function path23Visit(page: Page, slot: { from: string; to: string }, clien
   if (back.completed !== undefined) steps.push(["Abgeschlossen", back.completed]);
   for (const [event, minutes] of steps) {
     // SMK-P23 (a): after a guard reload the time line is closed again (a <details>); it is opened once more, no write.
-    if (!(await timeline.isVisible())) await card.getByText("Zeiten ansehen und korrigieren").click();
+    await openTimeline(card, timeline);
     const row = timeline.getByRole("listitem").filter({ hasText: event });
     await clickAndSettle(page, row.getByRole("button", { name: "Korrigieren" }));
     await row.getByLabel("Richtige Uhrzeit").fill(minutesBack(now, minutes));
     await row.getByLabel("Begründung").fill(F3_REASON);
     // SMK-P23 (i) (eng 08:31): a write tap counts only its own write request, never a poll; then the row guard.
     await tapWriteAndSettle(page, row.getByRole("button", { name: "Korrektur speichern" }), `${label} correction ${event}`);
-    await guardedStored(page, `path ${path} ${label} correction ${event}`,
+    const saved = await guardedStored(page, `path ${path} ${label} correction ${event}`,
       async () => (await row.getByLabel("Richtige Uhrzeit").count()) === 0 && (await row.innerText()).includes("korrigiert"),
       row.getByTestId("command-error"));
-    await expect(row.getByLabel("Richtige Uhrzeit"), `path ${path} ${label}: ${event} correction saved`).toHaveCount(0);
-    await expect(row).toContainText("korrigiert");
+    // SMK-P23-REOPEN (1)+(2): re-open after a reload, then a non-vacuous saved-check.
+    await correctionSaved(card, timeline, row, saved, `path ${path} ${label}: ${event}`);
   }
   await page.reload();
   const report = page.getByRole("article", { name: cardName }).getByTestId("visit-report");
