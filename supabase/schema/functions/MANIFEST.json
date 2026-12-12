@@ -1484,6 +1484,131 @@
         "order_take_member:",
         "order by p.u"
       ]
+    },
+    {
+      "name": "private.has_org_role",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "and not private.access_ended((select auth.uid()))"
+      ]
+    },
+    {
+      "name": "private.is_org_member",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "and not private.access_ended((select auth.uid()))"
+      ]
+    },
+    {
+      "name": "private.is_team_member",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "and not private.access_ended((select auth.uid()))"
+      ]
+    },
+    {
+      "name": "private.is_coordinator",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.has_org_role("
+      ]
+    },
+    {
+      "name": "private.is_intake_role",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.has_org_role("
+      ]
+    },
+    {
+      "name": "private.is_org_admin",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.has_org_role("
+      ]
+    },
+    {
+      "name": "private.reads_case",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.is_team_member("
+      ]
+    },
+    {
+      "name": "private.reads_visit",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.is_team_member("
+      ]
+    },
+    {
+      "name": "private.rls_has_org_role",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''"
+      ]
+    },
+    {
+      "name": "private.rls_is_org_member",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''"
+      ]
+    },
+    {
+      "name": "private.rls_is_team_member",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''"
+      ]
+    },
+    {
+      "name": "private.rls_is_coordinator",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.rls_has_org_role("
+      ]
+    },
+    {
+      "name": "private.rls_is_intake_role",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.rls_has_org_role("
+      ]
+    },
+    {
+      "name": "private.rls_is_org_admin",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.rls_has_org_role("
+      ]
+    },
+    {
+      "name": "private.rls_reads_case",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.rls_is_team_member("
+      ]
+    },
+    {
+      "name": "private.rls_reads_visit",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.rls_is_team_member("
+      ]
     }
   ]
 }

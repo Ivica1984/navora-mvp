@@ -19,7 +19,12 @@ AS $function$
          (count(*) filter (where p.ends_at < k.at - interval '30 days'))::integer
   from clock k
   cross join public.partner_requests p
-  where p.order_kind is not null and private.is_client_member(p.client_account_id)
+  where p.order_kind is not null
+    -- FIELD-57014c (C2): the caller's client accounts are read ONCE per call (uncorrelated, through her own membership
+    -- rows), not once per order, as client_orders() since FIELD-57014b R2 (1); private.is_client_member stays the one
+    -- membership rule (same answer: a member row of the caller for that account and her access open).
+    and p.client_account_id in (select m.client_account_id from public.client_account_members m
+                                where m.user_id = (select auth.uid()) and private.is_client_member(m.client_account_id))
     and not (select private.access_ended((select auth.uid())))  -- LEAVE1-3, as client_orders()
   having exists (select 1 from public.client_account_members m where m.user_id = (select auth.uid()))
      and not (select private.access_ended((select auth.uid())))
