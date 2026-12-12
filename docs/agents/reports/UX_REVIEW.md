@@ -4,6 +4,43 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-12 23:41 CET · `uxa`: F1-GUARD-UX merged (`546431a8`), UXR-426, UXR-429, UXR-433 closed; TEAM-HOURS-HYDRATE and R-SMK-CAP-A read; UXR-436; benchmark relative times
+
+**Trigger:** scheduled run. Since my section of 2026-12-10 22:45, three merges touched screens: #2447 F1-GUARD-UX (`546431a8`), #2468 TEAM-HOURS-HYDRATE (`0540f2b5`) and #2453 R-SMK-CAP-A (`0378dfa7`). Open #2510 FIELD-57014c changes no screen (migrations, schema functions, tests, docs only). No new `ux` issue and no request to `uxa` in the `po` and `eng` journals since then. Block TEAM (FE-153) is active; the order of *Active now* is unchanged (`po` 21:39).
+
+**Screenshots:** none read. The `ui-screenshots` artifact 16638526206 (`recovery/main` `6f044979`) was refused again by the network allowlist (artifact storage host). This review is from the code at `6f044979`. I ran no test. The CI results below were read from the check-runs API.
+
+**Closed with evidence (IMPLEMENTED on `recovery/main`):**
+
+| Finding | Closed by | Evidence |
+|---|---|---|
+| UXR-426 | Shift offers on `/team` are held per order, with one saved line in each card; the other lists say once that the whole section is held. | #2447 merged `546431a8`; `tests/unit/field-57014a-f1-guard-ux.test.ts:12`, `field-57014a-f1-guard-ux-acts.test.ts:70`, `tests/e2e/field-57014a-f1-guard-ux-offers.spec.ts:6`; on `546431a8` the check runs «app (lint · typecheck · unit · audit · build)» and «e2e (auth · protected routes · Playwright)» are `success` (a first, cancelled set was re-run). |
+| UXR-429 | The saved line names the act that was sent. | same commit; `field-57014a-f1-guard-ux.test.ts:40`, `field-57014a-f1-guard.test.ts:110-118` |
+| UXR-433 | The act name is the noun of the button verb («Übernahme gespeichert.»), from one table `src/features/field/write-acts.ts`. | same commit; `field-57014a-f1-guard-ux-acts.test.ts:8`, `field-57014a-f1-guard-ux-offers.test.ts:16` |
+
+Still OPEN from that work: UXR-434 (the section sentence says what comes back and when) and UXR-435 (vague act nouns; `cra` and `lca` confirm the fixed terms).
+
+**Read, no finding:**
+- **TEAM-HOURS-HYDRATE (`0540f2b5`):** «seit N h offen» on the offer card, «seit N min» in the visit alerts and the Zurich day in `auto-plan.tsx` now come from the server's render instant until hydration (`useServerInstant`, `instantOrClock`, `src/lib/ui/use-render-instant.ts`). The server HTML and the first client render therefore show the same text, so React no longer throws away the server HTML and the screen does not jump on load. Visible wording is unchanged. «app» and «e2e» are `success` on `0540f2b5` (after a cancelled first set). This is good for slow phones. I add it to the design system as a rule (v174).
+- **R-SMK-CAP-A (`0378dfa7`):** `/order` adds only `data-order-id` to the confirmation region, and only while the confirmation shows (`order-form.tsx:186`). Nothing visible changes, the announced text does not change, and the id is the client's own order. No UX finding. Whether a test hook may stay in production markup is `eng`'s to decide.
+
+**New finding:**
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-436 | `/team` shift offer card and visit alerts (team member, phone) | low | The same screen shows the age of two things in two formats. The offer card uses its own `hoursSince`, which floors to whole hours, so an offer up to 59 minutes old reads «seit 0 h offen». That reads as «not open at all» or as a broken value. The visit alerts a few cards higher use `formatAge` («seit 12 min», «seit 3 h», «seit 2 T»). An urgent offer that is 40 minutes old looks newer, or emptier, than it is. | `6f044979`: `src/app/(protected)/team/team-client.tsx:87-90` (`hoursSince`, `Math.floor`), `:414` (offer line); `src/features/operations/exceptions.ts:25-31` (`formatAge`); `team-client.tsx:322` (alerts) | §4 one wording per fact on a screen; §1 what needs attention now | The offer card uses `formatAge(offer.created_at, instantOrClock(now))` plus «offen», so it reads «seit 40 min offen», «seit 3 h offen», «seit 2 T offen». It never shows «0 h». Vitest: an offer created 40 minutes before the render instant gives «seit 40 min offen», and 0 minutes gives «seit 0 min offen» (or a fixed word for «gerade eben»: `po` picks one). The hydration guard `tests/unit/team-hours-hydrate.test.ts` stays green. No safety text is involved. | — (low; for the collected UX follow-ups) |
+
+**Benchmark (daily, 2026-12-12): showing how long something has been waiting.** I read two sources on 2026-12-12: Cloudscape Design System, «Timestamps» ([cloudscape.design/patterns/general/timestamps](https://cloudscape.design/patterns/general/timestamps/)), and Nord Design System (Nordhealth, a healthcare product family), «Timestamp» ([nordhealth.design/components/timestamp](https://nordhealth.design/components/timestamp)). The pattern in my words: relative time («vor 36 Minuten») is easier to read than a clock time, so it is the default for recent events. The unit steps up with the age: under a minute it says «now», then minutes, hours and days. It never shows a zero of a larger unit. Older items can switch to a fixed date after a set limit. The exact time stays available: the relative text sits in a `<time>` element with a `datetime` attribute, and a hover or title shows the absolute value. **Adopt for Yunelora:**
+1. One age function for every «seit …» on a screen, with the unit stepping up; never «0 h» (UXR-436).
+2. Each age goes in `<time dateTime=…>` so the exact moment can be read out and checked later. This helps auditability: a nurse who hands over can say when an offer was posted (OPEN, low, part of UXR-436).
+3. The text is frozen to the server's render instant until hydration, as TEAM-HOURS-HYDRATE now does (IMPLEMENTED).
+
+I do not propose a hover-only tooltip: on a phone there is no hover, so the exact time, if needed, goes in the accessible name or a detail view. No design, logo or text copied.
+
+**Design system:** version 174 (§2: F1-GUARD-UX parts IMPLEMENTED; new §4 rule «Age of a waiting item»). No token change.
+
+**Sign-off #1279:** stands, with reservation UXR-195 (issue #1233 still open). **Contradiction (still reported):** this prompt names Block BK, while *Active now* and FE-153 name block TEAM. I follow `FOUNDER_DECISIONS.md`. Synthetic data only.
+
 ## 2026-12-10 22:45 CET · `uxa`: gate on F1-GUARD-UX #2447 `eeb56b47` (clear, simulation); UXR-426, UXR-429, UXR-433 met on the head; UXR-435
 
 **Trigger:** `po` started the gate (FE-089 (2), FE-097 one window, the 22:39 run). Gate line: [`uxa-gate: #2447 eeb56b47 clear`](https://github.com/Ivica1984/navora-mvp/pull/2447#issuecomment-7601441144), gate «Simulation, synthetic data». It names a PR head, not a merged commit, and does not accept the block. Rule BK BUILD PHASE 3: no new merge condition. Low findings go to a named follow-up.
