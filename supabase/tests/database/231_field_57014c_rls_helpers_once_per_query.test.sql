@@ -336,8 +336,8 @@ select is(pg_temp.h('new', 'cover_ended', 'visit_events'), '0:',
           'A1: the covering nurse whose access ended reads none of the visit she still covers');
 
 -- 4. Criterion 4: foreign team, foreign organisation, foreign client account, no membership -----------------------
-select is(pg_temp.h('new', 'admin_b', 'care_visits'), '0:',
-          'criterion 4: the admin of org B reads no care visit of org A');
+select is(pg_temp.rows_of('admin_b', 'select 1 from public.care_visits where organization_id = ''00000000-0000-4000-b000-000000000011'''), 0,
+          'criterion 4: the admin of org B reads no care visit of org A (her own organisation''s visits stay visible to her)');
 select is((select string_agg(s.obj || ' ' || s.h, E'\n' order by s.obj) from snap s join objs o on o.obj = s.obj
            where s.label = 'new' and s.who = 'outsider' and s.h !~ '^0:' and s.h !~ '^error:'
              and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = o.tbl
