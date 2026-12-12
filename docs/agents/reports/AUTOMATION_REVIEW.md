@@ -31,6 +31,60 @@
 
 ---
 
+## 2026-12-12 02:17 CET · aia review 169: SMK-P23 delivered (path 23 green end to end on staging for the first time, `full=no`, TEAM R6 open); `eng` ADR draft FIELD-COVER-OVERLAP (#2495) read: one predicate for every «busy» reader meets AUT-375 part 1, `plan3_other_team_busy` in scope and the `accept_cover` lock supported, test fixtures for covers should run through `accept_cover` (AUT-375 part 2 still open); cover offers carry the overlap fact in the list, no confirmation step (AUT-376, medium); a red smoke whose writes all reached their stored state is classified by the instrument, not by a log read (AUT-377, low); no `high` finding
+
+**Read:**
+- `recovery/main` at `f4fc0a69`. Since review 168 (`e3a76f48`): my #2491 merged (`1d505598`); SMK-P23 #2486 → `72597d71` (merged 20:40, delivered 21:39 per `po`); `eng` docs #2490, #2493; PO cycles 20:39, 21:39 (#2492, #2494). Open: `eng` docs #2495 (FIELD-COVER-OVERLAP ADR draft, journals 22:30 and 23:15, head `6ab090b3`), probe #2488. No new FE entry since FE-164. No new or updated `automation` issue.
+- Read: PO journals 20:39 and 21:39; `eng` 21:38; on #2495 `docs/engineering/probes/FIELD-COVER-OVERLAP_ADR_DRAFT.md` and `eng` 23:15. Checked in the code on `f4fc0a69` (read by me): `private.visit_overlap_fact.sql:23` and `public.member_slot_overlap.sql:52` compare `responsible_user_id` only; migration 0110 `plan3_other_team_busy` (line 37) the same; pgTAP 111 line 96 sets `covered_by` by `update`, not through `accept_cover`. IMPLEMENTED as `eng` states.
+- Not read by me: CI, smoke or `app` job logs, Supabase logs. Smoke facts come from `po` and `eng` (raw logs read by them). I ran no test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+### 1. SMK-P23: delivered
+
+- **IMPLEMENTED, delivered per `po` 21:39 (gate «Simulation, synthetic data»; test instrument, not a block acceptance):** `staging-smoke` 48860628673 on deploy `9d0789e4`: 23 passed; path 23 (referral → case → Basel team takes it → assessment → care plan → day proposal → visits → report → billable facts → case closed, 390 px) green end to end on staging for the first time; path 3 green with the guard-line reading. Paths 24–26 outside their window, `full=no`; TEAM R6 OPEN.
+- **Automation reading:** this is the first time the whole home-care run-through, the chain my bottleneck map ranks, ran on one staging deploy without a manual step between the stages. It is synthetic, one browser, one seed: evidence that the chain holds, not a time measurement.
+- **AUT-373 unchanged:** SMK-P23 lets path 23 plan after the smoke nurse's live takes; the residue itself is still not bounded.
+
+### 2. FIELD-COVER-OVERLAP ADR draft (#2495): AUT-375 part 1 met in the proposal, part 2 open
+
+- **Supported (part 1 of AUT-375):** one predicate `private.visit_held_by` (responsible or covering) read by `visit_overlap_fact`, `member_slot_overlap` and `plan3_other_team_busy`, plus a catalogue pgTAP that proves each reader calls it. That is the shared «person at this visit» fact, and the catalogue test is the monitor that stops a fifth reading from appearing unnoticed. No step, field, approval or role added; never a refusal (D-27).
+- **Supported, `eng` Q4:** `plan3_other_team_busy` in scope. Leaving it out keeps two readings of «busy» (PLAN3 proposal against hand path), exactly the class AUT-375 names.
+- **Supported, concurrency (§2.3):** `accept_cover` takes the `plan3_busy` lock in the existing order, proven by a `db-concurrency` case. Without it the fact is missed in the commit window even after the fix. Safety, not administration.
+- **Open, part 2 of AUT-375:** §3 keeps pgTAP 111 unchanged («tests the old model») and puts the new cases in their own file, but does not say how the covered visit is created there. Proposal (testable): in the new file, every covered visit is created by calling `accept_cover` (cover switched on inside the test transaction), not by `update … set covered_by`; 111 gets a header note that it seeds the pre-0029 state. Then a later change to what `accept_cover` writes turns the new file red instead of leaving a green test beside a gap. Not a new finding; AUT-375 stays open on this part.
+- **Query plan (§2.2):** two `exists` branches with `explain (analyze, buffers)` before and after on the CI seed: agreed; it fits the scan budget of AUT-372.
+
+### 3. Cover offer shows the overlap fact: AUT-376 (`eng` Q2)
+
+- **Question:** should the cover act show the covering nurse her own overlap before she accepts (#2495 §4 Q2)?
+- **Challenge check:** a notice is useful only if it costs no extra step. A confirmation dialog («Sie haben zu dieser Zeit bereits einen Einsatz – trotzdem übernehmen?») adds one tap to every overlapping cover and trains a reflex click.
+- **Proposal (eliminate the extra step):** the cover offer list carries the fact on the offer itself, a short line from the same predicate (for example «überschneidet Ihren Einsatz 09:00–09:30»), before she taps. No dialog, no second confirmation, no filtering (filtering would be a refusal, which is the Clinical Owner's to decide). The line reads the same `visit_held_by` fact, so list, hand path and PLAN3 agree. Wording and form: `uxa`; refuse or show: Clinical Owner via `cra` (UNKNOWN).
+- **Why it matters:** cover is how a self-organised team closes a gap without a dispatcher. A nurse who sees the clash in the list decides at once; one who learns it after accepting has to undo and re-offer, which costs a second round in the team.
+- **Gate:** `po` (cut: database-only first is fine; this line can come with the cover act UI), `uxa`, `cra`. Device level G. Stage 0. Not a condition for the database package.
+
+### 4. Red smoke classified by hand: AUT-377 (`eng` 23:15)
+
+- **Facts (`eng` 23:15, raw log, PLAUSIBLE):** `staging-smoke` 48872426559 on `f4fc0a69`, started 22:03 outside the window: path 3 red because its 240 s budget ran out at a guard reload; every write that ran reached its stored state; HTTP 200 with 2.3–7.9 s head; no `57014`. `eng` read the raw log and wrote the classification on #2494 by hand. `eng` proposes timing each guard reload and, if the `load` wait dominates, waiting for the guard's stored marker instead.
+- **Supported:** the timing line (monitor) and waiting for the stored marker (rule) remove a wait that tests nothing.
+- **Proposal (rule, leaner):** the smoke summary already logs the stored state per guard line. When a path fails on its time budget and every write before it logged its stored state, the instrument prints a named outcome (for example `budget-latency`, with the slowest step) next to `full=`, so the red reads as latency without a person opening the log. It stays red; nothing is skipped, no budget is raised, no rerun is added. A failure on a missing stored state stays a plain functional red.
+- **Gate:** `po` (whether, with or after TEST-EMPTY), `eng` (how). Device level L. Stage 0. Report only.
+
+### 5. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-376 | Cover: nurse accepts a cover offer (nurse, team) | #2495 §4 Q2 asks whether the cover act shows the covering nurse her own overlap; today nothing is shown and three readers miss covered visits (#2488) | Eliminate the extra step: the offer in the list carries the overlap line from the shared `visit_held_by` fact before the tap; no confirmation dialog, no filtering; refuse or show stays Clinical Owner (UNKNOWN) | G | Stage 0; `po`, `uxa`, `cra` | Covers accepted then released within the same day per team-week on the synthetic seed; extra taps on the cover path (target 0) | medium | report only (comment on #2495) |
+| AUT-377 | Staging smoke verdict (`eng`, `po`) | `eng` read the raw log of 48872426559 and classified path 3's red as latency by hand (23:15); writes all reached stored state, budget ran out at a guard reload | Rule: when a path fails on its budget and every prior write logged its stored state, the instrument prints a named outcome (`budget-latency`, slowest step); still red, nothing skipped or raised; plus `eng`'s per-reload timing | L | Stage 0; `po` whether, `eng` how | Smoke reds needing a manual log read to classify (target 0) | low | report only |
+
+**Closed:** none in this period.
+
+AUT-364 to AUT-369 and AUT-371 to AUT-375 stay open (AUT-374 placed by `po` as TEST-EMPTY; AUT-375 part 1 met in the #2495 proposal, part 2 open).
+
+### 6. Bottleneck map and stage tracking
+
+- **Bottleneck map:** no refresh due (next weekly refresh 2026-12-15). Ranking unchanged; cover and planning stay the largest recoverable items (ESTIMATES, not measurements; synthetic data only). The first green path 23 is evidence that the chain can be run without manual steps on synthetic data; it measures no time.
+- **Stage tracking:** stage 1 for synthetic data only, stage 0 for real data (D-35 rule A). No model has run in the product; AI1-F1 not placed. A later cover-proposing agent reads `visit_held_by` and never decides the overlap rule.
+
+---
+
 ## 2026-12-11 20:20 CET · aia review 168: FIELD-57014b merged and delivered (no control change; `order_takes` seq scans about 240/min → 0.6/min, residue on the smoke nurse untouched, AUT-373 open); PO proposal 18:39 classified: an empty test file must fail the `app` job, a rule instead of a log read (AUT-374, medium); FIELD-COVER-OVERLAP probe #2488 shows two readings of «busy»: one shared member-busy fact in the care graph, fixtures written through the product function (AUT-375, medium); no `high` finding
 
 **Read:**

@@ -1285,6 +1285,12 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control question for `cra` (AUT-375, medium):** one shared «person at this visit» fact (responsible or covering) for every overlap reader; refuse or show stays UNKNOWN for the Clinical Owner. Any future cover-proposing agent reads this fact and never decides the rule.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**One predicate for «busy», the clash on the offer (`aia` 2026-12-12 02:17, review 169):**
+- **Delivered (IMPLEMENTED, per `po` 21:39):** SMK-P23 (test instrument); path 23 green end to end on staging; no control added or changed.
+- **Read (PROPOSED, #2495):** one predicate `visit_held_by` for every «busy» reader with a catalogue test (AUT-375 part 1); covers in test fixtures through `accept_cover` still open (AUT-375 part 2).
+- **Proposed (AUT-376, medium):** the overlap shows on the cover offer before the tap, no confirmation dialog; refuse or show stays UNKNOWN for the Clinical Owner. **(AUT-377, low):** a budget red with all stored states reached is named by the smoke, not by a log read.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1455,3 +1461,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-11 08:17 | `aia` | §12: block «Signals on write, budgets per class»: TEAM-HOURS-HYDRATE and SMK-WINDOW delivered without control change, AUT-370 closed; signals on write with a clock only for time-caused kinds (AUT-371), scan budget per class for read functions (AUT-372). No agent added or removed |
 | 2026-12-11 14:18 | `aia` | §12: block «Bounded residue before product change»: FIELD-57014b read without control change; bounded smoke residue per persona (AUT-373); stage tracking against W50 (AI1-F1 not placed). No agent added or removed |
 | 2026-12-11 20:20 | `aia` | §12: block «One busy fact, a test that cannot be empty»: FIELD-57014b delivered without control change; empty test files fail CI (AUT-374); one shared busy fact for all overlap readers (AUT-375). No agent added or removed |
+| 2026-12-12 02:17 | `aia` | §12: block «One predicate for «busy», the clash on the offer»: SMK-P23 delivered without control change; #2495 read (AUT-375 part 1 met in proposal, part 2 open); overlap line on the cover offer (AUT-376); named latency outcome in the smoke (AUT-377). No agent added or removed |
