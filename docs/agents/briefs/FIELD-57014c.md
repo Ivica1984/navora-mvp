@@ -19,7 +19,9 @@ Measured cause (baseline §1.3):
 - **(B)** `client_order_counts()` still checks client membership per order (1 408 calls, 1 004 ms of 1 044 ms). `client_orders()` was fixed for the same pattern in FIELD-57014b R2 (1).
 - **(C)** `client_orders()` cost grows with the number of synthetic smoke orders (1 406 on the smoke client account, 1 134 upcoming; STG-SMK-GROWTH).
 
-Window share (interim, 46.5 min of smoke window, baseline §1.2): client order reads 139 s, `/field` day reads 84 s, `institution_plan` 80 s, signal job 21 s. The signal job is not a leading cost by day.
+- **(E)** The order cover state is computed per order (`private.order_member_step`, about 14 ms per order and member). It is shared by `institution_plan`, `client_orders()` and `team_order_offers()`.
+
+Window share over the whole smoke 49005213215 (baseline §1.4, 71.7 min): order cover readers (`institution_plan`, `client_orders()`, `team_order_offers()`) about 40 %; team reads 19.9 %; `/field` day reads 16.7 %; `client_order_counts()` 8.2 %; signal job 4.5 %. That smoke was red again at path 23, with `57014` on `team_visit_alerts` and `field_since_last` in the Render log (18:32:32–33 UTC).
 
 ## Users and journey step
 
@@ -29,17 +31,18 @@ Nurse (`/field`, care delivery: day list, since-last, notes, reports, door notes
 
 The same pages return the same rows, but the LEAVE1 access check runs once per query instead of once per row. `/field` and `/order` spend clearly less database time per load, so the staging smoke stops hitting `57014` on these reads.
 
-## Scope (proposed order: by measured window share; a tie goes to `/field`)
+## Scope (proposed order and why it deviates from pure window share)
 
-1. **C1 — Row helpers in RLS policies without the repeated access check (lever A).**
+The rule from `po` is: order by measured window share, and a tie goes to `/field`. The largest group (E, about 40 %) is driven mainly by the number of synthetic smoke orders (§1.3 C), and its product fix touches qualification logic. `eng` therefore proposes: **C3 stops the growth that drives E** (test instrument only), **C1 and C2 are the product fixes** (output-identical, about 33 % of the window plus the 8.2 % of C2). The **E rewrite** stays a named follow-up and is measured again after C3. `po` decides the order (open question 1).
+
+1. **C1 — Row helpers in RLS policies without the repeated access check (lever A; `/field` 16.7 % and team reads 19.9 %).**
    - Three new private helpers `private.rls_is_org_member(org)`, `private.rls_is_team_member(team)`, `private.rls_is_client_member(acc)`. Each holds the **same membership condition** as today's helper, **without** the trailing `not private.access_ended(...)`. Same `security definer`, `search_path ''`, `stable`. No grant to `anon`.
-   - Policies **only** on tables that carry the restrictive `leave1_access_open` policy switch from the old helper to the `rls_` helper. Policies on the 4 tables without that policy stay unchanged.
-   - The old helpers are **not** changed. They are still used inside security-definer functions such as `private.reads_visit`, `client_orders()` and the `order_*` functions, where no restrictive policy applies.
-   - Why this is the same answer: RLS returns a row only if a permissive policy is true **and** every restrictive policy is true. On these tables `leave1_access_open` already requires `not access_ended(auth.uid())`, with the same user. The removed term can never change the result there.
-   - Question for `po` and `cra`: **all** qualifying tables in one migration (one uniform rule, one catalogue test; `eng` recommendation), or only the tables read by `/field` and `/team` first.
-2. **C2 — `client_order_counts()` reads the caller's client accounts once per call (lever B).** This is the same change as FIELD-57014b R2 (1) for `client_orders()`. Whole-file `create or replace` from `supabase/schema/functions/public.client_order_counts.sql` (TESTS 6). `private.is_client_member` stays the one membership rule.
-3. **C3 — Smoke test data stays bounded (lever C, STG-SMK-GROWTH).** Test-instrument change only. Every smoke order is ended or released by the run that created it, or is created in a near-future window that ages out. Any cleanup of existing synthetic residue on `navora-staging` follows a rule that `po` names (see open question 3). No product change.
-4. **Not in this package (named follow-ups):** `institution_plan` (lever D; analyse after C1, because its own policies use the same helpers and C1 may already lower it); `evaluate_all_signals()` cost (CRON-CADENCE stays unplaced; by day it is about 21 s per smoke window); `client_orders()` per-order cover state (ORDER-CAP-F1 class).
+   - Policies **only** on tables that carry the restrictive `leave1_access_open` policy switch to the `rls_` helper. Policies on the 4 tables without that policy stay unchanged.
+   - The old helpers are **not** changed. They are still used inside security-definer functions (`private.reads_visit`, `client_orders()`, the `order_*` functions), where no restrictive policy applies.
+   - Why the answer is the same: RLS returns a row only if a permissive policy is true **and** every restrictive policy is true. On these tables `leave1_access_open` already requires `not access_ended(auth.uid())`, for the same user. The removed term can never change the result there.
+2. **C2 — `client_order_counts()` reads the caller's client accounts once per call (lever B, 8.2 %).** This is the same change as FIELD-57014b R2 (1) for `client_orders()`. Whole-file `create or replace` from `supabase/schema/functions/public.client_order_counts.sql` (TESTS 6). `private.is_client_member` stays the one membership rule.
+3. **C3 — Smoke test data stays bounded (lever C, which drives E; STG-SMK-GROWTH).** Test-instrument change only. Every smoke order is ended or released by the run that created it, or is created in a near-future window that ages out. Any cleanup of existing synthetic residue on `navora-staging` follows a rule that `po` names (open question 3). No product change.
+4. **Not in this package (named follow-ups):** **FIELD-57014d** order cover state set-based (lever E; `order_member_step` per order; output-identical, qualification limits untouched, own brief after re-measurement); `institution_plan` beyond E; `evaluate_all_signals()` cost (CRON-CADENCE stays unplaced; 4.5 % by day).
 
 ## Acceptance criteria (tests named; red first)
 
@@ -79,7 +82,7 @@ One new migration that switches the policies back to the old helpers and drops t
 
 ## Open questions for `po`
 
-1. C1 all at once or in two steps (see Scope 1).
+1. Order: C1 + C2 first (product, output-identical) with C3 right after, or C3 first because it lowers the largest group (E) without product risk? And C1 for all qualifying tables in one migration (`eng` recommendation: one uniform rule, one catalogue test) or `/field` and `/team` tables first?
 2. C3 in this package, or as its own test-instrument item right after it?
 3. Which rule governs cleaning existing synthetic smoke residue on `navora-staging`, or is it only "stop the growth"? `eng` does not write on staging without a named rule.
 
