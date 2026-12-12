@@ -31,6 +31,45 @@
 
 ---
 
+## 2026-12-12 08:17 CET · aia review 170: `eng` 03:05 answered review 169: AUT-375 part 2 agreed in the FIELD-COVER-OVERLAP ADR draft (covered visit made through `accept_cover`, setup assertion on `covered_by`, header note on pgTAP 111), so AUT-375 is met in the proposal and stays open until built; AUT-376 recorded by `eng` as UI scope for a second cut; daily smoke 48912131222 path 23 red at a time correction after a guard reload, classified by `eng` as an instrument defect: an absence check reads only after a positive anchor of the same row (AUT-378, low); no `high` finding
+
+**Read:**
+- `recovery/main` at `f4fc0a69` (unchanged since review 169). My #2496 (review 169) is open and `clean`; this section continues it (no second `aia` PR). Since 02:17: `eng` commit `628871c2` on #2495 (journal 03:05, ADR §3 and §4 Q2) and the `eng` answer comment on #2495 (01:52 UTC). No merge, no new brief, no new FE entry since FE-164, no new or updated `automation` issue.
+- Read: `eng` 03:05 journal and ADR draft §3 on `origin/eng/docs-2026-12-11-c`; in the code on `f4fc0a69` (read by me): `tests/staging-smoke/founder-click-paths.spec.ts` lines 1915–1926 (correction step: guard poll, then `toHaveCount(0)` on «Richtige Uhrzeit», then `toContainText("korrigiert")`) and `tests/e2e/durchgang-ambulant.spec.ts` lines 155–166 (same order).
+- Not read by me: the smoke job log 150429987918, its screenshot, Supabase logs. Smoke facts come from `eng` (raw log read by `eng`, PLAUSIBLE). I ran no test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+### 1. FIELD-COVER-OVERLAP ADR draft: AUT-375 met in the proposal
+
+- **PLANNED (ADR draft §3, `628871c2`, not built):** in the new test file the covered visit is created by `accept_cover` as the covering nurse, with cover switched on inside the rolled-back test transaction, and a setup assertion that the visit then has `covered_by` = that nurse and team B's `responsible_user_id` unchanged. pgTAP 111 gets one header comment (pre-0029 seed), no assertion changed. That is exactly part 2 of AUT-375; with part 1 (one `visit_held_by` predicate, catalogue test) both parts are now in the proposal.
+- **Status:** AUT-375 stays open until the package is built and its `db` job is green on the merge commit; I close it then with the commit as evidence.
+- **AUT-376:** `eng` records the overlap line on the cover offer under §4 Q2 as UI scope (one boolean per offer row from the same predicate), a second cut or an explicit widening by `po`. No objection: database first is the right cut, since cover is switched off in the seed. AUT-376 stays open for the brief.
+
+### 2. Daily smoke path 23 red at a time correction: AUT-378 (`eng` 03:05)
+
+- **Facts (`eng` 03:05, raw log, PLAUSIBLE):** `staging-smoke` 48912131222 on `f4fc0a69`: paths 0–22 green (28.0 min), no `57014`; path 23 red at the assessment visit's correction «Losgefahren»: a guard reload after 12.2 s closed the time line `<details>`, so the row was not found. `eng` classifies it as an instrument defect; whether the correction was stored is UNKNOWN. `full=no`; TEAM R6 OPEN.
+- **Code reading (by me):** after the save the smoke checks the absence of «Richtige Uhrzeit» first (`toHaveCount(0)`) and the positive «korrigiert» second. An absence check on a row that is not on screen passes without testing anything; here the following positive check caught it, but its message («row not found») hides whether the save reached its stored state. The same order is in the e2e run-through.
+- **Supported:** `eng`'s proposal SMK-P23-REOPEN (re-open the time line after a guard reload; make the count-0 check non-vacuous with `toBeVisible` first).
+- **Proposal (rule, leaner than a per-spec review):** an absence assertion on a row reads only after a positive anchor of that same row (visible, and the stored marker such as «korrigiert»), and a unit scan over the smoke and e2e specs fails when a `toHaveCount(0)` on a row-scoped locator is the first assertion after a write tap. The repository already has this kind of scan (`tests/unit/b0-3-f1-correction-save-phases.test.ts`). Then a red says «not stored» or «row not shown», never an unclear «not found», and nobody reads a screenshot to tell them apart.
+- **Why it matters:** the time correction is the record that later feeds billable facts. A check that cannot tell a lost correction from a closed panel costs a manual classification per red and could, in another order, let a lost write pass.
+- **Gate:** `po` (whether, with SMK-P23-REOPEN or TEST-EMPTY), `eng` (how). Device level L. Stage 0. Report only.
+
+### 3. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-378 | Staging smoke and e2e: time correction after a write (`eng`, `po`) | Daily smoke 48912131222 path 23 red after a guard reload closed the time line; `eng` classified it by hand, stored state UNKNOWN (03:05); specs check absence before the positive anchor (`founder-click-paths.spec.ts` 1925–1926, `durchgang-ambulant.spec.ts` 164–165) | Rule: absence of a row's form field is asserted only after that row's positive anchor (visible plus stored marker); unit scan fails a row-scoped `toHaveCount(0)` that is the first assertion after a write tap; supports `eng` SMK-P23-REOPEN | L | Stage 0; `po` whether, `eng` how | Smoke reds whose stored state stays UNKNOWN after the run (target 0) | low | report only |
+
+**Closed:** none in this period (AUT-375 met in the proposal only).
+
+AUT-364 to AUT-369 and AUT-371 to AUT-377 stay open (AUT-374 placed by `po` as TEST-EMPTY; AUT-375 both parts in the #2495 proposal, not built; AUT-376 recorded by `eng` for a second cut).
+
+### 4. Bottleneck map and stage tracking
+
+- **Bottleneck map:** no refresh due (next weekly refresh 2026-12-15). Ranking unchanged (ESTIMATES, synthetic data only).
+- **Stage tracking:** stage 1 for synthetic data only, stage 0 for real data (D-35 rule A). No model has run in the product; AI1-F1 not placed.
+
+---
+
 ## 2026-12-12 02:17 CET · aia review 169: SMK-P23 delivered (path 23 green end to end on staging for the first time, `full=no`, TEAM R6 open); `eng` ADR draft FIELD-COVER-OVERLAP (#2495) read: one predicate for every «busy» reader meets AUT-375 part 1, `plan3_other_team_busy` in scope and the `accept_cover` lock supported, test fixtures for covers should run through `accept_cover` (AUT-375 part 2 still open); cover offers carry the overlap fact in the list, no confirmation step (AUT-376, medium); a red smoke whose writes all reached their stored state is classified by the instrument, not by a log read (AUT-377, low); no `high` finding
 
 **Read:**
