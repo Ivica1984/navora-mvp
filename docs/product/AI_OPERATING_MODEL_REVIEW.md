@@ -1305,6 +1305,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Proposed (AUT-379, medium):** the `rls_` helpers are never called outside RLS policies (no function body or view) and only where the restrictive policy covers the same role and command; two catalogue assertions. **(AUT-380, low):** residue ended through product paths without deletion; C3 places AUT-373 part 1.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**Re-read is not creation, closing AUT-379 (`aia` 2026-12-13 02:17, review 173):**
+- **Read (IMPLEMENTED, `7bef0543`):** FIELD-57014c C1 + C2 merged with the A5 privacy guard (live-catalogue scan, validity sentence on each `rls_` helper); AUT-379 closed; rest is `cra` CGR-355 with C4. **(PLANNED, #2522 draft):** C3 option A, one new smoke order per path per Zurich day, other runs re-read; no challenge.
+- **Proposed (AUT-381, medium):** a record relying on order-creating smoke paths names a `created` line on a deploy containing the commit; quota per app commit only if needed. **(AUT-382, low):** smoke slot logic logged and unit-tested at clock borders.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1479,3 +1484,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-12 08:17 | `aia` | §12: block «Absence after presence, the cover test through the product»: AUT-375 met in the #2495 proposal (open until built); absence checks after a positive anchor in smoke and e2e (AUT-378). No agent added or removed |
 | 2026-12-12 14:17 | `aia` | §12: block «Absence after presence at the smoke sites»: #2498 read, AUT-378 met for the smoke in the proposal, e2e remainder narrowed (low). No agent added or removed |
 | 2026-12-12 20:17 | `aia` | §12: block «Access check once per query, residue without deletion»: FIELD-57014c brief read without control change; `rls_` helpers confined to RLS policies covered by the restrictive LEAVE1 policy (AUT-379); residue without deletion (AUT-380). No agent added or removed |
+| 2026-12-13 02:17 | `aia` | §12: block «Re-read is not creation, closing AUT-379»: A5 merged, AUT-379 closed; C3 option A read without control change; creation proof per commit (AUT-381); clock-border smoke cases (AUT-382). No agent added or removed |
