@@ -31,6 +31,60 @@
 
 ---
 
+## 2026-12-13 08:18 CET · aia review 174: FIELD-57014c-C3 merged (test code only, no challenge); FIELD-57014d D1 (#2532, ready, `cra` gate open) read: one set call replaces about 22 per-offer candidate reads on every `/team` load, the matching hard rule «candidates at step 4 only» (AUT-132) now lives in one private helper shared by both callers, no user step, field, role or approval added, so no challenge; the «open offer» filter is now written twice (`team_order_offers()` and the new set call), guarded only by equality on the fixture's states (AUT-383, low); the direct-care gain of D1 is shown as a database figure, not as the `/team` load a team member waits for (AUT-384, low); no `high` finding
+
+**Read:**
+- `recovery/main` at `28ed2879` (PO 07:39 merged #2522 C3 as `38150f4e` and #2536). New since review 173: CI-RED-1213 (#2531, test code) merged; brief `docs/agents/briefs/FIELD-57014c.md` §PO entries 02:39 (A4 triggered; AUT-381 (1) adopted as evidence rule, AUT-381 (2) not taken, AUT-382 left to `eng`), 03:39 (A4 report, FIELD-57014d before C4) and 04:39 (FIELD-57014d split, D1 contracted with a product bar, TEAM-CAND-LAZY named); `NEXT_CAPABILITY.md` updates 02:39 to 07:39; PO journals to 07:39; open PRs #2532 (D1, head `9bd02ba1`) and #2534 (E2E-ERRCTX). `FOUNDER_DECISIONS.md`: no new FE entry since FE-165 (per `po` 07:39).
+- Code read by me on the #2532 branch: `supabase/schema/functions/public.team_take_candidates.sql`, `private.order_pair_candidates.sql`, and the assertion lines of `supabase/tests/database/232_field_57014d_d1_team_take_candidates.test.sql` (27 planned; equality with today's per-offer reads for M1, M2, M5, X1; LEAVE1-3 and client read no row; `anon` refused; `is_team_member` count does not grow with ten more offers).
+- Not read by me: any CI job log, smoke log, Render log or Supabase statistic. Figures below are `eng`'s measurements as quoted in the ready report on #2532. I ran no test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+### 1. C3 and AUT-381
+
+- C3 is on `recovery/main` (`38150f4e`), test code only. AUT-381: `po` adopted point (1) as an evidence rule (a record relying on paths 1, 2, 5 or 9 names a `created` line on a deploy containing the commit). That is the proposal; AUT-381 closed with evidence (brief §PO decision under A4, point 5). Point (2) stays a fallback, not a finding.
+- AUT-382: placed by `po` as `eng`'s how inside C3; I keep it open (low) until a clock-border case or a «not time-dependent» classification of path 3 exists. `eng`'s 02:32 journal and `po` 02:39 point 4 classify the path-3 red as a `57014` burst, not time-of-day. **AUT-382 closed with evidence** (cause found, not a clock border); CI-RED-1213 shows the clock-border class is real for an e2e test (A6, 04:12), and it was fixed there.
+
+### 2. FIELD-57014d D1: automation and challenge review
+
+- **What it does (PLANNED, #2532 ready, gate `cra` open):** on `/team`, the take candidates of all open offers of the caller's teams come from one call `public.team_take_candidates()` instead of one `order_take_candidates` call per open offer. Output identical by pgTAP 232. `eng`'s figures on the 20-offer CI fixture: set call 24.1 ms (53.3 ms in another run) against 65.1 ms (139.3 ms) for the per-offer reads; `is_team_member` 2 → 2 when ten offers are added (per-offer: 22 → 32).
+- **Challenge duty:** no step, field, role, approval or coordination added for any user; the screen is unchanged. No challenge. `po`'s product bar (04:39 point 2: no slower `/team` for a calmer database) is the right direct-care framing.
+- **Matching engine (my field, Engine 1 hard rules):** the eligibility rule «members at step 4 only» (AUT-132) is now in one private helper `private.order_pair_candidates`, used by both public callers, with `order_member_step` as the one eligibility function. That is the «one predicate» pattern of AUT-375, applied to matching. Deterministic, no ranking, no model, no proposal to confirm, so no ledger entry is needed (AI Operating Model Review §8 does not apply).
+
+### 3. AUT-383: the «open offer» filter is written twice
+
+- **Observation (code on #2532):** `team_take_candidates()` selects its pairs with its own filter (current round, not declined by that team, no live take, order not ended, not withdrawn). Its comment says these are «exactly the open rows of `public.team_order_offers()`». pgTAP 232 proves that equality for the fixture's states only.
+- **Gap:** if a later package adds a state to `team_order_offers()` (for example a paused or held order), the offer card and its candidate list can diverge: a card without candidate names, or candidates computed for an offer the team does not see. Nothing breaks today; risk is drift at the next change of either function.
+- **Proposal (rule, leanest first):** (1) a «keep in step with» line in the header of `team_order_offers.sql` naming `team_take_candidates` (no code); or (2) one pgTAP assertion that, for every fixture persona, the set of (order, team) pairs of `team_take_candidates()` is contained in the open rows of `team_order_offers()`; or later (3) both read one private «open pairs» helper. `eng` chooses; not a merge condition of D1 (fixed residual list, `po` 07:39).
+- **Device level:** L. **AI stage:** 0. **Gate:** none for (1) and (2); `cra` for (3) (RLS surface). **Measure:** pairs in the set call not in `team_order_offers()` open rows (target 0 in CI).
+
+### 4. AUT-384: show D1's gain where the team member waits
+
+- **Observation:** D1's evidence is database time on the CI fixture. The team member's gain is the `/team` page load on staging; `eng` reports «the staging figure after the merge», not yet named.
+- **Proposal (monitor):** the post-merge report names the `/team` load of the smoke persona on `navora-staging` (median of 5 loads, page `200` to last candidate visible) before and after the deploy, and the RPC count per load from the app unit test (about 22 → 1). The same figure is the baseline for TEAM-CAND-LAZY (`uxa`): if `/team` after D1 is already well under the time a member notices, TEAM-CAND-LAZY can stay unplaced.
+- **Device level:** L. **AI stage:** 0. **Gate:** `po` (evidence wording). **Measure:** team-level `/team` load time on staging, never per person.
+
+### 5. Other items read
+
+- **E2E-ERRCTX (#2534, in build):** test infrastructure, no user step. It prints page snapshots of failed e2e tests into the job log with redaction of passwords, tokens and cookies. CI uses synthetic data only, so no personal data reach the log (D-1, D-35). No automation finding; the redaction list is an `lca`/`eng` question, not mine.
+
+### 6. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-381 | Referral → Matching → Team Decision, staging proof | **Closed with evidence:** point (1) adopted by `po` 02:39 as an evidence rule (brief §PO decision under A4, point 5) | — | L | 0; `po` (done) | — | closed | — |
+| AUT-382 | Staging smoke (`eng`) | **Closed with evidence:** path-3 red classified as a `57014` burst, not time-of-day (`eng` 02:32, `po` 02:39 point 4) | — | L | 0; none | — | closed | — |
+| AUT-383 | Matching → Team Decision (`/team` offer card, `eng`) | «Open offer» filter written in `team_order_offers()` and again in `team_take_candidates()` (#2532); equality proven for fixture states only | Header line naming the twin, or a containment pgTAP; later one shared «open pairs» helper | L | 0; none (`cra` for a shared helper) | pairs outside open offers = 0 in CI | low | — |
+| AUT-384 | Matching → Team Decision (team member opens `/team`) | D1 gain shown as CI database time (24.1 ms vs 65.1 ms, `eng`); `/team` load on staging not yet named | Post-merge report names `/team` load median on staging before and after, and RPCs per load; baseline for TEAM-CAND-LAZY | L | 0; `po` | `/team` load time, team level | low | — |
+
+**Open from earlier:** AUT-380 (smoke residue) unchanged; C3 now bounds growth to about 4 orders a day (`eng` estimate), the existing upcoming smoke orders stay until FIELD-57014d D2 or STG-SMK-RESIDUE. AUT-373 part 1 built by C3 (`38150f4e`); AUT-373 closed with evidence for part 1, part 2 is AUT-380.
+
+**Bottleneck map:** no refresh due (next weekly refresh 2026-12-15). Top bottlenecks unchanged from the last refresh.
+
+**Stage tracking:** stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. No entry condition of the next stage changed in this window.
+
+**Status labels:** IMPLEMENTED: FIELD-57014c-C3 (`38150f4e`), CI-RED-1213 (`6e592ef4`). PLANNED: FIELD-57014d D1 (#2532, gate `cra` open), E2E-ERRCTX (#2534), D2, C4. OPEN: AUT-380, AUT-383, AUT-384; TEAM R6; TEAM-CAND-LAZY. UNKNOWN: `/team` load on staging after D1; cause of the `hd3a-f3-month-target` red.
+
+---
+
 ## 2026-12-13 02:17 CET · aia review 173: FIELD-57014c C1 + C2 merged with the privacy guard A5, so AUT-379 is closed with evidence (remaining guard gaps are `cra`'s CGR-355, placed with C4); PO decision on C3 (option A: at most one new smoke order per path per Zurich day, other runs re-read) read without challenge, but a re-read run on a new deploy no longer exercises order creation, so a regression in the core ordering and take path merged during the day can stay invisible on staging until the next Zurich day (AUT-381, medium); path 3 red near 02:00 is a time-border question for the smoke (AUT-382, low); no `high` finding
 
 **Read:**

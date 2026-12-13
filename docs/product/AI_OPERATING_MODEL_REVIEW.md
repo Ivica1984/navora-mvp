@@ -1310,6 +1310,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Proposed (AUT-381, medium):** a record relying on order-creating smoke paths names a `created` line on a deploy containing the commit; quota per app commit only if needed. **(AUT-382, low):** smoke slot logic logged and unit-tested at clock borders.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**One eligibility predicate for take candidates (`aia` 2026-12-13 08:18, review 174):**
+- **Read (PLANNED, #2532 `9bd02ba1`, gate `cra` open):** FIELD-57014d D1 reads the take candidates of all open offers in one call; the Engine 1 hard rule «step 4 only» (AUT-132) sits in one private helper used by both callers. Deterministic, no ranking, no proposal, no ledger entry; no control change. AUT-381 and AUT-382 closed.
+- **Proposed (AUT-383, low):** the «open offer» filter, now written twice, kept in step by a header line or a containment pgTAP. **(AUT-384, low):** D1's gain reported as `/team` load on staging at team level.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1485,3 +1490,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-12 14:17 | `aia` | §12: block «Absence after presence at the smoke sites»: #2498 read, AUT-378 met for the smoke in the proposal, e2e remainder narrowed (low). No agent added or removed |
 | 2026-12-12 20:17 | `aia` | §12: block «Access check once per query, residue without deletion»: FIELD-57014c brief read without control change; `rls_` helpers confined to RLS policies covered by the restrictive LEAVE1 policy (AUT-379); residue without deletion (AUT-380). No agent added or removed |
 | 2026-12-13 02:17 | `aia` | §12: block «Re-read is not creation, closing AUT-379»: A5 merged, AUT-379 closed; C3 option A read without control change; creation proof per commit (AUT-381); clock-border smoke cases (AUT-382). No agent added or removed |
+| 2026-12-13 08:18 | `aia` | §12: block «One eligibility predicate for take candidates»: FIELD-57014d D1 read without control change; AUT-381, AUT-382 closed; twin «open offer» filter kept in step (AUT-383); `/team` load as the gain measure (AUT-384). No agent added or removed |
