@@ -1,0 +1,123 @@
+-- FIELD-57014c-C4 (brief docs/agents/briefs/FIELD-57014c.md; contract = docs/engineering/FIELD-57014c_A4_WINDOW_SHARE.md
+-- §7, approved by po 2026-12-13 03:39/04:39; built without waiting for the D2 merge under FE-166). Same answer, less work
+-- per row: the security-definer /field and team read models read the caller's open organisations and teams ONCE per call
+-- (the C2 pattern of client_order_counts(): a MATERIALIZED set of her own membership rows, filtered by the unchanged rule
+-- private.is_org_member / private.is_team_member), not once per visit, note or alert row.
+--
+-- Section 1 (cost, deterministic, no wall clock): for each read model of the scope, the calls of the membership and
+-- LEAVE1 helpers must NOT grow when 24 visits (12 with a handover note) are added to the nurse's day. RED on the base
+-- (measured locally on the D2 head 85191e3b, pg16 harness, before any C4 change; CI is the record):
+--   field_notes                access_ended +1537, is_org_member +768, is_team_member +768 (handover pairs x authorship)
+--   field_since_last, field_quality, field_safety_alerts, field_safety_alert_history, field_door_notes
+--                              access_ended +48, is_org_member +24, is_team_member +24 (reads_visit +24 where called)
+--   team_open_visits           access_ended +48, is_org_member +24
+--   field_visits               access_ended +24, take_visit_place +24 (field_visits itself is invoker; RLS uses rls_)
+-- Already constant on the base and kept constant (regression guard): field_countersign_queue, field_visit_status_notes,
+-- team_visit_alerts, team_case_assessments, my_team_invoice_drafts.
+-- Equality against frozen copies, LEAVE1 negatives and catalogue guards follow in pgTAP 236 (criterion «same rows, same
+-- order»). Deterministic: pg_stat_xact_user_functions (track_functions = all, asserted first, as pgTAP 231 and 233).
+-- Fixture synthetic, rolled back. Seed: nurse ...902 (registered nurse, Testteam Nord ...101, org ...011), case ...208.
+begin;
+create extension if not exists pgtap with schema extensions;
+
+select plan(17);
+
+set local statement_timeout = '300s';
+
+create function pg_temp.v(n int) returns uuid language sql immutable as $$
+  select ('00000000-0000-4000-e235-' || lpad(n::text, 12, '0'))::uuid $$;
+create function pg_temp.d1() returns date language sql stable as $$ select (private.at_zurich(private.now()))::date + 1 $$;
+create function pg_temp.helpers() returns setof text language sql immutable as $$
+  select unnest(array['access_ended', 'is_org_member', 'is_team_member', 'reads_visit', 'take_visit_place',
+                      'observation_authorship', 'observation_qualification_missing']) $$;
+create function pg_temp.calls(fn text) returns bigint language sql as $$
+  select coalesce((select f.calls from pg_stat_xact_user_functions f where f.schemaname = 'private' and f.funcname = fn), 0) $$;
+-- The reads of the scope, by name, for the test clock's day d1.
+create function pg_temp.reads() returns table (name text, q text) language sql stable as $$
+  values ('field_visits', format('select * from public.field_visits(%L::date)', pg_temp.d1())),
+         ('field_since_last', format('select * from public.field_since_last(%L::date)', pg_temp.d1())),
+         ('field_quality', format('select * from public.field_quality(%L::date)', pg_temp.d1())),
+         ('field_safety_alerts', format('select * from public.field_safety_alerts(%L::date)', pg_temp.d1())),
+         ('field_safety_alert_history', format('select * from public.field_safety_alert_history(%L::date)', pg_temp.d1())),
+         ('field_door_notes', format('select * from public.field_door_notes(%L::date)', pg_temp.d1())),
+         ('field_notes', format('select * from public.field_notes(%L::date)', pg_temp.d1())),
+         ('team_open_visits', format('select * from public.team_open_visits(%L::date)', pg_temp.d1())),
+         ('field_countersign_queue', 'select * from public.field_countersign_queue()'),
+         ('field_visit_status_notes', format('select * from public.field_visit_status_notes(%L::date)', pg_temp.d1())),
+         ('team_visit_alerts', 'select * from public.team_visit_alerts()'),
+         ('team_case_assessments', 'select * from public.team_case_assessments()'),
+         ('my_team_invoice_drafts', 'select * from public.my_team_invoice_drafts()') $$;
+
+create temp table cnt (lbl text, name text, fn text, n bigint, rows_out int, primary key (lbl, name, fn));
+-- One read through `authenticated` as the seed nurse; records the helper calls it caused and its row count. An error is
+-- not swallowed: the test aborts, so a read that fails can never pass as «constant».
+create function pg_temp.measure(p_lbl text) returns void language plpgsql as $$
+declare r record; b bigint[]; h text[] := array(select pg_temp.helpers()); i int; n int;
+begin
+  for r in select * from pg_temp.reads() loop
+    b := array(select pg_temp.calls(x) from unnest(h) x);
+    perform set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-a000-000000000902',
+                                                               'role', 'authenticated')::text, true);
+    perform set_config('request.jwt.claim.sub', '00000000-0000-4000-a000-000000000902', true);
+    execute 'set local role authenticated';
+    execute format('select count(*)::int from (%s) x', r.q) into n;
+    execute 'reset role';
+    perform set_config('request.jwt.claims', '', true);
+    perform set_config('request.jwt.claim.sub', '', true);
+    for i in 1 .. array_length(h, 1) loop
+      insert into cnt values (p_lbl, r.name, h[i], pg_temp.calls(h[i]) - b[i], n);
+    end loop;
+  end loop;
+end $$;
+-- Growth of all membership / LEAVE1 helper calls of one read between the small and the large day.
+create function pg_temp.growth(p_name text) returns text language sql as $$
+  select coalesce(string_agg(l.fn || ' +' || (l.n - s.n), ', ' order by l.fn) filter (where l.n <> s.n), 'none')
+  from cnt s join cnt l on l.name = s.name and l.fn = s.fn and l.lbl = 'large'
+  where s.lbl = 'small' and s.name = p_name $$;
+create function pg_temp.rows_of(p_lbl text, p_name text) returns int language sql as $$
+  select max(rows_out) from cnt where lbl = p_lbl and name = p_name $$;
+
+-- 0. Measuring is on --------------------------------------------------------------------------------------------------
+select is(current_setting('track_functions'), 'all', 'the db job sets track_functions = all, so the call counts below measure');
+
+-- Fixture (as the table owner): 6 Nord visits on d1, measured; then 24 more, 12 of them with a handover note.
+insert into public.care_visits (organization_id, id, case_id, team_id, visit_date, time_start, time_end, billable, status)
+select '00000000-0000-4000-b000-000000000011', pg_temp.v(i), '00000000-0000-4000-a000-000000000208',
+       '00000000-0000-4000-a000-000000000101', pg_temp.d1(), time '06:00' + make_interval(mins => 20 * i),
+       time '06:15' + make_interval(mins => 20 * i), false, 'planned'
+from generate_series(1, 6) i;
+select pg_temp.measure('small');
+insert into public.care_visits (organization_id, id, case_id, team_id, visit_date, time_start, time_end, billable, status)
+select '00000000-0000-4000-b000-000000000011', pg_temp.v(100 + i), '00000000-0000-4000-a000-000000000208',
+       '00000000-0000-4000-a000-000000000101', pg_temp.d1(), time '12:00' + make_interval(mins => 5 * i),
+       time '12:04' + make_interval(mins => 5 * i), false, 'planned'
+from generate_series(1, 24) i;
+insert into public.visit_observations (organization_id, visit_id, case_id, team_id, author_id, content, for_handover,
+                                      idempotency_key)
+select '00000000-0000-4000-b000-000000000011', pg_temp.v(100 + i), '00000000-0000-4000-a000-000000000208',
+       '00000000-0000-4000-a000-000000000101', '00000000-0000-4000-a000-000000000902',
+       'Synthetisch: FIELD-57014c-C4 Beobachtung ' || i, i % 2 = 0, pg_temp.v(300 + i)
+from generate_series(1, 24) i;
+select pg_temp.measure('large');
+
+-- Positive controls: the larger day really returns more rows, so «no growth» is not an empty read.
+select cmp_ok(pg_temp.rows_of('large', 'field_visits'), '>=', pg_temp.rows_of('small', 'field_visits') + 24,
+              'positive control: field_visits(d1) returns at least 24 rows more on the large day');
+select cmp_ok(pg_temp.rows_of('large', 'field_notes'), '>', pg_temp.rows_of('small', 'field_notes') + 24,
+              'positive control: field_notes(d1) returns the 24 notes plus handover rows on the large day');
+select cmp_ok(pg_temp.rows_of('large', 'field_since_last'), '>', pg_temp.rows_of('small', 'field_since_last'),
+              'positive control: field_since_last(d1) returns more rows on the large day');
+
+-- 1. Cost: no membership / LEAVE1 helper call grows with the rows of the day (red on the base for the first eight) ----
+select is(pg_temp.growth(n), 'none', 'C4: ' || n || ' calls the membership and LEAVE1 helpers as often with 24 more visits')
+from unnest(array['field_visits', 'field_since_last', 'field_quality', 'field_safety_alerts', 'field_safety_alert_history',
+                  'field_door_notes', 'field_notes', 'team_open_visits', 'field_countersign_queue',
+                  'field_visit_status_notes', 'team_visit_alerts', 'team_case_assessments', 'my_team_invoice_drafts']) n;
+
+select diag('helper calls per read (small -> large): ' || (
+  select string_agg(s.name || '.' || s.fn || ' ' || s.n || '->' || l.n, ' ' order by s.name, s.fn)
+  from cnt s join cnt l on l.name = s.name and l.fn = s.fn and l.lbl = 'large'
+  where s.lbl = 'small' and (s.n > 0 or l.n > 0)));
+
+select * from finish();
+rollback;
