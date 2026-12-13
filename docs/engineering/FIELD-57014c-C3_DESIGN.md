@@ -1,6 +1,6 @@
 # FIELD-57014c-C3 — bounded smoke test data: design note and red probe (PROPOSED by `eng`, decision `po`)
 
-**Status:** §1–§5 PROPOSED by `eng` (run 2026-12-13 00:09); contract decided by `po` 2026-12-13 00:39 (brief §PO decision on C3). §6 added 2026-12-13 01:50 (`eng`, build on `feature/field-57014c-c3`). Not a contract and not a build: C1 + C2 (#2510) is the package in review (`cra-gate: #2510 b815f97b clear`, merge by `po` open). PO answer (2) of the brief allows C3 to be prepared as an unmerged probe. Red probe: branch `probe/field-57014c-c3-red`, `tests/unit/smoke-residue-bound.test.ts` (do not merge). Test instrument only: no `src/`, no `supabase/` change proposed here.
+**Status:** §7 (05:15) is the build under PO option A and supersedes §6.4. §1–§5 PROPOSED by `eng` (run 2026-12-13 00:09); contract decided by `po` 2026-12-13 00:39 (brief §PO decision on C3). §6 added 2026-12-13 01:50 (`eng`, build on `feature/field-57014c-c3`). Not a contract and not a build: C1 + C2 (#2510) is the package in review (`cra-gate: #2510 b815f97b clear`, merge by `po` open). PO answer (2) of the brief allows C3 to be prepared as an unmerged probe. Red probe: branch `probe/field-57014c-c3-red`, `tests/unit/smoke-residue-bound.test.ts` (do not merge). Test instrument only: no `src/`, no `supabase/` change proposed here.
 
 ## 1. What grows, and why (IMPLEMENTED facts, read from the code)
 
@@ -86,3 +86,35 @@ Each run consumes the one Rhein 2 Früh gap (path 5) or GS gap (path 9) of a day
 ### 6.5 Before-count (acceptance point 4, read-only, counts only)
 
 Smoke client `…03c1`, 2026-12-13 ≈01:35: 1 445 orders, 1 167 upcoming (last start 2030-05-06), 1 starting within 8 days, all 1 445 inside the 30-day client window. The existing residue is not touched (PO answer 3; STG-SMK-RESIDUE).
+
+## 7. Build under option A (2026-12-13 05:15, `eng`, writer from 05:12; branch `feature/field-57014c-c3`)
+
+PO decision 01:39 (option A): C3-b for paths 1, 5 and 9 as well as path 2. Built on the branch (test code only; no `src/`, no `supabase/`). §6.4 is superseded by this section.
+
+### 7.1 What each order path does now (IMPLEMENTED on the branch, not merged)
+
+| Path | Where its order lies | Created when | Every other run |
+|---|---|---|---|
+| 1 | one 10-minute slot on day +1, 07:00–21:50 start | the band of day +1 holds no order (day probe from 07:01 to 22:00 empty and no `/order` row there) | re-reads that row by its `data-order-id`: «another team never sees it», the nurse's card «Übernommen» (taken now and named if still «Neues Angebot»), the client's «Gedeckt» |
+| 2 | the night 22:00–07:00 of day +1 | the night window (22:01 to 07:00) holds no order | re-reads the nurse's card and the same `/field` card |
+| 5 | the first Rhein 2 Früh gap from anchor + 7 | on its anchor day (epoch day ≡ 0 mod 4), the first such gap free of client orders | re-reads the anchor's order cell (first order cell from anchor + 7): «A» is taken now and named, «G» is read with her card; anything else fails named |
+| 9 | the first GS gap from anchor + 7 | on its anchor day (≡ 2 mod 4) | as path 5, with the two block cards on `/field` |
+
+Every path logs `[smoke-action] path N: created …` or `re-read …` with the chosen day, slot or anchor and the Zurich wall time of the run (AUT-382). Zero or several path-1 rows in the band, or a row the day probe does not see, fail with a named message; nothing is ordered then (PO condition 01:39 point 2).
+
+### 7.2 Deviation from the contract wording: paths 5 and 9 create once per 4 days each, not once a day (for `po`)
+
+The C3-a rule of the contract, «paths 5 and 9 start at the first free gap from +7», has a defect I found while building C3-b. A covered gap order cannot be ended (§1), so each one ages down through +2..+7 day by day. Paths 24 and 26 need **one day in +2..+7 on which the nurse holds no take** (`path26Days`, `member_take_window`). With one order a day per path from +7, every day of +2..+7 holds a take within a week and path 26 turns red (unit case «why not one gap order a day per path»: starved within a week). The front would also move forward one day a day, because paths 5 and 9 cannot share a day (the nurse must be free), and two orders a day need two days.
+
+So each of the two paths creates once per `GAP_ORDER_CYCLE_DAYS` = 4 Zurich days, path 9 two days after path 5: one gap order every two days in total. This is stricter than «at most one new order per path per Zurich day», so it stays inside option A, but it means a `created` line for path 5 or 9 appears only on its anchor day. For AUT-381 (1) this means: a record that relies on path 5 or 9 needs a run on an anchor day on a deploy containing the commit (at most 4 days later).
+
+The unit model (`tests/unit/smoke-residue-bound.test.ts`) runs paths 1, 2, 5 and 9 in the spec's order at 3, 12 and 40 runs a day over 30 Zurich days, with a gap every day and with gaps on weekdays only. It asserts: each path creates exactly once on any day it creates; at most 2 upcoming path-1 orders, 3 path-2 nights, 4 path-5 and 4 path-9 orders; path 1 and 2 at +1, paths 5 and 9 at most +10; and in no run does the nurse hold a take on every day of +2..+7.
+
+### 7.3 Known limits (named, not pass conditions)
+
+- **Re-read of an older order.** The week cells carry no creation date. If an older path-5 order walked past its own anchor + 7 (no gap or a used day there) and lies on or after the current anchor + 7, the current anchor re-reads it instead of creating. That costs a `created` line, never adds an order. The next anchor starts four days later and clears it.
+- **A prepared, unsent order («E») or another state** on the anchor's cell fails path 5 or 9 by name until the next anchor; the smoke does not repair it.
+- **Path 3** still creates one order for today per run (r per day). These orders end the same day but stay in `client_orders()` for 30 days as ended rows (2.5–5 ms each, §6.3). **Path 6** creates and withdraws one far-future order per run (120 + 7·n). Neither is in the C3 scope (PO 01:39 names paths 1, 2, 5 and 9); I name both for STG-SMK-RESIDUE or a follow-up.
+- The re-read of path 1 relies on its day +1 row being shown at the API row cap (running and upcoming orders first, by start ascending; finding 1 of the 02:10 review). If it is not shown, the path fails by name; it never orders a second one.
+
+AI label: no model; fixed rules (CGR-224 overlap, ORDER-CAP OC2) and test code on synthetic data.

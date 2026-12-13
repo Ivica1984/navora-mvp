@@ -506,18 +506,18 @@ export async function path5StartDayPaged(nowMs: number, from: number, readDays: 
 export const PATH5_MAX_WEEKS = 26;
 
 /**
- * FIELD-57014c-C3 (STG-SMK-GROWTH; PO decision 2026-12-13 00:39 in brief FIELD-57014c.md, design note
- * docs/engineering/FIELD-57014c-C3_DESIGN.md). No product path ends a taken smoke order (no client cancellation of a
- * person, HD.md §3), and paths 1 and 2 used to take the first whole day free of client orders from +40 / +75, so with
- * r runs a day their front moved forward r − 1 days a day and «upcoming» never aged out (baseline §1.3 (C): 1 134
- * upcoming on the smoke client). From C3 the order paths place their orders inside a near window from tomorrow:
- * - path 1 (C3-a): a 10-minute slot on day +1 (PATH1_DAY_OFFSET), free of the nurse's busy times and of client orders;
- * - path 2 (C3-b): the night 22:00–07:00 of day +1 (PATH2_NIGHT_OFFSET); at most one new order per Zurich night, every
- *   other run of that day re-reads it;
- * - paths 5 and 9 (C3-a): their week search starts at the first day free of client orders from +NEAR_WINDOW_DAYS.
- * Why path 1 stays on day +1 and does not use the whole window: paths 24 and 26 take the first day of +2.. on which the
- * nurse holds no take at all (`path24Days`, `path26Days`, a whole-day rule for `member_take_window`). Takes spread over
- * +2..+7 would leave them no day. Test code only; no `src/`, no `supabase/` change.
+ * FIELD-57014c-C3 (STG-SMK-GROWTH; PO decisions 2026-12-13 00:39 and 01:39 (option A) in brief FIELD-57014c.md, design
+ * note docs/engineering/FIELD-57014c-C3_DESIGN.md). No product path ends a taken smoke order (no client cancellation of
+ * a person, HD.md §3), and the order paths used to take the first whole day free of client orders far ahead, so with r
+ * runs a day their front moved forward r − 1 days a day and «upcoming» never aged out (baseline §1.3 (C): 1 134 upcoming
+ * on the smoke client). From C3 every order path creates **at most one new order per Zurich day** (C3-b) and places it
+ * near (C3-a); every other run re-reads that order and asserts the same states, logged `created` / `re-read` (a re-read
+ * never counts as proof of creation):
+ * - path 1: a 10-minute slot on day +1 (PATH1_DAY_OFFSET), 07:00–22:00, free of the nurse's busy times and of orders;
+ * - path 2: the night 22:00–07:00 of day +1 (PATH2_NIGHT_OFFSET);
+ * - paths 5 and 9: one gap order per GAP_ORDER_CYCLE_DAYS (design note §7: one a day each would starve paths 24/26).
+ * Why path 1 stays on day +1: paths 24 and 26 take the first day of +2.. on which the nurse holds no take at all
+ * (`path24Days`, `path26Days`, a whole-day rule for `member_take_window`). Test code only; no `src/`, no `supabase/`.
  */
 export const NEAR_WINDOW_DAYS = 7;
 export const PATH1_DAY_OFFSET = 1;
@@ -528,9 +528,10 @@ export const PATH1_FIRST_MINUTE = 7 * 60;
 export const PATH1_LAST_END = 22 * 60;
 
 /**
- * C3-a path 1: the first 10-minute slot of day `+dayOffset` (Zurich), from PATH1_FIRST_MINUTE, ending by PATH1_LAST_END,
- * on which `isBusy` reads nothing (the caller checks the nurse's busy minutes and the client's orders over the slot's
- * instants, as path 3). A refusal with a named reason when the day is full, never a skip and never another day.
+ * C3 path 1 («created»): the first 10-minute slot of day `+dayOffset` (Zurich), from PATH1_FIRST_MINUTE, ending by
+ * PATH1_LAST_END, on which `isBusy` reads nothing (the caller checks the nurse's busy minutes and the client's orders
+ * over the slot's instants, as path 3). A refusal with a named reason when the day is full, never a skip and never
+ * another day.
  */
 export async function smokeNearSlotSearch(
   nowMs: number,
@@ -550,13 +551,67 @@ export async function smokeNearSlotSearch(
 }
 
 /**
+ * C3-b path 1: the instants of the path-1 band of day +1 for GET /api/order/days. `client_order_days()` counts an order
+ * when `starts_at < to and ends_at >= from` (migration …0218), so the band starts one minute after 07:00: the night of the
+ * evening before ends at 07:00 exactly and must not count; path 2's night of the same day starts at 22:00 = `to`.
+ */
+export function path1Band(nowMs: number): { day: string; fromMs: number; toMs: number } {
+  const day = zurichDay(nowMs, PATH1_DAY_OFFSET);
+  return { day, fromMs: Math.min(...zurichInstants(day, PATH1_FIRST_MINUTE + 1)), toMs: Math.max(...zurichInstants(day, PATH1_LAST_END)) };
+}
+
+/** One /order row as the spec reads it: its `data-order-id` and its text. */
+export type OrderRowFacts = { id: string | null; text: string };
+export type BandHit = { id: string; start: string };
+
+/**
+ * C3-b path 1: the /order rows whose order starts on `day` (dd.mm.yyyy HH:MM –) inside the path-1 band (07:00 to
+ * 21:50). Path 2 starts at 22:00, path 3 uses today, paths 5 and 9 start at +4 or later, so on day +1 only path 1 lies
+ * there. `client_orders()` lists running and upcoming orders first by start ascending, so a day +1 row is shown even
+ * at the API row cap (only today's orders come before it).
+ */
+export function path1BandRows(rows: readonly OrderRowFacts[], day: string): BandHit[] {
+  const date = day.split("-").reverse().join(".");
+  const hits: BandHit[] = [];
+  for (const r of rows) {
+    const m = new RegExp(`(?:^|\\D)${date.replace(/\./g, "\\.")} (\\d{2}):(\\d{2}) –`).exec(r.text);
+    if (!m) continue;
+    const minute = Number(m[1]) * 60 + Number(m[2]);
+    if (minute < PATH1_FIRST_MINUTE || minute + SLOT_MINUTES > PATH1_LAST_END) continue;
+    if (!r.id) throw new Error(`staging-smoke path 1: C3-b: a row of ${day} ${m[1]}:${m[2]} has no data-order-id; nothing is ordered`);
+    hits.push({ id: r.id, start: `${m[1]}:${m[2]}` });
+  }
+  return hits;
+}
+
+/**
+ * C3-b path 1: «created» when the client holds no order in the band (day probe empty, no row), «re-read» when the probe
+ * reads the day and exactly one row lies in the band. Zero rows while the probe reads the day, a row while the probe is
+ * empty, or two rows fail with a named message (PO condition 2026-12-13 01:39): never a second order ordered silently.
+ */
+export function path1Mode(bandDays: ReadonlySet<string>, hits: readonly BandHit[]): { mode: "created" } | { mode: "re-read"; hit: BandHit } {
+  if (hits.length > 1) {
+    throw new Error(`staging-smoke path 1: C3-b: ${hits.length} orders in the band of day +1 (${hits.map((h) => h.start).join(", ")}); at most one per Zurich day is allowed, nothing is ordered`);
+  }
+  if (bandDays.size === 0) {
+    if (hits.length === 0) return { mode: "created" };
+    throw new Error("staging-smoke path 1: C3-b: the day probe reads the band free but /order shows a row in it; nothing is ordered");
+  }
+  if (hits.length === 0) {
+    throw new Error("staging-smoke path 1: C3-b: the day probe reads an order in the band of day +1 but /order shows none (row cap or another order); nothing is ordered");
+  }
+  return { mode: "re-read", hit: hits[0] };
+}
+
+/**
  * C3-b path 2: the night of one run, day `+PATH2_NIGHT_OFFSET` 22:00 to the next day 07:00 (Zurich), as instants for
- * GET /api/order/days. The window spans the widest instants of both wall times (clock change read widest).
+ * GET /api/order/days. It starts one minute after 22:00: a path-1 slot ending at 22:00 must not count
+ * (`ends_at >= from`, migration …0218); path 1 of the next day starts at 07:00 = `to` (`starts_at < to`).
  */
 export function path2Night(nowMs: number): { day: string; fromMs: number; toMs: number } {
   const day = zurichDay(nowMs, PATH2_NIGHT_OFFSET);
   const next = zurichDay(nowMs, PATH2_NIGHT_OFFSET + 1);
-  return { day, fromMs: Math.min(...zurichInstants(day, 22 * 60)), toMs: Math.max(...zurichInstants(next, 7 * 60)) };
+  return { day, fromMs: Math.min(...zurichInstants(day, 22 * 60 + 1)), toMs: Math.max(...zurichInstants(next, 7 * 60)) };
 }
 
 /**
@@ -566,6 +621,56 @@ export function path2Night(nowMs: number): { day: string; fromMs: number; toMs: 
  */
 export function path2Mode(nightDays: ReadonlySet<string>): "created" | "re-read" {
   return nightDays.size === 0 ? "created" : "re-read";
+}
+
+/**
+ * C3-b paths 5 and 9 (design note §7). Every gap order the nurse takes lies ahead and ages down through +2..+7 day by
+ * day, and paths 24 and 26 need one day there without any take. One gap order a day per path (or even one a day for both)
+ * would fill every day of +2..+7 within a week and also move the front forward (both need a day of their own). So path 5
+ * creates on the Zurich days with epoch day ≡ 0 (mod 4), path 9 on ≡ 2: one gap order every two days in total. A run on
+ * another day re-reads the order of its path's latest anchor day.
+ */
+export const GAP_ORDER_CYCLE_DAYS = 4;
+export const PATH5_ANCHOR_RESIDUE = 0;
+export const PATH9_ANCHOR_RESIDUE = 2;
+/** The gap order lies at least this many days after its anchor day (clear of paths 1, 2 and of +2.. at creation). */
+export const GAP_ORDER_LEAD_DAYS = 7;
+
+/** Days since 1970-01-01 of a Zurich calendar day (YYYY-MM-DD). */
+export function epochDay(day: string): number {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new RangeError("epochDay: day must be YYYY-MM-DD");
+  return Math.round(Date.parse(`${day}T00:00:00Z`) / 86_400_000);
+}
+
+/**
+ * C3-b paths 5 and 9: the latest Zurich day ≤ today whose epoch day ≡ `residue` (mod GAP_ORDER_CYCLE_DAYS), how many
+ * days back it lies, and the first day the path may use (`anchor + GAP_ORDER_LEAD_DAYS`, as an offset from today).
+ */
+export function gapOrderAnchor(nowMs: number, residue: number): { anchor: string; back: number; fromOffset: number } {
+  if (!Number.isInteger(residue) || residue < 0 || residue >= GAP_ORDER_CYCLE_DAYS) throw new RangeError("gapOrderAnchor: residue");
+  const today = epochDay(zurichDay(nowMs));
+  const back = (((today - residue) % GAP_ORDER_CYCLE_DAYS) + GAP_ORDER_CYCLE_DAYS) % GAP_ORDER_CYCLE_DAYS;
+  return { anchor: zurichDay(nowMs, -back), back, fromOffset: GAP_ORDER_LEAD_DAYS - back };
+}
+
+/** One week cell of the path's station and shift: its day, `data-status` and `data-order` (the order's code or null). */
+export type GapCell = { date: string; status: string; order: string | null };
+export type GapTarget = { mode: "created"; date: string } | { mode: "re-read"; date: string; code: string };
+
+/**
+ * C3-b paths 5 and 9: the path's target from `fromDay` on, in date order: the first cell that carries an order (this
+ * path's order of the anchor: «re-read»), or the first gap without an order on a day free of client orders («created»).
+ * A day another path ordered on is skipped (any client order excludes the day: the nurse must be free). Deterministic,
+ * so every run of an anchor finds the same cell, and once it carries an order no second order is created for the anchor.
+ * Null when the cells given hold no target (the caller reads the next week).
+ */
+export function gapOrderTarget(cells: readonly GapCell[], usedDays: ReadonlySet<string>, fromDay: string): GapTarget | null {
+  const sorted = [...cells].filter((c) => c.date >= fromDay).sort((a, b) => a.date.localeCompare(b.date));
+  for (const c of sorted) {
+    if (c.order) return { mode: "re-read", date: c.date, code: c.order };
+    if (c.status === "gap" && !usedDays.has(c.date)) return { mode: "created", date: c.date };
+  }
+  return null;
 }
 
 /**

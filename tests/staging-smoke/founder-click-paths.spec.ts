@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page, type Request, type Response } from "@playwright/test";
 import { LostWriteTapError, isNotArgumentlessAction, tapWrite } from "../e2e/support/write-tap";
-import { ASSESSMENT_MINUTES, CARE_MINUTES, CORRECTION_BACK, durchgangSlots, minutesBack, zurichDay } from "../e2e/support/durchgang-time";
+import { ASSESSMENT_MINUTES, CARE_MINUTES, CORRECTION_BACK, durchgangSlots, minutesBack, zurichDay, zurichWall } from "../e2e/support/durchgang-time";
 import { TEAM_OFFERS_HEADING } from "@/features/field/todo";
 import { REFERENCE_NOT_VALIDATED } from "@/features/billing/rules";
 import { TAKE_HEADING } from "@/features/field/heading";
@@ -8,7 +8,7 @@ import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDayPaged, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path2Night, path2Mode, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, awaitGuardedStored, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, path23Slots, type FieldCardFacts, type BusyMinutes, type Role } from "./target";
+import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRows, path1Mode, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, awaitGuardedStored, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, path23Slots, type FieldCardFacts, type BusyMinutes, type Role } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
 // `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
@@ -17,9 +17,9 @@ import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13
 //   2. client orders a 22:00–07:00 night → the nurse takes it → her /field day shows one «Übernommene Schicht» card
 //      22:00 – 07:00 (CI original tests/e2e/bk-e1b-take-card.spec.ts at 390 px).
 // Only what a person sees is asserted, never a person's name or a count of orders (staging data grow with every run;
-// the second Basel nurse of the CI seed does not exist on staging). Each run writes two synthetic orders and two takes
-// on staging inside the near window of FIELD-57014c-C3 (path 1: a free 10-minute slot on day +1; path 2: the night of
-// day +1, ordered once per Zurich night), read free in the app; they are synthetic by construction (demo accounts, Testheim Rhein).
+// the second Basel nurse of the CI seed does not exist on staging). FIELD-57014c-C3 (PO option A): paths 1 and 2 write
+// at most one synthetic order and take per Zurich day (path 1: a free 10-minute slot on day +1; path 2: the night of
+// day +1); every other run re-reads them. They are synthetic by construction (demo accounts, Testheim Rhein).
 // Path 3 (BK-f) below. Not here: the colleague and absence paths, BK-e1c after midnight (needs a started visit at night).
 
 const accounts = smokeAccounts(process.env);
@@ -298,6 +298,28 @@ async function takeAsHerself(page: Page, when: string) {
   await expect(taken.getByTestId("shift-offer-line")).toHaveText(/^Ihr habt diese Schicht übernommen\. Es geht: \S/);
 }
 
+/** FIELD-57014c-C3 (AUT-382): the Zurich wall time of a run's choice, logged with each `created` / `re-read` line. */
+const zurichWallNow = () => `${zurichDay()} ${zurichWall(Date.now())}`;
+
+/**
+ * FIELD-57014c-C3 (C3-b) «re-read»: the nurse's offer card of an order an earlier run of the same Zurich day ordered.
+ * Exactly one card for that start; a card an earlier run ordered but did not take (it stopped between the two steps) is
+ * taken here and named; otherwise it must read «Übernommen» by her with the same line as right after a take.
+ */
+async function reReadOwnTake(page: Page, when: string, path: string) {
+  await page.goto("/team");
+  const card = page.getByTestId("shift-offer-card").filter({ hasText: when });
+  await expect(card, `${path} (re-read): the offer card of the nurse`).toHaveCount(1);
+  const tag = (await card.getByTestId("shift-offer-tag").textContent())?.trim();
+  if (tag === "Neues Angebot") {
+    console.log(`[smoke-action] ${path}: re-read ${when} not yet taken by an earlier run: taken now`);
+    await takeAsHerself(page, when);
+    return;
+  }
+  await expect(card.getByTestId("shift-offer-tag")).toHaveText("Übernommen");
+  await expect(card.getByTestId("shift-offer-line")).toHaveText(/^Ihr habt diese Schicht übernommen\. Es geht: \S/);
+}
+
 test.describe.configure({ mode: "serial" });
 
 test("staging is up and each demo account can sign in", async ({ page }) => {
@@ -315,20 +337,36 @@ test("staging is up and each demo account can sign in", async ({ page }) => {
 
 test("path 1: client orders → another team never sees it → Basel nurse takes it → client reads «Gedeckt»", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
-  // FIELD-57014c-C3 (C3-a): a 10-minute slot on day +1, free of the nurse's busy times (every take card counts, as for
-  // path 23) and of the client's orders (GET /api/order/days over the slot), instead of the first free whole day from
-  // +40. The order ages out the next day, so path-1 orders no longer pile up (STG-SMK-GROWTH). Every assertion is kept.
+  // FIELD-57014c-C3 (C3-a + C3-b, PO option A 2026-12-13 01:39): one 10-minute slot on day +1 per Zurich day. The first
+  // run of a Zurich day orders it («created»); every later run that day finds that order in the band of day +1 (day
+  // probe and its /order row) and re-reads the same states without ordering («re-read»; never proof of creation).
+  // Zero or several rows fail named (path1Mode). Every assertion is kept.
   const now = Date.now();
-  const nearDay = zurichDay(now, PATH1_DAY_OFFSET);
-  const nurseBusy = await nurseBusyOn(page, nearDay, "path 1", path23BusyFromFieldCards);
+  const band = path1Band(now);
   await signIn(page, "kunde");
-  const { day, from, to } = await smokeNearSlotSearch(now, PATH1_DAY_OFFSET, async (fromMs, toMs) =>
-    overlapsBusyMinutes(nearDay, nurseBusy, fromMs, toMs) || (await clientOrderDaysBetween(page, fromMs, toMs)).size > 0);
-  console.log(`[smoke-action] path 1: near slot ${day} ${from}–${to} (offset ${PATH1_DAY_OFFSET} of at most ${NEAR_WINDOW_DAYS})`);
-  // The start followed by « –» names this order only: a contiguous slot's sentence ends at the same time.
-  const when = `${deDate(day)} ${from} –`;
-  const orderId = await order(page, day, from, to);
-  await expectClientOrderCover(page, "path 1 (placed)", orderId, (list) => list.locator("li", { hasText: when }).last(), /^Noch nicht gedeckt/);
+  const bandDays = await clientOrderDaysBetween(page, band.fromMs, band.toMs);
+  await page.goto("/order");
+  await expect(page.getByRole("heading", { level: 2, name: /^Ihre Aufträge/ }), "path 1: /order list heading").toHaveText(/^Ihre Aufträge \(\d+\)$/);
+  const rows = await page.getByTestId("client-orders").locator(":scope > li").evaluateAll((lis) =>
+    lis.map((li) => ({ id: li.getAttribute("data-order-id"), text: li.textContent ?? "" })));
+  const choice = path1Mode(bandDays, path1BandRows(rows, band.day));
+  let when: string;
+  let orderId: string | null;
+  if (choice.mode === "created") {
+    const nurseBusy = await nurseBusyOn(page, band.day, "path 1", path23BusyFromFieldCards);
+    await signIn(page, "kunde");
+    const { day, from, to } = await smokeNearSlotSearch(now, PATH1_DAY_OFFSET, async (fromMs, toMs) =>
+      overlapsBusyMinutes(band.day, nurseBusy, fromMs, toMs) || (await clientOrderDaysBetween(page, fromMs, toMs)).size > 0);
+    // The start followed by « –» names this order only: a contiguous slot's sentence ends at the same time.
+    when = `${deDate(day)} ${from} –`;
+    orderId = await order(page, day, from, to);
+    console.log(`[smoke-action] path 1: created ${day} ${from}–${to} (order ${orderId ?? "id not shown"}; offset ${PATH1_DAY_OFFSET} of at most ${NEAR_WINDOW_DAYS}; run at ${zurichWallNow()} Zurich)`);
+    await expectClientOrderCover(page, "path 1 (placed)", orderId, (list) => list.locator("li", { hasText: when }).last(), /^Noch nicht gedeckt/);
+  } else {
+    when = `${deDate(band.day)} ${choice.hit.start} –`;
+    orderId = choice.hit.id;
+    console.log(`[smoke-action] path 1: re-read ${band.day} ${choice.hit.start} (order ${orderId}; ordered by an earlier run today, nothing ordered; run at ${zurichWallNow()} Zurich)`);
+  }
 
   await signIn(page, "pflegeNord");
   await page.goto("/team");
@@ -336,18 +374,24 @@ test("path 1: client orders → another team never sees it → Basel nurse takes
   await expect(page.getByTestId("shift-offer-card").filter({ hasText: when })).toHaveCount(0);
 
   await signIn(page, "pflegeBs");
-  await takeAsHerself(page, when);
+  if (choice.mode === "created") {
+    await takeAsHerself(page, when);
+  } else {
+    await reReadOwnTake(page, when, "path 1");
+  }
 
   await signIn(page, "kunde");
   await page.goto("/order");
-  await expectClientOrderCover(page, "path 1 (taken)", orderId, (list) => list.locator("li", { hasText: when }).last(),
+  const id = orderId;
+  await expectClientOrderCover(page, "path 1 (taken)", orderId,
+    (list) => (id ? list.locator(`li[data-order-id="${id}"]`) : list.locator("li", { hasText: when }).last()),
     /^Gedeckt · Person benannt, geprüft für HF$/, /^Team .+ · übernommen um \d\d:\d\d$/);
 });
 
 test("path 2: a 22:00–07:00 night taken by the nurse is one «Übernommene Schicht» card on her /field day (390 px)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, "kunde");
-  // FIELD-57014c-C3 (C3-b, path 2 only): the night 22:00–07:00 of day +1, at most one new order per Zurich night. The
+  // FIELD-57014c-C3 (C3-b): the night 22:00–07:00 of day +1, at most one new order per Zurich night. The
   // first run of a Zurich day orders it («created»); every later run that day finds the client's order in the night's
   // window and re-reads the same states without ordering («re-read»; never proof of creation). The night shape is kept.
   const night = path2Night(Date.now());
@@ -356,27 +400,16 @@ test("path 2: a 22:00–07:00 night taken by the nurse is one «Übernommene Sch
   const mode = path2Mode(await clientOrderDaysBetween(page, night.fromMs, night.toMs));
   if (mode === "created") {
     const orderId = await order(page, day, "22:00", "07:00");
-    console.log(`[smoke-action] path 2: night ${day} 22:00–07:00 created (order ${orderId ?? "id not shown"}; offset ${PATH2_NIGHT_OFFSET} of at most ${NEAR_WINDOW_DAYS})`);
+    console.log(`[smoke-action] path 2: night ${day} 22:00–07:00 created (order ${orderId ?? "id not shown"}; offset ${PATH2_NIGHT_OFFSET} of at most ${NEAR_WINDOW_DAYS}; run at ${zurichWallNow()} Zurich)`);
+  } else {
+    console.log(`[smoke-action] path 2: night ${day} 22:00–07:00 re-read (ordered by an earlier run today; nothing ordered; run at ${zurichWallNow()} Zurich)`);
   }
 
   await signIn(page, "pflegeBs");
   if (mode === "created") {
     await takeAsHerself(page, when);
   } else {
-    // Re-read: the nurse's card of that night on /team. A night an earlier run ordered but did not take (it stopped
-    // between the two steps) is taken here and named; otherwise it must read «Übernommen» by her, as after a take.
-    await page.goto("/team");
-    const card = page.getByTestId("shift-offer-card").filter({ hasText: when });
-    await expect(card, "path 2 (re-read): the night's offer card of the nurse").toHaveCount(1);
-    const tag = (await card.getByTestId("shift-offer-tag").textContent())?.trim();
-    if (tag === "Neues Angebot") {
-      console.log(`[smoke-action] path 2: night ${day} 22:00–07:00 re-read, not yet taken: taken now`);
-      await takeAsHerself(page, when);
-    } else {
-      console.log(`[smoke-action] path 2: night ${day} 22:00–07:00 re-read (ordered by an earlier run today; nothing ordered)`);
-      await expect(card.getByTestId("shift-offer-tag")).toHaveText("Übernommen");
-      await expect(card.getByTestId("shift-offer-line")).toHaveText(/^Ihr habt diese Schicht übernommen\. Es geht: \S/);
-    }
+    await reReadOwnTake(page, when, "path 2");
   }
 
   await page.goto(`/field?datum=${day}`);
@@ -546,59 +579,75 @@ test("path 5: the home orders a gap externally, the Basel nurse takes it, the ho
     await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
   }
   // The nurse must be free that day: any client order (a path-1 /order order is no gap order) excludes the day.
-  // ORDER-CAP OC6 path (C1): the start walks forward window by window (GET /api/order/days, days only); then the used
-  // days of exactly the weeks the loop may search (PATH5_MAX_WEEKS weeks from the start week), never the whole list.
+  // ORDER-CAP OC6 path (C1): the used days of exactly the weeks the loop may search (PATH5_MAX_WEEKS weeks), never the
+  // whole list. FIELD-57014c-C3 (C3-a + C3-b, PO option A; design note §7): one gap order per GAP_ORDER_CYCLE_DAYS, from
+  // the anchor day + 7. The anchor's first run orders the first Rhein 2 Früh gap free of client orders («created»);
+  // every later run finds that order's cell first and re-reads it («re-read»; never proof of creation).
   const readDays = clientOrderDays(page);
-  // STG-SMK-P5: start at the first day free of client orders. FIELD-57014c-C3 (C3-a): from +NEAR_WINDOW_DAYS instead of
-  // the run-number offset 120 + 7·n, so the path-5 orders lie near and age out (paths 1 and 2 now stay on day +1 and +2).
-  let week = weekStart(await path5StartDayPaged(Date.now(), NEAR_WINDOW_DAYS, readDays));
+  const { anchor, fromOffset } = gapOrderAnchor(Date.now(), PATH5_ANCHOR_RESIDUE);
+  const fromDay = zurichDay(Date.now(), fromOffset);
+  let week = weekStart(fromDay);
   const used = await readDays(week, addDays(week, 7 * PATH5_MAX_WEEKS));
-  let pick: string | null = null;
+  let target: ReturnType<typeof gapOrderTarget> = null;
   for (let tries = 0; ; tries++) {
-    // HEIM-VIEWS: the Rhein 2 week; a gap without an order is a Früh box with status gap and no order mark.
+    // HEIM-VIEWS: the Rhein 2 week; every Früh box (a gap, or a box with an order mark).
     await page.goto(`/heim?ansicht=woche&datum=${week}`);
     await openStationWeek(page, week, "Rhein 2");
-    const candidates = await page.locator('[data-testid="heim-week-cell"][data-station="Rhein 2"][data-shift="F"][data-status="gap"]:not([data-order])')
-      .evaluateAll((els) => els.map((e) => e.getAttribute("data-date") ?? ""));
-    pick = path5GapDay(candidates, used);
-    if (pick) break;
+    const cells: GapCell[] = await page.locator('[data-testid="heim-week-cell"][data-station="Rhein 2"][data-shift="F"]')
+      .evaluateAll((els) => els.map((e) => ({ date: e.getAttribute("data-date") ?? "", status: e.getAttribute("data-status") ?? "", order: e.getAttribute("data-order") })));
+    target = gapOrderTarget(cells, used, fromDay);
+    if (target) break;
     expect(tries, `staging-smoke path 5: no Rhein 2 Früh gap free of client orders in ${PATH5_MAX_WEEKS} weeks`).toBeLessThan(PATH5_MAX_WEEKS - 1);
     week = addDays(week, 7);
   }
-  const day = pick;
+  const day = target.date;
   const cellOf = () => shiftCell(page, day, "Rhein 2", "F");
-  await openShift(page, day, "Rhein 2", "F");
-  await clickAndSettle(page, cellOf().getByTestId("heim-prepare-order"));
-  await expect(page.getByTestId("heim-message")).toHaveText("Auftrag vorbereitet, noch nicht gesendet. Bitte prüfen und senden.");
-  const review = page.getByTestId("heim-order-review");
-  const postcode = review.getByTestId("heim-order-postcode");
-  if ((await postcode.inputValue()) === "") await postcode.selectOption("4051");
-  for (const box of await review.getByTestId("heim-order-tag").all()) if (await box.isChecked()) await box.uncheck();
-  await review.locator('[data-testid="heim-order-tag"][value="C1"]').check();
-  // STG-SMK-P5-GRADE (staging-smoke 47023833435 on 15cebcfd, root cause #2120 7367383920): the picked gap can be a
-  // headcount gap whose grade is already present; `institution_prepare_gap_order` (0183) then fixes no grade and the
-  // review shows an empty «Stufe» select, so «Prüfen» runs no preview and no «Senden» appears. The home chooses HF
-  // there, as paths 6 and 9 do; when the grade is fixed the review names it and it must be HF. Test code only.
-  const grade = review.getByTestId("heim-order-grade");
-  if ((await grade.count()) > 0) {
-    console.log(`staging-smoke path 5: ${day} Rhein 2 F has no fixed grade (headcount gap); the home chooses HF`);
-    await grade.selectOption("nurse_hf_fh");
-  } else {
-    await expect(review.getByTestId("heim-order-review-grade")).toHaveText(/^HF /);
-  }
-  await clickAndSettle(page, review.getByTestId("heim-order-check"));
-  // UXR-269: wait for the checked screen (its summary names C1 only) before «Senden».
-  await expect(review.getByTestId("heim-order-send-summary")).toHaveText(/Tätigkeiten: C1 · [^,]*$/);
-  await expect(review.getByTestId("heim-order-sentence")).toContainText("Schichtauftrag · HF · ");
-  await clickAndSettle(page, review.getByTestId("heim-order-send"));
-  await expect(page.getByTestId("heim-message")).toHaveText("Auftrag gesendet: Angebot an alle passenden Teams gleichzeitig.");
-  await openShift(page, day, "Rhein 2", "F");
-  await expect(cellOf().getByTestId("heim-cell-order")).toHaveAttribute("data-code", "A");
-  await expect(cellOf().getByTestId("heim-prepare-order")).toHaveCount(0);
-  const orderId = await cellOf().getByTestId("heim-cell-order").getAttribute("data-order-id");
+  console.log(`[smoke-action] path 5: ${target.mode} ${day} Rhein 2 F (anchor ${anchor}, from +${fromOffset}; run at ${zurichWallNow()} Zurich)`);
+  let orderId: string | null;
+  if (target.mode === "created") {
+    await openShift(page, day, "Rhein 2", "F");
+    await clickAndSettle(page, cellOf().getByTestId("heim-prepare-order"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Auftrag vorbereitet, noch nicht gesendet. Bitte prüfen und senden.");
+    const review = page.getByTestId("heim-order-review");
+    const postcode = review.getByTestId("heim-order-postcode");
+    if ((await postcode.inputValue()) === "") await postcode.selectOption("4051");
+    for (const box of await review.getByTestId("heim-order-tag").all()) if (await box.isChecked()) await box.uncheck();
+    await review.locator('[data-testid="heim-order-tag"][value="C1"]').check();
+    // STG-SMK-P5-GRADE (staging-smoke 47023833435 on 15cebcfd, root cause #2120 7367383920): the picked gap can be a
+    // headcount gap whose grade is already present; `institution_prepare_gap_order` (0183) then fixes no grade and the
+    // review shows an empty «Stufe» select, so «Prüfen» runs no preview and no «Senden» appears. The home chooses HF
+    // there, as paths 6 and 9 do; when the grade is fixed the review names it and it must be HF. Test code only.
+    const grade = review.getByTestId("heim-order-grade");
+    if ((await grade.count()) > 0) {
+      console.log(`staging-smoke path 5: ${day} Rhein 2 F has no fixed grade (headcount gap); the home chooses HF`);
+      await grade.selectOption("nurse_hf_fh");
+    } else {
+      await expect(review.getByTestId("heim-order-review-grade")).toHaveText(/^HF /);
+    }
+    await clickAndSettle(page, review.getByTestId("heim-order-check"));
+    // UXR-269: wait for the checked screen (its summary names C1 only) before «Senden».
+    await expect(review.getByTestId("heim-order-send-summary")).toHaveText(/Tätigkeiten: C1 · [^,]*$/);
+    await expect(review.getByTestId("heim-order-sentence")).toContainText("Schichtauftrag · HF · ");
+    await clickAndSettle(page, review.getByTestId("heim-order-send"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Auftrag gesendet: Angebot an alle passenden Teams gleichzeitig.");
+    await openShift(page, day, "Rhein 2", "F");
+    await expect(cellOf().getByTestId("heim-cell-order")).toHaveAttribute("data-code", "A");
+    await expect(cellOf().getByTestId("heim-prepare-order")).toHaveCount(0);
+    orderId = await cellOf().getByTestId("heim-cell-order").getAttribute("data-order-id");
 
-  await signIn(page, "pflegeBs");
-  await takeAsHerself(page, `${deDate(day)} 07:00`);
+    await signIn(page, "pflegeBs");
+    await takeAsHerself(page, `${deDate(day)} 07:00`);
+  } else {
+    // Re-read: «A» (sent, not yet taken: an earlier run stopped before the take) is taken now and named; «G» is read with
+    // the nurse's «Übernommen» card; any other state of the anchor's order fails named (never a second order).
+    if (target.code !== "A" && target.code !== "G") {
+      throw new Error(`staging-smoke path 5: C3-b: the anchor's order on ${day} reads «${target.code}», neither sent («A») nor covered («G»); nothing is ordered`);
+    }
+    await openShift(page, day, "Rhein 2", "F");
+    orderId = await cellOf().getByTestId("heim-cell-order").getAttribute("data-order-id");
+    await signIn(page, "pflegeBs");
+    await reReadOwnTake(page, `${deDate(day)} 07:00`, "path 5");
+  }
 
   await signIn(page, "kunde");
   await openShift(page, day, "Rhein 2", "F");
@@ -943,66 +992,80 @@ test("path 9: the home orders a split gap as one order, the nurse takes it, /fie
     await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
   }
   await ensureSplitType(page, CODE, TIMES);
-  // ORDER-CAP OC6 path (C1): the start walks forward window by window (GET /api/order/days, days only); then the used
-  // days of exactly the weeks the loop may search (PATH5_MAX_WEEKS weeks from the start week), never the whole list.
+  // ORDER-CAP OC6 path (C1): the used days of exactly the weeks the loop may search (PATH5_MAX_WEEKS weeks), never the
+  // whole list. FIELD-57014c-C3 (C3-a + C3-b, PO option A; design note §7): as path 5, one split-gap order per
+  // GAP_ORDER_CYCLE_DAYS from the anchor day + 7, on anchor days two days apart from path 5's (any client order excludes
+  // a day, so paths 5 and 9 never share one). «created» on the anchor's first run, «re-read» on every later run.
   const readDays = clientOrderDays(page);
-  // STG-SMK-P5: the same forward start as path 5, so the path-9 weeks cannot fall behind the used front either.
-  // FIELD-57014c-C3 (C3-a): from +NEAR_WINDOW_DAYS instead of 900 + 7·n (any client order on a day excludes it, so
-  // paths 5 and 9 never share a day).
-  let week = weekStart(await path5StartDayPaged(Date.now(), NEAR_WINDOW_DAYS, readDays));
+  const { anchor, fromOffset } = gapOrderAnchor(Date.now(), PATH9_ANCHOR_RESIDUE);
+  const fromDay = zurichDay(Date.now(), fromOffset);
+  let week = weekStart(fromDay);
   const used = await readDays(week, addDays(week, 7 * PATH5_MAX_WEEKS));
-  let pick: string | null = null;
+  let target: ReturnType<typeof gapOrderTarget> = null;
   let station: string | null = null;
   for (let tries = 0; ; tries++) {
-    // HEIM-VIEWS: the station week of each station; a split gap without an order is a GS box with status gap and no
-    // order mark (only the rule's station has the gap; e2e 140274278408).
+    // HEIM-VIEWS: the station week of each station; every GS box (a gap, or a box with an order mark; only the rule's
+    // station has the gap; e2e 140274278408).
     await page.goto(`/heim?ansicht=woche&datum=${week}`);
     const stations = await stationChoices(page);
     for (const name of stations) {
       await openStationWeek(page, week, name);
-      const candidates = await page.locator(`[data-testid="heim-week-cell"][data-station="${name}"][data-shift="${CODE}"][data-status="gap"]:not([data-order])`)
-        .evaluateAll((els) => els.map((e) => e.getAttribute("data-date") ?? ""));
-      pick = path5GapDay(candidates, used);
-      if (pick) { station = name; break; }
+      const cells: GapCell[] = await page.locator(`[data-testid="heim-week-cell"][data-station="${name}"][data-shift="${CODE}"]`)
+        .evaluateAll((els) => els.map((e) => ({ date: e.getAttribute("data-date") ?? "", status: e.getAttribute("data-status") ?? "", order: e.getAttribute("data-order") })));
+      target = gapOrderTarget(cells, used, fromDay);
+      if (target) { station = name; break; }
     }
-    if (pick) break;
+    if (target) break;
     expect(tries, `staging-smoke path 9: no ${CODE} gap free of client orders in ${PATH5_MAX_WEEKS} weeks`).toBeLessThan(PATH5_MAX_WEEKS - 1);
     week = addDays(week, 7);
   }
-  const day = pick;
+  const day = target.date;
   const at = station!;
   const cellOf = () => shiftCell(page, day, at, CODE);
-  await openShift(page, day, at, CODE);
-  await expect(cellOf()).toHaveCount(1);
-  await expect(cellOf().getByTestId("heim-split-no-order")).toHaveCount(0);
-  await clickAndSettle(page, cellOf().getByTestId("heim-prepare-order"));
-  await expect(page.getByTestId("heim-message")).toHaveText("Auftrag vorbereitet, noch nicht gesendet. Bitte prüfen und senden.");
-  const review = page.getByTestId("heim-order-review");
-  await expect(review.getByTestId("heim-order-review-shift")).toContainText(TIMES);
-  const postcode = review.getByTestId("heim-order-postcode");
-  if ((await postcode.inputValue()) === "") await postcode.selectOption("4051");
-  const grade = review.getByTestId("heim-order-grade");
-  if ((await grade.count()) > 0) await grade.selectOption("nurse_hf_fh");
-  for (const box of await review.getByTestId("heim-order-tag").all()) if (await box.isChecked()) await box.uncheck();
-  await review.locator('[data-testid="heim-order-tag"][value="C1"]').check();
-  await clickAndSettle(page, review.getByTestId("heim-order-check"));
-  // UXR-269: «Senden» only on the checked screen (redirect with geprueft=1); with the tags prefilled by an earlier
-  // order a summary is already shown before «Prüfen» (e2e 140278327659: «Geändert nach dem Prüfen»).
-  await page.waitForURL(/[?&]geprueft=1/);
-  await expect(review.getByTestId("heim-order-prefill-hint")).toHaveCount(0);
-  await expect(review.getByTestId("heim-order-send-summary")).toHaveText(/Tätigkeiten: C1 · [^,]*$/);
-  await expect(review.getByTestId("heim-order-sentence")).toContainText(`${BOTH} (8 Std. 30 Min.)`);
-  await clickAndSettle(page, review.getByTestId("heim-order-send"));
-  await expect(page.getByTestId("heim-message")).toHaveText("Auftrag gesendet: Angebot an alle passenden Teams gleichzeitig.");
-  await openShift(page, day, at, CODE);
-  await expect(cellOf().getByTestId("heim-cell-order")).toHaveAttribute("data-code", "A");
-
-  await signIn(page, "pflegeBs");
-  await page.goto("/team");
   const when = `${deDate(day)} 07:00`;
-  await expect(page.getByTestId("shift-offer-card").filter({ hasText: when }).last().getByTestId("shift-offer-sentence"))
-    .toContainText(`${BOTH} (8 Std. 30 Min.)`);
-  await takeAsHerself(page, when);
+  console.log(`[smoke-action] path 9: ${target.mode} ${day} ${at} ${CODE} (anchor ${anchor}, from +${fromOffset}; run at ${zurichWallNow()} Zurich)`);
+  if (target.mode === "created") {
+    await openShift(page, day, at, CODE);
+    await expect(cellOf()).toHaveCount(1);
+    await expect(cellOf().getByTestId("heim-split-no-order")).toHaveCount(0);
+    await clickAndSettle(page, cellOf().getByTestId("heim-prepare-order"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Auftrag vorbereitet, noch nicht gesendet. Bitte prüfen und senden.");
+    const review = page.getByTestId("heim-order-review");
+    await expect(review.getByTestId("heim-order-review-shift")).toContainText(TIMES);
+    const postcode = review.getByTestId("heim-order-postcode");
+    if ((await postcode.inputValue()) === "") await postcode.selectOption("4051");
+    const grade = review.getByTestId("heim-order-grade");
+    if ((await grade.count()) > 0) await grade.selectOption("nurse_hf_fh");
+    for (const box of await review.getByTestId("heim-order-tag").all()) if (await box.isChecked()) await box.uncheck();
+    await review.locator('[data-testid="heim-order-tag"][value="C1"]').check();
+    await clickAndSettle(page, review.getByTestId("heim-order-check"));
+    // UXR-269: «Senden» only on the checked screen (redirect with geprueft=1); with the tags prefilled by an earlier
+    // order a summary is already shown before «Prüfen» (e2e 140278327659: «Geändert nach dem Prüfen»).
+    await page.waitForURL(/[?&]geprueft=1/);
+    await expect(review.getByTestId("heim-order-prefill-hint")).toHaveCount(0);
+    await expect(review.getByTestId("heim-order-send-summary")).toHaveText(/Tätigkeiten: C1 · [^,]*$/);
+    await expect(review.getByTestId("heim-order-sentence")).toContainText(`${BOTH} (8 Std. 30 Min.)`);
+    await clickAndSettle(page, review.getByTestId("heim-order-send"));
+    await expect(page.getByTestId("heim-message")).toHaveText("Auftrag gesendet: Angebot an alle passenden Teams gleichzeitig.");
+    await openShift(page, day, at, CODE);
+    await expect(cellOf().getByTestId("heim-cell-order")).toHaveAttribute("data-code", "A");
+
+    await signIn(page, "pflegeBs");
+    await page.goto("/team");
+    await expect(page.getByTestId("shift-offer-card").filter({ hasText: when }).last().getByTestId("shift-offer-sentence"))
+      .toContainText(`${BOTH} (8 Std. 30 Min.)`);
+    await takeAsHerself(page, when);
+  } else {
+    // Re-read (as path 5): «A» is taken now and named, «G» is read with her «Übernommen» card, anything else fails named.
+    if (target.code !== "A" && target.code !== "G") {
+      throw new Error(`staging-smoke path 9: C3-b: the anchor's order on ${day} reads «${target.code}», neither sent («A») nor covered («G»); nothing is ordered`);
+    }
+    await signIn(page, "pflegeBs");
+    await page.goto("/team");
+    await expect(page.getByTestId("shift-offer-card").filter({ hasText: when }).last().getByTestId("shift-offer-sentence"))
+      .toContainText(`${BOTH} (8 Std. 30 Min.)`);
+    await reReadOwnTake(page, when, "path 9");
+  }
   await page.goto(`/field?datum=${day}`);
   // R6 fix (staging-smoke 46780992723): a take of an earlier run on the same day, ended when the R6 maintenance withdrew
   // its order, still shows as «Nicht mehr deine Schicht» by design; only this run's active cards are counted (one each).
