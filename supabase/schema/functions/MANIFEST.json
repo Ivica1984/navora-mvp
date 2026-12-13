@@ -729,7 +729,8 @@
         "not (select private.access_ended((select auth.uid())))",
         "p.ends_at >= k.at - interval '30 days'",
         "facts as materialized (",
-        "private.order_client_state_on(p.id, k.at"
+        "private.order_client_state_on(p.id, k.at",
+        "mine as materialized"
       ]
     },
     {

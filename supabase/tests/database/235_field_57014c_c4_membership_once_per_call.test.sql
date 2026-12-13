@@ -20,7 +20,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(17);
+select plan(19);
 
 set local statement_timeout = '300s';
 
@@ -128,6 +128,52 @@ from unnest(array['field_visits', 'field_since_last', 'field_quality', 'field_sa
 -- the qualification rule, kept per step as in FIELD-57014d D2, and outside C4 (non-goal: no qualification change).
 select is(pg_temp.growth('team_open_visits'), 'access_ended +24',
           'C4: team_open_visits adds no membership check per visit; only the QUAL1-10 step keeps one access_ended per visit');
+-- 2. Scope 2: client_orders() reads the caller's client accounts once per call (C2 shape), plan-independent ------------
+insert into auth.users (id, email) values ('00000000-0000-4000-a235-000000000006', 'f57014c4-235-client@navora.test');
+insert into public.client_accounts (id, organization_id, display_name, client_kind) values
+  ('00000000-0000-4000-a235-0000000000a1', '00000000-0000-4000-b000-000000000019', 'Haushalt 235 (synthetisch)', 'household');
+insert into public.client_account_members (client_account_id, user_id) values
+  ('00000000-0000-4000-a235-0000000000a1', '00000000-0000-4000-a235-000000000006');
+create temp table made (r jsonb);
+grant all on made to authenticated;
+select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-a235-000000000006', 'role', 'authenticated')::text, true);
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-a235-000000000006', true);
+set local role authenticated;
+insert into made select public.confirm_client_order('00000000-0000-4000-a235-0000000000a1', pg_temp.d1() + 6, time '08:00',
+  time '12:00', '4102', 'fage_efz', array['C1'], array['C1'], null, 'dddd0000-0000-4000-8235-000000000001'::uuid);
+-- one order, then 30 more (copies as the table owner, as pgTAP 231 section 6)
+create temp table cl (k text primary key, n bigint, rows_out int);
+grant all on cl to authenticated;
+insert into cl select 'one', 0, count(*) from public.client_orders();
+reset role;
+select set_config('request.jwt.claims', '', true);
+select set_config('request.jwt.claim.sub', '', true);
+insert into public.partner_requests
+select (jsonb_populate_record(b, jsonb_build_object('id', pg_temp.v(500 + i),
+          'starts_at', b.starts_at + make_interval(days => i), 'ends_at', b.ends_at + make_interval(days => i)))).*
+from public.partner_requests b, generate_series(1, 30) i
+where b.id = (select (r ->> 'order_id')::uuid from made);
+create function pg_temp.client_calls() returns bigint language plpgsql as $$
+declare before bigint := pg_temp.calls('is_client_member'); n int;
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-a235-000000000006', 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-a235-000000000006', true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.client_orders();
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claim.sub', '', true);
+  insert into cl values ('many', pg_temp.calls('is_client_member') - before, n);
+  return pg_temp.calls('is_client_member') - before;
+end $$;
+select cmp_ok(pg_temp.client_calls(), '<=', 1::bigint,
+              'C4 scope 2: client_orders() checks the client membership at most once (one account) for 31 orders');
+select ok((select rows_out from cl where k = 'many') = (select rows_out from cl where k = 'one') + 30
+          and pg_get_functiondef('public.client_orders()'::regprocedure)
+                ~ 'mine as materialized \(\s*select m\.client_account_id from public\.client_account_members m\s+where m\.user_id = \(select auth\.uid\(\)\) and private\.is_client_member\(m\.client_account_id\)\)'
+          and pg_get_functiondef('public.client_orders()'::regprocedure) ~ 'p\.client_account_id in \(select mine\.client_account_id from mine\)',
+          'C4 scope 2: client_orders() returns all 31 orders and reads the accounts in a materialized CTE (plan-independent)');
+
 select diag('helper calls per read (small -> large): ' || (
   select string_agg(s.name || '.' || s.fn || ' ' || s.n || '->' || l.n, ' ' order by s.name, s.fn)
   from cnt s join cnt l on l.name = s.name and l.fn = s.fn and l.lbl = 'large'
