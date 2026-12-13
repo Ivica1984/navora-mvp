@@ -22,7 +22,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(22);
+select plan(24);
 
 set local statement_timeout = '300s';
 
@@ -663,6 +663,31 @@ select is(regexp_replace(regexp_replace(btrim((select prosrc from pg_proc where 
           btrim(regexp_replace((select prosrc from pg_proc where oid = 'private.reads_visit_in(uuid, uuid[], uuid[])'::regprocedure),
                                '\n *--[^\n]*', '', 'g')),
           '(3) reads_visit_in is the text of the unchanged reads_visit with only is_org_member / is_team_member read as = any(...)');
+
+-- (3b) The granted bulk entry points called directly, as a caller with direct SQL could (eng review on #2563, 00:09):
+-- membership is computed inside from auth.uid(), so no argument widens what she gets.
+create temp table bulk (who text, k text, out text);
+insert into bulk
+select w, 'facts', pg_temp.rd(w, format('private.observation_facts(%L::uuid[])',
+                                        (select array_agg(o.id) from public.visit_observations o where o.id::text like '00000000-0000-4000-f236-%')))
+from pg_temp.users() w
+union all
+select w, 'places', pg_temp.rd(w, 'private.take_visit_places(''2000-01-01''::date, ''2100-01-01''::date)')
+from pg_temp.users() w;
+select is((select string_agg(b.k || ':' || b.who, ', ' order by b.k, b.who) from bulk b
+           where b.who in (select pg_temp.closed()) and b.out <> ''), null,
+          '(3b) observation_facts(all ids) and take_visit_places(any range) give nothing to ended, foreign, client and outside callers');
+select ok((select array_agg(substring(x from '^\(([0-9a-f-]{36}),') order by 1)
+           from regexp_split_to_table((select b.out from bulk b where b.who = 'rn' and b.k = 'facts'), E'\n') x)
+            = (select array_agg(o.id::text order by o.id::text) from public.visit_observations o
+               where o.id::text like '00000000-0000-4000-f236-%' and o.team_id = '00000000-0000-4000-a000-000000000101')
+          and (select count(*) from public.visit_observations o where o.id::text like '00000000-0000-4000-f236-%'
+                 and o.team_id <> '00000000-0000-4000-a000-000000000101') > 0
+          and (select b.out from bulk b where b.who = 'rn' and b.k = 'places') <> ''
+          and not exists (select 1 from regexp_split_to_table((select b.out from bulk b where b.who = 'rn' and b.k = 'places'), E'\n') x
+                          join public.care_visits v on v.id = substring(x from '^\(([0-9a-f-]{36}),')::uuid
+                          where v.responsible_user_id is distinct from pg_temp.u('rn')),
+          '(3b) the Nord nurse gets exactly her own team''s observations (not the Mitte one) and only her own take places, whatever she passes');
 
 -- (4) Catalogue ----------------------------------------------------------------------------------------------------------
 select is((select string_agg(p.proname, ', ' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
