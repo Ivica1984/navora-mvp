@@ -8,7 +8,7 @@ import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, freeDayOffsetPaged, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDayPaged, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, awaitGuardedStored, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, path23Slots, type FieldCardFacts, type BusyMinutes, type Role } from "./target";
+import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, path5GapDay, path5StartDayPaged, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path2Night, path2Mode, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, awaitGuardedStored, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, path23Slots, type FieldCardFacts, type BusyMinutes, type Role } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
 // `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
@@ -18,7 +18,8 @@ import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13
 //      22:00 – 07:00 (CI original tests/e2e/bk-e1b-take-card.spec.ts at 390 px).
 // Only what a person sees is asserted, never a person's name or a count of orders (staging data grow with every run;
 // the second Basel nurse of the CI seed does not exist on staging). Each run writes two synthetic orders and two takes
-// on staging, on the first days without any client order (freeDayOffset, read in the app); they are synthetic by construction (demo accounts, Testheim Rhein).
+// on staging inside the near window of FIELD-57014c-C3 (path 1: a free 10-minute slot on day +1; path 2: the night of
+// day +1, ordered once per Zurich night), read free in the app; they are synthetic by construction (demo accounts, Testheim Rhein).
 // Path 3 (BK-f) below. Not here: the colleague and absence paths, BK-e1c after midnight (needs a started visit at night).
 
 const accounts = smokeAccounts(process.env);
@@ -314,11 +315,19 @@ test("staging is up and each demo account can sign in", async ({ page }) => {
 
 test("path 1: client orders → another team never sees it → Basel nurse takes it → client reads «Gedeckt»", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
-  await signIn(page, "kunde");
+  // FIELD-57014c-C3 (C3-a): a 10-minute slot on day +1, free of the nurse's busy times (every take card counts, as for
+  // path 23) and of the client's orders (GET /api/order/days over the slot), instead of the first free whole day from
+  // +40. The order ages out the next day, so path-1 orders no longer pile up (STG-SMK-GROWTH). Every assertion is kept.
   const now = Date.now();
-  const day = zurichDay(now, await freeDayOffsetPaged(now, 40, clientOrderDays(page)));
-  const when = `${deDate(day)} 07:00`;
-  const orderId = await order(page, day, "07:00", "15:30");
+  const nearDay = zurichDay(now, PATH1_DAY_OFFSET);
+  const nurseBusy = await nurseBusyOn(page, nearDay, "path 1", path23BusyFromFieldCards);
+  await signIn(page, "kunde");
+  const { day, from, to } = await smokeNearSlotSearch(now, PATH1_DAY_OFFSET, async (fromMs, toMs) =>
+    overlapsBusyMinutes(nearDay, nurseBusy, fromMs, toMs) || (await clientOrderDaysBetween(page, fromMs, toMs)).size > 0);
+  console.log(`[smoke-action] path 1: near slot ${day} ${from}–${to} (offset ${PATH1_DAY_OFFSET} of at most ${NEAR_WINDOW_DAYS})`);
+  // The start followed by « –» names this order only: a contiguous slot's sentence ends at the same time.
+  const when = `${deDate(day)} ${from} –`;
+  const orderId = await order(page, day, from, to);
   await expectClientOrderCover(page, "path 1 (placed)", orderId, (list) => list.locator("li", { hasText: when }).last(), /^Noch nicht gedeckt/);
 
   await signIn(page, "pflegeNord");
@@ -338,13 +347,37 @@ test("path 1: client orders → another team never sees it → Basel nurse takes
 test("path 2: a 22:00–07:00 night taken by the nurse is one «Übernommene Schicht» card on her /field day (390 px)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, "kunde");
-  const now = Date.now();
-  const day = zurichDay(now, await freeDayOffsetPaged(now, 75, clientOrderDays(page), 2));
-  const when = `${deDate(day)} 22:00`;
-  await order(page, day, "22:00", "07:00");
+  // FIELD-57014c-C3 (C3-b, path 2 only): the night 22:00–07:00 of day +1, at most one new order per Zurich night. The
+  // first run of a Zurich day orders it («created»); every later run that day finds the client's order in the night's
+  // window and re-reads the same states without ordering («re-read»; never proof of creation). The night shape is kept.
+  const night = path2Night(Date.now());
+  const day = night.day;
+  const when = `${deDate(day)} 22:00 –`;
+  const mode = path2Mode(await clientOrderDaysBetween(page, night.fromMs, night.toMs));
+  if (mode === "created") {
+    const orderId = await order(page, day, "22:00", "07:00");
+    console.log(`[smoke-action] path 2: night ${day} 22:00–07:00 created (order ${orderId ?? "id not shown"}; offset ${PATH2_NIGHT_OFFSET} of at most ${NEAR_WINDOW_DAYS})`);
+  }
 
   await signIn(page, "pflegeBs");
-  await takeAsHerself(page, when);
+  if (mode === "created") {
+    await takeAsHerself(page, when);
+  } else {
+    // Re-read: the nurse's card of that night on /team. A night an earlier run ordered but did not take (it stopped
+    // between the two steps) is taken here and named; otherwise it must read «Übernommen» by her, as after a take.
+    await page.goto("/team");
+    const card = page.getByTestId("shift-offer-card").filter({ hasText: when });
+    await expect(card, "path 2 (re-read): the night's offer card of the nurse").toHaveCount(1);
+    const tag = (await card.getByTestId("shift-offer-tag").textContent())?.trim();
+    if (tag === "Neues Angebot") {
+      console.log(`[smoke-action] path 2: night ${day} 22:00–07:00 re-read, not yet taken: taken now`);
+      await takeAsHerself(page, when);
+    } else {
+      console.log(`[smoke-action] path 2: night ${day} 22:00–07:00 re-read (ordered by an earlier run today; nothing ordered)`);
+      await expect(card.getByTestId("shift-offer-tag")).toHaveText("Übernommen");
+      await expect(card.getByTestId("shift-offer-line")).toHaveText(/^Ihr habt diese Schicht übernommen\. Es geht: \S/);
+    }
+  }
 
   await page.goto(`/field?datum=${day}`);
   const cards = page.getByRole("article", { name: /22:00 – 07:00/ });
@@ -516,8 +549,9 @@ test("path 5: the home orders a gap externally, the Basel nurse takes it, the ho
   // ORDER-CAP OC6 path (C1): the start walks forward window by window (GET /api/order/days, days only); then the used
   // days of exactly the weeks the loop may search (PATH5_MAX_WEEKS weeks from the start week), never the whole list.
   const readDays = clientOrderDays(page);
-  // STG-SMK-P5: start at the first day free of client orders from the run-number offset (paths 1 and 2 fill days forward).
-  let week = weekStart(await path5StartDayPaged(Date.now(), 120 + 7 * (offsets.day - 40), readDays));
+  // STG-SMK-P5: start at the first day free of client orders. FIELD-57014c-C3 (C3-a): from +NEAR_WINDOW_DAYS instead of
+  // the run-number offset 120 + 7·n, so the path-5 orders lie near and age out (paths 1 and 2 now stay on day +1 and +2).
+  let week = weekStart(await path5StartDayPaged(Date.now(), NEAR_WINDOW_DAYS, readDays));
   const used = await readDays(week, addDays(week, 7 * PATH5_MAX_WEEKS));
   let pick: string | null = null;
   for (let tries = 0; ; tries++) {
@@ -913,7 +947,9 @@ test("path 9: the home orders a split gap as one order, the nurse takes it, /fie
   // days of exactly the weeks the loop may search (PATH5_MAX_WEEKS weeks from the start week), never the whole list.
   const readDays = clientOrderDays(page);
   // STG-SMK-P5: the same forward start as path 5, so the path-9 weeks cannot fall behind the used front either.
-  let week = weekStart(await path5StartDayPaged(Date.now(), 900 + 7 * (offsets.day - 40), readDays));
+  // FIELD-57014c-C3 (C3-a): from +NEAR_WINDOW_DAYS instead of 900 + 7·n (any client order on a day excludes it, so
+  // paths 5 and 9 never share a day).
+  let week = weekStart(await path5StartDayPaged(Date.now(), NEAR_WINDOW_DAYS, readDays));
   const used = await readDays(week, addDays(week, 7 * PATH5_MAX_WEEKS));
   let pick: string | null = null;
   let station: string | null = null;

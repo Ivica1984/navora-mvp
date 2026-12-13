@@ -506,6 +506,69 @@ export async function path5StartDayPaged(nowMs: number, from: number, readDays: 
 export const PATH5_MAX_WEEKS = 26;
 
 /**
+ * FIELD-57014c-C3 (STG-SMK-GROWTH; PO decision 2026-12-13 00:39 in brief FIELD-57014c.md, design note
+ * docs/engineering/FIELD-57014c-C3_DESIGN.md). No product path ends a taken smoke order (no client cancellation of a
+ * person, HD.md §3), and paths 1 and 2 used to take the first whole day free of client orders from +40 / +75, so with
+ * r runs a day their front moved forward r − 1 days a day and «upcoming» never aged out (baseline §1.3 (C): 1 134
+ * upcoming on the smoke client). From C3 the order paths place their orders inside a near window from tomorrow:
+ * - path 1 (C3-a): a 10-minute slot on day +1 (PATH1_DAY_OFFSET), free of the nurse's busy times and of client orders;
+ * - path 2 (C3-b): the night 22:00–07:00 of day +1 (PATH2_NIGHT_OFFSET); at most one new order per Zurich night, every
+ *   other run of that day re-reads it;
+ * - paths 5 and 9 (C3-a): their week search starts at the first day free of client orders from +NEAR_WINDOW_DAYS.
+ * Why path 1 stays on day +1 and does not use the whole window: paths 24 and 26 take the first day of +2.. on which the
+ * nurse holds no take at all (`path24Days`, `path26Days`, a whole-day rule for `member_take_window`). Takes spread over
+ * +2..+7 would leave them no day. Test code only; no `src/`, no `supabase/` change.
+ */
+export const NEAR_WINDOW_DAYS = 7;
+export const PATH1_DAY_OFFSET = 1;
+export const PATH2_NIGHT_OFFSET = 1;
+
+/** Path 1 slots: from 07:00 (after a night take of the evening before) to 22:00 (path 2's night of the same day). */
+export const PATH1_FIRST_MINUTE = 7 * 60;
+export const PATH1_LAST_END = 22 * 60;
+
+/**
+ * C3-a path 1: the first 10-minute slot of day `+dayOffset` (Zurich), from PATH1_FIRST_MINUTE, ending by PATH1_LAST_END,
+ * on which `isBusy` reads nothing (the caller checks the nurse's busy minutes and the client's orders over the slot's
+ * instants, as path 3). A refusal with a named reason when the day is full, never a skip and never another day.
+ */
+export async function smokeNearSlotSearch(
+  nowMs: number,
+  dayOffset: number,
+  isBusy: (fromMs: number, toMs: number) => Promise<boolean>,
+): Promise<{ day: string; from: string; to: string }> {
+  if (!Number.isInteger(dayOffset) || dayOffset < 1 || dayOffset > NEAR_WINDOW_DAYS) {
+    throw new RangeError(`smokeNearSlotSearch: the day must lie inside the near window +1..+${NEAR_WINDOW_DAYS}`);
+  }
+  const day = zurichDay(nowMs, dayOffset);
+  for (let start = PATH1_FIRST_MINUTE; start + SLOT_MINUTES <= PATH1_LAST_END; start += SLOT_MINUTES) {
+    const fromMs = Math.min(...zurichInstants(day, start));
+    const toMs = Math.max(...zurichInstants(day, start + SLOT_MINUTES));
+    if (!(await isBusy(fromMs, toMs))) return { day, from: hhmm(start), to: hhmm(start + SLOT_MINUTES) };
+  }
+  throw new Error(`staging-smoke path 1: Vorbedingung fehlt: kein freier 10-Minuten-Slot am ${day} zwischen ${hhmm(PATH1_FIRST_MINUTE)} und ${hhmm(PATH1_LAST_END)} (Aufträge und Übernahmen belegen den Tag)`);
+}
+
+/**
+ * C3-b path 2: the night of one run, day `+PATH2_NIGHT_OFFSET` 22:00 to the next day 07:00 (Zurich), as instants for
+ * GET /api/order/days. The window spans the widest instants of both wall times (clock change read widest).
+ */
+export function path2Night(nowMs: number): { day: string; fromMs: number; toMs: number } {
+  const day = zurichDay(nowMs, PATH2_NIGHT_OFFSET);
+  const next = zurichDay(nowMs, PATH2_NIGHT_OFFSET + 1);
+  return { day, fromMs: Math.min(...zurichInstants(day, 22 * 60)), toMs: Math.max(...zurichInstants(next, 7 * 60)) };
+}
+
+/**
+ * C3-b path 2: «created» when the client holds no order in the night's window (this run orders it), «re-read» when she
+ * does (an earlier run of the same Zurich day ordered it; this run asserts its states and orders nothing). A re-read run
+ * never counts as proof of creation; the `[smoke-action]` line names the mode.
+ */
+export function path2Mode(nightDays: ReadonlySet<string>): "created" | "re-read" {
+  return nightDays.size === 0 ? "created" : "re-read";
+}
+
+/**
  * HD-3b-F-MONAT-STG path 18 (brief HEIM-DP-R R1): the shift codes one cell of the month grid shows (`monthCode` in
  * src/features/home-plan/rules.ts): «F», «(F)» (assigned, does not count), «F!» (rule warning), «F/N», «A» (absent),
  * «A (F)». An empty cell has none. Read from what the home lead sees, never from the database.
