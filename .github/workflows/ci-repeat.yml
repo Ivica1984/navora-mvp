@@ -345,6 +345,11 @@ jobs:
       - name: Playwright
         if: steps.scope.outputs.full == 'true'
         run: scripts/ci-step.sh e2e npx playwright test
+      # E2E-ERRCTX (PO 2026-12-13 06:39): a failed test's page snapshot (test-results/**/error-context.md) goes into
+      # this log, secrets redacted, so a red run can be classified without the artifact. Diagnostic only: exits 0.
+      - name: Page snapshots of failed tests (E2E-ERRCTX)
+        if: failure() && steps.scope.outputs.full == 'true'
+        run: node scripts/e2e-error-context.mjs test-results
       - name: Run-day guard (did the Zurich day change during the run?)
         if: always() && steps.scope.outputs.full == 'true'
         run: scripts/ci-e2e-day-guard.sh check
