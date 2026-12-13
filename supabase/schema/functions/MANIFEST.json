@@ -328,9 +328,8 @@
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''",
-        "private.access_ended(p_user)",
-        "private.has_qualification(p_team, p_user)",
-        "private.is_registered_nurse(p_team, p_user)"
+        "private.may_perform_visit_on(",
+        "null)"
       ]
     },
     {
@@ -1902,7 +1901,8 @@
         "SET search_path TO ''",
         "access_ended",
         "LEAVE1-3",
-        "my_open_orgs("
+        "my_open_orgs(",
+        "private.qual_may_perform_in_on("
       ]
     },
     {
@@ -1962,7 +1962,28 @@
       "name": "private.qual_may_perform_in",
       "required": [
         "SECURITY DEFINER",
-        "SET search_path TO ''"
+        "SET search_path TO ''",
+        "private.qual_may_perform_in_on(p_visit, p_team, p_user, null)"
+      ]
+    },
+    {
+      "name": "private.may_perform_visit_on",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "coalesce(p_open, not private.access_ended(p_user))",
+        "private.has_qualification(p_team, p_user)",
+        "private.is_registered_nurse(p_team, p_user)"
+      ]
+    },
+    {
+      "name": "private.qual_may_perform_in_on",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "coalesce(p_open, not private.access_ended(p_user))",
+        "private.qual_check(",
+        "private.may_perform_visit_on("
       ]
     }
   ]

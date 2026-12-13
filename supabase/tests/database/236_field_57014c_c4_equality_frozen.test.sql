@@ -29,6 +29,38 @@ set local statement_timeout = '300s';
 create schema c4_old;
 
 -- Frozen copies (generated from git; c4_old.* replaces every reference to a changed helper) ----------------------------
+-- frozen: private.may_perform_visit at b7d5dcb3
+CREATE FUNCTION c4_old.may_perform_visit(p_team uuid, p_user uuid, p_minutes_b integer, p_needs_assessment boolean)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select private.user_in_team(p_team, p_user)
+     and not private.access_ended(p_user)  -- LEAVE1-14 (ADR-091)
+     and private.has_qualification(p_team, p_user)  -- ADM2-6 (ADR-114)
+     and (not (coalesce(p_minutes_b, 0) > 0 or coalesce(p_needs_assessment, false))
+          or private.is_registered_nurse(p_team, p_user))
+$function$;
+
+-- frozen: private.qual_may_perform_in (dumped from the database before the change)
+CREATE FUNCTION c4_old.qual_may_perform_in(p_visit uuid, p_team uuid, p_user uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select case
+    when coalesce(o.simulation, false) then
+      p_user is not null and private.user_in_team(p_team, p_user) and not private.access_ended(p_user)
+      and not exists (select 1 from private.qual_check(v.id, p_user) c
+                      where c.result not in ('allowed_own', 'allowed_delegated'))
+    else c4_old.may_perform_visit(p_team, p_user, v.planned_minutes_b, v.is_needs_assessment)
+  end
+  from public.care_visits v join public.organizations o on o.id = v.organization_id
+  where v.id = p_visit
+$function$;
+
 -- frozen: private.observation_authorship at b7d5dcb3 (= D2 head 85191e3b; dumped from the database after all migrations)
 CREATE FUNCTION c4_old.observation_authorship(p_observation_id uuid)
  RETURNS TABLE(author_id uuid, recorded_at timestamp with time zone)
@@ -407,7 +439,7 @@ with me as (select (select auth.uid()) as uid,
          case when k.uid = (select uid from me) then 'me'
               when k.uid is not null then coalesce(private.member_name(o.organization_id, k.uid), 'Teammitglied') end,
          k.uid is not null and k.uid = (select uid from me),
-         private.qual_may_perform_in(o.id, o.team_id, (select uid from me)) /* QUAL1-10 */
+         c4_old.qual_may_perform_in(o.id, o.team_id, (select uid from me)) /* QUAL1-10 */
            and private.adm2_in_contract(o.organization_id, (select uid from me), o.visit_date) /* ADM2-11 */
            and not private.member_absent_during(o.team_id, (select uid from me), lower(o.iv), upper(o.iv)),
          (select min(x.time_start) from public.care_visits x
@@ -649,12 +681,28 @@ select w, 'take_place', v.id, pg_temp.owner_as(w, format('select * from private.
        pg_temp.owner_as(w, format('select * from c4_old.take_visit_place(%L)', v.id))
 from pg_temp.users() w cross join public.care_visits v
 where v.id::text like '00000000-0000-4000-e236-%' or v.order_take_id is not null;
+insert into wr
+select w, 'qual_may_perform_in:' || t.team, v.id,
+       pg_temp.owner_as('rn', format('select private.qual_may_perform_in(%L, %L, %L)', v.id, t.team, pg_temp.u(w))),
+       pg_temp.owner_as('rn', format('select c4_old.qual_may_perform_in(%L, %L, %L)', v.id, t.team, pg_temp.u(w)))
+from pg_temp.users() w cross join public.care_visits v
+cross join (values ('00000000-0000-4000-a000-000000000101'::uuid), ('00000000-0000-4000-a000-000000000102'::uuid)) t(team)
+where v.id::text like '00000000-0000-4000-e236-%'
+union all
+select w, 'may_perform_visit:' || t.team, null,
+       pg_temp.owner_as('rn', format('select private.may_perform_visit(%L, %L, %s, %s)', t.team, pg_temp.u(w), b.m, b.n)),
+       pg_temp.owner_as('rn', format('select c4_old.may_perform_visit(%L, %L, %s, %s)', t.team, pg_temp.u(w), b.m, b.n))
+from pg_temp.users() w
+cross join (values ('00000000-0000-4000-a000-000000000101'::uuid), ('00000000-0000-4000-a000-000000000102'::uuid)) t(team)
+cross join (values (0, 'false'), (20, 'false'), (0, 'true')) b(m, n);
 select is((select string_agg(w.k || ':' || w.who || ':' || w.id, ', ') from wr w where w.now_out is distinct from w.old_out), null,
-          '(3) observation_authorship, observation_qualification_missing, take_visit_place and reads_visit_in(sets) answer as before, every user');
+          '(3) observation_authorship, observation_qualification_missing, take_visit_place, reads_visit_in(sets), qual_may_perform_in and may_perform_visit answer as before');
 select ok((select count(distinct w.now_out) from wr w where w.k = 'reads_visit') = 2
           and exists (select 1 from wr w where w.k = 'qual_missing' and w.now_out = '(t)')
           and exists (select 1 from wr w where w.k = 'authorship' and w.now_out <> '')
           and exists (select 1 from wr w where w.k = 'take_place' and w.who = 'rn' and w.now_out like '%4102%')
+          and exists (select 1 from wr w where w.k like 'qual_may_perform_in:%' and w.now_out = '(t)')
+          and exists (select 1 from wr w where w.k like 'qual_may_perform_in:%' and w.who = 'ended' and w.now_out = '(f)')
           and exists (select 1 from cmp c where c.rd = 'field_visits' and c.who = 'rn' and c.now_out like '%4102%'),
           '(3) positive control: reads_visit true and false, OBS1-1 marker true, authorship and the take place (4102) returned');
 select is(regexp_replace(regexp_replace(btrim((select prosrc from pg_proc where oid = 'private.reads_visit(uuid)'::regprocedure)),
@@ -697,9 +745,10 @@ select is((select string_agg(p.proname, ', ' order by p.proname) from pg_proc p 
           '(4) the five new helpers are security definer with an empty search_path');
 select is((select string_agg(p.proname || ':' || r, ', ' order by p.proname, r) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            cross join unnest(array['anon', 'authenticated', 'service_role']) r
-           where n.nspname = 'private' and p.proname in ('my_open_orgs', 'my_open_teams', 'reads_visit_in')
+           where n.nspname = 'private' and p.proname in ('my_open_orgs', 'my_open_teams', 'reads_visit_in',
+                                                         'may_perform_visit_on', 'qual_may_perform_in_on')
              and has_function_privilege(r, p.oid, 'execute')), null,
-          '(4) my_open_orgs, my_open_teams and reads_visit_in are owner only: no app role can hand in or read the sets');
+          '(4) my_open_orgs, my_open_teams, reads_visit_in and the two QUAL1-10 _on bodies are owner only: no app role can pass p_open or the sets');
 select is((select string_agg(p.proname || ':' || r || ':' || has_function_privilege(r, p.oid, 'execute'), ', ' order by p.proname, r)
            from pg_proc p join pg_namespace n on n.oid = p.pronamespace cross join unnest(array['anon', 'authenticated']) r
            where n.nspname = 'private' and p.proname in ('observation_facts', 'take_visit_places')),

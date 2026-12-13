@@ -128,13 +128,15 @@ select is((select count(*)::int from pg_proc p
                            'public.change_absence(uuid, boolean, date, time without time zone, uuid)'::regprocedure,
                            'private.aig1_apply_visit_responsible(uuid, uuid, uuid, uuid)'::regprocedure,
                            'private.plan3_lines(uuid, date, boolean)'::regprocedure)
-             and p.prosrc like '%private.qual_may_perform_in(%'), 5,
+             -- FIELD-57014c-C4: team_open_visits asks the one body private.qual_may_perform_in_on (LEAVE1 already checked)
+             and p.prosrc ~ 'private\.qual_may_perform_in(_on)?\('), 5,
   'QUAL1-10: take, the open list, ABS1 re-assignment, the AIG1 confirm and the PLAN3 proposal ask qual_may_perform_in');
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname in ('public', 'private')
              and p.prosrc ~ 'may_perform_visit\([^)]*planned_minutes_b'
              and p.oid <> 'private.qual_may_perform(uuid, uuid)'::regprocedure
-             and p.oid <> 'private.qual_may_perform_in(uuid, uuid, uuid)'::regprocedure), 0,
+             and p.oid <> 'private.qual_may_perform_in(uuid, uuid, uuid)'::regprocedure
+             and p.oid <> 'private.qual_may_perform_in_on(uuid, uuid, uuid, boolean)'::regprocedure), 0,
   'QUAL1-10: no path asks the old visit rule directly any more (only the fallback inside the one function)');
 
 -- 3. Backstop: the hand path (S1, S2, S4, S7) --------------------------------------------------------------------------------------

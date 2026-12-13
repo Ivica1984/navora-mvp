@@ -34,7 +34,9 @@ with me as (select (select auth.uid()) as uid,
          case when k.uid = (select uid from me) then 'me'
               when k.uid is not null then coalesce(private.member_name(o.organization_id, k.uid), 'Teammitglied') end,
          k.uid is not null and k.uid = (select uid from me),
-         private.qual_may_perform_in(o.id, o.team_id, (select uid from me)) /* QUAL1-10 */
+         -- FIELD-57014c-C4: p_open = true, because this reader returned above if the caller's access has ended (same
+         -- caller, same statement snapshot); the QUAL1-10 rule itself is unchanged and still decides.
+         private.qual_may_perform_in_on(o.id, o.team_id, (select uid from me), true) /* QUAL1-10 */
            and private.adm2_in_contract(o.organization_id, (select uid from me), o.visit_date) /* ADM2-11 */
            and not private.member_absent_during(o.team_id, (select uid from me), lower(o.iv), upper(o.iv)),
          (select min(x.time_start) from public.care_visits x

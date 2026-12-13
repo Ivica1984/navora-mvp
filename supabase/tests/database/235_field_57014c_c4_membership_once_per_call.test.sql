@@ -10,7 +10,7 @@
 --   field_notes                access_ended +1537, is_org_member +768, is_team_member +768 (handover pairs x authorship)
 --   field_since_last, field_quality, field_safety_alerts, field_safety_alert_history, field_door_notes
 --                              access_ended +48, is_org_member +24, is_team_member +24 (reads_visit +24 where called)
---   team_open_visits           access_ended +48, is_org_member +24
+--   team_open_visits           access_ended +48, is_org_member +24 (24 of the access checks from the QUAL1-10 step)
 --   field_visits               access_ended +24, take_visit_place +24 (field_visits itself is invoker; RLS uses rls_)
 -- Already constant on the base and kept constant (regression guard): field_countersign_queue, field_visit_status_notes,
 -- team_visit_alerts, team_case_assessments, my_team_invoice_drafts.
@@ -123,11 +123,10 @@ from unnest(array['field_visits', 'field_since_last', 'field_quality', 'field_sa
                   'field_door_notes', 'field_notes', 'field_countersign_queue',
                   'field_visit_status_notes', 'team_visit_alerts', 'team_case_assessments', 'my_team_invoice_drafts']) n;
 
--- team_open_visits (a /team read): the membership checks no longer grow. One access_ended per added visit remains, from
--- private.qual_may_perform_in (QUAL1-10, the caller's per-visit qualification step with its own LEAVE1-3 check). That is
--- the qualification rule, kept per step as in FIELD-57014d D2, and outside C4 (non-goal: no qualification change).
-select is(pg_temp.growth('team_open_visits'), 'access_ended +24',
-          'C4: team_open_visits adds no membership check per visit; only the QUAL1-10 step keeps one access_ended per visit');
+-- team_open_visits (a /team read): founder 2026-12-14 (relayed on #2563): also the QUAL1-10 step reads LEAVE1 once
+-- (private.qual_may_perform_in_on with p_open = true after the reader's own LEAVE1-3 return), so nothing grows.
+select is(pg_temp.growth('team_open_visits'), 'none',
+          'C4: team_open_visits calls the membership and LEAVE1 helpers as often with 24 more visits (QUAL1-10 step included)');
 -- 2. Scope 2: client_orders() reads the caller's client accounts once per call (C2 shape), plan-independent ------------
 insert into auth.users (id, email) values ('00000000-0000-4000-a235-000000000006', 'f57014c4-235-client@navora.test');
 insert into public.client_accounts (id, organization_id, display_name, client_kind) values

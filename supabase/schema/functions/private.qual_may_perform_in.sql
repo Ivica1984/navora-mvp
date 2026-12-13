@@ -8,15 +8,8 @@ CREATE OR REPLACE FUNCTION private.qual_may_perform_in(p_visit uuid, p_team uuid
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select case
-    when coalesce(o.simulation, false) then
-      p_user is not null and private.user_in_team(p_team, p_user) and not private.access_ended(p_user)
-      and not exists (select 1 from private.qual_check(v.id, p_user) c
-                      where c.result not in ('allowed_own', 'allowed_delegated'))
-    else private.may_perform_visit(p_team, p_user, v.planned_minutes_b, v.is_needs_assessment)
-  end
-  from public.care_visits v join public.organizations o on o.id = v.organization_id
-  where v.id = p_visit
+  -- FIELD-57014c-C4: wrapper; the rule body is private.qual_may_perform_in_on, which checks LEAVE1 itself (null).
+  select private.qual_may_perform_in_on(p_visit, p_team, p_user, null)
 $function$;
 
 revoke all on function private.qual_may_perform_in(p_visit uuid, p_team uuid, p_user uuid) from public, anon, authenticated, service_role;
