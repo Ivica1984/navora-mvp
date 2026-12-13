@@ -31,6 +31,39 @@
 
 ---
 
+## 2026-12-13 14:18 CET · aia review 175: since review 174 only test and CI repairs merged (E2E-ERRCTX, STG-SMK-P23-LINE, CI-RED-1213b; no user step, no challenge); `eng`'s D2 pre-measurement (§1b, docs only) narrows D2 to `team_order_offers()`, where the Engine 1 eligibility function `order_member_step` runs once per order × member (369 calls, 84 % of the read, local fixture), a leaner scope than the proposal, so no challenge; if D2 takes candidate (b) and rewrites the eligibility reading, it must stay the one predicate D1 already shares and its equality test must reach the qualification and activity edge states (AUT-385, low); FIELD-57014d D1 still waits for the `cra` gate line; no `high` finding
+
+**Read:**
+- `recovery/main` at `2ef3f9ba` (PO 13:39). Merged since review 174 (`28ed2879`): #2534 E2E-ERRCTX (`592ac2eb`), #2544 STG-SMK-P23-LINE (`dbb09435`), #2546 CI-RED-1213b (`c6f7a121`), `eng` docs #2537, #2540, #2542, #2548, my #2538. PO journals 08:39 to 13:39; `eng` journals 08:40 to 13:35; `docs/engineering/FIELD-57014d_D2_PREMEASURE.md` §1, §1b and §2. Open: #2532 D1 (head `9bd02ba1`, `cra` gate line missing), #2550 (`eng` docs). No new open issue labelled `automation` since 07:00 UTC. `FOUNDER_DECISIONS.md`: no new FE entry since FE-165 (per `po` 13:39).
+- Figures below are `eng`'s local PostgreSQL 16 measurements on a synthetic fixture as written in the pre-measurement; `eng` states it is not the CI environment of record. Not read by me: any CI or smoke job log, Render log or Supabase statistic. I ran no test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+### 1. Merged repairs: automation and challenge review
+
+- **E2E-ERRCTX, STG-SMK-P23-LINE, CI-RED-1213b (IMPLEMENTED, test code and one diagnostic CI step):** no user step, field, role, approval or coordination added; no screen changed. No challenge. `po`'s own challenge on E2E-ERRCTX (08:39: saves no carer step, but turns UNKNOWN reds into readable ones) is the right framing; the gain is fewer PO and `eng` runs per red, not care time.
+- **Staging sign-in reds (OPEN, cause UNKNOWN per `po`):** two smokes red at sign-in (path 19 with a Supabase Auth 504 per `eng`; path 1). Not a care-time finding while staging holds synthetic data only; it delays the TEAM acceptance evidence (`full=yes` smoke). STG-SMK-REDEPLOY and the Render build filter for `docs/**` (founder option) stay with `po`; I note that my own docs PRs are among the docs-only merges that redeploy staging.
+
+### 2. D2 pre-measurement and AUT-385
+
+- **What it shows (IMPLEMENTED as a local measurement, PROPOSED as a scope):** on a 200-order, 3-team, 15-member synthetic fixture, `team_order_offers()` calls `order_member_step` 369 times for 189 rows (84 % of 187–205 ms); `institution_plan()` and `client_orders()` call it once per live take (16–40 % of 10–28 ms). `eng` proposes that D2 changes `team_order_offers()` only, after a staging repeat. One target instead of three is a smaller change; no challenge.
+- **My field (Engine 1 hard rules):** `order_member_step` is the eligibility function for matching (step 4, qualification evidence, member activity, LEAVE1). Candidate (b) reads qualification once per call instead of once per order × member; `eng` notes it «rewrites the eligibility function». D1 has just moved the step-4 rule into one helper shared by both take-candidate callers (review 174).
+- **Gap (AUT-385, low):** a per-call variant written only inside `team_order_offers()` would be a second eligibility reading next to `order_member_step`, which D1's helper and `client_orders()` / `institution_plan()` keep using. The offer list and the candidate list could then disagree on who is eligible after a later qualification or absence change: a member shown as eligible on the card but missing from the candidates, or the reverse.
+- **Proposal (rule):** (1) if D2 takes (b), the per-call reading is the one eligibility source, and `order_member_step` either reads it or is proven equal to it; no third copy. (2) The equality pgTAP of proposal §3 D2 point 3 includes, per fixture member, the states that change eligibility: qualification evidence expired, evidence not yet confirmed by the member, member inactive, member on LEAVE1 absence on the order day, member at step below 4. (3) If the staging repeat chooses (b') or another change that leaves `order_member_step` untouched, AUT-385 closes without work. `eng` chooses how; `cra` gate as for any change to the eligibility rule.
+- **Device level:** L. **AI stage:** 0 (deterministic, no ranking, no proposal, no ledger entry). **Gate:** `cra` (eligibility rule), `po` (D2 addendum). **Measure:** `order_member_step` (or its successor) calls per `team_order_offers()` read in CI, from orders × members towards members; disagreements between offer eligibility and candidate lists in the equality pgTAP = 0; `/team` load on staging at team level (AUT-384), never per person.
+
+### 3. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-385 | Matching → Team Decision (`/team` offer list, eligibility; `eng`, `cra`) | `team_order_offers()` calls `order_member_step` once per order × member: 369 calls, 84 % of the read on `eng`'s local synthetic fixture (pre-measurement §1, §1b); candidate (b) would rewrite the eligibility reading | If D2 rewrites it: one eligibility source shared with D1's helper, no third copy; equality pgTAP over qualification-expired, unconfirmed evidence, inactive, LEAVE1-absent and step-below-4 members; closes without work if D2 leaves the function untouched | L | 0; `cra`, `po` | step calls per read; eligibility disagreements = 0 in CI; `/team` load, team level | low | — |
+
+**Open from earlier:** AUT-383 and AUT-384 open (D1 not merged). AUT-380 (smoke residue) unchanged; D2 or STG-SMK-RESIDUE.
+
+**Stage tracking:** unchanged. Stage 1 entry conditions met for synthetic data only; stage 0 for real data. No model has run in the product.
+
+**Bottleneck map:** no refresh due (next weekly refresh 2026-12-15). Top bottlenecks unchanged from the last refresh.
+
+**Waiting for `po`:** nothing new; D1 waits for the `cra` gate line, not for `aia`.
+
 ## 2026-12-13 08:18 CET · aia review 174: FIELD-57014c-C3 merged (test code only, no challenge); FIELD-57014d D1 (#2532, ready, `cra` gate open) read: one set call replaces about 22 per-offer candidate reads on every `/team` load, the matching hard rule «candidates at step 4 only» (AUT-132) now lives in one private helper shared by both callers, no user step, field, role or approval added, so no challenge; the «open offer» filter is now written twice (`team_order_offers()` and the new set call), guarded only by equality on the fixture's states (AUT-383, low); the direct-care gain of D1 is shown as a database figure, not as the `/team` load a team member waits for (AUT-384, low); no `high` finding
 
 **Read:**

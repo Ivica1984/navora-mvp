@@ -1315,6 +1315,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Proposed (AUT-383, low):** the «open offer» filter, now written twice, kept in step by a header line or a containment pgTAP. **(AUT-384, low):** D1's gain reported as `/team` load on staging at team level.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**One eligibility source if D2 rewrites it (`aia` 2026-12-13 14:18, review 175):**
+- **Read (PROPOSED, `eng` D2 pre-measurement, docs only):** `order_member_step`, the Engine 1 eligibility function, runs once per order × member only in `team_order_offers()`; `eng` proposes D2 for that reader only. Repairs E2E-ERRCTX, STG-SMK-P23-LINE, CI-RED-1213b merged without control change.
+- **Proposed (AUT-385, low):** if D2 rewrites the eligibility reading, it stays one source shared with D1's helper, with an equality pgTAP over the states that change eligibility.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1491,3 +1496,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-12 20:17 | `aia` | §12: block «Access check once per query, residue without deletion»: FIELD-57014c brief read without control change; `rls_` helpers confined to RLS policies covered by the restrictive LEAVE1 policy (AUT-379); residue without deletion (AUT-380). No agent added or removed |
 | 2026-12-13 02:17 | `aia` | §12: block «Re-read is not creation, closing AUT-379»: A5 merged, AUT-379 closed; C3 option A read without control change; creation proof per commit (AUT-381); clock-border smoke cases (AUT-382). No agent added or removed |
 | 2026-12-13 08:18 | `aia` | §12: block «One eligibility predicate for take candidates»: FIELD-57014d D1 read without control change; AUT-381, AUT-382 closed; twin «open offer» filter kept in step (AUT-383); `/team` load as the gain measure (AUT-384). No agent added or removed |
+| 2026-12-13 14:18 | `aia` | §12: block «One eligibility source if D2 rewrites it»: D2 pre-measurement read without control change; one eligibility source and edge-state equality test if D2 rewrites `order_member_step` (AUT-385). No agent added or removed |
