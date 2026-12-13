@@ -149,3 +149,16 @@ C3 is its own test-instrument item (answer (2) above). Contract:
 6. **Gate:** none while only `tests/`, `scripts/` and docs change; any `src/` or `supabase/` change makes it a `cra` gate. Feature work on C3 may start now (C1 + C2 is merged; one package in build).
 
 AI label: no model; fixed rules (RLS, LEAVE1, CGR-224, OC2) on synthetic data.
+
+### PO decision on C3 scope after the measurement (2026-12-13 01:39; signal FE-105 (1) (d); `eng` question on #2522)
+
+Point 5 of the contract above said the `order_client_state` measurement decides whether C3-b is needed for more paths. `eng` measured (read-only, 2026-12-13, [comment on #2522](https://github.com/Ivica1984/navora-mvp/pull/2522)): an ended taken order costs about 6–12× an upcoming one (2.5–5.2 ms against 0.43 ms), and `client_orders()` keeps ended orders 30 days. C3-a alone would turn every path-1 run into a dearer ended row in the client list; paths 5 and 9 are not bounded by C3-a.
+
+Decision: **option A.**
+1. **C3-b for paths 1, 5 and 9 as well as path 2:** at most one new order per path per Zurich day (path 2: per Zurich night); every other run that day re-reads that order and asserts the same states. The log line names `created` or `re-read`; a re-read run never counts as proof of creation (unchanged).
+2. **Confirmed deviations (§6.2 of the design note):** path 1 stays on day +1 (paths 24 and 26 need a day in +2..+7 free of the nurse's takes); path 2's re-read identifies its night by the unique slot instead of the order id. Condition: if the slot lookup finds zero or more than one order, the run fails with a named message and never creates a second order silently.
+3. **Unchanged:** every assertion kept; no deletion or rewrite of residue; C3-c stays outside; acceptance = design note §4 points 1–5 with the counts read for four paths; gate none while only `tests/`, `scripts/` and docs change.
+4. Option C (measure for a week first) not chosen: the measurement already shows the direction, and the cost of A is only that a re-read run does not repeat the creation step, as already accepted for path 2.
+
+AI label: no model; test code and fixed rules (RLS, LEAVE1, CGR-224, OC2) on synthetic data.
+
