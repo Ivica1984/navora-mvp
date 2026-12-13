@@ -15,11 +15,12 @@
 -- (4) CGR-356: an order whose take was released and that is offered again to the same team in a new round has
 --     candidates; the offer row of the earlier round of another team gives none. AUT-383: every pair of
 --     team_take_candidates() is an open row of team_order_offers() for the same caller.
+-- (3b) The institution_plan() path: the wrapper private.order_client_state = frozen copy per order and moment; catalogue pin.
 -- Pinned clock. Synthetic data only; rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(19);
+select plan(23);
 
 set local statement_timeout = '300s';
 
@@ -681,6 +682,30 @@ join (values (pg_temp.t(1), pg_temp.u(1)), (pg_temp.t(2), pg_temp.u(11))) m(team
 select is((select count(*)::int from otc_cmp where new_ is distinct from old_), 0,
           '(3) order_take_candidates() = frozen copy for every offered (order, team)');
 select cmp_ok((select count(*)::int from otc_cmp where cardinality(new_) > 0), '>', 5, 'positive control: candidate rows exist');
+
+-- (3b) institution_plan() path (PO 2026-12-13 21:39 on #2558): institution_plan() is not changed by D2; it reaches the rule
+-- only through the wrapper private.order_client_state(order, at), which passes (null, null) so the step reads the facts
+-- itself. The array path above (client_orders()) does not cover that wrapper, so compare it here against the frozen copy
+-- for every fixture order at three moments (now, between the copies, after all copies ended), and pin that
+-- institution_plan() still calls the wrapper (a later change to the array path must be compared again).
+select pg_temp.as_owner();
+create temp table ocs_cmp as
+select p.id as order_id, at_,
+       array(select row(s.*)::text from private.order_client_state(p.id, at_) s) as new_,
+       array(select row(s.*)::text from d2_old.order_client_state(p.id, at_) s) as old_,
+       (select s.cover_state from d2_old.order_client_state(p.id, at_) s limit 1) as st
+from public.partner_requests p,
+     unnest(array[private.now(), timestamptz '2026-12-06 12:00:00+01', timestamptz '2026-12-30 12:00:00+01']) at_
+where p.id = pg_temp.oid('f') or p.id in (select pg_temp.fo(g) from generate_series(1, 30) g);
+select is((select count(*)::int from ocs_cmp), 19 * 3, 'fixture: 19 orders x 3 moments compared on the wrapper path');
+select is((select count(*)::int from ocs_cmp where new_ is distinct from old_), 0,
+          '(3b) private.order_client_state (wrapper, institution_plan path) = frozen copy for every order and moment');
+select ok(exists (select 1 from ocs_cmp where st = 'covered') and exists (select 1 from ocs_cmp where st = 'open')
+          and exists (select 1 from ocs_cmp where st = 'withdrawn'),
+          'positive control: the wrapper path reads covered, open and withdrawn');
+select ok(pg_get_functiondef('public.institution_plan(uuid, date, date)'::regprocedure) like '%private.order_client_state(g.order_id, private.now())%'
+          and pg_get_functiondef('public.institution_plan(uuid, date, date)'::regprocedure) not like '%order_client_state_on%',
+          'catalogue: institution_plan() reaches the cover rule through the wrapper private.order_client_state (path compared above)');
 
 -- (4) CGR-356, AUT-383 -----------------------------------------------------------------------------------------------------------
 create temp table ttc as select * from public.team_take_candidates() where false;
