@@ -44,7 +44,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(160);
+select plan(161);
 
 -- CGR-110 (#919, ADR-162): this file evaluates SIG1 for organisation 019 (CGR-246, §10 and §13). The local stack's
 -- pg_cron job holds each organisation's SIG1 lock while it runs and cannot see this file's fixtures; taking the lock
@@ -428,15 +428,27 @@ end;
 $$;
 -- CGR-252 (PO 09:39 (2)): every refused take_visit command writes exactly one refusal row and nothing else. The audit
 -- window opens here and closes before the owner's fixture writes of §12 (asserted at the end of the §12 commands).
--- CI-RED-1213b: the window holds the rows THIS transaction wrote after it opened (`occurred_at` defaults to now(), the
--- start of this one pgTAP transaction, and no writer sets it). The local stack's pg_cron job `navora-sig1-signals`
--- (every minute) evaluates the other seeded organisations in its own session and commits its `evaluate_signals` audit
--- rows while this file runs; at READ COMMITTED they appeared after `last_id` (ci 49093931585: 12 rows, 26 instead of
--- 14). They are no write of the refused commands, so the assertion keeps its full strength for this transaction.
-create temp table aud252 as select coalesce(max(id), 0) as last_id from public.audit_events;
-create function pg_temp.w252() returns setof public.audit_events language sql stable as $$
-  select a.* from public.audit_events a where a.id > (select last_id from aud252) and a.occurred_at = now()
+-- CI-RED-1213b: the local stack's pg_cron job `navora-sig1-signals` (every minute, `private.evaluate_all_signals`)
+-- evaluates the other seeded organisations in its own session and commits `evaluate_signals` audit rows; at READ
+-- COMMITTED they fell into this window (ci 49093931585: 12 rows, 26 instead of 14). Before the window opens this file
+-- takes the SIG1 lock of every organisation (waiting form, as CGR-110 above): a run already holding one commits first,
+-- so its rows lie at or below `last_id`; every later run and page poll skips (try form) until this file rolls back.
+-- The window and its three assertions are unchanged.
+do $$
+declare o uuid;
+begin
+  for o in select x.id from public.organizations x order by x.id loop
+    perform pg_advisory_xact_lock(hashtext('navora.sig1'), hashtext(o::text));
+  end loop;
+end;
 $$;
+select is((select count(*)::int from public.organizations x
+           where not exists (select 1 from pg_locks l
+                             where l.locktype = 'advisory' and l.pid = pg_backend_pid() and l.granted and l.objsubid = 2
+                               and l.classid::text::bigint = (hashtext('navora.sig1')::bigint & 4294967295)
+                               and l.objid::text::bigint = (hashtext(x.id::text)::bigint & 4294967295))),
+          0, 'CI-RED-1213b: this file holds the SIG1 lock of every organisation, so no scheduled evaluation writes into the CGR-252 window');
+create temp table aud252 as select coalesce(max(id), 0) as last_id from public.audit_events;
 -- O2 (M2 named, taken by M1, both T1) is the live planned take visit here (O1 was released in §7).
 create temp table cov as select pg_temp.cs('o2') as before;
 select is(pg_temp.cancel('02', 'o2', 'ffff0000-0000-4000-8148-000000000060'), 'take_visit',
@@ -578,22 +590,18 @@ create function pg_temp.m_of(uid uuid) returns text language sql as $$
 $$;
 select is((select string_agg(a.command || ':' || coalesce(pg_temp.k_of(a.entity_id), '?') || ':'
                              || coalesce(pg_temp.m_of(a.actor_id), '?'), ',' order by a.id)
-           from pg_temp.w252() a),
+           from public.audit_events a where a.id > (select last_id from aud252)),
           'cancel_visit:o2:02,cancel_visit:o2:01,cancel_visit:o4:03,'
           'move_visit_to_today:o2:02,move_visit_to_today:o2:01,reschedule_visit:o2:02,reschedule_visit:o2:01,'
           'move_visit_to_today:o3:03,reschedule_visit:o3:03,remove_planned_visit:o2:02,remove_planned_visit:o2:01,'
           'take_open_visit:o2:01,propose_visit_responsible:o2:01,reschedule_visit:o4:03',
           'CGR-252: each refused take_visit command wrote exactly one row (command, visit, member), and no other row');
-select is((select count(*)::int from pg_temp.w252() a
-           where a.table_name = 'care_visits' and a.idempotency_key is null
+select is((select count(*)::int from public.audit_events a where a.id > (select last_id from aud252)
+             and a.table_name = 'care_visits' and a.idempotency_key is null
              and a.changed = '{"outcome": {"old": null, "new": "take_visit"}}'::jsonb), 14,
           'CGR-252: every refusal row is the VIS1-10 form: care_visits, outcome take_visit, no idempotency key');
-select is((select count(*)::int from pg_temp.w252()), 14,
+select is((select count(*)::int from public.audit_events a where a.id > (select last_id from aud252)), 14,
           'CGR-252: no other write was audited during the refused commands of §11 and §12');
--- Evidence only (no test): how many rows other sessions committed into the id range of the window.
-select diag('CI-RED-1213b: audit rows of other sessions in the CGR-252 id range (not written by this transaction): '
-            || (select count(*) from public.audit_events a where a.id > (select last_id from aud252)
-                  and a.occurred_at is distinct from now()));
 -- The property itself catches a moved take visit (the control is real): move O3 as the owner, check, move back.
 update public.care_visits set visit_date = date '2026-11-22' where id = (pg_temp.visit('o3') ->> 'id')::uuid;
 select is(pg_temp.cover_violations(), 'o3:0', 'cover property: a moved take visit with «gedeckt» is reported');
