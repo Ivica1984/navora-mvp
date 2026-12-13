@@ -162,3 +162,16 @@ Decision: **option A.**
 
 AI label: no model; test code and fixed rules (RLS, LEAVE1, CGR-224, OC2) on synthetic data.
 
+
+### PO decision under A4 (2026-12-13 02:39; signal FE-105 (1) (d); `eng` reports on [#2510](https://github.com/Ivica1984/navora-mvp/pull/2510#issuecomment-7663421575) 01:12 and [01:39 UTC](https://github.com/Ivica1984/navora-mvp/pull/2510#issuecomment-7663778037))
+
+A4 is triggered: after C1 + C2, two in-window smokes on `navora-staging` still failed on `57014` at a `/field` or `/team` reload (49043786950 path 3: `field_visits`, `field_since_last`, `field_quality`, `my_signals`, `team_visit_alerts`, `team_case_assessments`, `team_open_visits` timed out; 49051418378 path 2: `orders.team_offers_failed`, `bk_f.team_invoice_drafts_failed`). `po` did not re-read the logs.
+
+1. **Placement (provisional by the evidence so far):** FIELD-57014c-C4 after C3, FIELD-57014d after C4. Reason: most statements that timed out are the security-definer `/field` and team read models whose remaining cost is the per-row membership check (D2 scope); care delivery first (ties go to `/field`).
+2. **Measured share decides:** `eng` reports the A4 window share per statement for both red windows (`pg_stat_statements` delta, read-only, as in the baseline). If FIELD-57014d (lever E) carries the larger share, the order of C4 and FIELD-57014d swaps without a new PO decision; `eng` states the numbers in the report.
+3. **C4 contract** = D2 (membership once per call in `take_visit_place`, the observation functions, the other `/field` reads and the team reads, including `propose_after_absence` where it applies) plus `client_orders()` (the inlined `IN`) and CGR-355; each function whole-file `create or replace`, red first, equality pgTAP against frozen copies, guards, grants and LEAVE1 refusals kept. `eng` proposes the brief section from the measurement; `po` approves before code. Gate `cra`. C4 may be prepared as an unmerged red probe while C3 is in build; it merges only after C3 (one package in build).
+4. **Path 3 cause:** not time-of-day (the «02:00» hypothesis of 01:39 is ruled out by `eng`'s sequence), no product defect: the «Losfahren» write committed and `/field` showed its fail-closed error. No test-instrument item.
+5. **AUT-381 (`aia` 173):** point (1) adopted as an evidence rule for `po`: a post-merge or acceptance record that relies on paths 1, 2, 5 or 9 names a `created` line on a staging deploy containing the commit; a `re-read` line alone does not count. Point (2) (quota per deployed app commit) not taken now. **AUT-382:** how `eng` tests the Zurich-day key of C3-b (clock borders, clock-change nights) is `eng`'s choice inside the C3 criterion «at most one new order per path per Zurich day»; no new merge condition.
+6. **No plan or cost change** (FE-165 (b)); no signal cadence change (CRON-CADENCE stays unplaced).
+
+AI label: no model; fixed rules (RLS, LEAVE1) and test code on synthetic data.
