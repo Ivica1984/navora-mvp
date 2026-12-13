@@ -17,13 +17,12 @@
 --     reached); reads_visit_in is the text of reads_visit with only the two membership calls read as «= any(...)».
 -- (4) Catalogue: security definer, empty search_path and grants of the new helpers; every plpgsql reader keeps its
 --     LEAVE1-3 early return.
--- Known limit (OPEN, next step): no take visit in the fixture yet, so take_visit_places / take_visit_place equality is
--- not exercised here (field_visits on a take visit).
+-- The fixture includes a take visit (BK-E1B), so field_visits and take_visit_place read the take place path.
 -- Synthetic data only; rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(21);
+select plan(22);
 
 set local statement_timeout = '300s';
 
@@ -559,6 +558,23 @@ insert into public.visit_status_notes (organization_id, visit_id, kind, reason_c
   ('00000000-0000-4000-b000-000000000011', pg_temp.v(7), 'cancelled', 'client_cancelled', pg_temp.u('ca'), pg_temp.o(203)),
   ('00000000-0000-4000-b000-000000000011', pg_temp.v(22), 'cancelled', 'team_cancelled', pg_temp.u('two'), pg_temp.o(204));
 
+-- A take visit of the Nord nurse on d1 (BK-E1B): the client confirms an order, the nurse's acknowledged take writes the
+-- visit (trigger bk_e1b_take_visit); field_visits shows the order's postcode and city through take_visit_places.
+create temp table made (r jsonb);
+grant all on made to authenticated;
+select pg_temp.act_as(pg_temp.u('client'));
+set local role authenticated;
+insert into made select public.confirm_client_order('00000000-0000-4000-a236-0000000000a1', pg_temp.d0() + 1, time '17:00',
+  time '18:00', '4102', 'fage_efz', array['C1'], array['C1'], null, 'dddd0000-0000-4000-8236-000000000001'::uuid);
+reset role;
+select pg_temp.as_owner();
+insert into public.order_takes (organization_id, order_id, round, team_id, member_id, taken_by, acknowledged_at)
+select '00000000-0000-4000-b000-000000000011', (m.r ->> 'order_id')::uuid, 1, '00000000-0000-4000-a000-000000000101',
+       pg_temp.u('rn'), pg_temp.u('rn'), private.now()
+from made m;
+select ok((select count(*) from public.care_visits where order_take_id is not null and responsible_user_id = pg_temp.u('rn')
+             and visit_date = pg_temp.d0() + 1) = 1, 'fixture: the acknowledged take wrote one visit of the Nord nurse on d1');
+
 -- Access ends.
 insert into public.member_access_events (organization_id, user_id, kind, reason_code, actor_id) values
   ('00000000-0000-4000-b000-000000000011', pg_temp.u('ended'), 'ended', 'employment_ended', pg_temp.u('admin')),
@@ -627,13 +643,20 @@ union all
 select w, 'reads_visit', v.id,
        pg_temp.owner_as(w, format('select private.reads_visit_in(%L, private.my_open_orgs(), private.my_open_teams())', v.id)),
        pg_temp.owner_as(w, format('select private.reads_visit(%L)', v.id))
-from pg_temp.users() w cross join public.care_visits v where v.id::text like '00000000-0000-4000-e236-%';
+from pg_temp.users() w cross join public.care_visits v where v.id::text like '00000000-0000-4000-e236-%'
+union all
+select w, 'take_place', v.id, pg_temp.owner_as(w, format('select * from private.take_visit_place(%L)', v.id)),
+       pg_temp.owner_as(w, format('select * from c4_old.take_visit_place(%L)', v.id))
+from pg_temp.users() w cross join public.care_visits v
+where v.id::text like '00000000-0000-4000-e236-%' or v.order_take_id is not null;
 select is((select string_agg(w.k || ':' || w.who || ':' || w.id, ', ') from wr w where w.now_out is distinct from w.old_out), null,
-          '(3) observation_authorship, observation_qualification_missing and reads_visit_in(sets) answer as before, every user');
+          '(3) observation_authorship, observation_qualification_missing, take_visit_place and reads_visit_in(sets) answer as before, every user');
 select ok((select count(distinct w.now_out) from wr w where w.k = 'reads_visit') = 2
           and exists (select 1 from wr w where w.k = 'qual_missing' and w.now_out = '(t)')
-          and exists (select 1 from wr w where w.k = 'authorship' and w.now_out <> ''),
-          '(3) positive control: reads_visit is true and false, the OBS1-1 marker true once, authorship returned');
+          and exists (select 1 from wr w where w.k = 'authorship' and w.now_out <> '')
+          and exists (select 1 from wr w where w.k = 'take_place' and w.who = 'rn' and w.now_out like '%4102%')
+          and exists (select 1 from cmp c where c.rd = 'field_visits' and c.who = 'rn' and c.now_out like '%4102%'),
+          '(3) positive control: reads_visit true and false, OBS1-1 marker true, authorship and the take place (4102) returned');
 select is(regexp_replace(regexp_replace(btrim((select prosrc from pg_proc where oid = 'private.reads_visit(uuid)'::regprocedure)),
                          'private\.is_org_member\(([a-z_.]+)\)', '\1 = any(p_orgs)', 'g'),
                          'private\.is_team_member\(([a-z_.]+)\)', '\1 = any(p_teams)', 'g'),
