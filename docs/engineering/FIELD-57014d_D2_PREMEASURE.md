@@ -44,7 +44,40 @@ Two facts worth naming:
    availability `exists` over the visits, absences and takes of the smoke members, whose orders C3 has only just
    bounded) or from the instance stall of A4 §5a. **This is the open question the staging repeat decides (UNKNOWN).**
 
+## 1b. `institution_plan()` measured (IMPLEMENTED, local; `eng` scheduled run 2026-12-13 13:09)
+
+Closes the OPEN point of §1 and §3 step 2 locally. Same database type (local PostgreSQL 16 from `recovery/main`
+`aa81e9e6`, 223 migrations plus the synthetic seed), same fixture, plus `docs/engineering/d2-measure/fixture-plan.sql`:
+seed home «Testheim Rhein» `…4c1` (lead `…9e8`), one station, one shift type 08:00–12:00, a staffing rule of one
+person and no assignments, so all 42 cells of the window are gaps; each cell carries one **sent** gap order pointing at
+that day's fixture order (42 orders, 4 of them with a live take). Gap rows inserted as table owner (measurement only).
+Run: `docs/engineering/d2-measure/run-plan.sql` (rolled back).
+
+| Reader | Wall | `order_cover` calls | `order_member_step` calls | its total time | share of the read |
+|---|---:|---:|---:|---:|---:|
+| `institution_plan(…4c1, 2026-12-01, 2027-01-11)` first call | 15.3 ms | 42 | 4 | 2.4 ms | 16 % |
+| same, second call | 10.5 ms | 42 | 4 | 2.2 ms | 21 % |
+| `client_orders()` (same run, for reference) | 28.2 ms | 200 | 20 | 11.4 ms | 40 % |
+| `team_order_offers()` member M1 (same run) | 205.0 ms | — | 369 | 172.2 ms | 84 % |
+
+Reading (fact from the code, confirmed by the counts): `institution_plan` reaches `order_member_step` only through
+`private.order_cover`, at most **once per sent gap order with a live take** (one cell, one order, one take). It never
+fans out over members or offers. A whole 42-day ward window with a gap order in every cell costs about 0.1 ms per gap
+cell for the cover reading. `client_orders()` has the same shape (one step per live take, 20 of 200 orders here).
+Only `team_order_offers()` calls the step once per **order × member** (369 calls for 189 rows) and spends 84 % of its
+time there.
+
+Measurement note: a first attempt wrapped the plan in `select count(*) from (select institution_plan(…) j) z` and
+measured 0.1 ms with no callee calls: the planner drops an unused `STABLE` call from a counted subquery. The run file
+filters on the result instead; the second attempt above is the valid one.
+
 ## 2. What this means for the D2 choice (PROPOSED, not decided)
+
+**Update after §1b:** `institution_plan()` is **not** a D2 target locally (step share 16–21 % of 10–15 ms, bounded by
+one call per taken gap order). The only reader where `order_member_step` dominates is `team_order_offers()`. If the
+staging repeat agrees, the D2 addendum names one change for `team_order_offers()` only (candidate (b) or (b') below)
+and leaves `client_orders()` and `institution_plan()` untouched; `client_orders()` stays in C4 for its inlined `IN`
+(CGR-355), not for the step.
 
 - Not yet a named change. Choosing one from the local numbers alone would optimise the 0.43 ms and could miss the
   13.5 ms that only staging shows. That is exactly the guess the proposal said it would not make.
