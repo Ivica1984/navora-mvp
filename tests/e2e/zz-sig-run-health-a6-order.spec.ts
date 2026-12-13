@@ -14,7 +14,7 @@ import { RUN_LATE, RUN_LATE_TODAY } from "@/features/signals/run-health";
 // lock, CGR-325's case), the team line and the Operations line say «verzögert» live; once an evaluation commits again,
 // the deferred recorder writes today's delay and both say «heute verzögert». On /team the open P1 card stays above the
 // line in both states (DOM order and on screen).
-// The open P1 card is made the way a nurse makes one (as in signals.spec.ts): she plans a visit today at 04:10, sets
+// The open P1 card is made the way a nurse makes one (as in signals.spec.ts): she plans a visit today at 04:12, sets
 // off and finds nobody home → an untaken «Klientin öffnet nicht» (no_show, P1) for her. This file runs LAST (one
 // worker, files in name order; hence the «zz-» prefix): signals.spec.ts expects no no-show card of today at its start,
 // and a second no-show of Testfall 08 today made the later plan saves of vis1.spec.ts and vis2.spec.ts fail (e2e job
@@ -39,20 +39,26 @@ async function noHorizontalScroll(page: Page) {
 }
 
 /** A real open P1 card for the nurse: a no-show of a visit she planned today (the flow of signals.spec.ts, SIG1-3). */
+// CI-RED-1213 (e2e 150903177968 on 3d841009, run started about 04:07 Zurich): the slot was 04:10–04:40, and vis1.spec.ts
+// «Heute machen» prefills the next full 5 minutes after now with the card's 30 minutes (`prefillMoveTimes`), so a run
+// around 04:05 left a second Testfall 08 visit at 04:10–04:40 today and the card locator found two «Losfahren». A start
+// off the 5-minute grid (04:12) can never be a prefilled one; other specs plan Testfall 08 only at fixed other slots.
+const SLOT = { from: "04:12", to: "04:42" } as const;
+
 async function openNoShowCard(page: Page, day: string) {
   await page.goto("/team");
   const card = page.getByRole("article", { name: /Fall Testfall 08/ });
   await card.getByRole("button", { name: "Einsatz planen" }).click();
   const planForm = card.getByRole("form", { name: "Einsatz planen" });
   await planForm.getByLabel("Datum").fill(day);
-  await planForm.getByLabel("Von").fill("04:10");
-  await planForm.getByLabel("Bis").fill("04:40");
+  await planForm.getByLabel("Von").fill(SLOT.from);
+  await planForm.getByLabel("Bis").fill(SLOT.to);
   await planForm.getByLabel("A", { exact: true }).fill("30");
   await planForm.getByRole("button", { name: "Einsatz speichern" }).click();
-  await expect(card.getByRole("list", { name: "Geplante Einsätze" })).toContainText("04:10–04:40");
+  await expect(card.getByRole("list", { name: "Geplante Einsätze" })).toContainText(`${SLOT.from}–${SLOT.to}`);
 
   await page.goto(`/field?datum=${day}`);
-  const visit = page.getByRole("article", { name: /04:10 – 04:40, Testfall 08/ });
+  const visit = page.getByRole("article", { name: new RegExp(`${SLOT.from} – ${SLOT.to}, Testfall 08`) });
   await visit.getByRole("button", { name: "Losfahren" }).click();
   await visit.getByRole("button", { name: "Nicht angetroffen" }).click();
   await visit.getByLabel("Ja, an der Tür").check();   // DOOR1-5: required fact
