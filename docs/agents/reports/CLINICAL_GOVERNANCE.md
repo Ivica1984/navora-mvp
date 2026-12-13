@@ -16,6 +16,58 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-13 23:40 CET: gate on **#2558** FIELD-57014d D2 change (b) (qualification facts read once per call in `team_order_offers()` and `client_orders()`), head `85191e3b9136c53a344e1151d4d3ea90094f4030`
+
+Gate start by `po` (FE-089 (2), run 2026-12-13 23:39; block TEAM, FE-153). Contract: brief `docs/agents/briefs/FIELD-57014c.md` §PO decision on the D2 addendum, points 2–3; design `docs/engineering/FIELD-57014d_D2_DESIGN.md`. I add no merge condition; residuals go to named follow-up items. Gate: «Simulation, synthetic data».
+
+### What I read (read by me)
+
+Migration `20261021000227_field_57014d_d2_qual_facts_once_per_call.sql` (revoke and grant lines whole); the 17 canonical private files on the head (`member_qual_rows`, the eight `*_on`/`*_of`/`*_at` bodies, the eight wrappers) and `public.team_order_offers.sql`, `public.client_orders.sql`; my own text diff of each new body against its previous text: `order_member_step`, `order_offer_reasons`, `order_cover`, `order_client_state` from the canonical files on `recovery/main` `cbedffa7`; `qual_evidence_state` (0120), `qual_cell_for_client`, `qual_activity_orderable`, `member_activity_ok` (0133), the last definitions in the migrations. `public.institution_plan.sql` on `recovery/main` (all calls into the changed path). pgTAP 233 (assertion lines), 234 (header, fixture comment, sections 1, 2, 3, 3b, 4 whole), 157 (diff: guard rows of all 17 private functions). `eng`'s diff comment on #2558 and journals 18:52, 21:12, 22:45. CI on `85191e3b` read from the API: six check runs `success` (`app`, `db`, `e2e`, `ui-screenshots`, `staging`, `codeql`); `db` job 151248446847 log read: `234_field_57014d_…` ok, «All tests successful», `Files=228, Tests=9845`, `Result: PASS`, no `not ok` line. I ran no test.
+
+### Review questions and answers (IMPLEMENTED on the head)
+
+**(a) Each body is the previous body apart from the passed-in facts.** Yes, by my own diff (not only `eng`'s comment). The only changed lines are the signature, the read of `public.member_qualification_evidence` replaced by `unnest(p_ev)` with the same organisation/user/requirement filter (`qual_evidence_state_of`), `private.qual_matrix_version()` replaced by `p_version`/`ver` (`qual_cell_for_client_at`, `member_activity_ok_on`), the nested calls renamed to their `_on`/`_at`/`_of` variant with the facts passed on, one `ev := coalesce(p_ev, member_qual_rows(array[p_user_id]))` line in `order_member_step_on` and the declare lines of `member_activity_ok_on`, comments, and revoke lines that now also name `service_role` (stricter than 0120/0133). Conditions, thresholds, step numbers, cell values, the CR-180 strictest-context reading and the availability part of the step (lines after the activity check) are unchanged. Each wrapper is one line that passes `(null, null)` or the current version; `null` means «read here». pgTAP 234 (1), (2), (3), (3b) compare against frozen copies of the whole previous path.
+
+**(b) Can a member missing from the passed rows read as anything but «missing»?** No, by code: `qual_evidence_state_of` filters `unnest(p_ev)`; no row gives `not exists (select 1 from e)` → `'missing'` → `order_member_step_on` returns 1 (not eligible; never 4). `member_qual_rows` returns `'{}'` for no rows (never `null`), so a passed empty array is not silently replaced by a fresh read. Coverage of the two readers is complete by text: `team_order_offers()` passes the rows of every member of the caller's teams (`me`), and both the caller's step and `order_offer_reasons_on` ask only about members of `f.team_id ∈ me`; `client_orders()` passes every member holding a live take on any order of the caller's client accounts (a superset of what `order_cover_on` reads, same statement snapshot). pgTAP 234 (2) proves it for member 4 (no evidence row at all) on both paths. **Gap:** no assertion passes an incomplete array that omits a member who *has* verified evidence; the fail-closed reading is shown by code only (CGR-357 (i)). The failure direction is safe for eligibility (no false «eligible», `take_order` re-checks through the wrapper), but on the client side it would read «nicht mehr gedeckt»/open (a false alarm) and on the team side no candidate (a shift that looks unstaffable).
+
+**(c) `access_ended` still per step, never cached.** Yes. `order_member_step_on` keeps `if not private.user_in_team(p_team_id, p_user_id) or private.access_ended(p_user_id) then return 0` before any fact is used; the passed facts hold only evidence rows and the matrix version. 234 (2) compares member 3 (access ended) on all 19 orders × 2 teams, wrapper and passed-facts path, against the frozen copy. (The caller's own `access_ended` in `client_orders()` was already read once per call before D2; unchanged.)
+
+**(d) Wrapper-path comparison (3b) with catalogue pin enough for `institution_plan()`?** Yes for this gate. `institution_plan()` reaches the changed path at exactly one place, `private.order_client_state(g.order_id, private.now())` (`public.institution_plan.sql:221`); no other call into the changed functions. 234 (3b) compares that wrapper with the frozen copy for 19 orders × 3 moments (57 rows) and pins the call text in the catalogue, so a later switch to the array path turns CI red. A full institution fixture would add only `institution_plan`'s own (unchanged) code. Small gap: the (3b) positive control names `covered`, `open`, `withdrawn` but not `no_longer_covered`, the safety-net state the array path does reach (CGR-357 (ii)).
+
+**(e) Every private helper revoked from `public`, `anon`, `authenticated`, `service_role`.** Yes. The migration has a `revoke all … from public, anon, authenticated, service_role` line for all 17 private functions (8 new bodies, `member_qual_rows`, 8 wrappers) and no grant on any of them; grants exist only on `client_orders()` and `team_order_offers()`, unchanged. pgTAP 157 asserts for each of the 17: one definition, definer, empty `search_path`, no PUBLIC execute, execute refused for `anon`, `authenticated`, `service_role`; `db` PASS.
+
+**Safety reading:** the eligibility rule (CR-220, CR-223, CGR-204), the 0133 activity reading (CGR-218 (A), CGR-219, CR-180 PROPOSED) and the evidence states (QUAL1-2, -4, CGR-205 (d)) are moved, not changed. The write path (`take_order`, `recheck_member_takes`, `screen_order_reach`, `derived_exceptions_of`, visit and delegation checks) keeps the wrappers, so a take is decided on facts read at that moment. Privacy: evidence rows are read into the definer function and never returned; no output column added. No clinical, tariff, qualification, LTCF, PAG or MQI rule added or changed; the matrix stays PROPOSED. D-35 not touched (no AI).
+
+**CGR-356** (my 16:04 finding): its remedy is on this head: 234 (4) asserts the released-and-re-offered order (candidates present, open) and the old-round offer row (not open, no candidate), plus AUT-383 containment. It closes when #2558 is merged.
+
+**Merged since my last section (16:04), read, no finding in scope:** #2532 merged as cleared (`29bdcf39`); docs only: #2553, #2554, #2555, #2556 (D2 addendum), #2557, #2559, #2560 (`aia` review 176), #2561, #2562. No other `src/` or migration change merged.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-357 | #2558 (pgTAP 234) | advisory, S3 (follow-up, not a merge condition) | (i) The contract «the passed array holds every evidence row of every member the body is asked about» is proven only by equality on today's two readers. No assertion shows what an incomplete array does. By code it reads «missing» (step 1), fail-closed, but a later third reader or an edit of a `facts` CTE that passes too narrow a set would show a covered shift as «nicht mehr gedeckt»/open to the client and hide eligible candidates from the team, with no test naming the cause. (ii) The (3b) positive control on the `institution_plan()` wrapper path does not name `no_longer_covered`, the safety-net state. | `private.qual_evidence_state_of` (`unnest(p_ev)`), `private.order_member_step_on` (`ev := coalesce(…)`); 234 (2) passes all 11 members; 234 (3b) positive control | In 234: (i) for an order where member 1 is at step 4, assert `order_member_step_on(order, T1, M1, member_qual_rows(array[M2]), qual_matrix_version()) = 1` while the wrapper gives 4, and `member_qual_rows('{}'::uuid[]) = '{}'` (not null); (ii) add `no_longer_covered` to the (3b) positive control, or add a fixture moment that reaches it. Owner `eng`, placement `po` (with the next TEAM test change or C4). |
+
+### Findings closed
+
+None closed in this section. CGR-356: remedy present on #2558 `85191e3b` (234 (4)); closes on merge.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2558 FIELD-57014d D2 change (b) | `85191e3b` | `cra-gate: #2558 85191e3b clear` («Simulation, synthetic data»; CGR-357 advisory follow-up). Valid for a later head only if `git diff 85191e3b <head> -- src supabase tests e2e` is limited to a merge of `recovery/main`. |
+
+### Decisions requested
+
+None new. Still open: `clinical` (through `po`) on overlapping covers (CGR-354, UNKNOWN). `po`: placement of CGR-355 (with C4) and CGR-357.
+
+### Contradiction reported
+
+The scheduled prompt names Block BK as active; *Active now* and FE-153 name block TEAM. I follow `FOUNDER_DECISIONS.md` and `NEXT_CAPABILITY.md`.
+
+---
+
 ## 2026-12-13 16:04 CET: gate on **#2532** FIELD-57014d D1 (`/team` take candidates in one call, `team_take_candidates()`), head `9bd02ba127b73942df4157ff1ccf53251a07288b`
 
 Gate start by `po` (PO run 07:39, [gate window](https://github.com/Ivica1984/navora-mvp/pull/2532#issuecomment-7667610825), FE-089 (2); block TEAM, FE-153). The `po` session could not fire this task; this run is the next scheduled run. Contract: brief `docs/agents/briefs/FIELD-57014c.md` §PO decision on the FIELD-57014d proposal, point 2 (2026-12-13 04:39): output-identical candidates, AUT-132 step 4 only, LEAVE1 and RLS inside the function, equality pgTAP, red first, product bar. I add no merge condition. Gate: «Simulation, synthetic data».
