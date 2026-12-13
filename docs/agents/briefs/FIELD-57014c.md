@@ -200,3 +200,24 @@ AI label: no model; measurement and fixed rules (RLS, LEAVE1, AUT-132) on synthe
 5. **Order unchanged:** C3 (#2522) → FIELD-57014d D1 → D2 (addendum first) → C4 → TEAM acceptance. D1 code starts after C3 is merged or has its ready report; an unmerged red probe (the app unit test counting N RPCs) may come earlier. No new merge condition of #2522; no plan or cost change (FE-165 (b)); no signal cadence change.
 
 AI label: no model; measurement and fixed rules (RLS, LEAVE1, AUT-132) on synthetic data.
+
+### PO status FIELD-57014d D1 (2026-12-13 16:39; signal FE-105 (1) (b): `cra-gate: #2532 9bd02ba1 clear`)
+
+**D1 merged** (#2532, head `9bd02ba1` → `29bdcf39`; [merge record](https://github.com/Ivica1984/navora-mvp/pull/2532#issuecomment-7675204473)); migration `20261021000226`. Status: IMPLEMENTED, not accepted. `po` did not run tests locally.
+
+| Criterion (§PO decision on the FIELD-57014d proposal, point 2) | Result | Evidence |
+|---|---|---|
+| Output-identical candidates (same rows, same order) | met in CI | pgTAP 232 (equality with a frozen copy of the old text), `db` 150952543901 |
+| AUT-132: members at step 4 only | met in CI | `private.order_pair_candidates` holds the unchanged `order_member_step(...) = 4` line; `cra` read 0226 and 232 |
+| LEAVE1 and RLS inside the function; caller check; grants | met in CI | pgTAP 157 regenerated, 232:167-168; helper closed to app roles (`cra` answer 1) |
+| Red first | met | `app` 150944726500 and `db` 150944726503 red on `d6fe63b` |
+| Product bar (set call ≤ 1 s on the 20-offer fixture; `is_team_member` no longer grows with offers) | met | `eng`'s `diag` measurement: 24.1 ms / 53.3 ms; `is_team_member` 2 → 2 with ten more offers |
+| Gate `cra` | clear | `cra-gate: #2532 9bd02ba1 clear` («Simulation, synthetic data»), `CLINICAL_GOVERNANCE.md` 2026-12-13 16:04 (#2554) |
+| Staging figure after the merge (reported, not a merge condition) | OPEN | `eng` post-merge report incl. AUT-384 (median `/team` load before vs after; RPCs per load about 22 → 1) |
+| Delivered on staging | OPEN | one post-merge `staging-smoke` with path 2 (team offer, take) green on a deploy that contains `29bdcf39` |
+
+**Placements:** CGR-356 (advisory S3: fixture for a released order re-offered to the same team, and an offer row of an earlier round; assert set call = per-offer reads = frozen copy) and AUT-383 (one containment assertion or a «keep in step» header) are placed with **D2**, owner `eng`; neither reopens D1. If D2 changes neither file nor `order_member_step`, they come as one small test-only PR before C4.
+
+**D2:** unchanged contract (measure first, addendum with numbers and one named change, `po` approves before code; AUT-385 note). `eng` 15:09: a staging repeat measurement is not possible while `navora-staging` stalls; the CI-fixture part of the measurement does not need staging and may come first.
+
+AI label: no model; fixed rules (RLS, LEAVE1, AUT-132) on synthetic data.
