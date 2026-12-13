@@ -1320,6 +1320,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Proposed (AUT-385, low):** if D2 rewrites the eligibility reading, it stays one source shared with D1's helper, with an equality pgTAP over the states that change eligibility.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**One rule body, and a read window from order facts (`aia` 2026-12-13 20:18, review 176):**
+- **Read (PLANNED, draft #2558 `e253e8d9`):** D2 change (b) gives the Engine 1 eligibility rule one body (`order_member_step_on`), the old function a wrapper; screening, take candidates, offer list and take read the same rule; qualification facts read once per call, no rule or matrix change. D1 merged and delivered on staging. No control change. AUT-385 and AUT-383 met on the branch, close at merge.
+- **Proposed (AUT-386, medium):** TEAM-READ-WINDOW derived from facts the order holds, with no user filter or setting; horizon value decided by `po`/`uxa`, not invented; kept apart from smoke-residue hygiene.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1497,3 +1502,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-13 02:17 | `aia` | §12: block «Re-read is not creation, closing AUT-379»: A5 merged, AUT-379 closed; C3 option A read without control change; creation proof per commit (AUT-381); clock-border smoke cases (AUT-382). No agent added or removed |
 | 2026-12-13 08:18 | `aia` | §12: block «One eligibility predicate for take candidates»: FIELD-57014d D1 read without control change; AUT-381, AUT-382 closed; twin «open offer» filter kept in step (AUT-383); `/team` load as the gain measure (AUT-384). No agent added or removed |
 | 2026-12-13 14:18 | `aia` | §12: block «One eligibility source if D2 rewrites it»: D2 pre-measurement read without control change; one eligibility source and edge-state equality test if D2 rewrites `order_member_step` (AUT-385). No agent added or removed |
+| 2026-12-13 20:18 | `aia` | §12: block «One rule body, and a read window from order facts»: D2 (b) draft read without control change; AUT-385, AUT-383 met on the branch; read window from order facts, no user filter (AUT-386). No agent added or removed |
