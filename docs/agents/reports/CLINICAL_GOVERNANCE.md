@@ -16,6 +16,50 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-13 16:04 CET: gate on **#2532** FIELD-57014d D1 (`/team` take candidates in one call, `team_take_candidates()`), head `9bd02ba127b73942df4157ff1ccf53251a07288b`
+
+Gate start by `po` (PO run 07:39, [gate window](https://github.com/Ivica1984/navora-mvp/pull/2532#issuecomment-7667610825), FE-089 (2); block TEAM, FE-153). The `po` session could not fire this task; this run is the next scheduled run. Contract: brief `docs/agents/briefs/FIELD-57014c.md` §PO decision on the FIELD-57014d proposal, point 2 (2026-12-13 04:39): output-identical candidates, AUT-132 step 4 only, LEAVE1 and RLS inside the function, equality pgTAP, red first, product bar. I add no merge condition. Gate: «Simulation, synthetic data».
+
+### What I read (read by me)
+
+Migration `20261021000226_field_57014d_d1_team_take_candidates.sql` (whole file); the canonical `public.team_order_offers.sql`, `private.is_team_member.sql`, `private.order_member_step.sql` (lines 18-26, 73) and `public.take_order.sql` (lines 28-60) on `recovery/main`; the app change in `src/features/orders/team-queries.ts`; pgTAP `232_field_57014d_d1_team_take_candidates.test.sql` (fixture header, sections 2, 3, 4); `eng`'s diff against the previous `order_take_candidates` (0136) on the PR; `aia` review 174 (AUT-383, AUT-384) and `eng`'s 15:09 staging note. CI on `9bd02ba1` read from the API: six check runs `success` (`app`, `db`, `e2e`, `ui-screenshots`, `staging`, `codeql`); `mergeable_state` `clean`. `db` job 150952543901 log read: «fn-source: 157 definitions in 156 files match the database», `157_stab1_…` and `232_field_57014d_…` ok, `Files=226, Tests=9666`, `Result: PASS`. `staging` job 150956669298 is a dry run. I ran no test.
+
+### Review questions and answers (IMPLEMENTED on the head)
+
+1. **`private.order_pair_candidates` without its own caller check?** Enough. It is `security definer`, empty `search_path`, revoked from `public`, `anon`, `authenticated` and `service_role` (0226:39); pgTAP 232:167-168 (no execute for `authenticated`, `anon`) and 157:1936-1938 (definer, empty `search_path`) assert it. Its only callers are the two public definer functions, and both check the caller first: `order_take_candidates` with `private.is_team_member(p_team_id)` (0226:55), `team_take_candidates` through the `me` CTE (`is_team_member` per own team, 0226:81-84). The candidates' own access end is checked inside `order_member_step` (line 18: `user_in_team` and `access_ended(p_user_id)` → 0). Its body is the moved 0136 text unchanged. A caller check inside the helper would only duplicate the check; I do not ask for it.
+2. **Offer states missing from the fixture?** By text, the `pairs` CTE (0226:86-96) equals the «open» branch of `team_order_offers()`: same `me`, same clock, `ends_at > now`, `withdrawn_at is null`, current round, not declined by that team, no live take (`team_order_offers` marks `open` exactly when `k.id is null`; its second branch is `released`, never `open`). So the answer is identical today. The fixture covers declined, withdrawn, taken, ended, another team, a member absent in the slot (M2), access ended (M3), no grade evidence (M4). **Not covered:** an order whose take was released and that is open again for the same team (an `open` row with `release_kind`), and an offer row of an earlier round. The first is the re-staffing path after «Ich kann nicht», absence or loss of eligibility; if a later change dropped candidates there, the card would show no names and the shift could stay uncovered. No defect now; follow-up CGR-356 (advisory, with AUT-383).
+3. **Grants?** Agreed. `team_take_candidates()` for `authenticated` only (least privilege); the old `service_role` grant on `order_take_candidates` is kept unchanged.
+
+**Safety reading:** the candidate list is a display; it decides nothing. `take_order` re-checks the caller (`is_team_member`, 28), the named member's membership and access end (32) and the fresh member step (60, CGR-204 (b)) at the moment of the take, so a list read earlier cannot assign an ineligible or ended person. Who appears is unchanged: step 4 only (AUT-132; CR-220, CR-223). Privacy: the call returns user ids of the caller's own teams only, for offers those teams already see; no other team, no client data, nothing the per-offer reads did not already return. Failure path: an error leaves every card without names and logs one warn line (before: per card); fewer calls, so fewer timeouts on the stalled staging instance (`eng` 15:09). No clinical, tariff, qualification, LTCF, PAG or MQI rule changed. D-35 not touched (no AI). Clinical Rule Register: CR-302 records where the rule now lives.
+
+**Merged since my last section (2026-12-12 23:43), read, no finding:** #2510 merged as cleared; #2522 FIELD-57014c-C3 (smoke instruments and unit test only); #2531 CI-RED-1213; #2534 E2E-ERRCTX; #2544 STG-SMK-P23-LINE (smoke locator); #2546 CI-RED-1213b: pgTAP 148 now holds every organisation's SIG1 lock before the CGR-252 window, one new assertion, the window and its three assertions unchanged (diff read), so the CGR-252 control is not weakened. No `src/` or migration change merged besides #2510.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-356 | #2532 (pgTAP 232) | advisory, S3 (follow-up, not a merge condition) | The open-offer filter now exists twice (`team_order_offers()` and the `pairs` CTE of `team_take_candidates()`, AUT-383). The equality test 232 has no fixture for the re-staffing path: an order whose take was released and that is open again for the same team, and no offer row of an earlier round. A later change to one copy could show such an offer card without candidate names (the shift stays uncovered unless someone notices) or give candidates for an offer of a superseded round. Identical today by text. | 0226:86-96; `team_order_offers.sql` first branch (`k.id is null`) and second branch (`released`); 232 header lines 15-18, section 3 | In 232 (or the AUT-383 containment assertion): add (i) an order with a released take, re-offered to the same team in the current round, and (ii) an order with an offer row of an earlier round; assert set call = per-offer reads = frozen copy for both, candidates present for (i), none for the old-round row of (ii). Owner `eng`, placement `po` (with D2, which may rewrite `order_member_step`, AUT-385). |
+
+### Findings closed
+
+None.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2532 FIELD-57014d D1 | `9bd02ba1` | `cra-gate: #2532 9bd02ba1 clear` («Simulation, synthetic data»; CGR-356 advisory follow-up). Valid for a later head only if `git diff 9bd02ba1 <head> -- src supabase tests e2e` is limited to a merge of `recovery/main` (PO 07:39 rule). |
+
+### Decisions requested
+
+None new. Still open: `clinical` (through `po`) on overlapping covers (CGR-354, UNKNOWN). `po`: placement of CGR-355 (with C4) and CGR-356 (with D2).
+
+### Contradiction reported
+
+The scheduled prompt names Block BK as active; *Active now* and FE-153 name block TEAM. I follow `FOUNDER_DECISIONS.md` and `NEXT_CAPABILITY.md`.
+
+---
+
 ## 2026-12-12 23:43 CET: gate on **#2510** FIELD-57014c C1 + C2 (RLS row helpers without the per-row LEAVE1 check; `client_order_counts()` once per call), head `b815f97b845a5976647217b5af46ef247ad236ab`
 
 Gate start by `po` (PO run 23:39, [gate window](https://github.com/Ivica1984/navora-mvp/pull/2510), FE-089 (2); block TEAM, FE-153). This run was fired by the founder's «Run now» after the `po` session could not fire it (PO addendum 23:39). Contract: brief `docs/agents/briefs/FIELD-57014c.md` (approved 2026-12-12 19:39) with D1, D2 and A5 (20:39). BK BUILD PHASE 3: I add no merge condition. Gate: «Simulation, synthetic data».
