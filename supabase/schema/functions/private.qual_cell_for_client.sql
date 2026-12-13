@@ -8,18 +8,8 @@ CREATE OR REPLACE FUNCTION private.qual_cell_for_client(p_client_kind text, p_gr
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select case
-           when c.value is null or c.open_question is not null then '?'           -- ADR-163 (a), missing cell
-           when p_client_kind = 'household' then c.value                          -- plain table
-           when p_client_kind = 'home' then                                       -- NH-EXT (CR-180, PROPOSED)
-             case when c.value = 'D' then '?'
-                  when c.value = 'E' and p_activity like 'B%' then '?'
-                  else c.value end
-           else '?'                                                               -- HOSP-IN, unknown kind
-         end
-  from (select 1) one
-  left join public.qual_matrix_cells c
-    on c.version = private.qual_matrix_version() and c.activity_code = p_activity and c.grade = p_grade
+  -- FIELD-57014d D2 (b): the current matrix version, then the one cell reading.
+  select private.qual_cell_for_client_at(private.qual_matrix_version(), p_client_kind, p_grade, p_activity)
 $function$;
 
 revoke all on function private.qual_cell_for_client(p_client_kind text, p_grade text, p_activity text) from public, anon, authenticated, service_role;

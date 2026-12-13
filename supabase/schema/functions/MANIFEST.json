@@ -44,35 +44,82 @@
       ]
     },
     {
-      "name": "private.qual_evidence_state",
+      "name": "private.member_qual_rows",
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''"
+      ]
+    },
+    {
+      "name": "private.qual_evidence_state_of",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "'contradictory'",
+        "e.valid_until is null or e.valid_until > p_at",
+        "x.organization_id = p_org and x.user_id = p_user and x.requirement = p_requirement"
+      ]
+    },
+    {
+      "name": "private.qual_evidence_state",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.qual_evidence_state_of("
+      ]
+    },
+    {
+      "name": "private.qual_cell_for_client_at",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "c.version = p_version",
+        "NH-EXT (CR-180, PROPOSED)"
       ]
     },
     {
       "name": "private.qual_cell_for_client",
       "required": [
         "SECURITY DEFINER",
-        "SET search_path TO ''"
+        "SET search_path TO ''",
+        "private.qual_cell_for_client_at(private.qual_matrix_version()"
+      ]
+    },
+    {
+      "name": "private.qual_activity_orderable_at",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.qual_cell_for_client_at(p_version"
       ]
     },
     {
       "name": "private.qual_activity_orderable",
       "required": [
         "SECURITY DEFINER",
-        "SET search_path TO ''"
+        "SET search_path TO ''",
+        "private.qual_activity_orderable_at(private.qual_matrix_version()"
+      ]
+    },
+    {
+      "name": "private.member_activity_ok_on",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.qual_evidence_state_of(ev, p_org, p_user_id, r, p_at)",
+        "c.version = ver"
       ]
     },
     {
       "name": "private.member_activity_ok",
       "required": [
         "SECURITY DEFINER",
-        "SET search_path TO ''"
+        "SET search_path TO ''",
+        "private.member_activity_ok_on(null, null"
       ]
     },
     {
-      "name": "private.order_member_step",
+      "name": "private.order_member_step_on",
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''",
@@ -83,7 +130,20 @@
         "v.visit_date is null",
         "private.visit_interval(v) && tstzrange(o.starts_at, o.ends_at, '[)')",
         "and q.starts_at < o.ends_at and q.ends_at > o.starts_at",
-        "between o.starts_at - interval '32 hours' and o.ends_at + interval '6 hours'"
+        "between o.starts_at - interval '32 hours' and o.ends_at + interval '6 hours'",
+        "private.qual_evidence_state_of(ev, o.organization_id, p_user_id, 'grade', o.ends_at)",
+        "private.member_activity_ok_on(ev, p_version"
+      ],
+      "note": [
+        "FIELD-57014d D2 (b): the body of order_member_step (AUT-385, one body); guards moved here from the wrapper."
+      ]
+    },
+    {
+      "name": "private.order_member_step",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.order_member_step_on(p_order_id, p_team_id, p_user_id, null, null)"
       ]
     },
     {
@@ -641,12 +701,21 @@
       ]
     },
     {
-      "name": "private.order_cover",
+      "name": "private.order_cover_on",
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "Safety net",
-        "withdrawn_at"
+        "withdrawn_at",
+        "private.order_member_step_on(o.id, k.team_id, k.member_id, p_ev, p_version) = 4"
+      ]
+    },
+    {
+      "name": "private.order_cover",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.order_cover_on(p_order_id, p_at, null, null)"
       ]
     },
     {
@@ -657,7 +726,9 @@
         "access_ended",
         "is_client_member",
         "not (select private.access_ended((select auth.uid())))",
-        "p.ends_at >= k.at - interval '30 days'"
+        "p.ends_at >= k.at - interval '30 days'",
+        "facts as materialized (",
+        "private.order_client_state_on(p.id, k.at"
       ]
     },
     {
@@ -683,12 +754,20 @@
       ]
     },
     {
+      "name": "private.order_client_state_on",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.order_cover_on(p_order_id, p_at, p_ev, p_version)",
+        "no_offer_open"
+      ]
+    },
+    {
       "name": "private.order_client_state",
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''",
-        "private.order_cover",
-        "no_offer_open"
+        "private.order_client_state_on(p_order_id, p_at, null, null)"
       ]
     },
     {
@@ -774,11 +853,13 @@
         "withdrawn_at",
         "with me as materialized (",
         "clock as materialized (select private.now() as now_)",
-        "mine as materialized ("
+        "mine as materialized (",
+        "facts as materialized (",
+        "private.order_member_step_on(p.id, f.team_id, (select auth.uid())"
       ]
     },
     {
-      "name": "private.order_offer_reasons",
+      "name": "private.order_offer_reasons_on",
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''",
@@ -788,7 +869,16 @@
         "from clock c",
         "t.acknowledged_at is not null",
         "t.released_at is null",
-        "q.id <> o.id"
+        "q.id <> o.id",
+        "private.order_member_step_on(p_order_id, p_team_id, m.user_id, p_ev, p_version) = 4"
+      ]
+    },
+    {
+      "name": "private.order_offer_reasons",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.order_offer_reasons_on(p_order_id, p_team_id, null, null)"
       ]
     },
     {

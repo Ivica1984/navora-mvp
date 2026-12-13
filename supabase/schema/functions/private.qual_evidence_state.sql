@@ -8,22 +8,12 @@ CREATE OR REPLACE FUNCTION private.qual_evidence_state(p_org uuid, p_user uuid, 
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  with e as (
-    select * from public.member_qualification_evidence x
-    where x.organization_id = p_org and x.user_id = p_user and x.requirement = p_requirement
-  ), live as (
-    select * from e where e.state = 'verified' and (e.valid_until is null or e.valid_until > p_at)
-  )
-  select case
-           when not exists (select 1 from e) then 'missing'
-           when p_requirement = 'grade' and (select count(distinct e.grade) from e) > 1 then 'contradictory'
-           when exists (select 1 from live) then 'verified'
-           when exists (select 1 from e where e.state = 'verified') then 'expired'
-           else 'self_confirmed'
-         end,
-         case when p_requirement = 'grade' and (select count(distinct e.grade) from e) = 1
-              then (select min(e.grade) from e) end,
-         (select max(coalesce(l.valid_until, 'infinity'::timestamptz)) from live l)
+  -- FIELD-57014d D2 (b): reads the rows of this (organisation, user, requirement) and applies the one reading.
+  select s.state, s.grade, s.valid_until
+  from private.qual_evidence_state_of(array(select x from public.member_qualification_evidence x
+                                            where x.organization_id = p_org and x.user_id = p_user
+                                              and x.requirement = p_requirement),
+                                      p_org, p_user, p_requirement, p_at) s
 $function$;
 
 revoke all on function private.qual_evidence_state(p_org uuid, p_user uuid, p_requirement text, p_at timestamp with time zone) from public, anon, authenticated, service_role;

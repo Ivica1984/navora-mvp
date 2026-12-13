@@ -8,10 +8,8 @@ CREATE OR REPLACE FUNCTION private.qual_activity_orderable(p_client_kind text, p
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select case private.qual_cell_for_client(p_client_kind, p_grade, p_activity)
-           when 'E' then true
-           when 'D' then not coalesce(p_required, true)
-           else false end
+  -- FIELD-57014d D2 (b): the current matrix version, then the one orderability reading.
+  select private.qual_activity_orderable_at(private.qual_matrix_version(), p_client_kind, p_grade, p_activity, p_required)
 $function$;
 
 revoke all on function private.qual_activity_orderable(p_client_kind text, p_grade text, p_activity text, p_required boolean) from public, anon, authenticated, service_role;
