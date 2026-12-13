@@ -8,9 +8,8 @@ CREATE OR REPLACE FUNCTION private.observation_qualification_missing(p_observati
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select o.author_qualification_recorded = false
-  from public.visit_observations o
-  where o.id = p_observation_id and private.is_org_member(o.organization_id) and private.is_team_member(o.team_id)
+  -- FIELD-57014c-C4: wrapper over the one body private.observation_facts (same rule, LEAVE1-3 included; null otherwise).
+  select f.qualification_missing from private.observation_facts(array[p_observation_id]) f
 $function$;
 
 revoke all on function private.observation_qualification_missing(p_observation_id uuid) from public, anon, authenticated, service_role;

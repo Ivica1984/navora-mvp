@@ -186,7 +186,8 @@
     {
       "name": "public.field_visits",
       "required": [
-        "SET search_path TO ''"
+        "SET search_path TO ''",
+        "private.take_visit_places("
       ]
     },
     {
@@ -1817,8 +1818,7 @@
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''",
-        "access_ended",
-        "LEAVE1-3"
+        "private.take_visit_places("
       ]
     },
     {
@@ -1826,7 +1826,7 @@
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''",
-        "private.is_team_member("
+        "private.observation_facts("
       ]
     },
     {
@@ -1834,7 +1834,7 @@
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''",
-        "private.is_team_member("
+        "private.observation_facts("
       ]
     },
     {
@@ -1843,7 +1843,8 @@
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "access_ended",
-        "LEAVE1-3"
+        "LEAVE1-3",
+        "my_open_orgs("
       ]
     },
     {
@@ -1852,7 +1853,8 @@
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "access_ended",
-        "LEAVE1-3"
+        "LEAVE1-3",
+        "my_open_orgs("
       ]
     },
     {
@@ -1861,7 +1863,8 @@
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "access_ended",
-        "LEAVE1-3"
+        "LEAVE1-3",
+        "my_open_orgs("
       ]
     },
     {
@@ -1870,7 +1873,8 @@
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "access_ended",
-        "LEAVE1-3"
+        "LEAVE1-3",
+        "my_open_orgs("
       ]
     },
     {
@@ -1879,17 +1883,73 @@
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "access_ended",
-        "LEAVE1-3"
+        "LEAVE1-3",
+        "my_open_orgs("
       ]
     },
     {
       "name": "public.field_notes",
       "required": [
-        "SET search_path TO ''"
+        "SET search_path TO ''",
+        "private.observation_facts("
       ]
     },
     {
       "name": "public.team_open_visits",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "access_ended",
+        "LEAVE1-3",
+        "my_open_orgs("
+      ]
+    },
+    {
+      "name": "public.field_visit_status_notes",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "access_ended",
+        "LEAVE1-3",
+        "my_open_teams("
+      ]
+    },
+    {
+      "name": "private.my_open_orgs",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.is_org_member("
+      ]
+    },
+    {
+      "name": "private.my_open_teams",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.is_team_member("
+      ]
+    },
+    {
+      "name": "private.reads_visit_in",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "covered_by",
+        "visit_reports"
+      ]
+    },
+    {
+      "name": "private.observation_facts",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "my_open_orgs(",
+        "my_open_teams("
+      ]
+    },
+    {
+      "name": "private.take_visit_places",
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''",

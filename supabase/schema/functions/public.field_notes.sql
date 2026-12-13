@@ -37,18 +37,24 @@ AS $function$
      and o.visit_id <> mv.id
      and o.obs_visit_date <= mv.visit_date
   ),
+  -- FIELD-57014c-C4: author, time and OBS1-1 marker of all candidate observations in ONE call (membership read once),
+  -- not per candidate row; same rule (private.observation_facts), same rows.
+  facts as (
+    select f.id, f.author_id, f.recorded_at, f.qualification_missing
+    from private.observation_facts(array(select distinct c.id from candidates c)) f
+  ),
   rows as (
     select c.kind, c.visit_id, c.id, c.content, c.for_handover, a.recorded_at,
            a.author_id = (select auth.uid()) as own, c.supersedes_id is not null as edited, c.obs_visit_date as source_date,
-           c.organization_id, a.author_id
+           c.organization_id, a.author_id, a.qualification_missing
     from candidates c
-    cross join lateral private.observation_authorship(c.id) a
+    join facts a on a.id = c.id
     where c.since is null or a.recorded_at >= c.since::timestamptz
   )
   select r.kind, r.visit_id, r.id, r.content, r.for_handover, r.recorded_at, r.own, r.edited, r.source_date,
          (select p.display_name from public.member_profiles p
           where p.organization_id = r.organization_id and p.user_id = r.author_id),
-         coalesce(private.observation_qualification_missing(r.id), false)
+         coalesce(r.qualification_missing, false)
   from rows r
   order by 2, 1 desc, 6;
 $function$;

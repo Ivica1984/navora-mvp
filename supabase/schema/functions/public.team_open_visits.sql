@@ -8,8 +8,14 @@ CREATE OR REPLACE FUNCTION public.team_open_visits(p_from date)
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$#variable_conflict use_column
+declare
+  v_orgs uuid[];
+  v_teams uuid[];
 begin
   if private.access_ended((select auth.uid())) then return; end if;  -- LEAVE1-3
+  -- FIELD-57014c-C4: the caller's open organisations and teams, read once per call (same rules, LEAVE1-3 inside).
+  v_orgs := private.my_open_orgs();
+  v_teams := private.my_open_teams();
   return query
 with me as (select (select auth.uid()) as uid,
                      greatest(coalesce(p_from, (private.at_zurich(private.now()))::date),
@@ -18,7 +24,7 @@ with me as (select (select auth.uid()) as uid,
     select v.*, private.visit_interval(v) as iv
     from public.care_visits v
     join public.team_memberships tm on tm.team_id = v.team_id and tm.user_id = (select uid from me)
-    where private.is_org_member(v.organization_id)
+    where v.organization_id = any(v_orgs)
       and v.status = 'planned' and v.suspended_at is null and v.covered_by is null and v.responsible_user_id is null
       and v.visit_date between (select d0 from me) and (select d0 from me) + 13
   )

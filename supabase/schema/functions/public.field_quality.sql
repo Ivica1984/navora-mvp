@@ -8,15 +8,21 @@ CREATE OR REPLACE FUNCTION public.field_quality(p_date date)
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$#variable_conflict use_column
+declare
+  v_orgs uuid[];
+  v_teams uuid[];
 begin
   if private.access_ended((select auth.uid())) then return; end if;  -- LEAVE1-3
+  -- FIELD-57014c-C4: the caller's open organisations and teams, read once per call (same rules, LEAVE1-3 inside).
+  v_orgs := private.my_open_orgs();
+  v_teams := private.my_open_teams();
   return query
 select q.visit_id, 'event', q.id, q.title, q.severity, q.status, coalesce(q.occurred_at, q.created_at), q.author_id = (select auth.uid()),
          private.member_name(v.organization_id, q.author_id),
          (q.status = 'in_review' and private.quality_claim_lapsed(q.id, q.owner_id))  -- LEAVE1-C4, LEAVE1-C5
   from public.quality_events q join public.care_visits v on v.id = q.visit_id
   where p_date is not null and v.visit_date = p_date
-    and private.is_org_member(v.organization_id) and private.is_team_member(v.team_id)
+    and v.organization_id = any(v_orgs) and v.team_id = any(v_teams)
   union all
   select h.visit_id, 'hold', h.id, h.reason, null, case when h.lifted_at is null then 'open' else 'lifted' end, h.set_at,
          h.set_by = (select auth.uid()),
@@ -24,7 +30,7 @@ select q.visit_id, 'event', q.id, q.title, q.severity, q.status, coalesce(q.occu
          false
   from public.quality_holds h join public.care_visits v on v.id = h.visit_id
   where p_date is not null and v.visit_date = p_date
-    and private.is_org_member(v.organization_id) and private.is_team_member(v.team_id)
+    and v.organization_id = any(v_orgs) and v.team_id = any(v_teams)
   order by 1, 7;
 end
 $function$;

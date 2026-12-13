@@ -52,7 +52,8 @@ AS $function$
     on tm.team_id = v.team_id and tm.user_id = (select auth.uid())
   join public.teams t on t.id = v.team_id
   left join public.cases c on c.id = v.case_id
-  left join lateral private.take_visit_place(v.id) tp on v.order_take_id is not null
+  -- FIELD-57014c-C4: the take places of the two days are read once per call (LEAVE1-3 once), not once per visit.
+  left join private.take_visit_places(p_date - 1, p_date) tp on tp.visit_id = v.id and v.order_take_id is not null
   where p_date is not null
     and v.visit_date between p_date - 1 and p_date
     and private.field_day_includes(v.visit_date, v.time_start, v.time_end, v.status, p_date)  -- BK-E1C

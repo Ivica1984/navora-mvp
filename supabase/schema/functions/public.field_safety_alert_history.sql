@@ -8,14 +8,20 @@ CREATE OR REPLACE FUNCTION public.field_safety_alert_history(p_date date)
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$#variable_conflict use_column
+declare
+  v_orgs uuid[];
+  v_teams uuid[];
 begin
   if private.access_ended((select auth.uid())) then return; end if;  -- LEAVE1-3
+  -- FIELD-57014c-C4: the caller's open organisations and teams, read once per call (same rules, LEAVE1-3 inside).
+  v_orgs := private.my_open_orgs();
+  v_teams := private.my_open_teams();
   if p_date is null or (select auth.uid()) is null then return; end if;
   return query
   with cs as (
     select distinct v.case_id, v.organization_id, v.team_id
     from public.care_visits v
-    where v.visit_date = p_date and v.case_id is not null and private.reads_visit(v.id)
+    where v.visit_date = p_date and v.case_id is not null and private.reads_visit_in(v.id, v_orgs, v_teams)
   )
   select x.case_id, cat.code, x.value, x.note, x.source, x.created_at,
          case

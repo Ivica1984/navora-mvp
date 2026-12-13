@@ -214,12 +214,13 @@ select is(pg_temp.cmd('mitte', format('select private.observation_qualification_
           'OBS1-5: the marker helper answers nothing outside the observation''s team');
 select is((select string_agg(p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')
-             and p.prosrc ~ '(visit_observations|visit_report_snapshot|observation_qualification_missing|handover_entries)'),
+             and p.prosrc ~ '(visit_observations|visit_report_snapshot|observation_qualification_missing|observation_facts|handover_entries)'),  -- FIELD-57014c-C4: + observation_facts
           'correct_report,create_report_draft,field_notes,field_reports,field_since_last,record_observation,remove_planned_visit,return_report,sign_report,update_report_draft,withdraw_report_correction',
           'OBS1-5: no AN1, AN2, OPS1 or export reader reads observations or their author (fixed list of callable functions)');
 select is((select string_agg(n.nspname || '.' || p.proname, ',' order by n.nspname, p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname in ('public', 'private') and p.prosrc ~ 'author_qualification_recorded'),
-          'private.handover_entries,private.observation_qualification_missing,private.set_observation_author_qualification,private.visit_report_snapshot',
+          -- FIELD-57014c-C4: the marker is read by the one body private.observation_facts; observation_qualification_missing is its wrapper.
+          'private.handover_entries,private.observation_facts,private.set_observation_author_qualification,private.visit_report_snapshot',
           'Negative: no signal, OPS1 exception, quality event or billing fact reads the marker');
 
 select * from finish();

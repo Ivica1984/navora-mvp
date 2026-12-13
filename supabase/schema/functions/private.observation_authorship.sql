@@ -8,11 +8,9 @@ CREATE OR REPLACE FUNCTION private.observation_authorship(p_observation_id uuid)
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select o.author_id, o.recorded_at
-  from public.visit_observations o
-  where o.id = p_observation_id
-    and private.is_org_member(o.organization_id)
-    and private.is_team_member(o.team_id)          -- LEAVE1-3 included
+  -- FIELD-57014c-C4: wrapper over the one body private.observation_facts (same rule, LEAVE1-3 included).
+  select f.author_id, f.recorded_at
+  from private.observation_facts(array[p_observation_id]) f
 $function$;
 
 revoke all on function private.observation_authorship(p_observation_id uuid) from public, anon, authenticated, service_role;

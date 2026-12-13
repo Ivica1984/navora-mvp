@@ -8,12 +8,11 @@ CREATE OR REPLACE FUNCTION private.take_visit_place(p_visit_id uuid)
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select q.postcode, q.city
+  -- FIELD-57014c-C4: wrapper over the one body private.take_visit_places for the visit's own day (LEAVE1-3 inside).
+  select p.postcode, p.city
   from public.care_visits v
-  join public.order_takes k on k.id = v.order_take_id
-  join public.partner_requests q on q.id = k.order_id
-  where v.id = p_visit_id and v.responsible_user_id = (select auth.uid())
-    and not private.access_ended((select auth.uid()))  -- LEAVE1-3
+  cross join lateral private.take_visit_places(v.visit_date, v.visit_date) p
+  where v.id = p_visit_id and p.visit_id = p_visit_id
 $function$;
 
 revoke all on function private.take_visit_place(p_visit_id uuid) from public, anon, authenticated, service_role;

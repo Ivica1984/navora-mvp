@@ -8,15 +8,21 @@ CREATE OR REPLACE FUNCTION public.field_since_last(p_date date)
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$#variable_conflict use_column
+declare
+  v_orgs uuid[];
+  v_teams uuid[];
 begin
   if private.access_ended((select auth.uid())) then return; end if;  -- LEAVE1-3
+  -- FIELD-57014c-C4: the caller's open organisations and teams, read once per call (same rules, LEAVE1-3 inside).
+  v_orgs := private.my_open_orgs();
+  v_teams := private.my_open_teams();
   return query
 select v.id, r.rule, r.since_date, r.lookback, e.kind, e.entry_id, e.at, e.source_visit_date, e.source_visit_start, e.author, e.detail
   from public.care_visits v
   cross join lateral private.handover_rule(v.id, (select auth.uid())) r
   left join lateral private.handover_entries(v.id, (select auth.uid())) e on true
   where p_date is not null and v.visit_date = p_date and v.case_id is not null
-    and private.is_org_member(v.organization_id) and private.is_team_member(v.team_id)
+    and v.organization_id = any(v_orgs) and v.team_id = any(v_teams)
   order by v.id, e.at nulls first, e.entry_id;
 end
 $function$;

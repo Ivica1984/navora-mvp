@@ -8,8 +8,14 @@ CREATE OR REPLACE FUNCTION public.field_safety_alerts(p_date date)
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$#variable_conflict use_column
+declare
+  v_orgs uuid[];
+  v_teams uuid[];
 begin
   if private.access_ended((select auth.uid())) then return; end if;  -- LEAVE1-3
+  -- FIELD-57014c-C4: the caller's open organisations and teams, read once per call (same rules, LEAVE1-3 inside).
+  v_orgs := private.my_open_orgs();
+  v_teams := private.my_open_teams();
   return query
 select v.id, v.case_id, cat.code, cat.label, cat.class, cat.help_text, cat.refuses_codes,
          l.value, l.note, l.source, l.created_at, a.kind,
@@ -40,7 +46,7 @@ select v.id, v.case_id, cat.code, cat.label, cat.class, cat.help_text, cat.refus
     and private.field_day_includes(v.visit_date, v.time_start, v.time_end, v.status, p_date)  -- BK-E1C (CGR-257)
     and v.case_id is not null
     and (select auth.uid()) is not null
-    and private.reads_visit(v.id)
+    and private.reads_visit_in(v.id, v_orgs, v_teams)
   order by v.time_start nulls last, v.id, cat.class desc, cat.code;
 end
 $function$;

@@ -8,8 +8,14 @@ CREATE OR REPLACE FUNCTION public.field_door_notes(p_date date)
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$#variable_conflict use_column
+declare
+  v_orgs uuid[];
+  v_teams uuid[];
 begin
   if private.access_ended((select auth.uid())) then return; end if;  -- LEAVE1-3
+  -- FIELD-57014c-C4: the caller's open organisations and teams, read once per call (same rules, LEAVE1-3 inside).
+  v_orgs := private.my_open_orgs();
+  v_teams := private.my_open_teams();
   return query
 select v.id, c.id, nullif(btrim(c.access_notes), ''), nullif(btrim(c.language_notes), ''),
          (private.at_zurich(coalesce(c.intake_consent_confirmed_at, c.created_at)))::date  -- DOOR1-13
@@ -17,7 +23,7 @@ select v.id, c.id, nullif(btrim(c.access_notes), ''), nullif(btrim(c.language_no
   join public.cases c on c.id = v.case_id and c.organization_id = v.organization_id
   where p_date is not null and v.visit_date = p_date
     and (select auth.uid()) is not null
-    and private.reads_visit(v.id)
+    and private.reads_visit_in(v.id, v_orgs, v_teams)
   order by v.time_start nulls last, v.id;
 end
 $function$;

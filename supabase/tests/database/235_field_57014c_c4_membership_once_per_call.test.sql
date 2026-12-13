@@ -29,7 +29,8 @@ create function pg_temp.v(n int) returns uuid language sql immutable as $$
 create function pg_temp.d1() returns date language sql stable as $$ select (private.at_zurich(private.now()))::date + 1 $$;
 create function pg_temp.helpers() returns setof text language sql immutable as $$
   select unnest(array['access_ended', 'is_org_member', 'is_team_member', 'reads_visit', 'take_visit_place',
-                      'observation_authorship', 'observation_qualification_missing']) $$;
+                      'observation_authorship', 'observation_qualification_missing', 'my_open_orgs', 'my_open_teams',
+                      'observation_facts', 'take_visit_places']) $$;
 create function pg_temp.calls(fn text) returns bigint language sql as $$
   select coalesce((select f.calls from pg_stat_xact_user_functions f where f.schemaname = 'private' and f.funcname = fn), 0) $$;
 -- The reads of the scope, by name, for the test clock's day d1.
@@ -86,6 +87,14 @@ select '00000000-0000-4000-b000-000000000011', pg_temp.v(i), '00000000-0000-4000
        '00000000-0000-4000-a000-000000000101', pg_temp.d1(), time '06:00' + make_interval(mins => 20 * i),
        time '06:15' + make_interval(mins => 20 * i), false, 'planned'
 from generate_series(1, 6) i;
+-- Two notes on the small day too (one for handover), so a once-per-call reader runs on both days and «no growth» compares
+-- like with like (an empty day would skip it).
+insert into public.visit_observations (organization_id, visit_id, case_id, team_id, author_id, content, for_handover,
+                                      idempotency_key)
+select '00000000-0000-4000-b000-000000000011', pg_temp.v(i), '00000000-0000-4000-a000-000000000208',
+       '00000000-0000-4000-a000-000000000101', '00000000-0000-4000-a000-000000000902',
+       'Synthetisch: FIELD-57014c-C4 Beobachtung klein ' || i, i = 2, pg_temp.v(200 + i)
+from generate_series(1, 2) i;
 select pg_temp.measure('small');
 insert into public.care_visits (organization_id, id, case_id, team_id, visit_date, time_start, time_end, billable, status)
 select '00000000-0000-4000-b000-000000000011', pg_temp.v(100 + i), '00000000-0000-4000-a000-000000000208',
@@ -111,9 +120,14 @@ select cmp_ok(pg_temp.rows_of('large', 'field_since_last'), '>', pg_temp.rows_of
 -- 1. Cost: no membership / LEAVE1 helper call grows with the rows of the day (red on the base for the first eight) ----
 select is(pg_temp.growth(n), 'none', 'C4: ' || n || ' calls the membership and LEAVE1 helpers as often with 24 more visits')
 from unnest(array['field_visits', 'field_since_last', 'field_quality', 'field_safety_alerts', 'field_safety_alert_history',
-                  'field_door_notes', 'field_notes', 'team_open_visits', 'field_countersign_queue',
+                  'field_door_notes', 'field_notes', 'field_countersign_queue',
                   'field_visit_status_notes', 'team_visit_alerts', 'team_case_assessments', 'my_team_invoice_drafts']) n;
 
+-- team_open_visits (a /team read): the membership checks no longer grow. One access_ended per added visit remains, from
+-- private.qual_may_perform_in (QUAL1-10, the caller's per-visit qualification step with its own LEAVE1-3 check). That is
+-- the qualification rule, kept per step as in FIELD-57014d D2, and outside C4 (non-goal: no qualification change).
+select is(pg_temp.growth('team_open_visits'), 'access_ended +24',
+          'C4: team_open_visits adds no membership check per visit; only the QUAL1-10 step keeps one access_ended per visit');
 select diag('helper calls per read (small -> large): ' || (
   select string_agg(s.name || '.' || s.fn || ' ' || s.n || '->' || l.n, ' ' order by s.name, s.fn)
   from cnt s join cnt l on l.name = s.name and l.fn = s.fn and l.lbl = 'large'
