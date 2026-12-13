@@ -44,7 +44,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(160);
+select plan(161);
 
 -- CGR-110 (#919, ADR-162): this file evaluates SIG1 for organisation 019 (CGR-246, §10 and §13). The local stack's
 -- pg_cron job holds each organisation's SIG1 lock while it runs and cannot see this file's fixtures; taking the lock
@@ -428,6 +428,26 @@ end;
 $$;
 -- CGR-252 (PO 09:39 (2)): every refused take_visit command writes exactly one refusal row and nothing else. The audit
 -- window opens here and closes before the owner's fixture writes of §12 (asserted at the end of the §12 commands).
+-- CI-RED-1213b: the local stack's pg_cron job `navora-sig1-signals` (every minute, `private.evaluate_all_signals`)
+-- evaluates the other seeded organisations in its own session and commits `evaluate_signals` audit rows; at READ
+-- COMMITTED they fell into this window (ci 49093931585: 12 rows, 26 instead of 14). Before the window opens this file
+-- takes the SIG1 lock of every organisation (waiting form, as CGR-110 above): a run already holding one commits first,
+-- so its rows lie at or below `last_id`; every later run and page poll skips (try form) until this file rolls back.
+-- The window and its three assertions are unchanged.
+do $$
+declare o uuid;
+begin
+  for o in select x.id from public.organizations x order by x.id loop
+    perform pg_advisory_xact_lock(hashtext('navora.sig1'), hashtext(o::text));
+  end loop;
+end;
+$$;
+select is((select count(*)::int from public.organizations x
+           where not exists (select 1 from pg_locks l
+                             where l.locktype = 'advisory' and l.pid = pg_backend_pid() and l.granted and l.objsubid = 2
+                               and l.classid::text::bigint = (hashtext('navora.sig1')::bigint & 4294967295)
+                               and l.objid::text::bigint = (hashtext(x.id::text)::bigint & 4294967295))),
+          0, 'CI-RED-1213b: this file holds the SIG1 lock of every organisation, so no scheduled evaluation writes into the CGR-252 window');
 create temp table aud252 as select coalesce(max(id), 0) as last_id from public.audit_events;
 -- O2 (M2 named, taken by M1, both T1) is the live planned take visit here (O1 was released in §7).
 create temp table cov as select pg_temp.cs('o2') as before;
