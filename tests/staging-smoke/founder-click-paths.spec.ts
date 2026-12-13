@@ -2238,7 +2238,13 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   await clickAndSettle(page, ask.getByRole("button", { name: "Tag vorschlagen" }), "propose day");
   await page.waitForURL(new RegExp(`datum=${today}`));
   await expect(page.getByTestId("day-plan-error")).toHaveCount(0);
-  const line = page.getByRole("region", { name: /^Einsätze .+ \(du\)$/ }).getByTestId("day-plan-line").filter({ hasText: care.from });
+  // STG-SMK-P23-LINE: anchored on the span and the run's client surname (as paths 25 and 26). The bare `care.from`
+  // also matched a decided line of an earlier run touching that time, which day_plan() keeps by design (PLAN3-15).
+  const line = page
+    .getByRole("region", { name: /^Einsätze .+ \(du\)$/ })
+    .getByTestId("day-plan-line")
+    .filter({ hasText: `${care.from}–${care.to}` })
+    .filter({ hasText: last });
   await expect(line, "path 23: the care visit is proposed to her").toHaveCount(1);
   await expect(line.getByTestId("day-plan-reason")).toHaveText("kennt Klient:in (1 Besuch)");
   await expect(line.getByTestId("day-plan-tick")).not.toBeChecked();
