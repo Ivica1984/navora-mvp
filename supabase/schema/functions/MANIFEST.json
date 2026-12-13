@@ -44,6 +44,34 @@
       ]
     },
     {
+      "name": "private.qual_evidence_state",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''"
+      ]
+    },
+    {
+      "name": "private.qual_cell_for_client",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''"
+      ]
+    },
+    {
+      "name": "private.qual_activity_orderable",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''"
+      ]
+    },
+    {
+      "name": "private.member_activity_ok",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''"
+      ]
+    },
+    {
       "name": "private.order_member_step",
       "required": [
         "SECURITY DEFINER",
