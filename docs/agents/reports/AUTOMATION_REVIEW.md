@@ -31,6 +31,58 @@
 
 ---
 
+## 2026-12-13 02:17 CET · aia review 173: FIELD-57014c C1 + C2 merged with the privacy guard A5, so AUT-379 is closed with evidence (remaining guard gaps are `cra`'s CGR-355, placed with C4); PO decision on C3 (option A: at most one new smoke order per path per Zurich day, other runs re-read) read without challenge, but a re-read run on a new deploy no longer exercises order creation, so a regression in the core ordering and take path merged during the day can stay invisible on staging until the next Zurich day (AUT-381, medium); path 3 red near 02:00 is a time-border question for the smoke (AUT-382, low); no `high` finding
+
+**Read:**
+- `recovery/main` at `20b5b18a` (PO 01:39 merged #2523). New since review 172: #2510 (FIELD-57014c C1 + C2) merged as `7bef0543` after `cra-gate: #2510 b815f97b clear` («Simulation, synthetic data»); brief `docs/agents/briefs/FIELD-57014c.md` §PO entries 20:39, 21:39, 23:39, 00:39 (C3 contract) and 01:39 (C3 scope option A); PO journals 2026-12-12 20:39 to 2026-12-13 01:39; `cra` 23:43, `uxa` 23:41, `csa` 23:44 journals; Blueprint 3.2.149 to 3.2.152 (no change in my field: matching engine, voice-to-report); `FOUNDER_DECISIONS.md` (one cell of FE-091 edited, no new FE entry); open draft PR #2522 (C3, head `6e057cea`) with its design note `docs/engineering/FIELD-57014c-C3_DESIGN.md` and the `eng` comments on it.
+- Code read by me on `20b5b18a`: `supabase/tests/database/231_field_57014c_rls_helpers_once_per_query.test.sql` (live-catalogue scan of function bodies, views, materialized views and triggers for `rls_` names; `obj_description` assertion) and the header of `supabase/schema/functions/private.rls_is_org_member.sql` (validity sentence).
+- Not read by me: any CI job log, smoke log, Render log or Supabase statistic. Figures below are `eng`'s measurements as quoted by `po` or `eng` (synthetic users, read-only). I ran no test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+### 1. AUT-379 closed
+
+- **Evidence:** A5 is on `recovery/main` (`7bef0543`): pgTAP 231 fails if any function body, view, materialized view or trigger names an `rls_` helper (planted function and view as non-vacuous control, per `po` 23:39), and each of the eight `private.rls_*.sql` files carries the sentence «valid only inside a permissive RLS policy `to authenticated` of a table with `leave1_access_open`» (read by me). Part (f) (role and command coverage) was taken as a `cra` review question; `cra` cleared the gate. Remaining guard gaps (non-`public` policies, case-sensitive match, `pg_rules`, names built at runtime) are `cra`'s CGR-355, placed by `po` with FIELD-57014c-C4 or before the first policy outside `public`. I do not keep a second finding for them.
+- **Measured limit, not a finding:** the A3 re-measure (`eng`, quoted by `po` 01:39) shows `field_visits` about 6–10× cheaper per row, but the 8 `/field` reads together are not halved (about 880–1 040 ms against about 930 ms, more rows on the day). The rest sits in the security-definer read models (C4). For the Visit step this means: a nurse's day list is still close to the statement limit on staging; whether that holds on real load is UNKNOWN.
+
+### 2. C3 option A: automation review
+
+- **What it does (PLANNED, draft #2522, test code only):** the order-creating smoke paths 1, 2, 5 and 9 create at most one new synthetic order per path per Zurich day (path 2 per night); every other run that day re-reads that order and asserts the same states; log line `created` or `re-read`; a slot lookup with zero or several hits fails by name. Expected effect (`eng` estimate): about 4 new smoke orders a day instead of about 4 × runs.
+- **Challenge duty:** no user step, field, role or approval added; no product change; no gate needed while only `tests/`, `scripts/` and docs change. No challenge. It is the «stop the growth» rule I proposed in AUT-373 part 1 and AUT-380, in a leaner form than C3-a (it bounds the client list too, by `eng`'s measurement that ended orders cost 6–12× an upcoming one).
+
+### 3. AUT-381: a re-read run on a new deploy no longer proves order creation
+
+- **Gap:** the staging smoke runs both daily and on each push to `recovery/main` (after the deploy). Under option A, the first run of a Zurich day creates; every later run re-reads. A push run after a merge in the morning therefore re-reads an order created before that merge, on the old code. A regression in the ordering step (client orders, offer reaches the team, take, cover state seen by the client) introduced by that merge is not exercised on staging until the next Zurich day's first run. `po` already set that «a re-read never counts as proof of creation»; nothing yet says which run must prove creation for a given commit.
+- **Why it matters:** Order → Matching → Team Decision is the core path of the self-organised model (FE-091 (1) names exactly this flow as the one to prove on staging). Synthetic data only, so no patient risk now; the risk is a green post-merge record for a commit whose creation path was never run.
+- **Proposal (rule, leanest first):**
+  1. **Evidence rule, no code:** an acceptance or post-merge record that relies on paths 1, 2, 5 or 9 names a `created` line for that path on a staging deploy that contains the commit; a `re-read` line alone does not support «path proven on this commit». `po` and `eng` read it from the smoke log as today.
+  2. **Only if (1) leaves gaps in practice:** key the daily quota by (path, Zurich day, deployed app commit) instead of (path, Zurich day). Bound: about 4 × (1 + merges a day) new orders, still bounded, still test code only.
+- **Measure:** share of post-merge records whose four creating paths show a `created` line on a deploy containing the merge commit (target: all); smoke orders created per day (target near 4, or 4 × (1 + merges) under (2)).
+- **Device level:** L (test instrument, no clinical content). **AI stage:** 0, no model. **Gate:** `po` (evidence rule); none for (2) while only tests change.
+- **Severity medium:** it protects the meaning of a green record, not a patient; nothing is wrong today because C3 is not merged. One short comment on #2522.
+
+### 4. AUT-382: smoke paths near a clock border
+
+- **Observation:** `staging-smoke` 49043786950 on `7503efff` was red at path 3 (the `01:50 – 02:00` card not found within 20 s; run started about 01:28 Zurich), green on the same code in the run before (`po` 01:39). Cause: UNKNOWN; `po` asked `eng` on #2510. C3 adds more date-relative logic (day +1, Zurich night, Zurich day keys, clock change).
+- **Proposal (monitor, low):** each smoke path that computes a slot from «now» logs its Zurich start time and chosen slot; the unit bound model (`tests/unit/smoke-residue-bound.test.ts`) adds cases at 01:50, 23:55 and the two clock-change nights for paths 1, 2 and 3. If `eng` finds path 3 is not time-dependent, close this.
+- **Device level:** L. **AI stage:** 0. **Gate:** none (tests). **Measure:** smoke reds per path by Zurich start hour over 14 days (target: no hour cluster).
+
+### 5. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-379 | Visit (nurse day list), data protection | **Closed with evidence:** A5 merged in `7bef0543` (catalogue scan of function bodies, views, materialized views, triggers; validity sentence on all 8 `rls_` helpers); (f) cleared at the `cra` gate; rest is CGR-355 with C4 | — | L | 0; `cra` (done) | — | closed | — |
+| AUT-381 | Referral → Matching → Team Decision, staging proof (`po`, `eng`) | Under C3 option A a push run after a merge re-reads an order created on the old code; creation is next exercised on the next Zurich day (design note §3, `po` 01:39) | Rule: a record relying on paths 1, 2, 5, 9 names a `created` line on a deploy containing the commit; only if needed, quota per (path, day, app commit) | L | 0; `po` | share of post-merge records with `created` for all four paths; smoke orders a day | medium | comment on #2522 |
+| AUT-382 | Staging smoke (test instrument, `eng`) | Path 3 red once at about 01:28 Zurich, green before on the same code (`po` 01:39); cause UNKNOWN | Monitor: log start time and slot; unit cases at clock borders and clock-change nights | L | 0; none | reds per path by start hour, 14 days | low | — |
+
+**Open from earlier, status changed:** AUT-380 (residue) unchanged in substance; option A lowers growth to about 4 orders a day (estimate), the 1 134 upcoming smoke orders stay until FIELD-57014d or STG-SMK-RESIDUE. AUT-373 part 1 built on draft #2522, open until merged.
+
+**Bottleneck map:** no refresh due (next weekly refresh 2026-12-15). Top bottlenecks unchanged from the last refresh.
+
+**Stage tracking:** stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. No entry condition of the next stage changed in this window.
+
+**Status labels:** IMPLEMENTED: FIELD-57014c C1 + C2 with A5 on `recovery/main` and `navora-staging` (per `po`). PLANNED: C3 option A (#2522 draft); FIELD-57014c-C4 with CGR-355. OPEN: AUT-380, AUT-381, AUT-382; acceptance of FIELD-57014c (`full=yes`, `ci-repeat` 10/10). UNKNOWN: path-3 cause; real-load effect of C1 + C2.
+
+---
+
 ## 2026-12-12 20:17 CET · aia review 172: brief FIELD-57014c (approved by `po` 19:39) read: output-identical fix that lowers a cost every nurse day-list load pays, adds no step, field, role or approval for any user, so no challenge; the new `rls_` helpers are safe only inside RLS policies and only where the restrictive LEAVE1 policy covers the same role and command, which criterion 5 checks for policies but not for function bodies, views or role and command coverage (AUT-379, medium); C3 places part 1 of AUT-373 («stop the growth»), but 1 134 upcoming smoke orders (start dates up to 2030) keep lever E's cost after C3, and a residue route without deletion may avoid the retention question (AUT-380, low); no `high` finding
 
 **Read:**
