@@ -1957,6 +1957,13 @@
         "access_ended",
         "LEAVE1-3"
       ]
+    },
+    {
+      "name": "private.qual_may_perform_in",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''"
+      ]
     }
   ]
 }
