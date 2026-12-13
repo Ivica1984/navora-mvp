@@ -213,11 +213,25 @@ AI label: no model; measurement and fixed rules (RLS, LEAVE1, AUT-132) on synthe
 | Red first | met | `app` 150944726500 and `db` 150944726503 red on `d6fe63b` |
 | Product bar (set call ≤ 1 s on the 20-offer fixture; `is_team_member` no longer grows with offers) | met | `eng`'s `diag` measurement: 24.1 ms / 53.3 ms; `is_team_member` 2 → 2 with ten more offers |
 | Gate `cra` | clear | `cra-gate: #2532 9bd02ba1 clear` («Simulation, synthetic data»), `CLINICAL_GOVERNANCE.md` 2026-12-13 16:04 (#2554) |
-| Staging figure after the merge (reported, not a merge condition) | OPEN | `eng` post-merge report incl. AUT-384 (median `/team` load before vs after; RPCs per load about 22 → 1) |
-| Delivered on staging | OPEN | one post-merge `staging-smoke` with path 2 (team offer, take) green on a deploy that contains `29bdcf39` |
+| Staging figure after the merge (reported, not a merge condition) | reported (17:39) | `eng` [report 16:16 UTC](https://github.com/Ivica1984/navora-mvp/pull/2532): `order_take_candidates` 6 342 calls before (about 22 per `/team` load), after 1 `team_take_candidates` call per load (3 loads, p50 134 ms, small sample), 0 `order_take_candidates`; median of the whole `/team` load before/after **UNKNOWN** (now set by `team_order_offers`, D2) |
+| Delivered on staging | met (17:39) | `staging-smoke` 49129181510 job 151128101873 (Render served `f6fbfdc4`, contains `29bdcf39`) and 49131636981 job 151136096555 (served `a489b19c` before and after, no deploy during the run): sign-in, path 1 (Basel nurse takes the order, client reads «Gedeckt») and path 2 ✓ both times (raw logs read by `po`). Render app `a489b19c`, DB `20261021000226` (`eng`, read-only). Path 3 ✘ in both (`team_order_offers` statement timeout per `eng`'s Postgres log): D2 / C4 evidence, not caused by D1 (PLAUSIBLE) |
 
 **Placements:** CGR-356 (advisory S3: fixture for a released order re-offered to the same team, and an offer row of an earlier round; assert set call = per-offer reads = frozen copy) and AUT-383 (one containment assertion or a «keep in step» header) are placed with **D2**, owner `eng`; neither reopens D1. If D2 changes neither file nor `order_member_step`, they come as one small test-only PR before C4.
 
 **D2:** unchanged contract (measure first, addendum with numbers and one named change, `po` approves before code; AUT-385 note). `eng` 15:09: a staging repeat measurement is not possible while `navora-staging` stalls; the CI-fixture part of the measurement does not need staging and may come first.
 
 AI label: no model; fixed rules (RLS, LEAVE1, AUT-132) on synthetic data.
+
+**D1 status (17:39):** delivered on staging (simulation, synthetic data); IMPLEMENTED, not accepted. Acceptance comes with TEAM acceptance (`ci-repeat` 10/10 on one integrated commit), not alone.
+
+### PO decision on the D2 addendum (2026-12-13 17:39; signal FE-105 (1) (d), contract §PO decision on the FIELD-57014d split, point 1)
+
+Source: `docs/engineering/FIELD-57014d_D2_ADDENDUM.md` (#2556 → `6d41fb0a`). `po` did not run any measurement itself; the numbers are `eng`'s, read-only on `navora-staging`, one run each.
+
+1. **Option (c) is not met; D2 is not closed.** `team_order_offers()` 1 587 ms and `client_orders()` 2 219 ms per calm call, 86 % of each in `order_member_step`; both reach the statement timeout under the page burst (smoke path 3 red three times: `a0337bc9`, `29bdcf39`/`f6fbfdc4`, `a489b19c`).
+2. **D2 change (b) approved as written in addendum §3:** a member's qualification facts (evidence rows, matrix version) read once per call, the same conditions evaluated per order on those rows. Bounds, unchanged from the contract: `order_member_step` keeps signature, return values 0–4 and meaning and stays the one eligibility function (AUT-385); no qualification rule, threshold or matrix cell changes; matrix stays PROPOSED; `access_ended` (LEAVE1) stays per step; whole-file `create or replace` from `supabase/schema/functions/`; red first; equality pgTAP of `client_orders()`, `team_order_offers()`, `order_take_candidates()`, `team_take_candidates()` and `institution_plan()` against frozen copies over every step 0–4, every evidence state and both matrix outcomes; counted-cost test; catalogue tests (security definer, `search_path`, grants); CGR-356 and AUT-383 in the same PR. Gate `cra` (eligibility surface) and `aia` (AUT-385) on the stable green head (FE-089 (2)). Way back: frozen definitions as one migration. The estimate (about a third off each read) is an estimate; the post-merge report gives the staging figure.
+3. **Fixed residual list of D2** = point 2. No other merge condition.
+4. **Not part of D2 (named, not placed in this run, FE-105 (3)):** `eng`'s uncomfortable point is accepted as true: the order count read per call grows by about 120 a day through smoke residue, so a per-step change alone is eaten by growth. Two levers stay named for the next prioritisation step: **STG-SMK-RESIDUE** (bound the smoke residue so staging resembles a real week) and **TEAM-READ-WINDOW** (new name: which past and far-future orders a member or client needs on the page; product and UX question, `uxa`, not placed). **D2-INLINE** (may pure helpers drop `set search_path` when every name is schema-qualified?) is a question for `cra`, not placed.
+5. **Order of *Active now*:** D2 (b) build → C4 → TEAM acceptance → rest unchanged. One package in build.
+
+AI label: no model; fixed rules (qualification, LEAVE1, availability) measured on synthetic data.
