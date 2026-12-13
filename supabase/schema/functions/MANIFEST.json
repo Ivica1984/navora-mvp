@@ -1811,6 +1811,91 @@
         "k.released_at is null",
         "private.order_pair_candidates(x.order_id, x.team_id)"
       ]
+    },
+    {
+      "name": "private.take_visit_place",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "access_ended",
+        "LEAVE1-3"
+      ]
+    },
+    {
+      "name": "private.observation_authorship",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.is_team_member("
+      ]
+    },
+    {
+      "name": "private.observation_qualification_missing",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.is_team_member("
+      ]
+    },
+    {
+      "name": "public.field_since_last",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "access_ended",
+        "LEAVE1-3"
+      ]
+    },
+    {
+      "name": "public.field_quality",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "access_ended",
+        "LEAVE1-3"
+      ]
+    },
+    {
+      "name": "public.field_safety_alerts",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "access_ended",
+        "LEAVE1-3"
+      ]
+    },
+    {
+      "name": "public.field_safety_alert_history",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "access_ended",
+        "LEAVE1-3"
+      ]
+    },
+    {
+      "name": "public.field_door_notes",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "access_ended",
+        "LEAVE1-3"
+      ]
+    },
+    {
+      "name": "public.field_notes",
+      "required": [
+        "SET search_path TO ''"
+      ]
+    },
+    {
+      "name": "public.team_open_visits",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "access_ended",
+        "LEAVE1-3"
+      ]
     }
   ]
 }
