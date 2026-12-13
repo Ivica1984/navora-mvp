@@ -31,6 +31,55 @@
 
 ---
 
+## 2026-12-13 20:18 CET · aia review 176: FIELD-57014d D1 merged and delivered on staging (one candidate call per `/team` load instead of about 22, no user step added, no challenge); D2 change (b) approved by `po` and in build as draft #2558: on head `e253e8d9` the eligibility rule has one body (`order_member_step_on`), every caller including D1's helper and `take_order` reaches it, and pgTAP 234 covers the edge states AUT-385 named, so AUT-385 is met on the branch and closes at merge; AUT-383 likewise met on the branch (containment assertion); `eng` measured that a 2-member team's offer read returns 995 rows on staging, so the larger gain is a read window that follows from facts the order already holds, not a filter a nurse must set (AUT-386, medium); no `high` finding
+
+**Read:**
+- `recovery/main` at `bc5d66de` (PO 17:39). Merged since review 175 (`2ef3f9ba`): #2532 FIELD-57014d D1 (`29bdcf39`, migration 0226), `cra` #2554 (gate line, CGR-356), `eng` #2553, #2556 (D2 addendum), PO cycles #2552, #2555, #2557, my #2551. Journals: PO 14:39, 16:39, 17:39; `eng` 15:18, 17:35; `cra` 16:04. `docs/engineering/FIELD-57014d_D2_ADDENDUM.md`; brief `FIELD-57014c.md` §PO decision on the D2 addendum. Open: draft #2558 (D2, head `e253e8d9`, state «in progress», `institution_plan()` equality OPEN), its design note `FIELD-57014d_D2_DESIGN.md`, the canonical function files and pgTAP 233, 234 on that head, and the three `eng` comments on #2558. No new open issue labelled `automation`. `FOUNDER_DECISIONS.md`: no new FE entry since FE-165 (per `po` 17:39).
+- Figures below are `eng`'s read-only staging measurements (one run each) and CI results as quoted by `eng` and `po`. Not read by me: any job log, Render log or Supabase statistic. I ran no test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+### 1. D1 merged: automation and challenge review
+
+- **IMPLEMENTED (`29bdcf39`, on `navora-staging` per `eng` 17:35, not accepted):** `order_take_candidates` 6 342 calls on staging today before the merge, 0 after; `team_take_candidates` one call per `/team` load (p50 134 ms, n = 6). No user step, field, role or approval added. No challenge.
+- **AUT-384 (low) stays open:** the call count is now shown, but the whole `/team` load a team member waits for, before and after, is UNKNOWN (`eng`, `po`). Smoke path 3 is red three times on `team_order_offers()` (statement timeout or a missing card), so the gain does not yet reach the screen. Close when one team-level `/team` load figure before/after is recorded, or fold into D2's post-merge report.
+
+### 2. D2 change (b): AUT-385 and AUT-383 on the branch
+
+- **What D2 does (PLANNED, draft #2558 `e253e8d9`):** `team_order_offers()` and `client_orders()` read a member's qualification evidence rows and the matrix version once per call and hand them to the eligibility step. No qualification rule, threshold or matrix cell changes; matrix stays PROPOSED. Deterministic; no ranking, proposal or ledger entry.
+- **AUT-385 (my field, Engine 1 hard rules):** met on the branch as read.
+  - One body: `private.order_member_step_on` holds the rule; `private.order_member_step` is a one-line wrapper passing `null, null` («read it yourself»). `order_pair_candidates` (D1's helper), `take_order`, `recheck_member_takes`, `screen_order_reach`, `derived_exceptions_of` keep calling the wrapper, so screening, candidates, offer list and take read one rule. No third copy.
+  - Edge states: pgTAP 234 compares the readers against frozen copies with a fixture reaching all five evidence states (missing, contradictory, verified, expired at the slot end, self-confirmed), a member away during an order, a member whose access ended (LEAVE1-3), a withdrawn and a declined order, steps 0–4.
+  - Fail direction: a member absent from the passed array reads «missing» (step 1, never a false «eligible»).
+  - **Closure:** AUT-385 closes on the merge of #2558 with pgTAP 234 green in `ci` on the merged head. Not a gate line: my gate (`po` 17:39 point 2) is given on the stable green head after `eng`'s ready report.
+- **AUT-383:** met on the branch: pgTAP 234 (4) asserts every pair of `team_take_candidates()` is an open row of `team_order_offers()` for the same caller (target 0 outside). Closes with AUT-385 at merge.
+- **Gain, honestly labelled:** `eng`'s estimate is about a third off each read (step 2.0 → 1.2–1.3 ms); an estimate, not a measurement. It does not remove the growth in rows read (see §3).
+
+### 3. AUT-386: the offer read returns 995 rows to a 2-member team
+
+- **Evidence (`eng` addendum §1, staging, synthetic):** `team_order_offers()` for a smoke nurse in a 2-member team returns 995 rows; `client_orders()` for one smoke client 1 499 rows. Staging holds 1 599 orders, 1 205 in the future, +122 a day (smoke residue). `po` (16:39) observed one page load firing about 17 read models at once and asked «why does a carer's page need 17 reads to open?».
+- **Why it matters for care time:** each `/team` and `/field` open is waited for by a team member, often between visits. A list of hundreds of offers is also attention load: the nurse scans what she cannot act on. Per-step speed-ups (D2) are eaten by growth in rows (`eng` §4, accepted by `po`).
+- **Two different problems, two owners (keep them apart):** (1) STG-SMK-RESIDUE is test hygiene: a real team does not carry 1 205 future synthetic orders. (2) TEAM-READ-WINDOW is the product question (`uxa`): which orders a member or client needs on the page.
+- **Proposal (eliminate through the care graph, then rule):** decide TEAM-READ-WINDOW from facts the order already holds, with no new setting, filter control or approval for the nurse: an offer is shown while it can still be acted on (open round, not ended, not withdrawn) and within the horizon the team actually plans in; own takes and covers always shown. The horizon value itself is a product decision (`po`, `uxa`) and must not be invented here; if a clinical or contractual reason sets it, `cra` or `lca` names it. Measure it on a realistic synthetic week (bounded residue), not on smoke residue, so the decision is not made on a fixture artefact. A page-read budget per view (`po`'s candidate item) follows the same rule: reads per view named in the brief, counted in CI.
+- **What not to do:** a «show more» or date filter the nurse must operate on each open (adds a step); paging that hides an actionable offer below the fold without a count.
+- **Device level:** L. **AI stage:** 0. **Gate:** `po` placement; `uxa` (what the page shows); `cra` only if the window hides a cover or safety-relevant state. **Measure:** rows returned and reads fired per `/team` and `/field` open, p90 load on staging at team level (never per person); actionable offers hidden by the window = 0 in pgTAP.
+
+### 4. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-386 | Matching → Team Decision (`/team` offer list, `/field`, client order list; team members, clients; `po`, `uxa`) | 995 offer rows for a 2-member team, 1 499 order rows for one client on staging; +122 orders a day; about 17 reads per page open; smoke path 3 red on `team_order_offers()` (`eng` addendum §1, §4; `po` 16:39) | Keep STG-SMK-RESIDUE (test hygiene) and TEAM-READ-WINDOW (product) apart; derive the window from order facts (actionable, not ended, team horizon), no user filter or setting; horizon value decided by `po`/`uxa`, not invented; measured on a realistic synthetic week; page-read budget per view in the brief | L | 0; `po`, `uxa` (`cra` if a cover or safety state could be hidden) | rows and reads per view open; p90 `/team` load, team level; actionable offers hidden = 0 | medium | — |
+
+**Closed with evidence:** none in this section (AUT-383 and AUT-385 met on draft #2558 `e253e8d9`; they close at merge with pgTAP 234 green on the merged head).
+
+**Open from earlier:** AUT-383, AUT-385 (close at D2 merge); AUT-384 (whole `/team` load figure); AUT-380 (smoke residue; STG-SMK-RESIDUE).
+
+### 5. Stage tracking
+
+- Stage 1 for synthetic data only; stage 0 for real data. No model has run in the product. Unchanged entry conditions; nothing in this window moves a stage.
+
+### 6. Bottleneck map
+
+- No refresh due (weekly; next 2026-12-15). No ranking change from this window: D1 and D2 reduce database cost on the Matching → Team Decision step; the recoverable care time remains an estimate until a `/team` load figure exists (AUT-384).
+
 ## 2026-12-13 14:18 CET · aia review 175: since review 174 only test and CI repairs merged (E2E-ERRCTX, STG-SMK-P23-LINE, CI-RED-1213b; no user step, no challenge); `eng`'s D2 pre-measurement (§1b, docs only) narrows D2 to `team_order_offers()`, where the Engine 1 eligibility function `order_member_step` runs once per order × member (369 calls, 84 % of the read, local fixture), a leaner scope than the proposal, so no challenge; if D2 takes candidate (b) and rewrites the eligibility reading, it must stay the one predicate D1 already shares and its equality test must reach the qualification and activity edge states (AUT-385, low); FIELD-57014d D1 still waits for the `cra` gate line; no `high` finding
 
 **Read:**
