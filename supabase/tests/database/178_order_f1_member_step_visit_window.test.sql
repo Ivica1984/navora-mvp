@@ -390,8 +390,10 @@ select ok((select count(*) filter (where old_c) > 0 and count(*) filter (where n
 create temp table fstat0 as select funcid, calls, total_time, self_time from pg_stat_xact_user_functions where schemaname = 'private';
 create temp table meas (k text primary key, ms numeric, n int, member_step bigint, visit_interval bigint);
 grant all on meas to authenticated;
+-- FIELD-57014d D2 (b), migration 0227: the step body is private.order_member_step_on (counted below); the old name is
+-- its wrapper and is no longer reached from client_orders().
 create function pg_temp.measure(p_k text default 'plan_default') returns void language plpgsql as $$
-declare t0 timestamptz; n int; ms0 bigint := pg_temp.calls('order_member_step'); vi0 bigint := pg_temp.calls('visit_interval');
+declare t0 timestamptz; n int; ms0 bigint := pg_temp.calls('order_member_step_on'); vi0 bigint := pg_temp.calls('visit_interval');
 begin
   -- ORDER-CAP (migration 0217): client_orders() lists running and upcoming orders and only the last 30 days of past
   -- ones. So the measured read is made at a clock one day before the oldest budget order, where all 1 000 are upcoming
@@ -405,7 +407,7 @@ begin
   reset role;
   perform pg_temp.as_owner();
   perform pg_temp.clock('2026-11-30 10:00:00+01');
-  update meas set member_step = pg_temp.calls('order_member_step') - ms0, visit_interval = pg_temp.calls('visit_interval') - vi0
+  update meas set member_step = pg_temp.calls('order_member_step_on') - ms0, visit_interval = pg_temp.calls('visit_interval') - vi0
    where meas.k = p_k;
 end $$;
 select pg_temp.measure();
