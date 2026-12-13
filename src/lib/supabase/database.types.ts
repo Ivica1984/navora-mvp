@@ -4271,6 +4271,11 @@ isOneToOne: false
 "team_successor_items":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"team_take_candidates":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "is_caller": boolean,"order_id": string,"team_id": string,"user_id": string
+            }[]
+                           },
 "team_visit_alerts":
 { Args: Record<PropertyKey, never>; Returns: {
               "case_id": string,"client_name": string,"detail": string,"exception_key": string,"exception_type": string,"flags": (string)[],"label": string,"priority": string,"since": string,"taken": boolean,"team_id": string,"team_name": string,"visit_id": string

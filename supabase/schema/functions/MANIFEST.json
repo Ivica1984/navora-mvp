@@ -1657,6 +1657,42 @@
         "access ended would pass it); that policy makes the check once per query. Anywhere else (function body, view,",
         "default, constraint, other policy) use private.reads_visit. pgTAP 231 fails on any other use (live catalogue)."
       ]
+    },
+    {
+      "name": "private.order_pair_candidates",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.order_member_step(p_order_id, p_team_id, m.user_id) = 4",
+        "AUT-132",
+        "LEAVE1-3"
+      ]
+    },
+    {
+      "name": "public.order_take_candidates",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.is_team_member(p_team_id)",
+        "LEAVE1-3",
+        "private.order_pair_candidates(p_order_id, p_team_id)",
+        "f.round = private.order_round(p_order_id)"
+      ]
+    },
+    {
+      "name": "public.team_take_candidates",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.is_team_member(tm.team_id)",
+        "LEAVE1-3",
+        "with me as materialized (",
+        "p.withdrawn_at is null",
+        "f.round = private.order_round(f.order_id)",
+        "public.order_declines",
+        "k.released_at is null",
+        "private.order_pair_candidates(x.order_id, x.team_id)"
+      ]
     }
   ]
 }
