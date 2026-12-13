@@ -119,13 +119,14 @@ begin
     if p_old then
       insert into got select p_k, n + (row_number() over ())::int, r.order_id, r.team_id, c.user_id, c.is_caller
       from pg_temp.old_otc(r.order_id, r.team_id) c;
+      get diagnostics k = row_count;   -- right after the insert: a later `reset role` would set row_count to 0
     else
       set local role authenticated;
       insert into got select p_k, n + (row_number() over ())::int, r.order_id, r.team_id, c.user_id, c.is_caller
       from public.order_take_candidates(r.order_id, r.team_id) c;
+      get diagnostics k = row_count;
       reset role;
     end if;
-    get diagnostics k = row_count;
     n := n + k;
   end loop;
   insert into wall values (p_k, round(extract(epoch from clock_timestamp() - t0) * 1000, 1));
