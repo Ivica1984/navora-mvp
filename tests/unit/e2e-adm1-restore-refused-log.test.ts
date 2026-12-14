@@ -42,9 +42,9 @@ describe("E2E-ADM1-RESTORE: a refused administration command leaves one code-onl
     answer = { data: "wrong_state", error: null };
     const res = await reset();
     expect(res).toEqual({ ok: false, error: "Nicht mehr im passenden Zustand." });
-    expect(logged).toEqual([{ level: "info", event: "command.refused", fields: { op: "reset_exception_rule", code: "wrong_state" } }]);
+    expect(logged).toEqual([{ level: "warn", event: "command.refused", fields: { op: "reset_exception_rule", code: "wrong_state" } }]);
     // The printed line carries exactly these keys (the logger's allowlist adds no others).
-    const line = JSON.parse(formatLogLine("info", logged[0].event, logged[0].fields, new Date("2026-12-14T09:00:00Z")));
+    const line = JSON.parse(formatLogLine("warn", logged[0].event, logged[0].fields, new Date("2026-12-14T09:00:00Z")));
     expect(Object.keys(line).sort()).toEqual(["code", "event", "level", "op", "ts"].sort());
   });
 
@@ -70,7 +70,7 @@ describe("E2E-ADM1-RESTORE: a refused administration command leaves one code-onl
     answer = { data: "toString", error: null };
     await reset();
     expect(logged.map((l) => l.fields.code)).toEqual(["unknown_outcome", "unknown_outcome", "unknown_outcome"]);
-    const line = formatLogLine("info", logged[0].event, logged[0].fields, new Date("2026-12-14T09:00:00Z"));
+    const line = formatLogLine("warn", logged[0].event, logged[0].fields, new Date("2026-12-14T09:00:00Z"));
     expect(line).not.toContain("Erika");
     expect(JSON.stringify(logged)).not.toContain("muster");
   });
