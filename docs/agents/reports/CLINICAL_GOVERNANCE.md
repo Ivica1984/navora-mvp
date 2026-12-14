@@ -16,6 +16,52 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-14 20:40 CET: gate on **#2604** FIELD-COVER-OVERLAP (a covered visit counts as busy in every member-overlap reader), head `4860d2be30eab7c4dec852b7c1b7b1ac6effd2f9`
+
+Gate start by `po` (FE-089 (2), run 2026-12-14 20:39; block TEAM, FE-153; founder FE-168; TEAM part-merge under FE-166 (b), no acceptance). Ready report: #2604 comment 7710205248; `eng` answer 7710889261 (questions 4–5); contract confirmed by `po` in 7710033765. Fixed residual list (FE-089 (3)): I add no merge condition; residuals go to named follow-ups. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read (read by me)
+
+The whole diff `recovery/main` `31f46859`…`4860d2be` (8 files): migration `20261021000229_field_cover_overlap.sql`; canonical files `private.visit_overlap_fact.sql`, `public.member_slot_overlap.sql`, `private.plan3_other_team_busy.sql` (new canonical file); `MANIFEST.json`; pgTAP 157 (+13 guards) and 238 (11 cases). Context on the head: `private.plan3_lines.sql`:28-60 (same-team load and busy time, fail reasons), `private.plan3_visit_open.sql`, `public.take_open_visit.sql`:33, `accept_cover` and `private.cover_team_for` (0029:64-78, 0029:158-200), the index `care_visits_covered_by_date` (0178:30, already present). CI on `4860d2be`: `app`, `db`, `e2e`, `ui-screenshots`, `staging` dry run and `codeql` all `success`; in the `db` job log 157 and 238 `ok`, «Files=232, Tests=10140 … Result: PASS». I ran no tests.
+
+### Review questions and answers (IMPLEMENTED on the head)
+
+**(1) «busy = responsible or covered_by» in all five places.** Yes, this is the right safety reading. A visit she covers is work she must physically do at that time (0029:185-186: `covered_by` set, `responsible_user_id` stays empty, D-3). Any reader that ignores it under-reports her load and can put her in two places at once (H-01, PS-284). The shift-take check already read it this way (0135, `order_member_step_on`), so the package removes the second reading of «busy» (CGR-354 (b)). I checked the three changed readers line by line: only the `responsible_user_id = p_user` term becomes `(responsible_user_id = p_user or covered_by = p_user)`; date window (±1 day), `status <> 'cancelled'`, take window, LEAVE1-3, team guard, grants and comments are unchanged; the covered visit is never named (yes/no only, CGR-137). `member_visit_overlap`, `team_visit_overlaps`, the hand paths, `take_open_visit` and the PLAN3 confirm read `visit_overlap_fact`, so they follow. 238 cases 1–5 prove the five places by their inputs.
+
+**(2) No overlap hint for the covering nurse at `accept_cover` until the follow-up.** Acceptable for this gate on synthetic data: it is the CGR-354 (a) / CGR-137 remainder, unchanged by this PR, and named as a follow-up (also `aia` AUT-387). It is not acceptable for real care: CGR-354 keeps its condition, **blocking before `cover_enabled` is true for any organisation outside a test fixture**, until `accept_cover` returns the `member_overlap` fact (remedy as in CGR-354).
+
+**(3) A cancelled covered visit and a withdrawn cover do not count.** Correct. A cancelled visit is no work (same `status <> 'cancelled'` term as for her own visits). A withdrawn cover clears `covered_by` (0029 `withdraw_cover`), so the visit is no longer hers. 238 cases 6–7 show both. Consistent with the responsible reading: a completed or in-progress covered visit still counts, as her own does.
+
+**(4) PLAN3 skip and PLAN3-14 confirm refusal now also count a covered visit; hand paths show the fact only.** The split is right and is the existing one for her own visits (PLAN3-14 (1), (2), 0110): the automatic day proposal must not propose a person who is busy, and its confirmation re-checks the same fact; the human hand paths see the fact and decide. No new refusal rule is introduced; an existing one gets the complete input. Whether a hand path should refuse stays UNKNOWN for the Clinical Owner (D-27, CGR-354). Wording: the PR body's «nothing is refused» and the migration header line «never a refusal» are too broad; `eng`'s correction (7710889261) is the accurate statement. No head change needed; fix the 238 header comment if the head changes anyway.
+
+**(5) PLAN2 assigns without reading an overlap; the `/team` list afterwards.** Acceptable for this gate, as for her own visits today (pre-existing PLAN2 behaviour, CGR-144 lineage): the `/team` list now shows the covered overlap (238 case 5), so the team can see and fix it. For real care, a list that someone must look at is a weaker control than a check at assignment; whether PLAN2 must skip a busy member is UNKNOWN (`clinical` via `po`), recorded under CGR-354 and PS-284. Not a merge condition.
+
+**Merged since my last section (01:45), read, no finding in scope:** #2568–#2605 docs, SMK and smoke items as recorded by `po`; `FOUNDER_DECISIONS.md` now holds FE-167 and FE-168 (the FE-167 contradiction of my 01:45 journal is resolved).
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-359** | #2604 FIELD-COVER-OVERLAP; PLAN3 day proposal, same team | **advisory** (S3); follow-up, not a merge condition | The PLAN3 same-team busy time (`plan3_lines`) still reads `responsible_user_id` only, and `plan3_other_team_busy` excludes the proposing team. A nurse covers only a visit of a team she is not a member of (`cover_team_for`, 0029:73), so today this is reached only if she joins that team after accepting the cover while the cover stays. Then the day proposal of that team can offer her an overlapping line; the PLAN3-14 confirm refuses it (`visit_overlap_fact` reads `covered_by`), so the result is a refused proposal, not a double booking. Also not proven end to end: 238 tests the inputs of the PLAN3 skip and refusal, not `plan3_lines` / `confirm_suggestion` with a covered visit (`eng` evidence limit) | `private.plan3_lines.sql`:33-41; `private.plan3_other_team_busy.sql`:16; 0029:64-78; 238 cases 2, 4 | (a) same-team busy time in `plan3_lines` also reads `covered_by = mem[i]`, or membership in the visit's team ends the cover (decision `po`); (b) one pgTAP end-to-end case: a covered visit → the day proposal does not propose the coverer at that time and `confirm_suggestion` returns `overlap`; (c) a case for (a) |
+
+### Findings closed
+
+None closed. **CGR-354 (b)** (the overlap fact ignores covers) has its remedy met on `4860d2be` (code: the three readers above; test: 238 cases 1–7, 157 guards; `db` PASS); it closes when #2604 is merged with `ci` green on the merge commit. **CGR-354 (a)** (`accept_cover` gives no overlap fact, CGR-137 remainder) stays open, with its blocking condition before cover is switched on outside a test fixture.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2604 FIELD-COVER-OVERLAP | `4860d2be` | `cra-gate: #2604 4860d2be clear` («Simulation, synthetic data»; follow-ups: CGR-354 (a) `accept_cover` hint, CGR-359, SMK-COVER-PATH, team B own list, the wording correction). Valid for a later head only if `git diff 4860d2be <head> -- src supabase tests e2e` is empty or limited to a merge of `recovery/main`. |
+| #2563, #2558 | — | merged; my earlier lines stand. |
+
+### Decisions requested
+
+- `clinical` (through `po`): overlapping covers and busy members — refusal or notice on the hand paths, at `accept_cover`, and whether PLAN2 must skip a busy member (CGR-354, UNKNOWN).
+- `po`: placement of CGR-359 (TEAM follow-ups) and of the CGR-354 (a) `accept_cover` hint before any cover outside a test fixture.
+
+---
+
 ## 2026-12-14 01:45 CET: gate on **#2563** FIELD-57014c-C4 (membership read once per call in the `/field`, `/team` and `/order` read models), head `9cd1d88049e135f18b85b8ff76dd27698d23f7ae`
 
 Gate start by `po` (FE-089 (2), run 2026-12-14 01:39; block TEAM, FE-153, FE-166). Ready report: #2563 comment 7683477345. Contract: brief `docs/agents/briefs/FIELD-57014c.md` §PO decision on the A4 report point 3; `docs/engineering/FIELD-57014c_A4_WINDOW_SHARE.md` §7 as approved. Gate scope: RLS and LEAVE1 surface; no clinical rule is touched by contract. I add no merge condition (FE-089 (3)); residuals go to named follow-up items. Gate: «Simulation, synthetic data». Stacked on #2558 (D2): merges after it.
