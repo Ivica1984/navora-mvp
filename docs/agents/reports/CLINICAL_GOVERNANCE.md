@@ -16,6 +16,58 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-14 00:59 CET: advisory pre-gate answer on **#2563** FIELD-57014c-C4 (draft), head `9cd1d88049e135f18b85b8ff76dd27698d23f7ae`: `p_open` in the QUAL1-10 path of `team_open_visits()`; CGR-355 remedy on the branch
+
+No gate start (the PR is a draft; no `Paket prüfbereit:`; CI on the head still running when read). This section answers the question `eng` put to `cra` on the PR (comment 2026-12-13 23:57 UTC, relaying a live founder instruction of 2026-12-14 that is not yet in `FOUNDER_DECISIONS.md`). It is **not** a gate line. Gate when it comes: «Simulation, synthetic data».
+
+### What I read (read by me)
+
+Commit `9cd1d880` whole: the canonical files `private.may_perform_visit_on.sql`, `private.qual_may_perform_in_on.sql`, `private.may_perform_visit.sql`, `private.qual_may_perform_in.sql`, `public.team_open_visits.sql`, the matching part of migration `20261021000228` (lines 195–280, 733), the diffs of pgTAP 121, 157, 235, 236. Previous bodies: `private.may_perform_visit.sql` on `recovery/main` `0eb84ba8` and the frozen copy of `qual_may_perform_in` in 236. `private.access_ended` (0074, 0092) and `private.now()` (0067, `stable`). `git grep` of every caller of `qual_may_perform_in(`, `qual_may_perform_in_on(`, `may_perform_visit_on(` on the head. ADR-164 in `docs/engineering/DECISIONS.md`. Commit `0f6d3ead` (pgTAP 231, CGR-355). Check runs on `9cd1d880`: `ui-screenshots`, `codeql` `success`; `app`, `db`, `e2e` in progress (read 00:58).
+
+### Answer: is `p_open` compatible with ADR-164 «no override parameter»?
+
+**Yes, for the simulation, with one advisory follow-up (CGR-358).** Reasons (IMPLEMENTED on the head, by code):
+
+1. **The rule text is unchanged.** My own diff: both `_on` bodies equal the previous bodies except `not private.access_ended(p_user)` → `coalesce(p_open, not private.access_ended(p_user))`. User in team, ADM2-6 `has_qualification`, the KLV-B / needs-assessment RN condition (CR-007) and, in a simulation organisation, the QUAL1-8 `qual_check` (every activity `allowed_own`/`allowed_delegated`) still decide. `p_open = false` gives `false` (fail closed); `true` can only skip the LEAVE1-14 term, never a qualification term.
+2. **ADR-164 «No override parameter» is written for the backstop** (DECISIONS.md, ADR-164 item 3, `care_visits_qual1_assignment`). The backstop and every write path keep the wrapper with `null`: `take_open_visit` (`public.take_open_visit.sql:37`), `aig1_apply_visit_responsible` (:27, :44), `plan3_lines` (:56), `change_absence` (:84), the hand path. So no write can make an ended person responsible because of `p_open`.
+3. **Exactly one caller passes `true`:** `team_open_visits` (`public.team_open_visits.sql:39`), for `auth.uid()`, after `if private.access_ended((select auth.uid())) then return; end if;` (LEAVE1-3) at the top of the same function. Same person, same call; `access_ended` and `private.now()` are `stable`, and a `stable` plpgsql function reads the calling query's snapshot, so the earlier answer equals the per-visit answer. `access_ended` never returns null (`p_user is not null and (…)`), so `coalesce` cannot turn an unknown into «open».
+4. **Owner only.** All four functions: `revoke all … from public, anon, authenticated, service_role`, no grant; pgTAP 157 asserts this for both `_on` functions (no PUBLIC, `anon`, `authenticated`, `service_role` execute; definer; empty `search_path`; the `coalesce(p_open, …)` text and the qualification terms kept).
+5. **Equality:** 236 compares the two wrappers (every user × both teams × three KLV-B/needs-assessment cases) and `team_open_visits` against frozen copies taken before the change, with an ended member among the users; positive and `ended → (f)` controls named. `eng` reports a `false` mutation turns 236 red (not read in a CI log by me this run).
+6. **What `may_take` is:** a display flag on the open list. Taking re-checks through the `null` path and the backstop, so even a wrong `true` could only mislead the screen, not assign.
+
+**Residual (CGR-358, advisory):** the safety of `p_open` rests on a calling convention («pass `true` only for the person whose LEAVE1-3 you just checked and returned on»), and no test pins it. 121 counts the asking paths with `qual_may_perform_in(_on)?\(`, and 157 pins `team_open_visits`'s call text, but nothing reports a second function that passes a non-null `p_open`, or one that passes `true` for a person other than the caller (for example a later lead's candidate list or a PLAN3 proposal over all members). Such a caller would show an ended member as eligible on screen; the write path would still refuse (point 2).
+
+**CGR-355 (my 2026-12-12 finding), on the branch (commit `0f6d3ead`, pgTAP 231):** (a) `policy_offenders()` without the `public` filter; (b) `~*` in every A5 match; (c) a `union all` over `pg_rules`; red-first probes planted and rolled back (a policy in schema `a231_probe`, an upper-case `PRIVATE.RLS_IS_ORG_MEMBER` in a plpgsql body, a rewrite rule), each asserted as reported; (d) named as a known limit in the comment. Remedy present; closes when #2563 is merged with `ci` green.
+
+**Founder instruction (relayed):** «Das muss gebaut werden» (to the QUAL1-10 `access_ended` per visit) reached `po` only through `eng` on the PR. Recording it in `FOUNDER_DECISIONS.md` is `po`'s; I take no position on it beyond the safety reading above.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-358 | #2563 FIELD-57014c-C4 (`p_open` on `private.qual_may_perform_in_on`, `private.may_perform_visit_on`) | advisory, S3 (not a merge condition; may be added with C4) | The LEAVE1-14 term of the QUAL1-10 rule can be skipped by a caller that passes `p_open = true`. Today exactly one caller does, for `auth.uid()` after its own LEAVE1-3 return (safe). No catalogue test reports a second caller with a non-null `p_open`, or a `true` for someone other than the caller; such a reader would list an ended member as able to take a visit (display only; the write path and backstop pass `null` and refuse). | `public.team_open_visits.sql:39` (only `true` caller, `git grep`); `private.qual_may_perform_in_on.sql`, `private.may_perform_visit_on.sql` (`coalesce(p_open, …)`); 121 (path count by regex), 157 (call text of `team_open_visits` only) | In 121 or 157: assert that the set of functions whose body calls `qual_may_perform_in_on(` or `may_perform_visit_on(` with a last argument other than `null`/`p_open` is exactly `{public.team_open_visits}` (plus the `_on` body itself), and that `team_open_visits`'s body contains the `access_ended((select auth.uid())) then return` line before that call. Owner `eng`, placement `po` (with C4 or the next QUAL1-10 change). |
+
+### Findings closed
+
+None closed in this section. CGR-355: remedy present on #2563 (`0f6d3ead`, 231); closes on merge. CGR-356: closes when #2558 is merged (unchanged since 23:40).
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2558 FIELD-57014d D2 change (b) | `85191e3b` | unchanged: `cra-gate: #2558 85191e3b clear` (23:40 section). |
+| #2563 FIELD-57014c-C4 | `9cd1d880` | draft, no gate requested. Advisory answer above; no `cra` objection to `p_open` for the simulation. Gate line follows on the ready head. |
+
+### Decisions requested
+
+None new. Still open: `clinical` (through `po`) on overlapping covers (CGR-354, UNKNOWN). `po`: placement of CGR-357 and CGR-358; recording the relayed founder instruction of 2026-12-14 (QUAL1-10 LEAVE1 once) in `FOUNDER_DECISIONS.md`.
+
+### Merged since my last section (23:40), read, no finding in scope
+
+Docs only: #2564 (`po` 23:39), #2565 (my 23:40 review), #2566 (`eng` journal 00:12), #2567 (`po` 00:39). No `src/` or migration change merged.
+
+---
+
 ## 2026-12-13 23:40 CET: gate on **#2558** FIELD-57014d D2 change (b) (qualification facts read once per call in `team_order_offers()` and `client_orders()`), head `85191e3b9136c53a344e1151d4d3ea90094f4030`
 
 Gate start by `po` (FE-089 (2), run 2026-12-13 23:39; block TEAM, FE-153). Contract: brief `docs/agents/briefs/FIELD-57014c.md` §PO decision on the D2 addendum, points 2–3; design `docs/engineering/FIELD-57014d_D2_DESIGN.md`. I add no merge condition; residuals go to named follow-up items. Gate: «Simulation, synthetic data».
