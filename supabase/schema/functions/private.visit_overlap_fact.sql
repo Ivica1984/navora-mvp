@@ -20,7 +20,10 @@ begin
     where x.organization_id = v.organization_id
       and x.visit_date between v.visit_date - 1 and v.visit_date + 1
       and x.status <> 'cancelled'
-      and x.responsible_user_id = p_user and x.id <> v.id
+      -- FIELD-COVER-OVERLAP (CGR-354 (b), PS-284): a visit she covers for another team (covered_by, COVER1 since 0029:
+      -- accept_cover leaves responsible_user_id empty) counts as busy too; the same reading of «busy» as the shift-take
+      -- check (order_member_step_on). Both columns are indexed with visit_date.
+      and (x.responsible_user_id = p_user or x.covered_by = p_user) and x.id <> v.id
       and private.visit_interval(x) && private.visit_interval(v))
     -- HD-3s-F2-F1 (CGR-289 (a), ADR-230): the window of her live take counts as busy, pause included (the take the
     -- visit itself was written from never counts).
@@ -29,4 +32,4 @@ end;
 $function$;
 
 revoke all on function private.visit_overlap_fact(p_visit_id uuid, p_user uuid) from public, anon, authenticated, service_role;
-comment on function private.visit_overlap_fact(p_visit_id uuid, p_user uuid) is 'TEAM-AUTOPLAN-1 R2 (CGR-144, ADR-249): the member-overlap rule of PLAN3-14 (2) / PLAN3-16 / BK-CGR256 / HD-3s-F2-F1 without any lock: whether the member has another non-cancelled visit of the organisation (day before, same day, day after) whose planned interval overlaps the visit, or the visit lies in the window of her live take. Read-only (stable); private.member_visit_overlap takes the order_take_member and plan3_busy locks and then returns this. Internal: no permission check; nothing but the yes/no reaches a caller.';
+comment on function private.visit_overlap_fact(p_visit_id uuid, p_user uuid) is 'TEAM-AUTOPLAN-1 R2 (CGR-144, ADR-249): the member-overlap rule of PLAN3-14 (2) / PLAN3-16 / BK-CGR256 / HD-3s-F2-F1 without any lock: whether the member has another non-cancelled visit of the organisation (day before, same day, day after), as the responsible member or as its cover (covered_by, FIELD-COVER-OVERLAP), whose planned interval overlaps the visit, or the visit lies in the window of her live take. Read-only (stable); private.member_visit_overlap takes the order_take_member and plan3_busy locks and then returns this. Internal: no permission check; nothing but the yes/no reaches a caller.';
