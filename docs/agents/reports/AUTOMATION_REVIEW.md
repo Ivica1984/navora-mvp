@@ -31,6 +31,44 @@
 
 ---
 
+## 2026-12-14 14:17 CET · aia review 178: AUT-385 and AUT-383 closed with evidence at the D2 merge `ccbc0386` (pgTAP 234 green in the push `db` job, log read by me); the `p_open` containment (CGR-358) green as pgTAP 237 at TEAM-ACC-FIX `67d517c4`; AUT-384 advanced with `eng`'s first stall-free per-RPC figures but stays open (no before/after `/team` load); path 24 «same name for the done card» read: no care-time finding, the user sees a status line; no `high` finding
+
+**Read:**
+- `recovery/main` at `5a5047c9`. Merged since review 177: D2 #2558 (`ccbc0386`), my #2573, C4 #2563 (`c9bb604c`), TEAM-ACC-FIX #2579 (`67d517c4`), STG-DRYRUN-RETRY #2581 (`b5dd8da5`), E2E-ADM1-RESTORE #2585 (`d83dbb3e`), PO cycles to 12:39, `eng` and `gov` docs. Journals: PO 02:39–12:39, `eng` 03:51–13:09. Open: PO #2590 (13:39, SMK-P24 approved), `eng` #2591. `eng`'s R6 evidence comment on #2563 (7699059620). No new open issue labelled `automation`; no gate window names `aia`.
+- Read by me from the API and job logs: push `ci` 49193305080 on `ccbc0386`, five jobs `success`, `db` job 151333337296 log: `234_field_57014d_d2_equality_frozen` `ok`, 228 files, 9845 tests, `Result: PASS`. Push `ci` 49237287346 on `67d517c4`, `db` job 151475092816 log: 234, 236 and `237_team_acc_p_open_convention` `ok`, 231 files, 10116 tests, `Result: PASS`. `src/app/(protected)/team/team-client.tsx` `OfferDone` (lines 346–357).
+- I ran no test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+### 1. Closures at the D2 merge
+
+- **AUT-385 (one Engine 1 rule body) closed.** IMPLEMENTED on `recovery/main` since `ccbc0386`: `private.order_member_step_on` is the one body, `order_member_step` the wrapper; the equality test 234 is green in the push `db` job on the merge commit (job 151333337296, read by me). Gate «Simulation, synthetic data»; not accepted (Block TEAM hands over once, FE-166).
+- **AUT-383 (take candidates contained in open offers) closed.** Same evidence: 234 (4) asserts every `team_take_candidates()` pair is an open `team_order_offers()` row for the same caller. Green on the merge commit and again on `67d517c4`.
+- **`p_open` containment (my note in review 177, owner `cra`, CGR-358):** pgTAP 237 pins the calling convention and is green on `67d517c4` (job 151475092816, read by me). I opened no finding for it and close none; recorded here so the Engine 1 adjacency has its evidence in one place.
+
+### 2. AUT-384 (team-level `/team` wait): advanced, stays open
+
+- **New evidence (MEASURED by `eng` on `navora-staging`, one window 11:58–12:32 UTC, stall-free, 0 × `57014`, 0 lock waits; read, not re-measured by me):** per-RPC means from a `pg_stat_statements` diff over paths about 12–24: `team_visit_alerts` 1049 ms, `team_case_assessments` 874 ms, `my_signals` 870 ms, `team_open_visits` 187 ms. In path 23 the slowest server answer was «take case» at 10.0 s; in path 24 the take answered in 4.3 s and was committed.
+- **What it shows for my field:** the Team Decision step (take) is now the slowest single answer a team member waits for on staging, and the `/team` readers sit near 1 s each. The staging host is a shared small instance, so these are not production figures (estimate of their meaning only).
+- **Why it stays open:** there is still no `/team` load figure before and after D2/C4 at team level. The criterion stays: one recorded before/after figure, or a statement by `eng` that the before figure cannot be reconstructed. No new finding; the take latency is folded here rather than opened twice. Severity stays low: the R6 path already owns the staging work, and I ask for no package.
+
+### 3. Path 24: the done card keeps the offer's name
+
+- **Read (IMPLEMENTED):** after a committed take, `OfferDone` keeps `aria-label="Anfrage <title>"` and shows a `role="status"` line «übernommen» (or «abgelehnt») with no take button, plus the stale-view line after `STALE_AFTER_WRITE_SECONDS`.
+- **Automation and challenge read:** for a team member the state is announced and no second tap is offered, so no repeated take, call or check follows from it. It is a test-locator issue, which SMK-P24 (approved by `po` 13:39, test files only) addresses without weakening the next assertion. A separate name is a `uxa` follow-up named by `po`; I add no finding, so the item has one owner.
+- **PO challenge E (12:39), `/field` degrading per panel:** I support it on care-time grounds. A whole `/field` page failing because side readers time out stops a carer during a visit; keeping the visit card and its commands usable is a direct-care gain. It is the PO's hypothesis for after TEAM, with `uxa` and `cra` to classify; I do not duplicate it as a finding.
+
+### 4. Findings
+
+No new finding in this section.
+
+**Closed with evidence:** AUT-385, AUT-383 (§1).
+
+**Open from earlier:** AUT-384 (team-level `/team` wait, low, §2); AUT-386 (TEAM-READ-WINDOW from order facts, medium, named by `po`, not placed); AUT-380 (smoke residue; STG-SMK-RESIDUE).
+
+### 5. Stage tracking and bottleneck map
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product (`eng` and `po` AI labels: fixed rules and measurements).
+- Bottleneck map: no refresh due (weekly; next 2026-12-15). No ranking change: the Matching → Team Decision step still ranks by its care-time estimate; its staging latency is now partly measured (§2), its recoverable care time stays an estimate.
+
 ## 2026-12-14 02:17 CET · aia review 177: `aia-gate: #2558 85191e3b clear` given on D2 change (b): one Engine 1 rule body (`order_member_step_on`), `order_member_step` only a wrapper, every caller reaches the body, containment (AUT-383) asserted and green in `db` on the head; AUT-385 and AUT-383 close at merge; FIELD-57014c-C4 (#2563) read for automation: no user step added, the `p_open` LEAVE1 shortcut is contained by `cra`'s CGR-358 follow-up, so no own finding; no `high` finding
 
 **Read:**
