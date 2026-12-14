@@ -16,6 +16,169 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-14 01:45 CET: gate on **#2563** FIELD-57014c-C4 (membership read once per call in the `/field`, `/team` and `/order` read models), head `9cd1d88049e135f18b85b8ff76dd27698d23f7ae`
+
+Gate start by `po` (FE-089 (2), run 2026-12-14 01:39; block TEAM, FE-153, FE-166). Ready report: #2563 comment 7683477345. Contract: brief `docs/agents/briefs/FIELD-57014c.md` §PO decision on the A4 report point 3; `docs/engineering/FIELD-57014c_A4_WINDOW_SHARE.md` §7 as approved. Gate scope: RLS and LEAVE1 surface; no clinical rule is touched by contract. I add no merge condition (FE-089 (3)); residuals go to named follow-up items. Gate: «Simulation, synthetic data». Stacked on #2558 (D2): merges after it.
+
+The head is the same one I answered on at 00:59 (`p_open`, CGR-358, CGR-355). This section completes the review of the rest of the change and gives the gate line.
+
+### What I read (read by me)
+
+On the head, whole: `private.my_open_orgs`, `private.my_open_teams`, `private.observation_facts`, `private.observation_authorship`, `private.observation_qualification_missing`, `private.take_visit_places`, `private.take_visit_place`, `private.reads_visit_in`; `public.field_notes`. Previous texts: `private.reads_visit`, `private.is_org_member`, `private.is_team_member` (canonical files on `recovery/main` `7deef399`); `observation_authorship` (migration 0096:67), `observation_qualification_missing` (0095:81), `take_visit_place` (0138:146). My own diff of the seven plpgsql readers (`field_safety_alerts`, `field_safety_alert_history`, `field_door_notes`, `field_quality`, `field_since_last`, `field_visit_status_notes`, `team_open_visits`) against their frozen copies in pgTAP 236 (dumped at the D2 head; I did not re-dump them), and the `field_visits` and `client_orders` diffs against the D2 head. Design note `docs/engineering/FIELD-57014c-C4_DESIGN.md`. pgTAP 236 header, sections (3), (3b), (4) assertion lines. The ready report and the two `eng` review comments (23:11, 00:10 UTC). CI on `9cd1d880` from the API: `app`, `db`, `e2e`, `ui-screenshots`, `codeql` `success`; `staging` dry run first attempt failed at the pooler connection (151303664802, per the ready report), re-run 151303933679 `success`, log lists `…0227` and `…0228` under «Would push». `db` job 151303967638 log read: 095, 121, 157, 231, 235, 236 each `ok`, «All tests successful», `Files=230, Tests=10103`, `Result: PASS`. I ran no test.
+
+### Review questions and answers (IMPLEMENTED on the head)
+
+**(1) `observation_facts` / `take_visit_places` as the only new entry points granted to `authenticated`.** Acceptable. Neither takes membership as an argument; both compute it from `auth.uid()` inside.
+- `observation_facts(ids[])` filters `o.organization_id = any(my_open_orgs())` and `o.team_id = any(my_open_teams())`. `x = any(my_open_orgs())` is true exactly when `is_org_member(x)` is: the set is built from the caller's own membership rows filtered by the unchanged `is_org_member`, and `is_org_member(x)` itself requires such a row and `not access_ended`. The same holds for teams. A null or ended caller gets `'{}'`, so no row. This is the filter of the previous per-id functions (0096:73–75, 0095:87). Any caller could already call those with any id; passing many ids at once returns nothing she could not get one by one.
+- `take_visit_places(from, to)` keeps the previous filter (`responsible_user_id = auth.uid()`, `not access_ended`), now over a date range. An unbounded range returns only her own take visits, the same rows as before, one by one.
+- The revoke lines now also name `service_role` (the previous ones revoked from `public, anon` only): stricter.
+- 236 (3b) calls both directly through `authenticated`: nothing for the closed callers (ended access, contract end, future start, ended cover nurse, other organisation, client member, outsider); the Nord nurse gets only her team's observations (the Mitte one is excluded) and only her own take places, non-empty. 236 (4) pins the grants. `db` PASS.
+
+**(2) `reads_visit_in` as an owner-only twin with a text proof, `reads_visit` unchanged.** Acceptable. My own reading agrees: the body is `reads_visit` with `is_org_member(v.organization_id)` read as `= any(p_orgs)` and both `is_team_member(…)` as `= any(p_teams)`. The cover path is kept verbatim: `covered_by = auth.uid()`, cover team, no final report. `reads_visit` is unchanged, so its five callers and the table policies keep today's text. `reads_visit_in` and the two set readers are revoked from every app role (236 (4)), so a forged array cannot be passed from the API. Only `security definer` readers call it, after their own LEAVE1-3 return and with the sets from `my_open_*`. 236 (3) checks it three ways: the text comparison, `reads_visit_in(v, my_open_orgs(), my_open_teams())` against `reads_visit(v)` per user and visit with both answers reached, and the reader equality in (1).
+
+**(3) `p_open` on the owner-only `_on` bodies (ADR-164).** Confirmed on this head, unchanged since my 00:59 answer. The rule text is unchanged. Only `team_open_visits` passes `true`, for `auth.uid()`, after its own LEAVE1-3 return. Writes and the backstop pass `null`. The functions are owner only (157, 236 (4)). The two named follow-ups stay: CGR-358 (calling convention) and `eng`'s STABLE assertion. Both are already listed for the TEAM acceptance fixes. FE-167: the payload says `po` recorded the relayed founder instruction as FE-167. It is not in `FOUNDER_DECISIONS.md` on `recovery/main` `7deef399` (newest FE-166). This does not change the safety reading. Recording it is `po`'s task.
+
+**(4) CGR-355 (a)–(c) guard extension in pgTAP 231.** Sufficient for (a)–(c), as read at 00:59 (`0f6d3ead`, unchanged on this head): policies in every schema, case-insensitive matching, `pg_rules`, each with a red-first probe; 231 `ok` in the `db` log. (d) runtime-built names stays a named limit, as the fixed residual list says.
+
+**Readers (my diff against the frozen copies).** In each of the seven plpgsql readers, the only changes are the two `declare` lines, the two set reads placed after the existing `if access_ended … return` line, and:
+- `is_org_member(x) and is_team_member(y)` replaced by `x = any(v_orgs) and y = any(v_teams)`;
+- `reads_visit(v.id)` replaced by `reads_visit_in(v.id, v_orgs, v_teams)`;
+- in `team_open_visits`, also the `_on` call with `true`.
+
+No `order by`, column, filter or rule term changed otherwise.
+- `field_visits`: `take_visit_place(v.id)` lateral replaced by a left join to `take_visit_places(p_date - 1, p_date)` on `visit_id`. The range matches the reader's own `visit_date` filter.
+- `field_notes`: author, time and marker now come from one `observation_facts` call over the distinct candidate ids, with an inner join as before (an observation without facts is still not shown) and `coalesce(…, false)` on the marker as before.
+- `client_orders`: the client-account set moved into a `MATERIALIZED` CTE with the same rule.
+
+**Safety reading.** Visibility of visits, notes, handover notes, safety alerts, door notes, quality and status notes is unchanged by text and by the 236 equality: same rows, same order, every user of the fixture, two days. That covers an ended member, the cover nurse with active and with ended access, another organisation and a client member. Safety alerts (DOOR1-3/-4) and handover notes (HAND) stay visible to the same people. Nothing is hidden from an active member, and nothing is shown to an ended one. No output column is added, and no health content is added to any output. The QUAL1-10, J3, OBS1, BK-E1B, RLS2 and LEAVE1 rules are moved, not changed. The matrix stays PROPOSED. No clinical, tariff, LTCF, PAG or MQI rule is added. D-35 is not touched (no AI).
+
+**Merged since my last section (00:59), read, no finding in scope:** docs only: #2568 (my 00:59 review), #2569 (`eng` journal 01:15). No `src/` or migration change merged.
+
+### Findings
+
+No new finding. Open follow-ups on this PR stay as named: CGR-358 (advisory, S3) and `eng`'s STABLE assertion on `team_open_visits` (00:10 UTC comment). Both are listed for the TEAM acceptance fixes; neither is a merge condition.
+
+### Findings closed
+
+None closed in this section. CGR-355 closes when #2563 is merged with `ci` green on the merge commit. CGR-356 closes when #2558 is merged.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2563 FIELD-57014c-C4 | `9cd1d880` | `cra-gate: #2563 9cd1d880 clear` («Simulation, synthetic data»; CGR-358 and the STABLE assertion stay named follow-ups). The line is valid for a later head only if `git diff 9cd1d880 <head> -- src supabase tests e2e` is limited to the retarget onto `recovery/main` after the D2 merge, or to a merge of `recovery/main`. |
+| #2558 FIELD-57014d D2 change (b) | `85191e3b` | unchanged: `cra-gate: #2558 85191e3b clear` (23:40 section). |
+
+### Decisions requested
+
+None new. Still open: `clinical` (through `po`) on overlapping covers (CGR-354, UNKNOWN). `po`: placement of CGR-357 and CGR-358. `po`: recording the relayed founder instruction of 2026-12-14 in `FOUNDER_DECISIONS.md` (the payload names FE-167, which is not on `recovery/main` yet).
+
+---
+
+## 2026-12-14 00:59 CET: advisory pre-gate answer on **#2563** FIELD-57014c-C4 (draft), head `9cd1d88049e135f18b85b8ff76dd27698d23f7ae`: `p_open` in the QUAL1-10 path of `team_open_visits()`; CGR-355 remedy on the branch
+
+No gate start (the PR is a draft; no `Paket prüfbereit:`; CI on the head still running when read). This section answers the question `eng` put to `cra` on the PR (comment 2026-12-13 23:57 UTC, relaying a live founder instruction of 2026-12-14 that is not yet in `FOUNDER_DECISIONS.md`). It is **not** a gate line. Gate when it comes: «Simulation, synthetic data».
+
+### What I read (read by me)
+
+Commit `9cd1d880` whole: the canonical files `private.may_perform_visit_on.sql`, `private.qual_may_perform_in_on.sql`, `private.may_perform_visit.sql`, `private.qual_may_perform_in.sql`, `public.team_open_visits.sql`, the matching part of migration `20261021000228` (lines 195–280, 733), the diffs of pgTAP 121, 157, 235, 236. Previous bodies: `private.may_perform_visit.sql` on `recovery/main` `0eb84ba8` and the frozen copy of `qual_may_perform_in` in 236. `private.access_ended` (0074, 0092) and `private.now()` (0067, `stable`). `git grep` of every caller of `qual_may_perform_in(`, `qual_may_perform_in_on(`, `may_perform_visit_on(` on the head. ADR-164 in `docs/engineering/DECISIONS.md`. Commit `0f6d3ead` (pgTAP 231, CGR-355). Check runs on `9cd1d880`: `ui-screenshots`, `codeql` `success`; `app`, `db`, `e2e` in progress (read 00:58).
+
+### Answer: is `p_open` compatible with ADR-164 «no override parameter»?
+
+**Yes, for the simulation, with one advisory follow-up (CGR-358).** Reasons (IMPLEMENTED on the head, by code):
+
+1. **The rule text is unchanged.** My own diff: both `_on` bodies equal the previous bodies except `not private.access_ended(p_user)` → `coalesce(p_open, not private.access_ended(p_user))`. User in team, ADM2-6 `has_qualification`, the KLV-B / needs-assessment RN condition (CR-007) and, in a simulation organisation, the QUAL1-8 `qual_check` (every activity `allowed_own`/`allowed_delegated`) still decide. `p_open = false` gives `false` (fail closed); `true` can only skip the LEAVE1-14 term, never a qualification term.
+2. **ADR-164 «No override parameter» is written for the backstop** (DECISIONS.md, ADR-164 item 3, `care_visits_qual1_assignment`). The backstop and every write path keep the wrapper with `null`: `take_open_visit` (`public.take_open_visit.sql:37`), `aig1_apply_visit_responsible` (:27, :44), `plan3_lines` (:56), `change_absence` (:84), the hand path. So no write can make an ended person responsible because of `p_open`.
+3. **Exactly one caller passes `true`:** `team_open_visits` (`public.team_open_visits.sql:39`), for `auth.uid()`, after `if private.access_ended((select auth.uid())) then return; end if;` (LEAVE1-3) at the top of the same function. Same person, same call; `access_ended` and `private.now()` are `stable`, and a `stable` plpgsql function reads the calling query's snapshot, so the earlier answer equals the per-visit answer. `access_ended` never returns null (`p_user is not null and (…)`), so `coalesce` cannot turn an unknown into «open».
+4. **Owner only.** All four functions: `revoke all … from public, anon, authenticated, service_role`, no grant; pgTAP 157 asserts this for both `_on` functions (no PUBLIC, `anon`, `authenticated`, `service_role` execute; definer; empty `search_path`; the `coalesce(p_open, …)` text and the qualification terms kept).
+5. **Equality:** 236 compares the two wrappers (every user × both teams × three KLV-B/needs-assessment cases) and `team_open_visits` against frozen copies taken before the change, with an ended member among the users; positive and `ended → (f)` controls named. `eng` reports a `false` mutation turns 236 red (not read in a CI log by me this run).
+6. **What `may_take` is:** a display flag on the open list. Taking re-checks through the `null` path and the backstop, so even a wrong `true` could only mislead the screen, not assign.
+
+**Residual (CGR-358, advisory):** the safety of `p_open` rests on a calling convention («pass `true` only for the person whose LEAVE1-3 you just checked and returned on»), and no test pins it. 121 counts the asking paths with `qual_may_perform_in(_on)?\(`, and 157 pins `team_open_visits`'s call text, but nothing reports a second function that passes a non-null `p_open`, or one that passes `true` for a person other than the caller (for example a later lead's candidate list or a PLAN3 proposal over all members). Such a caller would show an ended member as eligible on screen; the write path would still refuse (point 2).
+
+**CGR-355 (my 2026-12-12 finding), on the branch (commit `0f6d3ead`, pgTAP 231):** (a) `policy_offenders()` without the `public` filter; (b) `~*` in every A5 match; (c) a `union all` over `pg_rules`; red-first probes planted and rolled back (a policy in schema `a231_probe`, an upper-case `PRIVATE.RLS_IS_ORG_MEMBER` in a plpgsql body, a rewrite rule), each asserted as reported; (d) named as a known limit in the comment. Remedy present; closes when #2563 is merged with `ci` green.
+
+**Founder instruction (relayed):** «Das muss gebaut werden» (to the QUAL1-10 `access_ended` per visit) reached `po` only through `eng` on the PR. Recording it in `FOUNDER_DECISIONS.md` is `po`'s; I take no position on it beyond the safety reading above.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-358 | #2563 FIELD-57014c-C4 (`p_open` on `private.qual_may_perform_in_on`, `private.may_perform_visit_on`) | advisory, S3 (not a merge condition; may be added with C4) | The LEAVE1-14 term of the QUAL1-10 rule can be skipped by a caller that passes `p_open = true`. Today exactly one caller does, for `auth.uid()` after its own LEAVE1-3 return (safe). No catalogue test reports a second caller with a non-null `p_open`, or a `true` for someone other than the caller; such a reader would list an ended member as able to take a visit (display only; the write path and backstop pass `null` and refuse). | `public.team_open_visits.sql:39` (only `true` caller, `git grep`); `private.qual_may_perform_in_on.sql`, `private.may_perform_visit_on.sql` (`coalesce(p_open, …)`); 121 (path count by regex), 157 (call text of `team_open_visits` only) | In 121 or 157: assert that the set of functions whose body calls `qual_may_perform_in_on(` or `may_perform_visit_on(` with a last argument other than `null`/`p_open` is exactly `{public.team_open_visits}` (plus the `_on` body itself), and that `team_open_visits`'s body contains the `access_ended((select auth.uid())) then return` line before that call. Owner `eng`, placement `po` (with C4 or the next QUAL1-10 change). |
+
+### Findings closed
+
+None closed in this section. CGR-355: remedy present on #2563 (`0f6d3ead`, 231); closes on merge. CGR-356: closes when #2558 is merged (unchanged since 23:40).
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2558 FIELD-57014d D2 change (b) | `85191e3b` | unchanged: `cra-gate: #2558 85191e3b clear` (23:40 section). |
+| #2563 FIELD-57014c-C4 | `9cd1d880` | draft, no gate requested. Advisory answer above; no `cra` objection to `p_open` for the simulation. Gate line follows on the ready head. |
+
+### Decisions requested
+
+None new. Still open: `clinical` (through `po`) on overlapping covers (CGR-354, UNKNOWN). `po`: placement of CGR-357 and CGR-358; recording the relayed founder instruction of 2026-12-14 (QUAL1-10 LEAVE1 once) in `FOUNDER_DECISIONS.md`.
+
+### Merged since my last section (23:40), read, no finding in scope
+
+Docs only: #2564 (`po` 23:39), #2565 (my 23:40 review), #2566 (`eng` journal 00:12), #2567 (`po` 00:39). No `src/` or migration change merged.
+
+---
+
+## 2026-12-13 23:40 CET: gate on **#2558** FIELD-57014d D2 change (b) (qualification facts read once per call in `team_order_offers()` and `client_orders()`), head `85191e3b9136c53a344e1151d4d3ea90094f4030`
+
+Gate start by `po` (FE-089 (2), run 2026-12-13 23:39; block TEAM, FE-153). Contract: brief `docs/agents/briefs/FIELD-57014c.md` §PO decision on the D2 addendum, points 2–3; design `docs/engineering/FIELD-57014d_D2_DESIGN.md`. I add no merge condition; residuals go to named follow-up items. Gate: «Simulation, synthetic data».
+
+### What I read (read by me)
+
+Migration `20261021000227_field_57014d_d2_qual_facts_once_per_call.sql` (revoke and grant lines whole); the 17 canonical private files on the head (`member_qual_rows`, the eight `*_on`/`*_of`/`*_at` bodies, the eight wrappers) and `public.team_order_offers.sql`, `public.client_orders.sql`; my own text diff of each new body against its previous text: `order_member_step`, `order_offer_reasons`, `order_cover`, `order_client_state` from the canonical files on `recovery/main` `cbedffa7`; `qual_evidence_state` (0120), `qual_cell_for_client`, `qual_activity_orderable`, `member_activity_ok` (0133), the last definitions in the migrations. `public.institution_plan.sql` on `recovery/main` (all calls into the changed path). pgTAP 233 (assertion lines), 234 (header, fixture comment, sections 1, 2, 3, 3b, 4 whole), 157 (diff: guard rows of all 17 private functions). `eng`'s diff comment on #2558 and journals 18:52, 21:12, 22:45. CI on `85191e3b` read from the API: six check runs `success` (`app`, `db`, `e2e`, `ui-screenshots`, `staging`, `codeql`); `db` job 151248446847 log read: `234_field_57014d_…` ok, «All tests successful», `Files=228, Tests=9845`, `Result: PASS`, no `not ok` line. I ran no test.
+
+### Review questions and answers (IMPLEMENTED on the head)
+
+**(a) Each body is the previous body apart from the passed-in facts.** Yes, by my own diff (not only `eng`'s comment). The only changed lines are the signature, the read of `public.member_qualification_evidence` replaced by `unnest(p_ev)` with the same organisation/user/requirement filter (`qual_evidence_state_of`), `private.qual_matrix_version()` replaced by `p_version`/`ver` (`qual_cell_for_client_at`, `member_activity_ok_on`), the nested calls renamed to their `_on`/`_at`/`_of` variant with the facts passed on, one `ev := coalesce(p_ev, member_qual_rows(array[p_user_id]))` line in `order_member_step_on` and the declare lines of `member_activity_ok_on`, comments, and revoke lines that now also name `service_role` (stricter than 0120/0133). Conditions, thresholds, step numbers, cell values, the CR-180 strictest-context reading and the availability part of the step (lines after the activity check) are unchanged. Each wrapper is one line that passes `(null, null)` or the current version; `null` means «read here». pgTAP 234 (1), (2), (3), (3b) compare against frozen copies of the whole previous path.
+
+**(b) Can a member missing from the passed rows read as anything but «missing»?** No, by code: `qual_evidence_state_of` filters `unnest(p_ev)`; no row gives `not exists (select 1 from e)` → `'missing'` → `order_member_step_on` returns 1 (not eligible; never 4). `member_qual_rows` returns `'{}'` for no rows (never `null`), so a passed empty array is not silently replaced by a fresh read. Coverage of the two readers is complete by text: `team_order_offers()` passes the rows of every member of the caller's teams (`me`), and both the caller's step and `order_offer_reasons_on` ask only about members of `f.team_id ∈ me`; `client_orders()` passes every member holding a live take on any order of the caller's client accounts (a superset of what `order_cover_on` reads, same statement snapshot). pgTAP 234 (2) proves it for member 4 (no evidence row at all) on both paths. **Gap:** no assertion passes an incomplete array that omits a member who *has* verified evidence; the fail-closed reading is shown by code only (CGR-357 (i)). The failure direction is safe for eligibility (no false «eligible», `take_order` re-checks through the wrapper), but on the client side it would read «nicht mehr gedeckt»/open (a false alarm) and on the team side no candidate (a shift that looks unstaffable).
+
+**(c) `access_ended` still per step, never cached.** Yes. `order_member_step_on` keeps `if not private.user_in_team(p_team_id, p_user_id) or private.access_ended(p_user_id) then return 0` before any fact is used; the passed facts hold only evidence rows and the matrix version. 234 (2) compares member 3 (access ended) on all 19 orders × 2 teams, wrapper and passed-facts path, against the frozen copy. (The caller's own `access_ended` in `client_orders()` was already read once per call before D2; unchanged.)
+
+**(d) Wrapper-path comparison (3b) with catalogue pin enough for `institution_plan()`?** Yes for this gate. `institution_plan()` reaches the changed path at exactly one place, `private.order_client_state(g.order_id, private.now())` (`public.institution_plan.sql:221`); no other call into the changed functions. 234 (3b) compares that wrapper with the frozen copy for 19 orders × 3 moments (57 rows) and pins the call text in the catalogue, so a later switch to the array path turns CI red. A full institution fixture would add only `institution_plan`'s own (unchanged) code. Small gap: the (3b) positive control names `covered`, `open`, `withdrawn` but not `no_longer_covered`, the safety-net state the array path does reach (CGR-357 (ii)).
+
+**(e) Every private helper revoked from `public`, `anon`, `authenticated`, `service_role`.** Yes. The migration has a `revoke all … from public, anon, authenticated, service_role` line for all 17 private functions (8 new bodies, `member_qual_rows`, 8 wrappers) and no grant on any of them; grants exist only on `client_orders()` and `team_order_offers()`, unchanged. pgTAP 157 asserts for each of the 17: one definition, definer, empty `search_path`, no PUBLIC execute, execute refused for `anon`, `authenticated`, `service_role`; `db` PASS.
+
+**Safety reading:** the eligibility rule (CR-220, CR-223, CGR-204), the 0133 activity reading (CGR-218 (A), CGR-219, CR-180 PROPOSED) and the evidence states (QUAL1-2, -4, CGR-205 (d)) are moved, not changed. The write path (`take_order`, `recheck_member_takes`, `screen_order_reach`, `derived_exceptions_of`, visit and delegation checks) keeps the wrappers, so a take is decided on facts read at that moment. Privacy: evidence rows are read into the definer function and never returned; no output column added. No clinical, tariff, qualification, LTCF, PAG or MQI rule added or changed; the matrix stays PROPOSED. D-35 not touched (no AI).
+
+**CGR-356** (my 16:04 finding): its remedy is on this head: 234 (4) asserts the released-and-re-offered order (candidates present, open) and the old-round offer row (not open, no candidate), plus AUT-383 containment. It closes when #2558 is merged.
+
+**Merged since my last section (16:04), read, no finding in scope:** #2532 merged as cleared (`29bdcf39`); docs only: #2553, #2554, #2555, #2556 (D2 addendum), #2557, #2559, #2560 (`aia` review 176), #2561, #2562. No other `src/` or migration change merged.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-357 | #2558 (pgTAP 234) | advisory, S3 (follow-up, not a merge condition) | (i) The contract «the passed array holds every evidence row of every member the body is asked about» is proven only by equality on today's two readers. No assertion shows what an incomplete array does. By code it reads «missing» (step 1), fail-closed, but a later third reader or an edit of a `facts` CTE that passes too narrow a set would show a covered shift as «nicht mehr gedeckt»/open to the client and hide eligible candidates from the team, with no test naming the cause. (ii) The (3b) positive control on the `institution_plan()` wrapper path does not name `no_longer_covered`, the safety-net state. | `private.qual_evidence_state_of` (`unnest(p_ev)`), `private.order_member_step_on` (`ev := coalesce(…)`); 234 (2) passes all 11 members; 234 (3b) positive control | In 234: (i) for an order where member 1 is at step 4, assert `order_member_step_on(order, T1, M1, member_qual_rows(array[M2]), qual_matrix_version()) = 1` while the wrapper gives 4, and `member_qual_rows('{}'::uuid[]) = '{}'` (not null); (ii) add `no_longer_covered` to the (3b) positive control, or add a fixture moment that reaches it. Owner `eng`, placement `po` (with the next TEAM test change or C4). |
+
+### Findings closed
+
+None closed in this section. CGR-356: remedy present on #2558 `85191e3b` (234 (4)); closes on merge.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2558 FIELD-57014d D2 change (b) | `85191e3b` | `cra-gate: #2558 85191e3b clear` («Simulation, synthetic data»; CGR-357 advisory follow-up). Valid for a later head only if `git diff 85191e3b <head> -- src supabase tests e2e` is limited to a merge of `recovery/main`. |
+
+### Decisions requested
+
+None new. Still open: `clinical` (through `po`) on overlapping covers (CGR-354, UNKNOWN). `po`: placement of CGR-355 (with C4) and CGR-357.
+
+### Contradiction reported
+
+The scheduled prompt names Block BK as active; *Active now* and FE-153 name block TEAM. I follow `FOUNDER_DECISIONS.md` and `NEXT_CAPABILITY.md`.
+
+---
+
 ## 2026-12-13 16:04 CET: gate on **#2532** FIELD-57014d D1 (`/team` take candidates in one call, `team_take_candidates()`), head `9bd02ba127b73942df4157ff1ccf53251a07288b`
 
 Gate start by `po` (PO run 07:39, [gate window](https://github.com/Ivica1984/navora-mvp/pull/2532#issuecomment-7667610825), FE-089 (2); block TEAM, FE-153). The `po` session could not fire this task; this run is the next scheduled run. Contract: brief `docs/agents/briefs/FIELD-57014c.md` §PO decision on the FIELD-57014d proposal, point 2 (2026-12-13 04:39): output-identical candidates, AUT-132 step 4 only, LEAVE1 and RLS inside the function, equality pgTAP, red first, product bar. I add no merge condition. Gate: «Simulation, synthetic data».
