@@ -7,6 +7,7 @@
 import { ASSESSMENT_MINUTES, CARE_MINUTES, LAST_SLOT_END_MINUTE, durchgangSlots, hhmm, zurichDay, zurichMinuteOfDay, type DurchgangSlots } from "../e2e/support/durchgang-time";
 import { TAKE_HEADING } from "@/features/field/heading";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
+import { OFFER_TAKEN_LINE } from "@/lib/ui/stale-view-text";
 
 /** The only host the smoke may open. Changing it is a reviewed code change, not a setting. */
 export const STAGING_HOSTS = Object.freeze(["navora-staging.onrender.com"]);
@@ -1093,5 +1094,45 @@ export async function awaitGuardedStored(site: string, port: GuardPort): Promise
         : `STG-SMK-GUARD: ${site}: Hinweiszeile nach ${ms} ms noch in Phase ${phase}, nicht «Seite neu laden»`);
     }
     await port.sleep(GUARD_POLL_MS);
+  }
+}
+
+/**
+ * SMK-P24 (PO decision 2026-12-14 13:39 on #2563, comment 7699998143). Staging case: push smoke 49277866451, path 24
+ * «take case»: the take was committed (`matching_requests` accepted), the card switched to `OfferDone` («Fall
+ * übernommen. Gespeichert.»), which keeps the accessible name `Anfrage <title>`, and `expect(offer).toHaveCount(0)`
+ * waited for the refreshed list only. A take step now passes when the offer is
+ *   - gone (the refreshed list no longer carries it), or
+ *   - done: it shows `offer-done-line` «Fall übernommen. Gespeichert.» and no «Fall übernehmen» button.
+ * It fails at once, named `SMK-P24: <site>`, when `offer-stale` («Ansicht nicht aktuell») is visible, and when neither
+ * state shows within the step budget. The spec's next assertion (the case card «Bedarfsabklärung ausstehend» within its
+ * own timeout) is unchanged and still fails a refresh that never arrives. No write is repeated, no assertion weakened,
+ * no timeout changed. The spec logs the state seen and after how many ms, and when the case card showed, so the
+ * render-after-take delay stays measured. Fixed rule; no AI.
+ */
+export const TAKE_WAIT_MS = GUARD_STEP_MS;
+export const TAKE_POLL_MS = GUARD_POLL_MS;
+export type TakeState = "open" | "gone" | "done" | "stale";
+export type OfferCardFacts = { count: number; stale: boolean; doneLine: string | null; takeButtons: number };
+
+/** The take state of one offer card as the spec reads it (count of `Anfrage <title>` articles and their content). */
+export function offerTakeState(card: OfferCardFacts): TakeState {
+  if (card.count === 0) return "gone";
+  if (card.stale) return "stale";
+  if (card.doneLine?.trim() === OFFER_TAKEN_LINE && card.takeButtons === 0) return "done";
+  return "open";
+}
+
+export type TakePort = { now(): number; sleep(ms: number): Promise<void>; state(): Promise<TakeState> };
+
+export async function awaitOfferTaken(site: string, port: TakePort): Promise<{ state: "gone" | "done"; ms: number }> {
+  const start = port.now();
+  for (;;) {
+    const state = await port.state();
+    const ms = port.now() - start;
+    if (state === "stale") throw new Error(`SMK-P24: ${site}: «Ansicht nicht aktuell» (offer-stale) nach ${ms} ms`);
+    if (state === "gone" || state === "done") return { state, ms };
+    if (ms >= TAKE_WAIT_MS) throw new Error(`SMK-P24: ${site}: Angebot nach ${ms} ms weder weg noch übernommen`);
+    await port.sleep(TAKE_POLL_MS);
   }
 }
