@@ -8,7 +8,7 @@ import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRows, path1Mode, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, awaitGuardedStored, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, path23Slots, type FieldCardFacts, type BusyMinutes, type Role } from "./target";
+import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRows, path1Mode, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, awaitGuardedStored, awaitOfferTaken, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, path23Slots, type FieldCardFacts, type BusyMinutes, type Role } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
 // `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
@@ -113,6 +113,41 @@ async function tapWriteAndSettle(page: Page, target: Locator, label: string) {
  * SMK-P23 (b): `refusal` (optional) reads the step's visible `command-error`; a refusal fails the step at once, named.
  * The step's own assertions follow unchanged. `stored` and `refusal` read the state only (no wait, no write).
  */
+/**
+ * SMK-P24 (PO 2026-12-14 13:39, #2563): the take step after «Fall übernehmen» answered. Passes when the offer is gone or
+ * shows «Fall übernommen. Gespeichert.» without the take button; fails on `offer-stale` and after the step budget. The
+ * spec's own case-card assertion follows unchanged; `logTake` then writes one line with the state seen and when the
+ * case card showed (both counted from the answered tap), so the render-after-take delay stays measured.
+ */
+type TakeRecord = { site: string; answeredAt: number; state: "gone" | "done"; ms: number };
+async function offerTaken(page: Page, offer: Locator, site: string): Promise<TakeRecord> {
+  const answeredAt = Date.now();
+  const outcome = await awaitOfferTaken(site, {
+    now: () => Date.now(),
+    sleep: (ms) => page.waitForTimeout(ms),
+    state: async () => {
+      const count = await offer.count();
+      if (count === 0) return offerTakeState({ count, stale: false, doneLine: null, takeButtons: 0 });
+      // A card that re-renders between the reads is read again at the next poll (counted as still open).
+      const read = await Promise.all([
+        offer.getByTestId("offer-stale").count(),
+        offer.getByTestId("offer-done-line").allTextContents(),
+        offer.getByRole("button", { name: "Fall übernehmen" }).count(),
+      ]).catch(() => null);
+      if (!read) return "open";
+      const [stale, doneLines, takeButtons] = read;
+      return offerTakeState({ count, stale: stale > 0, doneLine: doneLines[0] ?? null, takeButtons });
+    },
+  });
+  return { site, answeredAt, state: outcome.state, ms: outcome.ms };
+}
+
+/** SMK-P24 (c): one line per take, after the unchanged case-card assertion passed. */
+async function logTake(take: TakeRecord, offer: Locator) {
+  const offerGone = (await offer.count()) === 0;
+  console.log(`[smoke-take] ${take.site}: ${take.state === "gone" ? "Angebot weg" : "«übernommen» ohne Knopf"} nach ${take.ms} ms; Fallkarte nach ${Date.now() - take.answeredAt} ms; Angebot dann ${offerGone ? "weg" : "noch als übernommen sichtbar"}`);
+}
+
 async function guardedStored(page: Page, site: string, stored: () => Promise<boolean>, refusal?: Locator) {
   const lines = page.locator(GUARD_LINE_TEST_IDS.map((id) => `[data-testid="${id}"]`).join(", "));
   const rank: Record<GuardPhase, number> = { none: 0, waiting: 1, reloaded: 2, stale: 3 };
@@ -2139,12 +2174,13 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   const offer = page.getByRole("article", { name: `Anfrage ${offerTitle}` });
   await expect(offer).toContainText("für Testteam Basel");
   await tapWriteAndSettle(page, offer.getByRole("button", { name: "Fall übernehmen" }), "take case");
-  await expect(offer).toHaveCount(0);
+  const take = await offerTaken(page, offer, "path 23 take case");
 
   // ── Step 1b: the first visit is the needs assessment (B and C closed before it). ─────────────────────────────────
   const teamCase = page.getByRole("article", { name: `Fall ${client}` });
   await expect(teamCase).toContainText("Testteam Basel");
   await expect(teamCase).toContainText("Bedarfsabklärung ausstehend");
+  await logTake(take, offer);
   await clickAndSettle(page, teamCase.getByRole("button", { name: "Abklärungsbesuch planen" }));
   let plan = teamCase.getByRole("form", { name: "Einsatz planen" });
   await expect(plan.getByLabel("B", { exact: true }), "path 23: no care visit before the assessment").toBeDisabled();
@@ -2408,9 +2444,10 @@ test("path 24: the care assistant's absence releases her visit into «Offen im T
   const offer = page.getByRole("article", { name: `Anfrage Teamsuche: ${title}` });
   await expect(offer).toContainText("für Testteam Basel");
   await tapWriteAndSettle(page, offer.getByRole("button", { name: "Fall übernehmen" }), "take case");
-  await expect(offer).toHaveCount(0);
+  const take = await offerTaken(page, offer, "path 24 take case");
   const teamCase = page.getByRole("article", { name: `Fall ${client}` });
   await expect(teamCase).toContainText("Bedarfsabklärung ausstehend");
+  await logTake(take, offer);
   await clickAndSettle(page, teamCase.getByRole("button", { name: "Abklärungsbesuch planen" }));
   let plan = teamCase.getByRole("form", { name: "Einsatz planen" });
   await plan.getByLabel("Datum").fill(today);
@@ -2566,9 +2603,10 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   const offer = page.getByRole("article", { name: `Anfrage Teamsuche: ${title}` });
   await expect(offer).toContainText("für Testteam Basel");
   await clickAndSettle(page, offer.getByRole("button", { name: "Fall übernehmen" }), "take case");
-  await expect(offer).toHaveCount(0);
+  const take = await offerTaken(page, offer, "path 25 take case");
   const teamCase = page.getByRole("article", { name: `Fall ${client}` });
   await expect(teamCase).toContainText("Bedarfsabklärung ausstehend");
+  await logTake(take, offer);
   await clickAndSettle(page, teamCase.getByRole("button", { name: "Abklärungsbesuch planen" }));
   let plan = teamCase.getByRole("form", { name: "Einsatz planen" });
   await plan.getByLabel("Datum").fill(today);
@@ -2729,9 +2767,10 @@ test("path 26: the care assistant's absence releases her visit, the dialog names
   const offer = page.getByRole("article", { name: `Anfrage Teamsuche: ${title}` });
   await expect(offer).toContainText("für Testteam Basel");
   await tapWriteAndSettle(page, offer.getByRole("button", { name: "Fall übernehmen" }), "take case");
-  await expect(offer).toHaveCount(0);
+  const take = await offerTaken(page, offer, "path 26 take case");
   const teamCase = page.getByRole("article", { name: `Fall ${client}` });
   await expect(teamCase).toContainText("Bedarfsabklärung ausstehend");
+  await logTake(take, offer);
   await clickAndSettle(page, teamCase.getByRole("button", { name: "Abklärungsbesuch planen" }));
   let plan = teamCase.getByRole("form", { name: "Einsatz planen" });
   await plan.getByLabel("Datum").fill(today);

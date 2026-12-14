@@ -73,12 +73,15 @@ describe("SMK-P24: every take step of the smoke goes through the one helper", ()
   });
 
   it.each(["path 23", "path 24", "path 25", "path 26"])("%s takes through offerTaken and keeps its case-card assertion", (path) => {
-    expect(spec).toContain(`await offerTaken(page, offer, "${path} take case");`);
+    expect(spec).toContain(`const take = await offerTaken(page, offer, "${path} take case");`);
   });
 
-  it("keeps the case-card assertion right after each take (a refresh that never arrives stays red)", () => {
+  it("keeps the case-card assertion right after each take, then logs the take (a refresh that never arrives stays red)", () => {
     const after = spec.split(/await offerTaken\(page, offer, "path 2[3-6] take case"\);/).slice(1);
     expect(after).toHaveLength(4);
-    for (const rest of after) expect(rest.slice(0, 600)).toContain('toContainText("Bedarfsabklärung ausstehend")');
+    for (const rest of after) {
+      const head = rest.slice(0, 600);
+      expect(head).toContain('toContainText("Bedarfsabklärung ausstehend");\n  await logTake(take, offer);');
+    }
   });
 });
