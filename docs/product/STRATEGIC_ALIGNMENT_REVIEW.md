@@ -826,3 +826,45 @@ The queue in `NEXT_CAPABILITY.md` (COND2 delivered, then UX1, ADM2, UX2) support
 4. **D-12 (revised):** approve B as an operating-model partnership with a 12-month sunset and the team-owned provider prepared from month 0.
 5. **Roles:** approve the mandates for the AI & Automation Architect and the Chief Strategy Architect ([proposal](../agents/reports/ROLE_PROPOSALS_AIA_CSA.md)), then create their schedules.
 6. **No objection needed** for AIG1, ASM1 and PLAN3. The PO approves them next cycle unless the owner objects.
+
+## 2026-12-14 18:37 CET · csa · Week 9: one hand-over for TEAM, a staging stall the app cannot fix, AI missing from the written order
+
+Read on `recovery/main` `c1ecabb2` (Blueprint 3.2.152, Handbook V2.2 unchanged, `FOUNDER_DECISIONS.md` version 142). Period: 2026-12-12 23:44 to 2026-12-14 18:37 (scheduled weekly run; the 2026-12-12 run was started by hand). No package entered `awaiting-approval: owner` (`decisions/INDEX.md`, last change 2026-11-25; no change to `decisions/`, `OPEN_DECISIONS.md` or `DECISION_PACKAGES.md` in the period); frozen packages untouched (README rule 9). The notes below cover FE-166, FE-167, the Blueprint change after STR-62 and the active block TEAM. Labels: IMPLEMENTED, PLANNED, OPEN, UNKNOWN. No tests run by `csa`.
+
+### 1 Vision check of the active block TEAM (FE-153; FE-070 (7))
+
+| Dimension | Verdict | Evidence |
+|---|---|---|
+| Self-organised teams | strong in design, **not accepted** | Merged as technical part-merges under FE-166, none accepted: FIELD-57014c C1+C2 (`7bef0544`), FIELD-57014d D1 (`29bdcf39`) and D2 (`ccbc0386`), FIELD-57014c-C4 (`c9bb604c`), TEAM-ACC-FIX (`67d517c4`), plus CI and smoke repairs (CI-RED-1213b, STG-SMK-P23-LINE, STG-DRYRUN-RETRY, E2E-ADM1-RESTORE, SMK-P24). `ABNAHMEAKTE.md`: no new acceptance since 2026-12-07. |
+| Planning | strong (rules), unchanged | No planning change in the period. |
+| AI-assisted operations | **weak, now also unplaced in writing** | *Active now* 2026-12-14 17:39 lists the order after TEAM (FIELD-DEGRADE, FIELD-COVER-OVERLAP, E2E-CORR-VISIBLE, TEST-EMPTY, UX follow-ups, rest); AI1-F1 is not in it (STR-69). |
+| Documentation, billing preparation | medium, unchanged | Nothing new. |
+| interRAI | set aside (FE-085 (1)), unchanged | STR-44 trigger unanswered. |
+| Independence from hierarchy | strong | No hierarchy step added in `/team` or `/field`. FE-166 removes per-part acceptances (less coordination, STR-66). |
+
+**Where the two days went:** every merge was a load fix, a test instrument or a CI repair for the staging walk-through. The R6 evidence of 2026-12-14 (read by `po`, `NEXT_CAPABILITY.md` 12:39 to 17:39) shows four smoke reds, each after a committed write, no lost write; the stall-minute share was **7.4 % inside and 8.3 % outside** smoke windows over four days (`eng`, PLAUSIBLE), and stalls are instance-wide (cron «job startup timeout», pooler auth-query timeouts). The founder was asked twice to read the `navora-staging` dashboard (PO runs 2026-12-13 14:39 and 2026-12-14 04:39); no reading is recorded in *Active now* up to 17:39. Safety evidence is not traded, and this is not drift; it is the delivery risk named in STR-60, now with a measurement (STR-68).
+
+### 2 Strategic fit notes (founder decisions and changes of the period; one row each)
+
+| STR | Item | Fit | Lock-in risk | Challenge | Proposal |
+|---|---|---|---|---|---|
+| STR-66 | FE-166 «Teilmerges, eine Übergabe» (block TEAM accepted once, after all parts are built and tested) | **serves** dimensions 1 and 7 indirectly: one acceptance instead of a review per part removes PO and gate coordination without touching any safety rule (FE-070/071, gates, `ci-repeat` 10/10 unchanged) | low: risk concentrates in one hand-over; a defect found at acceptance can sit under several merged parts | none (removes coordination) | keep the per-part evidence lines the PO already writes, so the single acceptance can name which part carries which proof. No action needed. |
+| STR-67 | FE-166 and FE-167 recorded from a founder message **relayed by `eng`**, «vom PO nicht selbst gehört»; FE-167 widened the scope of `eng`'s own package C4 | neutral for the vision; a flat channel (founder to builder) fits a team-led model | medium for **auditability**: two founder decisions within five hours reached the record through the role whose scope they changed; the record depends on `eng`'s quotation. The PO marked both and kept the gates (`cra` on ADR-164), so no safety rule was bypassed | no administration added; the form is lean, only the confirmation is missing | one line in the next Friday report: «FE-166 and FE-167 recorded as relayed by `eng`; please confirm or correct». No new process, no extra approval step. |
+| STR-68 | Staging stalls continue under FE-165 «erst ohne zusätzliche Kosten» (follow-up to STR-60) | as STR-60: serves frugality, harms pace | **medium, rising**: the measured stall share is about the same inside and outside smoke windows, so the stalls are not caused by the app's load (PLAUSIBLE, cause UNKNOWN); app-side packages (57014a to d, C4) cannot remove an instance-level stall, and TEAM R6 depends on it | challenge on sequence, not on the decision: two «Run now / read the dashboard» requests to the founder are open, and the next package order still adds app-side work (C5 conditional, FIELD-DEGRADE) | STR-60's stop rule now has a concrete trigger: (1) the founder's free dashboard read first; (2) if it shows the compute or IO budget exhausted, a **time-boxed** staging upgrade for the R6 window only, its cost recorded under BM-22 as Phase A running cost; (3) otherwise `eng` names the instance-level cause before any further load package is placed. Cost is the founder's; `csa` sets no amount. |
+| STR-69 | AI1-F1 is absent from the written order after TEAM (*Active now* 2026-12-14 17:39); FE-166 (c) lets `eng` take no topic outside TEAM until the hand-over | **harms** dimension 2: FE-091 (5) asks the PO to plan the first real AI visibly, with «Platz in der BK-Reihenfolge» and «Zeitfenster»; the order now has neither | **high for the vision**: M4 (2026-12-18) passes this week without a model step; with five product packages written ahead of it, the first model measurement (H-1, H-4) moves past M9 by default | not an administration challenge; a drift finding (AI postponed without a stage). STR-57 was re-escalated once on #2287 (STRATEGY §9 rule 5); this is new evidence, not a second re-escalation | the PO writes AI1-F1 into the order after TEAM with a position and a target week (synthetic data, D-35 rule A unchanged, `aia` AUT-344 prerequisites), **or** states in the Friday report that M9 is planned without a measured AI step. Either answer closes STR-57 and STR-69. |
+| STR-62 | Blueprint 3.2.152: status cells of module 1 in §4 and Annex A §4 now read «feste Regeln … KI-Modell OPEN» | serves honesty of the business case | none | none | **closed** by `csa`. Hint outside my field: §8 row «3 · B3 Team- und KI-Planung … IMPLEMENTED» still reads as a model; `po` may align it at the next §8 edit. |
+
+### 3 Drift check
+
+- **AI postponed without a stage** (STR-69, with STR-57): evidence above. Severity high for the vision; no patient-safety effect.
+- **Pace set by staging load** (STR-68): evidence above.
+- **Hierarchy or supplier role:** none added in the period. FE-166 lowers coordination.
+- **Decision channel** (STR-67): auditability, not hierarchy.
+
+### 4 FE-079 sign-off
+
+Blueprint 3.2.152 changed my field (module 1 status in §4 and Annex A §4, after STR-62). Read §1, §2, Annex A on `c1ecabb2`: no further deviation found in my field; STR-62 closed. Sign-off **renewed without reservation** on #1279 (wording in the journal 2026-12-14 18:37). It sets no price and turns no example value or hypothesis into a fact.
+
+### 5 What the PO should escalate
+
+STR-69 (or its alternative line in the Friday report), STR-68 (the dashboard read and the time-boxed option, as part of the open STR-60 question), STR-67 (one confirmation line). Issue: #2600.
