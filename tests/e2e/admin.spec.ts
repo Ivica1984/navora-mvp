@@ -66,7 +66,15 @@ test("exception thresholds change only within the safe range and show who change
   await rule.getByRole("button", { name: "Speichern" }).click();
   await expect(rule.getByTestId("rule-changed")).toContainText("geändert");
 
+  // E2E-ADM1-RESTORE (#2580): one red here could not be classified. The step now waits for the reset's own server
+  // action answer (a POST with a `next-action` header, registered before the click), then for either the label or an
+  // error, and names which: a lost click times out on the answer, a refusal fails on `command-error` with its text,
+  // a stale render fails on the label. No assertion is weakened.
+  const resetAnswer = page.waitForResponse((r) => r.request().method() === "POST" && Boolean(r.request().headers()["next-action"]));
   await rule.getByRole("button", { name: /wiederherstellen/ }).click();
+  expect((await resetAnswer).status()).toBe(200);
+  await expect(rule.getByTestId("rule-changed").filter({ hasText: /^Standard$/ }).or(rule.getByTestId("command-error")).first()).toBeVisible();
+  expect(await rule.getByTestId("command-error").allTextContents()).toEqual([]);
   await expect(rule.getByTestId("rule-changed")).toHaveText("Standard");
 });
 
