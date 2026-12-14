@@ -1333,6 +1333,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Read (IMPLEMENTED on `recovery/main`, not accepted):** D2 merged at `ccbc0386`; Engine 1 eligibility has one body with the equality and containment test 234 green on the merge commit; the `p_open` calling convention (CGR-358) green as 237 at `67d517c4`. AUT-385 and AUT-383 closed. No control change.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**One reading of «busy» for proposal and confirmation (`aia` 2026-12-14 20:17, review 179):**
+- **Read (PLANNED, #2604 `4860d2be`, FE-168):** FIELD-COVER-OVERLAP counts a covered visit as busy in all member-overlap readers; the PLAN3 proposal plans around it; an overlap is shown, never refused (D-27). Engine 1 hard-rule input, no model, no ledger; no control change.
+- **Proposed (AUT-387, low):** the same yes/no fact at `accept_cover`, shown to the covering nurse, no refusal. AI1-F1 placed (STR-69 (a)); AUT-344 entry conditions unmet.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1513,3 +1518,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-13 20:18 | `aia` | §12: block «One rule body, and a read window from order facts»: D2 (b) draft read without control change; AUT-385, AUT-383 met on the branch; read window from order facts, no user filter (AUT-386). No agent added or removed |
 | 2026-12-14 02:17 | `aia` | §12: block «Gate on one rule body»: `aia-gate: #2558 85191e3b clear` (AUT-385, AUT-383 met on the stable head, close at merge); C4 read without control change, `p_open` containment left with CGR-358. No agent added or removed |
 | 2026-12-14 14:17 | `aia` | §12: block «One rule body merged»: D2 merged (`ccbc0386`), 234 green on the merge commit, 237 green at `67d517c4`; AUT-385, AUT-383 closed. No agent added or removed |
+| 2026-12-14 20:17 | `aia` | §12: block «One reading of «busy» for proposal and confirmation»: #2604 read without control change; AUT-387 proposed; AI1-F1 placement noted. No agent added or removed |

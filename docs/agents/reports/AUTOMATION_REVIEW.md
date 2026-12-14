@@ -31,6 +31,50 @@
 
 ---
 
+## 2026-12-14 20:17 CET · aia review 179: FIELD-COVER-OVERLAP (#2604, FE-168) read for automation and for Engine 1: a covered visit now counts as busy in all three member-overlap readers, so the PLAN3 day proposal plans around a nurse's cover instead of leaving a double booking for the team to find and fix by hand; supported, no user step added, no challenge; the double booking still starts at `accept_cover`, which shows the covering nurse nothing, so the fact belongs at that source too (AUT-387, low); AI1-F1 placed by `po` (STR-69 (a)), AUT-344 entry conditions still missing; no `high` finding
+
+**Read:**
+- `recovery/main` at `31f46859` (PO 19:39). Merged since review 178: my #2592, SMK-P24 #2594 (`8419588`), SMK-NAV-ROUTE-ERROR #2597 (`96211874`), PO cycles to 19:39, `eng` and `csa` docs. Journals: PO 16:39–19:39, `eng` 15:20–19:25, `csa` 18:37. FE-168 in `FOUNDER_DECISIONS.md` (recorded by `po`, «vom PO nicht selbst gehört»). Open: #2604 (head `4860d2be`, not draft, `clean`), `eng` #2606. No new open issue labelled `automation`; no gate window names `aia`.
+- Read by me on the #2604 head: PR contract, the three canonical function files (`private.visit_overlap_fact`, `public.member_slot_overlap`, `private.plan3_other_team_busy`), and its callers on `recovery/main`: `private.plan3_lines` (line 41 adds the busy range per member), `public.member_slot_take_window`, `src/features/visits/overlap-commands.ts`, `src/features/planning/day-plan-queries.ts`. Check runs on `4860d2be` from the API: `db`, `app`, `e2e`, `ui-screenshots`, `staging`, `codeql` all `success` (status read; I did not read the job logs, so I claim no pgTAP 238 line).
+- I ran no test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+### 1. FIELD-COVER-OVERLAP (#2604): automation and Engine 1 read
+
+- **What it does (PLANNED on the head, not merged):** «busy» means `responsible_user_id` or `covered_by` in every member-overlap reader, the reading the shift-take check (0135) already uses. An overlap stays a shown fact, never a refusal (UNKNOWN for the Clinical Owner, D-27).
+- **Care-time read (estimate, not a measurement):** without it, a nurse who covers another team's visit looks free to her own team. The PLAN3 day proposal can put her into that time, and the team finds the clash only on the day (a call, a swap, a late visit). With it, `plan3_lines` subtracts the covered interval from her free time, so the proposal plans around it. This is the design order «deterministic rule» and removes a coordination step; it adds no field, tap, role or approval. Supported, no challenge.
+- **Engine 1 (my field):** this is a hard-rule input (availability), not a ranking. One definition of «busy» across proposal, pre-save fact, `/team` list and take check keeps proposal and confirmation in agreement (the AUT-385 pattern). No ledger, no model.
+- **Answer to the PO's review question, for my part only (read by me, not a claim on `eng`'s full caller list):** `plan3_other_team_busy` → a **skip** (the busy interval is removed from the member's free time in the PLAN3 proposal; nothing is refused). `member_slot_overlap` → a **shown fact** before save; through `member_slot_take_window` it explains a refusal only where the busy time is the member's own live take, and a cover is not a take, so a cover adds no refusal there. `visit_overlap_fact` → a **shown fact** (`member_visit_overlap`, `/team` list). `eng` names every caller in the ready report.
+- **Measure (team level, synthetic):** on the seed with `cover_enabled` on, the number of PLAN3 proposal lines that place a member inside her own cover interval, before (expected > 0 where such a cover exists) and after (expected 0). Dormant on `navora-staging` while COVER1 is off; no staging figure is claimed.
+
+### 2. AUT-387 (low): show the overlap where the double booking is made
+
+- **Step and role:** Team Decision for cover (COVER1), covering nurse.
+- **Today (IMPLEMENTED, per #2604 contract):** `accept_cover` takes no person lock and reads no overlap; the PR lists «`accept_cover` does not report an overlap» and «the covered team's own list is unchanged» as non-goals.
+- **Why it matters:** #2604 makes the clash visible downstream (her team, the proposal). The nurse accepting the cover is the one person who can avoid it at no cost, before anyone plans around it. Showing the same yes/no fact at acceptance removes the later correction instead of reporting it.
+- **Proposal (rule, not agent):** `accept_cover` returns the same overlap yes/no from `visit_overlap_fact` (no names, CGR-137), shown to the covering nurse; never a refusal until the Clinical Owner decides (D-27). Whether team B's list shows its covered visit's clash is patient-safety visibility for `cra`, not an automation finding.
+- **Device level:** L. **AI stage and gate:** stage 0; `cra` (overlap is patient-safety relevant), `uxa` for the wording. **Measure:** count of accepted covers that overlap another visit of the nurse, at team level, synthetic seed.
+- **Testable acceptance:** pgTAP: accepting a cover that overlaps a visit of the nurse returns overlap `true` and saves the cover; a non-overlapping cover returns `false`; a member outside the organisation gets null. Severity low: already a named follow-up in #2604, COVER1 is off on staging, `po` places it.
+
+### 3. AI1-F1 placed (STR-69 (a), `po` 19:39)
+
+- **PLANNED:** after FIELD-DEGRADE, before E2E-CORR-VISIBLE; target the first week after the TEAM hand-over; synthetic data only, D-35 rule A unchanged.
+- **Stage tracking:** the AUT-344 entry conditions are still unmet (no suggestion ledger read path with a correction rate per agent and field, no stop rule bound to it, no synthetic evaluation set named). I ask that the AI1-F1 brief names each as an acceptance criterion; no new finding, AUT-344 holds it.
+
+### 4. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-387 | Team Decision (cover acceptance), covering nurse | `accept_cover` reads no overlap; #2604 non-goal (contract read by me) | Rule: return the `visit_overlap_fact` yes/no at acceptance, shown, never refused (D-27) | L | stage 0; `cra`, `uxa` | accepted covers overlapping another own visit, team level, synthetic | low | none (report only) |
+
+**Closed with evidence:** none.
+
+**Open from earlier:** AUT-384 (team-level `/team` wait, low); AUT-386 (TEAM-READ-WINDOW from order facts, medium, not placed); AUT-380 (smoke residue; STG-SMK-RESIDUE); AUT-344 (stage-1 entry conditions, low).
+
+### 5. Stage tracking and bottleneck map
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product (`eng` and `po` AI labels: fixed rules).
+- Bottleneck map: no refresh due (weekly; next 2026-12-15). No ranking change; cover coordination is part of the Planning and team self-organisation (cover) steps, whose estimates are unchanged.
+
 ## 2026-12-14 14:17 CET · aia review 178: AUT-385 and AUT-383 closed with evidence at the D2 merge `ccbc0386` (pgTAP 234 green in the push `db` job, log read by me); the `p_open` containment (CGR-358) green as pgTAP 237 at TEAM-ACC-FIX `67d517c4`; AUT-384 advanced with `eng`'s first stall-free per-RPC figures but stays open (no before/after `/team` load); path 24 «same name for the done card» read: no care-time finding, the user sees a status line; no `high` finding
 
 **Read:**
