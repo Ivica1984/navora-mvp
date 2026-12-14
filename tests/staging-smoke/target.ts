@@ -1136,3 +1136,76 @@ export async function awaitOfferTaken(site: string, port: TakePort): Promise<{ s
     await port.sleep(TAKE_POLL_MS);
   }
 }
+
+/**
+ * SMK-NAV-ROUTE-ERROR (PO decision 2026-12-14 16:39 on #2563, comment 7704581838, point 3). Staging case: push smoke
+ * 49306226044 on d3b0abda (R6 window 4), path 23: `getSinceLast` threw (`57014` inside a measured stall), so `/field`
+ * fell to its error boundary `route-error` (TEAM-HYDRATE H4) and the smoke waited 20 s for a visit card that could not
+ * come, red as «card missing». After every navigation of the smoke (goto, reload, waited URL change) the page is now
+ * read until it is hydrated or shows `route-error`, at most NAV_SETTLE_MS:
+ *   - `route-error` fails the step at once: «Seite nach Navigation nicht geladen (route-error): <step>». «Erneut laden»
+ *     is never pressed, so a page that fell over stays red;
+ *   - hydrated: the step goes on;
+ *   - neither within the bound: «pending», the step goes on and its own assertions decide (no new failure, no timeout
+ *     changed; only the route-error case becomes earlier and named).
+ * Only /field and /team carry the boundary (src/app/(protected)/{field,team}/error.tsx); elsewhere one look suffices.
+ * Fixed rule; no AI.
+ */
+export const ROUTE_ERROR_LINE = "Seite nach Navigation nicht geladen (route-error)";
+export const NAV_SETTLE_MS = GUARD_STEP_MS;
+export const NAV_POLL_MS = GUARD_POLL_MS;
+export type NavState = "loading" | "hydrated" | "route-error";
+export type NavPort = { now(): number; sleep(ms: number): Promise<void>; state(): Promise<NavState> };
+
+/** Whether the route has an error boundary that renders `route-error` (/field, /team and their sub-pages). */
+export function hasRouteErrorBoundary(pathOrUrl: string): boolean {
+  const path = pathOrUrl.split(/[?#]/)[0];
+  return /^\/(field|team)(\/|$)/.test(path);
+}
+
+export async function awaitNavigationSettled(step: string, port: NavPort): Promise<{ state: "hydrated" | "pending"; ms: number }> {
+  const start = port.now();
+  for (;;) {
+    const state = await port.state();
+    const ms = port.now() - start;
+    if (state === "route-error") throw new Error(`${ROUTE_ERROR_LINE}: ${step} (nach ${ms} ms)`);
+    if (state === "hydrated") return { state, ms };
+    if (ms >= NAV_SETTLE_MS) return { state: "pending", ms };
+    await port.sleep(NAV_POLL_MS);
+  }
+}
+
+/**
+ * The month-preview instrument (same decision; R6 window 3 on 5a5047c9: preview 142 < 145 after the 20 s poll, facts
+ * committed, «late» vs «never» UNKNOWN). Only after the spec's 20 s poll has failed: the count is read once a second
+ * for a further LATE_COUNT_WINDOW_MS and one line is logged. Log only: the spec rethrows the poll's own failure, so
+ * the assertion stays exactly as it is. `null` = the count was not readable at that look (never logged as a number).
+ */
+export const LATE_COUNT_WINDOW_MS = 40_000;
+export const LATE_COUNT_POLL_MS = 1_000;
+export type LateCount = { first: number | null; last: number | null; changedAfterMs: number | null; reachedAfterMs: number | null };
+export type CountPort = { now(): number; sleep(ms: number): Promise<void>; count(): Promise<number | null> };
+
+export async function awaitLateCount(port: CountPort, target: number): Promise<LateCount> {
+  const start = port.now();
+  const first = await port.count();
+  let last = first;
+  let changedAfterMs: number | null = null;
+  let reachedAfterMs: number | null = first !== null && first >= target ? 0 : null;
+  while (reachedAfterMs === null && port.now() - start < LATE_COUNT_WINDOW_MS) {
+    await port.sleep(LATE_COUNT_POLL_MS);
+    last = await port.count();
+    const ms = port.now() - start;
+    if (changedAfterMs === null && last !== first) changedAfterMs = ms;
+    if (last !== null && last >= target) reachedAfterMs = ms;
+  }
+  return { first, last, changedAfterMs, reachedAfterMs };
+}
+
+export function lateCountLine(site: string, target: number, o: LateCount): string {
+  const show = (n: number | null) => (n === null ? "nicht lesbar" : String(n));
+  const head = `[smoke-preview] ${site}: Ziel ≥ ${target}; Zählung ${show(o.first)} → ${show(o.last)}`;
+  if (o.reachedAfterMs !== null) return `${head}; erste Änderung nach ${o.changedAfterMs ?? 0} ms; Ziel erreicht nach ${o.reachedAfterMs} ms (spät)`;
+  if (o.changedAfterMs !== null) return `${head}; erste Änderung nach ${o.changedAfterMs} ms; Ziel in ${LATE_COUNT_WINDOW_MS} ms nicht erreicht`;
+  return `${head}; keine Änderung in ${LATE_COUNT_WINDOW_MS} ms (nie)`;
+}

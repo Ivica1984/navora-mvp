@@ -8,7 +8,7 @@ import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRows, path1Mode, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, awaitGuardedStored, awaitOfferTaken, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, path23Slots, type FieldCardFacts, type BusyMinutes, type Role } from "./target";
+import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRows, path1Mode, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, awaitGuardedStored, awaitOfferTaken, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, path23Slots, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
 // `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
@@ -34,13 +34,51 @@ test.afterEach(async ({}, info) => {
   console.log(`[smoke-action] ${info.title.slice(0, 7)}: ${mine.length} Server-Antworten, langsamste: ${slow.join("; ")}`);
 });
 
+/**
+ * SMK-NAV-ROUTE-ERROR (PO 2026-12-14 16:39, #2563 comment 7704581838, point 3): every navigation of the smoke goes
+ * through one of the three helpers below. After it the page is read until it is hydrated (`hydration-gate`
+ * `data-hydrated="true"`) or shows `route-error` (the boundary of /field and /team), at most NAV_SETTLE_MS. A
+ * `route-error` fails the step at once, named «Seite nach Navigation nicht geladen (route-error): <path> <address>»;
+ * its «Erneut laden» is never pressed. Neither state within the bound changes nothing: one `[smoke-nav]` line, and the
+ * step's own assertions decide as before. The rule is in `awaitNavigationSettled` (target.ts, unit tests
+ * tests/unit/smk-nav-route-error.test.ts, which also checks that no raw navigation is left in this file).
+ */
+async function navSettled(page: Page, what: string) {
+  const step = `${test.info().title.slice(0, 7)} ${what}`;
+  const routeError = page.getByTestId("route-error");
+  const hydrated = page.locator('[data-testid="hydration-gate"][data-hydrated="true"]');
+  const boundary = hasRouteErrorBoundary(new URL(page.url()).pathname);
+  const outcome = await awaitNavigationSettled(step, {
+    now: () => Date.now(),
+    sleep: (ms) => page.waitForTimeout(ms),
+    state: async () => ((await routeError.isVisible()) ? "route-error" : !boundary || (await hydrated.count()) > 0 ? "hydrated" : "loading"),
+  });
+  if (outcome.state === "pending") console.log(`[smoke-nav] ${step}: nach ${outcome.ms} ms weder hydriert noch route-error; die Prüfungen des Schritts entscheiden`);
+}
+
+async function gotoChecked(page: Page, url: string) {
+  await page.goto(url);
+  await navSettled(page, url);
+}
+
+async function reloadChecked(page: Page) {
+  await page.reload();
+  await navSettled(page, `reload ${new URL(page.url()).pathname}`);
+}
+
+async function waitForURLChecked(page: Page, url: Parameters<Page["waitForURL"]>[0]) {
+  await page.waitForURL(url);
+  const at = new URL(page.url());
+  await navSettled(page, `${at.pathname}${at.search}`);
+}
+
 async function signIn(page: Page, role: Role) {
   await page.context().clearCookies();
-  await page.goto("/login");
+  await gotoChecked(page, "/login");
   await page.getByLabel("E-Mail").fill(accounts[role].email);
   await page.getByLabel("Passwort").fill(accounts[role].password);
   await page.getByRole("button", { name: "Anmelden" }).click();
-  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+  await waitForURLChecked(page, (url) => !url.pathname.startsWith("/login"));
 }
 
 /**
@@ -166,6 +204,7 @@ async function guardedStored(page: Page, site: string, stored: () => Promise<boo
       const loaded = page.waitForEvent("load"); // a full page load (window.location.reload), not a server action
       await button.click();
       await loaded;
+      await navSettled(page, `${site}: guard reload ${new URL(page.url()).pathname}`); // SMK-NAV-ROUTE-ERROR
     },
     refusal: refusal
       ? async () => ((await refusal.count()) > 0 ? (await refusal.first().textContent().catch(() => null)) : null)
@@ -284,7 +323,7 @@ async function expectClientOrderCover(page: Page, site: string, orderId: string 
 }
 
 async function order(page: Page, day: string, start: string, end: string) {
-  await page.goto("/order");
+  await gotoChecked(page, "/order");
   const form = page.getByRole("form", { name: "Auftrag" });
   await form.getByLabel(/^Datum/).fill(deDate(day));
   await form.getByLabel("Beginn", { exact: true }).fill(start);
@@ -307,7 +346,7 @@ async function order(page: Page, day: string, start: string, end: string) {
  */
 async function nurseBusyOn(page: Page, day: string, path = "path 3", busyOf: (cards: readonly FieldCardFacts[]) => BusyMinutes[] = nurseBusyFromFieldCards) {
   await signIn(page, "pflegeBs");
-  await page.goto(`/field?datum=${day}`);
+  await gotoChecked(page, `/field?datum=${day}`);
   const list = page.getByRole("list", { name: "Einsätze", exact: true });
   await expect(list.or(page.getByText("Keine Einsätze deiner Teams an diesem Tag.")), `${path}: her /field day is read before the slot is chosen`)
     .toBeVisible({ timeout: 30_000 });
@@ -322,7 +361,7 @@ async function nurseBusyOn(page: Page, day: string, path = "path 3", busyOf: (ca
 }
 
 async function takeAsHerself(page: Page, when: string) {
-  await page.goto("/team");
+  await gotoChecked(page, "/team");
   const card = page.getByTestId("shift-offer-card").filter({ hasText: when }).last();
   await expect(card.getByTestId("shift-offer-tag")).toHaveText("Neues Angebot");
   await expect(card.getByRole("radio", { name: "Ich (Pflegekraft)" })).toBeChecked();
@@ -342,7 +381,7 @@ const zurichWallNow = () => `${zurichDay()} ${zurichWall(Date.now())}`;
  * taken here and named; otherwise it must read «Übernommen» by her with the same line as right after a take.
  */
 async function reReadOwnTake(page: Page, when: string, path: string) {
-  await page.goto("/team");
+  await gotoChecked(page, "/team");
   const card = page.getByTestId("shift-offer-card").filter({ hasText: when });
   await expect(card, `${path} (re-read): the offer card of the nurse`).toHaveCount(1);
   const tag = (await card.getByTestId("shift-offer-tag").textContent())?.trim();
@@ -359,7 +398,7 @@ test.describe.configure({ mode: "serial" });
 
 test("staging is up and each demo account can sign in", async ({ page }) => {
   // Wakes a sleeping Render instance (navigationTimeout 90 s in the config).
-  await page.goto("/login");
+  await gotoChecked(page, "/login");
   await expect(page.getByRole("button", { name: "Anmelden" })).toBeVisible();
   // RN-1b (FE-155, FE-159): the sign-in page and the browser title name the product Yunelora (every run passes here).
   await expect(page.getByRole("heading", { name: "Bei Yunelora anmelden" })).toBeVisible();
@@ -380,7 +419,7 @@ test("path 1: client orders → another team never sees it → Basel nurse takes
   const band = path1Band(now);
   await signIn(page, "kunde");
   const bandDays = await clientOrderDaysBetween(page, band.fromMs, band.toMs);
-  await page.goto("/order");
+  await gotoChecked(page, "/order");
   await expect(page.getByRole("heading", { level: 2, name: /^Ihre Aufträge/ }), "path 1: /order list heading").toHaveText(/^Ihre Aufträge \(\d+\)$/);
   const rows = await page.getByTestId("client-orders").locator(":scope > li").evaluateAll((lis) =>
     lis.map((li) => ({ id: li.getAttribute("data-order-id"), text: li.textContent ?? "" })));
@@ -404,7 +443,7 @@ test("path 1: client orders → another team never sees it → Basel nurse takes
   }
 
   await signIn(page, "pflegeNord");
-  await page.goto("/team");
+  await gotoChecked(page, "/team");
   await expect(page.getByTestId("shift-offers")).toBeVisible();
   await expect(page.getByTestId("shift-offer-card").filter({ hasText: when })).toHaveCount(0);
 
@@ -416,7 +455,7 @@ test("path 1: client orders → another team never sees it → Basel nurse takes
   }
 
   await signIn(page, "kunde");
-  await page.goto("/order");
+  await gotoChecked(page, "/order");
   const id = orderId;
   await expectClientOrderCover(page, "path 1 (taken)", orderId,
     (list) => (id ? list.locator(`li[data-order-id="${id}"]`) : list.locator("li", { hasText: when }).last()),
@@ -447,7 +486,7 @@ test("path 2: a 22:00–07:00 night taken by the nurse is one «Übernommene Sch
     await reReadOwnTake(page, when, "path 2");
   }
 
-  await page.goto(`/field?datum=${day}`);
+  await gotoChecked(page, `/field?datum=${day}`);
   const cards = page.getByRole("article", { name: /22:00 – 07:00/ });
   await expect(cards).toHaveCount(1);
   await expect(cards.first().getByRole("heading", { level: 2 })).toHaveText(TAKE_HEADING);
@@ -476,7 +515,7 @@ test("path 3: nurse signs a worked shift → invoice draft → team sends it →
   await order(page, day, from, to);
 
   await signIn(page, "pflegeBs");
-  await page.goto("/team");
+  await gotoChecked(page, "/team");
   const price = page.getByTestId("team-price").first(); // the demo nurse has one team; staging names may differ
   if ((await price.getByTestId("team-price-current").textContent())?.includes("noch keiner")) {
     await price.getByLabel("Neuer Preis pro Stunde (CHF)").fill("68.00");
@@ -485,7 +524,7 @@ test("path 3: nurse signs a worked shift → invoice draft → team sends it →
   }
   await takeAsHerself(page, when);
 
-  await page.goto(`/field?datum=${day}`);
+  await gotoChecked(page, `/field?datum=${day}`);
   const card = page.getByRole("article", { name: new RegExp(`${from} – ${to}`) });
   await expect(card).toHaveCount(1);
   for (const [button, status] of [["Losfahren", "Unterwegs"], ["Einsatz starten", "Gestartet"], ["Einsatz abschliessen", "Abgeschlossen"]] as const) {
@@ -512,14 +551,14 @@ test("path 3: nurse signs a worked shift → invoice draft → team sends it →
     // SMK-P23-REOPEN (1)+(2): re-open after a reload, then a non-vacuous saved-check.
     await correctionSaved(card, timeline, row, saved, `path 3 correction ${event}`);
   }
-  await page.reload();
+  await reloadChecked(page);
   const report = page.getByRole("article", { name: new RegExp(`${from} – ${to}`) }).getByTestId("visit-report");
   await clickAndSettle(page, report.getByRole("form", { name: "Bericht prüfen und unterschreiben" }).getByRole("button", { name: "Bericht unterschreiben" }));
   await guardedStored(page, "path 3 report sign", async () => (await report.getByTestId("report-status").textContent())?.trim() === "Bericht abgeschlossen");
   await expect(report.getByTestId("report-status")).toHaveText("Bericht abgeschlossen");
   await expect(report.getByTestId("report-invoice-line")).toHaveText("Rechnungsentwurf für das Team erstellt.");
 
-  await page.goto("/team");
+  await gotoChecked(page, "/team");
   const drafts = page.getByTestId("invoice-drafts");
   await expect(drafts.getByTestId("invoice-label")).toHaveText(INVOICE_LABEL);
   const draft = drafts.locator('[data-testid="invoice-draft"][data-state="draft"]').filter({ hasText: deDate(day) }).first();
@@ -529,7 +568,7 @@ test("path 3: nurse signs a worked shift → invoice draft → team sends it →
   await expect(drafts.locator('[data-testid="invoice-draft"][data-state="sent"]').filter({ hasText: deDate(day) }).first()).toBeVisible();
 
   await signIn(page, "kunde");
-  await page.goto("/order");
+  await gotoChecked(page, "/order");
   const invoices = page.getByTestId("client-invoices");
   await expect(invoices.getByTestId("invoice-label")).toHaveText(INVOICE_LABEL);
   await expect(invoices.getByTestId("client-invoice").filter({ hasText: deDate(day) }).first()).toBeVisible();
@@ -547,7 +586,7 @@ test("path 4: the home assigns a person, records an absence, sees the gap in wee
   const cellOf = () => shiftCell(page, day, "Rhein 2", "S");
 
   await signIn(page, "kunde");
-  await page.goto("/heim");
+  await gotoChecked(page, "/heim");
   await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
   if (await page.getByTestId("heim-empty").isVisible()) {
     await clickAndSettle(page, page.getByTestId("heim-load-example"));
@@ -570,7 +609,7 @@ test("path 4: the home assigns a person, records an absence, sees the gap in wee
   await expect(page.getByTestId("heim-message")).toHaveText("Eingeteilt.");
   await expect(cellOf().getByTestId("heim-cell-status")).toHaveText("1 von 2 · Lücke: 1 fehlt");
 
-  await page.goto(`/heim?ansicht=personal&datum=${day}`);
+  await gotoChecked(page, `/heim?ansicht=personal&datum=${day}`);
   await selectPerson(page, "Gina Simul");
   const absence = page.getByTestId("heim-absence-form");
   await absence.getByLabel("Abwesend von").fill(day);
@@ -586,7 +625,7 @@ test("path 4: the home assigns a person, records an absence, sees the gap in wee
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
   // Clean up: absence and assignment removed; the cell is a gap of the example requirement again.
-  await page.goto(`/heim?ansicht=personal&datum=${day}`);
+  await gotoChecked(page, `/heim?ansicht=personal&datum=${day}`);
   await selectPerson(page, "Gina Simul");
   // #1642: the absence of this run's day, not the first one listed (a failed earlier run may have left another).
   await clickAndSettle(page, page.getByTestId("heim-absences").locator("li").filter({ hasText: `Abwesend ${dayLabel(day)}` }).first()
@@ -607,7 +646,7 @@ test("path 4: the home assigns a person, records an absence, sees the gap in wee
 test("path 5: the home orders a gap externally, the Basel nurse takes it, the home's week reads «Gedeckt» (390 px)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await signIn(page, "kunde");
-  await page.goto("/heim");
+  await gotoChecked(page, "/heim");
   await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
   if (await page.getByTestId("heim-empty").isVisible()) {
     await clickAndSettle(page, page.getByTestId("heim-load-example"));
@@ -626,7 +665,7 @@ test("path 5: the home orders a gap externally, the Basel nurse takes it, the ho
   let target: ReturnType<typeof gapOrderTarget> = null;
   for (let tries = 0; ; tries++) {
     // HEIM-VIEWS: the Rhein 2 week; every Früh box (a gap, or a box with an order mark).
-    await page.goto(`/heim?ansicht=woche&datum=${week}`);
+    await gotoChecked(page, `/heim?ansicht=woche&datum=${week}`);
     await openStationWeek(page, week, "Rhein 2");
     const cells: GapCell[] = await page.locator('[data-testid="heim-week-cell"][data-station="Rhein 2"][data-shift="F"]')
       .evaluateAll((els) => els.map((e) => ({ date: e.getAttribute("data-date") ?? "", status: e.getAttribute("data-status") ?? "", order: e.getAttribute("data-order") })));
@@ -690,7 +729,7 @@ test("path 5: the home orders a gap externally, the Basel nurse takes it, the ho
   await expect(cellOf().getByTestId("heim-cell-order-headline")).toHaveText("Externer Auftrag: Gedeckt · Person bestätigt, geprüft für HF");
   await expect(cellOf().getByTestId("heim-cell-status")).toContainText("+ 1 extern von");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-  await page.goto("/order");
+  await gotoChecked(page, "/order");
   await expectClientOrderCover(page, "path 5", orderId, (list) => list.locator(`li[data-order-id="${orderId}"]`),
     /^Gedeckt · Person benannt, geprüft für HF$/);
 });
@@ -700,7 +739,7 @@ test("path 6: the home orders a gap externally and withdraws it; the gap stays a
   await page.setViewportSize({ width: 390, height: 900 });
   const week = weekStart(zurichDay(Date.now(), 120 + 7 * (offsets.day - 40)));
   await signIn(page, "kunde");
-  await page.goto(`/heim?ansicht=woche&datum=${week}`);
+  await gotoChecked(page, `/heim?ansicht=woche&datum=${week}`);
   await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
   await openStationWeek(page, week, "Rhein 2");
   const free = page.locator('[data-testid="heim-week-cell"][data-station="Rhein 2"][data-shift="S"][data-status="gap"]:not([data-order])').first();
@@ -720,7 +759,7 @@ test("path 6: the home orders a gap externally and withdraws it; the gap stays a
   // summary «C1» already before «Prüfen». Wait for the checked screen itself (URL geprueft=1 with exactly C1, no prefill
   // hint), as e2e hd3s-f2 does; otherwise the box below is ticked on the old form, which the checked screen then
   // remounts (formKey) without it, and «Senden» rightly sends the shown C1.
-  await page.waitForURL((u) => u.searchParams.get("geprueft") === "1" && u.searchParams.get("tags") === "C1");
+  await waitForURLChecked(page, (u) => u.searchParams.get("geprueft") === "1" && u.searchParams.get("tags") === "C1");
   await expect(review.getByTestId("heim-order-prefill-hint")).toHaveCount(0);
   // UXR-269 (#1656): a box ticked after «Prüfen» is not sent; the screen asks to check again and nothing goes out.
   await expect(review.getByTestId("heim-order-send-summary")).toHaveText(/Tätigkeiten: C1 · [^,]*$/);
@@ -755,7 +794,7 @@ test("path 6: the home orders a gap externally and withdraws it; the gap stays a
   await expect(cellOf().getByTestId("heim-cell-order")).toHaveCount(0);
   await expect(cellOf()).toHaveAttribute("data-status", "gap");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-  await page.goto("/order");
+  await gotoChecked(page, "/order");
   await expectClientOrderCover(page, "path 6", orderId, (list) => list.locator(`li[data-order-id="${orderId}"]`),
     /^Zurückgezogen · Beginn /);
 });
@@ -771,7 +810,7 @@ const EXAMPLE_PENSUM: Record<string, string> = {
   "Eva Fiktiv": "100", "Felix Demo": "80", "Gina Simul": "90", "Hugo Platz": "100",
 };
 async function fillMissingPlanningInputs(page: Page) {
-  await page.goto("/heim?ansicht=einstellungen");
+  await gotoChecked(page, "/heim?ansicht=einstellungen");
   const limits = page.getByTestId("heim-limits-form");
   if (((await limits.getByTestId("heim-limits-now").textContent()) ?? "").includes("nicht eingetragen")) {
     if ((await limits.getByTestId("heim-limits-rest").inputValue()) === "") await limits.getByTestId("heim-limits-rest").fill("11");
@@ -793,7 +832,7 @@ async function fillMissingPlanningInputs(page: Page) {
     await expect(page.getByTestId("heim-message")).toHaveText(/^Schichtklasse gespeichert\./);
     await expect(type.getByTestId("heim-shift-class-now")).not.toHaveText("Klasse: keine Klasse");
   }
-  await page.goto("/heim?ansicht=personal");
+  await gotoChecked(page, "/heim?ansicht=personal");
   const missing: string[] = [];
   for (const li of await page.getByTestId("heim-staff-list").locator("li").all()) {
     const name = ((await li.getByTestId("heim-staff-link").textContent()) ?? "").trim();
@@ -801,7 +840,7 @@ async function fillMissingPlanningInputs(page: Page) {
   }
   for (const name of missing) {
     const pensum = EXAMPLE_PENSUM[name];
-    await page.goto("/heim?ansicht=personal");
+    await gotoChecked(page, "/heim?ansicht=personal");
     await selectPerson(page, name);
     const form = page.getByTestId("heim-staff-planning-form");
     await form.getByTestId("heim-staff-pensum-value").check();
@@ -825,7 +864,7 @@ test("path 7: the home asks for a plan, takes it over, prepares an order for a r
   let week = weekStart(zurichDay(Date.now(), 400 + 7 * (offsets.day - 40)));
 
   await signIn(page, "kunde");
-  await page.goto("/heim");
+  await gotoChecked(page, "/heim");
   await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
   if (await page.getByTestId("heim-empty").isVisible()) {
     await clickAndSettle(page, page.getByTestId("heim-load-example"));
@@ -835,7 +874,7 @@ test("path 7: the home asks for a plan, takes it over, prepares an order for a r
 
   const draft = page.getByTestId("heim-draft");
   for (let tries = 0; ; tries++) {
-    await page.goto(`/heim?ansicht=woche&datum=${week}`);
+    await gotoChecked(page, `/heim?ansicht=woche&datum=${week}`);
     await clickAndSettle(page, page.getByTestId("heim-draft-start"));
     await expect(draft.getByTestId("heim-draft-summary")).toHaveText(/^\d+ Dienste? vorgeschlagen · /);
     if ((await draft.getByTestId("heim-draft-row").count()) > 0) break;
@@ -867,7 +906,7 @@ test("path 7: the home asks for a plan, takes it over, prepares an order for a r
   }
 
   // A remaining gap as an external order: prepared, checked on its review screen, discarded (nothing is sent).
-  await page.goto(`/heim?ansicht=woche&datum=${week}`);
+  await gotoChecked(page, `/heim?ansicht=woche&datum=${week}`);
   const gapBox = page.locator('[data-testid="heim-week-cell"][data-status="gap"]:not([data-order])').first();
   await expect(gapBox).toBeVisible();
   await clickAndSettle(page, gapBox);
@@ -889,7 +928,7 @@ test("path 7: the home asks for a plan, takes it over, prepares an order for a r
       await expect(chip).toHaveCount(0);
     }
   }
-  await page.goto(`/heim?ansicht=woche&datum=${week}`);
+  await gotoChecked(page, `/heim?ansicht=woche&datum=${week}`);
   await clickAndSettle(page, page.getByTestId("heim-draft-start"));
   await expect(draft.getByTestId("heim-draft-summary")).toHaveText(new RegExp(`^${n} Dienste? vorgeschlagen · `));
 });
@@ -898,7 +937,7 @@ test("path 7: the home asks for a plan, takes it over, prepares an order for a r
 // minimum staffing 1 on its first station («Beispielwert des Heims»), created once through the forms on /heim and never
 // changed afterwards. Shared, so path 9 does not depend on path 8 having run first.
 async function ensureSplitType(page: Page, CODE: string, TIMES: string) {
-  await page.goto("/heim?ansicht=einstellungen");
+  await gotoChecked(page, "/heim?ansicht=einstellungen");
   const type = page.locator(`[data-testid="heim-shift-type"][data-code="${CODE}"]`);
   if ((await type.count()) === 0) {
     const f = page.getByTestId("heim-split-form");
@@ -941,7 +980,7 @@ test("path 8: the home plans a split shift (two blocks), takes it over, the week
   let week = weekStart(zurichDay(Date.now(), 600 + 7 * (offsets.day - 40)));
 
   await signIn(page, "kunde");
-  await page.goto("/heim");
+  await gotoChecked(page, "/heim");
   await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
   if (await page.getByTestId("heim-empty").isVisible()) {
     await clickAndSettle(page, page.getByTestId("heim-load-example"));
@@ -954,7 +993,7 @@ test("path 8: the home plans a split shift (two blocks), takes it over, the week
   const draft = page.getByTestId("heim-draft");
   const splitLines = draft.locator(`[data-testid="heim-draft-row"][data-shift="${CODE}"], [data-testid="heim-draft-gap"][data-shift="${CODE}"]`);
   for (let tries = 0; ; tries++) {
-    await page.goto(`/heim?ansicht=woche&datum=${week}`);
+    await gotoChecked(page, `/heim?ansicht=woche&datum=${week}`);
     await clickAndSettle(page, page.getByTestId("heim-draft-start"));
     await expect(draft.getByTestId("heim-draft-summary")).toHaveText(/^\d+ Dienste? vorgeschlagen · /);
     if ((await draft.getByTestId("heim-draft-row").count()) > 0) break;
@@ -984,7 +1023,7 @@ test("path 8: the home plans a split shift (two blocks), takes it over, the week
   }
   // HEIM-VIEWS: the week shows the split shift as one row with both blocks (one working day, two times), and an opened
   // split shift names both blocks.
-  await page.goto(`/heim?ansicht=woche&datum=${week}`);
+  await gotoChecked(page, `/heim?ansicht=woche&datum=${week}`);
   const splitRow = page.locator(`[data-testid="heim-week-shift"][data-shift="${CODE}"]`);
   await expect(splitRow).toHaveCount(1);
   await expect(splitRow).toContainText("Geteilt");
@@ -1020,7 +1059,7 @@ test("path 9: the home orders a split gap as one order, the nurse takes it, /fie
   const TIMES = "07:00–11:30 und 16:00–20:00";
   const BOTH = "07:00 – 11:30 und 16:00 – 20:00";
   await signIn(page, "kunde");
-  await page.goto("/heim");
+  await gotoChecked(page, "/heim");
   await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
   if (await page.getByTestId("heim-empty").isVisible()) {
     await clickAndSettle(page, page.getByTestId("heim-load-example"));
@@ -1041,7 +1080,7 @@ test("path 9: the home orders a split gap as one order, the nurse takes it, /fie
   for (let tries = 0; ; tries++) {
     // HEIM-VIEWS: the station week of each station; every GS box (a gap, or a box with an order mark; only the rule's
     // station has the gap; e2e 140274278408).
-    await page.goto(`/heim?ansicht=woche&datum=${week}`);
+    await gotoChecked(page, `/heim?ansicht=woche&datum=${week}`);
     const stations = await stationChoices(page);
     for (const name of stations) {
       await openStationWeek(page, week, name);
@@ -1076,7 +1115,7 @@ test("path 9: the home orders a split gap as one order, the nurse takes it, /fie
     await clickAndSettle(page, review.getByTestId("heim-order-check"));
     // UXR-269: «Senden» only on the checked screen (redirect with geprueft=1); with the tags prefilled by an earlier
     // order a summary is already shown before «Prüfen» (e2e 140278327659: «Geändert nach dem Prüfen»).
-    await page.waitForURL(/[?&]geprueft=1/);
+    await waitForURLChecked(page, /[?&]geprueft=1/);
     await expect(review.getByTestId("heim-order-prefill-hint")).toHaveCount(0);
     await expect(review.getByTestId("heim-order-send-summary")).toHaveText(/Tätigkeiten: C1 · [^,]*$/);
     await expect(review.getByTestId("heim-order-sentence")).toContainText(`${BOTH} (8 Std. 30 Min.)`);
@@ -1086,7 +1125,7 @@ test("path 9: the home orders a split gap as one order, the nurse takes it, /fie
     await expect(cellOf().getByTestId("heim-cell-order")).toHaveAttribute("data-code", "A");
 
     await signIn(page, "pflegeBs");
-    await page.goto("/team");
+    await gotoChecked(page, "/team");
     await expect(page.getByTestId("shift-offer-card").filter({ hasText: when }).last().getByTestId("shift-offer-sentence"))
       .toContainText(`${BOTH} (8 Std. 30 Min.)`);
     await takeAsHerself(page, when);
@@ -1096,12 +1135,12 @@ test("path 9: the home orders a split gap as one order, the nurse takes it, /fie
       throw new Error(`staging-smoke path 9: C3-b: the anchor's order on ${day} reads «${target.code}», neither sent («A») nor covered («G»); nothing is ordered`);
     }
     await signIn(page, "pflegeBs");
-    await page.goto("/team");
+    await gotoChecked(page, "/team");
     await expect(page.getByTestId("shift-offer-card").filter({ hasText: when }).last().getByTestId("shift-offer-sentence"))
       .toContainText(`${BOTH} (8 Std. 30 Min.)`);
     await reReadOwnTake(page, when, "path 9");
   }
-  await page.goto(`/field?datum=${day}`);
+  await gotoChecked(page, `/field?datum=${day}`);
   // R6 fix (staging-smoke 46780992723): a take of an earlier run on the same day, ended when the R6 maintenance withdrew
   // its order, still shows as «Nicht mehr deine Schicht» by design; only this run's active cards are counted (one each).
   const activeCard = (name: RegExp) => page.getByRole("article", { name })
@@ -1127,13 +1166,13 @@ test("path 11: the home enters a monthly target for a person, reads Soll, geplan
   await page.setViewportSize({ width: 390, height: 900 });
   const month = monthStart(zurichDay(Date.now(), 400));
   await signIn(page, "kunde");
-  await page.goto("/heim");
+  await gotoChecked(page, "/heim");
   await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
   if (await page.getByTestId("heim-empty").isVisible()) {
     await clickAndSettle(page, page.getByTestId("heim-load-example"));
     await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
   }
-  await page.goto(`/heim?ansicht=personal&datum=${month}`);
+  await gotoChecked(page, `/heim?ansicht=personal&datum=${month}`);
   await page.getByTestId("heim-staff-link").first().click();
   await openPersonEdit(page);
   const box = page.getByTestId("heim-person-month-target-box");
@@ -1181,14 +1220,14 @@ test("path 12: a person without Pensum: warning, «Pensum eintragen», refused v
   const sideScroll = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
   await signIn(page, "kunde");
-  await page.goto("/heim");
+  await gotoChecked(page, "/heim");
   await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
   if (await page.getByTestId("heim-empty").isVisible()) {
     await clickAndSettle(page, page.getByTestId("heim-load-example"));
     await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
   }
   const openPerson = async () => {
-    await page.goto(`/heim?ansicht=personal&datum=${wed}`);
+    await gotoChecked(page, `/heim?ansicht=personal&datum=${wed}`);
     await page.getByTestId("heim-staff-link").filter({ hasText: NAME }).first().click();
     await expect(page.getByTestId("heim-person")).toBeVisible();
     await openPersonEdit(page);
@@ -1220,7 +1259,7 @@ test("path 12: a person without Pensum: warning, «Pensum eintragen», refused v
   };
 
   // Clean start: the person exists (created once through the app), is active, has no Pensum and no shift in the week.
-  await page.goto(`/heim?ansicht=personal&datum=${wed}`);
+  await gotoChecked(page, `/heim?ansicht=personal&datum=${wed}`);
   if ((await page.getByTestId("heim-staff-link").filter({ hasText: NAME }).count()) === 0) {
     const add = page.getByTestId("heim-add-staff");
     await add.getByLabel("Name (synthetisch)").fill(NAME);
@@ -1326,7 +1365,7 @@ test("path 13: the home changes one row of a stored proposal by hand, takes it o
   let week = weekStart(zurichDay(Date.now(), 900 + 7 * (offsets.day - 40)));
 
   await signIn(page, "kunde");
-  await page.goto("/heim");
+  await gotoChecked(page, "/heim");
   await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
   if (await page.getByTestId("heim-empty").isVisible()) {
     await clickAndSettle(page, page.getByTestId("heim-load-example"));
@@ -1336,7 +1375,7 @@ test("path 13: the home changes one row of a stored proposal by hand, takes it o
 
   const draft = page.getByTestId("heim-draft");
   for (let tries = 0; ; tries++) {
-    await page.goto(`/heim?ansicht=woche&datum=${week}`);
+    await gotoChecked(page, `/heim?ansicht=woche&datum=${week}`);
     await clickAndSettle(page, page.getByTestId("heim-draft-start"));
     await expect(page).toHaveURL(/vorschlag=[0-9a-f-]{36}/);
     await expect(draft.getByTestId("heim-draft-summary")).toHaveText(/^\d+ Dienste? vorgeschlagen · /);
@@ -1368,7 +1407,7 @@ test("path 13: the home changes one row of a stored proposal by hand, takes it o
   };
   const shown = await read();
   // Stored, not computed again: the reload shows the same rows.
-  await page.reload();
+  await reloadChecked(page);
   expect(await read()).toEqual(shown);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
@@ -1411,13 +1450,13 @@ test("path 14: the home writes a rule in its own words, confirms it in the form,
   await page.setViewportSize({ width: 390, height: 900 });
   const mark = `Smoke ${process.env.GITHUB_RUN_ID ?? Date.now()}`;
   await signIn(page, "kunde");
-  await page.goto("/heim");
+  await gotoChecked(page, "/heim");
   await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
   if (await page.getByTestId("heim-empty").isVisible()) {
     await clickAndSettle(page, page.getByTestId("heim-load-example"));
     await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
   }
-  await page.goto("/heim?ansicht=einstellungen");
+  await gotoChecked(page, "/heim?ansicht=einstellungen");
   // A cell that has a rule, without the example mark if there is one.
   const ruled = page.locator('[data-testid="heim-rule-form"][data-rule="yes"]');
   const plain = ruled.and(page.locator('[data-example="no"]'));
@@ -1457,13 +1496,13 @@ test("path 14: the home writes a rule in its own words, confirms it in the form,
   const other = await add(`${mark} nicht abbildbar`);
   await submitAndWait(page, other.getByTestId("heim-note-mark"));
   await expect(page.getByTestId("heim-message")).toHaveText(messageText("note_marked")?.text ?? "");
-  await page.goto("/heim?ansicht=woche");
+  await gotoChecked(page, "/heim?ansicht=woche");
   const list = page.getByTestId("heim-not-considered");
   await expect(list).toContainText("Der Plan beachtet diese Punkte nicht.");
   await expect(list.getByTestId("heim-not-considered-item").filter({ hasText: `${mark} nicht abbildbar` })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
-  await page.goto("/heim?ansicht=einstellungen");
+  await gotoChecked(page, "/heim?ansicht=einstellungen");
   for (const t of [`${mark} Regel wie im Formular`, `${mark} nicht abbildbar`]) {
     await submitAndWait(page, page.getByTestId("heim-note").filter({ hasText: t }).getByTestId("heim-note-delete"));
     await expect(page.getByTestId("heim-message")).toHaveText(messageText("note_deleted")?.text ?? "");
@@ -1483,7 +1522,7 @@ test("path 15: the home records an absence, picks a checked replacement, the wee
   const cellOf = () => shiftCell(page, day, "Rhein 1", "S");
 
   await signIn(page, "kunde");
-  await page.goto("/heim");
+  await gotoChecked(page, "/heim");
   await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
   if (await page.getByTestId("heim-empty").isVisible()) {
     await clickAndSettle(page, page.getByTestId("heim-load-example"));
@@ -1501,7 +1540,7 @@ test("path 15: the home records an absence, picks a checked replacement, the wee
   await submitAndWait(page, cellOf().getByTestId("heim-assign"));
   await expect(page.getByTestId("heim-message")).toHaveText("Eingeteilt.");
 
-  await page.goto(`/heim?ansicht=personal&datum=${day}`);
+  await gotoChecked(page, `/heim?ansicht=personal&datum=${day}`);
   await selectPerson(page, "Eva Fiktiv");
   const absence = page.getByTestId("heim-absence-form");
   await absence.getByLabel("Abwesend von").fill(day);
@@ -1528,7 +1567,7 @@ test("path 15: the home records an absence, picks a checked replacement, the wee
   await submitAndWait(page, cellOf().getByTestId("heim-assigned").filter({ hasText: name }).getByRole("button", { name: /entfernen/ }));
   await expect(page.getByTestId("heim-message")).toHaveText("Aus dem Dienst entfernt.");
   await expect(cellOf().getByTestId("heim-assigned")).toHaveCount(0);
-  await page.goto(`/heim?ansicht=personal&datum=${day}`);
+  await gotoChecked(page, `/heim?ansicht=personal&datum=${day}`);
   await selectPerson(page, "Eva Fiktiv");
   await submitAndWait(page, page.getByTestId("heim-absences").locator("li").filter({ hasText: `Abwesend ${dayLabel(day)}` }).first()
     .getByRole("button", { name: "entfernen" }));
@@ -1544,7 +1583,7 @@ test("path 16: the home proposes a month, sees it stored and grouped by day, goe
   const month = monthStart(zurichDay(Date.now(), 1300 + 7 * (offsets.day - 40)));
 
   await signIn(page, "kunde");
-  await page.goto("/heim");
+  await gotoChecked(page, "/heim");
   await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
   if (await page.getByTestId("heim-empty").isVisible()) {
     await clickAndSettle(page, page.getByTestId("heim-load-example"));
@@ -1552,7 +1591,7 @@ test("path 16: the home proposes a month, sees it stored and grouped by day, goe
   }
   await fillMissingPlanningInputs(page);
 
-  await page.goto(`/heim?ansicht=monat&datum=${month}`);
+  await gotoChecked(page, `/heim?ansicht=monat&datum=${month}`);
   await clickAndSettle(page, page.getByTestId("heim-draft-start"));
   await expect(page).toHaveURL(/bereich=monat/);
   await expect(page).toHaveURL(/vorschlag=[0-9a-f-]{36}/);
@@ -1566,7 +1605,7 @@ test("path 16: the home proposes a month, sees it stored and grouped by day, goe
     expect(await day.evaluate((d) => (d as HTMLDetailsElement).open)).toBe(hasGap);
   }
   const before = await draft.getByTestId("heim-draft-row").evaluateAll((rs) => rs.map((r) => `${r.getAttribute("data-station")}|${r.getAttribute("data-shift")}|${r.getAttribute("data-person")}`));
-  await page.reload();
+  await reloadChecked(page);
   expect(await draft.getByTestId("heim-draft-row").evaluateAll((rs) => rs.map((r) => `${r.getAttribute("data-station")}|${r.getAttribute("data-shift")}|${r.getAttribute("data-person")}`))).toEqual(before);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await clickAndSettle(page, draft.getByTestId("heim-draft-cancel"));
@@ -1579,13 +1618,13 @@ test("path 16: the home proposes a month, sees it stored and grouped by day, goe
 test("path 17: the home lowers a minimum staffing in the form, is asked first, leaves without saving (390 px)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await signIn(page, "kunde");
-  await page.goto("/heim");
+  await gotoChecked(page, "/heim");
   await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
   if (await page.getByTestId("heim-empty").isVisible()) {
     await clickAndSettle(page, page.getByTestId("heim-load-example"));
     await expect(page.getByTestId("heim-message")).toHaveText("Beispieldaten geladen (synthetisch).");
   }
-  await page.goto("/heim?ansicht=einstellungen");
+  await gotoChecked(page, "/heim?ansicht=einstellungen");
   // A cell with a rule of at least one person more than its grade count (one less stays a valid rule).
   let form: Locator | null = null;
   let before = { total: 0, count: 0 };
@@ -1667,7 +1706,7 @@ test("path 18: the home changes one row of a month proposal by hand, takes it ov
   test.setTimeout(900_000);
   await page.setViewportSize({ width: 390, height: 900 });
   await signIn(page, "kunde");
-  await page.goto("/heim");
+  await gotoChecked(page, "/heim");
   await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
   if (await page.getByTestId("heim-empty").isVisible()) {
     await clickAndSettle(page, page.getByTestId("heim-load-example"));
@@ -1680,14 +1719,14 @@ test("path 18: the home changes one row of a month proposal by hand, takes it ov
   let to = "";
   for (let tries = 0; ; tries++) {
     to = addDays(monthStart(addDays(from, 31)), -1);
-    await page.goto(`/heim?ansicht=monat&datum=${from}`);
+    await gotoChecked(page, `/heim?ansicht=monat&datum=${from}`);
     if (shiftsShown(await monthCells(page, from, to)) === 0) break;
     expect(tries, `staging-smoke path 18: ${PATH18_MAX_MONTHS} months in a row already show shifts (earlier reset failed)`).toBeLessThan(PATH18_MAX_MONTHS - 1);
     from = addDays(to, 1);
   }
   const draft = page.getByTestId("heim-draft");
   const propose = async (p: Page, url: string, period: "monat" | "woche") => {
-    await p.goto(url);
+    await gotoChecked(p, url);
     await clickAndSettle(p, p.getByTestId("heim-draft-start"));
     await expect(p).toHaveURL(new RegExp(`bereich=${period}`));
     await expect(p).toHaveURL(/vorschlag=[0-9a-f-]{36}/);
@@ -1736,7 +1775,7 @@ test("path 18: the home changes one row of a month proposal by hand, takes it ov
   await expect(page.getByTestId("heim-message")).toHaveText(
     messageText("proposal_superseded_other", { applied: 0, refused: 0, periodTitle: periodTitle("woche", bWeek, zurichDay(Date.now(), 0)) })!.text);
   await expect(page).toHaveURL(new RegExp(`vorschlag=${b}`));
-  await page.goto(`/heim?ansicht=monat&datum=${from}`);
+  await gotoChecked(page, `/heim?ansicht=monat&datum=${from}`);
   expect(shiftsShown(await monthCells(page, from, to)), "staging-smoke path 18: the refused take-over wrote a shift").toBe(0);
 
   // Positive: a newer month proposal C, one row by hand, «übernehmen».
@@ -1787,7 +1826,7 @@ test("path 18: the home changes one row of a month proposal by hand, takes it ov
       await expect(chip).toHaveCount(0);
     }
   }
-  await page.goto(`/heim?ansicht=monat&datum=${from}`);
+  await gotoChecked(page, `/heim?ansicht=monat&datum=${from}`);
   expect(shiftsShown(await monthCells(page, from, to)), "staging-smoke path 18 reset: the month still shows shifts").toBe(0);
 });
 
@@ -1804,7 +1843,7 @@ test("path 22: the home lead reads the overview, opens a station, a shift and th
   const day = addDays(weekStart(zurichDay(Date.now(), 1750 + 7 * (offsets.day - 40))), 2);
 
   await signIn(page, "kunde");
-  await page.goto("/heim");
+  await gotoChecked(page, "/heim");
   await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
   if (await page.getByTestId("heim-empty").isVisible()) {
     await clickAndSettle(page, page.getByTestId("heim-load-example"));
@@ -1826,7 +1865,7 @@ test("path 22: the home lead reads the overview, opens a station, a shift and th
     + (await list.locator('[data-testid="heim-not-considered"], [data-testid="heim-not-considered-failed"]').count());
   await expect(list.getByTestId("heim-todo-count")).toHaveText(`(${(await list.getByTestId("heim-todo").count()) + lines})`);
 
-  await page.goto(`/heim?ansicht=uebersicht&datum=${day}`);
+  await gotoChecked(page, `/heim?ansicht=uebersicht&datum=${day}`);
   await expect(page.getByTestId("heim-todo-list")).toBeVisible();
   const card = page.getByTestId("heim-station-card").filter({ hasText: "Rhein 2" });
   await expect(card.getByTestId("heim-day-field")).toHaveCount(7);
@@ -1863,7 +1902,7 @@ test("path 22: the home lead reads the overview, opens a station, a shift and th
   await expect(page.getByTestId("heim-day-list")).toHaveAttribute("data-date", day);
   await expect(page.getByTestId("heim-day-shift").first()).toBeVisible();
 
-  await page.goto(`/heim?ansicht=personal&datum=${day}`);
+  await gotoChecked(page, `/heim?ansicht=personal&datum=${day}`);
   await page.getByTestId("heim-staff-link").filter({ hasText: "Anna Muster" }).first().click();
   await expect(page.getByTestId("heim-person-days")).toBeVisible();
   await expect(page.locator(`[data-testid="heim-person-day"][data-date="${day}"]`)).toBeVisible();
@@ -1888,15 +1927,15 @@ const heimAclDay = () => zurichDay(Date.now(), 1700 + 7 * (offsets.day - 40));
 
 async function signInAs(page: Page, who: { email: string; password: string }) {
   await page.context().clearCookies();
-  await page.goto("/login");
+  await gotoChecked(page, "/login");
   await page.getByLabel("E-Mail").fill(who.email);
   await page.getByLabel("Passwort").fill(who.password);
   await page.getByRole("button", { name: "Anmelden" }).click();
-  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+  await waitForURLChecked(page, (url) => !url.pathname.startsWith("/login"));
 }
 
 async function heimAclGrant(page: Page, email: string, role: string, stationName: string) {
-  await page.goto("/heim?ansicht=einstellungen");
+  await gotoChecked(page, "/heim?ansicht=einstellungen");
   const row = page.getByTestId("heim-access-member").filter({ hasText: email });
   if ((await row.count()) > 0 && (await row.innerText()).includes(`${role} · Station ${stationName}`)) return;
   const form = page.getByTestId("heim-access-form");
@@ -1910,7 +1949,7 @@ async function heimAclGrant(page: Page, email: string, role: string, stationName
 
 async function heimAclLeadSetup(page: Page) {
   await signIn(page, "kunde");
-  await page.goto("/heim");
+  await gotoChecked(page, "/heim");
   await expect(page.getByRole("heading", { name: "Dienstplanung" })).toBeVisible();
   if (await page.getByTestId("heim-empty").isVisible()) {
     await clickAndSettle(page, page.getByTestId("heim-load-example"));
@@ -1946,7 +1985,7 @@ test("path 19: station lead of Rhein 2 signs in, sees only Rhein 2, a forged com
   await expect(page.getByTestId("heim-scope")).toHaveText("Stationsleitung · Station Rhein 2");
   // The plan's own view menu (the app shell has an account item «Einstellungen» for everyone).
   await expect(page.getByRole("navigation", { name: "Ansicht" }).getByRole("link", { name: "Einstellungen" })).toHaveCount(0);
-  await page.goto(week);
+  await gotoChecked(page, week);
   await heimAclOnly(page, "Rhein 2");
   const html = await (await page.request.get(week)).text();
   expect(html, "staging-smoke path 19: the served page names Rhein 1").not.toContain("Rhein 1");
@@ -1957,7 +1996,7 @@ test("path 19: station lead of Rhein 2 signs in, sees only Rhein 2, a forged com
   await submitAndWait(page, forged.getByTestId("heim-assign"), "forged assign");
   await expect(page.getByTestId("heim-message")).toHaveText(messageText("rejected")!.text);
 
-  await page.goto(`/heim?ansicht=personal&datum=${day}`);
+  await gotoChecked(page, `/heim?ansicht=personal&datum=${day}`);
   await clickAndSettle(page, page.getByTestId("heim-staff-link").filter({ hasText: "Ben Beispiel" }));
   if ((await page.locator(`[data-testid="heim-person-day"][data-date="${day}"]`).innerText()).includes("abwesend")) return;
   await openPersonEdit(page);
@@ -1978,14 +2017,14 @@ test("path 20: staff member of Rhein 2 signs in, sees only Rhein 2, changes noth
   await signInAs(page, station().staff);
   await expect(page).toHaveURL(/\/heim/);
   await expect(page.getByTestId("heim-scope")).toHaveText("Mitarbeitende · Station Rhein 2");
-  await page.goto(`/heim?ansicht=woche&datum=${day}`);
+  await gotoChecked(page, `/heim?ansicht=woche&datum=${day}`);
   await heimAclOnly(page, "Rhein 2");
   // HEIM-VIEWS: an opened shift has no form that would write.
   await openShift(page, day, "Rhein 2", "F");
   await expect(page.getByTestId("heim-shift-panel").locator("form")).toHaveCount(0);
   await expect(page.getByTestId("heim-assign")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /entfernen/ })).toHaveCount(0);
-  await page.goto(`/heim?ansicht=personal&datum=${day}`);
+  await gotoChecked(page, `/heim?ansicht=personal&datum=${day}`);
   await clickAndSettle(page, page.getByTestId("heim-staff-link").filter({ hasText: "Ben Beispiel" }));
   await expect(page.locator(`[data-testid="heim-person-day"][data-date="${day}"]`)).toContainText("abwesend");
   await expect(page.getByTestId("heim-absence-form")).toHaveCount(0);
@@ -2003,12 +2042,12 @@ test("path 21: station lead of Rhein 1 sees only Rhein 1; clean-up: absence remo
 
   await signInAs(page, s.stationLeadB);
   await expect(page.getByTestId("heim-scope")).toHaveText("Stationsleitung · Station Rhein 1");
-  await page.goto(`/heim?ansicht=woche&datum=${day}`);
+  await gotoChecked(page, `/heim?ansicht=woche&datum=${day}`);
   await heimAclOnly(page, "Rhein 1");
   expect(await (await page.request.get(page.url())).text(), "staging-smoke path 21: the served page names Rhein 2").not.toContain("Rhein 2");
 
   await signInAs(page, s.stationLead);
-  await page.goto(`/heim?ansicht=personal&datum=${day}`);
+  await gotoChecked(page, `/heim?ansicht=personal&datum=${day}`);
   await clickAndSettle(page, page.getByTestId("heim-staff-link").filter({ hasText: "Ben Beispiel" }));
   await openPersonEdit(page);
   const own = page.getByTestId("heim-absences").locator("li").filter({ hasText: dayLabel(day) });
@@ -2019,7 +2058,7 @@ test("path 21: station lead of Rhein 1 sees only Rhein 1; clean-up: absence remo
 
   await signIn(page, "kunde");
   for (const who of [s.staff, s.stationLead, s.stationLeadB]) {
-    await page.goto("/heim?ansicht=einstellungen");
+    await gotoChecked(page, "/heim?ansicht=einstellungen");
     const row = page.getByTestId("heim-access-member").filter({ hasText: who.email });
     if ((await row.count()) === 0) continue;
     await submitAndWait(page, row.getByTestId("heim-access-revoke"), "revoke");
@@ -2027,7 +2066,7 @@ test("path 21: station lead of Rhein 1 sees only Rhein 1; clean-up: absence remo
     await expect(row).toHaveCount(0);
   }
   await signInAs(page, s.staff);
-  await page.goto("/heim");
+  await gotoChecked(page, "/heim");
   await expect(page.getByTestId("heim-no-institution")).toBeVisible();
 });
 
@@ -2053,7 +2092,7 @@ const ASSISTANT_NAME_S = "Pflegekraft Assistenz Basel S"; //       assistbs.test
 
 /** One visit on /field at 390 px: depart, start, finish; F3 corrections (Q-BD-1 (A)); then the report is signed (path 23; path 24's assessment). */
 async function path23Visit(page: Page, slot: { from: string; to: string }, client: string, back: { departed: number; started: number; completed?: number }, label: string, signed = "Bericht abgeschlossen", path = 23) {
-  await page.goto("/field");
+  await gotoChecked(page, "/field");
   const cardName = new RegExp(`${slot.from} – ${slot.to}, ${client}`);
   const card = page.getByRole("article", { name: cardName });
   await expect(card, `path ${path} ${label}: the planned visit is in her day`).toContainText("Geplant");
@@ -2084,7 +2123,7 @@ async function path23Visit(page: Page, slot: { from: string; to: string }, clien
     // SMK-P23-REOPEN (1)+(2): re-open after a reload, then a non-vacuous saved-check.
     await correctionSaved(card, timeline, row, saved, `path ${path} ${label}: ${event}`);
   }
-  await page.reload();
+  await reloadChecked(page);
   const report = page.getByRole("article", { name: cardName }).getByTestId("visit-report");
   const review = report.getByRole("form", { name: "Bericht prüfen und unterschreiben" });
   await expect(review.getByTestId("report-facts")).toContainText("Leistungen");
@@ -2116,7 +2155,7 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   // ── Step 1 (J1): Operations of org S records the referral and opens the case (desktop). ──────────────────────────
   await page.setViewportSize({ width: 1280, height: 900 });
   await signInAs(page, ops);
-  await page.goto("/intake");
+  await gotoChecked(page, "/intake");
   const form = page.getByRole("form", { name: "Neue Anfrage" });
   await form.getByLabel("Zuweisende Stelle").fill("Testspital Teamablauf");
   await form.getByLabel(/^Dringlichkeit/).selectOption("mittel");
@@ -2148,24 +2187,24 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   // ── C7 (negative, while the team search is open): the client account cannot open /intake; a nurse of another
   // organisation (Testorganisation A) sees neither the offer nor the client, on /team and on /field. ───────────────
   await signIn(page, "kunde");
-  await page.goto("/intake");
+  await gotoChecked(page, "/intake");
   await expect(page.getByRole("form", { name: "Neue Anfrage" }), "path 23 C7: no intake form for the client account").toHaveCount(0);
   await expect(page.locator("body")).not.toContainText(title);
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, "pflegeNord");
-  await page.goto("/team");
+  await gotoChecked(page, "/team");
   // The page has loaded for her (her own team's preview), so the absence below is read on a finished page.
   await expect(page.getByRole("region", { name: "Abrechnungsvorschau" })).toBeVisible();
   await expect(page.getByRole("article", { name: `Anfrage ${offerTitle}` }), "path 23 C7: no offer for another organisation").toHaveCount(0);
   await expect(page.locator("body")).not.toContainText(last);
-  await page.goto("/field");
+  await gotoChecked(page, "/field");
   await expect(page.getByTestId("tab-bar")).toBeVisible();
   await expect(page.locator("body")).not.toContainText(title);
   await expect(page.locator("body")).not.toContainText(last);
 
   // ── Step 1 (J2): the Basel nurse sees the team offer first on /field, without the client's name, and takes it. ───
   await signIn(page, "pflegeBs");
-  await page.goto("/field");
+  await gotoChecked(page, "/field");
   const cue = page.getByTestId("todo-links").getByTestId("todo-team-offers");
   await expect(cue, "path 23: what she sees first is the team offer").toHaveText(new RegExp(`^${TEAM_OFFERS_HEADING} \\(\\d+\\)$`));
   await expect(page.getByTestId("todo-links")).not.toContainText(last);
@@ -2196,7 +2235,7 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   await path23Visit(page, assessment, client, CORRECTION_BACK.assessment, "Abklärungsbesuch");
 
   // ── ASM1 record and one care-plan item (synthetic values; no care rule asserted). ────────────────────────────────
-  await page.goto("/team");
+  await gotoChecked(page, "/team");
   await expect(teamCase).toContainText("Bedarfsabklärung erfolgt");
   const assessmentSection = teamCase.getByRole("region", { name: "Bedarfsabklärung", exact: true });
   await expect(assessmentSection).toContainText("Noch keine Bedarfsabklärung erfasst.");
@@ -2261,7 +2300,7 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   await expect(planned).toContainText("noch niemand verantwortlich");
 
   await clickAndSettle(page, page.getByRole("link", { name: "Tagesvorschlag", exact: true }));
-  await page.waitForURL(/\/team\/tagesplan/);
+  await waitForURLChecked(page, /\/team\/tagesplan/);
   const switchState = page.getByTestId("day-plan-switch-state");
   await expect(switchState).toBeVisible();
   // Staging keeps the team's switch from an earlier run (PLAN3-10, a team act); it is set only while it is off.
@@ -2272,7 +2311,7 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   const ask = page.getByRole("form", { name: "Tag vorschlagen" });
   await ask.getByLabel("Tag", { exact: true }).fill(today);
   await clickAndSettle(page, ask.getByRole("button", { name: "Tag vorschlagen" }), "propose day");
-  await page.waitForURL(new RegExp(`datum=${today}`));
+  await waitForURLChecked(page, new RegExp(`datum=${today}`));
   await expect(page.getByTestId("day-plan-error")).toHaveCount(0);
   // STG-SMK-P23-LINE: anchored on the span and the run's client surname (as paths 25 and 26). The bare `care.from`
   // also matched a decided line of an earlier run touching that time, which day_plan() keeps by design (PLAN3-15).
@@ -2293,11 +2332,11 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   await path23Visit(page, delegated, client, DELEGATED_BACK, "Assistenzeinsatz", "Unterschrieben – Gegenzeichnung offen");
   // The registered nurse finds the request at the top of her day and countersigns: only now is the report final.
   await signIn(page, "pflegeBs");
-  await page.goto("/field");
+  await gotoChecked(page, "/field");
   const request23 = page.getByTestId("countersign-queue").getByTestId("countersign-item").filter({ hasText: last });
   await expect(request23, "path 23 C5: the countersignature request reaches the registered nurse").toHaveCount(1);
   await clickAndSettle(page, request23.getByRole("link"));
-  await page.waitForURL(new RegExp(`datum=${today}`));
+  await waitForURLChecked(page, new RegExp(`datum=${today}`));
   const countersign = page.getByRole("article", { name: new RegExp(`${delegated.from} – ${delegated.to}, ${client}`) }).getByTestId("visit-report");
   await tapWriteAndSettle(page, countersign.getByRole("button", { name: "Gegenzeichnen" }), "countersign");
   await guardedStored(page, "path 23 countersign", async () => (await countersign.getByTestId("report-status").textContent())?.trim() === "Bericht abgeschlossen");
@@ -2308,7 +2347,7 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   await path23Visit(page, care, client, CORRECTION_BACK.care, "Pflegeeinsatz");
 
   // ── Step 9 (J5): the team creates the billable facts; the month preview counts at least the run's two visits more.
-  await page.goto("/team");
+  await gotoChecked(page, "/team");
   const preview = page.getByRole("region", { name: "Abrechnungsvorschau" });
   await expect(preview.getByTestId("estimate-label")).toContainText("Schätzung – keine Rechnung");
   const basel = preview.getByRole("article", { name: "Vorschau Testteam Basel" });
@@ -2318,8 +2357,20 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   await expect(status).toHaveText(/^\d+ neue Abrechnungsfakten erfasst\.$/);
   const created = Number(/^(\d+)/.exec((await status.textContent()) ?? "")?.[1] ?? 0);
   expect(created, "path 23: at least the run's three final reports became billable facts").toBeGreaterThanOrEqual(3);
-  await expect.poll(async () => billableVisitCount(await basel.innerText()) ?? 0, { message: "path 23: the month preview counts the three visits", timeout: 20_000 })
-    .toBeGreaterThanOrEqual(before + 3);
+  try {
+    await expect.poll(async () => billableVisitCount(await basel.innerText()) ?? 0, { message: "path 23: the month preview counts the three visits", timeout: 20_000 })
+      .toBeGreaterThanOrEqual(before + 3);
+  } catch (failed) {
+    // SMK-NAV-ROUTE-ERROR instrument (log only): does the count change within a further 40 s («late» or «never»)?
+    // The poll's own failure is rethrown unchanged, so the assertion stays exactly as it was.
+    const late = await awaitLateCount({
+      now: () => Date.now(),
+      sleep: (ms) => page.waitForTimeout(ms),
+      count: async () => ((await basel.count()) > 0 ? billableVisitCount(await basel.innerText({ timeout: 2_000 }).catch(() => "")) : null),
+    }, before + 3).catch(() => null);
+    if (late) console.log(lateCountLine("path 23 month preview", before + 3, late));
+    throw failed;
+  }
   await expect(basel.getByTestId("reference-not-validated")).toHaveText(REFERENCE_NOT_VALIDATED);
   await expect(basel.getByRole("list", { name: "Nicht abrechenbar" }).filter({ hasText: last })).toHaveCount(0);
 
@@ -2372,7 +2423,7 @@ async function openInTeam(page: Page): Promise<Locator> {
 
 /** The care assistant withdraws every one of her own absences of path 24's time (this run's, or an aborted run's). */
 async function withdrawPath24Absences(page: Page): Promise<number> {
-  await page.goto("/field");
+  await gotoChecked(page, "/field");
   await expect(page.getByTestId("tab-bar")).toBeVisible();
   let withdrawn = 0;
   for (let round = 0; round < 20; round++) {
@@ -2405,7 +2456,7 @@ test("path 24: the care assistant's absence releases her visit into «Offen im T
   // ── Operations of org S records the referral and opens the case (as path 23, desktop). ───────────────────────────
   await page.setViewportSize({ width: 1280, height: 900 });
   await signInAs(page, ops);
-  await page.goto("/intake");
+  await gotoChecked(page, "/intake");
   const form = page.getByRole("form", { name: "Neue Anfrage" });
   await form.getByLabel("Zuweisende Stelle").fill("Testspital Teamabwesenheit");
   await form.getByLabel(/^Dringlichkeit/).selectOption("mittel");
@@ -2440,7 +2491,7 @@ test("path 24: the care assistant's absence releases her visit into «Offen im T
 
   // ── The Basel nurse takes the case and runs the needs-assessment visit today (a care visit needs it first). ────────
   await signIn(page, "pflegeBs");
-  await page.goto("/team#anfragen");
+  await gotoChecked(page, "/team#anfragen");
   const offer = page.getByRole("article", { name: `Anfrage Teamsuche: ${title}` });
   await expect(offer).toContainText("für Testteam Basel");
   await tapWriteAndSettle(page, offer.getByRole("button", { name: "Fall übernehmen" }), "take case");
@@ -2462,7 +2513,7 @@ test("path 24: the care assistant's absence releases her visit into «Offen im T
   // ── The day of the released visit: the first of 2–12 days ahead on which the nurse holds no take (member_take_window).
   let day: string | null = null;
   for (const candidate of path24Days(Date.now())) {
-    await page.goto(`/field?datum=${candidate}`);
+    await gotoChecked(page, `/field?datum=${candidate}`);
     await expect(page.getByTestId("tab-bar")).toBeVisible();
     const takes = page.getByRole("article").filter({ has: page.getByRole("heading", { level: 2, name: TAKE_HEADING }) });
     if ((await takes.count()) === 0) { day = candidate; break; }
@@ -2470,7 +2521,7 @@ test("path 24: the care assistant's absence releases her visit into «Offen im T
   if (day === null) throw new Error("path 24: the nurse holds a take on every day 2–12 days ahead; no day for the released visit");
 
   // ── She plans the category-C visit for that day with the care assistant responsible. ────────────────────────────
-  await page.goto("/team");
+  await gotoChecked(page, "/team");
   await expect(teamCase).toContainText("Bedarfsabklärung erfolgt");
   await clickAndSettle(page, teamCase.getByRole("button", { name: "Einsatz planen" }));
   plan = teamCase.getByRole("form", { name: "Einsatz planen" });
@@ -2490,7 +2541,7 @@ test("path 24: the care assistant's absence releases her visit into «Offen im T
   const cardOf = (p: Page) => p.getByRole("article", { name: new RegExp(`${slot.from} – ${slot.to}, ${client}`) });
   const openEntry = (team: Locator) => team.getByTestId("open-visit").filter({ hasText: `${slot.from}–${slot.to}` }).filter({ hasText: last });
   await signInAs(page, assist);
-  await page.goto(`/field?datum=${day}`);
+  await gotoChecked(page, `/field?datum=${day}`);
   await expect(cardOf(page), "path 24: the planned visit is in her day").toHaveCount(1);
   await expect(responsibleOf(cardOf(page)), "path 24: she is responsible before").toHaveText("du");
   const absence = page.getByTestId("absence");
@@ -2505,14 +2556,14 @@ test("path 24: the care assistant's absence releases her visit into «Offen im T
   await clickAndSettle(page, absenceForm.getByTestId("absence-save"), "record absence");
   await expect(absence.getByTestId("command-error"), "path 24: the absence is stored").toHaveCount(0);
   await expect(absenceForm).toHaveCount(0);
-  await page.reload();
+  await reloadChecked(page);
   await expect(responsibleOf(cardOf(page)), "path 24: the absent care assistant is no longer responsible").toHaveText(RELEASED);
   const hers = await openInTeam(page);
   await expect(openEntry(hers).getByRole("button", { name: "Übernehmen" }), "path 24: she is not offered her own released visit").toHaveCount(0);
 
   // ── A1: the nurse finds it exactly once in «Offen im Team» and takes it with one tap; it is hers. ──────────────────
   await signIn(page, "pflegeBs");
-  await page.goto(`/field?datum=${day}`);
+  await gotoChecked(page, `/field?datum=${day}`);
   const open = await openInTeam(page);
   await expect(openEntry(open), "path 24: the released visit appears exactly once in «Offen im Team»").toHaveCount(1);
   await tapWriteAndSettle(page, openEntry(open).getByRole("button", { name: "Übernehmen" }), "take open visit");
@@ -2526,7 +2577,7 @@ test("path 24: the care assistant's absence releases her visit into «Offen im T
   await signInAs(page, assist);
   expect(await withdrawPath24Absences(page), "path 24: this run's absence is withdrawn").toBeGreaterThanOrEqual(1);
   await signIn(page, "pflegeBs");
-  await page.goto("/team");
+  await gotoChecked(page, "/team");
   const lifecycle = teamCase.getByTestId("case-lifecycle");
   await clickAndSettle(page, lifecycle.getByRole("button", { name: "Fall abschliessen" }));
   const close = lifecycle.getByRole("form", { name: "Fall abschliessen" });
@@ -2535,7 +2586,7 @@ test("path 24: the care assistant's absence releases her visit into «Offen im T
   await guardedStored(page, "path 24 close case", async () => (await teamCase.count()) === 0);
   await expect(teamCase, "path 24: the case left her active list").toHaveCount(0);
   await expect(page.getByRole("article", { name: `Abgeschlossen ${client}` })).toBeVisible();
-  await page.goto(`/field?datum=${day}`);
+  await gotoChecked(page, `/field?datum=${day}`);
   await expect(cardOf(page).getByTestId("visit-status").filter({ hasText: /^Geplant$/ }), "path 24: no planned visit of the run is left").toHaveCount(0);
 });
 
@@ -2569,7 +2620,7 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   // ── Operations of org S records the referral and opens the case (as path 23, desktop). ───────────────────────────
   await page.setViewportSize({ width: 1280, height: 900 });
   await signInAs(page, ops);
-  await page.goto("/intake");
+  await gotoChecked(page, "/intake");
   const form = page.getByRole("form", { name: "Neue Anfrage" });
   await form.getByLabel("Zuweisende Stelle").fill("Testspital Wochenvorschlag");
   await form.getByLabel(/^Dringlichkeit/).selectOption("mittel");
@@ -2599,7 +2650,7 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   // ── The Basel nurse takes the case and runs the needs-assessment visit today (390 px). ─────────────────────────────
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, "pflegeBs");
-  await page.goto("/team#anfragen");
+  await gotoChecked(page, "/team#anfragen");
   const offer = page.getByRole("article", { name: `Anfrage Teamsuche: ${title}` });
   await expect(offer).toContainText("für Testteam Basel");
   await clickAndSettle(page, offer.getByRole("button", { name: "Fall übernehmen" }), "take case");
@@ -2619,7 +2670,7 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   await path23Visit(page, assessment, client, CORRECTION_BACK.assessment, "Abklärungsbesuch", "Bericht abgeschlossen", 25);
 
   // ── The care visit on day +2, for the team, nobody responsible (the line the week proposal is for). ───────────────
-  await page.goto("/team");
+  await gotoChecked(page, "/team");
   await expect(teamCase).toContainText("Bedarfsabklärung erfolgt");
   await clickAndSettle(page, teamCase.getByRole("button", { name: "Einsatz planen" }));
   plan = teamCase.getByRole("form", { name: "Einsatz planen" });
@@ -2635,7 +2686,7 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
 
   // ── /team/tagesplan: last night's state line (read-only), the switch only if off, «Woche jetzt vorschlagen». ──────
   await clickAndSettle(page, page.getByRole("link", { name: "Tagesvorschlag", exact: true }));
-  await page.waitForURL(/\/team\/tagesplan/);
+  await waitForURLChecked(page, /\/team\/tagesplan/);
   const strip = page.getByTestId("week-strip");
   const state = strip.getByTestId("week-strip-state");
   await expect(state, "path 25: the state line of the week (no person)").toHaveText(WEEK_STATE_LINE);
@@ -2656,7 +2707,7 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
 
   // ── The day's list: the line of her client's visit, its reason and the QUAL1 label; she confirms it. ──────────────
   await clickAndSettle(page, day);
-  await page.waitForURL(new RegExp(`datum=${planDay}`));
+  await waitForURLChecked(page, new RegExp(`datum=${planDay}`));
   const line = page.getByTestId("day-plan-line").filter({ hasText: `${slot.from}–${slot.to}` }).filter({ hasText: last });
   await expect(line, "path 25: the visit has one proposed line").toHaveCount(1);
   await expect(line.getByTestId("day-plan-qual-label"), "path 25: someone is proposed (not «kein Vorschlag»)")
@@ -2667,7 +2718,7 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
   // ── Clean-up: she closes the case; the planned visit of day +2 is cancelled with it (0031). ─────────────────────
-  await page.goto("/team");
+  await gotoChecked(page, "/team");
   const lifecycle = teamCase.getByTestId("case-lifecycle");
   await clickAndSettle(page, lifecycle.getByRole("button", { name: "Fall abschliessen" }));
   const close = lifecycle.getByRole("form", { name: "Fall abschliessen" });
@@ -2695,7 +2746,7 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
 
 /** The care assistant withdraws every one of her own absences of path 26's time (this run's, or an aborted run's). */
 async function withdrawPath26Absences(page: Page): Promise<number> {
-  await page.goto("/field");
+  await gotoChecked(page, "/field");
   await expect(page.getByTestId("tab-bar")).toBeVisible();
   const mine = (texts: string[]) => texts.filter((t) => t.startsWith("Du ·") && isPath26AbsenceText(t)).length;
   let withdrawn = 0;
@@ -2728,7 +2779,7 @@ test("path 26: the care assistant's absence releases her visit, the dialog names
   // ── Operations of org S records the referral and opens the case (as path 23, desktop). ───────────────────────────
   await page.setViewportSize({ width: 1280, height: 900 });
   await signInAs(page, ops);
-  await page.goto("/intake");
+  await gotoChecked(page, "/intake");
   const form = page.getByRole("form", { name: "Neue Anfrage" });
   await form.getByLabel("Zuweisende Stelle").fill("Testspital Abwesenheitsvorschlag");
   await form.getByLabel(/^Dringlichkeit/).selectOption("mittel");
@@ -2763,7 +2814,7 @@ test("path 26: the care assistant's absence releases her visit, the dialog names
 
   // ── The Basel nurse takes the case and runs the needs-assessment visit today (a care visit needs it first). ────────
   await signIn(page, "pflegeBs");
-  await page.goto("/team#anfragen");
+  await gotoChecked(page, "/team#anfragen");
   const offer = page.getByRole("article", { name: `Anfrage Teamsuche: ${title}` });
   await expect(offer).toContainText("für Testteam Basel");
   await tapWriteAndSettle(page, offer.getByRole("button", { name: "Fall übernehmen" }), "take case");
@@ -2783,7 +2834,7 @@ test("path 26: the care assistant's absence releases her visit, the dialog names
   await path23Visit(page, assessment, client, CORRECTION_BACK.assessment, "Abklärungsbesuch", "Bericht abgeschlossen", 26);
 
   // ── The team's day proposal is on (switched on only if off, as path 25): otherwise R3 rightly writes no line. ──────
-  await page.goto("/team/tagesplan");
+  await gotoChecked(page, "/team/tagesplan");
   const switchState = page.getByTestId("day-plan-switch-state");
   if ((await switchState.textContent())?.includes("ausgeschaltet")) {
     await clickAndSettle(page, page.getByTestId("day-plan-switch"), "day-plan switch");
@@ -2793,7 +2844,7 @@ test("path 26: the care assistant's absence releases her visit, the dialog names
   // ── The day of the released visit: the first of 2–7 days ahead on which the nurse holds no take. ─────────────────
   let day: string | null = null;
   for (const candidate of path26Days(Date.now())) {
-    await page.goto(`/field?datum=${candidate}`);
+    await gotoChecked(page, `/field?datum=${candidate}`);
     await expect(page.getByTestId("tab-bar")).toBeVisible();
     const takes = page.getByRole("article").filter({ has: page.getByRole("heading", { level: 2, name: TAKE_HEADING }) });
     if ((await takes.count()) === 0) { day = candidate; break; }
@@ -2801,7 +2852,7 @@ test("path 26: the care assistant's absence releases her visit, the dialog names
   if (day === null) throw new Error("path 26: the nurse holds a take on every day 2–7 days ahead; no day for the released visit");
 
   // ── She plans the category-C visit for that day with the care assistant responsible. ────────────────────────────
-  await page.goto("/team");
+  await gotoChecked(page, "/team");
   await expect(teamCase).toContainText("Bedarfsabklärung erfolgt");
   await clickAndSettle(page, teamCase.getByRole("button", { name: "Einsatz planen" }));
   plan = teamCase.getByRole("form", { name: "Einsatz planen" });
@@ -2820,7 +2871,7 @@ test("path 26: the care assistant's absence releases her visit, the dialog names
   // ── R3/R6: the care assistant records her absence for exactly its time; the dialog shows both states. ────────────
   const cardOf = (p: Page) => p.getByRole("article", { name: new RegExp(`${slot.from} – ${slot.to}, ${client}`) });
   await signInAs(page, assist);
-  await page.goto(`/field?datum=${day}`);
+  await gotoChecked(page, `/field?datum=${day}`);
   await expect(responsibleOf(cardOf(page)), "path 26: she is responsible before").toHaveText("du");
   const absence = page.getByTestId("absence");
   await clickAndSettle(page, absence.getByTestId("absence-open"));
@@ -2841,17 +2892,17 @@ test("path 26: the care assistant's absence releases her visit, the dialog names
   await expect(proposal, "path 26: the proposal ran (switch on, agent on)").toHaveAttribute("data-state", "ok");
   await expect(proposal.getByRole("listitem").first()).toHaveText(AFTER_ABSENCE_PROPOSED);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-  await page.reload();
+  await reloadChecked(page);
   await expect(responsibleOf(cardOf(page)), "path 26: the absent care assistant is no longer responsible").toHaveText(RELEASED);
 
   // ── The nurse reads the state line and the day, finds the named line of the released visit, confirms it. ──────────
   await signIn(page, "pflegeBs");
-  await page.goto("/team/tagesplan");
+  await gotoChecked(page, "/team/tagesplan");
   const strip = page.getByTestId("week-strip");
   await expect(strip.getByTestId("week-strip-state"), "path 26: the state line names the absence run, no person")
     .toHaveText(/^Vorschlag nach Abwesenheit, \d{2}:\d{2}$/);
   await clickAndSettle(page, strip.locator(`[data-testid="week-strip-day"][data-date="${day}"]`));
-  await page.waitForURL(new RegExp(`datum=${day}`));
+  await waitForURLChecked(page, new RegExp(`datum=${day}`));
   const line = page.getByTestId("day-plan-line").filter({ hasText: `${slot.from}–${slot.to}` }).filter({ hasText: last });
   await expect(line, "path 26: the released visit has one proposed line").toHaveCount(1);
   await expect(line.getByTestId("day-plan-qual-label"), "path 26: a colleague is named (not «kein Vorschlag»)")
@@ -2859,14 +2910,14 @@ test("path 26: the care assistant's absence releases her visit, the dialog names
   await clickAndSettle(page, line.getByRole("button", { name: "Bestätigen", exact: true }), "confirm line");
   await expect(line.getByTestId("day-plan-decision"), "path 26: the line is confirmed").toHaveText("bestätigt");
   await expect(line.getByTestId("day-plan-refusal")).toHaveCount(0);
-  await page.goto(`/field?datum=${day}`);
+  await gotoChecked(page, `/field?datum=${day}`);
   await expect(responsibleOf(cardOf(page)), "path 26: the visit has a person again (by the confirmation)").not.toHaveText(RELEASED);
 
   // ── Clean-up: the care assistant withdraws the absence; the nurse closes the case (its planned visit is cancelled).
   await signInAs(page, assist);
   expect(await withdrawPath26Absences(page), "path 26: this run's absence is withdrawn").toBeGreaterThanOrEqual(1);
   await signIn(page, "pflegeBs");
-  await page.goto("/team");
+  await gotoChecked(page, "/team");
   const lifecycle = teamCase.getByTestId("case-lifecycle");
   await clickAndSettle(page, lifecycle.getByRole("button", { name: "Fall abschliessen" }));
   const close = lifecycle.getByRole("form", { name: "Fall abschliessen" });
@@ -2875,6 +2926,6 @@ test("path 26: the care assistant's absence releases her visit, the dialog names
   await guardedStored(page, "path 26 close case", async () => (await teamCase.count()) === 0);
   await expect(teamCase, "path 26: the case left her active list").toHaveCount(0);
   await expect(page.getByRole("article", { name: `Abgeschlossen ${client}` })).toBeVisible();
-  await page.goto(`/field?datum=${day}`);
+  await gotoChecked(page, `/field?datum=${day}`);
   await expect(cardOf(page).getByTestId("visit-status").filter({ hasText: /^Geplant$/ }), "path 26: no planned visit of the run is left").toHaveCount(0);
 });

@@ -31,7 +31,8 @@ function fnSource(name: string): string {
 function correctionLoop(src: string, header: string): string {
   const start = src.indexOf(header);
   expect(start, `correction loop «${header}» exists`).toBeGreaterThanOrEqual(0);
-  const end = src.indexOf("await page.reload();", start);
+  // SMK-NAV-ROUTE-ERROR: the reload goes through `reloadChecked` (reload plus the route-error check), same place.
+  const end = src.indexOf("await reloadChecked(page);", start);
   expect(end, "the loop is followed by the page reload before the report").toBeGreaterThan(start);
   return src.slice(start, end);
 }
