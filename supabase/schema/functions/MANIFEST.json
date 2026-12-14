@@ -186,7 +186,8 @@
     {
       "name": "public.field_visits",
       "required": [
-        "SET search_path TO ''"
+        "SET search_path TO ''",
+        "private.take_visit_places("
       ]
     },
     {
@@ -327,9 +328,8 @@
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''",
-        "private.access_ended(p_user)",
-        "private.has_qualification(p_team, p_user)",
-        "private.is_registered_nurse(p_team, p_user)"
+        "private.may_perform_visit_on(",
+        "null)"
       ]
     },
     {
@@ -728,7 +728,8 @@
         "not (select private.access_ended((select auth.uid())))",
         "p.ends_at >= k.at - interval '30 days'",
         "facts as materialized (",
-        "private.order_client_state_on(p.id, k.at"
+        "private.order_client_state_on(p.id, k.at",
+        "mine as materialized"
       ]
     },
     {
@@ -1810,6 +1811,179 @@
         "public.order_declines",
         "k.released_at is null",
         "private.order_pair_candidates(x.order_id, x.team_id)"
+      ]
+    },
+    {
+      "name": "private.take_visit_place",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.take_visit_places("
+      ]
+    },
+    {
+      "name": "private.observation_authorship",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.observation_facts("
+      ]
+    },
+    {
+      "name": "private.observation_qualification_missing",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.observation_facts("
+      ]
+    },
+    {
+      "name": "public.field_since_last",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "access_ended",
+        "LEAVE1-3",
+        "my_open_orgs("
+      ]
+    },
+    {
+      "name": "public.field_quality",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "access_ended",
+        "LEAVE1-3",
+        "my_open_orgs("
+      ]
+    },
+    {
+      "name": "public.field_safety_alerts",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "access_ended",
+        "LEAVE1-3",
+        "my_open_orgs("
+      ]
+    },
+    {
+      "name": "public.field_safety_alert_history",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "access_ended",
+        "LEAVE1-3",
+        "my_open_orgs("
+      ]
+    },
+    {
+      "name": "public.field_door_notes",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "access_ended",
+        "LEAVE1-3",
+        "my_open_orgs("
+      ]
+    },
+    {
+      "name": "public.field_notes",
+      "required": [
+        "SET search_path TO ''",
+        "private.observation_facts("
+      ]
+    },
+    {
+      "name": "public.team_open_visits",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "access_ended",
+        "LEAVE1-3",
+        "my_open_orgs(",
+        "private.qual_may_perform_in_on("
+      ]
+    },
+    {
+      "name": "public.field_visit_status_notes",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "access_ended",
+        "LEAVE1-3",
+        "my_open_teams("
+      ]
+    },
+    {
+      "name": "private.my_open_orgs",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.is_org_member("
+      ]
+    },
+    {
+      "name": "private.my_open_teams",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.is_team_member("
+      ]
+    },
+    {
+      "name": "private.reads_visit_in",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "covered_by",
+        "visit_reports"
+      ]
+    },
+    {
+      "name": "private.observation_facts",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "my_open_orgs(",
+        "my_open_teams("
+      ]
+    },
+    {
+      "name": "private.take_visit_places",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "access_ended",
+        "LEAVE1-3"
+      ]
+    },
+    {
+      "name": "private.qual_may_perform_in",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.qual_may_perform_in_on(p_visit, p_team, p_user, null)"
+      ]
+    },
+    {
+      "name": "private.may_perform_visit_on",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "coalesce(p_open, not private.access_ended(p_user))",
+        "private.has_qualification(p_team, p_user)",
+        "private.is_registered_nurse(p_team, p_user)"
+      ]
+    },
+    {
+      "name": "private.qual_may_perform_in_on",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "coalesce(p_open, not private.access_ended(p_user))",
+        "private.qual_check(",
+        "private.may_perform_visit_on("
       ]
     }
   ]

@@ -13,6 +13,12 @@ AS $function$
   -- newest start first. Older orders are not listed; public.client_order_counts() counts them for the page (OC3, OC4).
   -- One clock per call (private.now(), the test clock in pgTAP).
   with clock as (select private.now() as at),
+  -- FIELD-57014c-C4 (scope 2, as client_order_counts() in C2): the caller's client accounts are read ONCE per call in a
+  -- MATERIALIZED CTE, so «once» does not depend on the join plan (an inlined IN can be planned as a join with
+  -- is_client_member as a per-order filter). private.is_client_member stays the one membership rule.
+  mine as materialized (
+    select m.client_account_id from public.client_account_members m
+    where m.user_id = (select auth.uid()) and private.is_client_member(m.client_account_id)),
   -- FIELD-57014d D2 (b): the qualification facts of every member holding a live take of an order of the caller's client
   -- accounts (a superset of the takers the cover reads below) and the matrix version are read ONCE per call and handed
   -- to the cover; before, its step read them per order. Never returned.
@@ -40,8 +46,7 @@ AS $function$
     -- FIELD-57014b R2 (1): the caller's client accounts are read ONCE per call (uncorrelated, through her own membership
     -- rows), not once per order; private.is_client_member stays the one membership rule (same answer: a member row of
     -- the caller for that account and her access open).
-    and p.client_account_id in (select m.client_account_id from public.client_account_members m
-                                where m.user_id = (select auth.uid()) and private.is_client_member(m.client_account_id))
+    and p.client_account_id in (select mine.client_account_id from mine)
     and not (select private.access_ended((select auth.uid())))  -- LEAVE1-3; ORDER-F1: read once per call, not per row
     and p.ends_at >= k.at - interval '30 days'  -- ORDER-CAP OC2: past orders of the last 30 days only
   order by (p.ends_at < k.at),  -- false first: running and upcoming orders before past ones

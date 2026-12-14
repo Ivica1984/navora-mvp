@@ -8,11 +8,8 @@ CREATE OR REPLACE FUNCTION private.may_perform_visit(p_team uuid, p_user uuid, p
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select private.user_in_team(p_team, p_user)
-     and not private.access_ended(p_user)  -- LEAVE1-14 (ADR-091)
-     and private.has_qualification(p_team, p_user)  -- ADM2-6 (ADR-114)
-     and (not (coalesce(p_minutes_b, 0) > 0 or coalesce(p_needs_assessment, false))
-          or private.is_registered_nurse(p_team, p_user))
+  -- FIELD-57014c-C4: wrapper; the rule body is private.may_perform_visit_on, which checks LEAVE1-14 itself (null).
+  select private.may_perform_visit_on(p_team, p_user, p_minutes_b, p_needs_assessment, null)
 $function$;
 
 revoke all on function private.may_perform_visit(p_team uuid, p_user uuid, p_minutes_b integer, p_needs_assessment boolean) from public, anon, authenticated, service_role;

@@ -32,7 +32,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(39);
+select plan(42);
 
 set local statement_timeout = '300s';
 
@@ -246,15 +246,19 @@ select diag('per-row security-definer calls in this transaction: ' || coalesce((
                                  'is_org_member', 'is_team_member', 'has_org_role')), 'none'));
 
 -- 5. Criterion 5: catalogue rule on the live catalogue (A2); read before section 2 switches policies back ----------------------------------------------------------
-select is((select string_agg(p.tablename || '.' || p.policyname, ', ' order by p.tablename, p.policyname)
-           from pg_policies p
-           where p.schemaname = 'public' and coalesce(p.qual, '') || coalesce(p.with_check, '') like '%private.rls\_%'
-             and (p.roles <> '{authenticated}'::name[] or p.permissive <> 'PERMISSIVE'
-                  or not exists (select 1 from pg_policies l where l.schemaname = p.schemaname and l.tablename = p.tablename
-                                   and l.policyname = 'leave1_access_open' and l.permissive = 'RESTRICTIVE' and l.cmd = 'ALL'
-                                   and l.roles = '{authenticated}'::name[] and l.with_check is null
-                                   and l.qual = '(NOT ( SELECT private.access_ended(( SELECT auth.uid() AS uid)) AS access_ended))'))),
-          null, '5 (a, b): an rls_ helper appears only in a permissive policy to authenticated on a table with the strict leave1_access_open');
+-- CGR-355 (a): every schema, not only public. The rls_ names are matched without regard to letter case.
+create function pg_temp.policy_offenders() returns text language sql stable as $$
+  select string_agg(p.schemaname || '.' || p.tablename || '.' || p.policyname, ', ' order by p.schemaname, p.tablename, p.policyname)
+  from pg_policies p
+  where coalesce(p.qual, '') || coalesce(p.with_check, '') ~* 'private\.rls_'
+    and (p.roles <> '{authenticated}'::name[] or p.permissive <> 'PERMISSIVE'
+         or not exists (select 1 from pg_policies l where l.schemaname = p.schemaname and l.tablename = p.tablename
+                          and l.policyname = 'leave1_access_open' and l.permissive = 'RESTRICTIVE' and l.cmd = 'ALL'
+                          and l.roles = '{authenticated}'::name[] and l.with_check is null
+                          and l.qual = '(NOT ( SELECT private.access_ended(( SELECT auth.uid() AS uid)) AS access_ended))'))
+$$;
+select is(pg_temp.policy_offenders(), null,
+          '5 (a, b): an rls_ helper appears only in a permissive policy to authenticated on a table with the strict leave1_access_open (every schema)');
 select is((select string_agg(p.tablename || '.' || p.policyname, ', ' order by p.tablename, p.policyname)
            from pg_policies p
            where p.schemaname = 'public' and p.policyname <> 'leave1_access_open' and p.roles = '{authenticated}'::name[]
@@ -293,7 +297,8 @@ select is((select string_agg(o.proname, ', ' order by o.proname) from pg_proc o 
 -- 5 (A5, privacy guard, AUT-379 (e)): an rls_ helper skips the LEAVE1 check, so it may appear ONLY in a policy (5 (a)
 -- restricts which ones). Live catalogue: no function body (other than the rls_ helpers themselves, which call each
 -- other), view, materialized view, column default, check constraint, trigger or index may reference one. The helper
--- names are read from the catalogue, so a ninth rls_ helper is covered without editing this test.
+-- names are read from the catalogue, so a ninth rls_ helper is covered without editing this test. CGR-355 (b, c): the
+-- names are matched without regard to letter case (~*), and rewrite rules are scanned too.
 create function pg_temp.a5_offenders() returns text language sql stable as $$
   with h as (select '\m(' || string_agg(p.proname, '|') || ')\M' as re from pg_proc p
              join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'private' and p.proname like 'rls\_%'),
@@ -302,22 +307,26 @@ create function pg_temp.a5_offenders() returns text language sql stable as $$
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace, h
      where n.nspname not in ('information_schema') and n.nspname !~ '^pg_'
        and not (n.nspname = 'private' and p.proname like 'rls\_%')
-       and (p.prosrc ~ h.re or coalesce(pg_get_function_sqlbody(p.oid), '') ~ h.re)
+       and (p.prosrc ~* h.re or coalesce(pg_get_function_sqlbody(p.oid), '') ~* h.re)
     union all
     select 'view ' || v.schemaname || '.' || v.viewname from pg_views v, h
-     where v.schemaname not in ('information_schema') and v.schemaname !~ '^pg_' and v.definition ~ h.re
+     where v.schemaname not in ('information_schema') and v.schemaname !~ '^pg_' and v.definition ~* h.re
     union all
-    select 'materialized view ' || v.schemaname || '.' || v.matviewname from pg_matviews v, h where v.definition ~ h.re
+    select 'materialized view ' || v.schemaname || '.' || v.matviewname from pg_matviews v, h where v.definition ~* h.re
     union all
     select 'default ' || d.adrelid::regclass::text || '.' || d.adnum from pg_attrdef d, h
-     where pg_get_expr(d.adbin, d.adrelid) ~ h.re
+     where pg_get_expr(d.adbin, d.adrelid) ~* h.re
     union all
-    select 'constraint ' || c.conname from pg_constraint c, h where c.contype = 'c' and pg_get_constraintdef(c.oid) ~ h.re
+    select 'constraint ' || c.conname from pg_constraint c, h where c.contype = 'c' and pg_get_constraintdef(c.oid) ~* h.re
     union all
-    select 'trigger ' || t.tgname from pg_trigger t, h where not t.tgisinternal and pg_get_triggerdef(t.oid) ~ h.re
+    select 'trigger ' || t.tgname from pg_trigger t, h where not t.tgisinternal and pg_get_triggerdef(t.oid) ~* h.re
     union all
     select 'index ' || i.indexrelid::regclass::text from pg_index i, h
-     where (i.indexprs is not null or i.indpred is not null) and pg_get_indexdef(i.indexrelid) ~ h.re)
+     where (i.indexprs is not null or i.indpred is not null) and pg_get_indexdef(i.indexrelid) ~* h.re
+    union all
+    -- CGR-355 (c): rewrite rules (outside the system schemas)
+    select 'rule ' || r.schemaname || '.' || r.tablename || '.' || r.rulename from pg_rules r, h
+     where r.schemaname not in ('information_schema') and r.schemaname !~ '^pg_' and r.definition ~* h.re)
   select string_agg(obj, ', ' order by obj) from hit
 $$;
 select is(pg_temp.a5_offenders(), null,
@@ -333,6 +342,26 @@ select is(pg_temp.a5_offenders(), 'function public.a231_probe_fn, view public.a2
 drop view public.a231_probe_v;
 drop function public.a231_probe_fn(uuid);
 select is(pg_temp.a5_offenders(), null, 'A5: the planted probes are gone again');
+-- CGR-355 (cra 2026-12-12, placed with FIELD-57014c-C4): (a) a policy outside schema public, (b) a reference written in
+-- another letter case, (c) a rewrite rule must each be caught. Planted here and rolled back. (d) names built at run time
+-- (dynamic SQL) cannot be found in the catalogue: a named limit, not tested.
+create schema a231_probe;
+create table a231_probe.t (o uuid);
+alter table a231_probe.t enable row level security;
+create policy a231_probe_p on a231_probe.t for select to authenticated using (private.rls_is_org_member(o));
+create function public.a231_probe_case(o uuid) returns boolean language plpgsql stable set search_path to ''
+  as $p$ begin return PRIVATE.RLS_IS_ORG_MEMBER(o); end $p$;
+create table public.a231_probe_r (o uuid);
+create rule a231_probe_rule as on insert to public.a231_probe_r do also select private.rls_is_team_member(new.o);
+select is(pg_temp.policy_offenders(), 'a231_probe.t.a231_probe_p',
+          'CGR-355 (a): a policy outside schema public that uses an rls_ helper without the strict leave1_access_open is reported');
+select is(pg_temp.a5_offenders(), 'function public.a231_probe_case, rule public.a231_probe_r.a231_probe_rule',
+          'CGR-355 (b, c): an upper-case reference in a function body and a rewrite rule that call an rls_ helper are reported');
+drop rule a231_probe_rule on public.a231_probe_r;
+drop table public.a231_probe_r;
+drop function public.a231_probe_case(uuid);
+drop schema a231_probe cascade;
+select is(pg_temp.policy_offenders(), null, 'CGR-355: the planted probes are gone again');
 -- A5 (b): every rls_ helper carries its validity sentence in the catalogue comment (fn-source keeps it in the canonical
 -- file; the file header note comes from MANIFEST.json «note», so regeneration cannot drop either).
 select is((select string_agg(p.proname, ', ' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
