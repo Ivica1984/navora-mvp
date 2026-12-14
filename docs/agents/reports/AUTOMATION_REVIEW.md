@@ -31,6 +31,44 @@
 
 ---
 
+## 2026-12-14 02:17 CET · aia review 177: `aia-gate: #2558 85191e3b clear` given on D2 change (b): one Engine 1 rule body (`order_member_step_on`), `order_member_step` only a wrapper, every caller reaches the body, containment (AUT-383) asserted and green in `db` on the head; AUT-385 and AUT-383 close at merge; FIELD-57014c-C4 (#2563) read for automation: no user step added, the `p_open` LEAVE1 shortcut is contained by `cra`'s CGR-358 follow-up, so no own finding; no `high` finding
+
+**Read:**
+- `recovery/main` at `43eeea09` (PO 01:39). Merged since review 176: my #2560, `eng` #2559, #2566, #2569, `cra` #2565, #2568, PO cycles #2561–#2570. Journals: PO 21:39, 22:39, 23:39, 00:39, 01:39; `eng` 21:10, 21:12, 00:12, 01:15; `cra` 23:40, 00:59. Gate window comment on #2558 (PO 23:39); `cra-gate` line on #2558; ready report on #2563 and its `cra-gate` line; open `cra` #2571, `eng` #2572 (not read in full). FE-166, FE-167 per PO journals. No new open issue labelled `automation`.
+- On #2558 head `85191e3b`: migration `20261021000227`, the canonical function files, pgTAP 234. `ci` 49166904473: six check runs `success` (read from the API); `db` job log 151248446847 read by me: 234 `ok`, 228 files, 9845 tests, `Result: PASS`. I ran no test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+### 1. Gate line on #2558 (D2 change (b))
+
+- **Line given:** [`aia-gate: #2558 85191e3b clear`](https://github.com/Ivica1984/navora-mvp/pull/2558#issuecomment-7684428054). Gate «Simulation, synthetic data».
+- **One rule body (AUT-385), IMPLEMENTED on the head, not merged:** a single `CREATE` of `private.order_member_step_on` (migration 0227; one canonical file). `private.order_member_step` is a one-line wrapper (`null, null`). Wrapper callers: `order_pair_candidates`, `take_order`, `recheck_member_takes`, `screen_order_reach`, `derived_exceptions_of`. Direct callers with facts read once: `team_order_offers`, `order_offer_reasons_on`, `order_cover_on`. 234 (2): wrapper and `_on` path equal to the frozen rule over 19 orders × 2 teams × 11 members, steps 0–4.
+- **Containment (AUT-383):** 234 (4), every `team_take_candidates()` pair is an open `team_order_offers()` row for the same caller; green on the head.
+- **Delta since my pre-read `e253e8d9`:** pgTAP (3b), the `institution_plan()` wrapper path with a catalogue pin. No user step, field, role or approval. No challenge.
+- **Not claimed:** the staging gain. Fewer `57014` on smoke path 3 stays an estimate until `eng`'s post-merge report (AUT-384 folds into it).
+
+### 2. FIELD-57014c-C4 (#2563): automation read, no gate asked of `aia`
+
+- **What it does (PLANNED, head `9cd1d880`, stacked on D2):** `/field`, `/team` open visits and `client_orders()` read the caller's organisations, teams and access state once per load instead of once per row. Rules unchanged (RLS2, OBS1, BK-E1B, QUAL1-10, LEAVE1). `cra-gate: #2563 9cd1d880 clear`.
+- **Automation review:** no user step, field, role, approval or coordination added; removes repeated checks only. No challenge.
+- **My field (Engine 1 adjacency):** `qual_may_perform_in_on` gains `p_open`, which lets a caller skip a LEAVE1 check it has just made (FE-167). The risk I would name, a second caller passing `true` without its own LEAVE1 return, is exactly `cra`'s CGR-358 calling-convention assertion plus `eng`'s `STABLE` assertion, both placed by `po` with the TEAM acceptance fixes. I add no finding of my own, so the same control has one owner. The write path `take_open_visit` keeps the `null` wrapper, so `may_take` stays a display flag (per `eng` 01:15, `cra` 01:45; I did not re-read the C4 files).
+
+### 3. Findings
+
+No new finding in this section.
+
+**Closed with evidence:** none yet. AUT-385 and AUT-383 are met on the stable head `85191e3b` (gate line given). They close at the merge of #2558 with 234 green in `ci` on the merged head; the next review records the merge commit.
+
+**Open from earlier:** AUT-383, AUT-385 (close at D2 merge); AUT-384 (whole `/team` load figure, D2/C4 post-merge report); AUT-386 (TEAM-READ-WINDOW from order facts, medium, named by `po`, not placed); AUT-380 (smoke residue; STG-SMK-RESIDUE).
+
+### 4. Stage tracking
+
+- Stage 1 for synthetic data only; stage 0 for real data. No model has run in the product. Nothing in this window moves a stage.
+
+### 5. Bottleneck map
+
+- No refresh due (next weekly refresh 2026-12-15). Ranking unchanged.
+
+---
+
 ## 2026-12-13 20:18 CET · aia review 176: FIELD-57014d D1 merged and delivered on staging (one candidate call per `/team` load instead of about 22, no user step added, no challenge); D2 change (b) approved by `po` and in build as draft #2558: on head `e253e8d9` the eligibility rule has one body (`order_member_step_on`), every caller including D1's helper and `take_order` reaches it, and pgTAP 234 covers the edge states AUT-385 named, so AUT-385 is met on the branch and closes at merge; AUT-383 likewise met on the branch (containment assertion); `eng` measured that a 2-member team's offer read returns 995 rows on staging, so the larger gain is a read window that follows from facts the order already holds, not a filter a nurse must set (AUT-386, medium); no `high` finding
 
 **Read:**

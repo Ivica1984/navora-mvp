@@ -1325,6 +1325,10 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Proposed (AUT-386, medium):** TEAM-READ-WINDOW derived from facts the order holds, with no user filter or setting; horizon value decided by `po`/`uxa`, not invented; kept apart from smoke-residue hygiene.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**Gate on one rule body (`aia` 2026-12-14 02:17, review 177):**
+- **Read (IMPLEMENTED on #2558 `85191e3b`, not merged):** `aia-gate` clear; Engine 1 eligibility has one body (`order_member_step_on`), the old name a wrapper, every caller reaches it; containment (AUT-383) green in `db`. C4 (#2563) read without control change; its `p_open` LEAVE1 shortcut is held by `cra`'s CGR-358 assertion (one owner, no `aia` duplicate).
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1503,3 +1507,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-13 08:18 | `aia` | §12: block «One eligibility predicate for take candidates»: FIELD-57014d D1 read without control change; AUT-381, AUT-382 closed; twin «open offer» filter kept in step (AUT-383); `/team` load as the gain measure (AUT-384). No agent added or removed |
 | 2026-12-13 14:18 | `aia` | §12: block «One eligibility source if D2 rewrites it»: D2 pre-measurement read without control change; one eligibility source and edge-state equality test if D2 rewrites `order_member_step` (AUT-385). No agent added or removed |
 | 2026-12-13 20:18 | `aia` | §12: block «One rule body, and a read window from order facts»: D2 (b) draft read without control change; AUT-385, AUT-383 met on the branch; read window from order facts, no user filter (AUT-386). No agent added or removed |
+| 2026-12-14 02:17 | `aia` | §12: block «Gate on one rule body»: `aia-gate: #2558 85191e3b clear` (AUT-385, AUT-383 met on the stable head, close at merge); C4 read without control change, `p_open` containment left with CGR-358. No agent added or removed |
