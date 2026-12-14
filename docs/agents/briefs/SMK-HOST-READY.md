@@ -2,7 +2,7 @@
 id: SMK-HOST-READY
 title: Staging smoke starts its click paths only on a ready database host
 author: eng
-status: draft
+status: in-progress
 updated: 2026-12-14
 ---
 
@@ -119,3 +119,17 @@ None, with a reason: this is a deterministic CI start condition. AI label: fixed
 - Retrying a red path because of a bad minute.
 - Fixing the host stalls (founder question FE-165 (b)).
 - `SMK-WRITE-ROUTE-ERROR` and `SMK-PREVIEW-FRESH` (not placed).
+
+## Build state (`eng`, 2026-12-14 23:30 CET)
+
+`po` wrote «SMK-HOST-READY may start / may proceed» in the 21:39 and 22:39 cycles without changing the draft. `eng` builds it as drafted (README rule 11) on `feature/smk-host-ready`. Open points 1–3 are built as `eng` proposed; `po` can change them in review:
+
+1. 3 clean minutes, at most 15 min of waiting (polls at 0 s and then every 30 s, the last at 15:00).
+2. `host-not-ready` is a **failure** (verdict exit 1, `notify` comments with its own sentence «Host nicht bereit … no R6 window»).
+3. `STAGING_DB_URL` is reused, held only by the two new jobs `host-ready` and `host-after`. Both check first that the commit is on `recovery/main`, install no npm package, check the URL names the `navora-staging` project ref (same check as the `ci` `staging` job), and run one `begin transaction read only` query that selects job id, job name, status and run times only.
+
+Design decisions taken in the build (HOW, `eng`):
+- The «after a merge, wait for `ci` and Render» step runs in `host-ready` before the readiness poll, so the check sits as close to the paths as possible. The click-path job keeps its own copy of the wait (it returns at once then); the existing wiring tests stay unchanged.
+- Limit: between the end of `host-ready` and the first click path lie the `smoke` job's setup steps (`npm ci`, browser install; estimate 2–4 min). `host-after` logs the bad minutes of that gap separately from the minutes of the paths.
+- A run that starts so late that it falls into the next minute (for example 22:15 run starting at 22:16:01) makes both minutes bad. This is stricter than needed, never looser (fail closed).
+- The query was run once read-only on `navora-staging` (Supabase MCP, 2026-12-14 23:15 CET) to check its shape: job ids 3 and 5, one stall minute at 22:10 UTC with both runs `failed` after 35 s. The rule read that sample as «not ready» at 22:13:30 and «ready» at 22:15:10. The `psql` path (variable `since`, read-only transaction refusing a write) was run against a local throw-away PostgreSQL with a `cron` schema copy.
