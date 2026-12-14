@@ -26,7 +26,10 @@ select plan(13);
 create function pg_temp.p_open_calls()
 returns table(fn text, args text, last_arg text)
 language sql stable as $$
-  select n.nspname || '.' || p.proname, btrim(m[2]), lower(btrim(regexp_replace(m[2], '^.*,', '')))
+  -- collate "default": catalog text carries collation C; pgTAP's results_eq compares fetched records, and record_eq
+  -- refuses two different column collations («could not determine which collation», seen in CI on 27f769c6).
+  select (n.nspname || '.' || p.proname) collate "default", btrim(m[2]) collate "default",
+         lower(btrim(regexp_replace(m[2], '^.*,', ''))) collate "default"
   from pg_proc p
   join pg_namespace n on n.oid = p.pronamespace
   cross join lateral regexp_matches(p.prosrc,
