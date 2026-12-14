@@ -166,6 +166,14 @@ Updated by `csa` 2026-10-27 13:55 CET. Month 0 = the partner's letter of intent 
 | **AI path** | Unchanged in substance: no model active in any tested path (Executive Report KW 50); AI1-F1 not placed after TEAM-AUTOPLAN-1 merged (2026-12-08). My M4 target (2026-12-18) is missed. | `csa`: a dated AI1-F1 slot in block TEAM, synthetic data, D-35 rule A unchanged (STR-57) | H-1 and H-4 reach the Phase B decision without a model measurement |
 | **Clinical rule approval (D-43), cooperative, interRAI** | Unchanged: D-43 owner target 2027-01-15 (five weeks); adviser quotes «by December 2026» (FE-050) with no record in the repository (UNKNOWN); interRAI set aside (FE-085 (1)). | as stated | as stated; all three are gates of STR-61 |
 
+**Update `csa` 2026-12-14 18:37 CET (FE-166, FE-167; STR-66 to STR-69).** Rows above are kept as written; where they conflict, this update wins.
+
+| Track | Change | When it must happen | Cost of each month of delay |
+|---|---|---|---|
+| **Delivery (block TEAM)** | FE-166: one hand-over and one acceptance after all parts; parts merged technically (D1, D2, C1+C2, C4, TEAM-ACC-FIX; IMPLEMENTED, none accepted). Blocker unchanged: TEAM R6 (`full=yes` without `57014`). Stall share 7.4 % inside vs 8.3 % outside smoke windows (`eng`, PLAUSIBLE): instance-level, not app load (STR-68). | `csa`: founder's dashboard read now; a time-boxed staging upgrade only if it shows the budget exhausted (STR-60, STR-68) | every week without R6 moves the TEAM acceptance, AG-2, AUTOPLAN-2 and BK-g by a week; M9 (2027-03-12) has no recorded margin |
+| **AI path** | AI1-F1 not in the written order after TEAM (*Active now* 2026-12-14 17:39); FE-166 (c) keeps `eng` inside TEAM. M4 (2026-12-18) passes without a model step. | `csa`: AI1-F1 written into the order with a position and a target week, or a Friday-report line that M9 passes without a measured AI step (STR-69, FE-091 (5)) | H-1 and H-4 reach the Phase B decision without a model measurement |
+| **Founder decision channel** | FE-166, FE-167 relayed by `eng`, not heard by `po` | one confirmation line in the next Friday report (STR-67) | none for patients; auditability of the record |
+
 ## 5 Business model hypotheses (OPEN)
 
 Each hypothesis names the evidence it needs. `csa` sets no price and no amount.
@@ -223,6 +231,12 @@ Each hypothesis names the evidence it needs. `csa` sets no price and no amount.
 
 **Status note 2026-12-12:** no change to BM-1 to BM-20. No amount in this file is a price, fee, wage or hosting proposal.
 
+| # | Hypothesis | Status | Evidence needed | Source of evidence |
+|---|---|---|---|---|
+| BM-23 | (2026-12-14) The shared services of a network of self-organised teams (exchange between teams, coaching on call, one rule set) need a running funding source; a network funded only by a project grant stalls when the grant ends (benchmark BooST, §7). The fixed platform fee (D-14) can be that source without a commission and without a central hierarchy | hypothesis, `csa`; no amount | which network services teams actually call on per quarter, and their cost per active member | Phase B; UNKNOWN until then |
+
+**Status note 2026-12-14:** no change to BM-1 to BM-22. No amount in this file is a price, fee, wage or hosting proposal.
+
 ## 6 Open strategic questions for `csa`
 
 1. **How fast can the pilot move from the partner (B) to a team-owned provider (C) without a gap in licence or admission?** *Partial answer, 2026-10-27:* not by a licence transfer, which `lca` reads as impossible (D-12 note 3); only by a new licence and a new OKP admission, two procedures of about 8 weeks each, plus each client's consent to move. Earliest admission about month 4-5 if the file is complete at month 0; latest safe file date about month 7 for the 12-month sunset (§4). What is still unknown is written as STR-15.
@@ -268,7 +282,24 @@ Each hypothesis names the evidence it needs. `csa` sets no price and no amount.
 
 *Update to question 22 (2026-12-12):* unchanged, OPEN; GEHEIM-1 is now tied to the first public reachability of the product (STR-63).
 
+*Update to question 24 (2026-12-14):* still OPEN. New evidence: the staging stalls are about as frequent inside as outside smoke windows (`eng`, PLAUSIBLE), so further app-side load packages may not remove the blocker; `csa` proposes the founder's dashboard read as the first step of the stop rule (STR-68).
+
+25. **New 2026-12-14:** can the platform fee alone fund the shared services a network of self-organised teams needs (coaching, exchange, rule set), or does the network need a second source? OPEN; evidence in Phase B (BM-23). *Partial evidence:* the German network project BooST (benchmark §7) ended with its grant and returned unused funds.
+
 ## 7 Benchmarks (one per `csa` run, newest first)
+
+### 2026-12-14 · BooST, «Netzwerk Selbstorganisierte Pflegeteams» (Germany; final report to the Federal Ministry of Health)
+
+**What it is (my words, from the source):** a small German network project for self-organised care teams (mainly outpatient care, with hospitals and inpatient long-term care also discussed), run from 15 October 2025 to 31 December 2025 with a grant of about 5,800 EUR. It held seven events (workshops and a network meeting) with about 70 participants. The report describes self-organised teams as promising when introduced in small steps, proposes the word «selbstorganisiert» instead of «autonom» to avoid unrealistic expectations, names high bureaucracy as the main limit on team autonomy, says digitalisation makes self-organisation easier, and reports that time-based billing («Abrechnung nach Zeit») has stalled at federal level although the authors expect it to lower sickness rates. It gives no measured figures for administrative load, satisfaction or sickness (only that sickness in care is about twice the all-industry average). The network homepage was not updated and the related funds were returned. Open questions it names: keeping teams connected to their provider, fear of change, older staff, cooperation with general practitioners.
+
+**Source:** Bundesministerium für Gesundheit, «Schlussbericht BooST» (PDF; project 2025-10-15 to 2025-12-31; no publication date on the pages read), https://www.bundesgesundheitsministerium.de/fileadmin/Dateien/5_Publikationen/Pflege/Berichte/Schlussbericht_BooST.pdf (read 2026-12-14). Read through a page summary; no page numbers in the document.
+
+**Where Yunelora must exceed it:**
+1. **Numbers, not impressions.** Like the Freiburg report (2026-12-12), BooST has no measured admin load. Yunelora's claim (H-1, H-4) needs per-team figures from the first real team (M-15 admin minutes per visit; confirm minutes per team-week), never per person (Blueprint §10).
+2. **Bureaucracy removed by the software, not by willpower.** BooST names bureaucracy as the limit and digitalisation as help, without saying what software does. Yunelora must show which administrative steps disappear (night plan proposal, take-over on absence, billing preparation from signed visits); the AI step that would remove more is still unplaced (STR-69).
+3. **A network that outlives a grant.** The German network stopped with its funding. Yunelora's fixed fee should fund the few shared services teams call on (BM-23), so the network does not depend on project money and does not grow a central hierarchy.
+4. **Words that set honest expectations.** Yunelora already says «selbstorganisiert»; product texts should keep it and avoid promising full autonomy where rules, gates and the D-43 board still apply.
+5. **Billing basis as a design question.** Whether the Swiss billing basis helps or hinders team self-organisation is UNKNOWN to `csa` (no `lca` source read); it belongs in the Q1 2027 adviser mandate (FE-050) together with L-9.
 
 ### 2026-12-12 · «Ich und Du Pflege» and the project «Agile Nachbarschaftspflege» (Freiburg, Germany; Buurtzorg-inspired home care)
 
