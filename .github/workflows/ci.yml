@@ -565,9 +565,11 @@ jobs:
           version: 2.121.0
       - name: Dry run against navora-staging (pull request, writes nothing)
         if: steps.secret.outputs.ok == 'true' && github.event_name == 'pull_request'
-        run: supabase db push --dry-run --db-url "$STAGING_DB_URL"
+        # STG-DRYRUN-RETRY (po 2026-12-14 06:39): up to 3 attempts, only on a connection-establishment error before any
+        # migration started; a migration or SQL error is never retried (scripts/staging/db-push-retry.mjs).
+        run: node scripts/staging/db-push-retry.mjs supabase db push --dry-run --db-url "$STAGING_DB_URL"
       - name: Apply migrations to navora-staging (push to recovery/main only)
         if: steps.secret.outputs.ok == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/recovery/main'
         run: |
-          supabase db push --db-url "$STAGING_DB_URL"
+          node scripts/staging/db-push-retry.mjs supabase db push --db-url "$STAGING_DB_URL"
           echo "::notice title=staging::migrations applied to navora-staging at $(git rev-parse --short HEAD)"
