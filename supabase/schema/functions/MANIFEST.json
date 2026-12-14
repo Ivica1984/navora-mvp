@@ -1152,7 +1152,8 @@
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "access_ended",
-        "member_take_window"
+        "member_take_window",
+        "(x.responsible_user_id = p_member_id or x.covered_by = p_member_id)"
       ]
     },
     {
@@ -1472,7 +1473,8 @@
         "x.visit_date between v.visit_date - 1 and v.visit_date + 1",
         "x.status <> 'cancelled'",
         "private.visit_interval(x) && private.visit_interval(v)",
-        "private.member_take_window(p_user, private.visit_interval(v), v.order_take_id)"
+        "private.member_take_window(p_user, private.visit_interval(v), v.order_take_id)",
+        "(x.responsible_user_id = p_user or x.covered_by = p_user)"
       ]
     },
     {
@@ -1984,6 +1986,15 @@
         "coalesce(p_open, not private.access_ended(p_user))",
         "private.qual_check(",
         "private.may_perform_visit_on("
+      ]
+    },
+    {
+      "name": "private.plan3_other_team_busy",
+      "required": [
+        "STABLE SECURITY DEFINER",
+        "SET search_path TO ''",
+        "x.team_id is distinct from p_team",
+        "(x.responsible_user_id = p_user or x.covered_by = p_user)"
       ]
     }
   ]
