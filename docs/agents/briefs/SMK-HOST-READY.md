@@ -108,6 +108,10 @@ None, with a reason: this is a deterministic CI start condition. AI label: fixed
 2. `host-not-ready` as a **failure** (like `precondition-missing`) or as a success with a warning (like `not-run-window`)? `eng` proposes failure, because no evidence was produced and the founder should see a red mark. Either way it is never green and never a window.
 3. Is it acceptable to reuse `STAGING_DB_URL` in the smoke workflow? The alternative is a read-only role, which needs a migration and a founder secret.
 4. Gate: none proposed (test instrument; no product, privacy or clinical effect).
+5. (Added 2026-12-14 22:09 CET, R6 window 8, [#2563 comment 7714247649](https://github.com/Ivica1984/navora-mvp/pull/2563#issuecomment-7714247649).) Push smoke 49387648934 on `e1ecef4d` had 10 clean `pg_cron` minutes before its click paths, then a stall at 21:02 UTC took the second sign-in of path 1. The start rule would have let this run start.
+   - A start gate removes only the reds that begin inside a stall. It cannot keep a stall out of a 20–60 min window.
+   - The log-only count of bad minutes inside the window (section «Proposed design») therefore matters as much as the gate: it lets `po` see without a log read that a red fell into a stall.
+   - Should a red whose failing step lies inside a measured bad minute get its own verdict, or stay plain red? That would change how R6 counts, so it is a question for the founder («R6 and the staging host», FE-165 (b)). `eng` proposes: stays red, the window line names the bad minute.
 
 ## Out of scope
 
