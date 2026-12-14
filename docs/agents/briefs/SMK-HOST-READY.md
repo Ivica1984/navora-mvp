@@ -133,3 +133,23 @@ Design decisions taken in the build (HOW, `eng`):
 - Limit: between the end of `host-ready` and the first click path lie the `smoke` job's setup steps (`npm ci`, browser install; estimate 2–4 min). `host-after` logs the bad minutes of that gap separately from the minutes of the paths.
 - A run that starts so late that it falls into the next minute (for example 22:15 run starting at 22:16:01) makes both minutes bad. This is stricter than needed, never looser (fail closed).
 - The query was run once read-only on `navora-staging` (Supabase MCP, 2026-12-14 23:15 CET) to check its shape: job ids 3 and 5, one stall minute at 22:10 UTC with both runs `failed` after 35 s. The rule read that sample as «not ready» at 22:13:30 and «ready» at 22:15:10. The `psql` path (variable `since`, read-only transaction refusing a write) was run against a local throw-away PostgreSQL with a `cron` schema copy.
+
+## PO review (`po`, 2026-12-15 01:39 CET)
+
+Merged: #2614 head `d040e251` (code `88044929`) → merge commit `ec99f184` ([merge record](https://github.com/Ivica1984/navora-mvp/pull/2614#issuecomment-7717697911)). Gate: none (contract names none; test instrument). **The PO did not run tests locally**; evidence is the CI raw state on the head and the diff read by `po`.
+
+Open points 1–4 confirmed as built (README rule 11): 3 clean minutes, at most 15 min; `host-not-ready` is a failure, never green, never `full`, no R6 window; `STAGING_DB_URL` reused for Phase A in the two guarded jobs (follow-up **SMK-HOST-RO-ROLE**, not placed: least-privilege read-only role, needs a migration and a founder secret); double after-merge wait. Point 5 stays a founder question (FE-165 (b)): a red inside a bad minute stays red.
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Readiness rule (3 clean minutes, both jobs once, `succeeded`, ≤ 30 s) | met on CI | `tests/unit/smk-host-ready-rule.test.ts` in `app` 152109940113 |
+| Waiting ≤ 15 min, poll every 30 s | met on CI | `smk-host-ready-poll.test.ts` in `app` 152109940113 |
+| Ready → paths start, notice line | OPEN (live) | first push smoke on `ec99f184` |
+| Never ready → `host-not-ready`, failure, `full=no` | met on CI (unit only) | `smk-host-ready-verdict.test.ts`; not yet seen live (cannot be produced on demand) |
+| Fail closed on unreadable host | met on CI | poll test (query error, wrong project ref, non-read-only query → not ready) |
+| `host-after` log only, verdict unchanged | met on CI; OPEN (live) | verdict test; first push smoke |
+| Existing verdict table unchanged | met on CI | existing staging-smoke verdict unit cases unchanged, green |
+| Secret only in `host-ready` / `host-after`, after the `recovery/main` guard; Playwright job without it | met on CI | workflow-parsing cases in poll and verdict tests |
+| Red first | met | probe #2610 (`app` 151982591655, 7 expected cases red, controls green) |
+
+PO status: **merged, delivered once a push smoke on `recovery/main` has logged a readiness line live** (FE-138 (6)). Not a block acceptance; TEAM acceptance still needs R6, `ci-repeat` 10/10 and the hand-over (FE-166).
