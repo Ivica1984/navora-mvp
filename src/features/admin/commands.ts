@@ -30,6 +30,11 @@ function interpret(op: string, { data, error }: RpcResult): CommandResult {
     revalidatePath("/operations");
     return { ok: true };
   }
+  // E2E-ADM1-RESTORE: a business refusal leaves one line with the operation and the outcome code only, so a red
+  // e2e step can be told apart from a lost click or a stale render. Only a fixed, known outcome code is logged; any
+  // other answer (an object, free text) is logged as `unknown_outcome`, never itself (no person, no value).
+  const known = typeof data === "string" && Object.hasOwn(ADMIN_MESSAGES, data);
+  logEvent("info", "command.refused", { op, code: known ? data : "unknown_outcome" });
   return { ok: false, error: ADMIN_MESSAGES[String(data)] ?? ADMIN_MESSAGES.failed };
 }
 
