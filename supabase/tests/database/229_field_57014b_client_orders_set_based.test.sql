@@ -161,7 +161,7 @@ begin
   insert into scans select who || ':before', relname, seq_scan, idx_scan from pg_stat_xact_user_tables
     where schemaname = 'public' and relname in ('order_takes', 'partner_requests', 'client_account_members');
   insert into calls select who || ':before', f.funcname, f.calls from pg_stat_xact_user_functions f
-    where f.schemaname = 'private' and f.funcname in ('is_client_member', 'access_ended', 'order_client_state');
+    where f.schemaname = 'private' and f.funcname in ('is_client_member', 'access_ended', 'order_client_state', 'order_client_state_on');
   perform pg_temp.act_as(uid::text);
   set local role authenticated;
   t0 := clock_timestamp();
@@ -172,7 +172,7 @@ begin
   insert into scans select who || ':after', relname, seq_scan, idx_scan from pg_stat_xact_user_tables
     where schemaname = 'public' and relname in ('order_takes', 'partner_requests', 'client_account_members');
   insert into calls select who || ':after', f.funcname, f.calls from pg_stat_xact_user_functions f
-    where f.schemaname = 'private' and f.funcname in ('is_client_member', 'access_ended', 'order_client_state');
+    where f.schemaname = 'private' and f.funcname in ('is_client_member', 'access_ended', 'order_client_state', 'order_client_state_on');
   perform pg_temp.act_as(uid::text);
   set local role authenticated;
   insert into rows_ref select who, (row_number() over ())::int, to_jsonb(x) from pg_temp.ref_client_orders() x;
@@ -206,8 +206,10 @@ select cmp_ok(pg_temp.d_calls('ux', 'access_ended'), '<=',
                  and p.ends_at >= private.now() - interval '30 days'),
               '(b) private.access_ended runs once per live take (cover rule, unchanged) plus a constant, not once per order');
 -- The cover is still read per order through the one reading (HD-2): this package changes no cover rule.
-select is(pg_temp.d_calls('ux', 'order_client_state'), 1220::bigint,
-          'the cover of each order is still read once through private.order_client_state (unchanged rule)');
+-- FIELD-57014d D2 (b), migration 0227: the body of that reading is private.order_client_state_on (facts read once per
+-- call); private.order_client_state is its wrapper and is no longer reached from client_orders().
+select is(pg_temp.d_calls('ux', 'order_client_state_on'), 1220::bigint,
+          'the cover of each order is still read once through the one cover reading, private.order_client_state_on (unchanged rule)');
 
 -- 4. R2 equality with the frozen reference, every kind of caller ------------------------------------------------
 select is((select jsonb_agg(r order by pos) from rows_new where who = 'ux'),

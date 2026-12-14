@@ -56,7 +56,11 @@ create function pg_temp.po(i int) returns uuid language sql immutable as $$
 -- The helpers one team_order_offers() call may reach (private schema).
 create temp table helper (f text primary key);
 insert into helper values ('is_team_member'), ('access_ended'), ('order_round'), ('now'), ('order_latest_cover_at'),
-                          ('order_member_step'), ('order_offer_reasons');
+                          ('order_member_step'), ('order_offer_reasons'),
+                          -- FIELD-57014d D2 (b), migration 0227: the step and reasons bodies moved into these per-call
+                          -- variants (the old names are wrappers no longer reached from team_order_offers()); the facts
+                          -- reader runs once per call.
+                          ('order_member_step_on'), ('order_offer_reasons_on'), ('member_qual_rows'), ('qual_matrix_version');
 create temp table stat (k text, f text, calls bigint, self_ms double precision, primary key (k, f));
 create function pg_temp.snap(p_k text) returns void language sql as $$
   insert into stat select p_k, h.f, coalesce(sum(s.calls), 0), coalesce(sum(s.self_time), 0)
@@ -299,8 +303,8 @@ select is(pg_temp.used('b', 'order_member_step'), pg_temp.used('a', 'order_membe
           'ORDER-F1-F3: order_member_step calls do not grow with the platform');
 select is(pg_temp.used('b', 'order_offer_reasons'), pg_temp.used('a', 'order_offer_reasons'),
           'ORDER-F1-F3: order_offer_reasons calls do not grow with the platform');
-select cmp_ok(pg_temp.used('a', 'order_member_step'), '>', 0::bigint,
-              'positive control: the call counts measure (order_member_step ran for M1''s rows)');
+select cmp_ok(pg_temp.used('a', 'order_member_step_on'), '>', 0::bigint,
+              'positive control: the call counts measure (order_member_step_on, the step body since D2 0227, ran for M1''s rows)');
 
 select is(pg_temp.used('a', 'is_team_member'), 1::bigint,
           'ORDER-F1-F3: one call checks is_team_member (LEAVE1-3) once per own team (M1 has one), not once per row');
@@ -316,7 +320,7 @@ create function pg_temp.budget_holds(p_case text) returns boolean language sql a
   select not exists (select 1 from helper h
                      where pg_temp.used('b_' || p_case, h.f) is distinct from pg_temp.used('a_' || p_case, h.f))
          and pg_temp.used('a_' || p_case, 'is_team_member') = 1
-         and pg_temp.used('a_' || p_case, 'order_member_step') > 0
+         and pg_temp.used('a_' || p_case, 'order_member_step_on') > 0   -- the step body since D2 (0227)
 $$;
 select ok(pg_temp.budget_holds('plan_index_only'),
           'AUT-220 plan_index_only: no helper call grows with the platform; is_team_member once; the counts measure');

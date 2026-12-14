@@ -12,7 +12,19 @@ AS $function$
   -- is returned, whatever the number of past ones, first, by start ascending; then the past orders of the last 30 days,
   -- newest start first. Older orders are not listed; public.client_order_counts() counts them for the page (OC3, OC4).
   -- One clock per call (private.now(), the test clock in pgTAP).
-  with clock as (select private.now() as at)
+  with clock as (select private.now() as at),
+  -- FIELD-57014d D2 (b): the qualification facts of every member holding a live take of an order of the caller's client
+  -- accounts (a superset of the takers the cover reads below) and the matrix version are read ONCE per call and handed
+  -- to the cover; before, its step read them per order. Never returned.
+  facts as materialized (
+    select private.member_qual_rows(array(
+             select distinct t.member_id from public.order_takes t
+             join public.partner_requests q on q.id = t.order_id
+             where t.released_at is null
+               and q.client_account_id in (select m.client_account_id from public.client_account_members m
+                                           where m.user_id = (select auth.uid())))) as ev,
+           private.qual_matrix_version() as ver
+  )
   select p.id, p.client_account_id, p.request_title, p.starts_at, p.ends_at,
          private.order_work_minutes(p.starts_at, p.pause_starts_at, p.pause_ends_at, p.ends_at),  -- HD-3s-F2: no pause
          p.postcode, p.city, p.grade, p.activity_tags,
@@ -23,7 +35,7 @@ AS $function$
   from clock k
   cross join public.partner_requests p
   -- HD-2: one reading of the cover for /order and the home plan (private.order_client_state).
-  cross join lateral private.order_client_state(p.id, k.at) c
+  cross join lateral private.order_client_state_on(p.id, k.at, (select x.ev from facts x), (select x.ver from facts x)) c
   where p.order_kind is not null
     -- FIELD-57014b R2 (1): the caller's client accounts are read ONCE per call (uncorrelated, through her own membership
     -- rows), not once per order; private.is_client_member stays the one membership rule (same answer: a member row of

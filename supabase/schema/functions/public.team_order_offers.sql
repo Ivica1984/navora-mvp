@@ -18,6 +18,13 @@ AS $function$
     where tm.user_id = (select auth.uid()) and private.is_team_member(tm.team_id)   -- LEAVE1-3 inside
   ),
   clock as materialized (select private.now() as now_),
+  -- FIELD-57014d D2 (b): the qualification facts (evidence rows of every member of her teams, matrix version) are read
+  -- ONCE per call and handed to the step and the reasons; before, each step read them per order and member.
+  facts as materialized (
+    select private.member_qual_rows(array(select tm.user_id from public.team_memberships tm
+                                          where tm.team_id in (select me.team_id from me))) as ev,
+           private.qual_matrix_version() as ver
+  ),
   last_release as materialized (
     select distinct on (x.order_id) x.order_id, x.team_id, x.member_id, x.taken_by, x.taken_at, x.acknowledged_at,
            case x.release_reason when 'member_cannot' then 'member_cannot' when 'not_acknowledged' then 'not_acknowledged'
@@ -44,11 +51,14 @@ AS $function$
          p.required_tags, f.distance_km, f.limit_km,
          case when k.id is null then 'open' else 'taken_by_us' end, k.member_id,
          k.taken_by, k.taken_at, k.acknowledged_at, private.order_latest_cover_at(p.id),
-         private.order_member_step(p.id, f.team_id, (select auth.uid())) = 4,
+         private.order_member_step_on(p.id, f.team_id, (select auth.uid()), (select x.ev from facts x),
+                                      (select x.ver from facts x)) = 4,
          case when k.id is null and r.team_id = f.team_id then r.kind end,
          case when k.id is null and r.team_id = f.team_id then r.member_id end,
          -- BK-c3: reasons explain an open offer only; a taken row carries none.
-         case when k.id is null then private.order_offer_reasons(p.id, f.team_id) else '{}'::text[] end
+         case when k.id is null then private.order_offer_reasons_on(p.id, f.team_id, (select x.ev from facts x),
+                                                             (select x.ver from facts x))
+              else '{}'::text[] end
   from mine f
   join public.partner_requests p on p.id = f.order_id
   left join public.order_takes k on k.order_id = f.order_id and k.released_at is null
