@@ -20,7 +20,7 @@
 //                                                     OUTSIDE_PATHS, SELECTED_PATHS, RERUN_PATHS; exits 1 unless
 //                                                     green, green-selected or not-run-window; writes
 //                                                     state=<green|green-selected|red|precondition-missing|
-//                                                     not-run-window> and full=<yes|no> to GITHUB_OUTPUT
+//                                                     not-run-window|host-not-ready> and full=<yes|no> to GITHUB_OUTPUT
 // STG-SMK-PRE (PO 2026-12-02 22:39): a missing precondition (scripts/staging-smoke-preconditions.mjs: secrets of
 // accounts the founder makes by hand) is its own non-green state. The paths that need it did not run; the others
 // decide as above. State «precondition-missing» only when everything that ran is green; a red path stays «red» and
@@ -40,6 +40,12 @@
 //        rerun this table already allows (a proven deploy grants no extra rerun). `green-selected`, `not-run-window`,
 //        `precondition-missing` and `red` are never full. The job writes full=yes|no and the summary names the rerun
 //        paths (rerun=…); delivery and acceptance evidence is a run with full=yes (job «staging smoke full evidence»).
+// SMK-HOST-READY (brief docs/agents/briefs/SMK-HOST-READY.md; red probe #2610): the job `host-ready` decides from
+// pg_cron on navora-staging whether the database host is ready (scripts/staging-smoke-host-ready.mjs). Input
+// HOST_READY: when it is given at all, anything but «yes» (also empty: the job output is missing) is the own state
+// `host-not-ready`: no click path ran, job failure, never green, never full, and it counts as no R6 window. It
+// outranks every other state, because no evidence about any path exists. Without the input (older callers, the
+// existing unit cases) the table is unchanged.
 import { appendFileSync, readFileSync } from "node:fs";
 
 export const LAST_RUN = "test-results/staging-smoke/.last-run.json";
@@ -135,13 +141,24 @@ const list = (v) => (Array.isArray(v) ? v : String(v ?? "").split(",")).map((x) 
 /**
  * @param {{ paths: string, rerun?: string, before?: string, after?: string, failed?: number | string | null,
  *           missing?: string | string[], skipped?: string | string[], outside?: string | string[],
- *           selected?: string | string[]}} input
+ *           selected?: string | string[], hostReady?: string | null, hostBad?: string | string[]}} input
  *   missing: secret names of an unmet precondition; skipped: the path labels that therefore did not run;
  *   selected: STG-SMK-SELECT, the path labels of a manual selection (empty = every path).
  * @returns {{ green: boolean, rerun: boolean, full: boolean,
- *             state: "green" | "green-selected" | "red" | "precondition-missing" | "not-run-window", message: string }}
+ *             state: "green" | "green-selected" | "red" | "precondition-missing" | "not-run-window" | "host-not-ready",
+ *             message: string }}
  */
 export function verdict(input) {
+  if (input && input.hostReady !== undefined && input.hostReady !== null && input.hostReady !== "yes") {
+    const bad = list(input.hostBad);
+    return {
+      green: false,
+      rerun: false,
+      full: false,
+      state: "host-not-ready",
+      message: `Host nicht bereit (pg_cron auf navora-staging): keine Klickpfade gelaufen, kein R6-Fenster, kein Liefernachweis${bad.length ? `; schlechte Minuten UTC: ${bad.join(", ")}` : ""}. Not a product or test finding; the next smoke in a quiet window decides.`,
+    };
+  }
   const v = decideState(input);
   // SMK-WINDOW (ii): full evidence only for a plain `green` (every path ran; final result green within the one rerun).
   return { ...v, full: v.state === "green" && v.green === true };
@@ -218,6 +235,9 @@ function main(args) {
     skipped: e.PRECONDITION_PATHS ?? "",
     outside: e.OUTSIDE_PATHS ?? "",
     selected: e.SELECTED_PATHS ?? "",
+    // SMK-HOST-READY: absent env = no host input (table unchanged); present but empty = output missing = not ready.
+    hostReady: e.HOST_READY,
+    hostBad: e.HOST_BAD ?? "",
   });
   const full = v.full ? "yes" : "no";
   const rerunPaths = list(e.RERUN_PATHS ?? "");
