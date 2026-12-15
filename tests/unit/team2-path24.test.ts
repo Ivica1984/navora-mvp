@@ -79,11 +79,9 @@ describe("path 24 day window (TEAM-1-F1 class)", () => {
 
 describe("path 24 in the spec file", () => {
   const titles = [...spec.matchAll(/^test\("([^"]+)"/gm)].map((m) => m[1]);
-  it("is among the last tests of the serial file, right after path 23 (TEAM-AUTOPLAN-1: path 25, TEAM-AUTOPLAN-3: path 26 follow it)", () => {
-    expect(titles.at(-3)).toMatch(/^path 24: /);
-    expect(titles.at(-4)).toMatch(/^path 23: /);
-    expect(titles.at(-2)).toMatch(/^path 25: /);
-    expect(titles.at(-1)).toMatch(/^path 26: /);
+  it("comes right after path 23 (TEAM-AUTOPLAN-1: path 25, TEAM-AUTOPLAN-3: path 26 follow it)", () => {
+    const at = titles.findIndex((t) => t.startsWith("path 24: "));
+    expect(titles.slice(at - 1, at + 3).map((t) => t.split(":")[0])).toEqual(["path 23", "path 24", "path 25", "path 26"]);
   });
   it("refuses outside its day window with the named precondition, never a skip", () => {
     // SMK-P24-BUSY: before her /field day is read, and again on the slot chosen from it.

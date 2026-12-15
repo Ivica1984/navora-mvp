@@ -22,8 +22,9 @@
 
 /**
  * Fixed table. `paths` are the exact title prefixes in tests/staging-smoke/founder-click-paths.spec.ts; these paths
- * must be the last tests of the serial file (tests/unit/stg-smk-pre-preconditions.test.ts proves it), so leaving them
- * out never leaves a later path unrun.
+ * are left out by `--grep-invert`, which removes them from the run without failing them, so every other path still runs
+ * (tests/unit/stg-smk-pre-preconditions.test.ts proves it). The station paths 19–21 stay the last tests; since SMK-ORDER
+ * (`po` 2026-12-15 17:39) the care paths 23–26 run before the home month path 18.
  */
 export const PRECONDITIONS = Object.freeze([
   Object.freeze({
@@ -48,9 +49,11 @@ export const PRECONDITIONS = Object.freeze([
 
 /**
  * TEAM-1-F1: fixed table of day windows, in minutes of the Zurich day, read at the start of the click paths. The paths
- * of the TEAM-1-F1 class (23–26) are the last tests of the serial file. STG-SMK-P3-WINDOW: path 3 is not; leaving it
- * out by `--grep-invert` removes it from the run without failing it, so the serial group goes on with path 4 (as a
- * manual selection of one middle path already does, STG-SMK-SELECT). No later path needs path 3 to have run in the
+ * of the TEAM-1-F1 class (23–26) run after path 17 and before path 18 (SMK-ORDER; before it they were the last tests).
+ * The bounds were set for the old order and stay: the care paths now start 8.6 to 10.6 minutes earlier (nine smokes of
+ * 14 and 15 December; 18, 22 and 19–21 no longer run before them), so each margin below only grew. Leaving a path out
+ * by `--grep-invert` removes it from the run without failing it, so the serial group goes on with the next path (as a
+ * manual selection of one middle path already does, STG-SMK-SELECT; STG-SMK-P3-WINDOW). No later path needs path 3 to have run in the
  * same smoke: its only lasting write, the team's synthetic price, is set only when none exists and stays on staging.
  * path 23: `durchgangSlots` (tests/e2e/support/durchgang-time.ts) needs ≥ 02:20 (earliest correction 120 min back stays
  * on the day) and ≤ about 22:00 at the path's own start (care visit ends by 23:40). Paths 1–22 take about 30 minutes
