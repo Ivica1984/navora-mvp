@@ -269,9 +269,9 @@ select ok(not has_function_privilege('authenticated', 'private.order_offer_reaso
           'private.order_offer_reasons: no execute for PUBLIC, anon or authenticated');
 -- FIELD-57014d D2 (b), migration 0227: the body moved into private.order_offer_reasons_on (facts read once per reader
 -- call); private.order_offer_reasons is its wrapper (null, null). The clock guard is asserted on the body.
-select ok(strpos(pg_get_functiondef('private.order_offer_reasons_on(uuid, uuid, public.member_qualification_evidence[], text)'::regprocedure),
+select ok(strpos(pg_get_functiondef('private.order_offer_reasons_on(uuid, uuid, public.member_qualification_evidence[], text, public.member_contract_events[])'::regprocedure),
                  'with clock as materialized (select private.now() as now_)') > 0
-          and strpos(pg_get_functiondef('private.order_offer_reasons_on(uuid, uuid, public.member_qualification_evidence[], text)'::regprocedure), 'from clock c') > 0
+          and strpos(pg_get_functiondef('private.order_offer_reasons_on(uuid, uuid, public.member_qualification_evidence[], text, public.member_contract_events[])'::regprocedure), 'from clock c') > 0
           and strpos(pg_get_functiondef('private.order_offer_reasons(uuid, uuid)'::regprocedure),
                      'private.order_offer_reasons_on(p_order_id, p_team_id, null, null)') > 0,
           'the deployed body (order_offer_reasons_on) reads the clock in one materialised CTE of the outer select; the old name delegates to it');

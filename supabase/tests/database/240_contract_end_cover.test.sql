@@ -2,14 +2,14 @@
 -- Sections A and B are the red probe #2634 (9 of 27 red on recovery/main 1cfda693, marked «was RED»); its helper now
 -- confirms the affected shifts, as the administrator does. C to H were written with the package.
 --   A take first, end second · B end first · C confirmation · D who reads the reason · E split shift · F order of
---   refusals · G takes from before the rule · H restored access, command answers.
+--   refusals · I one contract read per member and call · G takes from before the rule · H restored access, command answers.
 -- Not decided here (UNKNOWN, `clinical`, `lca`): a night shift that STARTS on the last contract day. No assertion on it.
 -- Users: seed client …9e8; fixture members M1..M8, admin M9, org «Testorganisation S». Clock Mon 2026-11-16 12:00 Zurich.
 -- Synthetic data only; rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(83);
+select plan(88);
 
 create function pg_temp.act_as(uid text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
@@ -239,7 +239,7 @@ select is(pg_temp.reads('04', format('select release_reason from public.order_ta
           'D3: the take says only «not available», the same code as for an absence or an overlap');
 select is(pg_temp.reads('04', format('select count(*)::text from public.member_contract_events where user_id <> %L', pg_temp.m('04'))), '0', 'D3: the contract record stays closed to her');
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'private' and p.proname in ('order_in_contract', 'contract_end_takes', 'recheck_contract_end_members')
+           where n.nspname = 'private' and p.proname in ('order_in_contract', 'contract_end_takes', 'recheck_contract_end_members', 'member_contract_rows')
              and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))), 0, 'D4: no app role runs the new helpers');
 
 -- E. Split shifts: the day of each block ---------------------------------------------------------------------------------------
@@ -256,6 +256,27 @@ select is(pg_temp.end_raw('04', date '2026-11-27') ->> 'result', 'confirm_shifts
 select is(pg_temp.contract_end('04', date '2026-11-27') || ' ' || pg_temp.live('e2'), 'ok none', 'E3: confirmed, it is released');
 select is((select string_agg(v.status || '/' || v.system_end_reason, ',') from public.care_visits v where v.order_take_id = pg_temp.k('e2')),
           'cancelled/take_released_contract,cancelled/take_released_contract', 'E3: both of its visits end');
+
+-- I. The step reads the same rule from the handed-over rows (no second rule, po 22:39 point 3) ------------------------------------
+create temp table pairs as
+  select o.id as oid, m.user_id, o.organization_id as org, o.starts_at, o.pause_ends_at,
+         array[pg_temp.t('01'), pg_temp.t('02'), pg_temp.t('03')] @> array[m.team_id] as own, m.team_id
+  from public.partner_requests o cross join public.team_memberships m
+  where o.client_account_id = '00000000-0000-4000-a000-000000002400' and m.user_id::text like '00000000-0000-4000-a240-%';
+select is((select count(*)::int from pairs p where private.order_member_step_on(p.oid, p.team_id, p.user_id, null, null)
+             is distinct from private.order_member_step_on(p.oid, p.team_id, p.user_id, null, null, private.member_contract_rows(array(select distinct user_id from pairs)))), 0,
+          'I1: handed-over contracts and own read give the same step for every fixture order and member');
+select is((select count(*)::int from pairs p where not private.order_in_contract(p.org, p.user_id, p.starts_at, p.pause_ends_at)
+             and private.order_member_step_on(p.oid, p.team_id, p.user_id, null, null) = 4), 0, 'I2: never eligible outside the contract (private.order_in_contract)');
+select is((select count(*)::int from pairs p where not private.access_ended(p.user_id)
+             and private.order_in_contract(p.org, p.user_id, p.starts_at, p.pause_ends_at)
+             is distinct from not exists (select 1 from unnest(private.member_contract_rows(array[p.user_id])) c
+                 where c.organization_id = p.org and (private.at_zurich(p.starts_at)::date < c.start_date
+                   or coalesce(private.at_zurich(p.pause_ends_at)::date, private.at_zurich(p.starts_at)::date) > c.end_date))), 0,
+          'I3: both readings of the rule agree, split shifts included');
+select ok((select count(*) from pairs p where not private.order_in_contract(p.org, p.user_id, p.starts_at, p.pause_ends_at)) >= 5
+          and (select count(*) from pairs p where private.order_in_contract(p.org, p.user_id, p.starts_at, p.pause_ends_at)) >= 5, 'I (control): both cases occur');
+select is((select pg_get_functiondef('public.team_order_offers()'::regprocedure)) ~ 'member_contract_rows.*as ct', true, 'I4: the team offer list reads the contracts in its once-per-call facts');
 
 -- F. has_planned_visits comes before the list -------------------------------------------------------------------------------
 select is(pg_temp.order_('f1', date '2026-12-01', time '08:00', time '12:00'), 'ok', 'fixture: a shift on Tue 1 Dec');
