@@ -3831,6 +3831,11 @@ isOneToOne: false
 "my_access_state":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"my_assessments_to_confirm":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "first_record_id": string,"open_count": number
+            }[]
+                           },
 "my_client_accounts":
 { Args: Record<PropertyKey, never>; Returns: {
               "client_kind": string,"display_name": string,"id": string

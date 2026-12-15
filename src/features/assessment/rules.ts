@@ -158,6 +158,8 @@ export const recordAnchor = (recordId: string) => `bedarfsabklaerung-${recordId}
 /**
  * ASM1-C1: the records that name her and wait for her confirmation: assessor_is_me, "nicht bestätigt", not superseded
  * (and, once ASM1-C6 is built, not voided). Her own read path only; nothing is counted for anyone else.
+ * Since FIELD-ASSESS-COUNT, /field gets this answer from public.my_assessments_to_confirm(); this stays the written rule
+ * that pgTAP 242 compares the function with.
  */
 export function recordsToConfirm(views: Record<string, CaseAssessments> | CaseAssessments[]): AssessmentRecord[] {
   const list = Array.isArray(views) ? views : Object.values(views);

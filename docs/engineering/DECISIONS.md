@@ -5299,3 +5299,16 @@ Full text, measurements and labels: [`STG-DB-57014_MEASUREMENT.md`](STG-DB-57014
 - **Not covered:** `billing_preview` on `/team` is read-only but stays off the list, because D-18 (I1) allows no further file to name it without a `cra` review; reads that also write (`my_signals` and others); losses after the status line arrived; sign-in calls.
 - **Way back:** revert the commit; no data, grant or migration changes.
 - **AI label:** none; fixed technical rule.
+
+### ADR-254 — FIELD-ASSESS-COUNT: `/field` reads only the nurse's own open confirmations (PROPOSED, `eng` 2026-12-15, scheduled run, branch `feature/field-assess-count`; brief `docs/agents/briefs/FIELD-ASSESS-COUNT.md`, approved by `po` 2026-12-15 15:39)
+
+- **Problem (MEASURED, `FIELD_LOAD_COST_2026-12-15.md`):** for one line («Zu bestätigen: Bedarfsabklärung (n)») `/field` read `team_case_assessments()`, the assessment data of every case of the nurse's teams. On quiet `navora-staging` that was 214 of 588 ms database time per load for 120 cases, and it grows with every case the team ever had.
+- **Decision:** one new function `public.my_assessments_to_confirm()` (migration 0231). It returns the number and the id of the oldest open record. No parameter; the caller comes from `auth.uid()`.
+- **Same answer:** «confirmed» and «withheld» come from the existing helpers `private.assessment_confirmed` and `private.assessment_withheld`, and membership and ended access from `is_org_member`, `is_team_member` and `access_ended`, so no rule exists twice. pgTAP 242 compares count and first id with today's rule, as the same signed-in person, with open records present.
+- **Difference:** for two records with the same date and the same entry time the id decides. Today that order is not defined.
+- **Less data:** the server page receives a number and one id instead of the assessments of all cases.
+- **Failure:** no line and the page stays, as today. The log line is now `assessment.to_confirm_load_failed` (before: `assessment.load_failed`), so a failed read on `/field` can be told apart from one on `/team`.
+- **Rejected:** an index on `assessor_id` (the brief allows no table change, and the table is small); a parameter for team or day (a caller could name something that is not hers); keeping the large read with a cache (health data would stay longer in memory).
+- **Limits:** `/team` still needs the large read. No effect on R6 is shown. A failed read still looks like «nothing to confirm»; that belongs to FIELD-DEGRADE (brief, Out of scope).
+- **Way back:** revert the app commit; the unused function can stay.
+- **AI label:** none; fixed rule.
