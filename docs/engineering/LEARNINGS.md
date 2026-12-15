@@ -27,6 +27,12 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-15 / READ-RETRY, `staging-smoke` 49516078505 Job 152478307949 (Pfad 3)] Gelernte Lektion: `supabase.rpc()` wird bei Verbindungsverlust nie wiederholt, auch nicht als reine Leseabfrage
+- **Was war das Fehlerbild?** `/team` zeigte die Fehlerseite; im App-Log standen Fehler ohne Code, im Supabase-Log fehlten die Aufrufe.
+- **Was war die technische Ursache?** `postgrest-js` wiederholt nur GET; `rpc()` sendet POST. Eine verlorene Verbindung genügte.
+- **Die verbindliche Lösungsregel ab jetzt:** Eine neue reine Leseabfrage per `rpc()` kommt auf die Liste `src/lib/supabase/repeatable-reads.ts` und in pgTAP 241. `stable` allein genügt nicht als Beweis; eine Funktion, die schreibt, kommt nie auf die Liste.
+- **Abgesichert durch:** `tests/unit/read-retry*.test.ts`, pgTAP 241, `tests/e2e/read-retry-page.spec.ts`. Dass eine neue Leseabfrage auf der Liste fehlt, meldet kein Test: OPEN.
+
 ### [2026-12-15 / SMK-P24-BUSY, `staging-smoke` 49481438697 Job 152333624273 (Pfad 24)] Gelernte Lektion: Eine Korrektur an einem Smoke-Pfad gilt auch für seine Geschwister
 - **Was war das Fehlerbild?** Pfad 24 plante die Abklärung 08:40–09:25 in die laufende Übernahme der Pflegekraft (08:50–09:00, aus Pfad 3 desselben Laufs). `plan_visit` lehnte korrekt ab; der Smoke meldete nur «weder gespeicherter Zustand noch Hinweiszeile».
 - **Was war die technische Ursache?** SMK-P23 (b) hatte genau diesen Fehler am 2026-12-11 nur in Pfad 23 behoben. Die Pfade 24 bis 26 riefen weiter `durchgangSlots()` ohne Blick auf ihre belegten Zeiten auf und gaben die Ablehnung des Formulars nicht an `guardedStored` weiter.
