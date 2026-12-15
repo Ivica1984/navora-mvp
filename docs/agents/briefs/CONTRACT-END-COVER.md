@@ -36,6 +36,8 @@ The gap shows on the day the contract end is recorded. Another team can take the
 - [ ] A shift on or before the end date stays taken. Removing the end, or moving it later, releases nothing.
 - [ ] A split shift checks the date of each block, also past midnight.
 - [ ] A take whose visit is under way is never released (CGR-244).
+- [ ] **Takes that exist before the rule** (AUT-390, added by `po` 2026-12-15 14:39): the delivery runs the existing `recheck_member_takes` once for each member with a recorded contract end. Test: a take and a contract end that both exist before the rule; after delivery the take is released and another team can take the shift. A visit under way stays untouched, as above.
+- [ ] If the command refuses with `has_planned_visits`, that refusal comes before the list of affected shifts. Nobody confirms a list that then cannot be saved.
 - [ ] Two sessions: recording the end against a take of the same carer, in both orders. No live take outside the contract afterwards, no deadlock.
 - [ ] pgTAP 160 to 162 keep testing the safety net by another path; none of their assertions is removed.
 - [ ] No measurable extra cost per eligibility check; the contract is read once per member and call (FIELD-57014d).

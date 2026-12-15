@@ -16,6 +16,96 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-15 16:43 CET: gate on **#2645** FIELD-ASSESS-COUNT (`/field` reads only the nurse's own open confirmations), head `4e31b6dc2ce60ea7c5984f37cdf43da7afe65763`
+
+Gate start by `po` (FE-089 (2), FE-091, FE-097, run 2026-12-15 16:39; block TEAM, FE-153; fix on the acceptance path, FE-165 (a), FE-166 (c)). Contract: `docs/agents/briefs/FIELD-ASSESS-COUNT.md`. My gate comment: 7740604288. Fixed residual list: the acceptance criteria and out-of-scope list of the brief; I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** migration `20261021000231`, the current `team_case_assessments()` and the withheld helpers (migration 0106), `assessment_confirmed` and `assessment_head` (0100), `is_org_member`, `is_team_member`, `recordsToConfirm()`, `getMyAssessmentsToConfirm()`, the line on `/field`, pgTAP 242, the changes to 157 and 241, the new unit test.
+
+**CI on the head** (run 49572559656, attempt 1, raw job logs read): `app` 3175 unit tests passed; `db` «Files=235, Tests=10235 … Result: PASS», 241 and 242 `ok`; `e2e` 352 passed. `ui-screenshots`, `staging` and `codeql` `success` (conclusion only).
+
+**Run by me, locally** (PostgreSQL 16 through `scripts/local-pg16-db.sh`, not the CI stack, synthetic data, not committed): pgTAP 241 and 242 passed. A random comparison of the old and the new read: 4804 records on 21 cases with correction chains, 298 voids, 1485 confirmations, cases without a team and one person with ended access, read as each of 12 people. Number and first record matched for all 12. The table guards were off while the random data was written, so it also holds states that the commands would refuse.
+
+### Review question and answer
+
+**Can a record that waits for the nurse today be missing, or a record appear that she may not see? No, in both directions** (IMPLEMENTED on the head).
+
+| Condition today | In the new function |
+|---|---|
+| she is the named assessor | `r.assessor_id = auth.uid()`; no parameter |
+| not confirmed, not withheld | the same helpers, `assessment_confirmed` and `assessment_withheld` |
+| no record supersedes it | the same lookup on `supersedes_id` |
+| case has a team, she belongs to team and organisation, access not ended | the same three checks |
+
+The answer holds a number and one id, so the page receives less health data than before. The link opens `/team`, which is unchanged and shows the same records.
+
+**Two harmless differences:**
+- The old read goes through the API limit of 1000 rows (`max_rows` in `supabase/config.toml`), one row per case. Above 1000 cases it could miss a record. The new read cannot.
+- For the same assessment date and the same second of entry, the old text sort could pick another first record. The number is the same.
+
+### Findings
+
+None opened, none closed. A failed read still looks like «nothing to confirm»; the brief places that in FIELD-DEGRADE.
+
+**Registers:** unchanged. No rule, hazard or risk is added or changed; the same stored facts are read more narrowly.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2645 FIELD-ASSESS-COUNT | `4e31b6dc` | `cra-gate: #2645 4e31b6dc clear` («Simulation, synthetic data»). Valid for a later head only if `git diff 4e31b6dc <head> -- src supabase tests scripts` is empty or holds only a merge of `recovery/main`. |
+
+### Decisions requested
+
+None.
+
+---
+
+## 2026-12-15 14:45 CET: gate on **#2637** READ-RETRY (a page read is repeated once when the connection was lost), head `ef707a21af6da12824dcc68e514ee20f6f852791`
+
+Gate start by `po` (FE-089 (2), FE-097, run 2026-12-15 14:39; block TEAM, FE-153; fix on the acceptance path, FE-166 (b), (c)). Contract: `docs/agents/briefs/READ-RETRY.md`. Ready report: #2637 comment 7735876599. My gate comment: 7736990813. Fixed residual list: the acceptance criteria and out-of-scope list of the brief; I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the whole diff (12 files), ADR-253, `/field` and `/team` pages, `requireUser`, the server actions that call listed reads (`report-draft-command.ts`, `home-plan/commands.ts`, `admin/commands.ts`, `signals/commands.ts`), `public.field_safety_alerts`, `public.billing_preview`, the D-18 (I1) guard.
+
+**CI on the head** (run 49543060318, attempt 1, raw job logs read): `app` 3169 unit tests passed; `db` «Files=234, Tests=10188 … Result: PASS», 241 `ok`; `e2e` 352 passed, both `read-retry-page` cases included; `ui-screenshots`, `staging` and `codeql` `success` (conclusion only).
+
+**Run by me, locally** (PostgreSQL 16 through `scripts/local-pg16-db.sh`, not the CI stack, synthetic data): pgTAP 241 and 125 passed. A scratch copy of 241 with `billing_preview` added (78 functions): 17 of 17 passed. Not committed.
+
+### Review questions and answers
+
+**(1) Can a repeated read show an outdated or mixed state that one attempt would not show?**
+
+- **Outdated: no.** The repeat is the identical request, read later, with access rules checked again.
+- **Mixed: yes, in a narrow case.** It needs one lost read and a change by somebody else in the same seconds. Repeats add at most 10 s in all; the loss itself may come up to 3 s after the start, so a repeated list can be up to about 13 s newer than one read at the start. One attempt would have shown the error page. A slow first read can cause the same kind of mix today, so the package widens an existing gap and does not create a new kind.
+- **Writes are not affected.** Commands that use a listed read beforehand send their write once, and the database checks it again. The committed-write guard compares an instant taken before the reads, so a later read can only be fresher than the guard assumes.
+- **Where the mix matters for a client:** CGR-363.
+
+**(2) May `billing_preview` join the list? Yes, as a follow-up.** D-18 (I1) forbids planning, proposal, reminder and AI code to read a billing parameter. The list holds a name and reads no value. The function is an estimate and writes nothing, so a repeat cannot bill twice. Two points for the follow-up: only `lib/supabase/repeatable-reads.ts` joins `BILLING_READERS`, with a reference to this section; and because that entry exempts the whole file, one test pins `billing_preview` as the only billing name in it. This section is the `cra` review that the guard asks for, limited to that use.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-363** | `/field`, visit without alert rows (existing; window widened by #2637) | **advisory** for this gate; **S2, before real persons** | Visits and safety alerts are separate reads. A visit that appears between them has a card without alert rows. With no intake note loaded either, «Zugang» reads «nicht erfasst» although a value may be on file, and other alert categories are missing without a notice. Found by code reading, not reproduced | `src/app/(protected)/field/page.tsx` (`Promise.all`); `field-client.tsx` «Sicherheitshinweise» section; `accessLine` in `src/features/door/rules.ts`; `field_safety_alerts` returns one row per active category even without a value | A visit with a case but no alert row shows «not loaded» (wording `uxa`), never «nicht erfasst». Unit or e2e: visit in the list, no alert rows → that line; alert rows with null values → «nicht erfasst» as today |
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2637 READ-RETRY | `ef707a21` | `cra-gate: #2637 ef707a21 clear` («Simulation, synthetic data»). Valid for a later head only if `git diff ef707a21 <head> -- src supabase tests scripts` is empty or holds only a merge of `recovery/main`. |
+
+Findings closed: none (this run covered this gate only).
+
+### Decisions requested
+
+- `po`: place CGR-363 before real persons; place the `billing_preview` follow-up, or leave it out.
+
+---
+
 ## 2026-12-15 09:45 CET: gate on **#2625** VISIT-STEP-RECHECK (a visit tap no longer re-checks every future take), head `d980e2e119553ae1fc00954de8ca66f2d96fdde4`
 
 Gate start by `po` (FE-089 (2), FE-097, run 2026-12-15 09:39; block TEAM, FE-153; TEAM part-merge under FE-166 (b), (c), no acceptance). Contract: `docs/agents/briefs/VISIT-STEP-RECHECK.md`. Ready report: #2625 comment 7727972428. Fixed residual list: the acceptance criteria of the brief; I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).

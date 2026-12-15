@@ -5287,3 +5287,28 @@ Full text, measurements and labels: [`STG-DB-57014_MEASUREMENT.md`](STG-DB-57014
 - **Not covered:** `staging-smoke` (real staging accounts, other secrets) does not use this step; extending it there needs its own review.
 - **Way back:** delete the step (both workflows, `node scripts/ci-repeat.mjs --write`) and the script.
 - **AI label:** none; test infrastructure only.
+
+### ADR-253 — READ-RETRY: a listed database read is repeated once when no answer arrived (PROPOSED, `eng` 2026-12-15, scheduled run, branch `feature/read-retry`; brief `docs/agents/briefs/READ-RETRY.md`, approved by `po` 2026-12-15 12:42)
+
+- **Problem (MEASURED, R6 window 22, `R6_CAUSES_2026-12-15.md` cause C):** `supabase.rpc()` sends POST and the library repeats only GET, so one lost connection shows an error page.
+- **Decision:** a custom `fetch` for the server client (`src/lib/supabase/read-retry.ts`). It repeats a POST to `/rest/v1/rpc/<fn>` once, only if `fetch` itself failed (no status arrived) and `<fn>` is on the fixed list `repeatable-reads.ts`. The repeat is the identical request (token, body, POST). Every answer, `57014` and gateway errors included, is passed on.
+- **Read-only proof (pgTAP 241):** each listed function and every function it can reach (bodies, argument defaults, RLS policies, views, built-ins) is `stable` or `immutable`, and no reached body runs dynamic SQL. PostgreSQL refuses a write inside the body of a non-volatile function, so no statement on the way can write. Probe functions show that a hidden write and dynamic SQL are reported. Limit: calls are read from the source text by name; it names too many functions rather than too few. Functions in schemas outside the search path (`storage`, `realtime` …) count only when written with their schema.
+- **Waiting time:** only a connection lost within 3 s is repeated (in window 22 the four lost parallel reads failed within 0.4 s: `/team` started them after `planning.refresh_failed` 11:12:05.111, they failed at 11:12:05.513). Pause 0.25 s. All repeats of one client share a window of 10 s from its first loss; `requireUser()` keeps one client per page render, so repeats add at most 10 s to a page. The limits of a first attempt are unchanged (8 s statement limit in the database; waits before the statement starts have no limit of ours).
+- **Visibility:** every lost function call writes one line `db.no_answer` with `op` and `code`: `REPEAT_OK`, `REPEAT_ERROR` (answered with an error), `REPEAT_LOST`, `NOT_REPEATED`. **R6 classification:** search the Render app log of `navora-staging` for `db.no_answer` from start to end of the click paths and report the count per code, also for a green window.
+- **Rejected:** `{ get: true }` (ids in URLs and request logs; three repeats with up to 7 s of pauses); repeating every `stable` function without a list (a later function would join unseen); a repeat on `57014` (more load on a stalled database).
+- **Not covered:** `billing_preview` on `/team` is read-only but stays off the list, because D-18 (I1) allows no further file to name it without a `cra` review; reads that also write (`my_signals` and others); losses after the status line arrived; sign-in calls.
+- **Way back:** revert the commit; no data, grant or migration changes.
+- **AI label:** none; fixed technical rule.
+
+### ADR-254 — FIELD-ASSESS-COUNT: `/field` reads only the nurse's own open confirmations (PROPOSED, `eng` 2026-12-15, scheduled run, branch `feature/field-assess-count`; brief `docs/agents/briefs/FIELD-ASSESS-COUNT.md`, approved by `po` 2026-12-15 15:39)
+
+- **Problem (MEASURED, `FIELD_LOAD_COST_2026-12-15.md`):** for one line («Zu bestätigen: Bedarfsabklärung (n)») `/field` read `team_case_assessments()`, the assessment data of every case of the nurse's teams. On quiet `navora-staging` that was 214 of 588 ms database time per load for 120 cases, and it grows with every case the team ever had.
+- **Decision:** one new function `public.my_assessments_to_confirm()` (migration 0231). It returns the number and the id of the oldest open record, or no row when none waits (LEAVE1-3: a read model returns zero rows after the access ended, pgTAP 074). No parameter; the caller comes from `auth.uid()`.
+- **Same answer:** «confirmed» and «withheld» come from the existing helpers `private.assessment_confirmed` and `private.assessment_withheld`, and membership and ended access from `is_org_member`, `is_team_member` and `access_ended`, so no rule exists twice. pgTAP 242 compares count and first id with today's rule, as the same signed-in person, with open records present.
+- **Difference:** for two records with the same date and the same entry time the id decides. Today that order is not defined.
+- **Less data:** the server page receives a number and one id instead of the assessments of all cases.
+- **Failure:** no line and the page stays, as today. The log line is now `assessment.to_confirm_load_failed` (before: `assessment.load_failed`), so a failed read on `/field` can be told apart from one on `/team`.
+- **Rejected:** an index on `assessor_id` (the brief allows no table change, and the table is small); a parameter for team or day (a caller could name something that is not hers); keeping the large read with a cache (health data would stay longer in memory).
+- **Limits:** `/team` still needs the large read. No effect on R6 is shown. A failed read still looks like «nothing to confirm»; that belongs to FIELD-DEGRADE (brief, Out of scope).
+- **Way back:** revert the app commit; the unused function can stay.
+- **AI label:** none; fixed rule.

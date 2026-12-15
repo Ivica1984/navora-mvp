@@ -27,6 +27,30 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-15 / R6-Fenster 18 bis 27, `R6_CAUSES_2026-12-15.md` §E] Gelernte Lektion: Vor «es liegt am Host» die Minuten ohne eigene Last vergleichen
+- **Was war das Fehlerbild?** In §D hielt ich einen Auslöser ausserhalb unserer App für wahrscheinlich. Der Vergleich in §E spricht dagegen.
+- **Was war die technische Ursache?** Ich hatte nur Minuten mit Klickpfaden untersucht. Ohne Klickpfade startete in 342 Minuten kein `pg_cron`-Job mehr als 2 s zu spät, mit Klickpfaden in 24 von 314.
+- **Die verbindliche Lösungsregel ab jetzt:** Eine Aussage über die Ursache einer Störung nennt immer dieselbe Messung für Zeiten ohne eigene Last. Fehlt dieser Vergleich, bleibt die Ursache UNKNOWN.
+- **Abgesichert durch:** OPEN (Arbeitsregel, kein Test).
+
+### [2026-12-15 / FIELD-ASSESS-COUNT #2645, Job 152630050270 (`db`)] Gelernte Lektion: Auch eine Zähl-Abfrage gibt nach Zugangsende keine Zeile zurück
+- **Was war das Fehlerbild?** pgTAP 074 Fall 25 rot: `my_assessments_to_confirm=1`. Die neue Funktion gab einer Person mit beendetem Zugang eine Zeile mit «0» zurück.
+- **Was war die technische Ursache?** LEAVE1-3 stand nur im Filter der gezählten Zeilen; ein `count(*)` ohne `having` liefert trotzdem eine Zeile. Lokal liefen nur die Testdateien, die den Namen oder das Thema nennen, nicht die Katalogtests, die jede neue Funktion prüfen.
+- **Die verbindliche Lösungsregel ab jetzt:** Eine neue Funktion, die Zeilen zurückgibt, gibt ohne Treffer und nach Zugangsende null Zeilen zurück. Vor dem Push einer neuen Funktion laufen lokal auch die Katalogtests 067, 074, 157 und 241.
+- **Abgesichert durch:** pgTAP 074 Fall 25; pgTAP 242.
+
+### [2026-12-15 / READ-RETRY #2637, `ci` 49538475110 Job 152521201399 (`db`)] Gelernte Lektion: Eine Suche über Funktionsnamen sieht in CI auch die Schemas von Supabase
+- **Was war das Fehlerbild?** pgTAP 241 war lokal grün und in `db` rot (Fall 5): Als erreichte Funktion mit dynamischem SQL erschien `storage.search`.
+- **Was war die technische Ursache?** Die Prüfung verglich nur den Namen. Ein Kommentar in `private.derived_exceptions_of` enthält «search (»; die lokale PostgreSQL-Datenbank hat kein `storage.search`.
+- **Die verbindliche Lösungsregel ab jetzt:** Eine Katalogprüfung über Namen beachtet das Schema: Funktionen ausserhalb des Suchpfads zählen nur mit vorangestelltem Schema. Vor dem Push wird eine solche Prüfung lokal auch mit einer gleichnamigen Funktion in `storage` geprüft.
+- **Abgesichert durch:** pgTAP 241, Probe `read_retry_other_schema`.
+
+### [2026-12-15 / READ-RETRY, `staging-smoke` 49516078505 Job 152478307949 (Pfad 3)] Gelernte Lektion: `supabase.rpc()` wird bei Verbindungsverlust nie wiederholt, auch nicht als reine Leseabfrage
+- **Was war das Fehlerbild?** `/team` zeigte die Fehlerseite; im App-Log standen Fehler ohne Code, im Supabase-Log fehlten die Aufrufe.
+- **Was war die technische Ursache?** `postgrest-js` wiederholt nur GET; `rpc()` sendet POST. Eine verlorene Verbindung genügte.
+- **Die verbindliche Lösungsregel ab jetzt:** Eine neue reine Leseabfrage per `rpc()` kommt auf die Liste `src/lib/supabase/repeatable-reads.ts` und in pgTAP 241. `stable` allein genügt nicht als Beweis; eine Funktion, die schreibt, kommt nie auf die Liste.
+- **Abgesichert durch:** `tests/unit/read-retry*.test.ts`, pgTAP 241, `tests/e2e/read-retry-page.spec.ts`. Dass eine neue Leseabfrage auf der Liste fehlt, meldet kein Test: OPEN.
+
 ### [2026-12-15 / SMK-P24-BUSY, `staging-smoke` 49481438697 Job 152333624273 (Pfad 24)] Gelernte Lektion: Eine Korrektur an einem Smoke-Pfad gilt auch für seine Geschwister
 - **Was war das Fehlerbild?** Pfad 24 plante die Abklärung 08:40–09:25 in die laufende Übernahme der Pflegekraft (08:50–09:00, aus Pfad 3 desselben Laufs). `plan_visit` lehnte korrekt ab; der Smoke meldete nur «weder gespeicherter Zustand noch Hinweiszeile».
 - **Was war die technische Ursache?** SMK-P23 (b) hatte genau diesen Fehler am 2026-12-11 nur in Pfad 23 behoben. Die Pfade 24 bis 26 riefen weiter `durchgangSlots()` ohne Blick auf ihre belegten Zeiten auf und gaben die Ablehnung des Formulars nicht an `guardedStored` weiter.
