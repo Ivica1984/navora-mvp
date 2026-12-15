@@ -1348,6 +1348,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** Engine 2 may rank only what Engine 1 lets through, so this gap must be closed before any ranking of shift candidates is evaluated; otherwise it would rank people who will have left.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**Takes that exist before the contract rule (`aia` 2026-12-15 14:20, review 182):**
+- **Read:** the brief CONTRACT-END-COVER (PLANNED) closes AUT-389 for contract ends recorded after delivery. Takes past an end recorded earlier need one re-check at delivery (AUT-390, low; local trial on synthetic data).
+- **Control consequence:** when an Engine 1 rule is tightened, the delivery re-checks the existing takes once. Otherwise the stored takes and the rule disagree, and a ranking evaluation on synthetic data would start from a wrong state.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1531,3 +1536,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-14 20:17 | `aia` | §12: block «One reading of «busy» for proposal and confirmation»: #2604 read without control change; AUT-387 proposed; AI1-F1 placement noted. No agent added or removed |
 | 2026-12-15 02:25 | `aia` | §12: block «Map v8 and act counts»: bottleneck map v8 without control change; AUT-388 proposed. No agent added or removed |
 | 2026-12-15 08:21 | `aia` | §12: block «The hard rule and the contract end»: AUT-389 proposed as a precondition for evaluating Engine 2 ranking. No agent added or removed |
+| 2026-12-15 14:20 | `aia` | §12: added the control «a tightened Engine 1 rule re-checks existing takes once at delivery» (AUT-390). No agent added or removed |
