@@ -31,17 +31,17 @@ describe("FIELD-ASSESS-COUNT", () => {
     expect(logEvent).not.toHaveBeenCalled();
   });
 
-  it("nothing open: no line and no log line", async () => {
-    rpc.mockResolvedValue({ data: [{ open_count: 0, first_record_id: null }], error: null });
+  it("nothing open (no row): no line and no log line", async () => {
+    rpc.mockResolvedValue({ data: [], error: null });
     expect(await getMyAssessmentsToConfirm()).toEqual({ count: 0, firstId: null });
     expect(logEvent).not.toHaveBeenCalled();
   });
 
   it.each([
-    ["a database timeout", { data: null, error: { code: "57014", message: "canceling statement" } }, { code: "57014" }],
-    ["an answer without a row", { data: [], error: null }, {}],
-  ])("%s: no line, the page stays, one log line with a fixed code", async (_name, answer, fields) => {
-    rpc.mockResolvedValue(answer);
+    ["a database timeout", { code: "57014", message: "canceling statement" }, { code: "57014" }],
+    ["a lost connection", { code: "", message: "fetch failed" }, {}],
+  ])("%s: no line, the page stays, one log line with a fixed code", async (_name, error, fields) => {
+    rpc.mockResolvedValue({ data: null, error });
     expect(await getMyAssessmentsToConfirm()).toEqual({ count: 0, firstId: null });
     expect(logEvent.mock.calls).toEqual([["error", "assessment.to_confirm_load_failed", fields]]);
   });

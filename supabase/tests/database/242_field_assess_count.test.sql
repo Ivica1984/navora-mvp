@@ -42,11 +42,13 @@ create function pg_temp.before(p_user uuid) returns jsonb language sql as $$
            (array_agg((x.r ->> 'id')::uuid order by (x.r ->> 'assessment_date')::date, (x.r ->> 'created_at')::timestamptz))[1]
              as first_record_id
     from (select jsonb_array_elements(t.records) as r from public.team_case_assessments() t) x
-    where (x.r ->> 'assessor_is_me')::boolean and x.r ->> 'state' = 'unconfirmed' and x.r ->> 'superseded_by' is null $q$) $$;
+    where (x.r ->> 'assessor_is_me')::boolean and x.r ->> 'state' = 'unconfirmed' and x.r ->> 'superseded_by' is null
+    having count(*) > 0 $q$) $$;
 create function pg_temp.after(p_user uuid) returns jsonb language sql as $$
   select pg_temp.read_as(p_user, 'select * from public.my_assessments_to_confirm()') $$;
+-- The expected answer: one row, or no row at all (null) when nothing waits.
 create function pg_temp.answer(n int, first_id uuid) returns jsonb language sql immutable as $$
-  select jsonb_build_object('open_count', n, 'first_record_id', first_id) $$;
+  select case when n > 0 then jsonb_build_object('open_count', n, 'first_record_id', first_id) end $$;
 create function pg_temp.raw(p_sql text) returns text language plpgsql as $$
 begin
   execute p_sql;
@@ -92,7 +94,7 @@ select is((select array_agg(a.nm::text || ':' || format_type(a.ty, null) order b
           array['open_count:integer', 'first_record_id:uuid'], 'it returns a number and one id, nothing else');
 
 -- 1. Nothing recorded for her ------------------------------------------------------------------------------------------
-select is(pg_temp.after(pg_temp.u('p')), pg_temp.answer(0, null), 'no record: one row with 0 and no id');
+select is(pg_temp.after(pg_temp.u('p')), pg_temp.answer(0, null), 'no record: no row');
 
 -- 2. The mixed fixture on case 208 -------------------------------------------------------------------------------------
 select pg_temp.rec(1, '208', '101', 5, 30, 'p', 'k');        -- open, same date as 2, entered later

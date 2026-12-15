@@ -38,15 +38,15 @@ export async function getAssessmentInstruments(): Promise<Instrument[]> {
  * ASM1-C1 (UXR-59): how many records name the signed-in nurse and wait for her confirmation, and the oldest one, for her
  * "Zu erledigen" row on /field. FIELD-ASSESS-COUNT (ADR-254): public.my_assessments_to_confirm() returns only this number
  * and id, the same as recordsToConfirm() over her team_case_assessments() (pgTAP 242); nothing is counted for anyone else.
- * A failed read shows no line rather than breaking her day view; the log line names it.
+ * No row means that nothing waits. A failed read shows no line rather than breaking her day view; the log line names it.
  */
 export async function getMyAssessmentsToConfirm(): Promise<{ count: number; firstId: string | null }> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.rpc("my_assessments_to_confirm");
-  const row = data?.[0];
-  if (error || !row) {
+  if (error) {
     logEvent("error", "assessment.to_confirm_load_failed", errorFields(error));
     return { count: 0, firstId: null };
   }
-  return { count: row.open_count, firstId: row.first_record_id };
+  const row = data?.[0];
+  return { count: row?.open_count ?? 0, firstId: row?.first_record_id ?? null };
 }

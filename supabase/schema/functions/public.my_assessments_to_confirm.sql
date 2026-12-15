@@ -20,10 +20,11 @@ AS $function$
       and not private.assessment_confirmed(r.id)
       and not private.assessment_withheld(r.id)
   )
-  select (select count(*)::integer from mine),
-         (select m.id from mine m order by m.assessment_date, m.created_at, m.id limit 1);
+  select count(*)::integer, (array_agg(m.id order by m.assessment_date, m.created_at, m.id))[1]
+  from mine m
+  having count(*) > 0;
 $function$;
 
 revoke all on function public.my_assessments_to_confirm() from public, anon, authenticated, service_role;
 grant execute on function public.my_assessments_to_confirm() to authenticated;
-comment on function public.my_assessments_to_confirm() is 'ASM1-C1 / FIELD-ASSESS-COUNT (ADR-254): the number of assessment records that name the caller as assessor and wait for her confirmation, and the id of the oldest. Her own records only (auth.uid(), no parameter); the same records as team_case_assessments() shows her (pgTAP 242). Never a count for another person.';
+comment on function public.my_assessments_to_confirm() is 'ASM1-C1 / FIELD-ASSESS-COUNT (ADR-254): the number of assessment records that name the caller as assessor and wait for her confirmation, and the id of the oldest; no row when none waits. Her own records only (auth.uid(), no parameter); the same records as team_case_assessments() shows her (pgTAP 242). Never a count for another person.';

@@ -8,8 +8,8 @@
 -- to; her access has not ended. State and withheld come from the same helpers, so there is one rule for each.
 -- The same first record: oldest assessment date, then oldest entry. Only for a full tie the id decides.
 --
--- No parameter: the caller comes from auth.uid(), so nobody can ask for another person's count. A person without open
--- records, without a session or with ended access gets the same one row: 0 and null.
+-- No parameter: the caller comes from auth.uid(), so nobody can ask for another person's count. One row when something
+-- waits for her, no row otherwise: after her access ended every read model returns zero rows (LEAVE1-3, pgTAP 074).
 -- New function only: no table, policy, existing function or existing grant changes. Idempotent (create or replace).
 -- Way back: revert the app commit; the unused function can stay. Fixed rule, no AI. Synthetic data.
 
@@ -29,12 +29,13 @@ as $$
       and not private.assessment_confirmed(r.id)
       and not private.assessment_withheld(r.id)
   )
-  select (select count(*)::integer from mine),
-         (select m.id from mine m order by m.assessment_date, m.created_at, m.id limit 1);
+  select count(*)::integer, (array_agg(m.id order by m.assessment_date, m.created_at, m.id))[1]
+  from mine m
+  having count(*) > 0;
 $$;
 
 comment on function public.my_assessments_to_confirm() is
-  'ASM1-C1 / FIELD-ASSESS-COUNT (ADR-254): the number of assessment records that name the caller as assessor and wait for her confirmation, and the id of the oldest. Her own records only (auth.uid(), no parameter); the same records as team_case_assessments() shows her (pgTAP 242). Never a count for another person.';
+  'ASM1-C1 / FIELD-ASSESS-COUNT (ADR-254): the number of assessment records that name the caller as assessor and wait for her confirmation, and the id of the oldest; no row when none waits. Her own records only (auth.uid(), no parameter); the same records as team_case_assessments() shows her (pgTAP 242). Never a count for another person.';
 
 revoke all on function public.my_assessments_to_confirm() from public, anon, authenticated, service_role;
 grant execute on function public.my_assessments_to_confirm() to authenticated;
