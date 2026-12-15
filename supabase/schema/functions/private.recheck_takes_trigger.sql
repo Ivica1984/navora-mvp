@@ -18,6 +18,30 @@ begin
       perform pg_advisory_xact_lock(hashtextextended('order_take_member:'
                 || greatest(new.responsible_user_id, new.covered_by)::text, 0));
     end if;
+    -- VISIT-STEP-RECHECK (#2623): a status step of an unchanged visit that stays open, or is completed, cannot lower any
+    -- step of her takes: order_member_step_on reads the status only as «open or not», and take_visit_under_way only gains
+    -- protection. A positive list: every other write re-checks, in particular a step to cancelled or back to planned,
+    -- which ends the protection of CGR-244. Only the re-check is left out: the person lock is taken as before (CGR-255).
+    if tg_op = 'UPDATE' then
+      if old.status in ('planned', 'on_the_way', 'started', 'paused')
+         and new.status in ('on_the_way', 'started', 'paused', 'completed')
+         and new.responsible_user_id is not distinct from old.responsible_user_id
+         and new.covered_by is not distinct from old.covered_by
+         and new.order_take_id is not distinct from old.order_take_id
+         -- every column private.visit_interval reads
+         and new.visit_date is not distinct from old.visit_date
+         and new.time_start is not distinct from old.time_start
+         and new.time_end is not distinct from old.time_end
+         and new.planned_minutes_a is not distinct from old.planned_minutes_a
+         and new.planned_minutes_b is not distinct from old.planned_minutes_b
+         and new.planned_minutes_c is not distinct from old.planned_minutes_c then
+        if coalesce(new.responsible_user_id, new.covered_by) is not null then
+          perform pg_advisory_xact_lock(hashtextextended('order_take_member:'
+                    || coalesce(new.responsible_user_id, new.covered_by)::text, 0));
+        end if;
+        return null;
+      end if;
+    end if;
     perform private.recheck_member_takes(new.responsible_user_id);
     perform private.recheck_member_takes(new.covered_by);
   elsif tg_table_name = 'team_memberships' then
