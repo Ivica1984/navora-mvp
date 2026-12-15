@@ -4,6 +4,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { Database } from "./database.types";
 import { getSupabaseEnv } from "./env";
+import { createReadRetryFetch } from "./read-retry";
 
 /**
  * Supabase client bound to the signed-in user's session cookies.
@@ -16,6 +17,8 @@ export async function createSupabaseServerClient() {
   const { url, key } = getSupabaseEnv();
 
   return createServerClient<Database>(url, key, {
+    // READ-RETRY: a listed read is repeated once when the connection was lost; a write never.
+    global: { fetch: createReadRetryFetch() },
     cookies: {
       getAll() {
         return cookieStore.getAll();
