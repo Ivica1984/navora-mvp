@@ -21,7 +21,7 @@ Answer to the order of `po` on [#2623](https://github.com/Ivica1984/navora-mvp/i
 | `field_reports` | 60 | 32 |
 | `field_visits` | 33 | 42 |
 | `my_take_invoice_state`, 12 calls | 28 | 10 |
-| nine others together | 53 | |
+| ten others together | 53 | |
 | **Sum** | **588** | |
 
 **Not in the sum:** `my_signals` (it writes, so it could not run read-only; its cost on a quiet host is UNKNOWN) and a few small reads.
