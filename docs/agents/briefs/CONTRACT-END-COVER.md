@@ -83,3 +83,14 @@ Synthetic data only.
 - Covered visits (`covered_by`), unless the probe shows the same fault there: then report, do not build.
 
 Way back: the previous function bodies and removal of the trigger.
+
+## PO amendment 2026-12-15 22:39 (answers to `eng` on [#2655](https://github.com/Ivica1984/navora-mvp/pull/2655))
+
+1. **Build order:** the build runs now, before the TEAM hand-over (FE-169). This replaces «The build starts after the one TEAM hand-over» above. The merge does not wait for the hand-over either: it is a part-merge, not an acceptance, once both gates are `clear` and `PO_MERGE_PROCESS.md` §4 holds.
+2. **Staging path (Integration, point 6): not a merge condition.** The path needs an administrator of Testorganisation S, and staging has none. This is a known limit with the named follow-up **STG-CEC-ADMIN**: create the account, then add the path in its own PR. Until that path has run green on staging, the package is «merged, not delivered» (FE-138), and nobody calls the flow verified on staging. The path joins `full=yes` only once its account works, so it cannot hold up R6. Before the founder is asked for anything, `eng` writes down the exact steps, including how the account is created without a public password.
+3. **Contract read once per member and call:** the criterion stays the aim. The figure of about 0.05 ms per read does not show what `/team` pays, because the number of reads grows with offers times members. The ready report therefore states, for the team's offer list at a data volume like staging's, the number of reads and the time before and after. If the added time is at most 5 % of that read, `po` accepts the deviation. Otherwise the contract is read once per member and call before the gates start. (5 % is a product limit set by `po`, not a clinical rule.)
+4. **Lock crossing with «Ich kann nicht»:** goes to `TAP-LOCK-ORDER` as a second pair (order row and person), not into this PR. `eng` found no half-saved state and a retry works; the criterion «no deadlock» covers a take, and that holds. `cra` sees this at the gate.
+5. **Evening skips:** `bk-f-invoice` and `durchgang-ambulant` must run green, not skipped, on the head named in the ready report.
+6. **For `uxa` at the gate:** the card would say «nach deinem Vertragsende» also for a contract that **starts** after the shift. By `eng`'s code reading no command can cause this today.
+
+The other criteria and the gates (`cra`, `uxa`) are unchanged.
