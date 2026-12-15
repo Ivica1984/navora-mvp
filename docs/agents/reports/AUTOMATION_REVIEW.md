@@ -31,6 +31,77 @@
 
 ---
 
+## 2026-12-15 20:20 CET · aia review 183: contract input for HEIM-UNDO-TAKEOVER, which `po` asked for before any approval: a home can take back a wrongly adopted month with one fixed rule, because the run record already stores which shifts it saved (AUT-391, medium; tried locally); one trap named: a shift with an external order cannot be refilled by the planner afterwards; FIELD-ASSESS-COUNT and SMK-ORDER read: supported; no `high` finding
+
+**Read:**
+- `recovery/main` at `324d3dae` (PO 19:39), merged into this branch. Merged since review 182: READ-RETRY (#2637), FIELD-ASSESS-COUNT (#2645), role docs. Newest founder decision: FE-168. No gate window names `aia`.
+- `R6_CAUSES_2026-12-15.md` §E, `FIELD_LOAD_COST_2026-12-15.md`, *Active now* 17:39 and 19:39, #2623, #2650 (brief and description; I did not compare the spec file myself), the new function `my_assessments_to_confirm`.
+- Code for the home plan: `institution_apply_proposal`, `institution_apply_draft`, `institution_unassign_staff`, `institution_apply_replacement`, `institution_prepare_gap_order`; migrations 0159, 0162, 0175; `/heim`.
+
+**Run by me (local, not CI):** `scripts/local-pg16-db.sh` (PostgreSQL 16, 229 migrations, synthetic seed). One scenario on the fixture of pgTAP 193 with a trial of the proposed rule, rolled back. pgTAP 193, 198 and 242 passed. I did not run the full pgTAP suite. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read.
+
+### 1. AUT-391 (medium): taking back an adopted month
+
+- **Step and role:** planning in the nursing home; home lead and planner.
+- **Today (IMPLEMENTED):** taking over a month is one action. Taking it back is one removal per shift. `eng` counted 133 in one smoke run on synthetic data. At 5 to 10 seconds each that is about 11 to 22 minutes (**ESTIMATE**, the seconds are my assumption). How often a real home adopts a wrong month: **UNKNOWN**.
+- **Verdict: automate with a fixed rule.** No AI, no new field. `institution_draft_runs.assignment_ids` already stores every shift that the take-over saved.
+- **Proposed rule:** delete the shifts of this run that still exist and have not started. Everything else stays.
+
+| Case in the local trial (7 shifts adopted) | Result of the rule |
+|---|---|
+| Four shifts untouched since the take-over | removed |
+| Shift placed by hand before the take-over | stays |
+| Shift removed and placed again by hand | stays (new id) |
+| Replacement after an absence | stays (new id) |
+| Shift already removed by hand | nothing to do |
+| Rule run a second time | removes 0 |
+| Prepared external order | the rule does not touch it |
+
+**`po`'s three open questions:**
+1. **Shifts changed since:** they stay, because a person decided them. The dialog says how many are removed and how many stay.
+2. **External orders:** they stay. Withdrawing an order is its own decision, because a team may already have taken it. **The trap:** in the trial a shift needed two people, one was planned and one place had an order. After the take-back both places were open, but the planner refused the shift (`cell_has_order`) and a second order was refused (`already_ordered`). Only placing someone by hand worked. The dialog must list these shifts, or they stay short-staffed and easy to miss.
+3. **Audit trail:** one event for the take-back with the run id, who, when and the removed shifts. The run record stays and is marked as taken back.
+
+**Two more points for the contract:**
+- The old proposal still answers «schon übernommen (7 Dienste)» after the take-back. It must say that it was taken back and offer a new proposal.
+- A take-back is the clearest sign that a proposal was wrong. Count it per home in the correction rate, never per person.
+
+**Testable criteria (proposal):**
+- [ ] The seven cases above, as pgTAP. A shift that has started is never removed (I did not try this case).
+- [ ] Only the lead and the planner of this home, as for the take-over; ended access and another home are refused.
+- [ ] Before saving: the number removed, the number that stays, and each shift with an active external order that will need a person by hand.
+- [ ] If the plan changed after the dialog was shown, nothing is saved and the dialog shows the new numbers.
+- [ ] Two sessions: take-back against a hand change, a replacement and an external order on the same shift. No deadlock, no lost hand change.
+
+**Gates (proposal, `po` decides):** `cra` (open shifts after the take-back), `uxa` (the dialog). Order as `po` set it: after the TEAM hand-over. Smoke path 18 could then use the action and stop causing that load; paths 7, 8 and 13 still test the single removal.
+
+### 2. FIELD-ASSESS-COUNT (#2645, merged): supported
+
+- It removes computation and sends less health data to the page: a number and one id instead of the assessments of all cases. `eng` measured 217 ms before and 2 ms now for this read (database time only).
+- It counts only the nurse's own open confirmations, never another person's. No step, field or approval is added.
+- A failed read still looks like «nothing to confirm». The brief places that in FIELD-DEGRADE; I will check it there. No new finding.
+
+### 3. SMK-ORDER (#2650, open): supported
+
+- Test order only, no care step, no AI. No finding.
+
+### 4. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-391 | Planning in the nursing home (adopted month); lead, planner | One removal per shift, 133 in one synthetic run (`R6_CAUSES` §E); 11 to 22 minutes (ESTIMATE). Local trial on `324d3dae` | Rule: take back the run's own shifts that still exist and have not started; list shifts with an active external order | L | stage 0; `po` (contract), then `cra`, `uxa` | actions per take-back (133 → 1 plus confirmation); take-backs per adopted proposal, per home | medium | none (comment on #2623) |
+
+**Advanced:** AUT-390. `po` added both criteria to the CONTRACT-END-COVER brief (14:39). It stays open until the package is merged with CI green.
+
+**Closed with evidence:** none.
+
+**Open from earlier:** AUT-389, AUT-388, AUT-387, AUT-386, AUT-384, AUT-380, AUT-353, AUT-352, AUT-345, AUT-344, AUT-339, and the `high` issues #912 (AUT-54), #940 (AUT-61), #1030 (AUT-80), #1235 (AUT-117).
+
+### 5. Stage tracking and map
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. Entry conditions are unchanged (AUT-344, AUT-345, AUT-352).
+- Bottleneck map v8 (review 180) stands; next refresh 2026-12-22. Rank 1 stays documentation per visit (ESTIMATE). AUT-391 goes into the nursing-home planning row at that refresh.
+
 ## 2026-12-15 14:20 CET · aia review 182: CONTRACT-END-COVER brief read: it takes over both parts of AUT-389 and adds no step when no shift is affected, supported; one low finding: takes already past a recorded contract end stay blocked after the rule ships, unless the delivery re-checks them once (AUT-390, reproduced locally); its open question on covered visits answered: not the same fault; READ-RETRY (#2637) read: supported, no care step, no challenge; no `high` finding
 
 **Read:**
