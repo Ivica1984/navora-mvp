@@ -24,11 +24,12 @@ const teamWindows = () => TIME_WINDOWS.filter((w) => !w.paths.includes("path 3")
 const team = <T extends { paths: string[] }>(o: T[]) => o.filter((w) => !w.paths.includes("path 3"));
 
 describe("the day window table", () => {
-  it("path 23 has one window 02:20–21:10, path 24 (TEAM-2) one 02:20–20:50, path 25 (TEAM-AUTOPLAN-1) one 02:20–20:30, path 26 (TEAM-AUTOPLAN-3) one 02:20–20:10; their paths are the last tests of the serial file", () => {
+  it("path 23 has one window 02:20–21:10, path 24 (TEAM-2) one 02:20–20:50, path 25 (TEAM-AUTOPLAN-1) one 02:20–20:30, path 26 (TEAM-AUTOPLAN-3) one 02:20–20:10; their paths stand together in the serial file, right before path 18 (SMK-ORDER)", () => {
     // STG-SMK-P3-WINDOW: path 3 (00:30–23:10) is the one window of a middle path; its own tests are in stg-smk-p3-window.test.ts.
     expect(TIME_WINDOWS.map((w) => [w.paths, w.fromMinute, w.toMinute])).toEqual([[["path 3"], 30, 1390], [["path 23"], 140, 1270], [["path 24"], 140, 1250], [["path 25"], 140, 1230], [["path 26"], 140, 1210]]);
     const paths = teamWindows().flatMap((w) => w.paths);
-    expect(titles.slice(-paths.length).map((t) => t.split(":")[0])).toEqual(paths);
+    const end = titles.findIndex((t) => t.startsWith("path 18: "));
+    expect(titles.slice(end - paths.length, end).map((t) => t.split(":")[0])).toEqual(paths);
   });
   it("the window lies inside what durchgangSlots accepts, with ≥ 45 minutes left for paths 1–22 before its end", () => {
     const [w] = teamWindows();
