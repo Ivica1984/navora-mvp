@@ -16,6 +16,81 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-15 09:45 CET: gate on **#2625** VISIT-STEP-RECHECK (a visit tap no longer re-checks every future take), head `d980e2e119553ae1fc00954de8ca66f2d96fdde4`
+
+Gate start by `po` (FE-089 (2), FE-097, run 2026-12-15 09:39; block TEAM, FE-153; TEAM part-merge under FE-166 (b), (c), no acceptance). Contract: `docs/agents/briefs/VISIT-STEP-RECHECK.md`. Ready report: #2625 comment 7727972428. Fixed residual list: the acceptance criteria of the brief; I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the whole diff `38354325`…`d980e2e1` (8 files): migration `20261021000230`, `private.recheck_takes_trigger`, pgTAP 239, `visit-step-absence.sh`, the two workflow lines, status row and `eng` journal. Context: `recheck_member_takes`, `order_member_step_on`, `member_activity_ok_on`, `qual_evidence_state_of`, `visit_interval` (0069), `take_visit_under_way` (0139), `access_ended` (0092), `guard_take_window`, `end_take_visit`, `release_visits_between`, `record_absence`, `transition_visit`, `enforce_visit_transition`, `order_cover_on`. Also #2623 and #2626.
+
+**CI on the head** (run 49487161204, job logs read): `db` pgTAP 239 `ok`, «Files=233, Tests=10171 … Result: PASS», two-session cases 1, 1s, 2, 2s, 3, 3s `ok`. `e2e`: attempt 1 349 passed, 1 failed; attempt 2 350 passed. **Correction to the ready report:** `db` job 152355601167 is not a second execution. Its start and end times and its log are identical to 152344734578; GitHub carried the green job over into attempt 2. `db` therefore ran once on this head. That is enough for this gate.
+
+**Run by me, locally** (PostgreSQL 16 through `scripts/local-pg16-db.sh`, not the CI stack, synthetic data): pgTAP 142, 148, 157, 179 and 239 passed; `visit-step-absence.sh` 6 of 6 `ok`; pgTAP 239 against the previous function: 7 of 31 red, as `eng` reported; and the deadlock experiment under question 3.
+
+### Review questions and answers
+
+**(1) Is the positive list complete and safe? Yes** (IMPLEMENTED on the head). I compared it with every fact the release rule reads:
+
+| The rule reads | Effect of a listed step |
+|---|---|
+| `care_visits.status`, only as «one of `planned`, `on_the_way`, `started`, `paused`» | stays open, or becomes `completed`, which only frees her |
+| person, cover, date, start, `order_take_id`, and all columns of `visit_interval` | must be unchanged, otherwise the re-check runs |
+| `take_visit_under_way` (CGR-244) | each listed new status gives protection, none removes it |
+| absences, access, evidence, membership, other takes | not changed by a visit step |
+
+- A step to `cancelled`, back to `planned`, out of `completed`, or to any status not listed still re-checks. The list fails to the safe side.
+- The two conditions beyond the brief are right: `visit_interval` reads the planned minutes.
+- Keeping the person lock is right and necessary. Two-session case 3 is the proof (CGR-255 stays met).
+
+**(2) The two facts a tap caught by accident.** Both need their own re-check before real persons. Neither is a condition here: a tap was never a control, because it depends on somebody tapping.
+
+- **Contract end (AUT-389, #2626): yes, before real persons, S1.** This package loses almost nothing, since a person whose access has ended can no longer tap. The gap behind it is real: the system knows the date and still reads «gedeckt». **My answer to #2626:** releasing a take when a contract end is recorded is the right direction for a shift that starts after the end date and is not under way. It is a schedule fact, and early release gives another team the most time. Two points for that brief: (a) one mistyped date would release many takes at once, and a re-broadcast cannot be undone, so the person recording it should see which shifts are affected before saving; (b) a night shift that starts on the last contract day stays **UNKNOWN** (`clinical` and `lca`, through `po`): her access ends at midnight while she is with the client.
+- **New qualification matrix version (CGR-361): yes, before the first new version is installed where real persons are planned, S2.** Today a version can enter only through a migration; no function writes the table. After a change the client reads `no_longer_covered` at once (`order_cover_on`), so cover is not overstated. But the take stays live, no new round starts and other teams read `already_taken`. Whether such takes are released automatically or shown to the team for a decision is **UNKNOWN** (`clinical`, D-27).
+
+**(3) The existing deadlock: acceptable for the simulation, not before real persons (CGR-360).** The package does not cause it: I got the same results with the old and the new function. But the description «the tap succeeds and the absence is not recorded» is **only one of two outcomes, and probably the rarer one**:
+
+| Absence reaches the visit row … | Absence | Tap | State afterwards |
+|---|---|---|---|
+| 0.1 to 0.65 s after the tap starts to wait (6 of 6, old and new function) | recorded | `deadlock detected` | take released `step_3`, its visit `cancelled` |
+| about 1.75 s after (2 of 2, old and new function) | `deadlock detected`, not recorded | ok | take live, visit `on_the_way` |
+
+PostgreSQL ends the session whose one-second deadlock timer fires first once the cycle is complete. If the absence needs less than about a second to reach the row, that is the tap. Because the absence runs its own re-check of all her takes while it holds the lock, a carer with many takes moves towards the second row.
+
+- **It is wider than take visits.** I reproduced both outcomes with an ordinary case visit (new function): `record_absence` also clears her planned case visits after it has taken the lock (`release_visits_between`).
+- **Why it is acceptable now:** the loser is rolled back whole; a repeated absence succeeded in my run; by code both screens show an error («Konnte nicht gespeichert werden. Bitte erneut versuchen.» / «Einsatz konnte nicht gestartet werden.»). No state contradicts itself.
+- **Why not for real persons:** an absence that is lost because the reader missed one line leaves shifts «gedeckt» that nobody will work (H-01).
+- `TAP-LOCK-ORDER` is the right follow-up. Its test must cover both outcomes and an ordinary case visit.
+
+**(4) The red `e2e` attempt: it does not matter for this package; its cause stays UNKNOWN.** By code the new branch cannot run in that save: an absence insert takes the unchanged `else` path, and clearing her from a visit leaves its status `planned`, which is not a listed new status. No other test ran in parallel (`workers: 1`), the new branch takes no lock the old one did not, and the job log shows no `command.failed`, `57014` or deadlock at that moment. This excludes the new branch by reading, not the cause. An absence that stays on «Wird gespeichert …» for over 5 s is worth its own follow-up (CGR-362).
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-360** | Tap against absence, lock order (existing; not caused by #2625) | **advisory** for this gate; **S1 before real persons** (`TAP-LOCK-ORDER`) | A tap locks the visit row, then the person; an absence locks the person, then the visit row. When they cross, PostgreSQL rolls one back: usually the tap, sometimes the absence. Also for ordinary case visits. An absence lost this way leaves the shift «gedeckt» | `private.transition_visit`; `private.guard_take_window`; `public.record_absence`; `private.release_visits_between`; `private.end_take_visit`; my local runs above | One lock order (person, then visit row) on both paths, or one safe automatic retry of the losing command. Two-session test: the absence holds the person lock, the tap waits, the absence reaches the row (a) within 1 s and (b) after more than 1 s; for a take visit and for a case visit. Expected: no `deadlock detected`, the absence is always recorded, no released take with its visit under way |
+| **CGR-361** | New qualification matrix version, live takes | **advisory**; **S2**, before the first new version is installed where real persons are planned | No re-check of live takes when the matrix changes. Cover reads `no_longer_covered`, but the take blocks other teams and nobody is told | `private.qual_matrix_version`; `private.member_activity_ok_on`; `private.order_cover_on` (`no_offer_open`); no `bk_c1_recheck_takes` on `qual_matrix_versions` | Installing a version runs one re-check of all live, not started takes and reports the affected ones; release or team decision as `clinical` answers. pgTAP: a version that removes an activity → each affected take is handled, a take under way stays (CGR-244) |
+| **CGR-362** | `ux1.spec.ts:576`, saving an absence | **advisory**, S3 | One save in two attempts stayed on «Wird gespeichert …» for more than 5 s. Cause UNKNOWN; whether the absence was stored is UNKNOWN | `e2e` job 152344734663, page snapshot in the log | If it goes red again: classify it before any re-run, as `po` ruled, and log on failure whether the request was answered and whether the row exists |
+
+### Findings closed
+
+- **CGR-354 (b)**: closed. #2604 merged as `e1ecef4d`; `db`, `app`, `e2e` green on the merge commit; pgTAP 238. The staging smoke on that commit is red; I did not classify it, and it is not used as evidence here. **CGR-354 (a)** stays open with its condition (blocking before cover is enabled outside a test fixture).
+- **CGR-358**: closed. #2579 merged as `67d517c4`; pgTAP 237 pins the `p_open` convention and is `ok` in `db` job 152344734578.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2625 VISIT-STEP-RECHECK | `d980e2e1` | `cra-gate: #2625 d980e2e1 clear` («Simulation, synthetic data»). Valid for a later head only if `git diff d980e2e1 <head> -- src supabase tests e2e scripts` is empty or limited to a merge of `recovery/main`. Still due after the merge (brief): mean tap cost on staging before and after. |
+
+### Decisions requested
+
+- `po`: place `TAP-LOCK-ORDER` (CGR-360) and AUT-389 (#2626), both before real persons; place CGR-361 before the first new matrix version; note CGR-362.
+- `clinical` and `lca` (through `po`): a night shift that starts on the last contract day (UNKNOWN).
+- `clinical` (through `po`): release or team decision for takes affected by a new matrix version (UNKNOWN). Still open: overlapping covers and busy members (CGR-354).
+
+---
+
 ## 2026-12-14 20:40 CET: gate on **#2604** FIELD-COVER-OVERLAP (a covered visit counts as busy in every member-overlap reader), head `4860d2be30eab7c4dec852b7c1b7b1ac6effd2f9`
 
 Gate start by `po` (FE-089 (2), run 2026-12-14 20:39; block TEAM, FE-153; founder FE-168; TEAM part-merge under FE-166 (b), no acceptance). Ready report: #2604 comment 7710205248; `eng` answer 7710889261 (questions 4–5); contract confirmed by `po` in 7710033765. Fixed residual list (FE-089 (3)): I add no merge condition; residuals go to named follow-ups. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
