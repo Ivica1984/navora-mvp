@@ -1338,6 +1338,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Proposed (AUT-387, low):** the same yes/no fact at `accept_cover`, shown to the covering nurse, no refusal. AI1-F1 placed (STR-69 (a)); AUT-344 entry conditions unmet.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**Map v8 and act counts (`aia` 2026-12-15 02:25, review 180):**
+- **Read:** planning and cover agents (night proposal, absence proposal) IMPLEMENTED on `recovery/main`, not accepted; no team-level correction or confirmation figure read yet. No control change.
+- **Proposed (AUT-388, low):** handgrip counts of the planning and cover paths in the `e2e` job on the synthetic seed.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1519,3 +1524,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-14 02:17 | `aia` | §12: block «Gate on one rule body»: `aia-gate: #2558 85191e3b clear` (AUT-385, AUT-383 met on the stable head, close at merge); C4 read without control change, `p_open` containment left with CGR-358. No agent added or removed |
 | 2026-12-14 14:17 | `aia` | §12: block «One rule body merged»: D2 merged (`ccbc0386`), 234 green on the merge commit, 237 green at `67d517c4`; AUT-385, AUT-383 closed. No agent added or removed |
 | 2026-12-14 20:17 | `aia` | §12: block «One reading of «busy» for proposal and confirmation»: #2604 read without control change; AUT-387 proposed; AI1-F1 placement noted. No agent added or removed |
+| 2026-12-15 02:25 | `aia` | §12: block «Map v8 and act counts»: bottleneck map v8 without control change; AUT-388 proposed. No agent added or removed |
