@@ -94,3 +94,20 @@ Way back: the previous function bodies and removal of the trigger.
 6. **For `uxa` at the gate:** the card would say «nach deinem Vertragsende» also for a contract that **starts** after the shift. By `eng`'s code reading no command can cause this today.
 
 The other criteria and the gates (`cra`, `uxa`) are unchanged.
+
+## PO amendment 2026-12-15 23:39 (offer list: the check on taken shifts; answer to `eng` on [#2655](https://github.com/Ivica1984/navora-mvp/pull/2655#issuecomment-7752159257))
+
+**Decision: yes.** This PR may also leave out the check «could the signed-in person take this shift» (`caller_free` in `team_order_offers`) for shifts her team already holds. This replaces point 3 of the 22:39 amendment: reading the contract once per member and call is no longer required here.
+
+Reason: `eng` measured +6.8 % on the offer list, above the 5 % limit, and 643 of 685 checks are for shifts already taken. `po` read the code on `recovery/main`: `teamOfferView` returns before it uses `caller_free` on a taken or released row, and no other file in `src/` reads the field. The measurement itself is from `eng` (local, synthetic); `po` did not repeat it.
+
+Conditions:
+1. **Only this one value changes.** For a taken row the function returns «not checked» (empty, `null`), never «no»: an unchecked answer must not read as a refusal. Open and released rows stay as they are.
+2. **No protection is removed.** `take_order`, the candidate list, the release check (`recheck_member_takes`) and the rules of `order_member_step_on` stay untouched by this change.
+3. **Tests:** the new expectation in pgTAP 230 test 11 names the reason. Where 180, 234 or 236 compare with an old function, only `caller_free` on taken rows may be left out of the comparison; every other value and every open row stay compared. One test proves that a taken row is «not checked» and that an open row still says both «free» and «not free».
+4. **Figure in the ready report:** the whole list, before the package against the final head, same data. Accepted if the final head is not slower than before the package. The added cost per open offer is named too, because a real team has few taken shifts and gains less.
+5. **For `cra` at the gate:** the changed expectation is listed as its own review question.
+
+The staging effect is UNKNOWN until a smoke has run; the change is no proof that R6 turns green.
+
+**STG-CEC-ADMIN:** the steps in `docs/engineering/STG-CEC-ADMIN_STEPS.md` are accepted as the plan: two accounts, created only if the secret exists, and `pflegebs.test` never gets a contract end. `po` asks the founder for the secret only after this PR and the account script are merged.
