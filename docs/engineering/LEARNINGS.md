@@ -27,6 +27,19 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-15 / SMK-P24-BUSY, `staging-smoke` 49481438697 Job 152333624273 (Pfad 24)] Gelernte Lektion: Eine Korrektur an einem Smoke-Pfad gilt auch für seine Geschwister
+- **Was war das Fehlerbild?** Pfad 24 plante die Abklärung 08:40–09:25 in die laufende Übernahme der Pflegekraft (08:50–09:00, aus Pfad 3 desselben Laufs). `plan_visit` lehnte korrekt ab; der Smoke meldete nur «weder gespeicherter Zustand noch Hinweiszeile».
+- **Was war die technische Ursache?** SMK-P23 (b) hatte genau diesen Fehler am 2026-12-11 nur in Pfad 23 behoben. Die Pfade 24 bis 26 riefen weiter `durchgangSlots()` ohne Blick auf ihre belegten Zeiten auf und gaben die Ablehnung des Formulars nicht an `guardedStored` weiter.
+- **Die verbindliche Lösungsregel ab jetzt:** Wer einen Fehler in einem Smoke-Pfad behebt, sucht im selben Paket alle Pfade mit demselben Aufruf (`grep`) und behebt sie mit oder nennt sie im PR als offen. Ein Speichern über ein Formular gibt `guardedStored` immer dessen `command-error` mit.
+- **Abgesichert durch:** `tests/unit/smk-p24-busy.test.ts` (Pfade 24 bis 26); für künftige Pfade OPEN.
+
+### [2026-12-15 / VISIT-STEP-RECHECK #2625, `ci` 49487161204 Job 152344734663 (`e2e`)] Gelernte Lektion: Ein einmal roter `e2e`-Fall gehört mit dem gespeicherten Zustand festgehalten
+- **Was war das Fehlerbild?** `ux1.spec.ts:576` (Abwesenheit speichern) zeigte nach 5 s noch «Wird gespeichert …»; der zweite Versuch war grün (350 von 350).
+- **Was war die technische Ursache?** UNKNOWN. Nach Codelesung von `cra` erreicht das Speichern einer Abwesenheit den neuen Zweig des Pakets nicht (CGR-362).
+- **Die verbindliche Lösungsregel ab jetzt:** Wird derselbe Fall wieder rot, wird vor einem Re-run klassifiziert und zusätzlich festgehalten, ob die Abwesenheit gespeichert wurde.
+- **Arbeitsweise (Punkt 8):** Diese Lektion fehlte auf dem Paketbranch, und die Bereitmeldung hatte keine Zeile «Lektionen:» (Regel 2 und 6, zum zweiten Mal nach #2579). Die Bereitmeldung nannte zudem `db` als zweimal gelaufen; der zweite Job war eine Kopie des ersten. Ab jetzt gilt ein Job nur als weiterer Lauf, wenn Start- und Endzeit verschieden sind.
+- **Abgesichert durch:** OPEN.
+
 ### [2026-12-14 / FIELD-57014c-C4 Staging-Bericht #2563, `staging-smoke` 49221237793 Job 151423328259] Gelernte Lektion: «0 × `57014`» nur aus dem Smoke-Joblog ist keine Aussage über den Server
 - **Was war das Fehlerbild?** Mein C4-Staging-Bericht (#2563, 07:09-Lauf) meldete «0 × `57014` im ganzen Joblog» und las Pfad 23 ✘ als Fehler «auf der Seite», weil `field_visits` die Zeile in einer eigenen, späteren Abfrage lieferte. Der 09:09-Lauf fand im Render-App-Log von `navora-staging` einen `57014`-Burst 06:32:04–06:32:15 UTC über 7 Reader des `/field`-Ladens der Assistenz (u. a. `field_visits`); `field_since_last` warf, die Fehlerseite wurde gerendert, keine Karte. Dieselbe falsche Aussage («keine Timeouts») ging per Push an den Founder.
 - **Was war die technische Ursache?** Der Smoke-Joblog zeigt nur, was der Browser sieht; Server-Fehler einer Server-Komponente erscheinen dort nicht als `57014`. Eine spätere Einzelabfrage beweist nur die Daten, nicht die Antwortzeit unter Last im Smoke-Fenster.
