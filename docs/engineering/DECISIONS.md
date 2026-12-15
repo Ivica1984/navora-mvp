@@ -5312,3 +5312,20 @@ Full text, measurements and labels: [`STG-DB-57014_MEASUREMENT.md`](STG-DB-57014
 - **Limits:** `/team` still needs the large read. No effect on R6 is shown. A failed read still looks like «nothing to confirm»; that belongs to FIELD-DEGRADE (brief, Out of scope).
 - **Way back:** revert the app commit; the unused function can stay.
 - **AI label:** none; fixed rule.
+
+### ADR-255 — CONTRACT-END-COVER: a recorded contract end releases the shifts after it, once the administrator has confirmed them (PROPOSED, `eng` 2026-12-15, live session with the founder, branch `feature/contract-end-cover`; brief `docs/agents/briefs/CONTRACT-END-COVER.md`, approved by `po` 2026-12-15 12:42 and 14:39)
+
+- **Problem (reproduced, #2634):** a carer took a shift, then her contract end was recorded before it. The client still read «gedeckt», and no other team could take the shift until an hour before the start.
+- **Eligibility:** `private.order_member_step_on` asks the existing rule (`private.adm2_in_contract`, ADM2-11) for the day each visit block starts on, the same day `write_take_visit` stores. Outside: step 3, the same step as an absence or an overlap, so a stored step never names the cause.
+- **Release:** the existing trigger `bk_c1_recheck_takes` now also fires on `member_contract_events`. No second release path.
+- **Confirmation in the database:** `set_member_contract_end` has a new optional argument with the confirmed takes. If shifts would be released and the list is not exactly the same, nothing is saved and the list comes back. The person lock comes before the list, so a take in flight is waited for and then listed.
+- **Her own reason:** `take_released_contract`, read only by herself.
+- **Deviation found and closed:** the code comments say that the reason reaches nobody else. In fact every team member could read `care_visits.system_end_reason` directly, also `take_released_absence`. The column is no longer granted to `authenticated`; `field_visits` gets it from `private.take_visit_places`, which returns only the caller's own take visits. No app code read the column directly.
+- **Second fault found and closed:** one command that released several takes offered some orders again more than once (measured in pgTAP 240: rounds 2, 3 and 4 instead of 2, 2, 2). Cause: a released take cancels its visit, and that write re-checks the same person inside the running loop. `private.recheck_member_takes` now skips takes that are already released. By code reading this also applied to an absence over several shifts.
+- **Delivery (AUT-390):** migration 0232 runs the re-check once for members with a recorded end who hold a live take.
+- **Rejected:** a step of its own for the contract (visible to the team in `order_takes.release_reason`); a check only on the screen (a second session could change the list); deriving the reason when the card is read (it would change when the end is moved later).
+- **Cost:** one contract read per eligibility check, a second one only for a split shift whose second block starts on another day. Measured locally: about 0.05 ms per check (20 000 calls in 1.0 s); the whole check took 0.5 to 0.6 ms in the earlier trial (#2626).
+- **What disappears for people:** the phone search an hour before the start. One extra step for the administrator, only when shifts are affected.
+- **Limits:** the notice names every take the command released, also one that fell for another reason in the same re-check. A night shift that starts on the last contract day is unchanged (UNKNOWN, `clinical`, `lca`). The staging smoke path needs an administrator account of Testorganisation S, which does not exist on staging.
+- **Way back:** re-apply the previous function files, the previous constraint and the column grant, and drop the trigger, in one migration. Released takes stay released.
+- **AI label:** none; a fixed date rule.

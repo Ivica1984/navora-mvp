@@ -36,7 +36,7 @@ AS $function$
          case when v.suspended_at is not null then
            (select e.reason_code from public.case_lifecycle_events e where e.case_id = v.case_id and e.kind = 'pause'
             order by e.created_at desc limit 1) end,
-         v.system_end_reason,  -- BK-E1B-R (CGR-242 (c))
+         tp.end_reason,  -- BK-E1B-R (CGR-242 (c)); CONTRACT-END-COVER: no app role reads the column, only she gets it here
          v.order_take_id is not null,  -- BK-E1B-F (UXR-237, UXR-239)
          v.visit_date < p_date,  -- BK-E1C (CGR-257, UXR-248): carried from the previous day
          v.take_block,  -- HD-3s-F2 (ADR-229 (3)): 1 or 2 on a two-block take, NULL otherwise

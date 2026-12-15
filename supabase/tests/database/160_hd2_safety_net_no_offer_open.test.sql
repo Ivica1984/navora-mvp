@@ -152,8 +152,13 @@ select is(pg_temp.take('01', '02', 'ffff0000-0000-4000-8160-000000000004') ->> '
           'T1 takes a second order (Wed 22:00) with M2 while her access is still open');
 select is(pg_temp.cs(), 'covered', 'the client reads «gedeckt»');
 -- Her contract end is recorded after the take (Tue 17 Nov; access ends at the start of Wed 18 Nov, ADM2-13).
+-- CONTRACT-END-COVER (0232): since then recording an end releases the take at once. The safety net stays for a live take
+-- that no command released; this is reached here by writing the record with the re-check trigger off (the state of a take
+-- and an end that both existed before 0232). Every assertion below is unchanged.
+alter table public.member_contract_events disable trigger bk_c1_recheck_takes;
 insert into public.member_contract_events (organization_id, user_id, start_date, end_date, actor_id) values
   ('00000000-0000-4000-b000-000000000019', pg_temp.m('02'), null, date '2026-11-17', pg_temp.m('09'));
+alter table public.member_contract_events enable trigger bk_c1_recheck_takes;
 select set_config('navora.test_now', '2026-11-18 10:00:00+01', true);  -- the day after her contract end, before the deadline
 select is(pg_temp.cs(), 'no_longer_covered/no_offer_open',
           'no command ran, the take is still live: «nicht mehr gedeckt · kein Angebot offen» (never «gedeckt», never «läuft wieder»)');

@@ -32,6 +32,12 @@ describe("takeEndedText (CGR-242 (c))", () => {
     );
   });
 
+  it("her contract ends before the shift (CONTRACT-END-COVER), never «einen anderen Einsatz»", () => {
+    expect(takeEndedText("take_released_contract")).toBe(
+      `Die Übernahme gilt nicht mehr: die Schicht liegt nach deinem Vertragsende. ${TAIL}`,
+    );
+  });
+
   it("any other code: no reason clause", () => {
     expect(takeEndedText("take_released")).toBe(`Die Übernahme gilt nicht mehr. ${TAIL}`);
     expect(takeEndedText("something_new")).toBe(`Die Übernahme gilt nicht mehr. ${TAIL}`);

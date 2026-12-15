@@ -175,8 +175,13 @@ select is(pg_temp.cell_state(), pg_temp.client_state(), 'the plan cell and /orde
 select is(pg_temp.cell(pg_temp.fr()) ->> 'status', 'ok', 'G fills the HF slot: the cell is no longer a gap');
 select is((pg_temp.cell(pg_temp.fr()) ->> 'external_covered')::int, 1, 'one slot is covered externally');
 -- Her contract end passes before the shift, no command runs (FE-110 (b) path, pgTAP 160 §4).
+-- CONTRACT-END-COVER (0232): since then recording an end releases the take at once. The safety net stays for a live take
+-- that no command released; this is reached here by writing the record with the re-check trigger off (the state of a take
+-- and an end that both existed before 0232). Every assertion below is unchanged.
+alter table public.member_contract_events disable trigger bk_c1_recheck_takes;
 insert into public.member_contract_events (organization_id, user_id, start_date, end_date, actor_id) values
   ('00000000-0000-4000-b000-000000000019', pg_temp.u('11'), null, date '2026-11-17', pg_temp.u('09'));
+alter table public.member_contract_events enable trigger bk_c1_recheck_takes;
 select set_config('navora.test_now', '2026-11-18 10:00:00+01', true);
 select is(pg_temp.cell_state(), 'no_longer_covered/no_offer_open', 'N: «Nicht mehr gedeckt · kein Angebot offen»');
 select is(pg_temp.cell_state(), pg_temp.client_state(), 'the plan cell and /order read the same state (N)');

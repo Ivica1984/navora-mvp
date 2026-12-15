@@ -60,7 +60,11 @@ begin
   step := private.order_member_step(o.id, p_team_id, p_member_id);  -- CGR-204 (b): the fresh hard re-check
   if step < 4 then
     perform private.end_command('refused');
-    return jsonb_build_object('result', 'refused', 'reason', 'member_not_eligible', 'step', step);
+    -- CONTRACT-END-COVER: only she herself reads that her own contract is the cause; a colleague reads no cause.
+    return jsonb_build_object('result', 'refused', 'reason', 'member_not_eligible', 'step', step)
+           || case when step = 3 and p_member_id = uid
+                        and not private.order_in_contract(o.organization_id, uid, o.starts_at, o.pause_ends_at)
+                   then jsonb_build_object('own_reason', 'outside_contract') else '{}'::jsonb end;
   end if;
   insert into public.order_takes (organization_id, order_id, round, team_id, member_id, taken_by, acknowledged_at)
     values (o.organization_id, o.id, rnd, p_team_id, p_member_id, uid,

@@ -35,6 +35,12 @@ begin
     return 2;
   end if;
 
+  -- CONTRACT-END-COVER (AUT-389, ADM2-11): every visit block starts on a day of her recorded contract. Before the
+  -- availability reads: one contract read per call (a second only for a block on another day).
+  if not private.order_in_contract(o.organization_id, p_user_id, o.starts_at, o.pause_ends_at) then
+    return 3;
+  end if;
+
   -- Availability for the whole slot [start, end): her absences in any team, her open visits, and (BK-c1, AUT-130,
   -- CGR-224) her live take of ANOTHER shift order whose slot overlaps. The own order never counts.
   if exists (select 1 from public.member_absences x
@@ -82,4 +88,4 @@ end;
 $function$;
 
 revoke all on function private.order_member_step_on(p_order_id uuid, p_team_id uuid, p_user_id uuid, p_ev member_qualification_evidence[], p_version text) from public, anon, authenticated, service_role;
-comment on function private.order_member_step_on(p_order_id uuid, p_team_id uuid, p_user_id uuid, p_ev member_qualification_evidence[], p_version text) is 'FIELD-57014d D2 (b): THE eligibility rule (BK-b2 / CGR-204 (a) / ADR-196, 0133, BK-c1 0135): how far one member gets for one order (0 not active, 1 level, 2 activity, 3 availability for the whole slot incl. a live take of another overlapping order (AUT-130, CGR-224), 4 eligible), on qualification facts read once per reader call (null = read here). private.order_member_step is its wrapper. Private.';
+comment on function private.order_member_step_on(p_order_id uuid, p_team_id uuid, p_user_id uuid, p_ev member_qualification_evidence[], p_version text) is 'FIELD-57014d D2 (b): THE eligibility rule (BK-b2 / CGR-204 (a) / ADR-196, 0133, BK-c1 0135): how far one member gets for one order (0 not active, 1 level, 2 activity, 3 availability for the whole slot incl. a live take of another overlapping order (AUT-130, CGR-224) and the recorded contract (CONTRACT-END-COVER), 4 eligible), on qualification facts read once per reader call (null = read here). private.order_member_step is its wrapper. Private.';

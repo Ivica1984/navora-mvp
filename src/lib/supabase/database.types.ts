@@ -4130,7 +4130,7 @@ isOneToOne: false
 { Args: { "p_amount": number,"p_escalate_to_p1_after_hours": number,"p_exception_type": string,"p_idempotency_key": string,"p_organization_id": string,"p_priority": string }; Returns: string
                            },
 "set_member_contract_end":
-{ Args: { "p_end_date": string,"p_idempotency_key": string,"p_user_id": string }; Returns: Json
+{ Args: { "p_confirmed_takes"?: string[],"p_end_date": string,"p_idempotency_key": string,"p_user_id": string }; Returns: Json
                            },
 "set_member_qualification":
 { Args: { "p_idempotency_key": string,"p_qualification": string,"p_reason": string,"p_team_id": string,"p_user_id": string }; Returns: string
