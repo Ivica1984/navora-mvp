@@ -27,6 +27,12 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-15 / FIELD-ASSESS-COUNT #2645, Job 152630050270 (`db`)] Gelernte Lektion: Auch eine Zähl-Abfrage gibt nach Zugangsende keine Zeile zurück
+- **Was war das Fehlerbild?** pgTAP 074 Fall 25 rot: `my_assessments_to_confirm=1`. Die neue Funktion gab einer Person mit beendetem Zugang eine Zeile mit «0» zurück.
+- **Was war die technische Ursache?** LEAVE1-3 stand nur im Filter der gezählten Zeilen; ein `count(*)` ohne `having` liefert trotzdem eine Zeile. Lokal liefen nur die Testdateien, die den Namen oder das Thema nennen, nicht die Katalogtests, die jede neue Funktion prüfen.
+- **Die verbindliche Lösungsregel ab jetzt:** Eine neue Funktion, die Zeilen zurückgibt, gibt ohne Treffer und nach Zugangsende null Zeilen zurück. Vor dem Push einer neuen Funktion laufen lokal auch die Katalogtests 067, 074, 157 und 241.
+- **Abgesichert durch:** pgTAP 074 Fall 25; pgTAP 242.
+
 ### [2026-12-15 / READ-RETRY #2637, `ci` 49538475110 Job 152521201399 (`db`)] Gelernte Lektion: Eine Suche über Funktionsnamen sieht in CI auch die Schemas von Supabase
 - **Was war das Fehlerbild?** pgTAP 241 war lokal grün und in `db` rot (Fall 5): Als erreichte Funktion mit dynamischem SQL erschien `storage.search`.
 - **Was war die technische Ursache?** Die Prüfung verglich nur den Namen. Ein Kommentar in `private.derived_exceptions_of` enthält «search (»; die lokale PostgreSQL-Datenbank hat kein `storage.search`.

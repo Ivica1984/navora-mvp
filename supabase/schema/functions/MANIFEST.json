@@ -1109,6 +1109,16 @@
       ]
     },
     {
+      "name": "public.my_assessments_to_confirm",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "access_ended",
+        "LEAVE1-3",
+        "r.assessor_id = (select auth.uid())"
+      ]
+    },
+    {
       "name": "public.my_take_invoice_state",
       "required": [
         "SECURITY DEFINER",

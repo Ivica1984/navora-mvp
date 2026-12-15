@@ -56,6 +56,7 @@ insert into listed(fn) values
   ('linkable_cases'),
   ('member_open_reports'),
   ('my_access_state'),
+  ('my_assessments_to_confirm'),
   ('my_client_accounts'),
   ('my_contract_end'),
   ('my_covers'),
@@ -160,7 +161,7 @@ create function pg_temp.dynamic_reached(p_roots text[]) returns text language sq
 $$;
 
 -- The list ------------------------------------------------------------------------------------------------------------
-select is((select count(*)::int from listed), 77, 'the list holds 77 functions');
+select is((select count(*)::int from listed), 78, 'the list holds 78 functions');
 select is(
   (select coalesce(string_agg(l.fn, ', '), '') from listed l
    where (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = l.fn) <> 1),

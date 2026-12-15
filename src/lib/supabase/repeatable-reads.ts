@@ -42,6 +42,7 @@ export const REPEATABLE_READS: ReadonlySet<string> = new Set([
   "linkable_cases",
   "member_open_reports",
   "my_access_state",
+  "my_assessments_to_confirm",
   "my_client_accounts",
   "my_contract_end",
   "my_covers",
