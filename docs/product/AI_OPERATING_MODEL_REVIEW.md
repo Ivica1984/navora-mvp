@@ -1343,6 +1343,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Proposed (AUT-388, low):** handgrip counts of the planning and cover paths in the `e2e` job on the synthetic seed.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**The hard rule and the contract end (`aia` 2026-12-15 08:21, review 181):**
+- **Read (IMPLEMENTED):** Engine 1 eligibility (`order_member_step_on`) does not compare the shift date with the recorded contract end; a shift stays «gedeckt» past it (AUT-389, high, #2626; reproduced locally on synthetic data).
+- **Control consequence:** Engine 2 may rank only what Engine 1 lets through, so this gap must be closed before any ranking of shift candidates is evaluated; otherwise it would rank people who will have left.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1525,3 +1530,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-14 14:17 | `aia` | §12: block «One rule body merged»: D2 merged (`ccbc0386`), 234 green on the merge commit, 237 green at `67d517c4`; AUT-385, AUT-383 closed. No agent added or removed |
 | 2026-12-14 20:17 | `aia` | §12: block «One reading of «busy» for proposal and confirmation»: #2604 read without control change; AUT-387 proposed; AI1-F1 placement noted. No agent added or removed |
 | 2026-12-15 02:25 | `aia` | §12: block «Map v8 and act counts»: bottleneck map v8 without control change; AUT-388 proposed. No agent added or removed |
+| 2026-12-15 08:21 | `aia` | §12: block «The hard rule and the contract end»: AUT-389 proposed as a precondition for evaluating Engine 2 ranking. No agent added or removed |

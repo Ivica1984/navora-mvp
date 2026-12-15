@@ -31,6 +31,58 @@
 
 ---
 
+## 2026-12-15 08:21 CET · aia review 181: one `high` finding in Engine 1: a shift stays «gedeckt» with a carer whose recorded contract ends before it, the handover list does not show it, and no other team can take it (AUT-389, #2626; reproduced locally in both orders of events, the two-part remedy tried locally); VISIT-STEP-RECHECK read: supported, no challenge; FIELD-DEGRADE contract input read: supported, the false handover record stays out of any degrade pattern
+
+**Read:**
+- `recovery/main` at `38354325` (PO 07:42). Merged since review 180: my #2620, `eng` journals and FIELD-DEGRADE contract input #2619, PO cycle #2624. No product code changed. Newest founder decision: FE-168. No gate window names `aia`.
+- Brief `VISIT-STEP-RECHECK.md`; #2623 with its comments; `FIELD-DEGRADE_CONTRACT_INPUT.md`.
+- Code for Engine 1: `private.recheck_takes_trigger`, `recheck_member_takes`, `order_member_step_on`, `order_cover_on`, `screen_order_reach`, `write_take_visit`, `end_take_visit`, `release_visits_between`, `public.take_order`; migration 0092 (`access_ended`, `adm2_in_contract`, `adm2_guard_responsible`, `set_member_contract_end`, `contract_end_handover`); 0135 (trigger list); pgTAP 160.
+
+**Run by me (local, not CI):** `scripts/local-pg16-db.sh` (PostgreSQL 16, 227 migrations, synthetic seed). pgTAP 160 passed. Two probe scenarios on the fixture of pgTAP 160, each rolled back, first on today's code, then with the remedy. I did not run the full pgTAP suite. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read.
+
+### 1. AUT-389 (high): the hard rule does not know the contract end
+
+- **Step and role:** Matching and Team Decision (shift order), team and client; offboarding, administrator.
+- **Today (IMPLEMENTED):** the eligibility step asks whether her access has ended now, not whether the shift date lies inside her contract. Five other assignment paths ask that through `adm2_in_contract` (ADM2-11).
+- **A, shift taken, then the end is recorded:** the client keeps reading `covered`. The command reports no release. `contract_end_handover()` lists visits only up to the end date, because later ones count as released; a visit written from a take is exempt from that release (CGR-250). After the end the client reads `no_longer_covered / no_offer_open`, another eligible team is refused with `already_taken`, and the first operations exception comes only at the latest coverage time (one hour before the start in the fixture).
+- **B, the end is recorded first:** she counts as eligible and her team gets the offer. Her take, or her acknowledgement when a colleague named her, ends in the database exception `outside_contract`.
+- **pgTAP 160 §4** tests the state after the end («nicht mehr gedeckt, kein Angebot offen»). That text is honest, but the date was known earlier, and nothing releases the take.
+- **Proposal (rule, no AI, no new field or tap):** the step also requires `adm2_in_contract` for the date of each visit block; `member_contract_events` gets the existing re-check trigger. Tried locally: A opens round 2 at the recording and another team takes the shift; B is refused cleanly.
+- **Care time:** the lost time is a search by phone shortly before the shift instead of days earlier. Minutes and frequency: **UNKNOWN**.
+- **Open:** `cra`: automatic release at the recording. `cra` and `po`: a night shift that starts on the last contract day, with access ending at midnight during the shift.
+
+### 2. VISIT-STEP-RECHECK (PLANNED, approved by `po`, in build): supported
+
+- It removes computation from a tap, the design order «eliminate». No step, field, role or approval is added. No challenge.
+- **Positive list:** consistent with Engine 1 by code reading. The step treats the four open statuses alike; `completed` only frees her. The safety of the release is for `cra`.
+- **The PO's second candidate (a contract end that passes):** almost no loss. After her access ends she cannot tap; only a covering colleague's tap re-checks her too. The real gap is AUT-389, and it exists without this package.
+- **Care-time effect (estimate):** small for a real carer, who has far fewer future shifts than the 647 of the smoke carer (`eng`'s figure, not re-measured).
+
+### 3. FIELD-DEGRADE contract input (PLANNED): supported
+
+- One failing side list no longer takes the day view away. That protects direct care time at the door, and adds no step as long as the notice needs no action.
+- I support leaving «Seit deinem letzten Einsatz» out of part 1: the visit start would otherwise record entries as shown that she never saw. The same record is the provenance a later AI handover summary would rely on.
+- No finding. The `cra` and `uxa` questions in the input are theirs.
+
+### 4. Test instruments
+
+- `SMK-HOST-LAG` (PLANNED) and the `-b` rule concern the staging smoke only. No care step. No finding.
+
+### 5. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-389 | Matching, Team Decision (shift order), offboarding; team, client, administrator | Shift stays `covered` past a recorded contract end, missing from the handover list, blocked for other teams; first exception at the latest coverage time. Local run of both scenarios on `38354325` | Rule: `adm2_in_contract` in the one eligibility body, plus the existing re-check trigger on `member_contract_events` | L | stage 0; `cra`, `po` (placement) | live takes dated after the taker's recorded contract end, per organisation; target 0 | high | #2626 |
+
+**Closed with evidence:** none.
+
+**Open from earlier:** unchanged since review 180 (AUT-388, AUT-387, AUT-386, AUT-384, AUT-380, AUT-353, AUT-352, AUT-345, AUT-344, AUT-339), and the `high` issues #912 (AUT-54), #940 (AUT-61), #1030 (AUT-80), #1235 (AUT-117).
+
+### 6. Stage tracking and map
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. Entry conditions are unchanged (AUT-344, AUT-345, AUT-352).
+- Bottleneck map v8 (review 180) stands; next refresh 2026-12-22. Rank 1 stays documentation per visit (ESTIMATE). AUT-389 belongs to rank 3 (absence and short-notice cover).
+
 ## 2026-12-15 02:25 CET · aia review 180: weekly bottleneck map v8 (v7 review 152, 2026-12-08): the planning and cover steps moved from PLANNED to IMPLEMENTED on `recovery/main` (TEAM-AUTOPLAN-1 night proposal, TEAM-AUTOPLAN-3 proposal after an absence, FIELD-COVER-OVERLAP), none accepted; no team-level figure has been read for either in seven days, because the TEAM hand-over waits on R6 (staging host stalls, 190 of 1438 minutes «bad» per SMK-HOST-READY); the ranking is unchanged and documentation per visit stays first; one low finding: count the handgrips of the planning and cover paths on the synthetic seed in CI, as ADR-208 did for the order path, so the map gets act counts without waiting for staging (AUT-388); SMK-HOST-READY read: test instrument, no care step; no `high` finding
 
 **Read:**
