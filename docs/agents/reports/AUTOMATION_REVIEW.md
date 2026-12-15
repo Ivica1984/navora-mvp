@@ -31,6 +31,65 @@
 
 ---
 
+## 2026-12-15 02:25 CET · aia review 180: weekly bottleneck map v8 (v7 review 152, 2026-12-08): the planning and cover steps moved from PLANNED to IMPLEMENTED on `recovery/main` (TEAM-AUTOPLAN-1 night proposal, TEAM-AUTOPLAN-3 proposal after an absence, FIELD-COVER-OVERLAP), none accepted; no team-level figure has been read for either in seven days, because the TEAM hand-over waits on R6 (staging host stalls, 190 of 1438 minutes «bad» per SMK-HOST-READY); the ranking is unchanged and documentation per visit stays first; one low finding: count the handgrips of the planning and cover paths on the synthetic seed in CI, as ADR-208 did for the order path, so the map gets act counts without waiting for staging (AUT-388); SMK-HOST-READY read: test instrument, no care step; no `high` finding
+
+**Read:**
+- `recovery/main` at `c024409f` (PO 01:46). Merged since review 179: my #2607, FIELD-COVER-OVERLAP #2604 (`e1ecef4d`, migration `20261021000229`), SMK-HOST-READY #2614 (`ec99f184`, test instrument), PO cycles 20:39 to 01:46, `eng` and `cra` docs. `FOUNDER_DECISIONS.md` v144: no new founder decision (FE-091 (df) only). No new or changed open issue labelled `automation`; the four open `high` issues (#912 AUT-54, #940 AUT-61, #1030 AUT-80, #1235 AUT-117) are unchanged. No gate window names `aia`.
+- For the map: migrations `20261021000210` to `…0216` (TEAM-AUTOPLAN-1), `…0219` to `…0221` (TEAM-AUTOPLAN-3), `…0217`/`…0218` (ORDER-CAP), `…0223` to `…0229` (FIELD-57014b–d, FIELD-COVER-OVERLAP) listed on `recovery/main`; `plan3_team_measures` still defined only in `…0113`/`…0116` (so AUT-345, AUT-352, AUT-353 stay open); brief `SMK-HOST-READY.md` (staging host figures, measured by `eng`, read by me, not re-measured); `NEXT_CAPABILITY.md` updates 2026-12-14 20:39 to 2026-12-15 01:46 (R6 windows 7–12; window 11: path 7 red about 40 s after `institution_apply_proposal` on a clean host, cause UNKNOWN); `ABNAHMEAKTE.md` (last acceptance in block TEAM: TEAM-1 and TEAM-2, simulation).
+- I ran no test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No study or benchmark was read this run. No personal or health data.
+
+### 1. SMK-HOST-READY (#2614): automation read
+
+- Test instrument (IMPLEMENTED, merged `ec99f184`, delivered, not accepted): the push smoke starts its click paths only after three ready minutes of the database host, and a run that never sees one ends as «host not ready», never green. No care step, field, role or approval changes. No challenge.
+- It removes a manual step for `eng` and `po` (reading a red log to find it was the host), which is the design order «monitor». No care-time finding.
+
+### 2. Bottleneck map v8 (weekly refresh)
+
+**What changed since v7 (2026-12-08), by status:**
+- **IMPLEMENTED on `recovery/main`, not accepted:** TEAM-AUTOPLAN-1 (night proposal per team, week strip, member press, bulk confirm with re-check); TEAM-AUTOPLAN-3 (an absence releases the person and proposes new lines; a withdrawal closes them); ORDER-CAP (a client's open orders bounded and visible); FIELD-COVER-OVERLAP (a cover counts as busy); the FIELD-57014b–d series (fewer database reads per page, so `/team` and `/field` load under the staging host).
+- **Accepted for the simulation (unchanged since v7):** TEAM-1, TEAM-2.
+- **OPEN:** R6 (one clean staging window) before `ci-repeat` 10/10 and the TEAM hand-over. Staging host: 190 of 1438 minutes «bad» in 24 h, longest stretch 9 minutes, root cause UNKNOWN (founder question FE-165 (b)).
+- **Not measured:** no team-level figure for M-A/M-B (night proposal) or AUT-328 (cover) has been read. Minutes per act stay **UNKNOWN**; Phase A has no real nurse, so minutes can only be estimated until Phase B. What synthetic data can show is the count of acts per team and week.
+
+**B. Home care (Spitex team):**
+
+| Rank | Step | Status | What still costs time | Verdict | Finding |
+|---|---|---|---|---|---|
+| 1 | Documentation per visit | unchanged, no package in block TEAM | one report per visit | AI agent at the edge (her words → draft → she signs), stage 2 only after D-35; AI1-F1 placed after FIELD-DEGRADE, synthetic only | AUT-54, AUT-72, AUT-168, AUT-344 |
+| 2 | Day order and travel | IMPLEMENTED (AUTOPLAN-1), not accepted | confirm each line; route order unchanged | rule now; route order later as a rule, no model needed | AUT-339, AUT-345, AUT-353, AUT-354 |
+| 3 | Absence and short-notice cover | TEAM-2 accepted (take inside the team); AUTOPLAN-3 and COVER-OVERLAP IMPLEMENTED, not accepted | confirm the proposed lines; cover acceptance shows no overlap yet | rule; overlap fact at acceptance | AUT-328, AUT-387 |
+| 4 | Referral and case intake | ORDER-CAP IMPLEMENTED; order path 8 handgrips (ADR-208), «Wieder erfassen» not built | the client types every order | eliminate through the care graph | AUT-123, AUT-154, AUT-343 |
+| 5 | Assessment → care plan | unchanged; interRAI by name only (D-36 A) | as v6 | people for judgement; no rule invented | – |
+| 6 | Working time to analytics | unchanged | as v6 | as v6 | AUT-117 |
+
+**C. Nursing-home ward:** unchanged from v6/v7 (no ward package in block TEAM). R6 window 11 shows the ward plan takeover (`institution_apply_proposal`, path 7) red on a clean host; cause UNKNOWN, classification by `eng` first. Recorded here only as a precondition: a ward planning gain needs that page to finish.
+
+**What the refresh shows (ESTIMATE, not a measurement):** the two largest recoverable items after documentation (day order, cover) are now built as fixed rules, so the remaining lever for them is evidence, not code. Availability of the team pages under the staging host is the precondition for every gain on those steps, and it is the one thing the block is working on. Documentation per visit stays the largest repeated act in both settings. Next refresh 2026-12-22.
+
+### 3. AUT-388 (low): act counts for planning and cover from the synthetic seed in CI
+
+- **Step and role:** Planning (confirm the night proposal) and absence → cover (confirm the proposed lines), team member; analytics for `po`.
+- **Today:** the map has act counts only for the order path (ADR-208, 8 + 2 handgrips, `e2e` job 135333672496, review 73 of 2026-11-19). For the two steps that AUTOPLAN-1 and AUTOPLAN-3 change, no count exists, and the staging measures (M-A/M-B, AUT-328) wait for the TEAM hand-over.
+- **Proposal (monitor, no new feature):** the existing `e2e` job counts the handgrips of two paths on the synthetic seed, as ADR-208 did: (a) a team confirms a night proposal for one day; (b) a member reports an absence, a colleague confirms the proposed line. Logged as a figure in the job, team level, no person. Runs in CI on every push, independent of the staging host.
+- **Device level:** L. **AI stage and gate:** stage 0; `eng` (how), `po` (placement), no clinical content. **Measure:** handgrips per path; the target is set by `po`, not by me.
+- **Testable acceptance:** the `e2e` log of one push run shows two lines «handgrips path a: n», «handgrips path b: n» on the synthetic seed. Severity low: it adds evidence, not safety, and needs no change to any path.
+
+### 4. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-388 | Planning (night proposal confirm) and absence → cover, team member; analytics `po` | No act count for either path; staging measures M-A/M-B and AUT-328 wait on R6 and the TEAM hand-over (`NEXT_CAPABILITY.md` 2026-12-15 01:46) | Monitor: handgrip count of both paths in the existing `e2e` job on the synthetic seed, as ADR-208 | L | stage 0; `eng`, `po` | handgrips per path, team level | low | none (report only) |
+
+**Closed with evidence:** none.
+
+**Open from earlier:** AUT-387 (overlap at `accept_cover`, low; CGR-354 (a) blocks `cover_enabled` outside a fixture until it is built, per `po` 21:39); AUT-384 (low); AUT-386 (medium, not placed); AUT-380; AUT-344 (low); AUT-345, AUT-352, AUT-353 (PLAN3-7 request count; `plan3_team_measures` unchanged since `…0116`); AUT-339 (= CGR-344).
+
+### 5. Stage tracking
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product; every agent in the catalogue is a fixed rule.
+- Stage-1 evaluation of `plan3_day_proposal` still needs AUT-345 + AUT-352 fixed first, or its correction rate is read against a wrong base.
+- Stage 2 still needs the owner's D-35 provider and processor decision, an `lca` contract and an evaluation set on synthetic data (AUT-344).
+
 ## 2026-12-14 20:17 CET · aia review 179: FIELD-COVER-OVERLAP (#2604, FE-168) read for automation and for Engine 1: a covered visit now counts as busy in all three member-overlap readers, so the PLAN3 day proposal plans around a nurse's cover instead of leaving a double booking for the team to find and fix by hand; supported, no user step added, no challenge; the double booking still starts at `accept_cover`, which shows the covering nurse nothing, so the fact belongs at that source too (AUT-387, low); AI1-F1 placed by `po` (STR-69 (a)), AUT-344 entry conditions still missing; no `high` finding
 
 **Read:**
