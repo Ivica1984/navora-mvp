@@ -7,20 +7,14 @@ import { getVisitStatusLabel } from "@/features/visits/types";
 import { ASSESSMENT_MINUTES, durchgangSlots, type Slot } from "../e2e/support/durchgang-time";
 import * as target from "../staging-smoke/target";
 
-// SMK-P24-BUSY (brief docs/agents/briefs/SMK-P24-BUSY.md; PO decision 2026-12-15 09:55 on #2623), red probe.
+// SMK-P24-BUSY (brief docs/agents/briefs/SMK-P24-BUSY.md; PO decision 2026-12-15 09:55 on #2623); red first as probe #2631 (11 of 13 cases red).
 // Staging case, R6 window 16 (smoke 49481438697, job 152333624273): path 24 chose its assessment with `durchgangSlots()`
 // at 07:30:16 UTC = 08:40–09:25 Zurich, while path 3 of the same run had left the Basel nurse a live take 08:50–09:00.
 // `public.plan_visit` refuses that correctly (`member_take_window`, CGR-289 (c)); the smoke named neither the collision
 // nor the refusal. Path 23 reads her busy times first (SMK-P23 (b)); paths 24, 25 and 26 do not.
-// Contract of the fix, as tested here: `assessmentSlot(path, nowMs, busy)` in target.ts. Fixed rule, no AI.
+// The fix: `assessmentSlot(path, nowMs, busy)` in target.ts. Fixed rule, no AI.
 
-type AssessmentSlot = (path: number, nowMs: number, busy: readonly target.BusyMinutes[]) => Slot | null;
-/** The function the package adds; on the base it is missing, so each case that calls it is red by name. */
-function assessmentSlot(...args: Parameters<AssessmentSlot>): Slot | null {
-  const fn = (target as unknown as { assessmentSlot?: AssessmentSlot }).assessmentSlot;
-  if (!fn) throw new Error("SMK-P24-BUSY: target.ts has no assessmentSlot; paths 24 to 26 choose their slot without looking");
-  return fn(...args);
-}
+const { assessmentSlot } = target;
 
 const WINDOW_16 = Date.parse("2026-12-15T07:30:16Z");
 const TAKE = { from: "08:50", to: "09:00" };
@@ -59,6 +53,11 @@ describe("SMK-P24-BUSY: the recorded collision of R6 window 16", () => {
 });
 
 describe("SMK-P24-BUSY: window and refusals stay as they are", () => {
+  it("checks again after a move: a later interval listed first still counts", () => {
+    // 08:40–09:25 meets 08:50–09:00 and moves to 09:00–09:45, which then meets 09:30–09:40.
+    expect(assessmentSlot(24, WINDOW_16, [[9 * 60 + 30, 9 * 60 + 40], [8 * 60 + 50, 9 * 60]])).toEqual({ from: "09:40", to: "10:25" });
+  });
+
   it("with no busy interval the slot and the midnight window equal durchgangSlots", () => {
     for (const t of ["02:19", "02:20", "08:30", "12:00", "21:59", "22:05", "23:00"]) {
       expect(assessmentSlot(24, zurich(t), []), t).toEqual(durchgangSlots(zurich(t))?.assessment ?? null);
