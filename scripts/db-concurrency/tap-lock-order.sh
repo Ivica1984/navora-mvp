@@ -12,8 +12,11 @@
 #              row and the take row first, then her person lock
 # Expected after the fix, every case: no deadlock; the absence is always recorded and she no longer holds the shift; the
 # other command gets a normal answer, never an error. The values are those of the two commands one after the other.
-# The absence session takes the person lock itself, waits, and then calls record_absence. In the product the same lock is
-# taken inside record_absence and the gap is the time of its re-check; the early lock only makes the gap a fixed length.
+# The gap is made by two fixture triggers that sleep only in a session that sets navora.probe_gap: before the first take is
+# released inside the re-check, and after the re-check. At both points record_absence already holds her person lock, so
+# the commands run unchanged and only the time of the re-check is a fixed length. The triggers are dropped at the end.
+# Last pair «moved»: a colleague reschedules the visit she taps. It is green today and guards the fix: the order of every
+# path is visit rows, then person locks (ADR-249, 0215). A tap that takes the person lock first turns it red.
 # The clock of the tap pairs is pinned to 10:00 of the visit's day (seeded test clock), as in visit-step-absence.sh.
 # Commits its own synthetic fixture rows (fixed ids, Testorganisation S) and removes them again. Synthetic data only.
 # Usage: DB_URL=... tap-lock-order.sh
@@ -34,6 +37,10 @@ tmp=$(mktemp -d)
 cleanup() {
   psql_q <<SQL
 set session_replication_role = replica;
+set client_min_messages = warning;
+drop trigger if exists zz_tap_lock_probe_gap on public.member_absences;
+drop trigger if exists zz_tap_lock_probe_gap on public.order_takes;
+drop function if exists private.tap_lock_probe_gap();
 delete from public.visit_events where visit_id in (select id from public.care_visits where team_id = '$T1');
 delete from public.visit_activities where visit_id in (select id from public.care_visits where team_id = '$T1');
 delete from public.visit_plan_changes where team_id = '$T1';
@@ -82,6 +89,17 @@ insert into public.cases (organization_id, id, name, first_name, last_name, regi
 values ('$ORG', '$C1', 'Synth Sperrfolge', 'Synth', 'Sperrfolge', 'Basel', 'laufend', 'mittel', '$T1', now(), 'present');
 SQL
 
+psql_q <<'SQL'
+create function private.tap_lock_probe_gap() returns trigger language plpgsql security definer set search_path = '' as $f$
+begin
+  perform pg_sleep(coalesce(nullif(current_setting('navora.probe_gap', true), ''), '0')::float);
+  perform set_config('navora.probe_gap', '0', true);
+  return null;
+end $f$;
+create trigger zz_tap_lock_probe_gap after insert on public.member_absences for each row execute function private.tap_lock_probe_gap();
+create trigger zz_tap_lock_probe_gap before update on public.order_takes for each statement execute function private.tap_lock_probe_gap();
+SQL
+
 day() { q "select (((now() + interval '$1 days') at time zone 'Europe/Zurich')::date)"; }
 session() {  # $1 user, $2 day or '' → the opening lines of a signed-in transaction, its clock pinned to 10:00 of the day
   echo "begin;"
@@ -127,11 +145,17 @@ select private.lapse_unacknowledged_takes();
 commit;
 SQL
 }
-absent() {  # $1 day, $2 pinned day or '', $3 seconds between her person lock and the rest → ok | the error
+absent() {  # $1 day, $2 pinned day or '', $3 seconds between her person lock and the row → ok | the error
   { session "$M1" "$2"; cat <<SQL
-select pg_advisory_xact_lock(hashtextextended('order_take_member:$M1', 0)) \g /dev/null
-select pg_sleep($3) \g /dev/null
+select set_config('navora.probe_gap', '$3', true) \g /dev/null
 select public.record_absence('$T1', null, date '$1', date '$1', time '13:00', time '19:00', gen_random_uuid()) ->> 'result';
+commit;
+SQL
+  } | psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 2>&1 | grep -v '^$' || true
+}
+moved() {  # $1 visit, $2 day → result | the error (a colleague moves the visit to 16:00)
+  { session "$M2" "$2"; cat <<SQL
+select public.reschedule_visit('$1', date '$2', time '16:00', time '16:30', 'Probe', gen_random_uuid()) ->> 'result';
 commit;
 SQL
   } | psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 2>&1 | grep -v '^$' || true
@@ -180,4 +204,13 @@ for gap in a:0.8 b:2.2; do  # the other command starts 0.5 s after the absence, 
   check "lapse $g (minute job)" "absence $(short "$tmp/a"), lapse $(short "$tmp/b")" "absence ok, lapse 0" \
         "$(q "select release_reason from public.order_takes where order_id = '$o' order by taken_at limit 1")" "step_3"
 done
+
+# «moved»: another session holds her person lock for 1.5 s, so both commands queue: the tap first, then the reschedule.
+d=$(day $n)
+v=$(q "insert into public.care_visits (organization_id, case_id, team_id, responsible_user_id, visit_date, time_start, time_end, services_provided,
+         billable, status, planned_minutes_c) values ('$ORG', '$C1', '$T1', '$M1', date '$d', time '14:00', time '14:30', array['Grundpflege'],
+         false, 'planned', 30) returning id" | head -1)
+q "begin; select pg_advisory_xact_lock(hashtextextended('order_take_member:$M1', 0)); select pg_sleep(1.5); commit" > /dev/null &
+sleep 0.4; tap "$v" "$d" > "$tmp/a" & sleep 0.9; moved "$v" "$d" > "$tmp/b"; wait
+check "moved (tap, reschedule)" "tap $(short "$tmp/a"), reschedule $(short "$tmp/b")" "tap ok, reschedule rejected" "$(case_state "$v")" "hers / on_the_way"
 exit $fail
