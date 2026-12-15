@@ -92,3 +92,26 @@ Vorrang vor dem Entscheid 11:39, nur in diesen Punkten:
 - **Reihenfolge unverändert:** Der Founder hat «Nein» gesagt zu PROD vor den Abnahmen (FE-161 (c)). #2373 bleibt Entwurf bis zu seinem Platz.
 
 AI-Label: keine KI-Funktion; Betriebsinfrastruktur; synthetische Daten; D-35 Regel A unverändert.
+
+## PO-Nachtrag 2026-12-15 21:39 (Antwort auf den Vorschlag von `eng` auf #2373, 15.12. 20:20)
+
+Ersetzt nur den Punkt «Neu (Deploy-Reihenfolge)» vom 2026-12-09 13:39. Das Ziel bleibt: Die App läuft nie vor der Migration, die sie braucht.
+
+**Entscheid: Ja, der Deploy-Schritt gehört in PROD1.** Laut `eng` erfüllt die Render-Einstellung «After CI checks pass» das Ziel nicht: 19 der 20 neuesten Merge-Commits tragen eine rote oder abgebrochene Prüfung, also würde die Produktion kaum je aktualisiert. Ob Render auf eine spät erscheinende Prüfung wartet, ist UNKNOWN. Der PO hat diese Zahlen nicht selbst nachgezählt.
+
+**Abnahmekriterien (Stand: PLANNED)**
+1. Auto-Deploy von `yunelora-prod` bleibt aus. Der `prod`-Job löst den Deploy für genau seinen Commit aus, erst nach erfolgreicher Migration.
+2. Er läuft nur, wenn `app`, `db`, `e2e` und `staging` auf diesem Commit `success` sind. Der `staging-smoke` ist keine Bedingung für den Deploy; sein Ergebnis bleibt sichtbar.
+3. Schlägt die Migration fehl, gibt es keinen Deploy, der Job ist rot und die alte App läuft weiter.
+4. Ist der Commit nicht mehr der neueste auf `recovery/main`, gibt es keinen Deploy.
+5. Danach prüft der Job `/api/version`: gleicher Commit, gleicher Migrationsstand wie die Datenbank. Sonst ist er rot.
+6. Die Deploy-Adresse liegt nur als Secret in der GitHub-Umgebung `production` und erscheint in keinem Log. Fehlt sie, ist der Job rot und nennt den Grund.
+7. Tests belegen 1 bis 4 und 6. Punkt 5 wird nach dem Merge am echten Lauf belegt.
+
+**Vor `Paket prüfbereit:`:** `recovery/main` einmergen, Verbindungswiederholung wie im `staging`-Job, neue `cra-gate`-Zeile für den neuen Kopf.
+
+**Eigener Punkt, kein Merge-Kriterium von PROD1:** Während Render baut, läuft die alte App kurz auf der neuen Datenbank. `eng` schlägt eine Prüfung vor, dass eine Migration nichts entfernt oder umbenennt, was die alte Version noch braucht. Sie muss vor dem ersten echten Team stehen; der Vertrag folgt mit PROD.
+
+**Reihenfolge unverändert (FE-161 (c)):** PROD erst nach den Abnahmen, jetzt kein Bau. Der Founder hinterlegt die Deploy-Adresse einmal, sobald PROD an der Reihe ist; jetzt ist nichts zu tun.
+
+AI-Label: keine KI-Funktion; Betriebsinfrastruktur; synthetische Daten.
