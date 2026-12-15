@@ -7,7 +7,7 @@ import { TAKE_HEADING } from "@/features/field/heading";
 import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
-import { chooseStation, openPersonEdit, openShift, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
+import { chooseStation, openPersonEdit, openShift as openShiftUntimed, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
 import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRows, path1Mode, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, awaitGuardedStored, awaitOfferTaken, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, path23Slots, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
@@ -27,6 +27,21 @@ const offsets = smokeDayOffsets(Number(process.env.GITHUB_RUN_NUMBER ?? 0));
 const deDate = (iso: string) => iso.split("-").reverse().join(".");
 // R6: every server answer of this run with its duration; the slowest are summarised after each path.
 const actionLog: { label: string; ms: number; status: number }[] = [];
+/**
+ * SMK-HOST-LAG (log only, `po` 2026-12-15 07:42): one line per opened shift with its duration, also when it fails (R6
+ * window 11 left no time of the slow open in the log). Same helper, same result, same error; the time changes nothing.
+ */
+async function openShift(page: Page, date: string, station: string, shift: string): Promise<Locator> {
+  const t0 = Date.now();
+  let opened = false;
+  try {
+    const cell = await openShiftUntimed(page, date, station, shift);
+    opened = true;
+    return cell;
+  } finally {
+    console.log(`[smoke-action] ${test.info().title.slice(0, 7)} openShift ${date} ${station} ${shift}: ${opened ? "offen" : "nicht offen"} nach ${Date.now() - t0} ms`);
+  }
+}
 test.afterEach(async ({}, info) => {
   const mine = actionLog.splice(0);
   if (mine.length === 0) return;
