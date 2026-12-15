@@ -6,15 +6,21 @@
 //
 // Fixed, checkable rule (no AI, infrastructure data only, no care data):
 //   a minute (UTC) is clean when each of the every-minute pg_cron jobs (`navora-sig1-signals`, `navora-bk-c2-lapse`)
-//   has exactly one run that started in it, with status `succeeded`, a known end and a duration of at most 30 s;
+//   has exactly one run that started in it, at most 2 s after the minute began (SMK-HOST-LAG), with status `succeeded`,
+//   a known end and a duration of at most 30 s;
 //   the host is ready when the last 3 finished minutes before `now` are clean (the running minute does not count).
 //   Anything that cannot be read (query error, no rows, no job ids, malformed rows) is NOT ready (fail closed).
+// SMK-HOST-LAG (`po` 2026-12-15 07:42, #2623): a late start is the early sign of a host stall. R6 windows 13 and 14 passed
+// the rule without it, with jobs that started up to 9.6 s late and then succeeded. The 2 s were chosen on 72 h of
+// staging data (normal start: about 0.4 s); they are an estimate, not a guarantee of a quiet host.
 //
 // Modes (node built-ins only: no npm package ever runs next to the database secret):
 //   node scripts/staging-smoke-host-ready.mjs check   → polls every 30 s for at most 15 min; writes ready=yes|no,
 //                                                      clean=…, bad=…, waited=…, checked_at=… to GITHUB_OUTPUT
 //   node scripts/staging-smoke-host-ready.mjs window  → log only: the bad minutes between HOST_CHECKED_AT, PATHS_FROM
-//                                                      and PATHS_TO (never changes a verdict; always exits 0)
+//                                                      and PATHS_TO, and in the minute the paths ended in plus the
+//                                                      one after it; reads twice, 2 minutes apart (SMK-HOST-LAG;
+//                                                      never changes a verdict; always exits 0)
 // Both read the query from HOST_QUERY (kept in the workflow next to the secret, so a reviewer sees the exact text) and
 // the connection from STAGING_DB_URL, and run it with `psql` (preinstalled on the runner) in a read-only transaction.
 // No psql error text is printed (it could name the host); only the exit code.
@@ -24,8 +30,10 @@ import { appendFileSync } from "node:fs";
 export const JOB_NAMES = ["navora-sig1-signals", "navora-bk-c2-lapse"];
 export const CLEAN_MINUTES = 3;
 export const MAX_RUN_SECONDS = 30;
+export const MAX_START_LAG_SECONDS = 2;
 export const POLL_SECONDS = 30;
 export const MAX_WAIT_MINUTES = 15;
+export const REREAD_SECONDS = 120;
 
 const MINUTE = 60_000;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})$/;
@@ -65,6 +73,7 @@ function judgeMinutes({ rows, jobs, fromMs, toMs: endMs, error }) {
       const runs = perJob.get(j) ?? [];
       if (runs.length !== 1) return false;
       const [run] = runs;
+      if (run.start - m > MAX_START_LAG_SECONDS * 1000) return false;
       return run.status === "succeeded" && Number.isFinite(run.end) && run.end - run.start <= MAX_RUN_SECONDS * 1000;
     });
     (ok ? clean : bad).push(label(m));
@@ -104,6 +113,46 @@ export function windowMinutes({ rows, jobs, from, to, error }) {
   const j = judgeMinutes({ rows, jobs, fromMs: f, toMs: end, error });
   if (!j.ok) return { ok: false, minutes: 0, bad: [] };
   return { ok: true, minutes: j.clean.length + j.bad.length, bad: j.bad };
+}
+
+/**
+ * SMK-HOST-LAG, log only: judge the minutes around the click paths from two reads, REREAD_SECONDS apart (exactly one
+ * re-read, no loop). The second read is the better one: it sees the minute the paths ended in and the one after it (R6
+ * window 15: the stall showed there), and it usually lies outside a stall that swallowed the first read (window 12). If
+ * it fails, the first read stands. A minute a read could not have seen finished is unreadable, never «not bad».
+ * @param {{ checked: string, from: string, to: string,
+ *           query: (since: string) => Promise<{ error?: string, now?: string, jobs?: number[], rows?: unknown }>,
+ *           sleep?: (ms: number) => Promise<void> }} input
+ * @returns {Promise<{ paths: ReturnType<typeof windowMinutes>, gap: ReturnType<typeof windowMinutes>, after: ReturnType<typeof windowMinutes>, read: 0 | 1 | 2 }>}
+ *   read: the read the figures come from (0 = none)
+ */
+export async function windowReport({ checked, from, to, query, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+  const none = { ok: false, minutes: 0, bad: [] };
+  const since = ISO.test(checked) ? checked : from;
+  if (!ISO.test(since) || !ISO.test(from) || !ISO.test(to)) return { paths: none, gap: none, after: none, read: 0 };
+  const sinceIso = new Date(toMs(since) - MINUTE).toISOString();
+  const readOnce = async () => {
+    try {
+      const q = await query(sinceIso);
+      return q && !q.error && Array.isArray(q.jobs) && q.jobs.length > 0 && Array.isArray(q.rows) && Number.isFinite(toMs(q.now)) ? q : null;
+    } catch {
+      return null;
+    }
+  };
+  const first = await readOnce();
+  await sleep(REREAD_SECONDS * 1000);
+  const second = await readOnce();
+  const q = second ?? first;
+  if (!q) return { paths: none, gap: none, after: none, read: 0 };
+  /** Like windowMinutes, but only when the read happened after the last judged minute had ended. */
+  const judged = (a, b) => (Math.floor(toMs(b) / MINUTE) * MINUTE <= toMs(q.now) ? windowMinutes({ rows: q.rows, jobs: q.jobs, from: a, to: b }) : none);
+  const end = Math.floor(toMs(to) / MINUTE) * MINUTE; // start of the minute the paths ended in (not in `paths`)
+  return {
+    paths: judged(from, to),
+    gap: ISO.test(checked) ? judged(checked, from) : none,
+    after: judged(new Date(end).toISOString(), new Date(end + 2 * MINUTE).toISOString()),
+    read: second ? 2 : 1,
+  };
 }
 
 /**
@@ -218,14 +267,11 @@ async function main(args, env = process.env) {
     const checked = env.HOST_CHECKED_AT ?? "";
     const from = env.PATHS_FROM ?? "";
     const to = env.PATHS_TO ?? "";
-    const since = ISO.test(checked) ? checked : from;
-    const q = ISO.test(since) ? runQuery(new Date(toMs(since) - MINUTE).toISOString(), env) : { error: "no window times" };
-    const gap = ISO.test(checked) && ISO.test(from) ? windowMinutes({ ...q, from: checked, to: from }) : { ok: false, minutes: 0, bad: [] };
-    const paths = windowMinutes({ ...q, from, to });
+    const { paths, gap, after, read } = await windowReport({ checked, from, to, query: async (since) => runQuery(since, env) });
     const fmt = (w) => (w.ok ? `${w.bad.length} of ${w.minutes} minutes bad${w.bad.length ? ` (${w.bad.join(", ")} UTC)` : ""}` : "unreadable");
     // Log only (brief, «After the paths»): a red path inside a bad minute stays red; this line changes no verdict.
-    console.log(`::notice title=host minutes (log only)::pg_cron during the click paths ${from || "?"} → ${to || "?"}: ${fmt(paths)}; between the readiness check and the paths: ${fmt(gap)}. Log only, changes no verdict.`);
-    summary(env, `### pg_cron minutes during the click paths (log only)\n\npaths: ${fmt(paths)}\ngap after the readiness check: ${fmt(gap)}\n`);
+    console.log(`::notice title=host minutes (log only)::pg_cron during the click paths ${from || "?"} → ${to || "?"}: ${fmt(paths)}; between the readiness check and the paths: ${fmt(gap)}; the minute the paths ended in and the next one: ${fmt(after)}; read ${read} of 2. Log only, changes no verdict.`);
+    summary(env, `### pg_cron minutes during the click paths (log only)\n\npaths: ${fmt(paths)}\ngap after the readiness check: ${fmt(gap)}\nminute of the end and the next one: ${fmt(after)}\nread ${read} of 2\n`);
     return;
   }
   console.error("usage: staging-smoke-host-ready.mjs check|window");

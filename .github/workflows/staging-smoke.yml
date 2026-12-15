@@ -40,8 +40,8 @@ jobs:
   # database host. This is the only job of this workflow that holds the database secret (STAGING_DB_URL, the owner
   # secret of the `ci` `staging` job; no new secret). It installs no npm package and runs only node built-ins and
   # `psql`, in a read-only transaction that selects job ids, names, status and run times, never the job text or its
-  # messages. Fixed rule: the last 3 finished minutes clean (both every-minute pg_cron jobs ran once, succeeded, at
-  # most 30 s), polled every 30 s for at most 15 min; anything unreadable is «not ready» (fail closed). Not ready gives
+  # messages. Fixed rule: the last 3 finished minutes clean (both every-minute pg_cron jobs ran once, started
+  # within 2 s of the minute (SMK-HOST-LAG), succeeded, at most 30 s), polled every 30 s for at most 15 min; anything unreadable is «not ready» (fail closed). Not ready gives
   # ready=no; the click-path job then runs no path and its verdict is `host-not-ready` (failure, never green, no R6
   # window). The job sits first in this file on purpose: the wiring tests read the scope, smoke and notify jobs as text
   # slices that must stay free of secrets. After a merge it first waits for the migrations and Render (the click-path
@@ -104,6 +104,7 @@ jobs:
   # SMK-HOST-READY, log only: after the click paths, the same read-only query names the bad pg_cron minutes between the
   # readiness check and the paths and during the paths. It changes no verdict (a red path inside a bad minute stays
   # red; re-reading such reds would change the R6 criterion, founder question FE-165 (b)). Same secret rules as above.
+  # SMK-HOST-LAG: it reads twice, 2 minutes apart, and also judges the minute the paths ended in and the one after it.
   host-after:
     name: host minutes during the click paths (log only)
     needs: [host-ready, smoke]
