@@ -78,9 +78,21 @@ Smoke [49554259136](https://github.com/Ivica1984/navora-mvp/actions/runs/4955425
 - **`57014`: 9 lines** from 14:11:19 to 14:12:21. The first four came from a `/team` load (billing preview, assessments, signals, alerts). The last five name signals, `field_since_last` (three times) and `field_visits`. Cause B.
 - `team_case_assessments` is one of the reads that ran into the limit on `/team`. Candidate 1 does not change `/team`.
 
+## After the merge of candidate 1 (added 2026-12-15, 19:11 CET)
+
+`navora-staging`, 18:11 UTC, after 19 clean minutes and with no click path running. Read-only, same nurse, 43 cards; rounds 2 and 3 of one session.
+
+| Read | ms |
+|---|---|
+| `team_case_assessments` (replaced on `/field`) | 217 |
+| **`my_assessments_to_confirm`** (new) | **2** |
+| `field_since_last` (now the largest) | 132 to 135 |
+
+The saving is about 215 ms, as predicted. About 373 of 588 ms should remain; this is calculated, the whole page was not measured again. It is database time, not the waiting time in the browser. Both reads find no open record for her on staging. No effect on R6 can be read from this.
+
 ## Status
-- IMPLEMENTED: nothing.
-- PLANNED: nothing; three candidates, decision `po`.
+- IMPLEMENTED: candidate 1 (`FIELD-ASSESS-COUNT`, #2645), on `recovery/main` and staging, not accepted.
+- PLANNED: candidate 2, after the TEAM hand-over.
 - OPEN: order and gate; R6.
 - UNKNOWN: quiet cost of `my_signals`; effect on R6.
 
