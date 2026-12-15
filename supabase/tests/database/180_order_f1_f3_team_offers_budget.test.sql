@@ -402,7 +402,10 @@ declare res text[];
 begin
   perform pg_temp.act_as(uid::text);
   if old then
-    select coalesce(array_agg(o::text order by o.ordinality), '{}') into res from pg_temp.tof_old() with ordinality o;
+    -- CONTRACT-END-COVER (`po` 2026-12-15 23:39): on a shift her team holds, caller_free is «not checked» (null). Only this one
+    -- value is taken out of the frozen side; every other value and every open or released row stay compared.
+    select coalesce(array_agg((case when o.offer_state = 'taken_by_us' then jsonb_populate_record(o, '{"caller_free": null}') else o end)::text
+                              order by o.ordinality), '{}') into res from pg_temp.tof_old() with ordinality o;
   else
     select coalesce(array_agg(o::text order by o.ordinality), '{}') into res from public.team_order_offers() with ordinality o;
   end if;

@@ -338,8 +338,11 @@ AS $function$
          p.required_tags, f.distance_km, f.limit_km,
          case when k.id is null then 'open' else 'taken_by_us' end, k.member_id,
          k.taken_by, k.taken_at, k.acknowledged_at, private.order_latest_cover_at(p.id),
-         private.order_member_step_on(p.id, f.team_id, (select auth.uid()), (select x.ev from facts x),
-                                      (select x.ver from facts x), (select x.ct from facts x)) = 4,
+         -- CONTRACT-END-COVER (`po` 2026-12-15 23:39): whether she could take it is checked for an open offer only. On a
+         -- shift her team holds the answer is null, «not checked», never «no»; no screen reads it there.
+         case when k.id is null
+              then private.order_member_step_on(p.id, f.team_id, (select auth.uid()), (select x.ev from facts x),
+                                                (select x.ver from facts x), (select x.ct from facts x)) = 4 end,
          case when k.id is null and r.team_id = f.team_id then r.kind end,
          case when k.id is null and r.team_id = f.team_id then r.member_id end,
          -- BK-c3: reasons explain an open offer only; a taken row carries none.
