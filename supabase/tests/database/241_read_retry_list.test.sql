@@ -10,14 +10,15 @@
 -- Then every statement on the whole way runs in a body in which PostgreSQL refuses writes.
 --
 -- How «can reach» is read: every word followed by «(» in a function body (comments included) counts as a call of every
--- function of that name in any schema; argument defaults come from pg_depend; functions used by any RLS policy or view
+-- function of that name; a function in a schema that is on no search path here (storage, realtime, …) can be called only
+-- with its schema in front, so there `schema.name(` is required. Argument defaults come from pg_depend; functions used by any RLS policy or view
 -- are reached by every read. This names too many functions rather than too few (fails closed).
 -- Not followed: functions of the pgtap extension (test tool; its names `is` and `plan` are also words in our bodies).
 -- The same list is in src/lib/supabase/repeatable-reads.ts; tests/unit/read-retry-list.test.ts keeps both equal.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(16);
+select plan(17);
 
 create temp table listed(fn text primary key);
 insert into listed(fn) values
@@ -111,19 +112,22 @@ $$;
 create function pg_temp.reached(p_roots text[]) returns table(oid oid) language sql stable as $$
   with recursive
   callable as (
-    select p.oid, p.proname::text as name from pg_proc p
+    select p.oid, p.proname::text as name, n.nspname::text as nsp,
+           n.nspname in ('public', 'private', 'auth', 'extensions', 'pg_catalog') as by_name_alone
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where not exists (
       select 1 from pg_depend d join pg_extension e on e.oid = d.refobjid
       where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e'
         and d.refclassid = 'pg_extension'::regclass and e.extname = 'pgtap')
   ),
   words as materialized (
-    select distinct b.oid, lower(m[1]) as name
+    select distinct b.oid, lower(m[1]) as nsp, lower(m[2]) as name
     from pg_temp.bodies() b
-    cross join lateral regexp_matches(b.body, '([A-Za-z_][A-Za-z0-9_$]*)"?\s*\(', 'g') as m
+    cross join lateral regexp_matches(b.body, '(?:([A-Za-z_][A-Za-z0-9_$]*)"?\s*\.\s*"?)?([A-Za-z_][A-Za-z0-9_$]*)"?\s*\(', 'g') as m
   ),
   calls as materialized (
-    select w.oid as caller, c.oid as callee from words w join callable c on c.name = w.name
+    select w.oid as caller, c.oid as callee from words w join callable c
+      on c.name = w.name and (c.by_name_alone or c.nsp = w.nsp)
     union
     select d.objid, d.refobjid from pg_depend d
     where d.classid = 'pg_proc'::regclass and d.refclassid = 'pg_proc'::regclass
@@ -204,6 +208,12 @@ create function public.read_retry_direct() returns int language plpgsql stable a
 
 select is(pg_temp.volatile_reached(array['read_retry_hidden_write']), 'private.read_retry_writer()',
   'probe: a stable function that writes two calls further down is reported');
+create schema read_retry_other;
+create function read_retry_other.writer() returns int language sql volatile as
+  $$ insert into private.read_retry_probe values (2) returning n $$;
+create function public.read_retry_other_schema() returns int language sql stable as $$ select read_retry_other.writer() $$;
+select is(pg_temp.volatile_reached(array['read_retry_other_schema']), 'read_retry_other.writer()',
+  'probe: a write in a function of any other schema, called with its schema, is reported');
 select is(pg_temp.dynamic_reached(array['read_retry_dynamic']), 'read_retry_dynamic()',
   'probe: a stable function with dynamic SQL is reported');
 select lives_ok('select public.read_retry_hidden_write()',
