@@ -1,0 +1,83 @@
+---
+id: CONTRACT-END-COVER
+title: A shift does not stay «gedeckt» past the carer's recorded contract end
+author: po (from aia finding AUT-389, cra answer and eng contract input on #2626)
+status: approved
+updated: 2026-12-15
+---
+
+# CONTRACT-END-COVER: a shift does not stay «gedeckt» past the carer's recorded contract end
+
+Approved by `po` 2026-12-15 12:42 CET on [#2626](https://github.com/Ivica1984/navora-mvp/issues/2626). **The build starts after the one TEAM hand-over (FE-166 (c)), not before.** It is not a condition of the TEAM acceptance; it is required before real persons (`cra`, S1). Gate reached: «Simulation, synthetic data» only. Estimate by `eng`: 2 to 3 runs.
+
+## Problem
+
+A carer took a shift. Then the administration records a contract end **before** that shift. The client still reads «gedeckt», nobody is told, and no other team can take the shift. The system first raises an exception one hour before the start. The take rule asks whether her access has ended now, never whether the shift date lies inside her contract.
+
+Evidence: red probe [#2634](https://github.com/Ivica1984/navora-mvp/pull/2634), 9 of 27 pgTAP cases red as intended (`eng` report). How often this happens in real teams is UNKNOWN.
+
+## Users and journey step
+
+Client, carer, other teams, administration; step «Übernahme» and planning.
+
+## Outcome
+
+The gap shows on the day the contract end is recorded. Another team can take the shift days earlier instead of an hour before it starts.
+
+## Acceptance criteria
+
+- [ ] **Eligibility:** a carer is not eligible for an order if the date of any visit block lies outside her recorded contract. This uses the existing rule `private.adm2_in_contract`. A refused take gives a readable reason, for herself and when a colleague names her; `outside_contract` never reaches the screen as an unexplained error.
+- [ ] **Release:** recording or moving a contract end releases the affected takes in the same command and opens a new round. Another eligible team can take the shift (probe cases green).
+- [ ] **Confirmation in the database.** If shifts are affected, the command saves nothing and returns the affected shifts. It saves only when the administrator confirms exactly that list. If the list has changed since, it returns the new list and asks again. With no shift affected there is no extra step.
+- [ ] The list shows date and time of each shift and nothing about the client's care. Only a person who may record the contract end can read it.
+- [ ] **The administrator is told:** result and notice name the released shifts too, not only the visits released the old way.
+- [ ] **The carer reads the true reason** on her own card (decision below), never «du hast zur gleichen Zeit einen anderen Einsatz».
+- [ ] **Nobody else learns the reason.** Client and other teams read only that the offer runs again. Negative test: no other role can read the new reason code, on the screen or by a direct read.
+- [ ] A shift on or before the end date stays taken. Removing the end, or moving it later, releases nothing.
+- [ ] A split shift checks the date of each block, also past midnight.
+- [ ] A take whose visit is under way is never released (CGR-244).
+- [ ] Two sessions: recording the end against a take of the same carer, in both orders. No live take outside the contract afterwards, no deadlock.
+- [ ] pgTAP 160 to 162 keep testing the safety net by another path; none of their assertions is removed.
+- [ ] No measurable extra cost per eligibility check; the contract is read once per member and call (FIELD-57014d).
+
+## Decisions of `po`
+
+1. **May the carer's card name the contract end? Yes.** It is her own date, and she can already read it (`my_contract_end`). `eng`'s proposal «Die Übernahme gilt nicht mehr: die Schicht liegt nach deinem Vertragsende.» is the starting text; `uxa` decides the final words at the gate.
+2. **Restored access with an old contract end still recorded: she stays not eligible** until the end is removed or moved. `plan_visit` already behaves this way. The refusal must say why.
+
+## Rules and their input class
+
+«The shift date lies inside the recorded contract»: *visit/schedule fact*. An existing rule (ADM2-11), applied to one more path. No clinical content.
+
+**UNKNOWN, not built:** a night shift that **starts** on the last contract day. Today's behaviour stays unchanged. The question is for `clinical` and `lca`; it is open before real persons.
+
+## AI leverage
+
+1. Remove: the search by phone an hour before the start.
+2. Rules: contract date against shift date.
+3. Monitor: checked when the contract end is recorded, not at the start of the shift.
+4. AI prepares: none; a date comparison needs no model.
+5. to 7. The administrator reviews the list and confirms.
+
+Synthetic data only.
+
+## Integration (FE-136)
+
+1. Views: `/admin` (contract end dialog), `/field` (her card), `/team` (refusal text, offer runs again). Client order view: existing status, no new text. Home plan: unchanged.
+2. Records: `member_contract_events`, `order_takes`, the take's visits. No new copy of planning data.
+3. Downstream: existing release and new broadcast.
+4. Audit: the existing records of release and contract end. Notification: none beyond the screens, as today.
+5. Protection: the database checks eligibility on every take and every release.
+6. Staging path: one new smoke path: take a shift, record the contract end, read the list, confirm, another team takes the shift; then clean up.
+
+## Gates
+
+`cra` and `uxa`, one shared window after `Paket prüfbereit:` (FE-089 (2)). `lca` only if the negative test on the reason code cannot be met.
+
+## Out of scope
+
+- The night shift on the last contract day (see above).
+- A general re-check when a contract end date passes or a new qualification matrix version arrives.
+- Covered visits (`covered_by`), unless the probe shows the same fault there: then report, do not build.
+
+Way back: the previous function bodies and removal of the trigger.
