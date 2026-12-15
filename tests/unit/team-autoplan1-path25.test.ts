@@ -37,7 +37,9 @@ describe("path 25 in the spec file", () => {
     expect(titles.at(-1)).toMatch(/^path 26: /);
   });
   it("refuses outside its day window with the named precondition, never a skip", () => {
-    expect(body).toContain("if (slots === null) throw new Error(PATH25_WINDOW_REFUSAL);");
+    // SMK-P24-BUSY: before her /field day is read, and again on the slot chosen from it.
+    expect(body).toContain("if (durchgangSlots() === null) throw new Error(PATH25_WINDOW_REFUSAL);");
+    expect(body).toContain("if (assessment === null) throw new Error(PATH25_WINDOW_REFUSAL);");
     expect(PATH25_WINDOW_REFUSAL).toContain("Vorbedingung fehlt: zu nahe an Mitternacht");
     expect(body).not.toMatch(/test\.skip|test\.fixme/);
   });

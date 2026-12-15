@@ -4,7 +4,7 @@
 // not a verification (FE-071 (4)). Passwords come only from the environment (GitHub repository secrets); they are
 // never written to a file, a log line, an artifact or a comment.
 
-import { ASSESSMENT_MINUTES, CARE_MINUTES, LAST_SLOT_END_MINUTE, durchgangSlots, hhmm, zurichDay, zurichMinuteOfDay, type DurchgangSlots } from "../e2e/support/durchgang-time";
+import { ASSESSMENT_MINUTES, CARE_MINUTES, LAST_SLOT_END_MINUTE, durchgangSlots, hhmm, zurichDay, zurichMinuteOfDay, type DurchgangSlots, type Slot } from "../e2e/support/durchgang-time";
 import { TAKE_HEADING } from "@/features/field/heading";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { OFFER_TAKEN_LINE } from "@/lib/ui/stale-view-text";
@@ -439,6 +439,27 @@ const DELEGATED_GAP_MINUTES = 15;
 export const PATH23_SPAN_MINUTES = ASSESSMENT_MINUTES + DELEGATED_GAP_MINUTES + CARE_MINUTES;
 
 /**
+ * The first five-minute start from `from` (HH:MM) at which `span` minutes meet none of her `busy` intervals of today.
+ * Throws, naming the path, when the span would no longer end by 23:40: a named refusal, never a skip.
+ */
+function firstFreeStart(path: number, from: string, span: number, busy: readonly BusyMinutes[]): number {
+  let a = Number(from.slice(0, 2)) * 60 + Number(from.slice(3, 5));
+  for (let moved = true; moved; ) {
+    moved = false;
+    for (const [x, y] of busy) {
+      if (x < a + span && y > a) {
+        a = Math.ceil(y / 5) * 5;
+        moved = true;
+      }
+    }
+  }
+  if (a + span > LAST_SLOT_END_MINUTE) {
+    throw new Error(`staging-smoke path ${path}: Vorbedingung fehlt: kein freies Zeitfenster von ${span} Minuten mehr heute vor ${hhmm(LAST_SLOT_END_MINUTE)} (Übernahmen und Einsätze der Pflegekraft belegen den Tag)`);
+  }
+  return a;
+}
+
+/**
  * SMK-P23 (b): the slots of path 23, as `durchgangSlots(nowMs)` (same window, same refusal as `null`), moved to the first
  * five-minute start at which the whole span assessment → care visit meets none of her `busy` intervals of today. Throws
  * when no such span ends by 23:40 (a named refusal, never a skip). Same durations and gap, so `path23DelegatedSlot`
@@ -447,23 +468,23 @@ export const PATH23_SPAN_MINUTES = ASSESSMENT_MINUTES + DELEGATED_GAP_MINUTES + 
 export function path23Slots(nowMs: number, busy: readonly BusyMinutes[]): DurchgangSlots | null {
   const base = durchgangSlots(nowMs);
   if (base === null) return null;
-  const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
-  let a = min(base.assessment.from);
-  for (let moved = true; moved; ) {
-    moved = false;
-    for (const [x, y] of busy) {
-      if (x < a + PATH23_SPAN_MINUTES && y > a) {
-        a = Math.ceil(y / 5) * 5;
-        moved = true;
-      }
-    }
-  }
-  if (a + PATH23_SPAN_MINUTES > LAST_SLOT_END_MINUTE) {
-    throw new Error(`staging-smoke path 23: Vorbedingung fehlt: kein freies Zeitfenster von ${PATH23_SPAN_MINUTES} Minuten mehr heute vor ${hhmm(LAST_SLOT_END_MINUTE)} (Übernahmen und Einsätze der Pflegekraft belegen den Tag)`);
-  }
+  const a = firstFreeStart(23, base.assessment.from, PATH23_SPAN_MINUTES, busy);
   const aTo = a + ASSESSMENT_MINUTES;
   const cFrom = aTo + DELEGATED_GAP_MINUTES;
   return { assessment: { from: hhmm(a), to: hhmm(aTo) }, care: { from: hhmm(cFrom), to: hhmm(cFrom + CARE_MINUTES) } };
+}
+
+/**
+ * SMK-P24-BUSY: the needs-assessment slot of paths 24 to 26, as `durchgangSlots(nowMs).assessment` (same window, same
+ * refusal as `null`, same 45 minutes), moved behind her `busy` intervals of today. Staging-smoke 49481438697 planned
+ * 08:40–09:25 over her live path-3 take 08:50–09:00, which `plan_visit` refuses correctly (CGR-289 (c)). Only the
+ * assessment is today; the care visit of these paths lies on a later day, so path 23's 90-minute span is not needed.
+ */
+export function assessmentSlot(path: number, nowMs: number, busy: readonly BusyMinutes[]): Slot | null {
+  const base = durchgangSlots(nowMs);
+  if (base === null) return null;
+  const a = firstFreeStart(path, base.assessment.from, ASSESSMENT_MINUTES, busy);
+  return { from: hhmm(a), to: hhmm(a + ASSESSMENT_MINUTES) };
 }
 
 /** True when [fromMs, toMs) meets a busy interval of `day` (Zurich); the clock-change hour is read widest. */
