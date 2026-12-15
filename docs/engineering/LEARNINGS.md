@@ -27,6 +27,12 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-15 / R6-Fenster 18 bis 27, `R6_CAUSES_2026-12-15.md` §E] Gelernte Lektion: Vor «es liegt am Host» die Minuten ohne eigene Last vergleichen
+- **Was war das Fehlerbild?** In §D hielt ich einen Auslöser ausserhalb unserer App für wahrscheinlich. Der Vergleich in §E spricht dagegen.
+- **Was war die technische Ursache?** Ich hatte nur Minuten mit Klickpfaden untersucht. Ohne Klickpfade startete in 342 Minuten kein `pg_cron`-Job mehr als 2 s zu spät, mit Klickpfaden in 24 von 314.
+- **Die verbindliche Lösungsregel ab jetzt:** Eine Aussage über die Ursache einer Störung nennt immer dieselbe Messung für Zeiten ohne eigene Last. Fehlt dieser Vergleich, bleibt die Ursache UNKNOWN.
+- **Abgesichert durch:** OPEN (Arbeitsregel, kein Test).
+
 ### [2026-12-15 / FIELD-ASSESS-COUNT #2645, Job 152630050270 (`db`)] Gelernte Lektion: Auch eine Zähl-Abfrage gibt nach Zugangsende keine Zeile zurück
 - **Was war das Fehlerbild?** pgTAP 074 Fall 25 rot: `my_assessments_to_confirm=1`. Die neue Funktion gab einer Person mit beendetem Zugang eine Zeile mit «0» zurück.
 - **Was war die technische Ursache?** LEAVE1-3 stand nur im Filter der gezählten Zeilen; ein `count(*)` ohne `having` liefert trotzdem eine Zeile. Lokal liefen nur die Testdateien, die den Namen oder das Thema nennen, nicht die Katalogtests, die jede neue Funktion prüfen.
