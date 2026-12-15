@@ -153,3 +153,15 @@ Open points 1–4 confirmed as built (README rule 11): 3 clean minutes, at most 
 | Red first | met | probe #2610 (`app` 151982591655, 7 expected cases red, controls green) |
 
 PO status: **merged, delivered once a push smoke on `recovery/main` has logged a readiness line live** (FE-138 (6)). Not a block acceptance; TEAM acceptance still needs R6, `ci-repeat` 10/10 and the hand-over (FE-166).
+
+### Post-merge evidence (PO, 2026-12-15 01:46 CET; raw logs read by `po`, no local test run)
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Push `ci` on merge commit `ec99f184` green | met | run 49421770227: `app` 152123764008, `db` 152123763822, `e2e` 152123764167, `ui-screenshots` 152123764152, `staging` 152135556567 all `success` |
+| No migration; staging database unchanged | met | `staging` job 152135556567: «Remote database is up to date», notice «migrations applied to navora-staging at ec99f184» (version `20261021000229`) |
+| Render serves the merge | met (`eng` report) | deploy `dep-dcg80jon74is738vjpeg`, commit `0e72f161` (contains `ec99f184`) |
+| Readiness line logged live on a push smoke | met | `host-ready` 152123940791: «Host bereit: 3 saubere pg_cron-Minuten 23:59, 00:00, 00:01 UTC; gewartet 2 s (1 Abfragen)» |
+| `host-after` logs bad minutes during the paths | met in window 11, limit in window 12 | 152140675891: «0 of 8 minutes bad»; window 12 (job 152144514401) «unreadable» because the query ran into a stall (known limit, brief point 5) |
+
+PO status: **delivered** (FE-138 (6)): the gate ran live on `recovery/main` and logged its line. Not accepted; TEAM acceptance still needs R6, `ci-repeat` 10/10 and the hand-over (FE-166). Named follow-up, not placed: `SMK-HOST-AFTER-RETRY` (`eng` proposal: one re-read 2 min later instead of «unreadable»; test instrument, gate none).
