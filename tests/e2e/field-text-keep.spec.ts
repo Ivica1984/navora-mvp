@@ -1,5 +1,5 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Request, type Route } from "@playwright/test";
 
 // FIELD-TEXT-KEEP (brief docs/agents/briefs/FIELD-TEXT-KEEP.md; UXR-442 #2687, UXR-441): text she typed on /field and
 // has not sent survives the error page and the reload, in the memory of the open tab only. Never at another visit, never
@@ -21,7 +21,7 @@ const CASE_2 = "00000000-0000-4000-a000-0000000f7a00";
 const CASE_2_NAME = "Testfall C-FTK";
 const NURSE_ID = "00000000-0000-4000-a000-000000000960";
 const COLLEAGUE_ID = "00000000-0000-4000-a000-000000000962";
-const visit = (n: number, start: string, end: string, caseId = CASE_C1) => ({ id: `00000000-0000-4000-a000-0000000f7a0${n}`, start, end, caseId });
+const visit = (n: number, start: string, end: string, caseId = CASE_C1) => ({ id: `00000000-0000-4000-a000-0000000f7a${String(n).padStart(2, "0")}`, start, end, caseId });
 const V = {
   note: visit(1, "08:20", "08:28"),
   otherClient: visit(2, "08:30", "08:38", CASE_2),
@@ -32,6 +32,7 @@ const V = {
   gone: visit(7, "09:20", "09:28"),
   sent: visit(8, "09:30", "09:38"),
   form: visit(9, "09:40", "09:48"),
+  repeat: visit(10, "09:50", "09:58"),
 };
 type Visit = (typeof V)[keyof typeof V];
 const DB_URL = process.env.E2E_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
@@ -412,5 +413,48 @@ test.describe("FIELD-TEXT-KEEP: unsent text on /field survives the error page", 
     const values = await page.locator("textarea").evaluateAll((all) => all.map((t) => (t as HTMLTextAreaElement).value));
     expect(values).not.toContain(dropped);
     expect(psql(`select status from public.care_visits where id = '${V.form.id}'`), "nothing was sent").toBe("paused");
+  });
+
+  test("390 px: a time correction whose answer was lost comes back and, saved again, is stored once", async ({ page }) => {
+    test.setTimeout(150_000);
+    const reason = "Synthetisch: zu spät getippt (FTK 8).";
+    const stored = () => psql(`select count(*) from public.visit_time_corrections c join public.visit_events e on e.id = c.event_id where e.visit_id = '${V.repeat.id}'`);
+    await openField(page);
+    const card = cardOf(page, V.repeat);
+    await card.getByText("Zeiten ansehen und korrigieren").click();
+    const row = card.getByRole("group", { name: /^Gestartet / });
+    await row.getByRole("button", { name: "Korrigieren" }).click();
+    // One whole minute after the stored start, as in field-err-f2-step-interrupt.spec.ts.
+    const time = psql(`select to_char((occurred_at + interval '1 minute') at time zone 'Europe/Zurich', 'HH24:MI') from public.visit_events where visit_id = '${V.repeat.id}' and event_type = 'started'`);
+    await row.getByLabel("Richtige Uhrzeit").fill(time);
+    await row.getByLabel("Begründung").fill(reason);
+    // The database commits, the browser never hears the answer; the reload after it fails too.
+    let cut = 0;
+    const lose = async (route: Route) => {
+      if (route.request().method() !== "POST" || !route.request().postData()?.includes("FTK 8") || cut > 0) return route.fallback();
+      cut += 1;
+      await route.fetch();
+      return route.abort();
+    };
+    await page.route((url) => url.pathname === "/field", lose);
+    const lock = await holdLock("public.visit_observations", 90);
+    try {
+      await row.getByRole("button", { name: "Korrektur speichern" }).click();
+      await expect(errorPage(page), "the fixture: the reload after the lost answer failed").toBeVisible({ timeout: 45_000 });
+      expect(cut, "the fixture: one answer was lost").toBe(1);
+      expect(stored(), "the fixture: the correction was stored").toBe("1");
+      releaseLock();
+      await errorPage(page).getByRole("button", { name: "Erneut laden" }).click();
+      await expect(card.getByTestId("visit-status")).toHaveText("Gestartet", { timeout: 20_000 });
+    } finally {
+      releaseLock();
+      lock.kill();
+    }
+    await expect(row.getByLabel("Begründung")).toHaveValue(reason);
+    await expect(row.getByLabel("Richtige Uhrzeit")).toHaveValue(time);
+    await expect(row.getByTestId("unsent-restored")).toContainText("nicht bestätigt");
+    await row.getByRole("button", { name: "Korrektur speichern" }).click();
+    await expect(row.getByLabel("Begründung")).toHaveCount(0, { timeout: 15_000 });
+    expect(stored(), "recognised as the same correction").toBe("1");
   });
 });

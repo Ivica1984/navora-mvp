@@ -5,17 +5,21 @@
 //
 // Only /field has `UnsentTextPage`. Without it (/team, /operations, /intake) a shared form behaves as before.
 
+import Link from "next/link";
 import {
   createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore,
   type ComponentProps, type ReactNode,
 } from "react";
+import { formatShortDate } from "@/features/field/rules";
 import {
-  UNSENT_DISMISS_LABEL, unsentBackText, unsentLostText, unsentText, type LostText, type UnsentAt, type UnsentValues,
+  UNSENT_DISMISS_LABEL, UNSENT_WAITING_LINK, unsentBackText, unsentLostText, unsentText, unsentWaitingText,
+  type LostText, type UnsentAt, type UnsentValues, type WaitingText,
 } from "@/features/field/unsent-text";
 
 const PageContext = createContext<{ person: string; day: string } | null>(null);
 const VisitContext = createContext<{ person: string; day: string; visit: string; when: string } | null>(null);
 const NO_LOST: readonly LostText[] = [];
+const NO_WAITING: readonly WaitingText[] = [];
 
 /** The page of one person and one day. After its forms have taken their text, what is left has no form any more. */
 export function UnsentTextPage({ person, day, children }: { person: string | undefined; day: string; children: ReactNode }) {
@@ -36,6 +40,9 @@ export function UnsentTextVisit({ visit, when, children }: { visit: string; when
 export type Unsent = {
   /** What a form at `place` gets back. Only for the first value of a state (`useState(() => …)`). */
   held: (place: string) => UnsentValues | null;
+  /** What was kept with the text for a second try (`keepResend`), or null. Only for a first value. */
+  heldResend: (place: string) => unknown;
+  keepResend: (place: string, resend: unknown) => void;
   /** Sends the form at `place`; the answer is returned unchanged. */
   send: <R extends { ok: boolean }>(place: string, call: () => Promise<R>) => Promise<R>;
 };
@@ -45,6 +52,10 @@ export function useUnsent(): Unsent {
   return useMemo<Unsent>(
     () => ({
       held: (place) => (at ? unsentText.held({ ...at, place })?.values ?? null : null),
+      heldResend: (place) => (at ? unsentText.held({ ...at, place })?.resend ?? null : null),
+      keepResend: (place, resend) => {
+        if (at) unsentText.keepResend({ ...at, place }, resend);
+      },
       send: (place, call) => (at ? unsentText.send({ ...at, place }, call) : call()),
     }),
     [at],
@@ -186,6 +197,24 @@ export function UnsentLostNotice() {
       <button type="button" onClick={() => unsentText.dismissLost()} className="min-h-11 rounded-lg border border-stone-400 bg-white font-semibold">
         {UNSENT_DISMISS_LABEL}
       </button>
+    </div>
+  );
+}
+
+/** Text she typed on another day's page (for example before midnight): which field, and the way to that day. */
+export function UnsentWaitingNotice() {
+  const waiting = useSyncExternalStore(unsentText.subscribe, unsentText.waiting, () => NO_WAITING);
+  if (waiting.length === 0) return null;
+  return (
+    <div role="status" data-testid="unsent-waiting" className="mb-4 grid gap-2 rounded-xl border border-stone-300 bg-stone-50 p-3 text-sm font-semibold text-stone-900">
+      {waiting.map((item, index) => (
+        <div key={index}>
+          <p>{unsentWaitingText(item, formatShortDate(item.day))}</p>
+          <Link href={`/field?datum=${item.day}`} className="flex min-h-11 items-center underline underline-offset-4">
+            {UNSENT_WAITING_LINK}
+          </Link>
+        </div>
+      ))}
     </div>
   );
 }

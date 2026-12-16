@@ -27,6 +27,12 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-16 / FIELD-TEXT-KEEP #2690, Review der zweiten `eng`-Sitzung (7768681609)] Gelernte Lektion: Wer ein Formular wiederherstellt, stellt auch seinen Wiederholungsschlüssel wieder her
+- **Was war das Fehlerbild?** Nach verlorener Antwort und Fehlerseite kam die Zeitkorrektur mit Text zurück. Erneutes Speichern legte eine zweite, gleiche Korrektur an (nachgestellt gegen einen Supabase-Ersatz: 2 statt 1).
+- **Was war die technische Ursache?** Der Schlüssel lag in einem `useRef` der Zeile und verschwand mit der Seite. Das Paket stellte nur die sichtbaren Felder wieder her.
+- **Die verbindliche Lösungsregel ab jetzt:** Wer Formularzustand über eine neue Seite rettet, listet zuerst allen Zustand der Komponente auf, auch Refs, und entscheidet für jeden, ob er mitkommt.
+- **Abgesichert durch:** `tests/e2e/field-text-keep.spec.ts` («stored once»), `tests/unit/field-text-keep.test.ts`.
+
 ### [2026-12-16 / FIELD-TEXT-KEEP #2690, UXR-442 (#2687), rot zuerst: Job 153336552699 (`e2e`)] Gelernte Lektion: Wer ändert, wann eine Fehlerseite erscheint, prüft, was sie wegräumt
 - **Was war das Fehlerbild?** Eine Pflegekraft tippte «Pause» und schrieb eine Beobachtung. Scheiterte danach der Lesevorgang, kam die Karte mit leerem Feld zurück, ohne ein Wort.
 - **Was war die technische Ursache?** Die Fehlerseite der Route ersetzt den ganzen Seitenbaum und damit jeden ungespeicherten Formularinhalt. GUARD-NO-PILEUP (#2684) liess sie in einem Fall mehr erscheinen; `eng` hatte das als «wie bei jeder Fehlerseite heute» beschrieben, was für diesen Fall nicht stimmte.

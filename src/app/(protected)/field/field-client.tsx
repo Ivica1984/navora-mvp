@@ -99,7 +99,7 @@ import { TAKE_ENDED_STATUS, takeEndedText } from "@/features/field/take-end";
 import { TAKE_CANNOT_GO_LINE, fieldMoreItems, showTakeCannotGoLine } from "@/features/field/more-actions";
 import { RenderMarkerProvider, WriteCommittedLine, useWriteGuard, type WriteGuard } from "@/lib/ui/write-guard";
 import { PageReadProvider, usePageRead } from "@/lib/ui/page-read";
-import { UnsentForm, UnsentLostNotice, UnsentTextPage, UnsentTextVisit, heldText, useUnsent } from "@/lib/ui/unsent-text";
+import { UnsentForm, UnsentLostNotice, UnsentTextPage, UnsentTextVisit, UnsentWaitingNotice, heldText, useUnsent } from "@/lib/ui/unsent-text";
 import { FOCUS_TARGET_CLASS, focusInView } from "@/lib/ui/focus-target";
 
 type Props = {
@@ -243,6 +243,7 @@ export default function FieldClient({ day, person, renderedAt, isToday, today: t
             other visits; then open decisions and reports; (4) "Offen im Team", collapsed; (5) workday link and counters. */}
         <SignalBanner initial={signals} />
         <UnsentLostNotice />
+        <UnsentWaitingNotice />
         {unqualifiedTeams.length > 0 && (
           // UX2-22 (uxa UXR-45, cra 13:40: hide; ADR-124): once, at the top under the safety signals, in `info`; the
           // ADM2-16 refusal sentence unchanged. Her cards then offer no depart, start, resume or completion control.
@@ -1022,7 +1023,9 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
   const [interrupted, setInterrupted] = useState<StepInterruption | null>(null);
   const eventKey = fieldStateKey(event.at, event.corrected, event.recorded_at, event.reason);
   // PO amendment 09:39, decision 1 (a): one key per correction intent, kept until a definitive answer.
-  const heldKey = useRef<HeldIntentKey | null>(null);
+  // FIELD-TEXT-KEEP: the key comes back with her text after the error page, so the second try is still the same correction.
+  const [keptKey] = useState(() => unsent.heldResend(correctionPlace(event)) as HeldIntentKey | null);
+  const heldKey = useRef<HeldIntentKey | null>(keptKey);
   // F1-CORR (PO 2026-12-09 15:39): an ok correction, with the row's stored key at the tap and the values it stored. While
   // the row still shows that key (and not yet the stored correction), the guard line marks it: one bounded reload, then
   // the stale line with the reload button. Never the old time without a mark.
@@ -1059,6 +1062,7 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
     const eventId = event.id;
     const held = keyForIntent(heldKey.current, correctionIntent(eventId, correctedAt, reason), () => crypto.randomUUID());
     heldKey.current = held;
+    unsent.keepResend(correctionPlace(event), held);
     setCommitted(null);
     const outcome = await runFieldStep(
       "correct_time",
@@ -1067,6 +1071,7 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
       { setPending, setError, setInterrupted, refresh: () => router.refresh(), track: page?.track },
     );
     heldKey.current = heldAfterOutcome(held, outcome);
+    unsent.keepResend(correctionPlace(event), heldKey.current);
     if (outcome.kind !== "done") return;
     setEditing(false);
     // F1-CORR: no second refresh (57014a: one render per write); the guard reloads once only if the carried render is late.

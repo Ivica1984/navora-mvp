@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
 import { createSavedStepReload } from "@/features/field/saved-step-reload";
-import { createUnsentText, unsentBackText, unsentLostText, type UnsentAt } from "@/features/field/unsent-text";
+import { createUnsentText, unsentBackText, unsentLostText, unsentWaitingText, type UnsentAt } from "@/features/field/unsent-text";
 
 const HER = "person-a";
 const at = (over: Partial<UnsentAt> = {}): UnsentAt => ({ person: HER, day: "2026-12-16", visit: "v1", place: "observation", ...over });
@@ -168,6 +168,18 @@ describe("sent text does not come back, and an unknown result is never called un
     expect(store.restored(at())).toBeNull();
   });
 
+  it("the repeat key of a correction comes back with its text after a lost answer, also when she edits in between", async () => {
+    const { store, type, fail } = setup();
+    const owner = type("A");
+    store.keepResend(at(), { intent: "i", key: "k1" });
+    await expect(store.send(at(), () => Promise.reject(new Error("cut")))).rejects.toThrow("cut");
+    store.keep(at(), owner, input("B"));
+    fail([[at(), owner]]);
+    expect(store.held(at())?.resend).toEqual({ intent: "i", key: "k1" });
+    store.keepResend(at(), null);
+    expect(store.held(at())?.resend).toBeUndefined();
+  });
+
   it("text typed after the tap is not deleted by the answer to the earlier text", async () => {
     const { store, type, fail } = setup();
     const owner = type("A");
@@ -209,6 +221,18 @@ describe("text whose form is gone is never lost silently and never shown elsewhe
     store.settle(HER, "2026-12-17");
     expect(store.lost()).toEqual([]);
     expect(store.held(at())?.values).toMatchObject({ content: "A" });
+  });
+
+  it("after midnight the new day's page names it and its day, until she has been there", () => {
+    const { store, type, fail } = setup();
+    fail([[at(), type("A")]]);
+    store.settle(HER, "2026-12-17");
+    expect(store.waiting()).toEqual([{ field: "Neue Beobachtung", when: "08:20 – 08:28", state: "typed", day: "2026-12-16" }]);
+    expect(store.waiting(), "a stable snapshot for React").toBe(store.waiting());
+    expect(unsentWaitingText(store.waiting()[0], "Mi 16.12.")).toContain("Neue Beobachtung (08:20 – 08:28)");
+    store.settle(HER, "2026-12-16");
+    expect(store.waiting()).toEqual([]);
+    expect(store.lost()).toHaveLength(1);
   });
 
   it("the words never say «nicht gespeichert» when the result is not known", () => {

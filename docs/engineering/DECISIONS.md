@@ -5388,9 +5388,12 @@ Full text, measurements and labels: [`STG-DB-57014_MEASUREMENT.md`](STG-DB-57014
 7. With unsent text, «Erneut laden» refreshes inside the tab, because a full document load would empty the memory. Without unsent text it stays the full load. While a reload runs, a tap starts no second one; after 30 s the tap counts again.
 8. The words of the error page follow the saved step of this page (`savedStepReload.isSaved`), not the 2-minute mark shared with `/team`.
 
+9. The repeat key of a time correction is kept with its text (`keepResend`). After a lost answer and the error page, a second save is still the same correction (FIELD-ERR-F2, decision 1 of 2026-11-30). Found in the review by the second `eng` session.
+10. Held text of another day, for example after midnight, is named on the new day with a link to its own day.
+
 **Not chosen.** `sessionStorage`: care text in browser storage needs `lca` first. Keeping the old cards on the screen under the error: they would show an old state as if it were current. A form library: not needed.
 
-**Limits.** «Seite neu laden» in a card, a reload by the browser and a fully lost connection load the document again and empty the memory. Changing the day loses text as before.
+**Limits.** «Seite neu laden» in a card, a reload by the browser and a fully lost connection load the document again and empty the memory. Changing the day loses text as before. After a saved interruption follow-up or a taken-over signal, the error page still does not say «gespeichert»: these two places do not report their read, and `po` left the follow-up form unchanged on 2026-12-16 09:50.
 
 **Guard.** `tests/unit/field-text-keep.test.ts` fails when a free-text field is added to `/field` outside `UnsentForm`.
 

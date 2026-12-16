@@ -25,6 +25,9 @@ export type UnsentState = "typed" | "unsure";
 /** A field whose text could not be brought back: the field's name and the visit's time, never the text. */
 export type LostText = { field: string; when: string; state: UnsentState };
 
+/** Held text of another day's page (for example after midnight): named with a way there, not deleted. */
+export type WaitingText = LostText & { day: string };
+
 /** One mounted form. Compared by identity only. */
 export type UnsentOwner = object;
 
@@ -41,6 +44,8 @@ type Entry = {
   owner: UnsentOwner | null;
   held: boolean;
   restored: boolean;
+  /** What the form needs to send this text again as the same act (the repeat key of a time correction). */
+  resend?: unknown;
 };
 
 export type KeepInput = { field: string; when: string; values: UnsentValues; opened: string };
@@ -48,13 +53,21 @@ export type KeepInput = { field: string; when: string; values: UnsentValues; ope
 const keyOf = (at: UnsentAt) => JSON.stringify([at.person, at.visit, at.place]);
 const same = (a: UnsentValues, b: UnsentValues) => JSON.stringify(a) === JSON.stringify(b);
 const NONE: readonly LostText[] = [];
+const NONE_WAITING: readonly WaitingText[] = [];
+const told = (entry: Entry): LostText => ({ field: entry.field, when: entry.when, state: entry.state === "typed" ? "typed" : "unsure" });
 
 export function createUnsentText(later: (run: () => void) => void = queueMicrotask) {
   const entries = new Map<string, Entry>();
   const owners = new Map<string, { owner: UnsentOwner; onSent: () => void }>();
   const listeners = new Set<() => void>();
   let lost: readonly LostText[] = NONE;
+  let shown: { person: string; day: string } | null = null;
+  let waiting: readonly WaitingText[] = NONE_WAITING;
   const changed = () => {
+    const next = shown === null ? [] : [...entries.values()]
+      .filter((entry) => entry.held && entry.at.person === shown?.person && entry.at.day !== shown.day)
+      .map((entry) => ({ ...told(entry), day: entry.at.day }));
+    if (JSON.stringify(next) !== JSON.stringify(waiting)) waiting = next;
     for (const listener of [...listeners]) listener();
   };
   const drop = (key: string) => {
@@ -70,9 +83,15 @@ export function createUnsentText(later: (run: () => void) => void = queueMicrota
     },
 
     /** What a form that opens now gets back, or null. Reading changes nothing; `adopt` takes it. */
-    held(at: UnsentAt): { values: UnsentValues; opened: string } | null {
+    held(at: UnsentAt): { values: UnsentValues; opened: string; resend?: unknown } | null {
       const entry = entries.get(keyOf(at));
-      return entry?.held ? { values: entry.values, opened: entry.opened } : null;
+      return entry?.held ? { values: entry.values, opened: entry.opened, resend: entry.resend } : null;
+    },
+
+    /** Keeps with the text what a second try needs to be recognised as the same act; null once it was answered. */
+    keepResend(at: UnsentAt, resend: unknown): void {
+      const entry = entries.get(keyOf(at));
+      if (entry) entries.set(keyOf(at), { ...entry, resend: resend ?? undefined });
     },
 
     /** A form is on the screen. It takes a held copy; a copy left by another, closed form is not its own. */
@@ -111,6 +130,7 @@ export function createUnsentText(later: (run: () => void) => void = queueMicrota
         at, ...input, owner, held: false,
         state: before?.state === "unsure" ? "unsure" : "typed",
         restored: before?.restored ?? false,
+        resend: before?.resend,
       });
       changed();
     },
@@ -162,7 +182,8 @@ export function createUnsentText(later: (run: () => void) => void = queueMicrota
     /** The page of `day` is complete: what is still held for this day has no form any more. */
     settle(person: string, day: string): void {
       const gone: LostText[] = [];
-      let any = false;
+      let any = shown?.person !== person || shown.day !== day;
+      shown = { person, day };
       for (const [key, entry] of entries) {
         if (entry.at.person !== person) {
           entries.delete(key);
@@ -170,13 +191,15 @@ export function createUnsentText(later: (run: () => void) => void = queueMicrota
         } else if (entry.held && entry.at.day === day) {
           entries.delete(key);
           any = true;
-          gone.push({ field: entry.field, when: entry.when, state: entry.state === "typed" ? "typed" : "unsure" });
+          gone.push(told(entry));
         }
       }
       if (gone.length > 0) lost = [...lost, ...gone];
       if (any) changed();
     },
     lost: (): readonly LostText[] => lost,
+    /** Held text of other days, for the page of the day on the screen. */
+    waiting: (): readonly WaitingText[] => waiting,
     dismissLost(): void {
       lost = NONE;
       changed();
@@ -220,4 +243,13 @@ export function unsentLostText(item: LostText): string {
   return item.state === "unsure"
     ? `Dein Text konnte nicht zurückgeholt werden: ${what}. Ob er gespeichert wurde, ist nicht bestätigt.`
     : `Dein Text konnte nicht zurückgeholt werden: ${what}. Er wurde nicht gespeichert.`;
+}
+
+export const UNSENT_WAITING_LINK = "Zu diesem Tag";
+
+export function unsentWaitingText(item: WaitingText, day: string): string {
+  const what = `${item.field}${item.when ? ` (${item.when})` : ""}`;
+  return item.state === "unsure"
+    ? `Dein Text vom ${day} ist noch da: ${what}. Ob er gespeichert wurde, ist nicht bestätigt.`
+    : `Dein Text vom ${day} ist noch da: ${what}. Er ist noch nicht gespeichert.`;
 }
