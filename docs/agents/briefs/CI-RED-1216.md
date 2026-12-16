@@ -43,3 +43,21 @@ No clinical, planning or access rule; no migration; no screen. No model. Gate: n
 It saves no time at the bedside itself. It helps to find failures that show a carer an error page instead of her day.
 
 Way back: revert the commit.
+
+## Merge, 2026-12-16 15:39 run (`po`)
+
+Merged as `9d1f421f` (#2697, head `bfa167d7`, [record](https://github.com/Ivica1984/navora-mvp/pull/2697#issuecomment-7775063603)). `po` read the product diff and the job logs and ran no test. **Not an acceptance.**
+
+| Criterion | Result on the head | Evidence |
+|---|---|---|
+| Red first | shown locally by `eng` (6 failed, 5 passed), not in CI | [ready report](https://github.com/Ivica1984/navora-mvp/pull/2697#issuecomment-7772660417) |
+| Function name and status for an answer without a code | met, `NO_DB_CODE` | `ci-red-1216.test.ts` |
+| Answer that breaks off while it is read | met, `BODY_LOST` | same test |
+| Status 200, complete, not readable | met, `BODY_UNREADABLE` | same test |
+| No text, address, parameter, name or id | met; the log module lets only fixed fields through | same test, `src/lib/log.ts` |
+| Answer with a code: no second line | met | same test |
+| Nothing repeated, page unchanged | met | same test |
+
+**Limit accepted:** the sign-in check in `proxy.ts` and the push dispatch are not covered. The empty `404` is its own package, EMPTY-404.
+
+**Post-merge check:** `ci` [49826434397](https://github.com/Ivica1984/navora-mvp/actions/runs/49826434397) on `9d1f421f` green in all five jobs (3276 unit, 10450 pgTAP, 366 e2e). `staging` job 153540210548: no migration, «Remote database is up to date». App live on staging since 16:00 CET (Render dep-dchae8p42hec73cgbv5g). Staging report of `eng`: open. Nothing new to operate.
