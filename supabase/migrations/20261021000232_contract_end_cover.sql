@@ -690,13 +690,14 @@ begin
   insert into public.member_contract_events (organization_id, user_id, start_date, end_date, actor_id)
   values (org, p_user_id, cur.start_date, p_end_date, uid);
   -- The trigger bk_c1_recheck_takes on this insert has released her takes outside the contract, in this command. The
-  -- answer names every shift it released.
+  -- answer and the log name every shift it released in this organisation; a shift she holds in another one stays
+  -- unnamed, as RLS hides it from this administrator too (pgTAP 240 J).
   select coalesce(jsonb_agg(jsonb_build_object('take_id', k.id, 'starts_at', o.starts_at, 'ends_at', o.ends_at,
                                                'pause_starts_at', o.pause_starts_at, 'pause_ends_at', o.pause_ends_at)
                             order by o.starts_at, k.id), '[]'::jsonb)
     into shifts
     from public.order_takes k join public.partner_requests o on o.id = k.order_id
-    where k.id = any (live) and k.released_at is not null;
+    where k.id = any (live) and k.released_at is not null and o.organization_id = org;
   -- ADM2-11: her planned visits after the end date go to the team now, by the one release rule (LEAVE1-13), inside this
   -- command's context, so the visit audit rows carry this command and key. Team-readable text only.
   if p_end_date is not null then

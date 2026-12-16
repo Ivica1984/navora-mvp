@@ -2,14 +2,15 @@
 -- Sections A and B are the red probe #2634 (9 of 27 red on recovery/main 1cfda693, marked «was RED»); its helper now
 -- confirms the affected shifts, as the administrator does. C to H were written with the package.
 --   A take first, end second · B end first · C confirmation · D who reads the reason · E split shift · F order of
---   refusals · I one contract read per member and call · G takes from before the rule · H restored access, command answers.
+--   refusals · I one contract read per member and call · G takes from before the rule · H restored access, command answers ·
+--   J two organisations.
 -- Not decided here (UNKNOWN, `clinical`, `lca`): a night shift that STARTS on the last contract day. No assertion on it.
 -- Users: seed client …9e8; fixture members M1..M8, admin M9, org «Testorganisation S». Clock Mon 2026-11-16 12:00 Zurich.
 -- Synthetic data only; rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(88);
+select plan(94);
 
 create function pg_temp.act_as(uid text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
@@ -329,6 +330,51 @@ select is(pg_temp.take_raw('h1', '01', '05', '08'), '{"result": "refused", "reas
 select is(pg_temp.contract_end('05', null), 'ok', 'the administrator removes the old end');
 select is(private.order_member_step(pg_temp.o('h1'), pg_temp.t('01'), pg_temp.m('05')), 4,
           'H3: once the old end is removed she is eligible again');
+
+-- J. She works for two organisations: the administrator of one learns nothing about her shifts in the other --------------------------
+-- The re-check of a person covers her takes everywhere. A take can be due for release without a command having run (here: a new
+-- qualification matrix version), so recording an end in one organisation can release a shift of the other.
+insert into public.organizations (id, name, simulation) values ('00000000-0000-4000-b000-000000002402', 'CONTRACT-END zweite Organisation (synthetisch)', true);
+insert into public.client_accounts (id, organization_id, display_name, client_kind) values
+  ('00000000-0000-4000-a000-000000002402', '00000000-0000-4000-b000-000000002402', 'Haushalt CONTRACT-END 2 (synthetisch)', 'household');
+insert into public.client_account_members (client_account_id, user_id) values
+  ('00000000-0000-4000-a000-000000002402', '00000000-0000-4000-a000-0000000009e8');
+insert into public.teams (organization_id, id, name, region, status, max_distance_km)
+  values ('00000000-0000-4000-b000-000000002402', pg_temp.t('12'), 'CONTRACT-END T12', 'Basel-Landschaft', 'active', 10);
+insert into public.team_service_postcodes (team_id, postcode) values (pg_temp.t('12'), '4102');
+insert into auth.users (id, aud, role, email) values (pg_temp.m('12'), 'authenticated', 'authenticated', 'contract-end-12.fixture@navora.test');
+insert into public.organization_memberships (organization_id, user_id, role)
+  select g, pg_temp.m('12'), 'nurse' from unnest(array['00000000-0000-4000-b000-000000000019', '00000000-0000-4000-b000-000000002402']::uuid[]) g;
+insert into public.team_memberships (team_id, user_id, qualification)
+  select pg_temp.t(n), pg_temp.m('12'), 'care_assistant' from unnest(array['01', '12']) n;
+insert into public.member_qualification_evidence (organization_id, user_id, requirement, grade, state, synthetic, valid_until)
+  select g, pg_temp.m('12'), 'grade', 'fage_efz', 'verified', true, null
+  from unnest(array['00000000-0000-4000-b000-000000000019', '00000000-0000-4000-b000-000000002402']::uuid[]) g;
+select is(pg_temp.order_('j1', date '2026-12-08', time '08:00', time '12:00'), 'ok', 'fixture: a shift in her first organisation');
+do $$
+declare res jsonb; kk uuid := pg_temp.key();
+begin
+  perform pg_temp.act_as('00000000-0000-4000-a000-0000000009e8');
+  set local role authenticated;
+  res := public.confirm_client_order('00000000-0000-4000-a000-000000002402', date '2026-12-09', '08:00', '12:00', '4102', 'fage_efz', array['C1'], array['C1'], null, kk);
+  reset role;
+  perform pg_temp.as_owner();
+  insert into made values ('j2', res);
+end $$;
+select is(pg_temp.take('j1', '01', '12', '12') || ' ' || pg_temp.take('j2', '12', '12', '12'), 'ok ok', 'M12 takes one shift in each organisation');
+select is(pg_temp.reads('09', format('select count(*)::text from public.order_takes where order_id = %L', pg_temp.o('j2'))), '0',
+          'J (control): the administrator of the first organisation cannot read the shift of the second');
+insert into public.qual_matrix_versions (version, status, source, created_at)
+  select 'pgtap-240', status, source, created_at + interval '1 day' from public.qual_matrix_versions order by created_at desc limit 1;
+create temp table j_answer as select pg_temp.end_raw('12', date '2026-12-31') as r;
+select is(pg_temp.live('j1') || ' ' || pg_temp.live('j2'), 'none none', 'J (control): the command released both, as any re-check of her would');
+select is((select jsonb_path_query_array(r, '$.released_shifts[*].take_id') from j_answer),
+          jsonb_build_array((select id from public.order_takes where order_id = pg_temp.o('j1'))),
+          'J1: the answer names the shift of her own organisation only');
+select is((select jsonb_agg(l.changes -> 'released_takes') from public.change_log l
+           where l.command = 'set_member_contract_end' and l.entity_id = pg_temp.m('12')::text),
+          jsonb_build_array(jsonb_build_array((select id from public.order_takes where order_id = pg_temp.o('j1')))),
+          'J2: so does the change log of that organisation');
 
 select * from finish();
 rollback;
