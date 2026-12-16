@@ -78,3 +78,28 @@ She writes an observation once, also where there is no reception. No new step, n
 ## Amendment, 2026-12-16 20:45 (`po`)
 
 CGR-375 and CGR-376 ([`cra`](https://github.com/Ivica1984/navora-mvp/issues/2694#issuecomment-7782968699)) are added above, because both risks arise only when the page stays open. The [words of `uxa`](https://github.com/Ivica1984/navora-mvp/issues/2694#issuecomment-7782937361) are the starting point and are confirmed at the gate. **The scope is closed** ([decision](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7783213227)); later findings go to follow-ups, except a documented substantial safety, privacy or function defect.
+
+## Merge, 2026-12-16 21:39 run (`po`)
+
+Merged as `62c12814` (head `2fb57e3b`, [record](https://github.com/Ivica1984/navora-mvp/pull/2716#issuecomment-7785221973)). Both gates `clear` for the simulation, no merge condition: [`uxa`](https://github.com/Ivica1984/navora-mvp/pull/2716#issuecomment-7785201955), [`cra`](https://github.com/Ivica1984/navora-mvp/pull/2716#issuecomment-7785205190). `po` read the source diff and the CI logs (3343 unit, 10590 pgTAP, 385 e2e) and ran no test. No migration. **Not an acceptance.**
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Six probe cases, D to its end | met | e2e A to F |
+| Browser reports a connection, every request fails | met | e2e B, H |
+| Words claim only what the app knows | met; one word follows (UXR-452) | unit test; `uxa` |
+| A lost answer is not «nicht gespeichert» | met; one case of «In die Zusammenfassung übernehmen» stays (CGR-371) | unit test; `cra` |
+| Never locked in, told which text is lost | met; if every answer takes longer than 5 s, only leaving gets through (UXR-452) | e2e F, G; `uxa` |
+| Nothing sent by itself, nothing stored in the browser | met | e2e A, L; unit test |
+| Never at another visit or for another person | met | e2e E; tests of FIELD-TEXT-KEEP unchanged |
+| CGR-375 | met | e2e A (not stored), L (stored, answer lost) |
+| CGR-376 | met; the back button is not covered (CGR-378) | e2e A, C, D, F |
+| Two forms of scope 4 | met; the decision per line only checked in the code | e2e I, J |
+| With a connection as before, waiting time named | met: 5 ms in CI, on staging not measured | e2e K; ready report |
+| No assertion removed or loosened | met | three unit test files got one field in their test data |
+
+**Follow-ups, all before real persons unless marked:**
+
+- **FIELD-NO-NET-F1:** CGR-378 (the back button can remove «nicht aktuell» without a new read); UXR-452 (answers that always take longer than 5 s; words «antwortet gerade nicht», `cra` confirms); the first read after a deploy loses unsent text; «Ich übernehme» stays locked when the connection breaks during the tap; UXR-453 (focus, low).
+- **ALERT-VALUE-STALE:** CGR-379. A safety alert value sent from an old page can replace a colleague's newer one. Needs a server check, so a migration and a `cra` gate.
+- CGR-371, new case (input record stored, answer lost, then reload): into FIELD-TEXT-KEEP-F1.
