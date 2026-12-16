@@ -81,6 +81,17 @@ async function reloadChecked(page: Page) {
   await navSettled(page, `reload ${new URL(page.url()).pathname}`);
 }
 
+/**
+ * FIELD-DRAFT-MISSING (`po` 2026-12-16 15:59, log only, changes no verdict): a visit card that names an unanswered step or
+ * a missing report draft gets one log line, so the next case is seen directly. No name, no time, no id in the line.
+ */
+async function logDraftState(card: Locator, site: string) {
+  const unconfirmed = await card.getByTestId("step-interrupted").count().catch(() => 0);
+  const noDraft = await card.getByTestId("report-status").filter({ hasText: "Bericht nicht automatisch erstellt" }).count().catch(() => 0);
+  if (unconfirmed === 0 && noDraft === 0) return;
+  console.log(`[smoke-draft] ${site}: Schritt ohne Antwort ${unconfirmed > 0 ? "ja" : "nein"}, Berichtsentwurf fehlt ${noDraft > 0 ? "ja" : "nein"}`);
+}
+
 async function waitForURLChecked(page: Page, url: Parameters<Page["waitForURL"]>[0]) {
   await page.waitForURL(url);
   const at = new URL(page.url());
@@ -566,7 +577,9 @@ test("path 3: nurse signs a worked shift → invoice draft → team sends it →
     // SMK-P23-REOPEN (1)+(2): re-open after a reload, then a non-vacuous saved-check.
     await correctionSaved(card, timeline, row, saved, `path 3 correction ${event}`);
   }
+  await logDraftState(card, "path 3 before the reload");
   await reloadChecked(page);
+  await logDraftState(card, "path 3 after the reload");
   const report = page.getByRole("article", { name: new RegExp(`${from} – ${to}`) }).getByTestId("visit-report");
   await clickAndSettle(page, report.getByRole("form", { name: "Bericht prüfen und unterschreiben" }).getByRole("button", { name: "Bericht unterschreiben" }));
   await guardedStored(page, "path 3 report sign", async () => (await report.getByTestId("report-status").textContent())?.trim() === "Bericht abgeschlossen");
@@ -1719,7 +1732,9 @@ async function path23Visit(page: Page, slot: { from: string; to: string }, clien
     // SMK-P23-REOPEN (1)+(2): re-open after a reload, then a non-vacuous saved-check.
     await correctionSaved(card, timeline, row, saved, `path ${path} ${label}: ${event}`);
   }
+  await logDraftState(card, `path ${path} ${label} before the reload`);
   await reloadChecked(page);
+  await logDraftState(card, `path ${path} ${label} after the reload`);
   const report = page.getByRole("article", { name: cardName }).getByTestId("visit-report");
   const review = report.getByRole("form", { name: "Bericht prüfen und unterschreiben" });
   await expect(review.getByTestId("report-facts")).toContainText("Leistungen");
