@@ -239,7 +239,8 @@
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''",
-        "begin_command"
+        "begin_command",
+        "private.lock_member_commitments("
       ]
     },
     {
@@ -341,7 +342,8 @@
         "begin_command('end_member_access'",
         "private.audit_command(",
         "LEAVE1-C3",
-        "WORK1-C3"
+        "WORK1-C3",
+        "private.lock_member_commitments("
       ]
     },
     {
@@ -2043,10 +2045,10 @@
         "access_ended",
         "private.leave1_org_for",
         "has_planned_visits",
-        "order_take_member:",
         "confirm_shifts",
         "audit_command",
-        "change_log"
+        "change_log",
+        "private.lock_member_commitments("
       ]
     },
     {
@@ -2054,6 +2056,40 @@
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''"
+      ]
+    },
+    {
+      "name": "private.lock_member_commitments",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "order by p.id",
+        "order by v.id",
+        "order_take_member:"
+      ]
+    },
+    {
+      "name": "public.remove_team_member",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "begin_command('remove_team_member'",
+        "private.is_org_admin(org)",
+        "has_visit_in_progress",
+        "has_unsigned_reports",
+        "private.release_member_visits",
+        "private.lock_member_commitments("
+      ]
+    },
+    {
+      "name": "public.close_case",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "begin_command('close_case'",
+        "private.case_for_team_or_ops(",
+        "order by v.id",
+        "order_take_member:"
       ]
     }
   ]

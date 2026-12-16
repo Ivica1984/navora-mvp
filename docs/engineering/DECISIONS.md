@@ -5331,3 +5331,20 @@ Full text, measurements and labels: [`STG-DB-57014_MEASUREMENT.md`](STG-DB-57014
 - **Limits:** the notice names every take the command released in that organisation, also one that fell for another reason in the same re-check. A night shift that starts on the last contract day is unchanged (UNKNOWN, `clinical`, `lca`). The staging smoke path needs an administrator account of Testorganisation S, which does not exist on staging.
 - **Way back:** re-apply the previous function files, the previous constraint and the column grant, and drop the trigger, in one migration. Released takes stay released.
 - **AI label:** none; a fixed date rule.
+
+### ADR-256 — TAP-LOCK-ORDER: a command that ends what a person has promised locks orders, visits, then the person (PROPOSED, `eng` 2026-12-16, branch `feature/tap-lock-order`; brief `docs/agents/briefs/TAP-LOCK-ORDER.md`, approved by `po` 2026-12-16 03:39)
+
+- **Problem (reproduced, #2660):** two people act on one shift at the same moment, each command waits for the other, and PostgreSQL ends one. If that is the absence, nothing is saved and the shift stays «gedeckt».
+- **Cause:** `record_absence`, `end_member_access`, `remove_team_member` and `set_member_contract_end` locked the person first and her visits and orders afterwards. All other paths lock the rows first (ADR-249).
+- **Decision:** one internal helper, `private.lock_member_commitments`: her future taken orders, her planned visits from today, then her person lock, rows by id. The four commands call it after their permission check and before the first write that releases a shift. Checks on her visits run after it, so they see a visit she has just started.
+- **`close_case`:** locks the visits it cancels by id, then their persons, before the first note. The foreign key check of each note already locks a visit row, so a lock before the cancel alone came too late (found with the case «rows»).
+- **Rejected:** the person first in the tap (proposed in CGR-360): it clears the crossings with an absence and creates a new one between a tap and a colleague who moves the same visit (case «moved»). Repeating the lost command automatically: it hides the fault and waits at least a second.
+- **Cost (local, synthetic, median of 10, two runs):** `record_absence` with 5 taken shifts 13 to 26 ms before, 26 to 28 ms after, which is the spread between runs; with 643 taken shifts 1.9 s before and 1.8 to 1.9 s after. The helper alone takes 0.2 ms and 1.2 ms. The 1.9 s is older: the re-check works through every future shift of the person. On staging it may come near the time limit; not measured there.
+- **Known rest, not covered:**
+  - a visit or take given to her between the row locks and the person lock;
+  - `institution_withdraw_gap_order` (person before visit; it refuses a covered shift) and `set_member_qualification` (locks several visits by date, not by id). Both by code reading only;
+  - a reschedule that releases one of her takes in the same command: it holds a visit row and then needs an order row. By code reading only.
+- **Proof:** `scripts/db-concurrency/tap-lock-order.sh` in the `db` job, two real sessions per case; pgTAP 243: a refused command holds no lock of the person.
+- **What disappears for people:** an error at the moment of reporting sick, and the second entry after it.
+- **Way back:** the previous function bodies and dropping the helper, in one migration. No stored data changes.
+- **AI label:** none; database locking.

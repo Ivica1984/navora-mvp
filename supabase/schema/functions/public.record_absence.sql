@@ -57,6 +57,10 @@ begin
       'absence_id', (select a.id from public.member_absences a where a.id = other and private.is_team_member(a.team_id)));
   end if;
 
+  -- TAP-LOCK-ORDER (CGR-360, ADR-256): her orders, visits and person lock in the order of every path, before any write that
+  -- releases them, so a tap or an acknowledgement at this moment never ends this command.
+  perform private.lock_member_commitments(who);
+
   for t in
     select m.team_id from public.team_memberships m join public.teams tt on tt.id = m.team_id
     where m.user_id = who and tt.organization_id = org
