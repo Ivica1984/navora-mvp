@@ -48,6 +48,10 @@ begin
                             and not private.access_ended(m.user_id)) < 1 then
     return jsonb_build_object('result', private.end_command('last_admin'));
   end if;
+  -- TAP-LOCK-ORDER (CGR-360, ADR-256): her orders, visits and person lock in the order of every path, before any write that
+  -- releases them, so a tap or an acknowledgement at this moment never ends this command.
+  -- The checks below therefore read a visit she has just started.
+  perform private.lock_member_commitments(p_user_id);
   -- LEAVE1-2: refused while someone else can clear the state (re-assign; the existing close path).
   if exists (select 1 from public.cases c join public.teams tm on tm.id = c.assigned_team_id
              where tm.organization_id = org and c.lifecycle <> 'closed'

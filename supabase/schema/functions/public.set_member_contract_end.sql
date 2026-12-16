@@ -72,9 +72,10 @@ begin
 
   -- CONTRACT-END-COVER (`cra` PS-291): shifts she took that start after the end date are released with it, and a new
   -- broadcast cannot be undone. So the administrator confirms exactly these shifts first: without a matching list
-  -- nothing is saved and the list comes back (date and time only). The person lock comes first, so a take of hers still
-  -- in flight is waited for and then listed (the lock and order of private.recheck_member_takes, CGR-255).
-  perform pg_advisory_xact_lock(hashtextextended('order_take_member:' || p_user_id::text, 0));
+  -- nothing is saved and the list comes back (date and time only). Her person lock comes first, so a take of hers still
+  -- in flight is waited for and then listed (CGR-255); before it her orders and visits, in the order of every path
+  -- (TAP-LOCK-ORDER, CGR-360, ADR-256), so a tap or «Ich kann nicht» at this moment never ends this command.
+  perform private.lock_member_commitments(p_user_id);
   select array_agg(x.take_id order by x.take_id),
          jsonb_agg(jsonb_build_object('take_id', x.take_id, 'starts_at', x.starts_at, 'ends_at', x.ends_at,
                                       'pause_starts_at', x.pause_starts_at, 'pause_ends_at', x.pause_ends_at)
