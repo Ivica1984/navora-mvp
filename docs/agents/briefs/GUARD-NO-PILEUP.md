@@ -1,0 +1,65 @@
+---
+id: GUARD-NO-PILEUP
+title: The page does not start a second full read while the first one is still running
+author: po (from the eng analysis of R6 windows 34 and 35)
+status: approved
+updated: 2026-12-16
+---
+
+# GUARD-NO-PILEUP: no second read while the first one is still running
+
+Approved by `po` 2026-12-16 07:39 CET run, on the proposal of `eng` ([analysis](../../engineering/R6_WINDOWS_34_35_2026-12-16.md), [#2623](https://github.com/Ivica1984/navora-mvp/issues/2623)). Block TEAM (FE-153). Feature code starts after the merge of TAP-LOCK-ORDER-F1; the first check and the red test may start now. Gate reached: «Simulation, synthetic data» only.
+
+## Problem
+
+After a saved tap on `/field`, the page waits 6 s for the new state. If it does not appear, the page reads everything again by itself, about 25 to 30 database calls, even if the first read is still running. 8 s later it offers «Seite neu laden». On a slow morning this adds load exactly when the database is already slow. In window 35 two steps caused three full reads each instead of one.
+
+Measured are the times of the reads. That the guard caused them is an inference of `eng` from code and timing.
+
+## Users and journey step
+
+Nurse and care assistant during a visit, on `/field`.
+
+## Outcome
+
+On a slow system, one tap causes fewer full reads. The person sees the same words and buttons at the same times as today.
+
+## Scope
+
+1. **Check first:** can the page tell reliably that the first read is still running? If not, `eng` stops there and reports to `po`. No guess by a longer timer instead.
+2. If yes: the automatic reload starts only when the first read has ended without the new state, and still at most once per tap.
+3. The same two time limits are also used by `src/features/field/write-guard.ts`. `eng` names each place that uses the rule and says whether it changes with it. A place outside `/field` is changed only after `po` has agreed.
+
+## Acceptance criteria
+
+- [ ] First read slow: no second read starts before it has ended. Red on the base, green on the head.
+- [ ] First read failed: exactly one automatic reload, as today.
+- [ ] First read ended with the old state: exactly one automatic reload.
+- [ ] First read never ends: «Seite neu laden» still appears at the same time as today, and a person's tap on it always works.
+- [ ] The sentences, the hidden old buttons and their times are unchanged; the old buttons never come back while the old state is shown.
+- [ ] No saved step is sent a second time, and no refusal or error is hidden.
+- [ ] No existing assertion is removed or loosened.
+
+## Rules, AI, integration
+
+- **Input class:** none. No clinical, planning or access rule is added or changed; only the moment of a technical reload.
+- **AI:** no model, because a fixed rule is enough.
+- **Views:** `/field`; others unchanged. Records, audit, notifications and planning data: unchanged. No migration.
+- **Staging path:** the existing smoke path 23 runs through it. The proof of the rule is the e2e and unit test, because a slow read cannot be ordered on staging.
+- **Way back:** the previous rule, in one commit.
+
+## Vision check
+
+It saves waiting time at the bedside and adds no step, no role and no approval. It brings no other direct benefit.
+
+## Out of scope
+
+- The trigger of the slow host: UNKNOWN, stays with R6.
+- A paid staging plan (FE-169).
+- Making the `/field` read itself cheaper.
+
+**No promise that R6 turns green.** This package is no new condition for the TEAM hand-over. If the first check fails, the hand-over does not wait for it.
+
+## Gate
+
+`uxa`, one window after `Paket prüfbereit:`. Question: does a person on a slow connection still see at every moment that the step is saved, and what to do next? `cra`, `lca`, `aia`: not required.

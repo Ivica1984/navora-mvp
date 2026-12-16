@@ -53,3 +53,10 @@ An absence and a qualification downgrade are saved even if the minute job or a s
 ## Gate
 
 `cra`, one window after `Paket prüfbereit:`. Question: are (a) and (b) closed, and does the new order open another crossing? `uxa`, `lca`, `aia`: not required.
+
+## Addition 2026-12-16 07:39 run (`po`)
+
+From the [review of the second `eng` session](https://github.com/Ivica1984/navora-mvp/pull/2673#issuecomment-7761243243) on #2673:
+
+- **Test fixture, belongs here:** `stored_case`, on `recovery/main` since #2666, could not store two visits in the wanted order in 20 attempts and turned `db` red (job 153196223276). It is repaired in this package, because it can also turn `ci-repeat` red. The order check stays.
+- **One more crossing, not in this package; placed, not approved:** `change_absence` (withdrawing an absence) against `close_case`. With more than 10 returned visits, one of the two commands is lost; 10 are saved. Shown by `eng` in local runs with a widened time gap; how often it happens in real use is UNKNOWN. The person gets an error and can repeat the action. It existed before #2673. It joins the one design for the remaining crossings (S1, before real persons, see «Out of scope»). `cra` classifies it there.
