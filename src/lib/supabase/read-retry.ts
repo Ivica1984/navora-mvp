@@ -1,4 +1,5 @@
 import { logEvent } from "@/lib/log";
+import { logAnswerWithoutCode } from "./answer-log";
 import { REPEATABLE_READS } from "./repeatable-reads";
 
 // READ-RETRY (ADR-253): one lost connection while a page loads must not show an error page.
@@ -37,7 +38,7 @@ export function createReadRetryFetch(send: typeof fetch = (input, init) => fetch
 
     const start = Date.now();
     try {
-      return await send(input, init);
+      return logAnswerWithoutCode(await send(input, init), op, start, init?.signal);
     } catch (lost) {
       if (init?.signal?.aborted) throw lost; // given up by the caller, not lost
       const lostAt = Date.now();
@@ -60,7 +61,7 @@ export function createReadRetryFetch(send: typeof fetch = (input, init) => fetch
         const signal = init?.signal ? AbortSignal.any([init.signal, limit.signal]) : limit.signal;
         const answer = await send(input, { ...init, signal });
         log(answer.ok ? "REPEAT_OK" : "REPEAT_ERROR", answer.status);
-        return answer;
+        return logAnswerWithoutCode(answer, op, start, init?.signal);
       } catch {
         log("REPEAT_LOST");
         throw lost; // the first error, so the page behaves exactly as without a repeat
