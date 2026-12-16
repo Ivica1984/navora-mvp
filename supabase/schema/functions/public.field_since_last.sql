@@ -23,7 +23,7 @@ select v.id, r.rule, r.since_date, r.lookback, e.kind, e.entry_id, e.at, e.sourc
   left join lateral private.handover_entries(v.id, (select auth.uid())) e on true
   where p_date is not null and v.visit_date = p_date and v.case_id is not null
     and v.organization_id = any(v_orgs) and v.team_id = any(v_teams)
-  order by v.id, e.at nulls first, e.entry_id;
+  order by v.id, e.at nulls first, e.entry_id, e.kind;
 end
 $function$;
 

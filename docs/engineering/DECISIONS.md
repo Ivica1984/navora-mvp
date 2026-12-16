@@ -5374,6 +5374,29 @@ Full text, measurements and labels: [`STG-DB-57014_MEASUREMENT.md`](STG-DB-57014
 
 **Way back.** Remove the provider from `field-client.tsx` and the effect from `field/error.tsx`.
 
+### ADR-260 — FIELD-SINCE-FAST: «Seit deinem letzten Einsatz» reads teams once and people once (PROPOSED, `eng` 2026-12-16, branch `feature/field-since-fast`; brief `docs/agents/briefs/FIELD-SINCE-FAST.md`, approved by `po` 2026-12-16 10:39 and 13:41)
+
+**Problem.** This list is the largest read of `/field` and grew with every past visit of the client. When it hits the time limit, the whole page is replaced by the error page (smoke window 39).
+
+**Decision** (migration 0235, four whole functions, STAB-1).
+1. `private.handover_rule` walks her past visits from the newest backwards and stops at the first one she performed.
+2. `private.handover_entries` reads the teams of `p_user` once per call. It does not use `my_open_teams()`: that helper answers for the signed-in person, and `record_handover_shown()` passes the person of the visit event.
+3. Colleagues whose access ended are looked for once per person (`starters`, `gone`), no longer once per past visit. Both lists are `materialized`; without it the planner ran the check per visit again.
+4. **Tie:** if several visits share the date and time that start the list, the earliest start counts. She can see more than today, never less. The record in `handover_shown` follows the same rule.
+5. `kind` is the third sort key, after time and id, in the reader and in the record.
+
+**Unchanged.** Every condition on who may see what, `security definer`, the empty `search_path`, the rights, tables, policies and indexes. The functions stay `stable`, so the record still sees the state at the start of the statement. No lock, so no new race.
+
+**Proof.** pgTAP 244 compares with a frozen copy of the functions before 0235.
+
+**Cost measured** (local PostgreSQL 16, one card): 500 past visits 34.5 → 8.3 ms with an own visit, 37.9 → 12.9 ms without one; 3 past visits about the same. Staging is measured after the merge.
+
+**Limits.** If she has never been at the client, the walk of point 1 still looks at every past visit once. No promise that R6 turns green: the read may only be the first to fail on a slow host.
+
+**Not chosen.** A stored «last visit» per person and client: faster, but a second truth that every correction would have to keep right. A new index: not needed at 500 visits.
+
+**Way back.** A new migration with the four previous definitions; they are in the first commit of the package (`dc2a0704`). Running 0235 twice gives the same result. **AI label:** no model; a fixed rule.
+
 ### ADR-258 — FIELD-TEXT-KEEP: unsent text on `/field` lives in the memory of the tab, keyed by person, visit and form (PROPOSED, `eng` 2026-12-16, branch `feature/field-text-keep`; brief `docs/agents/briefs/FIELD-TEXT-KEEP.md`, approved by `po` 2026-12-16 10:39)
 
 **Problem.** When a read after a tap fails, the error page of `/field` replaces the whole page. Text that was typed and not sent was gone, without a word (UXR-442).
@@ -5424,8 +5447,6 @@ Full text, measurements and labels: [`STG-DB-57014_MEASUREMENT.md`](STG-DB-57014
 **Way back.** Revert the commit; there is no stored data. **AI label:** no model; a fixed rule.
 
 ### ADR-261 — FIELD-DRAFT-MISSING: the report draft is made on the server, in the request of «Einsatz abschliessen» (PROPOSED, `eng` 2026-12-16, branch `feature/field-draft-missing`; brief `docs/agents/briefs/FIELD-DRAFT-MISSING.md`, server version approved by `po` 2026-12-16 16:22 on #2623; gate `cra`)
-
-(ADR-260 belongs to FIELD-SINCE-FAST, #2699.)
 
 **Problem.** On staging one visit was completed without its report draft (smoke 49801354420). The browser asked for the draft in a second call after the completion. If that call is lost, or already the answer to the completion, no draft follows. Without a report the visit cannot be signed or billed.
 

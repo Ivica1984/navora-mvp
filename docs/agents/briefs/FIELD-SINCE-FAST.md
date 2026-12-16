@@ -88,3 +88,7 @@ After `Paket prüfbereit:` of FIELD-TEXT-KEEP (one package in build), before the
 ## Vision check (FE-070 (7), short)
 
 Less waiting at the client's door, and a list that stays fast when a client has been with the team for months. Autonomy, income and money flow are unchanged; no new step and no new role.
+
+## Gate, 2026-12-16 15:39 run (`po`)
+
+[`cra-gate: #2699 70389c1a clear`](https://github.com/Ivica1984/navora-mvp/pull/2699#issuecomment-7775419511), simulation only, no merge condition. `cra` confirms the earlier start on a tie as a display rule, for the list and for `handover_shown`. The merge is for the next PO run (one Engineering PR per run). **Follow-up CGR-373** (advisory): two tie cases are missing in pgTAP 244, the record at «Einsatz starten» and a tie without a start time. Due before a later change to these functions and before real persons.

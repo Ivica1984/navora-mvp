@@ -16,6 +16,56 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-16 16:09 CET: gate on **#2699** FIELD-SINCE-FAST («Seit deinem letzten Einsatz» is read with less work; a tie starts at the earlier visit), head `70389c1a87c9123cf7cdda263d69eab0b505c49c`
+
+Gate start by `po` (FE-089 (2), FE-097, comment 7775080769, 16:01; block TEAM, FE-153). Contract: `docs/agents/briefs/FIELD-SINCE-FAST.md`. My gate comment: 7775419511. Fixed residual list: no promise that R6 turns green; a person who was never at the client still has every past visit looked at once; staging is measured after the merge; reading the list later or on demand is out of scope. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the brief, the preparation note, the ready report (7774702886), the four functions old against new, the helper functions they call, migration 0235, pgTAP 244 and the additions to 157. The migration matches the stored function files; the frozen copies in the test match the old functions in `dc2a0704`.
+
+**CI on the head** (run 49819287994): `db` log, 238 files, 10590 tests, `PASS`. The other jobs by conclusion only.
+
+**Run by me, on a local PostgreSQL 16** (not CI, not committed): pgTAP 033, 073, 075, 095, 157 and 244 passed. Then 9000 comparisons with randomly changed synthetic visits, performers, teams and times, against the frozen old functions and against my own version of the rule written from the brief:
+
+| Case | Comparisons | Result |
+|---|---|---|
+| No tie | 8506 | identical to the old functions |
+| Tie | 494 | no old entry lost; start and rows as the brief says |
+
+Two visits started on a tie (her own last visit, last visits of the team): the record in `handover_shown` held the right start and the same entries as the list.
+
+### Review questions and answers
+
+**(1) Missing, changed or moved entries: none found,** in her list or in the record, apart from the tie rule. `kind` as third sort key only settles an order that was open before.
+
+**(2) Decision on ties: the earlier start is right, for her list and for the record.** Extra entries cost some reading; an entry left out by chance could hide something about the client, and nobody would notice. The record stores its own start time, so it shows which period applied; older records are not changed. This is a display rule, not a clinical one. How far back the list should reach (CR-023) stays UNVALIDATED.
+
+**(3) Nobody sees more than before, apart from the tie rule.** The extra entries come only from teams she belongs to. The outer access check (ended access, not signed in) is unchanged.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-373** | Tie rule not fully protected by a test | **advisory**; S3, follow-up | pgTAP 244 does not test the record at «Einsatz starten» on a tie, nor a tie of visits without a start time. Both were right in my own runs, but a later change could break them unnoticed | `244_field_since_fast.test.sql`, part 5 (visits 30, 31, 32, 34, 35, none with a tie) and part 4 (all ties at 08:00) | Start visit 36 as `p` and as `k` and compare the record with the list; one tie with an empty start time |
+
+**Findings closed:** none.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2699 FIELD-SINCE-FAST | `70389c1a` | `cra-gate: #2699 70389c1a87c9123cf7cdda263d69eab0b505c49c clear` («Simulation, synthetic data»). Valid for exactly this head. |
+
+**Not verified:** time on staging, and whether fewer reads of `/field` fail (UNKNOWN until the measurement after the merge).
+
+### Decisions requested
+
+- `po`: place CGR-373 as a follow-up.
+- Clinical Owner (not appointed, D-27): CR-023, how far back the list should reach. Open since before this package.
+
+---
+
 ## 2026-12-16 13:44 CET: gate on **#2690** FIELD-TEXT-KEEP (text typed on `/field` and not sent survives the error page), head `5415502263feebb60d8a232d6e8c9a5128b4382b`
 
 Gate start by `po` (FE-089 (2), FE-097, comment 7770977302, 13:41; block TEAM, FE-153). Contract: `docs/agents/briefs/FIELD-TEXT-KEEP.md`. My gate comment: 7771063400. Fixed residual list: the known limits 1 to 4 of the ready report, offline use, `/team` and other pages, storage beyond the open tab; I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
