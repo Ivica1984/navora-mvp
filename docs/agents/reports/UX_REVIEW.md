@@ -4,6 +4,45 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-16 13:53 CET · `uxa`: gate on FIELD-TEXT-KEEP #2690 `54155022` (clear, simulation); UXR-444 to UXR-448
+
+**Trigger:** gate start by `po` (2026-12-16 about 13:50, FE-089 (2), FE-097). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2690 5415502263feebb60d8a232d6e8c9a5128b4382b clear`](https://github.com/Ivica1984/navora-mvp/pull/2690#issuecomment-7771280141), «Simulation, synthetic data» only. Everything below is PLANNED until #2690 is merged.
+
+**Answers to the review questions**
+- **Saved, not sent, next step?** Yes on the error page and beside the field. Not always where the page comes back (UXR-445).
+- **Wording:** accepted as built, except the line on the error page (UXR-448). «nicht bestätigt» on a correction is good: the stored correction stands directly above it.
+- **Known limit 2** (no «gespeichert» after a follow-up decision or a taken-over signal): acceptable for the simulation, follow-up before real persons (UXR-446).
+- **«Erneut laden» during a reload:** understandable after a saved step; without one, no words change (UXR-447).
+
+**Measured** (local production build of `54155022`, Chromium, 390 × 844; real page, forms, commands and error page; only the database client was a stub):
+
+| Case | Result |
+|---|---|
+| Read fails, automatic reload works, third card | scroll position restored (2267 px), the line above the text is in view |
+| Automatic reload fails, then «Erneut laden», third card | page opens at 83 px, the restored line is at 2822 px |
+| The same by keyboard | focus stays on the button, announced as disabled, second press starts no second read |
+| Follow-up decision saved, read fails | «konnte nicht geladen werden», stored once, not offered again after the reload |
+| Visit cancelled meanwhile | notice in view; names field and time |
+| Day changes before the automatic reload, third card | notice at -2003 px; after a manual reload in view; its link brings the text back |
+| Correction, answer lost, saved again | both tries carried the same key |
+| No connection, «Erneut laden» or «Beobachtung speichern» | browser's offline page, text gone |
+
+**Also executed:** `field-text-keep.test.ts`, 39 passed. **Read:** CI `e2e` log of job 153396127532 (366 passed, 8 new). **Not checked:** the `ui-screenshots` artifact (its host is blocked here), staging, a real screen reader, other browsers, the 30 s limit.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-444 | `/field` error page and cards (carer) | high, before real persons | Without a connection, «Erneut laden» deletes the text that the page has just promised to keep. «Beobachtung speichern» without a connection does the same. Known limit 1 of the ready report. | Table, last row. `field/error.tsx` `reload`; `action-failure.ts` `refresh`. Case 2 not run on `recovery/main`. | Care information is never lost silently | The app does not leave the page while there is no connection, and says so. e2e with the network off. Storage beyond the tab: `lca` first. | [#2694](https://github.com/Ivica1984/navora-mvp/issues/2694) |
+| UXR-445 | `/field` after the reload (carer) | medium, before real persons | Restored text, or the notice about another day's text, can be about 2000 px outside the screen, and nothing on the screen says so. | Table, rows 2 and 6. `unsent-text.tsx`: only `UnsentLostNotice` scrolls into view. | §1 what needs attention now | One line at the top, below the safety signals, names field and time and leads there. e2e from the third card, both cases. Together with UXR-443. | none (medium) |
+| UXR-446 | `/field` error page (carer) | medium, before real persons | After a saved follow-up decision the page does not say that it is saved. The same is expected after a taken-over signal (read in the code). Known limit 2. | Table, row 4. `InterruptionFollowupForm.tsx`, `SignalBanner.tsx`: no `track`. | §4 stored but not yet shown | Both use the page's saved mark (`track`). e2e for both. | none (medium) |
+| UXR-447 | `/field` error page (carer, keyboard and screen reader) | low | Without a saved step, a tap on «Erneut laden» changes no words while the reload runs; the button only turns paler. | Local run; `stale-view-line.tsx`: the reloading words need `wasSaved`. | §6 state not by colour alone | «Die Ansicht wird neu geladen …» there too, without «gespeichert». e2e. | none (low) |
+| UXR-448 | `/field` error page (carer) | low | «Dein nicht gesendeter Text …» is not certain after a lost answer, and «im Browser neu lädst» stands right below «Erneut laden». | Local run; `unsent-text.ts` `UNSENT_HELD_TEXT`. | §4 plain, unambiguous wording | Not sent: «Dein Text ist noch da, aber nicht gespeichert. Bitte schliesse diesen Tab nicht.» Answer lost: «Dein Text ist noch da. Ob er gespeichert wurde, ist nicht bestätigt. Bitte schliesse diesen Tab nicht.» `cra` confirms. Unit test on both. | none (low) |
+
+**Why UXR-444 did not block:** it is on the fixed residual list (limit 1), offline use is out of scope of the brief, and the gate covers synthetic data only.
+
+**UXR-441 and UXR-442 (#2687):** the remedy works on this head; they stay open until it is on `recovery/main`. UXR-443 stays open.
+
+**Design system:** version 177 (§4, «A view that could not be refreshed»). No benchmark and no general review in this run. Synthetic data only.
+
 ## 2026-12-16 11:03 CET · `uxa`: gate on GUARD-NO-PILEUP #2684 `8daba1c9` (clear, simulation); UXR-441 to UXR-443
 
 **Trigger:** gate start by `po` (2026-12-16 about 11:00, FE-089 (2)). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2684 8daba1c97cd310922a6724a49d63a9cec19524c5 clear`](https://github.com/Ivica1984/navora-mvp/pull/2684#issuecomment-7766641929), «Simulation, synthetic data» only. Everything below is PLANNED until #2684 is merged.
