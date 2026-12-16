@@ -4,6 +4,37 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-16 23:45 CET · `uxa`: gate on EMPTY-FORM-GUARD #2722 `d840901b` (clear, simulation); UXR-454, UXR-455
+
+**Trigger:** gate start by `po` (23:39, FE-089 (2), FE-091). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2722 d840901bec6e9080384ebe413d0e3ecb2c927dfc clear`](https://github.com/Ivica1984/navora-mvp/pull/2722#issuecomment-7788201011), «Simulation, synthetic data» only. The package is PLANNED until #2722 is merged.
+
+**Answers to the review questions**
+- **The three lines of `eng`:** right, keep.
+- **One box, two lines, one button:** clear.
+- **Are the times hers on a confirmed day?** Yes when she opens the day. Not clearly once she corrects (UXR-454).
+- **No «Erneut laden» while she corrects:** right. She can finish; only the sentence that says so is missing (UXR-454).
+
+**Measured** (local bundle of `d840901b`, Chromium; real `/work` client and `/admin` section without the app shell, made-up data, commands replaced by stand-ins, no database):
+
+| Case | Result |
+|---|---|
+| Ten states with one or more failed reads, 390 px | every failed read named, «Erneut laden» 44 px high, no sideways scroll |
+| Both reads of `/work` fail, 390 px | one box, 182 px high, directly under the date; export below it |
+| Confirmed day without its proposal, then «Korrigieren» | heading changes from «Bestätigt (Fassung 1)» to «Vorschlag aus deinen Einsätzen»; the correction sends her visit and the changed end |
+| Channel fails, hours typed, reload works | typed hours stay |
+| Keyboard | second failure: focus stays on the button; working reload: focus falls to the top of the page (UXR-455) |
+
+**Not checked:** a real failed read and what the database stores (cases A1 to A5 and B1 to B5, read in the spec; CI job `e2e` is `success`), staging, a real screen reader. The new states are not in the `ui-screenshots` artifact.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-454 | `/work`, correcting a confirmed day (carer) | medium, before real persons | The heading calls her own confirmed times «Vorschlag aus deinen Einsätzen». This was so before #2722 and also happens when every read works. With a failed proposal it stands directly above the line that the proposal could not be loaded. | Local run; `work-client.tsx` `DayForm`, heading `latest && !correcting ? … : …` | §1 what is this; a heading says what stands below it | Heading «Korrektur zu Fassung 1». Line while she corrects: «Der Vorschlag aus deinen Einsätzen konnte nicht geladen werden. Du korrigierst deine bestätigte Fassung; das geht auch ohne den Vorschlag.» e2e: case A4 checks both, and the heading also with every read working. | none (medium) |
+| UXR-455 | `/work`, `/admin`, after «Erneut laden» (keyboard) | low | After a reload that works, the button disappears and the focus falls to the top of the page. | Local run; `NotLoaded.tsx` | §6 focus | Move the focus to the content that has appeared; together with UXR-453. e2e on both pages. | none (low) |
+
+**Words proposed for `cra` to confirm** (CGR-381, CGR-382): in the gate comment.
+
+**Closed:** none. UXR-451 can be closed once #2722 is on `recovery/main`. **Design system:** unchanged. Synthetic data only; no AI model in the product change.
+
 ## 2026-12-16 21:45 CET · `uxa`: gate on FIELD-NO-NET #2716 `2fb57e3b` (clear, simulation); UXR-452, UXR-453
 
 **Trigger:** gate start by `po` (21:39, FE-089 (2), FE-097). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2716 2fb57e3b413bd09d3888cdacdb9e6e7545e2c1f4 clear`](https://github.com/Ivica1984/navora-mvp/pull/2716#issuecomment-7785201955), «Simulation, synthetic data» only. The package is PLANNED until #2716 is merged.
