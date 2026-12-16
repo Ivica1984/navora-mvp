@@ -37,7 +37,7 @@ Merged as `a54bb886` (#2708, head `cbac62c4`, [record](https://github.com/Ivica1
 | Criterion | Result | Evidence |
 |---|---|---|
 | One new field, no host or instance name | met | unit test on the exact field list; built-app check in the `app` job |
-| Read before and after the paths, sentence in the result line | met in tests; first real line OPEN | unit tests; smoke 49874907174 |
+| Read before and after the paths, sentence in the result line | met, also on staging | unit tests; smoke 49874907174: «App-Instanz während der Pfade nicht gewechselt» |
 | Window stays red, no verdict changes | met | the deciding function does not receive the start times |
 | Unreadable is said, never «no restart» | met | unit test, five pairs |
 | F8 corrected | met | `R6_STAGING_DIAGNOSIS.md` |

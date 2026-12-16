@@ -39,6 +39,8 @@ Caregiver and registered nurse on `/field`, during the visit and its documentati
 - [ ] Nothing is sent by itself, also not when the connection is back (CGR-297).
 - [ ] Text never appears at another visit or for another person; the tests of FIELD-TEXT-KEEP stay unchanged.
 - [ ] Nothing is written to `localStorage`, `sessionStorage`, IndexedDB, an address or a log.
+- [ ] **Old list, unconfirmed save (CGR-375).** Until a read has succeeded, the card says that the list is from before the save, and offers the reload before a second save. After a successful reload it says so, asks her to check the list, and keeps the text marked as possibly stored. Tested with a save that was stored and one that was not; nothing is sent by itself.
+- [ ] **The page does not look current (CGR-376).** One line above the cards: not up to date, with the time of the last read. It goes only after a successful read.
 - [ ] The two forms of scope 4 are usable again after a lost connection and show that the result is not confirmed.
 - [ ] With a working connection every step works as before. The ready report names the added waiting time per reload.
 - [ ] No existing assertion is removed or loosened.
@@ -72,3 +74,7 @@ After `Paket prüfbereit:` on a stable green head (FE-089 (2)), one window:
 ## Vision check (FE-070 (7), short)
 
 She writes an observation once, also where there is no reception. No new step, no role, no approval.
+
+## Amendment, 2026-12-16 20:45 (`po`)
+
+CGR-375 and CGR-376 ([`cra`](https://github.com/Ivica1984/navora-mvp/issues/2694#issuecomment-7782968699)) are added above, because both risks arise only when the page stays open. The [words of `uxa`](https://github.com/Ivica1984/navora-mvp/issues/2694#issuecomment-7782937361) are the starting point and are confirmed at the gate. **The scope is closed** ([decision](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7783213227)); later findings go to follow-ups, except a documented substantial safety, privacy or function defect.
