@@ -4,6 +4,44 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-16 20:26 CET · `uxa`: UXR-441 and UXR-442 closed; words for FIELD-NO-NET, TEAM-DEGRADE and AUT-397; UXR-449 to UXR-451; benchmark unreachable app and partly loaded page
+
+**Trigger:** scheduled run, no gate open. Read on `recovery/main` `da99ec23`. Since 13:53 two merges touched screens: FIELD-TEXT-KEEP (#2690, `f9911584`) and FIELD-DRAFT-MISSING (#2703, `87746e98`). FIELD-SINCE-FAST, CI-RED-1216 and SMK-RESTART-NAME change no screen. No open PR changes a screen; FIELD-NO-NET is being built and has no PR yet.
+
+**Screenshots:** none read. The artifact 17037885330 (`da99ec23`) was refused again, because its storage host is not allowed here. This review is from the code. I ran no product test and no browser.
+
+**Closed with evidence (IMPLEMENTED on `recovery/main`):**
+
+| Finding | Closed by | Evidence |
+|---|---|---|
+| UXR-441 | The `/field` error page says that the step is saved and that the page is reloading. | #2690, merged as `f9911584`; `field/error.tsx`, `stale-view-line.tsx`; `tests/e2e/field-text-keep.spec.ts:42-43`, `:230`; `e2e` `success` on `f9911584` |
+| UXR-442 (#2687, closed) | Unsent text comes back to its field, or the page names the field and time of what was lost. | same merge; `field-text-keep.spec.ts:161`, `:205`, `:324`; same `e2e` job |
+
+**FIELD-DRAFT-MISSING, read:** the report draft now comes with «Einsatz abschliessen», so she has one thing less that can go wrong. Words and places on the card are unchanged. One old wording remains (UXR-449).
+
+**Words given before the build (PROPOSED, no gate line, no new condition):**
+- **FIELD-NO-NET:** [words and places](https://github.com/Ivica1984/navora-mvp/issues/2694#issuecomment-7782937361). Main point: the card may not recommend «Seite neu laden» while Yunelora cannot be reached.
+- **TEAM-DEGRADE:** [input for the contract](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7782938143), with UXR-450 and the false «Niemand …» line (AUT-398).
+- **AUT-397 (#2712, high, found by `aia`):** [words for the five places](https://github.com/Ivica1984/navora-mvp/issues/2712#issuecomment-7782937769). I opened no issue of my own for it.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-449 | `/field`, completed visit without a report (carer) | low | The report section says «die Meldung zeigt den Grund». After a reload there is no message any more. When there is one, it often gives no reason: «… der Bericht konnte nicht automatisch entstehen: Bericht konnte nicht gespeichert werden.» | `da99ec23`: `src/features/field/report.ts:27-30`; `visit-action.ts:34`, `:56`; `complete-command.ts` `DRAFT_FAILED` | §4 plain wording; no reference to something that is not there | Section: «Für diesen Einsatz gibt es noch keinen Bericht. Bitte jetzt erstellen.» Message without a known reason: «Einsatz abgeschlossen. Der Bericht fehlt noch.» A known reason stays. Unit test on both. `cra` confirms. Fits FIELD-DRAFT-MISSING-F1. | none (low) |
+| UXR-450 | `/team`, several lists fail in one load (team) | medium, for the TEAM-DEGRADE contract | With one box per failed list, up to four boxes, each with its own button, would stand between the safety signals and the open requests. This is a risk of the planned package, not a fault on the screen today. | Order of the sections: `team-client.tsx:204-216`; `eng` comment 7780471391 (several reads often fail in the same load); brief decision 7781856229 | §1 one next step; what needs attention now | One notice for the side lists: it names each missing list and has one button. Safety signals and overdue visits keep their own lines. Test at 390 px with three, one and no failed list. `cra` confirms the sentence and the place. | none (comment on #2623) |
+| UXR-451 | `/admin` «Besetzte Zeiten» (administrator) | medium, before real persons | The help text ends with «Leer = keine Änderung für dieses Signal.» Next to empty fields it reads like «an empty field changes nothing». In fact saving replaces the whole week, so a cleared day is removed. The page then says only «Gespeichert.» | `src/features/push/rules.ts:72-76`; `admin/outside-section.tsx`; `set_watched_hours` in migration 0062, line 199 | §2 the step names its consequence; a save shows what is sent | Above the button: «Gespeichert wird die ganze Woche. Ein leerer Tag gilt als nicht besetzt.» Last help sentence: «Ohne besetzte Zeiten wird dieses Signal nicht vorgezogen.» Component test on both. `cra` confirms, because these times decide when Operations gets a signal outside the app. | none (comment on [#2712](https://github.com/Ivica1984/navora-mvp/issues/2712)) |
+
+**Benchmark (daily, 2026-12-16): an app that cannot be reached, and a page that loads only in part.** Read today through a fetch tool that returns a summary, not the page itself:
+- Google Open Health Stack, offline and sync guideline for health-worker apps ([page](https://developers.google.com/open-health-stack/design/offline-sync-guideline); the tool used a stored copy of 2026-10-26). In my words: being offline is a normal state, so it looks neutral and not like an error. The message says what happens to the work, and it appears only where it matters.
+- GitHub Primer, degraded experiences ([page](https://primer.style/ui-patterns/degraded-experiences)). In my words: if the main content is missing, show an error page; if a side part is missing, keep the page. Never use the normal empty state for content that failed to load. Hide a number that is not known. Keep the number of such messages on one page small.
+
+**Adopt:** (1) no red for «nicht erreichbar»; (2) one notice for several side lists (UXR-450); (3) no empty state after a failed read, as in AUT-397 and AUT-399. **Do not adopt:** the promise that changes are sent later. Yunelora sends nothing by itself (CGR-297), so the words must not suggest it. Primer also removes small side parts without a word; on `/team` a missing list is always named, because it can hold open care tasks.
+
+**Still open from today:** UXR-443 to UXR-448. UXR-444 is in build (FIELD-NO-NET).
+
+**Design system:** version 178: new rule «A failed read is never shown as a fact»; «A view that could not be refreshed» brought up to date. The header still said 176 after version 177; corrected.
+
+**Sign-off #1279:** stands, with the reservation UXR-195 (#1233). **Contradiction, still reported:** this task's prompt names Block BK; *Active now* and FE-153 name Block TEAM. I followed `FOUNDER_DECISIONS.md`. Synthetic data only; no AI model in the product changes.
+
 ## 2026-12-16 13:53 CET · `uxa`: gate on FIELD-TEXT-KEEP #2690 `54155022` (clear, simulation); UXR-444 to UXR-448
 
 **Trigger:** gate start by `po` (2026-12-16 about 13:50, FE-089 (2), FE-097). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2690 5415502263feebb60d8a232d6e8c9a5128b4382b clear`](https://github.com/Ivica1984/navora-mvp/pull/2690#issuecomment-7771280141), «Simulation, synthetic data» only. Everything below is PLANNED until #2690 is merged.

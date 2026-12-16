@@ -31,6 +31,95 @@
 
 ---
 
+## 2026-12-16 20:22 CET · aia review 187: after one failed read, «Mein Arbeitstag» and «Besetzte Zeiten» show an empty form, and saving it stores a wrong record (AUT-397, high, #2712, run locally); on `/team` a failed read says «Niemand in eurem Team kann diese Schicht zurzeit übernehmen» (AUT-398, medium); nine more places and one guard test (AUT-399, medium); FIELD-NO-NET and TEAM-DEGRADE supported
+
+**Read:**
+- `recovery/main` at `da99ec23`. Merged since review 186: CI-RED-1216 (#2697), FIELD-SINCE-FAST (#2699), FIELD-DRAFT-MISSING (#2703), SMK-RESTART-NAME (#2708), my #2698, role docs. Newest founder decision unchanged: FE-169. No gate window names `aia`.
+- PO PR #2711 (open) with the FIELD-NO-NET brief; probe #2709 and the preparation note; the TEAM-DEGRADE decision and all newer comments on #2623; #2694.
+- All `queries.ts` files under `src/features`, and the pages that use them where a failed read becomes an ordinary value.
+
+**Run by me (local, not CI):**
+- `scripts/local-pg16-db.sh` (PostgreSQL 16, 233 migrations, synthetic seed): the commands in §1. pgTAP 064 and 079 passed on it.
+- Nine checks of what the pages render, with a stand-in for the database and one failing read (`57014`) each, next to a control (`/heim` without one). Not committed.
+- Not run: full unit and pgTAP suites, e2e, the app in a browser. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read.
+
+### 1. AUT-397 (high): an empty form after a failed read can be saved as a fact
+
+TEAM-DEGRADE covers lists that show nothing. Here it is worse: the person can store the gap.
+
+| Page and role | Read that fails | She sees | Stored if she carries on |
+|---|---|---|---|
+| `/work`, carer | `my_working_day` | «Keine Einsatzzeiten an diesem Tag.» | 555 paid minutes, **0 care minutes**, 0 entries; the database answers `ok` |
+| `/admin`, administrator | `organization_watched_hours` | «Keine besetzten Zeiten erfasst», seven empty fields | the whole week is replaced; with Monday filled in, **1 of 7 days** was left |
+
+- **Dead end:** if `my_working_day_versions` fails, a confirmed day looks unconfirmed. She fills it in again and is refused, because a correction needs a reason. The form has no field for it.
+- **Why high:** her confirmed day is her own working-time record and the source of her export. The watched hours decide when Operations gets a safety signal outside the app (SIG2-6, SIG2-12).
+- **Proposal (rule, no AI, no migration):** a form whose current content could not be read is not offered. The page says so and offers to load again. Criteria are in #2712.
+- **What I did not show:** the tap itself. I rendered the page and ran the command separately; the step between them is read from the code.
+- **UNKNOWN:** how often these two reads fail.
+
+### 2. AUT-398 (medium): contract input for TEAM-DEGRADE, part 1
+
+- **Today:** when `team_take_candidates` fails, the offer card on `/team` says «Niemand in eurem Team kann diese Schicht zurzeit übernehmen.» and the button to take the shift is gone. In the control, the same offer named the caller as free. The code comment speaks only of cards «without candidate names».
+- **Why it matters:** this is a false statement, not a missing list. A team that could take the shift leaves it, and the client waits or someone starts to phone.
+- **Proposal:** the card says that the names could not be loaded and offers to load again. «Niemand …» appears only after a successful read.
+
+**Testable criteria (proposal):**
+- [ ] `team_take_candidates` fails: no card shows the «Niemand …» line; the card names the failed read. Red before.
+- [ ] The read succeeds with no candidate: the «Niemand …» line as today.
+- [ ] Offers, «Ablehnen» and shifts already taken stay usable.
+
+### 3. AUT-399 (medium): the same fault elsewhere, and one guard
+
+These come in addition to the reads `po` has named for TEAM-DEGRADE; «seen» means rendered by me, the others are read in the code only.
+
+| Place | After a failed read the page says or shows | |
+|---|---|---|
+| `/heim` | «Ihr Zugang ist keinem Heim zugeordnet.» | seen |
+| `/settings` | «Benachrichtigung ausserhalb der App: nicht aktiv» although it is active | seen |
+| `/admin`, channel | «Ausgeschaltet» although it is on | seen |
+| `/work`, information text | she is asked to confirm it again | seen |
+| `/team` and `/team/rueckblick` | the look-back entry disappears; the list says «Keine offenen Werte eures Teams auf der Liste.» | code |
+| `/visits/[id]` | the look-back actions are missing | code |
+| `/field` | «Bedarfsabklärung bestätigen» is missing from «Zu erledigen» | code |
+| `/work`, contract end | no reminder to export before her access ends | code |
+| `/admin`, contracts | no contract end for anyone | code |
+
+- **Look-back:** this is an AI control. After a stop, people check values that were confirmed unchanged. A failed read must not look like «nothing left to check».
+- **Deliberate and fine:** `/field` hides the number of open offers after a failed read, because the offers themselves are on `/team`.
+- **Proposal, instead of finding each case by hand:** a read never returns its normal empty value after an error. The type already exists (`AuxList`, used for the overdue visits). One unit test checks every read function and keeps a short list of allowed exceptions with a reason.
+
+**Testable criteria (proposal):**
+- [ ] The unit test fails when a read function returns `[]`, `{}`, `0` or `false` after an error and is not on the list.
+- [ ] Each exception names where the person sees the fact instead.
+- [ ] No new error page: a failed side list never takes the page away.
+
+### 4. Other items read
+
+- **FIELD-NO-NET (brief in #2711):** supported. AUT-396 is in scope. The question before she leaves with unsent text is an added step, but only in that case, and it prevents a loss. No challenge.
+- **TEAM-DEGRADE:** supported, both parts. A price that does not load must not hide overdue visits.
+- **FIELD-DRAFT-MISSING:** supported. A step she never sees no longer depends on her connection. The draft still comes from recorded facts by a fixed rule, no model, and she still signs.
+- **FIELD-SINCE-FAST, CI-RED-1216, SMK-RESTART-NAME:** no step added, no finding.
+
+### 5. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-397 | Working day, carer; watched hours, administrator | Empty form after a failed read can be stored as a fact. Local run on `da99ec23` | Rule: no form without its current content | L | stage 0; `uxa` (words), `cra` (watched hours), `lca` (legal weight of the working-time record) | forms that can be saved after their own read failed, target 0 | high | #2712 |
+| AUT-398 | Taking an open shift, team | «Niemand in eurem Team kann …» after a failed read, take button gone. Local render check | Rule: say that the read failed | L | stage 0; `cra`, `uxa` (with TEAM-DEGRADE) | false «Niemand …» lines, target 0 | medium | none (comment on #2623) |
+| AUT-399 | Several pages, all roles | Nine more places; four seen, five read in code | Monitor: one unit test over all read functions | L | stage 0; none for the test, `uxa` and `cra` per place | read functions that hide an error without a reason, target 0 | medium | none (comment on #2623) |
+
+**Advanced:** AUT-396 is in the approved scope of FIELD-NO-NET; it closes when that is merged. AUT-395 waits for the contract of FIELD-TEXT-KEEP-F1.
+
+**Closed:** none.
+
+**Open from earlier:** AUT-396, AUT-395, AUT-393, AUT-392, AUT-391, AUT-388, AUT-387, AUT-386, AUT-384, AUT-380, AUT-353, AUT-352, AUT-345, AUT-344, AUT-339, and the `high` issues #912 (AUT-54), #940 (AUT-61), #1030 (AUT-80), #1235 (AUT-117).
+
+### 6. Stage tracking and map
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. The entry conditions are unchanged (AUT-344, AUT-345, AUT-352).
+- Bottleneck map v8 (review 180) stands; next refresh 2026-12-22. Rank 1 stays documentation per visit (ESTIMATE). AUT-397 belongs to the working-time row, AUT-398 to cover.
+
 ## 2026-12-16 14:23 CET · aia review 186: after a lost answer a carer must check by hand whether her text was saved; in five of nine acts a second save is stored twice (run locally); one key rule in one place removes the check (AUT-395, medium); two forms on `/field` stay locked when the connection breaks, the safety alert among them (AUT-396, medium, run locally); FIELD-SINCE-FAST, CI-RED-1216 and the tie rule supported; AUT-394 closed; no `high` finding
 
 **Read:**

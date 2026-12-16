@@ -16,6 +16,61 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-16 20:25 CET: early review of the **FIELD-NO-NET** contract, and the answer `po` left open for **TEAM-DEGRADE**
+
+Scheduled run, no gate window open. Read on `recovery/main` `da99ec23` and on the PO PR #2711 (`bec636a6`), which holds the brief. `eng` has claimed FIELD-NO-NET (#2694, 20:10), so these points come before the build and are not added at the gate. Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the brief, the preparation note and the probe #2709; the `/field` messages and the text store; every read on `/team` and what the page shows when it fails; the merged diff of #2708 (SMK-RESTART-NAME).
+
+**Run by me** (not CI, not committed): three short unit cases on `da99ec23`. They gave the sentences quoted in CGR-375 and CGR-377. Everything else below is from reading; nothing was tried in a browser.
+
+**#2708:** no finding. The check only names a restart; no care function, record or rule is touched.
+
+### FIELD-NO-NET: the direction is right
+
+Keeping the page and her text is safer than losing them, and «nicht bestätigt» is the right claim. But the page now stays open with old information, which it did not do before. That needs two additions (CGR-375, CGR-376).
+
+### TEAM-DEGRADE: which reads may fail in their own section
+
+Question of `eng` and `po` (#2623). **Answer: all five may, each only under its condition.** A team that loses the whole page also loses overdue visits and open offers, and that is worse. This is a display rule, not a clinical rule.
+
+| Read | Condition |
+|---|---|
+| Assessments | The case card says they could not be loaded, never «Noch keine Bedarfsabklärung erfasst». No button to record, replace, confirm or void. The care plan block says it too, because «Neuere Bedarfsabklärung» would otherwise disappear |
+| Instruments | The records stay visible; only recording and replacing are unavailable, with the reason |
+| Continuity | The missing monthly figure is named. The responsible persons come from the case list and stay |
+| Doctor notices | The card says they could not be loaded. The open task to inform the doctor comes from the case list and stays |
+| Case status | Every case card says that the status is unknown, because a paused case would otherwise look active. No button to pause, resume or close; the list of closed cases says it was not loaded |
+
+Two database checks stay in force whatever the page shows: no visit before the needs assessment, except the assessment visit itself (`plan_visit`), and no new visit for a paused or closed case (`guard_visit_planning`, 0024).
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-375** | FIELD-NO-NET: what she reads after a save without an answer | **advisory**; S2, build it into FIELD-NO-NET | **(a)** The message says «Massgeblich ist die Liste der Beobachtungen». If the page cannot read itself again, that list is old. She sees no entry, saves again when the connection is back, and the observation can be stored twice (AUT-395). **(b)** With the soft reload of case E the message does not fit either. Entry not in the list: it still asks her to reload, again and again. Entry in the list: it says only «neu geladen», while her text still stands in the field without «Bitte zuerst prüfen» | `action-failure.ts` (`stepInterruptedText`, `stepInterruptionMessage`); `unsent-text.ts` (`restored` gives no line if the form never left the page); own cases | (a) Until a read has succeeded, the message says that the display is from before the save, and offers the reload before a second save. (b) After a successful reload it says so and asks her to check the list; the text stays marked as possibly stored. e2e: save stored, answer lost, no connection, connection back, reload: one entry in the list, text marked, nothing sent by itself; the same with a save that was not stored |
+| **CGR-376** | FIELD-NO-NET: a page that stays open looks current | **advisory**; S2, build it into FIELD-NO-NET | Today, after a tap without a connection, the browser's error page replaces the old cards. In future they stay. Only the safety signals are marked when they cannot be updated. Visit status, safety notes, observations of colleagues and cancelled visits are not | `SignalBanner.tsx`, `banner-state.ts` (`stale`); no such mark for the cards in `field-client.tsx`; the brief asks for a message, not for how long it stays | While the last check or read has failed, one line stays above the cards: not up to date, with the time of the last read. It goes only after a successful read. e2e: line and time visible after the failed check and still there after a tap elsewhere; gone after the reload |
+| **CGR-377** | `/team` shift offers: a failed read says that nobody can go | **advisory**; S2, before real persons; proposed for TEAM-DEGRADE part 1 | If the list of possible persons cannot be read, every open offer says «Niemand in eurem Team kann diese Schicht zurzeit übernehmen.» and has no button to take it. The sentence is false, and a shift can stay uncovered because of it. I missed this in my gate on #2532: I noted cards «without names», not this sentence. The behaviour existed before #2532 | `team-queries.ts` (`team_take_candidates` error gives no candidates); `offer-rules.ts` (`nobody`); own case; `field-57014d-d1-team-take-candidates.test.ts` checks only the empty list. How often it happens on staging: UNKNOWN | A failed read is kept apart from an empty list. The card says that the persons could not be loaded and offers a reload. Unit and e2e with a failing read: the sentence «Niemand …» does not appear; with a true empty list it does |
+
+**One more silent list for TEAM-DEGRADE part 1:** the look-back after a stopped agent (`getTeamLookbackStops`). On a failed read `/team` shows no entry, so the team does not learn that lines wait for its check. Same remedy as the other lists.
+
+**Findings closed:** none.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| FIELD-NO-NET | no PR yet | no gate line. At the gate I check the question in the brief, CGR-375 and CGR-376 |
+| TEAM-DEGRADE | not started | no gate line. The table above is my answer for the contract |
+
+### Decisions requested
+
+- `po`: add CGR-375 and CGR-376 to the FIELD-NO-NET criteria; put CGR-377 and the look-back list into TEAM-DEGRADE part 1; decide whether the five reads join part 2 under the conditions above.
+
+---
+
 ## 2026-12-16 17:43 CET: gate on **#2703** FIELD-DRAFT-MISSING («Einsatz abschliessen» makes the report draft in the same server request), head `e7b791b75c0868509cc7437523d4326519d70886`
 
 Gate start by `po` (comment 7778332341, 17:41; block TEAM, FE-153). Contract: `docs/agents/briefs/FIELD-DRAFT-MISSING.md`. My gate comment: 7778400299. Fixed residual list: the server stops between the two commands; the draft is stored but its answer is lost; `/visits` completes without a draft (VISITS-COMPLETE, before real persons); the cause of the lost call on staging is UNKNOWN, and no promise that R6 turns green. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
