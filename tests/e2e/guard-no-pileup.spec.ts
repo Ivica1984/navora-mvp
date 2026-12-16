@@ -9,7 +9,7 @@ import { expect, test, type Page, type Request } from "@playwright/test";
 // `public.quality_event_types`, which every /field render reads and no command of this flow writes. The read ends with
 // the role's statement timeout (8 s) or with the lock, so it always outlasts the 6 s of the guard.
 //
-// Fixture: local Supabase only (port 54322), one own visit today at 03:20-03:45 in Testorganisation C. Synthetic only.
+// Fixture: local Supabase only (port 54322), one own visit today at 06:00-06:25 in Testorganisation C. Synthetic only.
 const NURSE = "teamc.test@navora.test";
 const PASSWORD = "navora-local-only";
 const ORG_C = "00000000-0000-4000-b000-000000000013";
@@ -17,7 +17,7 @@ const TEAM_C = "00000000-0000-4000-a000-000000000161";
 const CASE_C1 = "00000000-0000-4000-a000-000000000261";
 const NURSE_ID = "00000000-0000-4000-a000-000000000960";
 const VISIT = "00000000-0000-4000-a000-0000000f1a10";
-const SLOT = { start: "03:20", end: "03:45" };
+const SLOT = { start: "06:00", end: "06:25" };
 const LOCK_SECONDS = 15;
 const LOCK_TAG = "guard-no-pileup-lock";
 const DB_URL = process.env.E2E_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
