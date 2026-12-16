@@ -1369,6 +1369,12 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Engine 1:** the contract end is now part of the eligibility rule on `recovery/main` (AUT-389, AUT-390 closed). This one precondition for evaluating Engine 2 is met; the others stay open (AUT-344, AUT-345, AUT-352).
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**The system, not the person, recognises a repeat (`aia` 2026-12-16 14:23, review 186):**
+- **Read:** FIELD-TEXT-KEEP brings a report draft back after the error page with her decisions, the source per line and the origin label; signing waits as before. A second save after a lost answer is stored twice in 5 of 9 acts, the input record of the draft among them (AUT-395, medium, PROPOSED; local run on synthetic data).
+- **Control consequence:** every act that stores a person's decision or input carries one key per content. A repeat is recognised, a changed content gets a new key, and the database looks for the key after it holds the lock. Otherwise an input record or a rate can count one act twice.
+- **Correction rate:** not affected today, because the stop rule counts only the latest decision per line. `visit_report_inputs` is not a base for any rate until AUT-395 is closed.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1556,3 +1562,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-15 20:20 | `aia` | §12: added the control «what adopts many lines at once must be reversible at once» and the take-back in the correction rate (AUT-391). No agent added or removed |
 | 2026-12-16 02:25 | `aia` | §12: added the control «what an act releases must be named in its answer» (AUT-392). No agent added or removed |
 | 2026-12-16 08:21 | `aia` | §12: added the control «a fact already recorded is not asked again» (AUT-393); contract end now in Engine 1 (AUT-389, AUT-390 closed). No agent added or removed |
+| 2026-12-16 14:23 | `aia` | §12: added the control «the system, not the person, recognises a repeat» (AUT-395). No agent added or removed |
