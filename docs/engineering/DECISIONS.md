@@ -5502,7 +5502,12 @@ Full text, measurements and labels: [`STG-DB-57014_MEASUREMENT.md`](STG-DB-57014
 | Yunelora's own version answer within 5 s | the read or the link goes on as before |
 | nothing, an error, the host's error page, a Wi-Fi sign-in page | nothing starts; the page stays and says that Yunelora could not be reached |
 
-She can then try again, close the line, or leave anyway. Before leaving she sees which fields still hold text. Nothing is tried again by itself and nothing is sent. Commands are never held back: a save is sent at once, as before.
+After her own tap on a reload or a link, a line above the tab bar offers «Hier bleiben», a second try and the way out, and names the fields whose text would be lost. Nothing is tried again by itself and nothing is sent. Commands are never held back: a save is sent at once, as before.
+
+**The page that stays open is old (CGR-375, CGR-376).** From the first question without an answer until a newer render of the page:
+- one line above the cards says that the display is not current, with the time of the last read;
+- the card of a step without an answer says that its list shows the state from before, and offers the reload first. After the reload it says so and asks her to check;
+- a text that was sent without an answer is marked in its form as possibly stored, also when it never left the page.
 
 **Where it applies**
 - Reads: `PageReadProvider` (`src/lib/ui/page-read.tsx`), the error page of `/field`, and the hint notice. A unit test searches all files of `/field` for a read that does not ask.

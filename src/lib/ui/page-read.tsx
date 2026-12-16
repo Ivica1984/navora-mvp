@@ -88,9 +88,9 @@ export function PageReadProvider({ marker, children }: { marker: number | undefi
   // A newer render is on the screen. After «Seite neu laden» with unsent text, everything below opens anew before the
   // first paint, so no tap or letter falls between the old forms and the new ones.
   useLayoutEffect(() => {
+    reach.rendered(marker);
     if (shownMarker.current === marker) return;
     shownMarker.current = marker;
-    reach.answered();
     if (!openAnew.current) return;
     openAnew.current = false;
     unsentText.holdAll();

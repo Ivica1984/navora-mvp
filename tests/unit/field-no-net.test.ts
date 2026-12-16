@@ -3,8 +3,10 @@
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
-import { FIELD_STEP_KINDS, refreshAfterFailure, runFieldStep, stepInterruptedText, type FieldStepHooks } from "@/features/field/action-failure";
-import { REACH_CHECKING_TEXT, REACH_TEXT_KEPT, createReach, reachWords, yuneloraAnswers, type ReachIntent } from "@/features/field/reach";
+import {
+  FIELD_STEP_KINDS, refreshAfterFailure, reportInterruptionView, runFieldStep, stepInterruptedText, stepInterruptionView, type FieldStepHooks,
+} from "@/features/field/action-failure";
+import { REACH_CHECKING_TEXT, createReach, pageOldText, reachWords, unreachableText, yuneloraAnswers, type ReachIntent } from "@/features/field/reach";
 import { createUnsentText, unsentFieldText, type UnsentAt } from "@/features/field/unsent-text";
 import { pageFiles } from "./support/write-refresh-inventory";
 
@@ -42,7 +44,7 @@ describe("does Yunelora answer?", () => {
 
 const setup = () => {
   const open: ((reached: boolean) => void)[] = [];
-  const reach = createReach(() => new Promise<boolean>((done) => open.push(done)));
+  const reach = createReach(() => new Promise<boolean>((done) => open.push(done)), () => 1000);
   const intent = (over: Pick<Partial<ReachIntent>, "by" | "kind"> = {}) => ({ by: "page" as const, kind: "reload" as const, ...over, start: vi.fn(), leave: vi.fn() });
   const reply = async (reached: boolean) => {
     open.shift()?.(reached);
@@ -73,7 +75,7 @@ describe("the page stays while there is no answer", () => {
       vi.advanceTimersByTime(600_000);
       expect(read.start).not.toHaveBeenCalled();
       expect(read.leave).not.toHaveBeenCalled();
-      expect(reach.view()).toEqual({ phase: "unreachable", kind: "reload" });
+      expect(reach.view()).toEqual({ phase: "unreachable", by: "page", kind: "reload", old: { at: 1000, again: false } });
       expect(asked()).toBe(0);
     } finally {
       vi.useRealTimers();
@@ -126,20 +128,89 @@ describe("the page stays while there is no answer", () => {
 
   it("a newer render takes the line away but never a question on its way; leaving /field ends both", async () => {
     const { reach, intent, reply } = setup();
+    reach.rendered(1);
     const tap = intent({ by: "her", kind: "go" });
     reach.run(tap);
-    reach.answered();
+    reach.rendered(2);
     await reply(true);
     expect(tap.start).toHaveBeenCalledTimes(1);
     reach.run(intent());
     await reply(false);
-    reach.answered();
-    expect(reach.view().phase).toBe("idle");
+    reach.rendered(3);
+    expect(reach.view()).toMatchObject({ phase: "idle", old: null });
     const gone = intent();
     reach.run(gone);
     reach.clear();
     await reply(true);
     expect(gone.start).not.toHaveBeenCalled();
+  });
+
+  it("CGR-376: the page stays marked as old until a newer render, whatever she taps", async () => {
+    const { reach, intent, reply } = setup();
+    reach.rendered(1);
+    reach.run(intent());
+    await reply(false);
+    expect(reach.view().old).toEqual({ at: 1000, again: false });
+    reach.stay();
+    expect(reach.view()).toMatchObject({ phase: "idle", old: { again: false } });
+    reach.rendered(1);
+    expect(reach.view().old, "the same render is no newer one").not.toBeNull();
+    reach.run(intent({ by: "her" }));
+    await reply(false);
+    expect(reach.view().old).toEqual({ at: 1000, again: true });
+    reach.retry();
+    await reply(true);
+    expect(reach.view().old, "an answer alone is not yet a new page").not.toBeNull();
+    reach.rendered(2);
+    expect(reach.view().old).toBeNull();
+  });
+});
+
+describe("CGR-375: what the card says after a step without an answer", () => {
+  const step = { kind: "observe" as const, key: "before" };
+  const gone = unreachableText({ at: 0, again: false }, () => "14:32");
+
+  it("as usual: the text of every other step, with the reload", () => {
+    expect(stepInterruptionView(step, "before", "now", gone)).toEqual({ text: stepInterruptedText("observe"), reloaded: false, reload: true });
+  });
+
+  it("no read since: the list is old, reload first; it never points to that list as what counts", () => {
+    const shown = stepInterruptionView(step, "before", "old", gone);
+    expect(shown.text).toBe("Yunelora ist gerade nicht erreichbar. Ob die Beobachtung gespeichert wurde, ist nicht bestätigt. Die Liste der Beobachtungen zeigt noch den Stand von vorher. Bitte zuerst neu laden, dann erst nochmals versuchen.");
+    expect(shown.reload).toBe(true);
+    expect(shown.text).not.toContain("Massgeblich");
+  });
+
+  it.each([["unchanged", "before"], ["changed", "after"]])("after the reload (%s): it says so, asks her to check, and does not send her round in circles", (_name, key) => {
+    const shown = stepInterruptionView(step, key, "read", gone);
+    expect(shown.text).toMatch(/^Die Seite ist neu geladen/);
+    expect(shown.text).toContain("Bitte zuerst prüfen");
+    expect(shown.reload).toBe(false);
+  });
+
+  it("no text of any step or report action says «nicht gespeichert»", () => {
+    for (const phase of ["old", "read"] as const) {
+      for (const key of ["before", "after"]) {
+        const texts = [
+          ...FIELD_STEP_KINDS.map((kind) => stepInterruptionView({ kind, key: "before" }, key, phase, gone).text),
+          ...(["create", "edit", "correct", "sign", "withdraw", "return", "countersign"] as const).map((kind) => reportInterruptionView(kind, "before", key, phase, gone).text),
+        ];
+        for (const text of texts) expect(text).not.toMatch(/nicht (gespeichert|unterschrieben|beendet|begonnen)/);
+      }
+    }
+  });
+
+  it("the text in its field is marked as possibly stored, also when it never left the page", async () => {
+    const store = createUnsentText(() => {});
+    const at = { person: "her", day: "2026-12-16", visit: "v1", place: "observation" };
+    const form = {};
+    store.adopt(at, form);
+    store.keep(at, form, { field: "Neue Beobachtung", when: "", values: { content: "A" }, opened: "{}" });
+    expect(store.unsure(at)).toBe(false);
+    await expect(store.send(at, async () => { throw new Error("cut"); })).rejects.toThrow();
+    expect(store.unsure(at)).toBe(true);
+    await store.send(at, async () => ({ ok: true }));
+    expect(store.unsure(at)).toBe(false);
   });
 });
 
@@ -207,10 +278,17 @@ describe("«Seite neu laden» on a card keeps her text", () => {
 });
 
 describe("the words claim only what the app knows", () => {
-  const all = [REACH_CHECKING_TEXT, REACH_TEXT_KEPT, ...(["reload", "go"] as const).flatMap((kind) => Object.values(reachWords(kind)))];
+  const all = [
+    REACH_CHECKING_TEXT, pageOldText("14:32"), unreachableText(null, () => ""), unreachableText({ at: 0, again: true }, () => "14:32"),
+    ...[{ kind: "reload" as const }, { kind: "go" as const }, { kind: "go" as const, label: "Team" }].flatMap((view) => Object.values(reachWords(view))),
+  ];
 
   it("nothing about her reception, and nothing about whether a step was saved", () => {
-    for (const text of all) expect(text).not.toMatch(/empfang|offline|internet|handy|netz|gespeichert/i);
+    for (const text of all) expect(text).not.toMatch(/empfang|offline|internet|handy|netz|gespeichert|gesendet/i);
+  });
+
+  it("a second failed try names the time", () => {
+    expect(all).toContain("Yunelora ist weiterhin nicht erreichbar (14:32).");
   });
 
   it("the safety alert value says «nicht bestätigt», like every other step", () => {

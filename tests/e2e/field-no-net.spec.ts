@@ -24,6 +24,7 @@ const V = {
   tab: visit(7, "10:31", "10:34"),
   report: visit(8, "10:36", "10:39"),
   alertValue: visit(9, "10:41", "10:44"),
+  lostAnswer: visit(10, "10:46", "10:49"),
 };
 type Visit = (typeof V)[keyof typeof V];
 const DB_URL = process.env.E2E_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
@@ -100,15 +101,27 @@ const newNote = (card: Locator): Locator => card.getByLabel("Neue Beobachtung");
 const storedNotes = (v: Visit) => psql(`select count(*) from public.visit_observations where visit_id = '${v.id}'`);
 
 const notice = (page: Page): Locator => page.getByTestId("reach-notice");
-const RELOAD_LINE = "Yunelora konnte nicht erreicht werden. Die Seite bleibt offen und zeigt vielleicht nicht den neuesten Stand.";
-const GO_LINE = "Yunelora konnte nicht erreicht werden. Du bleibst deshalb auf dieser Seite.";
-const KEPT_LINE = "Dein Text ist noch da. Er wird nicht von selbst gesendet.";
+const PAGE_STAYS = "Die Seite bleibt offen.";
 
+/** After her own tap: the line above the tab bar with the ways on. */
 async function expectNotice(page: Page, line: string) {
   await expect(notice(page)).toHaveAttribute("data-phase", "unreachable", { timeout: 10_000 });
   await expect(page.getByTestId("reach-notice-text")).toContainText(line);
-  await expect(notice(page).getByRole("button", { name: "Erneut versuchen" }), "in view without scrolling").toBeInViewport();
+  await expect(notice(page).getByRole("button", { name: "Hier bleiben" }), "in view without scrolling").toBeInViewport();
   await expect(page.getByTestId("reach-notice-text")).not.toContainText(/gespeichert|Empfang|offline/i);
+}
+
+/** CGR-376: above the cards, until a newer render. */
+async function expectPageOld(page: Page) {
+  await expect(page.getByTestId("page-old")).toContainText(/^Die Anzeige ist nicht aktuell\. Zuletzt geladen um \d\d:\d\d\./, { timeout: 10_000 });
+}
+
+/** CGR-375: the card says that its list is old and offers the reload. */
+async function expectCardOld(alert: Locator) {
+  await expect(alert).toHaveAttribute("data-phase", "old", { timeout: 10_000 });
+  await expect(alert).toContainText("nicht bestätigt");
+  await expect(alert).toContainText("zeigt noch den Stand von vorher. Bitte zuerst neu laden");
+  await expect(alert.getByRole("button", { name: "Erneut laden" })).toBeVisible();
 }
 
 /** Nothing of `text` is in the browser's storage or the address (as in field-text-keep.spec.ts). */
@@ -147,17 +160,31 @@ test.describe("FIELD-NO-NET: without a connection, /field stays and keeps her te
     await expect(newNote(card)).toHaveValue(text);
     await expect(card.getByTestId("step-interrupted")).toContainText("nicht bestätigt");
     expect(storedNotes(V.card)).toBe("0");
-    await expectNotice(page, RELOAD_LINE);
-    await expect(page.getByTestId("reach-notice-text")).toContainText(KEPT_LINE);
+    const alert = card.getByTestId("step-interrupted");
+    await expectCardOld(alert);
+    await expectPageOld(page);
+    await expect(card.getByTestId("unsent-unsure")).toContainText("vielleicht schon gespeichert");
+    await expect(notice(page), "one message for a read of the page itself").toHaveAttribute("data-phase", "idle");
     await expectNotStored(page, text);
+
+    // Her own tap gets an answer too, and the page stays marked when she closes it.
+    await alert.getByRole("button", { name: "Erneut laden" }).click();
+    await expectNotice(page, PAGE_STAYS);
+    await expect(page.getByTestId("reach-notice-text")).toContainText(/weiterhin nicht erreichbar \(\d\d:\d\d\)/);
+    await expect(page.getByTestId("reach-notice-text").getByRole("listitem")).toHaveText([`Neue Beobachtung (${V.card.start} – ${V.card.end})`]);
+    await notice(page).getByRole("button", { name: "Hier bleiben" }).click();
+    await expectPageOld(page);
 
     // The connection is back: nothing happens by itself; on her tap the page is read again and the text is still hers.
     await context.setOffline(false);
     await page.waitForTimeout(2_000);
     expect(storedNotes(V.card), "nothing is sent by itself").toBe("0");
-    await notice(page).getByRole("button", { name: "Erneut versuchen" }).click();
-    await expect(notice(page)).toHaveAttribute("data-phase", "idle", { timeout: 15_000 });
+    await expectPageOld(page);
+    await alert.getByRole("button", { name: "Erneut laden" }).click();
+    await expect(page.getByTestId("page-old")).toHaveCount(0, { timeout: 15_000 });
     await expect(newNote(card)).toHaveValue(text);
+    await expect(card.getByTestId("unsent-restored")).toContainText("Die Seite ist neu geladen.");
+    await expect(card.getByTestId("unsent-restored")).toContainText("nicht bestätigt. Bitte zuerst prüfen");
     expect(storedNotes(V.card)).toBe("0");
     await card.getByRole("button", { name: "Beobachtung speichern" }).click();
     await expect(card.getByRole("region", { name: "Beobachtungen" }).getByRole("listitem").getByText(text)).toBeVisible({ timeout: 15_000 });
@@ -174,7 +201,8 @@ test.describe("FIELD-NO-NET: without a connection, /field stays and keeps her te
     await card.getByRole("button", { name: "Beobachtung speichern" }).click();
     await expectStillInApp(page, "save with a dead connection");
     await expect(newNote(card)).toHaveValue(text);
-    await expectNotice(page, RELOAD_LINE);
+    await expectCardOld(card.getByTestId("step-interrupted"));
+    await expectPageOld(page);
     expect(storedNotes(V.silent)).toBe("0");
   });
 
@@ -187,6 +215,15 @@ test.describe("FIELD-NO-NET: without a connection, /field stays and keeps her te
     await expectStillInApp(page, "a step without a connection");
     await expect(newNote(cardOf(page, V.step))).toHaveValue(text);
     expect(psql(`select status from public.care_visits where id = '${V.stepTap.id}'`), "nothing was stored").toBe("started");
+    // A read started above the cards: the failed step says so, asks her to check, and the note at the other visit stays.
+    const alert = cardOf(page, V.stepTap).getByTestId("step-interrupted");
+    await expectCardOld(alert);
+    await expect(cardOf(page, V.step).getByTestId("unsent-unsure"), "this text was never sent").toHaveCount(0);
+    await context.setOffline(false);
+    await page.getByTestId("page-old").getByRole("button", { name: "Erneut laden" }).click();
+    await expect(page.getByTestId("page-old")).toHaveCount(0, { timeout: 15_000 });
+    await expect(newNote(cardOf(page, V.step))).toHaveValue(text);
+    await expect(cardOf(page, V.stepTap).getByTestId("visit-status")).toHaveText("Gestartet");
   });
 
   test("390 px, D: the error page holds her text, offline, «Erneut laden»: the error page stays", async ({ page, context }) => {
@@ -212,10 +249,12 @@ test.describe("FIELD-NO-NET: without a connection, /field stays and keeps her te
     await again.click();
     await expectStillInApp(page, "«Erneut laden» without a connection");
     await expect(page.getByTestId("unsent-held")).toBeVisible();
-    await expectNotice(page, RELOAD_LINE);
+    await expectNotice(page, PAGE_STAYS);
     await context.setOffline(false);
     await again.click();
     await expect(newNote(card)).toHaveValue(text, { timeout: 20_000 });
+    await expect(page.getByTestId("page-old"), "the page is current again").toHaveCount(0);
+    await expect(notice(page)).toHaveAttribute("data-phase", "idle");
     expect(storedNotes(V.errorPage)).toBe("0");
   });
 
@@ -258,14 +297,18 @@ test.describe("FIELD-NO-NET: without a connection, /field stays and keeps her te
     await page.getByTestId("tab-bar").locator('a[href="/team"]').click();
     await expectStillInApp(page, "a menu tap without a connection");
     await expect(newNote(card)).toHaveValue(text);
-    await expectNotice(page, GO_LINE);
+    await expectNotice(page, "«Team» lässt sich jetzt nicht öffnen.");
+    await expectPageOld(page);
 
-    // She may leave, but she is told first which text is lost; «Hier bleiben» keeps it.
-    await notice(page).getByRole("button", { name: "Trotzdem verlassen" }).click();
-    await expect(page.getByTestId("reach-notice-text")).toContainText("geht der Text verloren");
+    // She may leave, and she is told first which text is lost; «Hier bleiben» keeps it.
+    await expect(page.getByTestId("reach-notice-text")).toContainText("Wenn du die Seite jetzt verlässt, geht dein Text verloren:");
     await expect(page.getByTestId("reach-notice-text").getByRole("listitem")).toHaveText([`Neue Beobachtung (${V.tab.start} – ${V.tab.end})`]);
+    await expect(notice(page).getByRole("button", { name: "Trotzdem öffnen" })).toBeVisible();
     await notice(page).getByRole("button", { name: "Hier bleiben" }).click();
+    await expect(notice(page)).toHaveAttribute("data-phase", "idle");
     await expect(newNote(card)).toHaveValue(text);
+    await page.getByTestId("tab-bar").locator('a[href="/team"]').click();
+    await expectNotice(page, "weiterhin nicht erreichbar");
 
     await context.setOffline(false);
     await notice(page).getByRole("button", { name: "Erneut versuchen" }).click();
@@ -278,10 +321,10 @@ test.describe("FIELD-NO-NET: without a connection, /field stays and keeps her te
     const held: Route[] = [];
     await page.route((url) => url.pathname === "/api/version", (route) => void held.push(route));
     await page.getByRole("navigation", { name: "Tag wechseln" }).getByRole("link", { name: /Folgetag/ }).click();
-    await expect(page.getByTestId("reach-notice-text"), "the page says that it waits").toContainText("Bitte einen Moment warten", { timeout: 4_000 });
-    await expectNotice(page, GO_LINE);
-    await expect(page.getByTestId("reach-notice-text"), "there is no text to keep").not.toContainText(KEPT_LINE);
-    await notice(page).getByRole("button", { name: "Trotzdem verlassen" }).click();
+    await expect(page.getByTestId("reach-notice-text"), "the page says that it waits").toContainText("Verbindung wird geprüft …", { timeout: 4_000 });
+    await expectNotice(page, "Du bleibst auf dieser Seite.");
+    await expect(page.getByTestId("reach-notice-text"), "there is no text to lose").not.toContainText("verloren");
+    await notice(page).getByRole("button", { name: "Trotzdem öffnen" }).click();
     await page.waitForURL((url) => url.searchParams.has("datum"), { timeout: 20_000 });
     await expect(page.getByTestId("hydration-gate")).toHaveAttribute("data-hydrated", "true");
     expect(held.length, "the fixture: the question was asked and held").toBeGreaterThan(0);
@@ -295,7 +338,7 @@ test.describe("FIELD-NO-NET: without a connection, /field stays and keeps her te
     await page.route("**/*", (route) => route.fulfill({ status: 502, contentType: "text/html", body: "<html><body>502</body></html>" }));
     await page.getByTestId("tab-bar").locator('a[href="/team"]').click();
     await expectStillInApp(page, "a menu tap while the host answers 502");
-    await expectNotice(page, GO_LINE);
+    await expectNotice(page, "«Team» lässt sich jetzt nicht öffnen.");
     await expect(newNote(card)).toHaveValue(text);
   });
 
@@ -313,7 +356,7 @@ test.describe("FIELD-NO-NET: without a connection, /field stays and keeps her te
     await save.click();
     await expect(alert.getByTestId("step-interrupted")).toContainText("Ob der Wert gespeichert wurde, ist nicht bestätigt.");
     await expect(save).toBeEnabled();
-    await expectNotice(page, RELOAD_LINE);
+    await expectCardOld(alert.getByTestId("step-interrupted"));
     await expect(form.getByLabel(/Notiz/)).toHaveValue(note);
     expect(stored()).toBe("0");
     await context.setOffline(false);
@@ -386,5 +429,33 @@ test.describe("FIELD-NO-NET: without a connection, /field stays and keeps her te
     await card.getByTestId("step-interrupted").getByRole("button", { name: "Seite neu laden" }).click();
     await loaded;
     expect(await page.evaluate(() => (window as unknown as { fnnTab?: number }).fnnTab), "without unsent text a full page load, as before").toBeUndefined();
+  });
+  test("390 px, L: the save is stored, its answer is lost, then no connection: after the reload one entry, the text marked, nothing sent", async ({ page }) => {
+    const text = "Synthetisch: Temperatur nicht gemessen (FNN L).";
+    await openField(page);
+    const card = cardOf(page, V.lostAnswer);
+    await newNote(card).fill(text);
+    let dead = false;
+    await page.route("**/*", async (route) => {
+      if (dead) return route.abort("connectionfailed");
+      if (!route.request().postData()?.includes("FNN L")) return route.fallback();
+      await route.fetch(); // the server stores it
+      dead = true;
+      return route.abort("connectionfailed");
+    });
+    await card.getByRole("button", { name: "Beobachtung speichern" }).click();
+    const alert = card.getByTestId("step-interrupted");
+    await expectCardOld(alert);
+    expect(storedNotes(V.lostAnswer), "the fixture: it is stored").toBe("1");
+    await expect(card.getByRole("region", { name: "Beobachtungen" }).getByRole("listitem").getByText(text), "the old list does not show it").toHaveCount(0);
+
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await alert.getByRole("button", { name: "Erneut laden" }).click();
+    await expect(card.getByRole("region", { name: "Beobachtungen" }).getByRole("listitem").getByText(text)).toHaveCount(1, { timeout: 15_000 });
+    await expect(newNote(card)).toHaveValue(text);
+    await expect(card.getByTestId("unsent-restored")).toContainText("Die Seite ist neu geladen.");
+    await expect(card.getByTestId("unsent-restored")).toContainText("Bitte zuerst prüfen, ob er schon auf der Karte steht.");
+    await page.waitForTimeout(2_000);
+    expect(storedNotes(V.lostAnswer), "nothing was sent by itself").toBe("1");
   });
 });

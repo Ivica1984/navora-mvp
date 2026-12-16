@@ -17,7 +17,7 @@ import { signWaitText, type SignGate } from "@/features/field/report-assist";
 import ReportAssistPanel from "./report-assist-panel";
 import {
   RELOAD_PAGE_LABEL,
-  interruptionMessage,
+  reportInterruptionView,
   reportStateKey,
   settleFieldAction,
   type FieldActionResult,
@@ -27,7 +27,9 @@ import type { TakeInvoiceState } from "@/features/invoices/queries";
 import { fieldInvoiceLine } from "@/features/invoices/rules";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 import { REPORT_ACT } from "@/features/field/write-acts";
+import { REACH_READ_LABEL } from "@/features/field/reach";
 import { useReloadPage } from "@/lib/ui/page-read";
+import { useInterruptionPhase } from "@/lib/ui/reach";
 import { WriteCommittedLine, joinDescribedBy, useWriteGuard } from "@/lib/ui/write-guard";
 import { UnsentForm, heldText, useUnsent } from "@/lib/ui/unsent-text";
 
@@ -79,6 +81,7 @@ export default function ReportSection({
   const [error, setError] = useState<string | null>(null);
   // FIELD-ERR-F1: an action that threw; `key` is the stored state the card showed when it threw (CGR-297 (1)).
   const [interrupted, setInterrupted] = useState<{ kind: ReportActionKind; key: string } | null>(null);
+  const { phase, unreachable, checking } = useInterruptionPhase(interrupted);
   // BK-e2a part 2 (ADR-207): the summary in the sign form, so a decided draft can be placed into it;
   // whether signing waits for the draft: lines or sentences undecided, or decided but not yet placed (UXR-251).
   const [signSummary, setSignSummary] = useState<string | null>(() => heldText(unsent.held(placeOf("sign")), "summary"));
@@ -121,7 +124,7 @@ export default function ReportSection({
       const form = new FormData(event.currentTarget);
       void run(kind, () => unsent.send(placeOf(kind), () => call(form)));
     };
-  const shownInterruption = interrupted ? interruptionMessage(interrupted.kind, interrupted.key, reportStateKey(report)) : null;
+  const shownInterruption = interrupted ? reportInterruptionView(interrupted.kind, interrupted.key, reportStateKey(report), phase, unreachable) : null;
 
   const summaryOf = (form: FormData) => {
     const text = String(form.get("summary") ?? "").trim();
@@ -182,16 +185,18 @@ export default function ReportSection({
       )}
 
       {shownInterruption && (
-        <div role="alert" data-testid="command-interrupted" className="grid gap-2 rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">
+        <div role="alert" data-testid="command-interrupted" data-phase={phase}
+          className={`grid gap-2 rounded-lg border p-2 font-semibold ${phase === "now" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-amber-800 bg-amber-50 text-stone-900"}`}>
           <p>{shownInterruption.text}</p>
-          {!shownInterruption.reloaded && (
+          {shownInterruption.reload && (
             <button
               type="button"
               data-testid="command-interrupted-reload"
-              onClick={reloadPage}
+              aria-disabled={checking || undefined}
+              onClick={() => { if (!checking) reloadPage(); }}
               className="min-h-11 rounded-lg border border-rose-400 bg-white font-semibold"
             >
-              {RELOAD_PAGE_LABEL}
+              {phase === "now" ? RELOAD_PAGE_LABEL : REACH_READ_LABEL}
             </button>
           )}
         </div>

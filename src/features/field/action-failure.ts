@@ -297,3 +297,43 @@ export function heldAfterOutcome(held: HeldIntentKey, outcome: { kind: "done" | 
 export function correctionIntent(eventId: number | string, correctedAt: string, reason: string): string {
   return JSON.stringify([String(eventId), correctedAt, reason.trim()]);
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// FIELD-NO-NET (CGR-375): the page now stays open when it cannot read itself again, so after a step without an answer it
+// can show the state from before the step. Words after `uxa` (2026-12-16 20:24 on #2694); `uxa` and `cra` decide.
+
+/**
+ * `now`: the page is read again as usual (the texts above). `old`: the question whether Yunelora answers failed, and no
+ * read has succeeded since. `read`: a read has succeeded after that.
+ */
+export type InterruptionPhase = "now" | "old" | "read";
+
+const CHECK_FIRST = "Bitte zuerst prüfen, dann erst nochmals versuchen.";
+
+function afterNoAnswer(phase: "old" | "read", unreachable: string, unconfirmed: string, where: { counts: string; reloaded: string }, changed: boolean) {
+  const claim = `Ob ${unconfirmed} wurde, ist nicht bestätigt.`;
+  if (phase === "old") return `${unreachable} ${claim} ${where.reloaded} zeigt noch den Stand von vorher. Bitte zuerst neu laden, dann erst nochmals versuchen.`;
+  return changed
+    ? `Die Seite ist neu geladen. ${where.reloaded} hat sich geändert. ${CHECK_FIRST}`
+    : `Die Seite ist neu geladen, ${where.counts} ist unverändert. ${claim} ${CHECK_FIRST}`;
+}
+
+/** The message of a step for all three phases. `reload`: the message offers the reload. */
+export function stepInterruptionView(interruption: StepInterruption, currentKey: string, phase: InterruptionPhase, unreachable: string): { text: string; reloaded: boolean; reload: boolean } {
+  if (phase === "now") {
+    const shown = stepInterruptionMessage(interruption, currentKey);
+    return { ...shown, reload: !shown.reloaded };
+  }
+  const changed = interruption.key !== currentKey;
+  return { text: afterNoAnswer(phase, unreachable, STEP_UNCONFIRMED[interruption.kind], STEP_AUTHORITY[interruption.kind], changed), reloaded: phase === "read", reload: phase === "old" };
+}
+
+/** The same for the report. */
+export function reportInterruptionView(kind: ReportActionKind, failedKey: string, currentKey: string, phase: InterruptionPhase, unreachable: string): { text: string; reloaded: boolean; reload: boolean } {
+  if (phase === "now") {
+    const shown = interruptionMessage(kind, failedKey, currentKey);
+    return { ...shown, reload: !shown.reloaded };
+  }
+  const where = { counts: "der Status oben", reloaded: "Der Status oben" };
+  return { text: afterNoAnswer(phase, unreachable, UNCONFIRMED[kind], where, failedKey !== currentKey), reloaded: phase === "read", reload: phase === "old" };
+}

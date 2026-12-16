@@ -227,6 +227,12 @@ export function createUnsentText(later: (run: () => void) => void = queueMicrota
       return entry.state === "typed" ? "typed" : "unsure";
     },
 
+    /** CGR-375: this form was sent and got no answer, and its text still stands in it (it never left the page). */
+    unsure(at: UnsentAt): boolean {
+      const entry = entries.get(keyOf(at));
+      return entry !== undefined && !entry.held && !entry.restored && entry.state === "unsure";
+    },
+
     clear(): void {
       if (entries.size === 0 && lost.length === 0) return;
       entries.clear();
@@ -244,7 +250,9 @@ export const unsentText: UnsentTextStore = createUnsentText();
 // Words: PROPOSED by `eng`, `uxa` and `cra` decide at the gate.
 export const UNSENT_BACK_TEXT = "Dein Text ist wieder da. Er ist noch nicht gespeichert.";
 export const UNSENT_BACK_UNSURE_TEXT =
-  "Dein Text ist wieder da. Ob er schon gespeichert wurde, ist nicht bestätigt. Bitte zuerst prüfen, ob er schon auf der Karte steht.";
+  "Die Seite ist neu geladen. Dein Text ist wieder da. Ob er schon gespeichert wurde, ist nicht bestätigt. Bitte zuerst prüfen, ob er schon auf der Karte steht.";
+/** CGR-375: at a form whose text was sent without an answer. */
+export const UNSENT_UNSURE_TEXT = "Dieser Text ist vielleicht schon gespeichert. Bitte zuerst prüfen, bevor du nochmals speicherst.";
 export const UNSENT_HELD_TEXT = "Dein nicht gesendeter Text ist noch da, solange du diesen Tab nicht schliesst oder im Browser neu lädst.";
 export const UNSENT_DISMISS_LABEL = "Verstanden";
 

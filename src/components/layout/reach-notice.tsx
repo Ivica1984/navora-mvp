@@ -6,14 +6,12 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
-import {
-  REACH_BACK_LABEL, REACH_CHECKING_TEXT, REACH_RETRY_LABEL, REACH_STAY_LABEL, REACH_TEXT_KEPT, reach, reachWords, type ReachView,
-} from "@/features/field/reach";
+import { REACH_CHECKING_TEXT, REACH_STAY_LABEL, reach, reachWords } from "@/features/field/reach";
 import { unsentFieldText, unsentText } from "@/features/field/unsent-text";
+import { unreachableNow, useReach } from "@/lib/ui/reach";
 
 /** A quick answer shows nothing; a question that takes longer says that the page is waiting. */
 const CHECKING_SHOWN_AFTER_MS = 1_000;
-const ON_SERVER: ReachView = { phase: "idle", kind: "reload" };
 
 /**
  * Every link on /field (menu, header, day, work item) leaves the page through this one place: the tap is held back, and
@@ -37,6 +35,7 @@ export function useHeldLinks(active: boolean): ((event: MouseEvent<HTMLElement>)
       reach.run({
         by: "her",
         kind: "go",
+        label: link.closest('nav[aria-label="Hauptmenü"]') ? (link.textContent ?? undefined) : undefined,
         start: () => {
           if (!link.isConnected) return router.push(href); // the open «Mehr» list closes with the tap
           passing.current = link;
@@ -53,12 +52,15 @@ export function useHeldLinks(active: boolean): ((event: MouseEvent<HTMLElement>)
 
 const BUTTON = "min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold";
 
-/** Stays in view above the tab bar while she scrolls, and has its own room at the end of the page, so it covers nothing. */
+/**
+ * After her own tap on a link or a reload, and on the error page. A read the page starts by itself says it on the card and
+ * above the cards (`PageOldLine`). Stays in view above the tab bar, and has its own room at the end of the page.
+ */
 export function ReachNotice() {
-  const view = useSyncExternalStore(reach.subscribe, reach.view, () => ON_SERVER);
-  const hasText = useSyncExternalStore(unsentText.subscribe, unsentText.any, () => false);
+  const view = useReach();
+  // One text as the snapshot, so it changes only with the fields that still hold something.
+  const open = useSyncExternalStore(unsentText.subscribe, () => unsentText.open().map(unsentFieldText).join("\n"), () => "");
   const [slow, setSlow] = useState(false);
-  const [leaving, setLeaving] = useState<readonly string[] | null>(null);
   const before = useRef<Element | null>(null);
 
   useEffect(() => () => reach.clear(), []);
@@ -72,29 +74,21 @@ export function ReachNotice() {
   }, [view.phase]);
   useEffect(() => {
     if (view.phase === "idle") before.current = null;
-    if (view.phase !== "unreachable") return;
-    before.current ??= document.activeElement;
-    return () => setLeaving(null);
+    else before.current ??= document.activeElement;
   }, [view.phase]);
 
-  const words = reachWords(view.kind);
-  const shown = view.phase === "unreachable";
+  const words = reachWords(view);
+  const shown = view.phase === "unreachable" && view.by === "her";
   const stay = () => {
     const back = before.current;
-    before.current = null;
     reach.stay();
     if (back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true });
-  };
-  const leave = () => {
-    const fields = unsentText.open().map(unsentFieldText);
-    if (fields.length > 0 && !leaving) setLeaving(fields);
-    else reach.leave();
   };
 
   return (
     <div
       data-testid="reach-notice"
-      data-phase={view.phase}
+      data-phase={view.phase === "unreachable" && !shown ? "idle" : view.phase}
       className="sticky z-30 mx-auto max-w-xl px-4"
       style={{ bottom: "calc(var(--shell-bar-height, 0px) + 0.5rem)" }}
     >
@@ -102,28 +96,23 @@ export function ReachNotice() {
         {/* The live region is always there, so that its text is announced; the buttons stand outside it. */}
         <div role="status" data-testid="reach-notice-text" className="font-semibold">
           {slow && <p>{REACH_CHECKING_TEXT}</p>}
-          {shown && !leaving && <p>{words.line}</p>}
-          {shown && !leaving && hasText && <p>{REACH_TEXT_KEPT}</p>}
-          {shown && leaving && <p>{words.warning}</p>}
-          {shown && leaving && (
-            <ul className="list-disc pl-5">
-              {leaving.map((field, index) => (
-                <li key={index}>{field}</li>
-              ))}
-            </ul>
+          {shown && <p>{unreachableNow(view)} {words.line}</p>}
+          {shown && open !== "" && (
+            <>
+              <p>{words.loss}</p>
+              <ul className="list-disc pl-5">
+                {open.split("\n").map((field, index) => (
+                  <li key={index}>{field}</li>
+                ))}
+              </ul>
+            </>
           )}
         </div>
-        {shown && !leaving && (
+        {shown && (
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => reach.retry()} className={`${BUTTON} col-span-2`}>{REACH_RETRY_LABEL}</button>
-            <button type="button" onClick={leave} className={BUTTON}>{words.leave}</button>
-            <button type="button" onClick={stay} className={BUTTON}>{REACH_STAY_LABEL}</button>
-          </div>
-        )}
-        {shown && leaving && (
-          <div className="grid gap-2">
-            <button type="button" onClick={() => setLeaving(null)} className={BUTTON}>{REACH_BACK_LABEL}</button>
-            <button type="button" onClick={leave} className={BUTTON}>{words.confirm}</button>
+            <button type="button" onClick={stay} className="col-span-2 min-h-11 rounded-lg bg-emerald-800 px-3 font-semibold text-white">{REACH_STAY_LABEL}</button>
+            <button type="button" onClick={() => reach.retry()} className={BUTTON}>{words.retry}</button>
+            <button type="button" onClick={() => reach.leave()} className={BUTTON}>{words.leave}</button>
           </div>
         )}
       </div>

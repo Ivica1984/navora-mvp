@@ -491,7 +491,7 @@ for (const viewport of VIEWPORTS) {
 }
 
 // FIELD-NO-NET (brief docs/agents/briefs/FIELD-NO-NET.md; gates `uxa` and `cra`): /field while Yunelora cannot be
-// reached, with unsent text: the line above the tab bar, and the warning before she leaves. Not full page: the line stays
+// reached, with unsent text: the card and the line above the cards, then the line above the tab bar after her tap. Not full page: the line stays
 // in view while she scrolls, so the picture shows the screen she sees. Same render-error and contrast rules.
 for (const viewport of VIEWPORTS) {
   test(`FIELD-NO-NET: Yunelora cannot be reached on /field at ${viewport.name}`, async ({ page, context }) => {
@@ -509,14 +509,16 @@ for (const viewport of VIEWPORTS) {
     const findings: ContrastFinding[] = [];
     await context.setOffline(true);
     await card.getByRole("button", { name: "Beobachtung speichern" }).click();
-    const notice = page.getByTestId("reach-notice");
-    await expect(notice).toHaveAttribute("data-phase", "unreachable", { timeout: 10_000 });
+    const alert = card.getByTestId("step-interrupted");
+    await expect(alert).toHaveAttribute("data-phase", "old", { timeout: 10_000 });
+    await alert.scrollIntoViewIfNeeded();
     await page.screenshot({ path: fileName("teamc-nurse", "/field_nicht_erreichbar", viewport.name) });
+    findings.push(...(await contrastFindings(page, "/field (FIELD-NO-NET card)")));
+    await page.getByTestId("page-old").scrollIntoViewIfNeeded();
+    await page.getByTestId("page-old").getByRole("button", { name: "Erneut laden" }).click();
+    await expect(page.getByTestId("reach-notice")).toHaveAttribute("data-phase", "unreachable", { timeout: 10_000 });
+    await page.screenshot({ path: fileName("teamc-nurse", "/field_nicht_erreichbar_neu_laden", viewport.name) });
     findings.push(...(await contrastFindings(page, "/field (FIELD-NO-NET line)")));
-    await notice.getByRole("button", { name: "Trotzdem neu laden" }).click();
-    await expect(page.getByTestId("reach-notice-text")).toContainText("geht der Text verloren");
-    await page.screenshot({ path: fileName("teamc-nurse", "/field_nicht_erreichbar_verlassen", viewport.name) });
-    findings.push(...(await contrastFindings(page, "/field (FIELD-NO-NET warning)")));
     await context.setOffline(false);
     expect(errors, "uncaught page errors").toEqual([]);
     reportContrast("field-no-net", viewport.name, findings);

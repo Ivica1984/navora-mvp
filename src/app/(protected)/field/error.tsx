@@ -50,7 +50,7 @@ export default function FieldError({ retry }: { retry: () => void }) {
     const attempt = () => {
       if (!savedStepReload.claim()) return;
       reach.run({
-        by: "page",
+        by: "her", // there are no cards here that could say it, so the shell does
         kind: "reload",
         start: () => {
           if (onScreen.current) startReload(() => retryRef.current());

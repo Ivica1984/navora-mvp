@@ -99,6 +99,7 @@ import { TAKE_ENDED_STATUS, takeEndedText } from "@/features/field/take-end";
 import { TAKE_CANNOT_GO_LINE, fieldMoreItems, showTakeCannotGoLine } from "@/features/field/more-actions";
 import { RenderMarkerProvider, WriteCommittedLine, useWriteGuard, type WriteGuard } from "@/lib/ui/write-guard";
 import { PageReadProvider, usePageRead } from "@/lib/ui/page-read";
+import { PageOldLine } from "@/lib/ui/reach";
 import { UnsentForm, UnsentLostNotice, UnsentTextPage, UnsentTextVisit, UnsentWaitingNotice, heldText, useUnsent } from "@/lib/ui/unsent-text";
 import { FOCUS_TARGET_CLASS, focusInView } from "@/lib/ui/focus-target";
 
@@ -242,6 +243,7 @@ export default function FieldClient({ day, person, renderedAt, isToday, today: t
         {/* UX1-6 order (ADR-104): (1) SIG1 safety signals, unchanged and above everything; (2) her next visit; (3) her
             other visits; then open decisions and reports; (4) "Offen im Team", collapsed; (5) workday link and counters. */}
         <SignalBanner initial={signals} />
+        <PageOldLine />
         <UnsentLostNotice />
         <UnsentWaitingNotice />
         {unqualifiedTeams.length > 0 && (
