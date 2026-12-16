@@ -104,7 +104,7 @@ Logs read by `po`; `po` ran no test.
 | `ci` on the merge commit `7b53e804` | green, all five jobs | run [49770174298](https://github.com/Ivica1984/navora-mvp/actions/runs/49770174298): 3221 unit tests, 10450 pgTAP tests, 358 e2e and 25 screenshot tests passed |
 | `staging` job | no migration in this package; «Remote database is up to date» | job 153339432421 |
 | App on staging | `cbc0ddb5`, contains this merge; app and database match on `20261021000234` | `staging-version` run [49771344726](https://github.com/Ivica1984/navora-mvp/actions/runs/49771344726) |
-| Staging report of `eng` | **open** | — |
+| Staging report of `eng` | received; flow **not** executed on staging, because a slow read cannot be ordered there | [report](https://github.com/Ivica1984/navora-mvp/pull/2684#issuecomment-7767994922) |
 | Effect on staging | **not shown.** Path 3 uses the changed page: red in window 41, passed in window 42. Two windows prove nothing either way | runs [49770174216](https://github.com/Ivica1984/navora-mvp/actions/runs/49770174216), [49771344862](https://github.com/Ivica1984/navora-mvp/actions/runs/49771344862) |
 
 **A red `e2e` on the later commit `a087850a`** (documents only) also shows the `/field` error page. By code reading this package is not the trigger: the page was opened fresh, without a saved step before it, so the new reload does not apply. Follow-up CI-RED-1216. Not an acceptance.
