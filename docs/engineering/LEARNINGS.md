@@ -534,3 +534,21 @@ Muster:
 - **Was war die technische Ursache?** `recheck_member_takes` liest die Übernahmen einmal und geht sie durch. Das Lösen der ersten sagt ihren Einsatz ab, und der Trigger auf `care_visits` ruft dieselbe Funktion verschachtelt auf. Der innere Aufruf löst die übrigen, danach löst sie die äussere Schleife noch einmal. Die bisherigen Tests lösten nur eine Übernahme je Befehl.
 - **Die verbindliche Lösungsregel ab jetzt:** Eine Schleife, deren Schreibzugriff über einen Trigger wieder dieselbe Funktion auslösen kann, prüft jede Zeile vor der Bearbeitung neu. Ein Test für «löst X aus» enthält immer einen Fall mit mehreren Zeilen und zählt die Folgen (Runden, Audit-Einträge).
 - **Abgesichert durch:** pgTAP 240, Abschnitt C3 (rot ohne die Prüfung, grün mit ihr).
+
+### [2026-12-16 / TAP-LOCK-ORDER #2666, `cra`-Gate, CGR-367 (b)] Gelernte Lektion: Eine gemeinsame Sperrreihenfolge gilt erst, wenn sie mit allen anderen Befehlen verglichen ist, die mehrere Zeilen sperren
+- **Was war das Fehlerbild?** Das Paket behob 22 Kreuzungen, bei denen die Datenbank einen von zwei Befehlen abbrach. `cra` fand danach eine neue: Wird die Qualifikation einer Person herabgestuft, während ihr Zugang oder ihr Vertrag endet, geht die Herabstufung verloren.
+- **Was war die technische Ursache?** Der neue Helfer `lock_member_commitments` sperrt die Einsätze nach `id`. `release_visits_between` sperrt dieselben Einsätze nach Datum und Uhrzeit, der Minutenlauf die Aufträge nach Startzeit. Bei zwei Zeilen in umgekehrter Reihenfolge warten beide Befehle aufeinander. ADR-256 nannte `set_member_qualification` als «nicht abgedeckt, nur gelesen»; dass die Änderung dort eine neue Kreuzung erzeugt, wurde nicht geprüft.
+- **Die verbindliche Lösungsregel ab jetzt:** (1) Wer eine Sperre über mehrere Zeilen einführt, listet zuerst alle Funktionen auf, die dieselbe Tabelle mit `for update` sperren, und übernimmt deren Sortierung. (2) Jeder Befehl auf dieser Liste bekommt einen Zwei-Sitzungs-Fall mit mindestens zwei Zeilen in umgekehrter Reihenfolge. (3) Eine «bekannte Grenze» wird vorher und nachher ausgeführt, nicht nur gelesen.
+- **Abgesichert durch:** noch nichts (OPEN). Die Fälle (a) und (b) aus CGR-367 kommen mit dem Folgepaket in `scripts/db-concurrency/tap-lock-order.sh`.
+
+### [2026-12-16 / #2666, `ci` 49707642130, Job 153120324686 (`db`)] Gelernte Lektion: Vor «Paket prüfbereit» jeden roten Job des PR ansehen, auch auf älteren Ständen
+- **Was war das Fehlerbild?** pgTAP 235 Test 11 war auf einem früheren Stand rot und auf dem gemeldeten Stand grün, bei gleichen Migrationen und Funktionen. Die Bereitmeldung erwähnte den roten Lauf nicht.
+- **Was war die technische Ursache?** Der Test vergleicht, wie oft eine Leseabfrage eine Zugangsprüfung aufruft, an einem kleinen und einem grossen Tag. Die Zahl hängt auch vom Plan der Datenbank ab. Lokal nachgestellt: Ändern sich die Tabellenstatistiken zwischen den zwei Messungen, verschiebt sie sich um eins. Dass genau dies im CI-Lauf geschah, ist ein Schluss und nicht belegt.
+- **Die verbindliche Lösungsregel ab jetzt:** (1) Vor der Bereitmeldung alle fehlgeschlagenen Jobs des Branches auflisten und jeden erklären. (2) Ein Test, der Funktionsaufrufe zählt, hält die Tabellenstatistiken zwischen den zu vergleichenden Messungen fest.
+- **Abgesichert durch:** noch nichts (OPEN, Vorschlag an `po` auf #2666).
+
+### [2026-12-16 / TAP-LOCK-ORDER, lokal] Gelernte Lektion: `psql … | head -1` bricht ein Prüfskript mit `pipefail` manchmal ab
+- **Was war das Fehlerbild?** `tap-lock-order.sh` endete in einzelnen Läufen mit Exit 141, ohne einen fehlgeschlagenen Fall.
+- **Was war die technische Ursache?** `psql` ohne `-q` gibt nach der Zeile noch `INSERT 0 1` aus. `head -1` hat die Leitung dann oft schon geschlossen, und `pipefail` macht daraus einen Abbruch.
+- **Die verbindliche Lösungsregel ab jetzt:** In `scripts/db-concurrency` liest `psql -q -At` genau die gewünschte Zeile; kein `| head` hinter `psql`.
+- **Abgesichert durch:** `q()` in `scripts/db-concurrency/tap-lock-order.sh` (je drei Läufe mit gleichem Ergebnis).
