@@ -38,4 +38,11 @@ Estimate: 1 to 2 runs. Gate: `cra`. Way back: the previous function bodies in on
 ## One question for `po` and `cra`
 After an absence, her case visit has no person. Today any member of the team can still start such a visit, **also the carer who has just reported herself absent**. This is so without any crossing. Should the tap of an absent carer be refused? I have not changed or assumed anything; the probe expects today's behaviour.
 
+## Input from `aia` (AUT-392, 2026-12-16)
+`record_absence` also releases shifts the carer has taken, and answers `released: 0`. Nobody reads in the dialog which shifts are gone. By `aia`'s local run; I have not repeated it.
+
+**Proposal:** keep the two apart. TAP-LOCK-ORDER stays a pure locking change, so that `cra` can check it with the same results before and after. AUT-392 becomes its own small package directly after it, because it changes an answer and words (`uxa`). Both touch the same function, so they must not be built at the same time.
+
+On the open question above, `aia` adds that `take_open_visit` already refuses a carer who is absent at that time. The decision stays with `po` and `cra`.
+
 AI label: no model; database locking on synthetic data.
