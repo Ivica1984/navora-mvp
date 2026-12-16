@@ -215,8 +215,20 @@ export type FieldStepHooks = {
    * F1-GUARD (PO decision 2026-12-09 19:39): the committed-write guard of the site (`useWriteGuard`). The render marker
    * is taken before the call and the guard is told of an ok answer; refusals and interruptions never reach it.
    */
-  guard?: { tap: () => number | null; committed: (tap: number | null, act?: string) => void; blocked?: boolean };
+  guard?: { tap: () => number | null; committed: (tap: number | null, act?: string) => void; blocked?: boolean; track?: TrackRead };
+  /** GUARD-NO-PILEUP: `track` of a site without a write guard (the visit card, the corrected time). */
+  track?: TrackRead;
 };
+
+/** GUARD-NO-PILEUP: starts a command so that the page knows the read its answer carries is running. */
+export type TrackRead = <R>(call: () => Promise<R>) => Promise<R>;
+
+/** The reload after a failure, as before; the page also knows that this read is running (GUARD-NO-PILEUP). */
+export function refreshAfterFailure(hooks: Pick<FieldStepHooks, "refresh" | "guard" | "track">): void {
+  const track = hooks.track ?? hooks.guard?.track;
+  if (track) void track(async () => hooks.refresh());
+  else hooks.refresh();
+}
 
 export type FieldStepOutcome<R> =
   | { kind: "done"; result: R }
@@ -247,13 +259,14 @@ export async function runFieldStep<R extends FieldActionResult>(
   const tap = hooks.guard ? hooks.guard.tap() : null;
   let caught: { interrupted: true } | { interrupted: false; result: R };
   try {
-    caught = await catchInterruption(call);
+    const track = hooks.track ?? hooks.guard?.track;
+    caught = await catchInterruption(track ? () => track(call) : call);
   } finally {
     hooks.setPending(false);
   }
   if (caught.interrupted) {
     hooks.setInterrupted({ kind, key: stateKey });
-    hooks.refresh();
+    refreshAfterFailure(hooks);
     return { kind: "interrupted" };
   }
   const result = caught.result;
@@ -263,7 +276,7 @@ export async function runFieldStep<R extends FieldActionResult>(
   }
   const error = result?.error ?? options.refusedFallback ?? STEP_REFUSED_FALLBACK;
   hooks.setError(error);
-  if (options.refreshOnRefusal) hooks.refresh();
+  if (options.refreshOnRefusal) refreshAfterFailure(hooks);
   return { kind: "refused", result, error };
 }
 
