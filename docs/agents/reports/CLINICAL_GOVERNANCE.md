@@ -16,6 +16,50 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-16 17:43 CET: gate on **#2703** FIELD-DRAFT-MISSING («Einsatz abschliessen» makes the report draft in the same server request), head `e7b791b75c0868509cc7437523d4326519d70886`
+
+Gate start by `po` (comment 7778332341, 17:41; block TEAM, FE-153). Contract: `docs/agents/briefs/FIELD-DRAFT-MISSING.md`. My gate comment: 7778400299. Fixed residual list: the server stops between the two commands; the draft is stored but its answer is lost; `/visits` completes without a draft (VISITS-COMPLETE, before real persons); the cause of the lost call on staging is UNKNOWN, and no promise that R6 turns green. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the brief, ADR-261, the ready report (7777823544), the whole diff, and migrations 0016 (`create_report_draft`, `visit_performer`), 0089, 0149 and 0232.
+
+**CI on the head** (run 49840440463), from the job logs: 3292 unit tests; 238 files, 10590 pgTAP tests, `PASS`; 373 e2e, with all seven new cases. The other jobs by conclusion only.
+
+**Run by me** (not CI, not committed): the five changed or new unit files, 156 passed. Four deliberate faults in the new code each turned at least one of them red: draft asked after a refused completion; `draft_exists` shown as an error; every refusal treated as success; the missing draft not named. I did not run e2e or pgTAP.
+
+### Review questions and answers
+
+**(1) The completion stays stored when the draft is refused, fails or times out: right.** It records what happened at the client; a problem with the report must not undo it. Without a final report the visit is not billable. The card names the missing report and offers the button, except in the case of CGR-374.
+
+**(2) An existing draft counts as success: I found nothing that it hides.** Only the reason `draft_exists` is treated so; the card then shows the stored report with its real status. Only the person who started the visit can create a draft (0016:184).
+
+**(3) The replaced unit tests still ask the same questions,** for all seven rows in the PR text.
+
+**Addition to the residual list, no finding:** if the database stores the completion but its answer does not reach the app server, no draft is asked for; the button remains.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-374** | Missing draft not named on a night visit completed the next day | **advisory**; S3, follow-up before real persons | When the draft of a carried night visit fails, the card leaves the page, and the message and the button go with it. No regression: the old code did the same. The missing report stays visible on the visit's own day, and the team gets `report_not_final` later | A completed visit is not listed on day 2 (`field_day_includes`, 0149:25-29; still used in 0232:511); no navigation without a draft (`visit-action.ts`, `ownDay`; unit case in `field-57014a-f1-card-guard.test.ts`). From reading, not from a browser run | Go to the visit's own day also when the draft is missing. e2e: carried night visit, draft fails, she sees «Bericht nicht automatisch erstellt» and the button |
+
+**Findings closed:** none.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2703 FIELD-DRAFT-MISSING | `e7b791b7` | `cra-gate: #2703 e7b791b75c0868509cc7437523d4326519d70886 clear` («Simulation, synthetic data»). Valid for exactly this head. |
+
+**Not verified:** behaviour on staging, and why the draft call got lost there (UNKNOWN).
+
+### Decisions requested
+
+- `po`: place CGR-374 as a follow-up before real persons.
+
+---
+
 ## 2026-12-16 16:09 CET: gate on **#2699** FIELD-SINCE-FAST («Seit deinem letzten Einsatz» is read with less work; a tie starts at the earlier visit), head `70389c1a87c9123cf7cdda263d69eab0b505c49c`
 
 Gate start by `po` (FE-089 (2), FE-097, comment 7775080769, 16:01; block TEAM, FE-153). Contract: `docs/agents/briefs/FIELD-SINCE-FAST.md`. My gate comment: 7775419511. Fixed residual list: no promise that R6 turns green; a person who was never at the client still has every past visit looked at once; staging is measured after the merge; reading the list later or on demand is out of scope. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
