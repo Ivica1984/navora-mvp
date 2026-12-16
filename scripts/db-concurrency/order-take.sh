@@ -27,6 +27,11 @@ START=$(psql "$DB_URL" -X -At -c "select clock_timestamp()")
 cleanup() {
   psql_q <<SQL
 set session_replication_role = replica;
+-- TAP-LOCK-ORDER: the visits the takes wrote, too. Left behind, they kept M1 busy and a second run on the same database failed.
+delete from public.visit_events where visit_id in (select id from public.care_visits where team_id in ('$T1', '$T2'));
+delete from public.visit_activities where visit_id in (select id from public.care_visits where team_id in ('$T1', '$T2'));
+delete from public.care_visits where team_id in ('$T1', '$T2');
+delete from public.order_take_prices where team_id in ('$T1', '$T2');
 delete from public.order_takes where order_id in (select id from public.partner_requests where client_account_id = '$ACC');
 delete from public.order_declines where order_id in (select id from public.partner_requests where client_account_id = '$ACC');
 delete from public.order_offers where order_id in (select id from public.partner_requests where client_account_id = '$ACC');

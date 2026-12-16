@@ -1,32 +1,30 @@
 #!/usr/bin/env bash
-# TAP-LOCK-ORDER (CGR-360, hazard H-01; `eng` review on #2655): RED PROBE, two commands that lock the same carer and the same
-# row in opposite order, in two real, parallel database sessions. PostgreSQL then ends one of them («deadlock detected»).
-#   An absence locks her person lock (`order_take_member:`) first, then the visit row, the take row or the order row.
-#   A tap (depart_visit) locks the visit row first, then her person lock (in the triggers of care_visits).
-#   «Ich kann nicht» (release_named_take) locks the order row first, then her person lock (through the visit of the take).
-# Pairs, each with the absence reaching the row (a) 0.3 s and (b) 1.7 s after the other command began to wait, because
-# the session whose 1 s deadlock timer fires first is the one that is ended (`cra`, gate of #2625):
-#   take  a/b: tap on the visit of a take       · case a/b: tap on an ordinary planned case visit
-#   named a/b: «Ich kann nicht» on a take a colleague named her for
-#   lapse a/b: the minute job (private.lapse_unacknowledged_takes) on a take she has not acknowledged; it locks the order
-#              row and the take row first, then her person lock
-# Expected after the fix, every case: no deadlock; the absence is always recorded and she no longer holds the shift; the
-# other command gets a normal answer, never an error. The values are those of the two commands one after the other.
-# The gap is made by two fixture triggers that sleep only in a session that sets navora.probe_gap: before the first take is
-# released inside the re-check, and after the re-check. At both points record_absence already holds her person lock, so
-# the commands run unchanged and only the time of the re-check is a fixed length. The triggers are dropped at the end.
-# Last pair «moved»: a colleague reschedules the visit she taps. It is green today and guards the fix: the order of every
-# path is visit rows, then person locks (ADR-249, 0215). A tap that takes the person lock first turns it red.
-# Second part (`eng`, 2026-12-16), other commands with the same order, each red for its own reason:
-#   ack    a/b: the absence, and she acknowledges the take a colleague named her for
-#   access a/b: an administrator ends her access, and she taps the visit of her take (person lock first, then the visit)
-#   remove a/b: an administrator removes her from the team, and she taps the visit of her take
-#   close  a/b: the absence, and a colleague closes the case of one of her visits (close_case: all visit rows, then persons)
-#   rows      : as close, with two of her visits whose stored order is neither their date nor their id order: both commands
-#               lock visit rows in different orders. A fix of record_absence alone leaves this one red.
-#   closes    : two cases closed at once whose visits name the same two persons in opposite order; no absence involved.
-# The clock of the tap pairs is pinned to 10:00 of the visit's day (seeded test clock), as in visit-step-absence.sh.
-# Commits its own synthetic fixture rows (fixed ids, Testorganisation S) and removes them again. Synthetic data only.
+# TAP-LOCK-ORDER (CGR-360, hazard H-01; migration 0233, ADR-256; red first #2660): two people act on one shift at the same
+# moment, in two real, parallel database sessions. Nothing may be lost to a deadlock.
+#   Before 0233 an absence locked her person lock (`order_take_member:`) first, then the visit row, the take row or the order
+#   row. A tap (depart_visit) locks the visit row first and then her person lock, «Ich kann nicht», an acknowledgement and
+#   the minute job lock the order row first. PostgreSQL then ended one of the two.
+# Pairs, each with the first command reaching the row (a) 0.3 s and (b) 1.7 s after the other began to wait, because the
+# session whose 1 s deadlock timer fires first is the one that is ended (`cra`, gate of #2625). So without the fix every
+# pair loses the other command in (a) and the first one in (b):
+#   take     absence × tap on the visit of a take           · case    absence × tap on an ordinary planned case visit
+#   named    absence × «Ich kann nicht»                     · lapse   absence × the minute job for unacknowledged takes
+#   ack      absence × she acknowledges the take            · close   absence × a colleague closes the case
+#   access   end of her access × her tap                    · remove  removal from the team × her tap
+#   contract contract end × her tap                         · endnamed contract end × «Ich kann nicht»
+#   rows     as close, with two of her visits whose stored order is neither their date nor their id order; a fix of
+#            record_absence alone leaves it red
+#   closes   two cases closed at once whose visits name the same two persons in opposite stored order
+#   first …  the other order: the tap, «Ich kann nicht» or the acknowledgement holds its rows before the command begins
+#   moved    a colleague reschedules the visit she taps. Guards the fix: the order of every path is rows, then persons
+#            (ADR-249, 0215); a tap that takes the person lock first turns it red
+# Expected, every case: no deadlock; the absence, end, removal and closure are saved; the other command gets a normal
+# answer. The values are those of the two commands one after the other. At the end, over all cases: no released take has a
+# visit under way, and no live take lies inside a recorded absence unless its visit is under way.
+# The gap is made by fixture triggers that sleep only in a session that sets their setting; the commands run unchanged. The
+# triggers are dropped at the end. The clock of the tap pairs is pinned to 10:00 of the visit's day (seeded test clock), as
+# in visit-step-absence.sh. Commits its own synthetic fixture rows (fixed ids, Testorganisation S) and removes them again;
+# the admission switch of that organisation is restored. Synthetic data only.
 # Usage: DB_URL=... tap-lock-order.sh
 set -euo pipefail
 DB_URL="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
@@ -37,12 +35,13 @@ T1=00000000-0000-4000-b0e4-000000000001
 M1=00000000-0000-4000-a0e4-000000000001   # the carer
 M2=00000000-0000-4000-a0e4-000000000002   # a colleague, who names her
 ADM=00000000-0000-4000-a0e4-000000000009  # an administrator of the organisation
-member() { echo "00000000-0000-4000-a0e4-00000000000$1"; }  # 3 to 6: carers whose access or membership ends; 7: a second person of the closed cases
-ALL="'$M1', '$M2', '$(member 3)', '$(member 4)', '$(member 5)', '$(member 6)', '$(member 7)', '$ADM'"
+member() { echo "00000000-0000-4000-a0e4-00000000000$1"; }  # 3 to 6: access or membership ends, 7: second person of the closed cases, 8: contract ends
+ALL="'$M1', '$M2', '$(member 3)', '$(member 4)', '$(member 5)', '$(member 6)', '$(member 7)', '$(member 8)', '$ADM'"
 C1=00000000-0000-4000-b0e4-0000000000c1
 psql_q() { psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 "$@"; }
 q() { psql "$DB_URL" -X -At -v ON_ERROR_STOP=1 -c "$1"; }
 START=$(q "select clock_timestamp()")
+SWITCH=$(q "select coalesce((select enabled::text from public.team_admission_settings where organization_id = '$ORG'), 'none')")
 tmp=$(mktemp -d)
 
 cleanup() {
@@ -68,6 +67,9 @@ delete from public.order_offers where order_id in (select id from public.partner
 delete from public.order_exclusions where order_id in (select id from public.partner_requests where client_account_id = '$ACC');
 delete from public.partner_requests where client_account_id = '$ACC';
 delete from public.case_lifecycle_events where case_id in (select id from public.cases where assigned_team_id = '$T1');
+delete from public.member_contract_events where user_id in ($ALL);
+delete from public.team_admission_settings where organization_id = '$ORG' and '$SWITCH' = 'none';
+update public.team_admission_settings set enabled = ('$SWITCH' = 'true') where organization_id = '$ORG';
 delete from public.member_access_events where user_id in ($ALL);
 delete from public.change_log where actor_id in ($ALL);
 delete from public.cases where assigned_team_id = '$T1';
@@ -103,15 +105,17 @@ insert into public.member_qualification_evidence (organization_id, user_id, requ
   values ('$ORG', '$M1', 'grade', 'fage_efz', 'verified', true, null);
 insert into auth.users (id, aud, role, email)
   select u, 'authenticated', 'authenticated', 'tap-lock-race-' || right(u::text, 1) || '.fixture@navora.test'
-  from unnest(array['$(member 3)', '$(member 4)', '$(member 5)', '$(member 6)', '$(member 7)', '$ADM']::uuid[]) u;
+  from unnest(array['$(member 3)', '$(member 4)', '$(member 5)', '$(member 6)', '$(member 7)', '$(member 8)', '$ADM']::uuid[]) u;
 insert into public.organization_memberships (organization_id, user_id, role)
-  select '$ORG', u, 'nurse' from unnest(array['$(member 3)', '$(member 4)', '$(member 5)', '$(member 6)', '$(member 7)']::uuid[]) u;
+  select '$ORG', u, 'nurse' from unnest(array['$(member 3)', '$(member 4)', '$(member 5)', '$(member 6)', '$(member 7)', '$(member 8)']::uuid[]) u;
 insert into public.organization_memberships (organization_id, user_id, role) values ('$ORG', '$ADM', 'admin');
+insert into public.team_admission_settings (organization_id, enabled, updated_by) values ('$ORG', true, '$ADM')
+  on conflict (organization_id) do update set enabled = true;
 insert into public.team_memberships (team_id, user_id, qualification)
-  select '$T1', u, 'care_assistant' from unnest(array['$(member 3)', '$(member 4)', '$(member 5)', '$(member 6)', '$(member 7)']::uuid[]) u;
+  select '$T1', u, 'care_assistant' from unnest(array['$(member 3)', '$(member 4)', '$(member 5)', '$(member 6)', '$(member 7)', '$(member 8)']::uuid[]) u;
 insert into public.member_qualification_evidence (organization_id, user_id, requirement, grade, state, synthetic, valid_until)
   select '$ORG', u, 'grade', 'fage_efz', 'verified', true, null
-  from unnest(array['$(member 3)', '$(member 4)', '$(member 5)', '$(member 6)', '$(member 7)']::uuid[]) u;
+  from unnest(array['$(member 3)', '$(member 4)', '$(member 5)', '$(member 6)', '$(member 7)', '$(member 8)']::uuid[]) u;
 insert into public.cases (organization_id, id, name, first_name, last_name, region, status, urgency, assigned_team_id,
                           needs_assessment_done_at, medical_order_status)
 values ('$ORG', '$C1', 'Synth Sperrfolge', 'Synth', 'Sperrfolge', 'Basel', 'laufend', 'mittel', '$T1', now(), 'present');
@@ -157,31 +161,37 @@ commit;
 SQL
   } | psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1
 }
-tap() {  # $1 visit, $2 day, $3 the carer (M1) → ok | rejected | the error
+tap() {  # $1 visit, $2 day, $3 the carer (M1), $4 seconds to hold the rows → ok | rejected | the error
   { session "${3:-$M1}" "$2"; cat <<SQL
 select public.depart_visit('$1', gen_random_uuid());
+select pg_sleep(${4:-0});
 commit;
 SQL
   } | psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 2>&1 | grep -v '^$' || true
 }
-cannot() {  # $1 order → ok | reason | the error
-  { session "$M1" ""; cat <<SQL
+cannot() {  # $1 order, $2 the carer (M1), $3 seconds to hold → ok | reason | the error
+  { session "${2:-$M1}" ""; cat <<SQL
 select coalesce(r ->> 'reason', r ->> 'result') from public.release_named_take('$1', gen_random_uuid()) r;
+select pg_sleep(${3:-0});
 commit;
 SQL
   } | psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 2>&1 | grep -v '^$' || true
 }
-ack() {  # $1 order → ok | reason | the error
+ack() {  # $1 order, $2 seconds to hold → ok | reason | the error
   { session "$M1" ""; cat <<SQL
 select coalesce(r ->> 'reason', r ->> 'result') from public.acknowledge_take('$1', gen_random_uuid()) r;
+select pg_sleep(${2:-0});
 commit;
 SQL
   } | psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 2>&1 | grep -v '^$' || true
 }
-ended() {  # $1 access|remove, $2 the carer, $3 day, $4 gap → result | the error (by the administrator)
-  local call="public.end_member_access('$2', 'employment_ended', gen_random_uuid())"
+ended() {  # $1 access|remove|contract, $2 the carer, $3 day (pins the clock, not for contract), $4 gap → result | the error (by the administrator)
+  local pin="$3" call="public.end_member_access('$2', 'employment_ended', gen_random_uuid())"
   [ "$1" = access ] || call="public.remove_team_member('$T1', '$2', 'Probe Sperrfolge', gen_random_uuid())"
-  { session "$ADM" "$3"; cat <<SQL
+  if [ "$1" = contract ]; then  # the last day before the shift, confirming her live takes as the screen does
+    pin=""; call="public.set_member_contract_end('$2', date '$3' - 1, gen_random_uuid(), '$(q "select coalesce(array_agg(id), '{}')
+      from public.order_takes where member_id = '$2' and released_at is null and not private.take_visit_under_way(id)")'::uuid[])"; fi
+  { session "$ADM" "$pin"; cat <<SQL
 select set_config('navora.probe_gap', '$4', true) \g /dev/null
 select $call ->> 'result';
 commit;
@@ -214,6 +224,7 @@ stored_case() {  # $1 day, $2 person, $3 time, $4 person, $5 time → a case wit
   done
   echo "not ok - fixture: no case with the stored order $2, $4" >&2; return 1
 }
+no_end() { psql_q -c "set session_replication_role = replica; delete from public.member_contract_events where user_id = '$(member 8)'"; }
 lapse() {  # $1 order → number of takes the minute job let lapse | the error (clock pinned to the order's latest cover time)
   psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 <<SQL 2>&1 | grep -v '^$' || true
 begin;
@@ -287,21 +298,53 @@ for gap in a:0.8 b:2.2; do  # the other command starts 0.5 s after the absence, 
   check "ack $g (she acknowledges)" "absence $(short "$tmp/a"), acknowledge $(short "$tmp/b")" "absence ok, acknowledge no_live_take" \
         "$(take_state "$o")" "step_3 / no visit"
 
-  for kind in access remove; do
-    case $kind$g in accessa) who=$(member 3);; accessb) who=$(member 4);; removea) who=$(member 5);; removeb) who=$(member 6);; esac
+  for kind in access remove contract; do
+    case $kind$g in accessa) who=$(member 3);; accessb) who=$(member 4);; removea) who=$(member 5);; removeb) who=$(member 6);; *) who=$(member 8); no_end;; esac
+    why=step_0; [ $kind = contract ] && why=step_3
     d=$(day $n); n=$((n + 1)); o=$(confirm "$d"); r=$(take "$o" "$who" "$who")
     v=$(q "select v.id from public.care_visits v join public.order_takes k on k.id = v.order_take_id where k.order_id = '$o'")
     [ "$r" = ok ] && [ -n "$v" ] || { echo "not ok - fixture $kind $g: $r «$v»"; exit 1; }
     ended $kind "$who" "$d" "$s" > "$tmp/a" & sleep 0.5; tap "$v" "$d" "$who" > "$tmp/b"; wait
     check "$kind $g (tap on a take's visit)" "$kind $(short "$tmp/a"), tap $(short "$tmp/b")" "$kind ok, tap rejected" \
-          "$(take_state "$o")" "step_0 / cancelled"
+          "$(take_state "$o")" "$why / cancelled"
   done
+
+  no_end; d=$(day $n); n=$((n + 1)); o=$(confirm "$d"); r=$(take "$o" "$M2" "$(member 8)")
+  [ "$r" = ok ] || { echo "not ok - fixture endnamed $g: $r"; exit 1; }
+  ended contract "$(member 8)" "$d" "$s" > "$tmp/a" & sleep 0.5; cannot "$o" "$(member 8)" > "$tmp/b"; wait
+  check "endnamed $g (contract end, «Ich kann nicht»)" "contract $(short "$tmp/a"), release $(short "$tmp/b")" \
+        "contract ok, release no_live_take" "$(take_state "$o")" "step_3 / no visit"
 
   d=$(day $n); n=$((n + 1)); c=$(new_case); v=$(visit "$c" "$M1" "$d" 14:00)
   absent "$d" "" "$s" > "$tmp/a" & sleep 0.5; close_ "$c" navora.probe_close_gap 0 > "$tmp/b"; wait
   check "close $g (a colleague closes the case)" "absence $(short "$tmp/a"), close $(short "$tmp/b")" "absence ok, close ok" \
         "$(case_state "$v")" "free / cancelled"
 done
+
+# The other order: her tap holds the visit row and her person lock for a second when the command of the administrator begins.
+# A shift she has started is never released: her access and her membership stay (the existing refusal), the contract end is
+# saved and the shift under way is kept (CGR-244).
+for kind in access remove contract; do
+  who=$(member 8); no_end; d=$(day $n); n=$((n + 1)); o=$(confirm "$d"); r=$(take "$o" "$who" "$who")
+  v=$(q "select v.id from public.care_visits v join public.order_takes k on k.id = v.order_take_id where k.order_id = '$o'")
+  [ "$r" = ok ] && [ -n "$v" ] || { echo "not ok - fixture first $kind: $r «$v»"; exit 1; }
+  tap "$v" "$d" "$who" 1.2 > "$tmp/b" & sleep 0.5; ended $kind "$who" "$d" 0 > "$tmp/a"; wait
+  want=has_visit_in_progress; [ $kind = contract ] && want=ok
+  check "first $kind (her tap is first)" "$kind $(short "$tmp/a"), tap $(short "$tmp/b")" "$kind $want, tap ok" \
+        "$(take_state "$o")" "live / on_the_way"
+  # The visit ends, so the next case starts without a visit in progress.
+  psql_q -c "set session_replication_role = replica; update public.care_visits set status = 'completed' where id = '$v'"
+done
+
+d=$(day $n); n=$((n + 1)); o=$(confirm "$d"); r=$(take "$o" "$M2"); [ "$r" = ok ] || { echo "not ok - fixture first named: $r"; exit 1; }
+cannot "$o" "$M1" 1.2 > "$tmp/b" & sleep 0.5; absent "$d" "" 0 > "$tmp/a"; wait
+check "first named («Ich kann nicht» is first)" "absence $(short "$tmp/a"), release $(short "$tmp/b")" "absence ok, release ok" \
+      "$(q "select release_reason from public.order_takes where order_id = '$o' order by taken_at limit 1")" "member_cannot"
+
+d=$(day $n); n=$((n + 1)); o=$(confirm "$d"); r=$(take "$o" "$M2"); [ "$r" = ok ] || { echo "not ok - fixture first ack: $r"; exit 1; }
+ack "$o" 1.2 > "$tmp/b" & sleep 0.5; absent "$d" "" 0 > "$tmp/a"; wait
+check "first ack (she acknowledges first)" "absence $(short "$tmp/a"), acknowledge $(short "$tmp/b")" "absence ok, acknowledge ok" \
+      "$(take_state "$o")" "step_3 / cancelled"
 
 # «rows»: the case holds two of her visits, the later one (and higher id) stored first. close_case has locked the first row and not yet the second.
 d=$(day $n); n=$((n + 1)); c=$(new_case); v=$(visit "$c" "$M1" "$d" 15:00 00000000-0000-4000-c0e4-000000000002)
@@ -326,4 +369,13 @@ v=$(q "insert into public.care_visits (organization_id, case_id, team_id, respon
 q "begin; select pg_advisory_xact_lock(hashtextextended('order_take_member:$M1', 0)); select pg_sleep(1.5); commit" > /dev/null &
 sleep 0.4; tap "$v" "$d" > "$tmp/a" & sleep 0.9; moved "$v" "$d" > "$tmp/b"; wait
 check "moved (tap, reschedule)" "tap $(short "$tmp/a"), reschedule $(short "$tmp/b")" "tap ok, reschedule rejected" "$(case_state "$v")" "hers / on_the_way"
+
+bad=$(q "select count(*) from public.order_takes k join public.care_visits v on v.order_take_id = k.id
+         where k.team_id = '$T1' and k.released_at is not null and v.status in ('on_the_way', 'started', 'paused')")
+inside=$(q "select count(*) from public.order_takes k join public.partner_requests o on o.id = k.order_id
+            join public.member_absences a on a.user_id = k.member_id and a.withdrawn_at is null
+             and a.starts_at < o.ends_at and a.ends_at > o.starts_at
+            where k.team_id = '$T1' and k.released_at is null and not private.take_visit_under_way(k.id)")
+check "over all cases" "released takes with a visit under way $bad, live takes inside an absence $inside" \
+      "released takes with a visit under way 0, live takes inside an absence 0" "-" "-"
 exit $fail
