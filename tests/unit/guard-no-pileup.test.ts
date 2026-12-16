@@ -84,17 +84,16 @@ describe("the commands of /field report their read", () => {
     expect(h.refresh).toHaveBeenCalledTimes(1);
   });
 
-  it("«Einsatz abschliessen» reports both of its commands, each sent once", async () => {
+  // FIELD-DRAFT-MISSING: replaces «reports both of its commands, each sent once». One request, so one page read.
+  it("«Einsatz abschliessen» reports its one command, sent once, with the report draft in the same answer", async () => {
     const { calls, track } = tracker();
-    const command = vi.fn(async () => ({ ok: true }));
-    const createDraft = vi.fn(async () => ({ ok: true }));
+    const command = vi.fn(async () => ({ ok: true, draft: { ok: true } }));
     await runVisitAction("complete", {
-      command, createDraft, visitId: "v", stateKey: "s", reportKey: "none", afterCompleteHref: null,
+      command, visitId: "v", stateKey: "s", afterCompleteHref: null,
       hooks: hooks({ track }), push: vi.fn(), mintKey: () => "k", setCommitted: vi.fn(),
     });
-    expect(calls).toEqual(["read", "read"]);
+    expect(calls).toEqual(["read"]);
     expect(command).toHaveBeenCalledTimes(1);
-    expect(createDraft).toHaveBeenCalledTimes(1);
   });
 
   it("/field has the one shared place; /team, /operations and /intake do not (unchanged there)", () => {
