@@ -52,13 +52,13 @@ describe("SMK-ORDER: a left-out path is removed from the run, so the paths after
 describe("SMK-ORDER: windows, selection and verdict name the same paths as before", () => {
   it("the window table and the output lines are unchanged", () => {
     expect(TIME_WINDOWS.map((w) => [...w.paths, w.fromMinute, w.toMinute])).toEqual([
-      ["path 3", 30, 1390], ["path 23", 140, 1270], ["path 24", 140, 1250], ["path 25", 140, 1230], ["path 26", 140, 1210],
+      ["path 3", 30, 1270], ["path 23", 140, 1270], ["path 24", 140, 1250], ["path 25", 140, 1230], ["path 26", 140, 1210],
     ]);
     expect(outputLines({}, Date.parse("2026-12-05T22:30:00+01:00"))).toEqual([
       "missing=STAGING_SMOKE_PW_STATIONSLEITUNG,STAGING_SMOKE_PW_STATIONSLEITUNG2,STAGING_SMOKE_PW_MITARBEIT,STAGING_SMOKE_PW_OPSBS,STAGING_SMOKE_PW_ASSISTBS",
       "paths=path 19,path 20,path 21,path 23,path 24,path 25,path 26",
-      "outside=path 23,path 24,path 25,path 26",
-      "grep_invert=(path 19:|path 20:|path 21:|path 23:|path 24:|path 25:|path 26:)",
+      "outside=path 3,path 23,path 24,path 25,path 26",
+      "grep_invert=(path 19:|path 20:|path 21:|path 23:|path 24:|path 25:|path 26:|path 3:)",
     ]);
   });
   it("a selection of moved and unmoved paths hits exactly these tests", () => {

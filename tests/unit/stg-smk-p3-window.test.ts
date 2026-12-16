@@ -39,10 +39,10 @@ const summerNight: [number, number] = [Date.parse("2026-07-01T22:00:00+02:00"), 
 const BEFORE_PATH3_MS = 3 * 180_000;
 
 describe("path 3 has its own day window (read at the start of the click paths)", () => {
-  it("one window 00:30–23:10 Zurich names exactly path 3", () => {
+  it("one window 00:30–21:10 Zurich names exactly path 3", () => {
     const w = path3();
     expect(w).toBeDefined();
-    expect(w).toMatchObject({ paths: ["path 3"], fromMinute: 30, toMinute: 23 * 60 + 10 });
+    expect(w).toMatchObject({ paths: ["path 3"], fromMinute: 30, toMinute: 21 * 60 + 10 });
   });
 
   it("the window lies inside the path's own guard: the lower bound is the guard's, the upper leaves ≥ the timeouts of every test before path 3", async () => {
@@ -108,15 +108,15 @@ describe("outsideWindows names path 3 by the Zurich clock (both offsets)", () =>
   it("the two red smokes of 2026-12-10 (click paths from 00:16 and 00:20) leave out path 3", () => {
     for (const t of ["00:16", "00:20"]) {
       const o = outsideWindows(winter(t));
-      expect(o.find((x) => x.paths.includes("path 3")), t).toMatchObject({ paths: ["path 3"], now: t, window: "00:30–23:10" });
+      expect(o.find((x) => x.paths.includes("path 3")), t).toMatchObject({ paths: ["path 3"], now: t, window: "00:30–21:10" });
     }
   });
-  it("bounds are inclusive: 00:30, 12:00 and 23:10 keep path 3; 00:00, 00:29, 23:11 and 23:59 leave it out", () => {
-    for (const t of ["00:30", "12:00", "23:10"]) {
+  it("bounds are inclusive: 00:30, 12:00 and 21:10 keep path 3; 00:00, 00:29, 21:11 and 23:59 leave it out", () => {
+    for (const t of ["00:30", "12:00", "21:10"]) {
       expect(outsideWindows(winter(t)).flatMap((x) => x.paths), t).not.toContain("path 3");
       expect(outsideWindows(summer(t)).flatMap((x) => x.paths), t).not.toContain("path 3");
     }
-    for (const t of ["00:00", "00:29", "23:11", "23:59"]) {
+    for (const t of ["00:00", "00:29", "21:11", "23:59"]) {
       expect(outsideWindows(winter(t)).flatMap((x) => x.paths), t).toContain("path 3");
       expect(outsideWindows(summer(t)).flatMap((x) => x.paths), t).toContain("path 3");
     }
