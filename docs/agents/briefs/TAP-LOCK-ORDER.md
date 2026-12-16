@@ -87,3 +87,17 @@ Merged: #2666, head `2e190b04` → `0b1beaec` ([record](https://github.com/Ivica
 - **«Visit in progress»** at the end of access stays.
 
 **ABSENCE-SHIFT-NOTICE, answer of `cra`:** a notice after saving is enough, because a further step before saving could leave a shift «gedeckt» with nobody coming. The notice names every released shift with date and time, says that other teams can take it, and after a withdrawal offers the shifts still open. If a colleague records the absence, both learn it. That settles the first open question of that package; it stays placed, not approved.
+
+## Post-merge check 2026-12-16 06:39 run (`po`)
+
+`po` ran no test; the evidence is the raw job logs on the merge commit `0b1beaec`.
+
+| Check | Result | Evidence |
+|---|---|---|
+| `ci` on the merge commit | green | [49721514090](https://github.com/Ivica1984/navora-mvp/actions/runs/49721514090): `app` 3193 unit tests, `db` 237 files and 10448 tests, `e2e` 353 passed, `ui-screenshots` 25 |
+| Two-session cases | all `ok`; over all cases 0 released takes with a visit under way, 0 live takes inside an absence | `db` job 153165958776, `tap-lock-order.sh` |
+| Migration 0233 on `navora-staging` | applied | `staging` job 153175425813, run 49721576801 on `5cda1d65`, which contains `0b1beaec`; the job on `0b1beaec` then read «up to date» |
+| App on Render | `adaab646`, contains `0b1beaec` | `staging-smoke` 49721514102, host readiness job |
+| First smoke with 0233 | red in path 23; the 17 tests before it green, among them every path that orders or takes a shift up to there | `staging-smoke` 49721514102; cause with `eng` |
+
+**State:** merged and running on staging. Not an acceptance. The two-session test in CI is the proof of the flow, as decided under «Integration», point 6. CGR-367 (a) and (b) stay open in [TAP-LOCK-ORDER-F1](TAP-LOCK-ORDER-F1.md).
