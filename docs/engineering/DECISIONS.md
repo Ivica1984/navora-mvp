@@ -5422,3 +5422,30 @@ Full text, measurements and labels: [`STG-DB-57014_MEASUREMENT.md`](STG-DB-57014
 **How to read it.** After a red run or a smoke window, search the app log for `db.answer_failed` next to `db.no_answer`.
 
 **Way back.** Revert the commit; there is no stored data. **AI label:** no model; a fixed rule.
+
+### ADR-261 — FIELD-DRAFT-MISSING: the report draft is made on the server, in the request of «Einsatz abschliessen» (PROPOSED, `eng` 2026-12-16, branch `feature/field-draft-missing`; brief `docs/agents/briefs/FIELD-DRAFT-MISSING.md`, server version approved by `po` 2026-12-16 16:22 on #2623; gate `cra`)
+
+(ADR-260 belongs to FIELD-SINCE-FAST, #2699.)
+
+**Problem.** On staging one visit was completed without its report draft (smoke 49801354420). The browser asked for the draft in a second call after the completion. If that call is lost, or already the answer to the completion, no draft follows. Without a report the visit cannot be signed or billed.
+
+**Decision.** `/field` completes a visit through one server action, `completeVisitWithReport` (`src/features/field/complete-command.ts`). It runs two database commands one after the other:
+
+1. `complete_visit`, with the key of her tap. If it is refused or fails, no draft is asked for.
+2. `create_report_draft`, unchanged, as the signed-in person, with a key of its own. A draft that already exists is a success.
+
+| What happens | Result |
+|---|---|
+| Answer to «Einsatz abschliessen» lost | completed, draft exists |
+| Draft refused, failed or timed out | completed; the card names the missing report, says why and offers the button |
+| Server stops between the two commands | completed, no draft, button on the card. Only one shared database step would close this; out of scope |
+
+**Why not repeat the call from the browser** (approved first, then replaced): it would not cover a lost answer to the completion, and it would be the first exception to «no write is repeated by itself».
+
+**Side effect, wanted.** After a completion the page is read once instead of twice. The saving on staging is not measured.
+
+**Unchanged.** Who may complete a visit or create a draft, the audit trail with two separate commands, all words on the card. The text «Ob der Bericht automatisch angelegt wurde …» goes, because that case no longer exists; a lost answer now uses the sentence of every other step.
+
+**Not covered.** The old page `/visits` still completes without a draft (VISITS-COMPLETE, `po`).
+
+**Steps saved for the carer:** one waiting time per visit, and the extra tap after a lost call. **Way back.** Revert the commit; no migration, no stored data. **AI label:** no model; a fixed rule.

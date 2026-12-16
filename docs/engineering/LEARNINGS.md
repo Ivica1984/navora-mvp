@@ -27,6 +27,12 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-16 / FIELD-DRAFT-MISSING, `staging-smoke` 49801354420, Probe #2700] Gelernte Lektion: Was zu einem Schritt gehört, löst der Server aus, nicht ein zweiter Aufruf aus dem Browser
+- **Was war das Fehlerbild?** Ein Einsatz war abgeschlossen, der Berichtsentwurf fehlte. Im Protokoll stand kein Aufruf dafür.
+- **Was war die technische Ursache?** Der Browser forderte den Entwurf nach dem Abschluss mit einem zweiten Aufruf an. Geht dieser Aufruf oder schon die erste Antwort verloren, entsteht kein Entwurf. Warum er auf staging ausblieb, ist UNKNOWN.
+- **Die verbindliche Lösungsregel ab jetzt:** Folgt ein Schritt immer auf einen anderen, führt ihn dieselbe Server-Anfrage aus. Der erste Schritt ist gespeichert, bevor der zweite beginnt, und ein Fehler im zweiten ändert ihn nicht. Vor einer Wiederholung im Browser zuerst fragen, ob der Aufruf überhaupt nötig ist.
+- **Abgesichert durch:** `tests/e2e/field-draft-missing.spec.ts`, `tests/unit/field-draft-missing.test.ts`.
+
 ### [2026-12-16 / CI-RED-1216, `ci` 49771304467 (`e2e`, `ux1.spec.ts:386`)] Gelernte Lektion: Ein Fehler ohne Code braucht den HTTP-Status an der Stelle, an der er noch bekannt ist
 - **Was war das Fehlerbild?** `/field` öffnete einmal mit der Fehlerseite. Im Log stand `cover.load_failed` ohne Code; welcher Dienst geantwortet hatte, blieb UNKNOWN.
 - **Was war die technische Ursache?** Antwortet ein Gateway ohne Datenbank-Code, gibt die Supabase-Bibliothek im Fehlerobjekt nur den Text weiter. Der Text darf nicht ins Log, und der Status steht nicht im Fehlerobjekt.
