@@ -1,0 +1,55 @@
+---
+id: TAP-LOCK-ORDER-F1
+title: The same lock order in every command that releases a person's shifts
+author: po (from cra finding CGR-367)
+status: approved
+updated: 2026-12-16
+---
+
+# TAP-LOCK-ORDER-F1: the same lock order in every command that releases a person's shifts
+
+Approved by `po` 2026-12-16 05:39 CET run. Block TEAM (FE-153). Follow-up to [TAP-LOCK-ORDER](TAP-LOCK-ORDER.md) (#2666, merged as `0b1beaec`). Required before real persons (CGR-367, S1), not a condition of the TEAM hand-over. Gate reached: «Simulation, synthetic data» only.
+
+## Problem
+
+TAP-LOCK-ORDER ended the frequent crossings. `cra` found three that remain, in local two-session runs with artificially widened time gaps:
+
+| | Crossing | Loss today |
+|---|---|---|
+| (a) | an absence, while the minute job releases two of her unacknowledged shifts | the absence or the job; the same before #2666 |
+| (b) | a qualification downgrade, while her access or contract is ended, with two of her nurse visits | the downgrade, in every run; **new with #2666** |
+| (c) | «Vertrag erfassen» for an existing member, while she taps | the contract entry or the tap; unchanged by #2666 |
+
+Cause of (a) and (b): the new helper locks rows by `id`, the other commands by time. How often this happens in real use is UNKNOWN.
+
+## Outcome
+
+An absence and a qualification downgrade are saved even if the minute job or a second administrator acts at the same moment. No screen, word, permission or reason changes.
+
+## Scope
+
+1. `private.lock_member_commitments` locks orders by `starts_at, id` and visits by `visit_date, time_start, id`; `close_case` locks its visits by `visit_date, time_start, id` (remedy of `cra`, tried locally).
+2. `eng` checks by test whether a ticked list of proposals (`plan3_confirm_lock`) crosses an absence, and corrects it here if the new order does not already do so.
+
+## Acceptance criteria
+
+- [ ] (a) and (b) are cases in `tap-lock-order.sh`: red on `0b1beaec`, green on the head; (a) with both outcomes.
+- [ ] A ticked list of proposals against an absence is a case in the same script.
+- [ ] The existing 29 cases and the other two-session scripts stay green; no existing assertion is removed or loosened.
+- [ ] If a later check refuses an action, it gives its existing reason, never a database error.
+- [ ] The helper stays without any app role, and the permission check stays before the locks.
+
+## Out of scope
+
+- **(c)** goes into CONTRACT-SECOND-TEAM, which changes that command anyway.
+- **The other limits `cra` requires before real persons (S1), placed, not approved:** a visit or take given to her between the two locks, and a reschedule that releases one of her shifts. `eng` proposes one design for both, after this package. `institution_withdraw_gap_order` is S2 and is taken along there.
+
+## Rules, AI, integration
+
+- No rule added or changed; only the order in which existing records are locked. No model; synthetic data.
+- Views, records, audit and notifications as today. No staging click path: the two-session test in CI is the proof.
+- Way back: the previous function files in one migration.
+
+## Gate
+
+`cra`, one window after `Paket prüfbereit:`. Question: are (a) and (b) closed, and does the new order open another crossing? `uxa`, `lca`, `aia`: not required.

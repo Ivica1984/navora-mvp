@@ -148,3 +148,7 @@ The staging effect is UNKNOWN until a smoke has run; the change is no proof that
 | Flow run on staging | **no** | Testorganisation S has no administrator (STG-CEC-ADMIN, #2667) |
 
 **State: merged, not delivered.** Delivered only once the contract-end path has run green on staging. Found by `eng`: the admission switch of Testorganisation S is off on staging, and a contract end is refused while it is off. The path switches it on in the app first, as the administrator. `po` agrees: it stays an audited act and out of the account script.
+
+## Addition to CONTRACT-SECOND-TEAM, 2026-12-16 05:39 run (`po`)
+
+The package also takes CGR-367 (c): «Vertrag erfassen» for an existing member can be lost, or her tap, when both happen at the same moment. `record_member_contract` then takes the locks through the helper of TAP-LOCK-ORDER after its permission check. Test with both outcomes. The package stays placed, not approved.
