@@ -72,3 +72,11 @@ She completes a visit with one tap and finds her report ready, without searching
 **Follow-up VISITS-COMPLETE, before real persons:** by `eng`'s code reading, the older page `/visits` completes a visit without asking for a draft. It creates the draft the same way, or its button goes.
 
 The smoke may write one log line when a card says «nicht bestätigt» (test code only, no name or id).
+
+## Merge, 2026-12-16 17:39 run (`po`)
+
+Merged as `87746e98` (head `e7b791b7`, [record](https://github.com/Ivica1984/navora-mvp/pull/2703#issuecomment-7778857192)). Gate: [`cra-gate … clear`](https://github.com/Ivica1984/navora-mvp/pull/2703#issuecomment-7778400299), no merge condition. `po` read the source diff, the replaced unit tests and the CI logs (3292 unit, 10590 pgTAP, 373 e2e) and ran no test. **Not an acceptance.** Open: `ci` on the merge commit and the staging report of `eng`.
+
+**Follow-up FIELD-DRAFT-MISSING-F1, before real persons** (CGR-374, PS-304): a night visit is completed on the next day and its draft fails. The card leaves the page, and the message and the button go with it. The old code did the same. Remedy named by `cra`: go to the visit's own day also without a draft. Test: a carried night visit whose draft fails; she sees «Bericht nicht automatisch erstellt» and the button.
+
+**Also not covered** (named by `cra`): the database stores the completion, but its answer does not reach the app server. Then no draft is asked for, and the button remains.
