@@ -13,6 +13,7 @@ import {
   PATH23_SPAN_MINUTES,
   awaitGuardedStored,
   path23BusyFromFieldCards,
+  path23CareBusyFromFieldCards,
   path23DelegatedSlot,
   path23Slots,
   type FieldCardFacts,
@@ -254,5 +255,44 @@ describe("path23Slots", () => {
     expect(() => path23Slots(zurich("21:00"), [[21 * 60, 22 * 60 + 15]])).toThrow(/kein freies Zeitfenster/);
     // Exactly fitting: 22:10 + 90 = 23:40.
     expect(path23Slots(zurich("21:00"), [[21 * 60, 22 * 60 + 10]])!.care.to).toBe("23:40");
+  });
+});
+
+// ── SMK-P23-FINISHED (R6 window 36) ───────────────────────────────────────────────────────────────────────────────
+
+// staging-smoke 49738717140 (2026-12-16 08:32 Zurich): an earlier run had finished its care visit 12:10–12:40. The day
+// proposal counts every visit of hers that is not cancelled as busy (`private.plan3_lines`), so it correctly proposed
+// this run's care visit 12:10–12:40 to the care assistant, not to her, and path 23 waited for a line that never came.
+describe("SMK-P23-FINISHED: the care visit is planned where the day proposal can give it to her", () => {
+  const day = [
+    card("09:10 – 09:40", "Test Teamablauf", getVisitStatusLabel("planned")),
+    card("10:40 – 11:10", "Test Teamablauf", getVisitStatusLabel("planned")),
+    card("11:10 – 11:55", "Test Teamablauf", getVisitStatusLabel("completed")),
+    card("12:10 – 12:40", "Test Teamablauf", getVisitStatusLabel("completed")),
+  ];
+  const slotsOf = (cards: typeof day, at = "08:32") => path23Slots(zurich(at), path23BusyFromFieldCards(cards), path23CareBusyFromFieldCards(cards));
+
+  it("the recorded day: without the finished visits the collision is real, with them the care visit moves behind it", () => {
+    expect(path23Slots(zurich("08:32"), path23BusyFromFieldCards(day))!.care).toEqual({ from: "12:10", to: "12:40" });
+    expect(slotsOf(day)).toEqual({ assessment: { from: "11:40", to: "12:25" }, care: { from: "12:40", to: "13:10" } });
+  });
+
+  it("the assessment may still lie over a finished visit (plan_visit allows it), so the day does not fill up faster", () => {
+    expect(overlaps(slotsOf(day)!.assessment, { from: "12:10", to: "12:40" })).toBe(true);
+  });
+
+  it("no show and not completed count as the day proposal counts them; cancelled and other members' visits do not", () => {
+    const at = (status: string, responsible?: string) => path23CareBusyFromFieldCards([card("12:10 – 12:40", "Test Teamablauf", status, responsible)]);
+    for (const s of ["no_show", "interrupted", "completed", "planned"]) expect(at(getVisitStatusLabel(s)), s).toEqual([[730, 760]]);
+    expect(at(getVisitStatusLabel("cancelled"))).toEqual([]);
+    expect(at(getVisitStatusLabel("completed"), "Andere Pflegekraft")).toEqual([]);
+  });
+
+  it("no finished visit: the slots are the ones of today", () => {
+    expect(path23Slots(zurich("08:32"), [], [])).toEqual(path23Slots(zurich("08:32"), []));
+  });
+
+  it("a day whose finished visits leave no free care slot is a named refusal, never a skip", () => {
+    expect(() => path23Slots(zurich("08:32"), [], [[0, 1440]])).toThrow(/path 23: Vorbedingung fehlt/);
   });
 });

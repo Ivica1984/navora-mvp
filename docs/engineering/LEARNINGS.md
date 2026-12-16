@@ -558,3 +558,15 @@ Muster:
 - **Was war die technische Ursache?** Die Testvorbereitung schrieb zwei Zeilen über zwei Verbindungen. PostgreSQL schickt jede neue Verbindung reihum zur nächsten Seite mit freiem Platz. Gibt es genau zwei solche Seiten, landen die Zeilen entweder immer richtig oder immer falsch herum, und zwanzig Wiederholungen ändern nichts. Lokal an einer Hilfstabelle nachgestellt (0 von 20 richtig). Dass es im CI-Lauf genau so war, ist ein Schluss.
 - **Die verbindliche Lösungsregel ab jetzt:** Braucht ein Test eine bestimmte Speicherreihenfolge, schreibt er alle Zeilen in einer einzigen Anweisung mit `order by` und prüft danach `ctid`.
 - **Abgesichert durch:** `stored_case()` und `two_visits()` in `scripts/db-concurrency/tap-lock-order.sh`.
+
+### [2026-12-16 / SMK-P23-FINISHED #2682, `staging-smoke` 49738717140, Pfad 23] Gelernte Lektion: Ein Testtermin muss nach der Regel frei sein, die ihn später vergibt
+- **Was war das Fehlerbild?** Pfad 23 rot bei «the care visit is proposed to her», obwohl der Host ruhig war und jeder Aufruf 200 antwortete.
+- **Was war die technische Ursache?** Der Test wählte die Zeit nach der Regel fürs Einteilen von Hand, die beendete Einsätze nicht zählt. Der Tagesvorschlag (`private.plan3_lines`) zählt jeden nicht abgesagten Einsatz. Ein früherer Lauf desselben Tages hatte zur gleichen Zeit einen Einsatz beendet, also ging der Vorschlag richtig an eine andere Person.
+- **Die verbindliche Lösungsregel ab jetzt:** Prüft ein Smoke-Schritt das Ergebnis einer Planungsfunktion, wählt er seine Zeit nach genau deren Regel. Bei Rot zuerst lesen, was gespeichert wurde, bevor der Host als Ursache genannt wird.
+- **Abgesichert durch:** `tests/unit/smk-p23.test.ts` «SMK-P23-FINISHED» (im PR #2682; vier der fünf Fälle vor der Änderung rot).
+
+### [2026-12-16 / #2683, `agents-check` lokal] Gelernte Lektion: Eine Prüfung, deren Ergebnis niemand abwartet, schützt nicht
+- **Was war das Fehlerbild?** Der erste Push auf #2683 (`e080f339`) enthielt zwei Statuszeilen mit sieben statt neun Zellen und eine gelieferte Zeile ohne PR-Nummer.
+- **Was war die technische Ursache?** `agents-check` meldete den Fehler, aber Prüfung, Commit und Push standen im selben Befehl ohne Bedingung. Die Regel mit den neun Zellen stand schon hier (2026-12-02); ich hatte diese Datei in diesem Lauf nicht zuerst gelesen.
+- **Die verbindliche Lösungsregel ab jetzt:** Commit und Push hängen mit `&&` an der Prüfung. Diese Datei wird vor der ersten Änderung gelesen.
+- **Abgesichert durch:** `agents-check` im `ci`-Job `app`; das Lesen ist eine Arbeitsregel ohne Test.
