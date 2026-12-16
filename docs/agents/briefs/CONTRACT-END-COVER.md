@@ -152,3 +152,7 @@ The staging effect is UNKNOWN until a smoke has run; the change is no proof that
 ## Addition to CONTRACT-SECOND-TEAM, 2026-12-16 05:39 run (`po`)
 
 The package also takes CGR-367 (c): «Vertrag erfassen» for an existing member can be lost, or her tap, when both happen at the same moment. `record_member_contract` then takes the locks through the helper of TAP-LOCK-ORDER after its permission check. Test with both outcomes. The package stays placed, not approved.
+
+## STG-CEC-ADMIN, 2026-12-16 06:39 run (`po`)
+
+The account script is merged (#2667, `9ac5beb2` → `d1947ab4`, [record](https://github.com/Ivica1984/navora-mvp/pull/2667#issuecomment-7760606085)). No account exists yet. Order from here: the founder sets the secret `STAGING_SMOKE_PW_ADMINBS` → `eng` starts `staging-accounts` and checks the list of accounts → `eng` adds the path in a second PR. The state of this package stays «merged, not delivered» until that path has run green.
