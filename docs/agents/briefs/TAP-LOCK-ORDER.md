@@ -77,3 +77,13 @@ Way back: the previous function bodies in one migration.
 ## A later package: ABSENCE-SHIFT-NOTICE (AUT-392, placed after CONTRACT-SECOND-TEAM, not approved)
 
 When an absence releases a taken shift, the answer names it, and after a withdrawal the shifts still open can be taken again in one tap. Own small package, because it changes an answer and words (`uxa`) while this one must not. Before `po` approves it, `cra` answers whether the shifts must be listed **before** saving, as for a contract end. `po` prefers a notice afterwards: reporting sick has to stay the fastest form in the product.
+
+## Merge 2026-12-16 (`po`, 05:39 run)
+
+Merged: #2666, head `2e190b04` → `0b1beaec` ([record](https://github.com/Ivica1984/navora-mvp/pull/2666#issuecomment-7759650550)); migration 0233. Gate [`cra-gate: #2666 2e190b04 clear`](https://github.com/Ivica1984/navora-mvp/pull/2666#issuecomment-7759639093), «Simulation, synthetic data». Not an acceptance. The criteria above are ticked after the post-merge check, not before.
+
+- **Lock order:** `cra` agrees with rows first, then the person; its own proposal in CGR-360 was wrong.
+- **Follow-up CGR-367:** [TAP-LOCK-ORDER-F1](TAP-LOCK-ORDER-F1.md), approved.
+- **«Visit in progress»** at the end of access stays.
+
+**ABSENCE-SHIFT-NOTICE, answer of `cra`:** a notice after saving is enough, because a further step before saving could leave a shift «gedeckt» with nobody coming. The notice names every released shift with date and time, says that other teams can take it, and after a withdrawal offers the shifts still open. If a colleague records the absence, both learn it. That settles the first open question of that package; it stays placed, not approved.
