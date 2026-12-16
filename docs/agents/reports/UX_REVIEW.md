@@ -4,6 +4,28 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-16 03:46 CET · `uxa`: gate on CONTRACT-END-COVER #2655 `82814e42` (clear, simulation); UXR-437 to UXR-440
+
+**Trigger:** gate start by `po` (2026-12-16 03:39, FE-091 (2), FE-097). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2655 82814e42 clear`](https://github.com/Ivica1984/navora-mvp/pull/2655#issuecomment-7757304522), «Simulation, synthetic data» only. Everything below is PLANNED until #2655 is merged.
+
+**Answers to the review questions**
+- **Words accepted as built:** the card reason «die Schicht liegt nach deinem Vertragsende» is final; the refusal text (`OWN_CONTRACT_TEXT`) says what, why and whom to ask; the sentence before saving names date, number, consequence and that it cannot be undone.
+- **List at 390 px accepted:** no sideways scroll with 1, 3 and 12 shifts, one of them split; both buttons are 44 px high; focus is on the sentence. With 12 shifts the step ends at 688 px of 844, without page header and tab bar.
+- **A contract that starts after the shift:** the wrong sentence «nach deinem Vertragsende» did not appear. The statement that no command causes such a start date is not right (UXR-437).
+
+**How checked:** code at `82814e42`; the real `ContractEndControl` rendered in Chromium at 390 × 844 with stubbed command answers; pgTAP 240 passed on a local PostgreSQL 16 (migrations up to 0232, synthetic seed); CI `e2e` log of job 153067590488 read (353 passed, `contract-end-cover.spec.ts` passed). **Not checked:** the `ui-screenshots` artifact (its host is outside the allowlist) and staging.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-437 | `/admin` «Aufnahme durch das Team» → «Vertrag erfassen» (administrator); `/field` card (carer) | medium | When a person who already works in one team is admitted to a second team of the same organisation, recording her contract releases her taken shifts outside the new dates. The administrator sees no list, confirms nothing and is not told. With a future start date the carer's card gives the reason «du bist nicht mehr in diesem Team», which is not true. | `record_member_contract` (migration 0091) inserts into `member_contract_events`; trigger `bk_c1_recheck_takes` (0232) releases. Local probe, rolled back: (a) shift 10 Dec, contract 16 Nov to 30 Nov: answer `ok`, take released, code `take_released_contract`; (b) shift 19 Nov, start 1 Dec: take released, code `take_released_left_team`; with the new trigger switched off the take stays; (c) start 16 Nov without an end: the take stays. | §2 confirming step that names the consequence; true reason | The command returns the affected shifts and saves only once exactly that list is confirmed, as `set_member_contract_end` does; the notice names the released shifts; the card reason is true in case (b). pgTAP for (a), (b) and (c). `cra` confirms the rule and the card reason. Needed before real persons. | none (medium); named follow-up of #2655 |
+| UXR-438 | `/admin` list step (administrator) | low | «Sie hat 3 Schichten nach diesem Tag übernommen» can be read as «she took them after that day». | `82814e42`: `src/features/contract-end/rules.ts`, `confirmShiftsSentence` | §4 plain, unambiguous wording | «Sie hat eine übernommene Schicht nach diesem Tag.» / «Sie hat 3 übernommene Schichten nach diesem Tag.» Unit test on both. | none (low) |
+| UXR-439 | `/admin` list step (administrator, keyboard and phone) | low | «Abbrechen» returns to the form with an empty date, and the focus is lost. A mistyped date cannot be corrected, only entered again. | Measured: date value `""`, `document.activeElement` is `BODY`; `contract-end-section.tsx` `onCancel`, `defaultValue` | §6 focus | After «Abbrechen» the date field keeps the entered date and has the focus. Component or e2e assertion. | none (low) |
+| UXR-440 | `/admin` list step (administrator, screen reader) | low | Focus moves to the sentence below the list, so a screen reader may pass over the shifts she confirms. Not tested with a screen reader. | `contract-end-section.tsx`: the `ul` stands before `ConfirmStep`, with no reference from it | §6 | The step refers to the list with `aria-describedby`. | none (low) |
+
+**Why UXR-437 did not block:** the agreed flow «Vertragsende erfassen» lists and confirms correctly, and on the other path the shift is offered again instead of staying «gedeckt» outside the contract. `cra` gave its gate line before this finding was posted; `po` is asked to check with `cra` before the merge.
+
+**Design system:** version 175 (§2, «A confirming step that lists what it changes»). No benchmark and no general review in this run. Synthetic data only.
+
 ## 2026-12-12 23:41 CET · `uxa`: F1-GUARD-UX merged (`546431a8`), UXR-426, UXR-429, UXR-433 closed; TEAM-HOURS-HYDRATE and R-SMK-CAP-A read; UXR-436; benchmark relative times
 
 **Trigger:** scheduled run. Since my section of 2026-12-10 22:45, three merges touched screens: #2447 F1-GUARD-UX (`546431a8`), #2468 TEAM-HOURS-HYDRATE (`0540f2b5`) and #2453 R-SMK-CAP-A (`0378dfa7`). Open #2510 FIELD-57014c changes no screen (migrations, schema functions, tests, docs only). No new `ux` issue and no request to `uxa` in the `po` and `eng` journals since then. Block TEAM (FE-153) is active; the order of *Active now* is unchanged (`po` 21:39).
