@@ -7,6 +7,7 @@ import {
   alertValueTone,
 } from "@/features/door/rules";
 import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
+import { UnsentForm, useUnsent } from "@/lib/ui/unsent-text";
 
 export type AlertCategoryView = { code: string; label: string; help_text: string | null; refuses_codes: boolean };
 export type AlertValueView = {
@@ -123,7 +124,10 @@ export default function SafetyAlertForm({
   defaultSource: (typeof ALERT_SOURCES)[number];
   onSaved?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
+  // FIELD-TEXT-KEEP: on /field the open form comes back after the error page; at intake nothing changes.
+  const unsent = useUnsent();
+  const place = `alert:${category.code}`;
+  const [open, setOpen] = useState(() => unsent.held(place) !== null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // F1-GUARD (`aia` condition 1, gate `cra`): after an ok answer, the saved line next to the reopened button while the
@@ -140,9 +144,10 @@ export default function SafetyAlertForm({
     setPending(true);
     setError(null);
     const tap = guard.tap();
-    const result = await recordSafetyAlertValue({
+    // FIELD-TEXT-KEEP: `track`, so the error page of /field knows that this value is saved (UXR-441).
+    const result = await guard.track(() => unsent.send(place, () => recordSafetyAlertValue({
       caseId, category: category.code, value, note, source, refusesCodes: category.refuses_codes, idempotencyKey: crypto.randomUUID(),
-    });
+    })));
     setPending(false);
     if (!result.ok) return setError(result.error);
     guard.committed(tap, category.label); // F1-GUARD-UX: the category on screen (`cra`)
@@ -165,7 +170,9 @@ export default function SafetyAlertForm({
   return (
     // onSubmit, not a form action: React resets a form after its action, which would drop the chosen value and source
     // after a refused attempt (e.g. "Bitte keinen Code erfassen") and save "unbekannt" on the next tap.
-    <form method="post"
+    <UnsentForm method="post"
+      place={place}
+      field={`Notiz ${category.label}`}
       onSubmit={(e) => { e.preventDefault(); void submit(new FormData(e.currentTarget)); }}
       aria-label={category.label}
       className="grid gap-2 text-sm"
@@ -204,6 +211,6 @@ export default function SafetyAlertForm({
           Abbrechen
         </button>
       </div>
-    </form>
+    </UnsentForm>
   );
 }

@@ -5,6 +5,8 @@
 export const STALE_VIEW_SAVED = "Deine Änderung wurde gespeichert.";
 /** The view on screen is not the current state. */
 export const STALE_VIEW_LINE = "Die Ansicht ist nicht aktuell.";
+/** FIELD-TEXT-KEEP (UXR-441, words from the brief): after a saved step, while the error page of /field reloads by itself. */
+export const STALE_VIEW_RELOADING = "Die Ansicht wird neu geladen …";
 /** A load of the route failed and no write of this tab is known: nothing is claimed about saving. */
 export const LOAD_FAILED_LINE = "Die Ansicht konnte nicht geladen werden.";
 /** The one action: a full reload of the current address. */

@@ -5,13 +5,19 @@ import { recordInterruptionFollowup } from "@/features/lifecycle/commands";
 import { FOLLOWUP_DECISIONS, FOLLOWUP_NOTICE, REASON_LABEL, reasonError } from "@/features/lifecycle/rules";
 import { WRITE_ACT } from "@/features/field/write-acts";
 import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
+import { UnsentForm, useUnsent } from "@/lib/ui/unsent-text";
 
 /**
  * CSR1 / CGR-25: the one decision that ends the signal of a visit ended as not completed. Used on /field, /team and
  * /operations (team members and coordination roles; the database checks who may). PROVISIONAL until D-31.
  */
-export default function InterruptionFollowupForm({ visitId, label = "Entscheid erfassen" }: { visitId: string; label?: string }) {
-  const [open, setOpen] = useState(false);
+export default function InterruptionFollowupForm({ visitId, label = "Entscheid erfassen", place = "followup" }: {
+  visitId: string; label?: string;
+  /** FIELD-TEXT-KEEP: /field offers this form at two places of one visit; unsent text comes back to its own. */
+  place?: string;
+}) {
+  const unsent = useUnsent();
+  const [open, setOpen] = useState(() => unsent.held(place) !== null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // F1-GUARD (`aia` condition 1, gate `cra`): after an ok answer, the saved line next to the reopened button while the
@@ -27,7 +33,7 @@ export default function InterruptionFollowupForm({ visitId, label = "Entscheid e
     setPending(true);
     setError(null);
     const tap = guard.tap();
-    const result = await recordInterruptionFollowup({ visitId, decision, note, idempotencyKey: crypto.randomUUID() });
+    const result = await unsent.send(place, () => recordInterruptionFollowup({ visitId, decision, note, idempotencyKey: crypto.randomUUID() }));
     setPending(false);
     if (!result.ok) return setError(result.error ?? "Konnte nicht gespeichert werden.");
     guard.committed(tap, WRITE_ACT.interruptionFollowup);
@@ -46,7 +52,7 @@ export default function InterruptionFollowupForm({ visitId, label = "Entscheid e
     );
   }
   return (
-    <form action={submit} aria-label="Entscheid zur noch fälligen Pflege" className="grid gap-2 text-sm">
+    <UnsentForm place={place} field="Notiz zum Entscheid" action={submit} aria-label="Entscheid zur noch fälligen Pflege" className="grid gap-2 text-sm">
       <p className="text-xs text-amber-900">{FOLLOWUP_NOTICE}</p>
       <label className="grid gap-1">
         <span className="text-xs font-semibold">Wie geht es mit der noch fälligen Pflege weiter?</span>
@@ -70,6 +76,6 @@ export default function InterruptionFollowupForm({ visitId, label = "Entscheid e
           Abbrechen
         </button>
       </div>
-    </form>
+    </UnsentForm>
   );
 }

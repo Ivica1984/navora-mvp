@@ -27,6 +27,24 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-16 / FIELD-TEXT-KEEP #2690, Review der zweiten `eng`-Sitzung (7768681609)] Gelernte Lektion: Wer ein Formular wiederherstellt, stellt auch seinen Wiederholungsschlüssel wieder her
+- **Was war das Fehlerbild?** Nach verlorener Antwort und Fehlerseite kam die Zeitkorrektur mit Text zurück. Erneutes Speichern legte eine zweite, gleiche Korrektur an (nachgestellt gegen einen Supabase-Ersatz: 2 statt 1).
+- **Was war die technische Ursache?** Der Schlüssel lag in einem `useRef` der Zeile und verschwand mit der Seite. Das Paket stellte nur die sichtbaren Felder wieder her.
+- **Die verbindliche Lösungsregel ab jetzt:** Wer Formularzustand über eine neue Seite rettet, listet zuerst allen Zustand der Komponente auf, auch Refs, und entscheidet für jeden, ob er mitkommt.
+- **Abgesichert durch:** `tests/e2e/field-text-keep.spec.ts` («stored once»), `tests/unit/field-text-keep.test.ts`.
+
+### [2026-12-16 / FIELD-TEXT-KEEP #2690, UXR-442 (#2687), rot zuerst: Job 153336552699 (`e2e`)] Gelernte Lektion: Wer ändert, wann eine Fehlerseite erscheint, prüft, was sie wegräumt
+- **Was war das Fehlerbild?** Eine Pflegekraft tippte «Pause» und schrieb eine Beobachtung. Scheiterte danach der Lesevorgang, kam die Karte mit leerem Feld zurück, ohne ein Wort.
+- **Was war die technische Ursache?** Die Fehlerseite der Route ersetzt den ganzen Seitenbaum und damit jeden ungespeicherten Formularinhalt. GUARD-NO-PILEUP (#2684) liess sie in einem Fall mehr erscheinen; `eng` hatte das als «wie bei jeder Fehlerseite heute» beschrieben, was für diesen Fall nicht stimmte.
+- **Die verbindliche Lösungsregel ab jetzt:** Ein neues Freitextfeld auf `/field` steht in `UnsentForm`. Ändert ein Paket, wann eine Fehlerseite oder ein Neuladen eintritt, nennt der Bericht für jeden neuen Fall, was mit getipptem Text geschieht, gemessen und nicht angenommen.
+- **Abgesichert durch:** `tests/unit/field-text-keep.test.ts` (Katalog der Freitextfelder), `tests/e2e/field-text-keep.spec.ts`. Für `/team` und andere Seiten: OPEN.
+
+### [2026-12-16 / Arbeitsweise, Lauf 11:09, #2690] Gelernte Lektion (Arbeitsweise): Sechste Wiederholung: `CLAUDE.md` und LEARNINGS aus dem Repository lesen, nicht aus dem Sitzungskontext
+- **Was war das Fehlerbild?** Der Code von #2690 war gepusht und `ci` grün, aber ohne Lektion. Der Nachtrag kostet einen zweiten vollen `ci`-Lauf.
+- **Was war die technische Ursache?** Der Sitzungskontext enthielt eine alte Fassung von `CLAUDE.md` ohne den Verweis auf diese Datei. `eng` las nach dem Pull weder `CLAUDE.md` noch LEARNINGS aus dem Repository.
+- **Die verbindliche Lösungsregel ab jetzt:** Der erste Lesebefehl nach dem Pull liest `CLAUDE.md` und diese Datei von der Platte, vor dem Anspruch auf ein Paket.
+- **Abgesichert durch:** OPEN (Arbeitsregel, kein Test).
+
 ### [2026-12-15 / R6-Fenster 18 bis 27, `R6_CAUSES_2026-12-15.md` §E] Gelernte Lektion: Vor «es liegt am Host» die Minuten ohne eigene Last vergleichen
 - **Was war das Fehlerbild?** In §D hielt ich einen Auslöser ausserhalb unserer App für wahrscheinlich. Der Vergleich in §E spricht dagegen.
 - **Was war die technische Ursache?** Ich hatte nur Minuten mit Klickpfaden untersucht. Ohne Klickpfade startete in 342 Minuten kein `pg_cron`-Job mehr als 2 s zu spät, mit Klickpfaden in 24 von 314.

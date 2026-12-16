@@ -12,6 +12,7 @@ import InterruptedAlert from "./interrupted-alert";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 import { markCommittedWrite } from "@/lib/ui/committed-write";
 import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
+import { UnsentForm, UnsentTextVisit, useUnsent, type Unsent } from "@/lib/ui/unsent-text";
 
 /**
  * COVER1 on /field: visits a neighbouring team could not cover, offered without client identity,
@@ -44,6 +45,16 @@ export default function CoverSection({ offers, mine }: { offers: CoverOffer[]; m
       // TEAM-HYDRATE H4: the take committed; the route's error boundary says «gespeichert» if the reload fails.
       markCommittedWrite();
     }
+  }
+
+  async function giveBack(visitId: string, reason: string, send: Unsent["send"]) {
+    if (reason.length < 3) return setError("Bitte einen Grund angeben.");
+    // FIELD-57014a: answered ok, `withdrawCover` revalidates /field; its answer carries the fresh page.
+    await runFieldStep(
+      "withdraw_cover", stateKey,
+      () => send(RETURN_PLACE, () => withdrawCover({ visitId, reason, idempotencyKey: crypto.randomUUID() })),
+      hooks(visitId), { refreshOnRefusal: true },
+    );
   }
 
   const slot = (date: string, start: string | null, end: string | null) =>
@@ -83,23 +94,9 @@ export default function CoverSection({ offers, mine }: { offers: CoverOffer[]; m
             {mine.map((m) => (
               <li key={m.visit_id} className="grid gap-1">
                 <span>{slot(m.visit_date, m.time_start, m.time_end)} · {m.area ?? "Ort offen"} · Team {m.team_name} · {offerMinutes(m.minutes_a, m.minutes_b, m.minutes_c)}</span>
-                <form method="post" aria-label="Übernahme zurückgeben" className="flex flex-wrap gap-2" onSubmit={(e) => {
-                  e.preventDefault();
-                  const reason = String(new FormData(e.currentTarget).get("reason") ?? "").trim();
-                  if (reason.length < 3) return setError("Bitte einen Grund angeben.");
-                  void (async () => {
-                    // FIELD-57014a: answered ok, `withdrawCover` revalidates /field; its answer carries the fresh page.
-                    await runFieldStep(
-                      "withdraw_cover", stateKey,
-                      () => withdrawCover({ visitId: m.visit_id, reason, idempotencyKey: crypto.randomUUID() }),
-                      hooks(m.visit_id), { refreshOnRefusal: true },
-                    );
-                  })();
-                }}>
-                  <input name="reason" required minLength={3} maxLength={300} placeholder="Grund" aria-label="Grund für die Rückgabe"
-                    className="min-h-11 flex-1 rounded-lg border border-stone-300 bg-white px-2" />
-                  <button type="submit" disabled={pending !== null || guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg border border-violet-800 px-3 font-semibold disabled:opacity-60">Zurückgeben</button>
-                </form>
+                <UnsentTextVisit visit={m.visit_id} when={slot(m.visit_date, m.time_start, m.time_end)}>
+                  <ReturnForm disabled={pending !== null || guard.blocked} aria-describedby={guard.describedBy} onReturn={(reason, send) => void giveBack(m.visit_id, reason, send)} />
+                </UnsentTextVisit>
               </li>
             ))}
           </ul>
@@ -109,5 +106,22 @@ export default function CoverSection({ offers, mine }: { offers: CoverOffer[]; m
         </>
       )}
     </section>
+  );
+}
+
+const RETURN_PLACE = "cover-return";
+
+/** The reason for giving a cover back; FIELD-TEXT-KEEP keeps it per cover. */
+function ReturnForm({ disabled, onReturn, "aria-describedby": describedBy }: { disabled: boolean; "aria-describedby"?: string; onReturn: (reason: string, send: Unsent["send"]) => void }) {
+  const unsent = useUnsent();
+  return (
+    <UnsentForm method="post" place={RETURN_PLACE} field="Grund für die Rückgabe" aria-label="Übernahme zurückgeben" className="flex flex-wrap gap-2" onSubmit={(e) => {
+      e.preventDefault();
+      onReturn(String(new FormData(e.currentTarget).get("reason") ?? "").trim(), unsent.send);
+    }}>
+      <input name="reason" required minLength={3} maxLength={300} placeholder="Grund" aria-label="Grund für die Rückgabe"
+        className="min-h-11 flex-1 rounded-lg border border-stone-300 bg-white px-2" />
+      <button type="submit" disabled={disabled} aria-describedby={describedBy} className="min-h-11 rounded-lg border border-violet-800 px-3 font-semibold disabled:opacity-60">Zurückgeben</button>
+    </UnsentForm>
   );
 }
