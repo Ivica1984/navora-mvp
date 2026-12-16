@@ -9,6 +9,8 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 //   B. What happens when the draft call itself is lost before it reaches the server? Expected RED on this base: the visit is
 //      completed and no draft exists until she taps again.
 //   C. The card after such a loss: it names the missing report and offers the button; two quick taps make one draft.
+//   D. The case `po` asked about on #2623 (15:59): the completion is stored, only its answer is lost. Expected RED on this base:
+//      the browser then never asks for the draft. A repeated draft call (point 1 of the decision) does not cover it.
 //
 // Fixture: local Supabase only (port 54322), own visits today in Testorganisation C. Synthetic only.
 const NURSE = "teamc.test@navora.test";
@@ -29,6 +31,7 @@ const OVERLAP: { visit: Visit; releaseAfterMs: number }[] = [
 ];
 const LOST = visit(5, "03:21", "03:24", "started");
 const BUTTON = visit(6, "03:26", "03:29", "started");
+const ANSWER_LOST = visit(7, "03:31", "03:34", "started");
 const LOCK_TAG = "field-draft-missing-lock";
 const DB_URL = process.env.E2E_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 const LOCAL_DB = /^postgres(ql)?:\/\/[^@]+@(127\.0\.0\.1|localhost):54322\//;
@@ -100,7 +103,7 @@ async function loseFirstDraftCall(page: Page): Promise<() => number> {
 }
 
 test.describe("FIELD-DRAFT-MISSING: a completed visit gets its report draft", () => {
-  test.beforeAll(() => [...OVERLAP.map((o) => o.visit), LOST, BUTTON].forEach(seed));
+  test.beforeAll(() => [...OVERLAP.map((o) => o.visit), LOST, BUTTON, ANSWER_LOST].forEach(seed));
   test.afterAll(() => {
     releaseLock();
   });
@@ -157,5 +160,25 @@ test.describe("FIELD-DRAFT-MISSING: a completed visit gets its report draft", ()
     await expect.poll(lost, { timeout: 15_000, message: "the fixture: one draft call was lost" }).toBe(1);
     expect(status(LOST)).toBe("completed");
     await expect.poll(() => drafts(LOST), { timeout: 15_000, message: "drafts of the completed visit" }).toBe("1");
+  });
+
+  test("D, 390 px: the completion is stored and only its answer is lost: the draft exists without another tap", async ({ page }) => {
+    test.setTimeout(60_000);
+    const card = await openCard(page, ANSWER_LOST);
+    let dropped = 0;
+    await page.route("**/*", async (route) => {
+      const request = route.request();
+      const command = request.method() === "POST" && request.headers()["next-action"] && (request.postData() ?? "").includes(ANSWER_LOST.id);
+      if (dropped > 0 || !command) return route.fallback(); // only her tap, no poll of the page
+      dropped += 1;
+      await route.fetch(); // the server runs the command; only the browser gets no answer
+      return route.abort("failed");
+    });
+    await card.getByRole("button", { name: "Einsatz abschliessen" }).click();
+    await expect.poll(() => status(ANSWER_LOST), { timeout: 15_000 }).toBe("completed");
+    await expect(card.getByTestId("visit-status")).toHaveText("Abgeschlossen", { timeout: 15_000 });
+    console.log(`FIELD-DRAFT-MISSING D: answers lost ${dropped}, card «${(await card.getByTestId("report-status").textContent()) ?? ""}», drafts ${drafts(ANSWER_LOST)}`);
+    expect(dropped, "the fixture: one answer was lost").toBe(1);
+    await expect.poll(() => drafts(ANSWER_LOST), { timeout: 15_000, message: "drafts of the completed visit" }).toBe("1");
   });
 });
