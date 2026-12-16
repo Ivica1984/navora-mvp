@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import NotLoaded from "@/components/feedback/NotLoaded";
 import { formatDayLabel } from "@/features/field/rules";
 import { PAGE_LABEL } from "@/lib/auth/nav";
 import { acknowledgeWorkingTimeNotice, confirmWorkingDay, exportWorkingMonth } from "@/features/work/commands";
 import { myContractEndText, type MyContractEnd } from "@/features/contract-end/rules";
 import type { DayVersion } from "@/features/work/queries";
 import {
-  CORRECTED_MARK, KIND_LABEL, NOTICE_DRAFT_HINT, NOTICE_HEADINGS, NOTICE_LEAD, NOTICE_PARAGRAPHS, NOTICE_TITLE, OUTSIDE_KINDS, REASON_CODES, REASON_LABEL,
-  VISIT_TIME_HINT, VISIT_TIME_LINK, buildPayload, monthOf, nextDate, openQuestions, proposalSegments, unexportedText,
+  CORRECTED_MARK, DAY_NOT_LOADED, KIND_LABEL, NOTICE_DRAFT_HINT, NOTICE_HEADINGS, NOTICE_LEAD, NOTICE_PARAGRAPHS, NOTICE_TITLE, OUTSIDE_KINDS, REASON_CODES, REASON_LABEL,
+  PROPOSAL_NOT_LOADED_CONFIRMED, VISIT_TIME_HINT, VISIT_TIME_LINK, buildPayload, dayFormMissing, monthOf, nextDate, openQuestions, proposalSegments, unexportedText,
   visitCorrectionHref, visitSegmentChanged, zurichInstant, zurichTime,
   type DayDraft, type OutsideKind, type ProposalRow, type ReasonCode, type VisitKind,
 } from "@/features/work/rules";
@@ -20,9 +21,10 @@ type Props = {
   today: string;
   previousDay: string;
   nextDay: string | null;
-  acknowledged: boolean;
-  proposal: ProposalRow[];
-  versions: DayVersion[];
+  /** EMPTY-FORM-GUARD (ADR-264): null in these three = that read failed, never «not yet», «no visits», «not confirmed». */
+  acknowledged: boolean | null;
+  proposal: ProposalRow[] | null;
+  versions: DayVersion[] | null;
   /** WORK1-C3 (d): her own number of confirmed days not yet exported (null when not available). */
   unexported: number | null;
   /** ADM2-14 (a): her recorded contract end within the next 14 days (null otherwise). */
@@ -161,14 +163,15 @@ function Question<T extends Row>({ legend, value, onChange, empty, withKind }: {
   );
 }
 
-function DayForm({ day, proposal, versions }: Pick<Props, "day" | "proposal" | "versions">) {
+/** Offered only when `dayFormMissing` is empty: `proposal` is null only for a day with a confirmed version, which the form starts from. */
+function DayForm({ day, proposal, versions }: Pick<Props, "day" | "proposal"> & { versions: DayVersion[] }) {
   const router = useRouter();
   const latest = versions[0];
-  const [d, setD] = useState(() => draftFrom(proposal, latest));
+  const [d, setD] = useState(() => draftFrom(proposal ?? [], latest));
   const [correcting, setCorrecting] = useState(!latest);
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const marks = proposal.filter((p) => p.kind === "report_signed");
+  const marks = (proposal ?? []).filter((p) => p.kind === "report_signed");
   const open = openQuestions(d);
   const set = (patch: Partial<typeof d>) => setD((x) => ({ ...x, ...patch }));
   // A changed clock time is read on the day, or on the next day when it lies before the day's start (night shift).
@@ -185,7 +188,7 @@ function DayForm({ day, proposal, versions }: Pick<Props, "day" | "proposal" | "
     <div className="grid gap-4">
       <section aria-label="Vorschlag aus deinen Einsätzen" className="grid gap-2 rounded-2xl border border-stone-300 bg-white p-4">
         <h2 className="font-bold">{latest && !correcting ? `Bestätigt (Fassung ${latest.version})` : "Vorschlag aus deinen Einsätzen"}</h2>
-        {d.segments.length === 0 && <p className="text-sm text-stone-700">Keine Einsatzzeiten an diesem Tag.</p>}
+        {proposal && d.segments.length === 0 && <p className="text-sm text-stone-700">Keine Einsatzzeiten an diesem Tag.</p>}
         <ol className="grid gap-2">
           {d.segments.map((s, i) => (
             <li key={i} className="grid grid-cols-[1fr_auto_auto] items-center gap-2 text-sm" aria-label={`Abschnitt ${i + 1}: ${KIND_LABEL[s.kind]}`}>
@@ -208,6 +211,10 @@ function DayForm({ day, proposal, versions }: Pick<Props, "day" | "proposal" | "
             </li>
           ))}
         </ol>
+        {!proposal && (
+          // No reload while she corrects: if the second read failed too, it could take the form with her entries away.
+          <NotLoaded testId="work-proposal-unavailable" lines={[PROPOSAL_NOT_LOADED_CONFIRMED]} reload={!correcting} />
+        )}
         {marks.map((m) => (
           <p key={m.seq} className="text-xs text-stone-700">
             {KIND_LABEL.report_signed} um {hhmm(m.starts_at)}. Später geschriebene Berichtszeit als «Administration» eintragen.
@@ -320,6 +327,7 @@ function Export({ day, unexported }: { day: string; unexported: number | null })
 }
 
 export default function WorkClient(props: Props) {
+  const missing = dayFormMissing(props.proposal, props.versions);
   return (
     <div className="min-h-screen bg-stone-100 text-emerald-950">
       <Header {...props} />
@@ -330,9 +338,13 @@ export default function WorkClient(props: Props) {
             {myContractEndText(props.contractEnd)}
           </p>
         )}
-        {props.acknowledged ? (
+        {props.acknowledged === null ? (
+          <NotLoaded testId="work-day-unavailable" lines={[DAY_NOT_LOADED]} />
+        ) : props.acknowledged ? (
           <>
-            <DayForm day={props.day} proposal={props.proposal} versions={props.versions} />
+            {props.versions && missing.length === 0
+              ? <DayForm day={props.day} proposal={props.proposal} versions={props.versions} />
+              : <NotLoaded testId="work-day-unavailable" lines={missing} />}
             <Export day={props.day} unexported={props.unexported} />
           </>
         ) : (
