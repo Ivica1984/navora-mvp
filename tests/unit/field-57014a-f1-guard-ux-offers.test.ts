@@ -76,6 +76,7 @@ describe("F1-GUARD-UX: shift offers wiring", () => {
 describe("F1-GUARD-UX: the line names the act of the sent step", () => {
   const guardWith = (act: string | undefined, siteAct?: string): WriteGuard => ({
     tap: () => null,
+    track: (call) => call(),
     committed: () => {},
     shown: act === undefined ? { marker: 1, phase: "waiting" } : { marker: 1, phase: "waiting", act },
     blocked: true,

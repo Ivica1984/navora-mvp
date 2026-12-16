@@ -35,14 +35,14 @@ function useAbsenceRun() {
     const tap = guard.tap();
     let result: R;
     try {
-      result = await fn();
+      result = await guard.track(fn);
     } catch {
       result = { ok: false, error: ABSENCE_MESSAGES.failed } as R;
     } finally {
       setPending(false);
     }
     if (!result.ok) setError(result.error ?? null);
-    if (!result.ok) router.refresh(); // FIELD-57014a reload-after-failure: no action render came back
+    if (!result.ok) void guard.track(async () => router.refresh()); // FIELD-57014a reload-after-failure: no action render came back
     else guard.committed(tap, act);
     return result;
   }

@@ -6,6 +6,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { RELOAD_PAGE_LABEL } from "@/features/field/action-failure";
+import { usePageRead } from "@/lib/ui/page-read";
 import {
   writeAdvanceSlot,
   writeBlockedFor,
@@ -43,6 +44,11 @@ export type WriteGuard = {
    * sent, where the site has several; it is named first in the line instead of the site's own `act`.
    */
   committed: (tap: number | null, act?: string) => void;
+  /**
+   * GUARD-NO-PILEUP: starts the command so that the page knows its read is running, and returns the answer unchanged.
+   * On a page without `PageReadProvider` it only calls the command.
+   */
+  track: <R>(call: () => Promise<R>) => Promise<R>;
   /** The guard while it shows (render marker unchanged since the tap), else null. */
   shown: WriteCommitted | null;
   /**
@@ -85,6 +91,7 @@ export function useWriteGuard(
   const { act, holdsSection = false } = options;
   const marker = useContext(RenderMarker);
   const router = useRouter();
+  const page = usePageRead();
   const [state, setState] = useState<WriteKeyed>({});
   const markerRef = useRef(marker);
   const routerRef = useRef(router);
@@ -94,6 +101,7 @@ export function useWriteGuard(
     markerRef.current = marker;
     routerRef.current = router;
   });
+  const mounted = useRef(true);
   const lineId = useId();
   // One timer per showing slot, kept while its entry is unchanged, so a commit of object B does not restart A's phase.
   useEffect(() => {
@@ -108,27 +116,35 @@ export function useWriteGuard(
       if (timers.current.has(slot)) continue;
       const delay = writeDelay(entry);
       if (delay === null) continue;
+      const since = page?.started() ?? 0;
       const timer = setTimeout(() => {
         timers.current.delete(slot);
         const step = writeAdvanceSlot({ [slot]: entry }, slot, refreshedFor.current);
         if (step.refresh) {
           refreshedFor.current = entry.marker;
-          routerRef.current.refresh(); // F1-GUARD: the one bounded reload per render marker while the render is late
+          // F1-GUARD: the one bounded reload per render marker while the render is late. GUARD-NO-PILEUP: where the page
+          // knows its running reads, it starts the reload once none is running and the marker is still this one.
+          const reload = () => routerRef.current.refresh();
+          if (page) page.request({ since, wanted: () => mounted.current && markerRef.current === entry.marker, reload });
+          else reload();
         }
         const next = step.next[slot];
         setState((current) => (current[slot] === entry && next ? { ...current, [slot]: next } : current));
       }, delay);
       timers.current.set(slot, { entry, timer });
     }
-  }, [state, marker]);
+  }, [state, marker, page]);
   useEffect(() => {
     const running = timers.current;
+    mounted.current = true;
     return () => {
+      mounted.current = false;
       for (const t of running.values()) clearTimeout(t.timer);
       running.clear();
     };
   }, []);
   const tap = useCallback(() => writeTap(markerRef.current), []);
+  const track = useCallback(<R,>(call: () => Promise<R>): Promise<R> => (page ? page.track(call) : call()), [page]);
   const commitFor = useCallback(
     (key: string | undefined, at: number | null, act?: string) => setState((current) => writeCommitKey(current, key, at, act)),
     [],
@@ -140,6 +156,7 @@ export function useWriteGuard(
     const id = writeLineId(lineId, key, place);
     return {
       tap,
+      track,
       committed: (at, stepAct) => commitFor(key, at, stepAct),
       shown,
       blocked,

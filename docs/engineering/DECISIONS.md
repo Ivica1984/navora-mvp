@@ -5355,3 +5355,21 @@ Full text, measurements and labels: [`STG-DB-57014_MEASUREMENT.md`](STG-DB-57014
   - **Found on the way:** a closure of a case crossed a lowered qualification in the same way. Closed by the same change, case «downgrade close».
   - **Still open:** a visit or take given to her between the two locks; a reschedule that releases one of her shifts; `institution_withdraw_gap_order`; `record_member_contract` (CONTRACT-SECOND-TEAM). New, by code reading only: `change_absence` sorts returned visits by date and time without the id, so two visits without a time could cross a case closure.
   - **Way back:** the three previous function files in one migration.
+
+### ADR-257 — GUARD-NO-PILEUP: one place per page knows its running reads and starts its one automatic reload (PROPOSED, `eng` 2026-12-16, branch `feature/guard-no-pileup`; brief `docs/agents/briefs/GUARD-NO-PILEUP.md`, approved by `po` 2026-12-16 07:39, 08:39 and 09:50)
+
+**Problem.** Each guard on `/field` asked for a reload 6 s after a saved step, even while the read carried by the answer was still running. On a slow database one tap caused two or three full reads.
+
+**Decision.**
+1. `PageReadProvider` (`src/lib/ui/page-read.tsx`) starts every guarded command and every reload of `/field` in one shared, plain `useTransition`. React ends it in the same commit that shows the read, so «ended» and «the new state is there» are known together.
+2. The guards keep their phases, texts and times. At 6 s they ask the page. It reloads only when no read is running and the place still shows the old state; a reload that started after a place's answer serves it (`decideReload`, AUT-394).
+3. After a saved step whose read failed, the `/field` error page reloads once (`src/features/field/saved-step-reload.ts`). The limit holds per render of the page and is shared with the guards, so there is no loop. Tab memory only.
+4. Pages without the provider behave as before.
+
+**Not chosen.** A longer timer: it guesses. An `async` transition: it could hold back a change of page. Counting network requests: it does not say when the new state is on the screen. A new library: not needed.
+
+**Cost.** If the first read is stuck and a second one would be fast, the new state appears later than today (until 14 s, then «Seite neu laden»). `po` accepted this on 2026-12-16 09:50.
+
+**Limits.** It relies on how React and Next.js work together; `tests/e2e/guard-no-pileup.spec.ts` checks it at every update. «Heute machen» and the interruption follow-up form do not report their reads. `/team` has the same fault at 13 places and is a later candidate.
+
+**Way back.** Remove the provider from `field-client.tsx` and the effect from `field/error.tsx`.

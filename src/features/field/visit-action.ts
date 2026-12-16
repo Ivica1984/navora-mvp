@@ -12,6 +12,7 @@
 import {
   COMPLETE_DRAFT_INTERRUPTED_TEXT,
   COMPLETE_DRAFT_RELOADED_TEXT,
+  refreshAfterFailure,
   runFieldStep,
   settleFieldAction,
   type FieldActionOutcome,
@@ -45,6 +46,7 @@ type Answer = FieldActionResult & { draft: FieldActionOutcome | null };
 
 export async function runVisitAction(action: FieldAction, deps: VisitActionDeps): Promise<FieldStepOutcome<Answer>> {
   const { hooks } = deps;
+  const createDraft = () => deps.createDraft({ visitId: deps.visitId, summary: null, idempotencyKey: deps.mintKey() });
   deps.setCommitted(null);
   const outcome = await runFieldStep<Answer>(
     action,
@@ -56,7 +58,8 @@ export async function runVisitAction(action: FieldAction, deps: VisitActionDeps)
       if (!result.ok || action !== "complete") return { ...result, draft: null };
       // F7: completing opens the report draft at once. A throw here is caught: `complete` itself answered ok.
       const draft = await settleFieldAction(
-        () => deps.createDraft({ visitId: deps.visitId, summary: null, idempotencyKey: deps.mintKey() }),
+        // GUARD-NO-PILEUP: a second command with its own page read; started after the first answer, so tracked on its own.
+        () => (hooks.track ? hooks.track(createDraft) : createDraft()),
         "Bericht konnte nicht angelegt werden.",
       );
       return { ok: true, draft };
@@ -79,12 +82,12 @@ export async function runVisitAction(action: FieldAction, deps: VisitActionDeps)
       text: COMPLETE_DRAFT_INTERRUPTED_TEXT,
       reloadedText: COMPLETE_DRAFT_RELOADED_TEXT,
     });
-    hooks.refresh();
+    refreshAfterFailure(hooks);
     return outcome;
   }
   if (draft?.kind === "refused") {
     hooks.setError(`${DRAFT_REFUSED_PREFIX}${draft.error}`);
-    hooks.refresh();
+    refreshAfterFailure(hooks);
     return outcome;
   }
   // FIELD-57014a: the status commands and the draft revalidate /field, so their answer already carries the fresh page;

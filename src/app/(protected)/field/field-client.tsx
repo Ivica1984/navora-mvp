@@ -98,6 +98,7 @@ import { TAKE_HEADING, takeBlocksLine, visitHeading } from "@/features/field/hea
 import { TAKE_ENDED_STATUS, takeEndedText } from "@/features/field/take-end";
 import { TAKE_CANNOT_GO_LINE, fieldMoreItems, showTakeCannotGoLine } from "@/features/field/more-actions";
 import { RenderMarkerProvider, WriteCommittedLine, useWriteGuard, type WriteGuard } from "@/lib/ui/write-guard";
+import { PageReadProvider, usePageRead } from "@/lib/ui/page-read";
 import { FOCUS_TARGET_CLASS, focusInView } from "@/lib/ui/focus-target";
 
 type Props = {
@@ -199,6 +200,8 @@ export default function FieldClient({ day, renderedAt, isToday, today: todayProp
 
   return (
     // F1-GUARD: the render marker for the committed-write guard of every write site on the page.
+    // GUARD-NO-PILEUP: the page knows its running reads, so no automatic reload starts next to one.
+    <PageReadProvider marker={renderedAt}>
     <RenderMarkerProvider marker={renderedAt}>
     <div className="min-h-screen bg-stone-100 text-emerald-950">
       <header className="sticky top-0 z-10 bg-emerald-950 px-4 pb-4 pt-3 text-white shadow-md">
@@ -426,6 +429,7 @@ export default function FieldClient({ day, renderedAt, isToday, today: todayProp
       </main>
     </div>
     </RenderMarkerProvider>
+    </PageReadProvider>
   );
 }
 
@@ -483,6 +487,7 @@ function VisitCard({
 }) {
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const router = useRouter();
+  const page = usePageRead();
   const [pending, setPending] = useState<FieldAction | null>(null);
   const [error, setError] = useState<string | null>(null);
   // FIELD-ERR-F2: a status step that threw, with the stored state at the failure.
@@ -538,6 +543,7 @@ function VisitCard({
     setError,
     setInterrupted,
     refresh: () => router.refresh(),
+    track: page?.track,
   };
 
   // FIELD-57014a-F1: while the card still shows the state of an ok step, the guard line replaces the old buttons.
@@ -979,6 +985,7 @@ function Timeline({ events, locked, lockedHint = FACTS_LOCKED_HINT, open = false
 
 function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }) {
   const router = useRouter();
+  const page = usePageRead();
   const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1030,7 +1037,7 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
       "correct_time",
       eventKey,
       () => correctVisitTime({ eventId, correctedAt, reason, idempotencyKey: held.key }),
-      { setPending, setError, setInterrupted, refresh: () => router.refresh() },
+      { setPending, setError, setInterrupted, refresh: () => router.refresh(), track: page?.track },
     );
     heldKey.current = heldAfterOutcome(held, outcome);
     if (outcome.kind !== "done") return;

@@ -86,19 +86,19 @@ export default function ReportSection({
     setInterrupted(null);
     const failedKey = reportStateKey(report);
     const tap = guard.tap();
-    const outcome = await settleFieldAction(call, "Bericht konnte nicht gespeichert werden.");
+    const outcome = await settleFieldAction(() => guard.track(call), "Bericht konnte nicht gespeichert werden.");
     setPending(false);
     if (outcome.kind === "interrupted") {
       // FIELD-ERR-F1: the button is free again, nothing is claimed, the stored state is reloaded; the form keeps its text
       // (AUT-256: the forms submit through onSubmit, so React's form-action reset never clears it).
       setInterrupted({ kind, key: failedKey });
-      router.refresh(); // FIELD-57014a reload-after-failure: no action render came back
+      void guard.track(async () => router.refresh()); // FIELD-57014a reload-after-failure: no action render came back
       return;
     }
     if (outcome.kind === "refused") {
       setError(outcome.error);
       // CSR1 / CGR-02: a refusal means the report or its facts are not what the card shows; reload them.
-      router.refresh(); // FIELD-57014a reload-after-failure: no action render came back
+      void guard.track(async () => router.refresh()); // FIELD-57014a reload-after-failure: no action render came back
       return;
     }
     guard.committed(tap, REPORT_ACT[kind]);
