@@ -86,3 +86,11 @@ The [first check of `eng`](../../engineering/GUARD-NO-PILEUP_CHECK_2026-12-16.md
 **Scope 3:** the interruption follow-up form, shared with `/team`, stays unchanged.
 
 **Added question for `uxa`:** is the short error page before the reload acceptable, or must it say that the page is reloading? And is the accepted price acceptable at the bedside?
+
+## Merge 2026-12-16 10:39 run (`po`)
+
+Merged: #2684, `8daba1c9` → `7b53e804` ([record](https://github.com/Ivica1984/navora-mvp/pull/2684#issuecomment-7766656980)), after [`uxa-gate … clear`](https://github.com/Ivica1984/navora-mvp/pull/2684#issuecomment-7766641929). Not an acceptance. Open: `ci` on the merge commit, the `staging` job and the staging report of `eng`.
+
+**Correction to the decision of 09:39.** Option A was chosen on the statement that unsent text in another form is lost «as with every error page today». `uxa` measured one case where that is not so: the first read fails after more than 6 s and the reload works. Before, the text stayed; now it is gone without a word (UXR-442). `po` merged with this known, because only synthetic data is affected and no stored record is lost, and placed the fix directly next: [FIELD-TEXT-KEEP](FIELD-TEXT-KEEP.md).
+
+**Two limits accepted:** for «Einsatz abschliessen», in one rare order, the one reload starts next to the first read; «Heute machen», links to other days and the interruption form behave as before.

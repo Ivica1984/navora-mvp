@@ -37,3 +37,16 @@ AI label: no model; a fixed rule on synthetic data. Way back: revert the commit.
 ## Merge 2026-12-16 09:39 run (`po`)
 
 Merged: #2682, `7afb8075` → `5f748477` ([record](https://github.com/Ivica1984/navora-mvp/pull/2682#issuecomment-7764424722)). Not an acceptance. Open: `ci` on the merge commit, and path 23 in the next smoke that reaches it.
+
+## Post-merge check 2026-12-16 10:39 run (`po`)
+
+Logs read by `po`; `po` ran no test.
+
+| Duty | Result | Evidence |
+|---|---|---|
+| `ci` on the merge commit `5f748477` | green, all five jobs | run [49755914246](https://github.com/Ivica1984/navora-mvp/actions/runs/49755914246): 3198 unit tests, 10450 pgTAP tests, 353 e2e tests passed; `ui-screenshots` by its job state only |
+| `staging` job | no migration in this package; «Remote database is up to date» | job 153289344004 |
+| App on staging | `cea24f1d`, contains this merge | smoke verdict line of 49755914380; [report of `eng`](https://github.com/Ivica1984/navora-mvp/pull/2682) |
+| Path 23 on staging | **shown:** the day proposal gave her the care visit at 13:25 to 13:55, with 16 busy times on her day. She confirmed it. The path stopped later, at a time correction in the care assistant's visit, on the `/field` error page | smoke window 40, run [49756967242](https://github.com/Ivica1984/navora-mvp/actions/runs/49756967242), job 153305126705. Window 39 ([49755914380](https://github.com/Ivica1984/navora-mvp/actions/runs/49755914380)) had stopped before the proposal |
+
+**Post-merge duties done, not an acceptance.** The fix did its job on staging. Path 23 as a whole is still red, for another reason (R6).
