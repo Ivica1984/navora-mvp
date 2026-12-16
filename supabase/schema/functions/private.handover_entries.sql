@@ -8,8 +8,11 @@ CREATE OR REPLACE FUNCTION private.handover_entries(p_visit uuid, p_user uuid)
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  with card as (
-    select v.id, v.organization_id, v.case_id, v.team_id, c.assigned_team_id, r.since_at
+  -- FIELD-SINCE-FAST: the teams of p_user are read once per call, not once per row. The person is the parameter, not
+  -- the signed-in user: record_handover_shown passes the actor of the visit event.
+  with card as materialized (
+    select v.id, v.organization_id, v.case_id, v.team_id, c.assigned_team_id, r.since_at,
+           array(select m.team_id from public.team_memberships m where m.user_id = p_user) as teams
     from public.care_visits v
     join public.cases c on c.id = v.case_id and c.organization_id = v.organization_id
     cross join lateral private.handover_rule(v.id, p_user) r
@@ -18,7 +21,19 @@ AS $function$
                   where m.organization_id = v.organization_id and m.user_id = p_user)
       and private.user_in_team(v.team_id, p_user)
   ),
-  case_ok as (select * from card where private.user_in_team(assigned_team_id, p_user)),
+  case_ok as (select * from card where assigned_team_id = any(teams)),
+  -- Everyone who started a completed visit of this case. `materialized` keeps the check of the ended access below out of
+  -- this list; otherwise the planner runs it once per visit again.
+  starters as materialized (
+    select distinct e.actor_id
+    from card k
+    join public.care_visits sv on sv.case_id = k.case_id and sv.organization_id = k.organization_id
+    join public.visit_events e on e.visit_id = sv.id and e.event_type = 'started'
+    where e.actor_id is not null and sv.status = 'completed'
+  ),
+  gone as materialized (
+    select s.actor_id, private.access_ended_at(s.actor_id) as ended_at from starters s where private.access_ended(s.actor_id)
+  ),
   entries as (
     -- Observations and handovers from other visits (F4), current versions only.
     select 'observation' as kind, o.id::text as entry_id, o.recorded_at as at, sv.visit_date, sv.time_start,
@@ -27,7 +42,7 @@ AS $function$
     from card k
     join public.visit_observations o on o.case_id = k.case_id and o.organization_id = k.organization_id and o.visit_id <> k.id
     join public.care_visits sv on sv.id = o.visit_id
-    where o.recorded_at > k.since_at and private.user_in_team(o.team_id, p_user)
+    where o.recorded_at > k.since_at and o.team_id = any(k.teams)
       and not exists (select 1 from public.visit_observations s where s.supersedes_id = o.id)
     union all
     -- Care plan (J3): items added and retired (with reason), schedule changes (PLAN2; old → new from 0033 on).
@@ -35,19 +50,19 @@ AS $function$
            jsonb_build_object('service', i.service, 'category', i.category, 'minutes', i.planned_minutes,
                               'frequency', i.frequency, 'goal', i.goal)
     from card k join public.care_plan_items i on i.case_id = k.case_id and i.organization_id = k.organization_id
-    where i.created_at > k.since_at and private.user_in_team(i.team_id, p_user)
+    where i.created_at > k.since_at and i.team_id = any(k.teams)
     union all
     select 'care_plan_retired', i.id::text || ':retired', i.retired_at, null, null, private.member_code(k.team_id, i.retired_by, p_user),
            jsonb_build_object('service', i.service, 'category', i.category, 'reason', i.retire_reason)
     from card k join public.care_plan_items i on i.case_id = k.case_id and i.organization_id = k.organization_id
-    where i.retired_at > k.since_at and private.user_in_team(i.team_id, p_user)
+    where i.retired_at > k.since_at and i.team_id = any(k.teams)
     union all
     select 'care_plan_schedule', 'audit:' || a.id, a.occurred_at, null, null, private.member_code(k.team_id, a.actor_id, p_user),
            jsonb_build_object('service', i.service, 'changed', a.changed)
     from card k
     join public.care_plan_items i on i.case_id = k.case_id and i.organization_id = k.organization_id
     join public.audit_events a on a.table_name = 'care_plan_items' and a.entity_id = i.id and a.command = 'set_care_plan_schedule'
-    where a.occurred_at > k.since_at and private.user_in_team(i.team_id, p_user)
+    where a.occurred_at > k.since_at and i.team_id = any(k.teams)
     union all
     -- Visit plan changes with reasons (J3 change log). Changes the plan generator derives from a care-plan
     -- change are represented by that care-plan entry.
@@ -59,7 +74,7 @@ AS $function$
                               'reason', case when pc.change = 'released' then null else pc.reason end,
                               'responsible_absent', pc.responsible_absent)
     from card k join public.visit_plan_changes pc on pc.case_id = k.case_id and pc.organization_id = k.organization_id
-    where pc.change in ('moved', 'removed', 'released') and pc.changed_at > k.since_at and private.user_in_team(pc.team_id, p_user)
+    where pc.change in ('moved', 'removed', 'released') and pc.changed_at > k.since_at and pc.team_id = any(k.teams)
       and not (pc.actor_id = private.plan_system_actor() and coalesce(pc.reason, '') like 'care plan%')
     union all
     -- C1: pause, resume, close, reopen of the case.
@@ -75,7 +90,7 @@ AS $function$
     from card k
     join public.care_visits sv on sv.case_id = k.case_id and sv.organization_id = k.organization_id and sv.id <> k.id
     join public.visit_status_notes n on n.visit_id = sv.id
-    where n.created_at > k.since_at and private.user_in_team(sv.team_id, p_user)
+    where n.created_at > k.since_at and sv.team_id = any(k.teams)
     union all
     -- J6: primary nurse and deputy (audit trail, reason from the change log).
     select 'primary_nurse', 'audit:' || a.id, a.occurred_at, null, null, private.member_code(k.team_id, a.actor_id, p_user),
@@ -116,7 +131,7 @@ AS $function$
     from card k
     join public.quality_events q on q.case_id = k.case_id and q.organization_id = k.organization_id
     left join public.care_visits sv on sv.id = q.visit_id
-    where q.created_at > k.since_at and private.user_in_team(q.team_id, p_user) and q.visit_id is distinct from k.id
+    where q.created_at > k.since_at and q.team_id = any(k.teams) and q.visit_id is distinct from k.id
     union all
     -- DOOR1-7 (0073): a safety-alert value recorded since (category, value, note and source; who and when).
     select 'safety_alert', sa.id::text, sa.created_at, null, null, private.member_code(k.team_id, sa.actor_id, p_user),
@@ -129,18 +144,18 @@ AS $function$
     -- LEAVE1-5 / LEAVE1-12 (3): an open report of a performer whose access ended. A state, shown until the report
     -- is closed (not filtered by since_at); every team member who reads this card sees it. Kind and date only:
     -- never the return reason, never the access reason code.
-    select 'performer_access_ended', 'leave1:' || sv.id::text, private.access_ended_at(pm.user_id), sv.visit_date, sv.time_start,
-           private.member_code(k.team_id, pm.user_id, p_user),
+    select 'performer_access_ended', 'leave1:' || sv.id::text, g.ended_at, sv.visit_date, sv.time_start,
+           private.member_code(k.team_id, g.actor_id, p_user),
            jsonb_build_object('report_kind', o.kind,
-                              'access_ended_on', (private.at_zurich(private.access_ended_at(pm.user_id)))::date)
+                              'access_ended_on', (private.at_zurich(g.ended_at))::date)
     from card k
-    join public.care_visits sv on sv.case_id = k.case_id and sv.organization_id = k.organization_id
-    cross join lateral (select private.visit_performer(sv.id) as user_id) pm
-    cross join lateral private.open_reports_of(pm.user_id) o
-    where sv.status = 'completed' and private.access_ended(pm.user_id) and o.visit_id = sv.id
-      and private.user_in_team(sv.team_id, p_user)
+    cross join gone g
+    cross join lateral private.open_reports_of(g.actor_id) o
+    join public.care_visits sv on sv.id = o.visit_id and sv.case_id = k.case_id and sv.organization_id = k.organization_id
+    where sv.status = 'completed' and private.visit_performer(sv.id) = g.actor_id
+      and sv.team_id = any(k.teams)
   )
-  select * from entries order by at, entry_id
+  select * from entries order by at, entry_id, kind
 $function$;
 
 revoke all on function private.handover_entries(p_visit uuid, p_user uuid) from public, anon, authenticated, service_role;

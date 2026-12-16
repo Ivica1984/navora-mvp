@@ -18,7 +18,7 @@ begin
   if not found or v.case_id is null or not private.user_in_team(v.team_id, new.actor_id) then return null; end if;
   select * into r from private.handover_rule(v.id, new.actor_id);
   if r.rule is null then return null; end if;
-  select coalesce(jsonb_agg(jsonb_build_object('kind', x.kind, 'id', x.entry_id) order by x.at, x.entry_id), '[]'::jsonb)
+  select coalesce(jsonb_agg(jsonb_build_object('kind', x.kind, 'id', x.entry_id) order by x.at, x.entry_id, x.kind), '[]'::jsonb)
     into e from private.handover_entries(v.id, new.actor_id) x;
   insert into public.handover_shown (organization_id, visit_id, nurse_id, visit_event_id, rule, since_at, entries, entry_count)
   values (v.organization_id, v.id, new.actor_id, new.id, r.rule, r.since_at, e, jsonb_array_length(e));

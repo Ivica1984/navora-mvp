@@ -9,45 +9,57 @@ CREATE OR REPLACE FUNCTION private.handover_rule(p_visit uuid, p_user uuid)
  SET search_path TO ''
 AS $function$
 declare
-  v    public.care_visits%rowtype;
-  n    integer;
-  pv   public.care_visits%rowtype;
-  v_at timestamptz;
+  v       public.care_visits%rowtype;
+  pv      record;
+  n       integer;
+  v_teams uuid[];
+  v_since timestamptz;
 begin
   select * into v from public.care_visits where id = p_visit;
   if not found or v.case_id is null then return; end if;
   n := coalesce(private.handover_lookback(v.organization_id), 3);
 
-  -- The user's own last completed visit of this case (not this one, not after this day).
-  select x.* into pv from public.care_visits x
-  where x.case_id = v.case_id and x.id <> v.id and x.status = 'completed' and x.visit_date <= v.visit_date
-    and private.visit_performer(x.id) = p_user
-  order by x.visit_date desc, x.time_start desc nulls last limit 1;
-  if found then
-    select max(e.occurred_at) into v_at from public.visit_events e where e.visit_id = pv.id and e.event_type = 'completed';
-    return query select 'since_own_visit'::text,
-                        coalesce(v_at, private.at_zurich((pv.visit_date + coalesce(pv.time_end, time '23:59')))),
-                        pv.visit_date, n;
+  -- The user's own last completed visit of this case (not this one, not after this day). FIELD-SINCE-FAST: from the
+  -- newest backwards, and the search stops at the first visit she performed.
+  for pv in
+    select x.id, x.visit_date, x.time_start from public.care_visits x
+    where x.case_id = v.case_id and x.id <> v.id and x.status = 'completed' and x.visit_date <= v.visit_date
+    order by x.visit_date desc, x.time_start desc nulls last
+  loop
+    continue when (private.visit_performer(pv.id) = p_user) is not true;
+    -- Several own visits at the same date and time: the earliest start, so that no entry is lost (po 2026-12-16 13:41).
+    select min(coalesce((select max(e.occurred_at) from public.visit_events e where e.visit_id = x.id and e.event_type = 'completed'),
+                        private.at_zurich((x.visit_date + coalesce(x.time_end, time '23:59'))))) into v_since
+    from public.care_visits x
+    where x.case_id = v.case_id and x.id <> v.id and x.status = 'completed' and x.visit_date = pv.visit_date
+      and x.time_start is not distinct from pv.time_start and private.visit_performer(x.id) = p_user;
+    return query select 'since_own_visit'::text, v_since, pv.visit_date, n;
     return;
-  end if;
+  end loop;
 
-  -- Never visited: the n-th most recent completed visit of the case on the user's teams.
-  select x.* into pv from public.care_visits x
+  -- Never visited: the n-th most recent completed visit of the case on the user's teams. The teams are read once; the
+  -- person is p_user, not the signed-in user (record_handover_shown passes the actor of the visit event).
+  v_teams := array(select m.team_id from public.team_memberships m where m.user_id = p_user);
+  select x.id, x.visit_date, x.time_start into pv from public.care_visits x
   where x.case_id = v.case_id and x.id <> v.id and x.status = 'completed' and x.visit_date <= v.visit_date
-    and private.user_in_team(x.team_id, p_user)
+    and x.team_id = any(v_teams)
   order by x.visit_date desc, x.time_start desc nulls last
   offset greatest(n - 1, 0) limit 1;
   if not found then
     -- fewer than n: the oldest one
-    select x.* into pv from public.care_visits x
+    select x.id, x.visit_date, x.time_start into pv from public.care_visits x
     where x.case_id = v.case_id and x.id <> v.id and x.status = 'completed' and x.visit_date <= v.visit_date
-      and private.user_in_team(x.team_id, p_user)
+      and x.team_id = any(v_teams)
     order by x.visit_date, x.time_start nulls first limit 1;
   end if;
   if found then
-    select min(e.occurred_at) into v_at from public.visit_events e where e.visit_id = pv.id;
-    return query select 'last_visits'::text,
-                        coalesce(v_at, private.at_zurich(pv.visit_date::timestamp)), pv.visit_date, n;
+    -- Several visits at that date and time: the earliest start, as above.
+    select min(coalesce((select min(e.occurred_at) from public.visit_events e where e.visit_id = x.id),
+                        private.at_zurich(x.visit_date::timestamp))) into v_since
+    from public.care_visits x
+    where x.case_id = v.case_id and x.id <> v.id and x.status = 'completed' and x.visit_date = pv.visit_date
+      and x.time_start is not distinct from pv.time_start and x.team_id = any(v_teams);
+    return query select 'last_visits'::text, v_since, pv.visit_date, n;
     return;
   end if;
 
