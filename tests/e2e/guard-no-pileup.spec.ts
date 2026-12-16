@@ -12,7 +12,11 @@ import { expect, test, type Locator, type Page, type Request } from "@playwright
 // the role's statement timeout (8 s) or with the lock, so it always outlasts the 6 s of the guard.
 // A read that «ended with the old state» is made by taking the page out of the command's answer (`answersWithoutPage`).
 //
-// Fixture: local Supabase only (port 54322), three own visits today in Testorganisation C. Synthetic only.
+// A read that fails is made by locking `public.visit_observations`: /field reads it and throws without it (`57014` after
+// 8 s), and «Pause» does not write it. The error page of /field then reloads once by itself, only after a saved step
+// (PO decision 2026-12-16 09:50, option A).
+//
+// Fixture: local Supabase only (port 54322), five own visits today in Testorganisation C. Synthetic only.
 const NURSE = "teamc.test@navora.test";
 const PASSWORD = "navora-local-only";
 const ORG_C = "00000000-0000-4000-b000-000000000013";
@@ -23,9 +27,13 @@ const VISITS = {
   slow: { id: "00000000-0000-4000-a000-0000000f1a10", start: "06:00", end: "06:25" },
   old: { id: "00000000-0000-4000-a000-0000000f1a11", start: "00:10", end: "00:30" },
   two: { id: "00000000-0000-4000-a000-0000000f1a12", start: "02:36", end: "02:44" },
+  failsOnce: { id: "00000000-0000-4000-a000-0000000f1a13", start: "04:17", end: "04:27" },
+  failsTwice: { id: "00000000-0000-4000-a000-0000000f1a14", start: "04:57", end: "04:59" },
 };
 type Visit = (typeof VISITS)[keyof typeof VISITS];
 const NOTE_TEXT = "Synthetisch: zweiter Ort auf der Seite (GUARD-NO-PILEUP).";
+const PAUSE = "Pause";
+const PAUSED = "Pausiert";
 const LOCK_SECONDS = 15;
 const LOCK_TAG = "guard-no-pileup-lock";
 const DB_URL = process.env.E2E_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
@@ -54,15 +62,15 @@ function seed(visit: Visit) {
     commit;`);
 }
 
-/** A second session that holds the lock for LOCK_SECONDS; resolves once the lock is taken. */
-async function holdLock(): Promise<ChildProcess> {
+/** A second session that holds the lock on `table` for `seconds`; resolves once the lock is taken. */
+async function holdLock(table = "public.quality_event_types", seconds = LOCK_SECONDS): Promise<ChildProcess> {
   if (!LOCAL_DB.test(DB_URL)) throw new Error("GUARD-NO-PILEUP fixture: only the local Supabase database (port 54322)");
   const child = spawn("psql", [DB_URL, "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-c",
-    `set application_name = '${LOCK_TAG}'; begin; lock table public.quality_event_types in access exclusive mode;
-     select pg_sleep(${LOCK_SECONDS}); commit;`], { stdio: "ignore" });
+    `set application_name = '${LOCK_TAG}'; begin; lock table ${table} in access exclusive mode;
+     select pg_sleep(${seconds}); commit;`], { stdio: "ignore" });
   for (let i = 0; i < 50; i += 1) {
     const held = psql(`select count(*) from pg_locks l join pg_stat_activity a on a.pid = l.pid
-                       where a.application_name = '${LOCK_TAG}' and l.relation = 'public.quality_event_types'::regclass and l.granted`);
+                       where a.application_name = '${LOCK_TAG}' and l.relation = '${table}'::regclass and l.granted`);
     if (held !== "0") return child;
     await new Promise((r) => setTimeout(r, 100));
   }
@@ -228,5 +236,57 @@ test.describe("GUARD-NO-PILEUP: the page's own reload", () => {
       releaseLock();
       lock.kill();
     }
+  });
+
+  test("390 px: the first read fails after the 6 s: the error page reloads once and the cards are back", async ({ page }) => {
+    test.setTimeout(90_000);
+    const card = await openCard(page, VISITS.failsOnce);
+    const reloads = watch(page, isReload);
+    const lock = await holdLock("public.visit_observations", 40);
+    try {
+      const tappedAt = Date.now();
+      await card.getByRole("button", { name: PAUSE, exact: true }).click();
+      await expect(card.getByTestId("step-committed")).toBeVisible({ timeout: 5_000 });
+      await expect(page.getByTestId("route-error"), "the fixture: the first read failed").toBeVisible({ timeout: 25_000 });
+      expect(Date.now() - tappedAt, "the fixture: it failed after the guard's 6 s").toBeGreaterThan(6500);
+      releaseLock();
+      await expect(card.getByTestId("visit-status"), "the cards are back without a tap").toHaveText(PAUSED, { timeout: 20_000 });
+      await expect(page.getByTestId("route-error")).toHaveCount(0);
+      await page.waitForTimeout(3_000);
+      expect(reloads.size, "full reads the page started by itself").toBe(1);
+      expect(psql(`select count(*) from public.visit_events where visit_id = '${VISITS.failsOnce.id}' and to_status = 'paused'`), "stored once").toBe("1");
+    } finally {
+      releaseLock();
+      lock.kill();
+    }
+  });
+
+  test("390 px: the reload fails as well: the error page stays, no second try; without a saved step no try at all", async ({ page }) => {
+    test.setTimeout(150_000);
+    const card = await openCard(page, VISITS.failsTwice);
+    const reloads = watch(page, isReload);
+    const error = page.getByTestId("route-error");
+    const lock = await holdLock("public.visit_observations", 60);
+    try {
+      await card.getByRole("button", { name: PAUSE, exact: true }).click();
+      await expect(error, "the fixture: the first read failed").toBeVisible({ timeout: 25_000 });
+      await expect.poll(() => reloads.size, { timeout: 5_000, message: "the one automatic reload" }).toBe(1);
+      await expect.poll(() => [...reloads.values()].every((r) => r.end !== null), { timeout: 25_000 }).toBe(true);
+      await page.waitForTimeout(8_000);
+      expect(reloads.size, "no second automatic try").toBe(1);
+      await expect(error).toBeVisible();
+      await expect(error.getByRole("button", { name: "Erneut laden" })).toBeVisible();
+
+      // The page is opened anew while the read still fails: no step was saved in this view, so nothing reloads by itself.
+      await page.goto("/field");
+      await expect(error).toBeVisible({ timeout: 25_000 });
+      await page.waitForTimeout(3_000);
+      expect(reloads.size, "no automatic reload without a saved step").toBe(1);
+    } finally {
+      releaseLock();
+      lock.kill();
+    }
+    await error.getByRole("button", { name: "Erneut laden" }).click();
+    await expect(card.getByTestId("visit-status")).toHaveText(PAUSED, { timeout: 20_000 });
   });
 });
