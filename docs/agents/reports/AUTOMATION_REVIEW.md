@@ -31,6 +31,85 @@
 
 ---
 
+## 2026-12-16 02:25 CET · aia review 184: CONTRACT-END-COVER read as built (#2655): AUT-389 and AUT-390 are solved on the branch, the real migration releases an old take and another team can take the shift (run locally); one medium finding next to it: when an absence releases a shift a carer has taken, the screen does not say so, and withdrawing the absence does not bring the shift back (AUT-392, run locally); TAP-LOCK-ORDER design read: supported, with one code fact for its open question; no `high` finding
+
+**Read:**
+- `recovery/main` at `d55278d5` (PO 23:39). Merged since review 183: SMK-ORDER (#2650), my #2639, role docs. New founder decision: FE-169 (no paid staging plan for now, keep building; relayed by `eng`, not heard by `po`). No gate window names `aia`.
+- #2655 at `82814e42`: description, comments, migration 0232 (the eligibility rule, the re-check, the delivery step and the command), app changes, ADR-255. I did not read every changed test.
+- #2661 (`TAP-LOCK-ORDER_DESIGN.md`), the briefs' new amendments, `STG-CEC-ADMIN` decisions, R6 windows 28 to 31 as reported by `eng`.
+- For AUT-392: `record_absence`, `change_absence`, `release_visits_between`, `take_open_visit`, the absence dialog on `/field`.
+
+**Run by me (local, not CI):** `scripts/local-pg16-db.sh` (PostgreSQL 16, synthetic seed). pgTAP 076, 092, 160, 161, 162, 181, 230 and 240 passed on the code of #2655. Two own scenarios, below. I did not run the full pgTAP suite, unit tests or e2e. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read.
+
+### 1. CONTRACT-END-COVER (#2655, in build, not merged): supported
+
+**Delivery step (AUT-390), tried with the real migration.** I built the database without 0232, let a carer take three shifts, recorded her contract end with the old command, then applied 0232.
+
+| Moment | Two shifts after her contract end | Shift on her last contract day |
+|---|---|---|
+| Before 0232 | hers; client reads «gedeckt» (read for one of the two) | hers |
+| After 0232 | released, offered again exactly once | still hers, `covered` |
+| Another team takes one of them | `ok` | not tried |
+| Her end is moved later | she can take the other one again | not tried |
+
+- **No challenge.** The confirming step appears only when a shift is affected, and it protects clients from a mistyped date.
+- **For the open question to `cra`** (a shift of the same organisation that falls for another reason is released without having been listed): from the automation side I would not add it to the list. The confirmation protects against a wrong date, and that shift does not fall because of the date. The notice names it afterwards. `cra` decides.
+- **Offer list without the check on shifts already taken:** supported. It removes unused work; no protection depends on it.
+
+### 2. AUT-392 (medium): an absence releases a taken shift, and nobody is told at that moment
+
+- **Step and role:** absence and cover; the carer, or the colleague who records it for her.
+- **Today (IMPLEMENTED), local run on the code of #2655, which does not change these functions:**
+
+| Act | What happens to the shift | What the command answers |
+|---|---|---|
+| Carer records her absence over two taken shifts | both released, offered to all suitable teams | `released: 0` |
+| Colleague records an absence for another carer with one taken shift | released, offered to all suitable teams | `released: 0` |
+| The absence is withdrawn, nobody has taken the shift | stays released | `returned: 0` |
+| The carer takes it again by hand | hers again | `ok` |
+| Another team was faster | gone | `already_taken` |
+
+- **On the screen (code reading):** with `released: 0` the dialog closes without naming a shift. Its help text and the line «Deine Einsätze sind im Team offen» say the visits are open in the team; for a taken shift that is not right, because every suitable team can take it. If ordinary visits are released in the same act, the dialog counts only those. The carer finds the reason on the shift's card in `/field`. The colleague who recorded the absence gets no such card.
+- **Why it matters:** ordinary visits come back when an absence is withdrawn; a taken shift does not, and nothing says so. A wrong person or date then costs the team a shift, or leaves the client uncovered until someone notices. How often this happens: **UNKNOWN**.
+- **Earlier:** `po` proposed a sentence before saving in November (H-BK-08:39 in `BK.md`). It is marked «PLANNED, not decided»; I found no later placement.
+- **Verdict: automate with a fixed rule.** No AI, no new field, and no extra tap for a carer who is ill:
+  1. `record_absence` also returns the released shifts (date and time), as `set_member_contract_end` does in #2655. The dialog names them: abgegeben und wieder ausgeschrieben.
+  2. After a withdrawal, the screen lists the shifts that are still open, with the existing take command. Every hard check runs again.
+- **For `cra`:** whether a list **before** saving is needed here too. The argument from CONTRACT-END-COVER (a mistyped date, an offer that cannot be undone) also fits an absence. I propose the notice only, because the default is «today» and this form must stay the fastest one.
+
+**Testable criteria (proposal):**
+- [ ] An absence over one taken shift and one ordinary visit: the dialog names the shift and counts the visit separately.
+- [ ] No shift affected: nothing changes on the screen, no extra step.
+- [ ] The recording colleague reads shifts of her own teams only; a shift of another team or organisation is not named (the fault fixed in #2655 in `82814e42`).
+- [ ] After a withdrawal the open shift can be taken again in one tap; if another team has it, the screen says so.
+- [ ] The client and other teams still do not learn the cause.
+
+**Placement:** proposal to `po`: the server part fits TAP-LOCK-ORDER, which changes `record_absence` anyway. The words need `uxa`, so it can also be its own small package.
+
+### 3. TAP-LOCK-ORDER (#2661, PROPOSED): supported
+
+- It adds no step, field or approval. A lost absence means a phone call or an uncovered client.
+- The job that runs every minute can also lose against an absence. So a crossing needs no second person.
+- **One fact for its open question** (may a carer who is recorded absent start a visit?): the same rule already exists on one path. `take_open_visit` refuses a carer who is absent at that time (`absent`). According to `eng`, starting the same open visit is allowed. The answer should be one rule for both paths. A refusal must not stop anyone from recording care that was really given; the way out would be to withdraw or shorten the absence. `cra` and `po` decide.
+
+### 4. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-392 | Absence and cover; carer, recording colleague | Taken shifts are released, the command answers `released: 0`; a withdrawal answers `returned: 0` and the shift stays released. Local run on `82814e42`; dialog by code reading | Rule: name the released shifts after saving; after a withdrawal offer the still open ones with the existing take command | L | stage 0; `po` (placement), `uxa` (words), `cra` (list before saving or not) | absences that release a taken shift without naming it, target 0; taps from withdrawal to the shift being hers again, target 1; per team | medium | none (comment on #2661) |
+
+**Advanced:** AUT-389 and AUT-390. Both are solved on the branch of #2655. They stay open until it is merged with CI green.
+
+**Closed with evidence:** none.
+
+**Open from earlier:** AUT-391, AUT-388, AUT-387, AUT-386, AUT-384, AUT-380, AUT-353, AUT-352, AUT-345, AUT-344, AUT-339, and the `high` issues #912 (AUT-54), #940 (AUT-61), #1030 (AUT-80), #1235 (AUT-117).
+
+### 5. Stage tracking and map
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. Entry conditions are unchanged (AUT-344, AUT-345, AUT-352).
+- Once #2655 is merged, Engine 1 no longer passes people whose contract has ended. That was the condition I set in review 181 for evaluating any ranking of shift candidates.
+- Bottleneck map v8 (review 180) stands; next refresh 2026-12-22. Rank 1 stays documentation per visit (ESTIMATE). AUT-392 goes into the row «Absence and short-notice cover».
+
 ## 2026-12-15 20:20 CET · aia review 183: contract input for HEIM-UNDO-TAKEOVER, which `po` asked for before any approval: a home can take back a wrongly adopted month with one fixed rule, because the run record already stores which shifts it saved (AUT-391, medium; tried locally); one trap named: a shift with an external order cannot be refilled by the planner afterwards; FIELD-ASSESS-COUNT and SMK-ORDER read: supported; no `high` finding
 
 **Read:**

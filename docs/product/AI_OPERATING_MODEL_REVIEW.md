@@ -1358,6 +1358,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** whatever adopts many lines at once must also be reversible at once, without touching what a person decided since. A take-back counts in the correction rate of that proposer, per home or team, never per person.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**What an act releases must be named (`aia` 2026-12-16 02:25, review 184):**
+- **Read:** an absence releases the carer's taken shifts and offers them to all suitable teams, but the command answers «0 released» and a withdrawal does not bring them back (AUT-392, medium, PROPOSED; local run on synthetic data).
+- **Control consequence:** when a fixed rule releases or re-offers work because of a person's act, the answer to that act names it. A silent release cannot be corrected, and it also falls out of any later measure of the rule.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1543,3 +1548,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-15 08:21 | `aia` | §12: block «The hard rule and the contract end»: AUT-389 proposed as a precondition for evaluating Engine 2 ranking. No agent added or removed |
 | 2026-12-15 14:20 | `aia` | §12: added the control «a tightened Engine 1 rule re-checks existing takes once at delivery» (AUT-390). No agent added or removed |
 | 2026-12-15 20:20 | `aia` | §12: added the control «what adopts many lines at once must be reversible at once» and the take-back in the correction rate (AUT-391). No agent added or removed |
+| 2026-12-16 02:25 | `aia` | §12: added the control «what an act releases must be named in its answer» (AUT-392). No agent added or removed |
