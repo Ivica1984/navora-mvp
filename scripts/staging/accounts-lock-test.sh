@@ -6,11 +6,15 @@
 #   (3) a secret shorter than 12 characters: non-zero exit, nothing committed
 #   (4) without ACCOUNTS_LOCK_LOCAL_SEED: the keep-list guard aborts (the smoke accounts accept the seed password
 #       locally), non-zero exit, nothing committed — the staging workflow never sets the flag
-#   (5) after (1)–(4), (6) and (7): the database is as before (bans, seed passwords, sessions, refresh tokens)
+#   (5) after all other cases: the database is as before (bans, seed passwords, sessions, refresh tokens)
 #   (6) TEAM-1-F2: whitespace around a secret is removed before it is set (as staging-smoke trims it)
 #   (7) TEAM-1-F2 root cause: the stored password is exactly the secret, checked in plain SQL independently of \bind
 #       (accounts-lock-verify.sql), also with quote, backslash, colon, dollar and space in it; an 11-character secret
 #       fails the 12-character minimum
+#   (8) STG-CEC-ADMIN: without its secret adminbs.test is not created and kolleginbs.test is banned; a short secret or an
+#       e-mail held by another account creates nothing; with it both accounts exist with exactly that password
+#   (9) STG-CEC-ADMIN: accounts-create-cec.sql writes the same rows for kolleginbs.test as the seed, changes nothing when
+#       run again, refuses an organisation that is not a simulation, and leaves an existing account as it is
 # (1)–(3) set ACCOUNTS_LOCK_LOCAL_SEED=true: in the local seed every account, the smoke accounts included, has the seed
 # password, which navora-staging no longer has for the keep-list.
 # Usage: DB_URL=... accounts-lock-test.sh
@@ -21,7 +25,10 @@ STATE="select count(*) filter (where banned_until is not null and banned_until >
   || '/' || count(*) filter (where case when encrypted_password like '\$2%'
        then encrypted_password = extensions.crypt('navora-local-only', encrypted_password) else false end)
   || '/' || (select count(*) from auth.sessions) || '/' || (select count(*) from auth.refresh_tokens)
+  || '/' || (select count(*) from auth.users) || '/' || (select count(*) from public.organization_memberships)
   from auth.users"
+[ "$(psql "$DB_URL" -X -At -c "select count(*) from auth.users where email = 'adminbs.test@navora.test'")" = 0 ] \
+  || { echo "::error title=accounts-lock-test::adminbs.test already exists before the test"; exit 1; }
 before="$(psql "$DB_URL" -X -At -c "$STATE")"
 fail() { echo "::error title=accounts-lock-test::$1"; exit 1; }
 # Synthetic, random per run, never a real password.
@@ -87,6 +94,87 @@ if out="$(DB_URL=postgresql://hook-check.invalid/none ACCOUNTS_LOCK_LOCAL_SEED=t
 fi
 echo "accounts-lock-test (7) ok: the stored password is exactly the secret (checked without \\bind); 11 characters fail"
 
+# (8) STG-CEC-ADMIN. The synthetic password is checked in plain SQL through the hook, not via \bind.
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+cat > "$tmp/verify8.sql" <<'SQL'
+\getenv exp_adminbs ACCOUNTS_LOCK_EXPECT_ADMINBS
+select count(*) = 2 and bool_and(encrypted_password = extensions.crypt(:'exp_adminbs', encrypted_password)) as v_exact
+  from auth.users where email in ('adminbs.test@navora.test', 'kolleginbs.test@navora.test') \gset
+select string_agg(m.role || '@' || o.simulation, ',') as v_role, count(*) filter (where exists (
+         select 1 from public.team_memberships t where t.user_id = m.user_id)) as v_teams
+  from public.organization_memberships m join public.organizations o on o.id = m.organization_id
+ where m.user_id = (select id from auth.users where email = 'adminbs.test@navora.test') \gset
+\echo 'accounts-lock-verify: cec exact=' :v_exact ' admin role=' :v_role ' admin teams=' :v_teams
+SQL
+pw5="ci-$(openssl rand -hex 8) a'b\\c:d\$e\"f"
+out="$(DB_URL="$DB_URL" ACCOUNTS_LOCK_LOCAL_SEED=true APPLY=false STAGING_SMOKE_PW_ADMINBS="$pw5" \
+  ACCOUNTS_LOCK_VERIFY_SQL="$tmp/verify8.sql" ACCOUNTS_LOCK_EXPECT_ADMINBS="$pw5" "$HERE/accounts-lock.sh")" \
+  || fail "(8) dry run with the adminbs secret failed"
+grep -Eq '^ *adminbs\.test +\| new +\|.*\| own password *$' <<<"$out" || fail "(8) adminbs.test is not created with its own password"
+grep -Eq '^ *kolleginbs\.test +\|.*\| own password *$' <<<"$out" || fail "(8) kolleginbs.test is not «own password»"
+grep -q 'accounts-lock-verify: cec exact= t  admin role= admin@true  admin teams= 0' <<<"$out" \
+  || fail "(8) wrong password, role or team ($(grep 'accounts-lock-verify:' <<<"$out" || echo 'no verify line'))"
+out="$(DB_URL="$DB_URL" ACCOUNTS_LOCK_LOCAL_SEED=true APPLY=false STAGING_SMOKE_PW_ADMINBS= "$HERE/accounts-lock.sh")" \
+  || fail "(8) dry run without the adminbs secret failed"
+if grep -q 'adminbs\.test' <<<"$out"; then fail "(8) adminbs.test is created without its secret"; fi
+grep -Eq '^ *kolleginbs\.test +\|.*\| banned *$' <<<"$out" || fail "(8) kolleginbs.test without secret is not banned"
+if out="$(DB_URL="$DB_URL" ACCOUNTS_LOCK_LOCAL_SEED=true APPLY=true STAGING_SMOKE_PW_ADMINBS="ci-12345678" "$HERE/accounts-lock.sh" 2>&1)"; then
+  fail "(8) an 11-character adminbs secret was accepted"
+fi
+grep -q 'the adminbs secret is shorter than 12 characters' <<<"$out" || fail "(8) refused, but not by the length check"
+echo "accounts-lock-test (8) ok: the two accounts exist only with their secret and accept exactly that password"
+
+# (9) The create file alone, in one rolled-back transaction: the seed's kolleginbs.test is the expected result.
+cat > "$tmp/create9.sql" <<'SQL'
+\set ON_ERROR_STOP on
+\set QUIET on
+\pset tuples_only on
+begin;
+create temp view snap as
+select jsonb_build_object(
+  'user', (select to_jsonb(x) - '{encrypted_password,email_confirmed_at,confirmed_at,created_at,updated_at}'::text[] from auth.users x where x.id = u.id),
+  'identity', (select jsonb_agg(to_jsonb(x) - '{last_sign_in_at,created_at,updated_at}'::text[]) from auth.identities x where x.user_id = u.id),
+  'org', (select jsonb_agg(to_jsonb(x) - 'created_at') from public.organization_memberships x where x.user_id = u.id),
+  'team', (select jsonb_agg(to_jsonb(x) - 'created_at') from public.team_memberships x where x.user_id = u.id),
+  'profile', (select jsonb_agg(to_jsonb(x) - '{id,created_at,updated_at}'::text[]) from public.member_profiles x where x.user_id = u.id),
+  'evidence', (select jsonb_agg(to_jsonb(x) - '{id,seq,created_at}'::text[] order by x.requirement) from public.member_qualification_evidence x where x.user_id = u.id)) as s
+from auth.users u where u.email = 'kolleginbs.test@navora.test';
+create temp table seeded as select s from snap;
+set local session_replication_role = replica;  -- the evidence is append-only for everyone; this delete is rolled back
+delete from public.member_qualification_evidence where user_id = '00000000-0000-4000-a000-0000000009ec';
+delete from public.member_profiles where user_id = '00000000-0000-4000-a000-0000000009ec';
+delete from public.team_memberships where user_id = '00000000-0000-4000-a000-0000000009ec';
+delete from public.organization_memberships where user_id = '00000000-0000-4000-a000-0000000009ec';
+delete from auth.identities where user_id = '00000000-0000-4000-a000-0000000009ec';
+delete from auth.users where id = '00000000-0000-4000-a000-0000000009ec';
+set local session_replication_role = origin;
+select 'gone=' || (select count(*) from snap);
+\i :create_sql
+select 'same_as_seed=' || ((select s from snap) = (select s from seeded));
+select 'no_password=' || bool_and(encrypted_password = '') from auth.users where email in ('adminbs.test@navora.test', 'kolleginbs.test@navora.test');
+-- Left as it is: a membership removed later is not restored by the next run.
+delete from public.team_memberships where user_id = '00000000-0000-4000-a000-0000000009ec';
+create temp table counts as select (select count(*) from auth.users) u, (select count(*) from auth.identities) i,
+  (select count(*) from public.organization_memberships) o, (select count(*) from public.team_memberships) t, (select count(*) from public.member_qualification_evidence) e;
+\i :create_sql
+select 'second_run_unchanged=' || (c = row((select count(*) from auth.users), (select count(*) from auth.identities),
+  (select count(*) from public.organization_memberships), (select count(*) from public.team_memberships), (select count(*) from public.member_qualification_evidence))::record) from counts c;
+rollback;
+SQL
+create="$(cd "$HERE" && pwd)/accounts-create-cec.sql"
+out="$(psql "$DB_URL" -X -v create_sql="$create" -f "$tmp/create9.sql")" || fail "(9) the create file failed"
+for want in gone=0 same_as_seed=true no_password=true second_run_unchanged=true; do
+  grep -q "$want" <<<"$out" || fail "(9) expected $want, got: $(tr -s ' \n' ' ' <<<"$out")"
+done
+refused() { # $1 statement that spoils the precondition, $2 expected message
+  local o
+  if o="$(psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c 'begin' -c "$1" -f "$create" 2>&1)"; then fail "(9) not refused: $2"; fi
+  grep -q "$2" <<<"$o" || fail "(9) refused for another reason than «$2»: $o"
+}
+refused "update public.organizations set simulation = false where id = '00000000-0000-4000-b000-000000000019'" 'not a simulation'
+refused "update auth.users set email = 'adminbs.test@navora.test' where email = 'admin.test@navora.test'" 'belongs to another account'
+echo "accounts-lock-test (9) ok: same rows as the seed, a second run changes nothing, wrong preconditions are refused"
+
 after="$(psql "$DB_URL" -X -At -c "$STATE")"
-[ "$before" = "$after" ] || fail "(5) database changed: before $before, after $after (banned/seed/sessions/tokens)"
-echo "accounts-lock-test (5) ok: nothing committed ($after banned/seed/sessions/tokens)"
+[ "$before" = "$after" ] || fail "(5) database changed: before $before, after $after (banned/seed/sessions/tokens/users/memberships)"
+echo "accounts-lock-test (5) ok: nothing committed ($after banned/seed/sessions/tokens/users/memberships)"
