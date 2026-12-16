@@ -4,7 +4,7 @@ import Link from "next/link";
 import { afterCompleteHref, carriedLine } from "@/features/field/carried";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { completeVisit, departVisit, pauseVisit, resumeVisit, startVisit } from "@/features/visits/commands";
+import { departVisit, pauseVisit, resumeVisit, startVisit } from "@/features/visits/commands";
 import { moveVisitToToday } from "@/features/team/commands";
 import { getMoveLeavesFact } from "@/features/field/commands";
 import OverlapNote, { useOverlapNote } from "@/components/visits/OverlapNote";
@@ -66,9 +66,9 @@ import type { TakeInvoiceState } from "@/features/invoices/queries";
 import { openReportsText } from "@/features/admin/rules";
 import { REASON_LABEL as LIFECYCLE_REASON_LABEL, doorNoteText } from "@/features/lifecycle/rules";
 import { ACCESS_CATEGORY } from "@/features/door/rules";
-import { createReportDraft } from "@/features/field/report-commands";
-import { catchInterruption, correctionIntent, fieldStateKey, heldAfterOutcome, keyForIntent, reportStateKey, runFieldStep, type HeldIntentKey, type StepInterruption } from "@/features/field/action-failure";
-import { runVisitAction } from "@/features/field/visit-action";
+import { completeVisitWithReport } from "@/features/field/complete-command";
+import { catchInterruption, correctionIntent, fieldStateKey, heldAfterOutcome, keyForIntent, runFieldStep, type HeldIntentKey, type StepInterruption } from "@/features/field/action-failure";
+import { runVisitAction, type VisitActionDeps } from "@/features/field/visit-action";
 import InterruptedAlert from "./interrupted-alert";
 import CommittedLine, { useCommittedFocus, useCommittedGuard } from "./committed-line";
 import { committedAt, correctionGuardKey, type CorrectionTarget, type FieldCommitted } from "@/features/field/committed-guard";
@@ -156,12 +156,12 @@ type Props = {
   invoiceStates?: Record<string, TakeInvoiceState>;
 };
 
-const COMMANDS: Record<FieldAction, typeof startVisit> = {
+const COMMANDS: Record<FieldAction, VisitActionDeps["command"]> = {
   depart: departVisit,
   start: startVisit,
   pause: pauseVisit,
   resume: resumeVisit,
-  complete: completeVisit,
+  complete: completeVisitWithReport,
 };
 
 // Observations are possible from departure on (migration 0009 enforces the same).
@@ -556,7 +556,6 @@ function VisitCard({
 
   // FIELD-ERR-F2: the stored facts this card shows; a step that threw compares against them (CGR-297 (1)).
   const visitKey = fieldStateKey(visit.status, visit.suspended, visit.system_end_reason, visit.visit_date, visit.events);
-  const reportKey = reportStateKey(report);
   const stepHooks = {
     setPending: (on: boolean) => { if (!on) setPending(null); },
     setError,
@@ -577,10 +576,8 @@ function VisitCard({
     setPending(action);
     await runVisitAction(action, {
       command: COMMANDS[action],
-      createDraft: createReportDraft,
       visitId: visit.visit_id,
       stateKey: visitKey,
-      reportKey,
       // BK-e1c (PROPOSED, `uxa`): a completed carried visit is no longer listed on this day; go to its own day.
       afterCompleteHref: afterCompleteHref(visit),
       hooks: stepHooks,
@@ -714,7 +711,7 @@ function VisitCard({
         cancelRequested={moreAction === "cancel"} onCancelClosed={() => setMoreAction(null)}
       />
 
-      <InterruptedAlert interruption={interrupted} currentKey={interrupted?.scope === "report" ? reportKey : visitKey} className="mt-3" />
+      <InterruptedAlert interruption={interrupted} currentKey={visitKey} className="mt-3" />
 
       <CommittedLine committed={committedNow} className="mt-3" mountedRegion />
 

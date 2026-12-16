@@ -75,8 +75,7 @@ describe("runVisitAction sets the guard only after an ok answer", () => {
     let n = 0;
     const d: VisitActionDeps = {
       command: vi.fn(async () => ({ ok: true })),
-      createDraft: vi.fn(async () => ({ ok: true })),
-      visitId: "v1", stateKey: "visit-key", reportKey: "none", afterCompleteHref: null,
+      visitId: "v1", stateKey: "visit-key", afterCompleteHref: null,
       hooks, push, mintKey: () => `key-${++n}`, setCommitted, ...over,
     };
     return { d, hooks, push, setCommitted };
@@ -105,12 +104,14 @@ describe("runVisitAction sets the guard only after an ok answer", () => {
     expect(setCommitted).toHaveBeenLastCalledWith(committedAt("complete", "visit-key", false));
   });
 
-  it("complete ok, draft thrown or refused → guard without own reload (the caller reloads once already)", async () => {
-    for (const createDraft of [vi.fn(() => Promise.reject(new TypeError("x"))), vi.fn(async () => ({ ok: false, error: "nein" }))]) {
-      const { d, setCommitted, hooks } = deps({ createDraft });
-      await runVisitAction("complete", d);
-      expect(setCommitted).toHaveBeenLastCalledWith(committedAt("complete", "visit-key", false));
-      expect(hooks.refresh).toHaveBeenCalledTimes(1);
-    }
+  // FIELD-DRAFT-MISSING: replaces «draft thrown or refused → guard without own reload (the caller reloads once already)».
+  // The caller no longer reloads, because the one answer carries the page; so the guard keeps its one bounded reload.
+  it("complete ok without a draft → no reload of the caller, the guard keeps its one own reload; no navigation", async () => {
+    const command = vi.fn(async () => ({ ok: true, draft: { ok: false, error: "nein" } }));
+    const { d, setCommitted, hooks, push } = deps({ command, afterCompleteHref: "/field?datum=2026-12-08" });
+    await runVisitAction("complete", d);
+    expect(setCommitted).toHaveBeenLastCalledWith(committedAt("complete", "visit-key", true));
+    expect(hooks.refresh).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
   });
 });

@@ -172,26 +172,10 @@ export function stepReloadedText(kind: FieldStepKind): string {
   return `Die Verbindung war unterbrochen. ${STEP_AUTHORITY[kind].reloaded} ist neu geladen.`;
 }
 
-/**
- * PO amendment 09:39, decision 2: `complete` answered ok, the report draft call after it threw. «Einsatz beendet» is
- * allowed (stored and answered); whether the draft exists is not; the «Bericht anlegen» step stays on the card.
- */
-export const COMPLETE_DRAFT_INTERRUPTED_TEXT =
-  "Einsatz beendet. Ob der Bericht automatisch angelegt wurde, ist nicht bestätigt. Massgeblich ist der Bericht unten.";
-
-/** The draft case once the report below holds a newer stored state than at the failure. */
-export const COMPLETE_DRAFT_RELOADED_TEXT = "Einsatz beendet. Die Verbindung war unterbrochen. Der Bericht unten ist neu geladen.";
-
 /** A step that threw, and the stored state its section showed then. */
 export type StepInterruption = {
   kind: FieldStepKind;
   key: string;
-  /** Replaces the default «nicht bestätigt» text (the draft case after `complete`). */
-  text?: string;
-  /** Replaces the default reloaded text. */
-  reloadedText?: string;
-  /** Which stored state the key is taken from: the section's own (default) or the visit's report. */
-  scope?: "section" | "report";
 };
 
 /** The stored facts a section shows, as one comparable key (order-sensitive, JSON). */
@@ -201,8 +185,8 @@ export function fieldStateKey(...parts: unknown[]): string {
 
 /** Which text a section shows for an interruption, given its current stored state. */
 export function stepInterruptionMessage(interruption: StepInterruption, currentKey: string): { text: string; reloaded: boolean } {
-  if (interruption.key !== currentKey) return { text: interruption.reloadedText ?? stepReloadedText(interruption.kind), reloaded: true };
-  return { text: interruption.text ?? stepInterruptedText(interruption.kind), reloaded: false };
+  if (interruption.key !== currentKey) return { text: stepReloadedText(interruption.kind), reloaded: true };
+  return { text: stepInterruptedText(interruption.kind), reloaded: false };
 }
 
 /** The state setters of a section; injected so the same rule is tested without React. */

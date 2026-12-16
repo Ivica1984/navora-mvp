@@ -1,8 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import {
-  COMPLETE_DRAFT_INTERRUPTED_TEXT,
-  COMPLETE_DRAFT_RELOADED_TEXT,
   FIELD_STEP_KINDS,
   STEP_REFUSED_FALLBACK,
   correctionIntent,
@@ -106,10 +104,12 @@ describe("stepInterruptionMessage: the reloaded state replaces the «nicht best�
   it("a different stored state → the neutral text", () => {
     expect(stepInterruptionMessage(i, fieldStateKey("started", [{ type: "started" }]))).toEqual({ text: stepReloadedText("start"), reloaded: true });
   });
-  it("own texts of the draft case", () => {
-    const d: StepInterruption = { kind: "complete", key: "none", scope: "report", text: COMPLETE_DRAFT_INTERRUPTED_TEXT, reloadedText: COMPLETE_DRAFT_RELOADED_TEXT };
-    expect(stepInterruptionMessage(d, "none").text).toBe(COMPLETE_DRAFT_INTERRUPTED_TEXT);
-    expect(stepInterruptionMessage(d, "[\"r1\"]").text).toBe(COMPLETE_DRAFT_RELOADED_TEXT);
+  // FIELD-DRAFT-MISSING: replaces «own texts of the draft case». There is one request, so a lost answer after «Beenden» says
+  // what every other step says: nothing is claimed, and the reloaded card (status and report) counts.
+  it("a lost answer after «Beenden» uses the texts of every step", () => {
+    const d: StepInterruption = { kind: "complete", key: fieldStateKey("started") };
+    expect(stepInterruptionMessage(d, fieldStateKey("started")).text).toContain("Ob der Einsatz beendet wurde, ist nicht bestätigt.");
+    expect(stepInterruptionMessage(d, fieldStateKey("completed")).text).toBe("Die Verbindung war unterbrochen. Der Status oben ist neu geladen.");
   });
   it("fieldStateKey: undefined and null are the same stored fact; order counts", () => {
     expect(fieldStateKey(undefined, 1)).toBe(fieldStateKey(null, 1));
@@ -121,32 +121,33 @@ describe("runVisitAction: status buttons and the report draft after «Beenden» 
   function deps(over: Partial<VisitActionDeps> & { command: VisitActionDeps["command"] }) {
     const r = recorder();
     const push = vi.fn();
-    const createDraft = over.createDraft ?? vi.fn(async () => ({ ok: true }));
     let n = 0;
     const d: VisitActionDeps = {
-      visitId: "v1", stateKey: "visit-key", reportKey: "none", afterCompleteHref: null,
-      hooks: r.hooks, push, mintKey: () => `key-${++n}`, setCommitted: vi.fn(), ...over, createDraft,
+      visitId: "v1", stateKey: "visit-key", afterCompleteHref: null,
+      hooks: r.hooks, push, mintKey: () => `key-${++n}`, setCommitted: vi.fn(), ...over,
     };
-    return { d, r, push, createDraft };
+    return { d, r, push };
   }
   const ACTIONS: FieldAction[] = ["depart", "start", "pause", "resume", "complete"];
 
-  it.each(ACTIONS)("%s throws → message without outcome, button free, reload, no draft asked, no navigation", async (action) => {
-    const { d, r, push, createDraft } = deps({ command: vi.fn(throwing), afterCompleteHref: "/field?datum=2026-11-29" });
+  it.each(ACTIONS)("%s throws → message without outcome, button free, reload, sent once, no navigation", async (action) => {
+    const command = vi.fn(throwing);
+    const { d, r, push } = deps({ command, afterCompleteHref: "/field?datum=2026-11-29" });
     await runVisitAction(action, d);
     expect(r.state().interrupted).toEqual({ kind: action, key: "visit-key" });
     expect(r.hooks.refresh).toHaveBeenCalledTimes(1);
     expect(r.log).toContain("pending:off");
-    expect(createDraft).not.toHaveBeenCalled();
+    expect(command).toHaveBeenCalledTimes(1);
     expect(push).not.toHaveBeenCalled();
   });
 
   it.each(ACTIONS)("%s refused → its text, reload (as before)", async (action) => {
-    const { d, r, createDraft } = deps({ command: vi.fn(async () => ({ ok: false, error: "Status passt nicht." })) });
+    const command = vi.fn(async () => ({ ok: false, error: "Status passt nicht." }));
+    const { d, r } = deps({ command });
     await runVisitAction(action, d);
     expect(r.state()).toEqual({ interrupted: null, error: "Status passt nicht." });
     expect(r.hooks.refresh).toHaveBeenCalledTimes(1);
-    expect(createDraft).not.toHaveBeenCalled();
+    expect(command).toHaveBeenCalledTimes(1);
   });
 
   it("each tap draws a new key (T10); the command gets the visit", async () => {
@@ -156,55 +157,58 @@ describe("runVisitAction: status buttons and the report draft after «Beenden» 
     expect(command).toHaveBeenCalledWith({ visitId: "v1", idempotencyKey: "key-1" });
   });
 
-  it("complete ok, draft throws → «Einsatz beendet. Ob der Bericht … nicht bestätigt», keyed on the report, no navigation, reload", async () => {
-    const { d, r, push } = deps({
-      command: vi.fn(async () => ({ ok: true })),
-      createDraft: vi.fn(throwing),
-      afterCompleteHref: "/field?datum=2026-11-29",
-    });
+  // FIELD-DRAFT-MISSING: the draft is made on the server, in the request of the completion. These three cases replace the
+  // ones that described a second call from the browser (draft throws, button waits for both calls, draft refused).
+  it("complete: the answer is lost → nothing is claimed, the stored state is read again, no navigation, nothing is sent twice", async () => {
+    const command = vi.fn(throwing);
+    const { d, r, push } = deps({ command, afterCompleteHref: "/field?datum=2026-11-29" });
     await runVisitAction("complete", d);
-    expect(r.state().interrupted).toEqual({
-      kind: "complete", key: "none", scope: "report", text: COMPLETE_DRAFT_INTERRUPTED_TEXT, reloadedText: COMPLETE_DRAFT_RELOADED_TEXT,
-    });
+    expect(r.state().interrupted).toEqual({ kind: "complete", key: "visit-key" });
     expect(r.state().error).toBeNull();
     expect(push).not.toHaveBeenCalled();
     expect(r.hooks.refresh).toHaveBeenCalledTimes(1);
     expect(r.log.indexOf("pending:off")).toBeGreaterThan(-1);
-    expect(COMPLETE_DRAFT_INTERRUPTED_TEXT).toMatch(/^Einsatz beendet\. Ob der Bericht automatisch angelegt wurde, ist nicht bestätigt\./);
+    expect(command).toHaveBeenCalledTimes(1);
   });
 
-  it("the button stays waiting until the draft call answered (no second «Beenden» between the two calls)", async () => {
+  it("the button stays waiting until the one answer for both steps is there (no second «Beenden» in between)", async () => {
     const order: string[] = [];
     const r = recorder();
     const { d } = deps({
-      command: vi.fn(async () => { order.push("complete"); return { ok: true }; }),
-      createDraft: vi.fn(async () => { order.push(r.log.includes("pending:off") ? "draft-after-free" : "draft-while-waiting"); return { ok: true }; }),
+      command: vi.fn(async () => {
+        order.push("complete");
+        await Promise.resolve();
+        order.push(r.log.includes("pending:off") ? "draft-after-free" : "draft-while-waiting");
+        return { ok: true, draft: { ok: true } };
+      }),
     });
     d.hooks = r.hooks;
     await runVisitAction("complete", d);
     expect(order).toEqual(["complete", "draft-while-waiting"]);
+    expect(r.log).toEqual(["pending:on", "pending:off"]);
   });
 
   it("complete ok, draft refused → the existing text, no navigation", async () => {
     const { d, r, push } = deps({
-      command: vi.fn(async () => ({ ok: true })),
-      createDraft: vi.fn(async () => ({ ok: false, error: "Kein Beginn erfasst." })),
+      command: vi.fn(async () => ({ ok: true, draft: { ok: false, error: "Kein Beginn erfasst." } })),
       afterCompleteHref: "/field?datum=2026-11-29",
     });
     await runVisitAction("complete", d);
     expect(r.state().error).toBe(`${DRAFT_REFUSED_PREFIX}Kein Beginn erfasst.`);
     expect(r.state().interrupted).toBeNull();
     expect(push).not.toHaveBeenCalled();
+    // The answer already carries the page with the missing report named; a reload would read it a second time.
+    expect(r.hooks.refresh).not.toHaveBeenCalled();
   });
 
-  // FIELD-57014a R1 (PO decision 2026-12-08 20:39): «else reload» became «else nothing»: `completeVisit` and
-  // `createReportDraft` revalidate /field, so the answer already carries the re-rendered page (a reload was a second render).
+  // FIELD-57014a R1 (PO decision 2026-12-08 20:39): «else reload» became «else nothing»: the command behind
+  // «Einsatz abschliessen» revalidates /field, so the answer already carries the re-rendered page (a reload was a second render).
   it("complete and draft ok → navigation to the carried visit's own day (BK-e1c), else no client reload (FIELD-57014a)", async () => {
-    const a = deps({ command: vi.fn(async () => ({ ok: true })), afterCompleteHref: "/field?datum=2026-11-29" });
+    const a = deps({ command: vi.fn(async () => ({ ok: true, draft: { ok: true } })), afterCompleteHref: "/field?datum=2026-11-29" });
     await runVisitAction("complete", a.d);
     expect(a.push).toHaveBeenCalledWith("/field?datum=2026-11-29");
     expect(a.r.hooks.refresh).not.toHaveBeenCalled();
-    const b = deps({ command: vi.fn(async () => ({ ok: true })) });
+    const b = deps({ command: vi.fn(async () => ({ ok: true, draft: { ok: true } })) });
     await runVisitAction("complete", b.d);
     expect(b.push).not.toHaveBeenCalled();
     expect(b.r.hooks.refresh).not.toHaveBeenCalled();
@@ -240,7 +244,7 @@ describe("correction key per intent (amendment 09:39, decision 1, option a)", ()
 // action of these files is awaited bare any more (the fault this package removes).
 const DIR = "src/app/(protected)/field";
 const CALLERS: { file: string; commands: string[]; kinds: FieldStepKind[] }[] = [
-  { file: "field-client.tsx", commands: ["COMMANDS[action]", "createReportDraft", "recordObservation", "correctVisitTime", "moveVisitToToday"], kinds: ["observe", "correct_time", "move_today"] },
+  { file: "field-client.tsx", commands: ["COMMANDS[action]", "completeVisitWithReport", "recordObservation", "correctVisitTime", "moveVisitToToday"], kinds: ["observe", "correct_time", "move_today"] },
   { file: "visit-lifecycle.tsx", commands: ["cancelVisit", "endVisitNotCompleted", "recordNoShow", "recordNoShowOutcome"], kinds: ["cancel", "end_not_completed", "no_show", "no_show_outcome"] },
   { file: "quality-section.tsx", commands: ["recordQualityEvent", "setQualityEventStatus", "setQualityHold"], kinds: ["quality_event", "quality_status", "quality_hold"] },
   { file: "cover-section.tsx", commands: ["acceptCover", "withdrawCover"], kinds: ["accept_cover", "withdraw_cover"] },
