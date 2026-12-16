@@ -39,7 +39,7 @@ member() { echo "00000000-0000-4000-a0e4-00000000000$1"; }  # 3 to 6: access or 
 ALL="'$M1', '$M2', '$(member 3)', '$(member 4)', '$(member 5)', '$(member 6)', '$(member 7)', '$(member 8)', '$ADM'"
 C1=00000000-0000-4000-b0e4-0000000000c1
 psql_q() { psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 "$@"; }
-q() { psql "$DB_URL" -X -At -v ON_ERROR_STOP=1 -c "$1"; }
+q() { psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 -c "$1"; }
 START=$(q "select clock_timestamp()")
 SWITCH=$(q "select coalesce((select enabled::text from public.team_admission_settings where organization_id = '$ORG'), 'none')")
 tmp=$(mktemp -d)
@@ -208,11 +208,11 @@ SQL
 }
 new_case() { q "insert into public.cases (organization_id, name, first_name, last_name, region, status, urgency, assigned_team_id,
                   needs_assessment_done_at, medical_order_status)
-                values ('$ORG', 'Synth Abschluss', 'Synth', 'Abschluss', 'Basel', 'laufend', 'mittel', '$T1', now(), 'present') returning id" | head -1; }
+                values ('$ORG', 'Synth Abschluss', 'Synth', 'Abschluss', 'Basel', 'laufend', 'mittel', '$T1', now(), 'present') returning id"; }
 visit() {  # $1 case, $2 person, $3 day, $4 time, $5 id or '' → visit id
   q "insert into public.care_visits (id, organization_id, case_id, team_id, responsible_user_id, visit_date, time_start, services_provided,
        billable, status, planned_minutes_c) values (coalesce(nullif('${5:-}', '')::uuid, gen_random_uuid()), '$ORG', '$1', '$T1', '$2', date '$3', time '$4', array['Grundpflege'],
-       false, 'planned', 30) returning id" | head -1; }
+       false, 'planned', 30) returning id"; }
 stored() { q "select string_agg(right(responsible_user_id::text, 1), ',' order by ctid) from public.care_visits where case_id = '$1'"; }
 stored_case() {  # $1 day, $2 person, $3 time, $4 person, $5 time → a case with two visits, the first one stored first
   # close_case meets the rows in their physical order, and a table with free space may store a later row further ahead.
@@ -273,7 +273,7 @@ for gap in a:0.8 b:2.2; do  # the other command starts 0.5 s after the absence, 
   d=$(day $n); n=$((n + 1))
   v=$(q "insert into public.care_visits (organization_id, case_id, team_id, responsible_user_id, visit_date, time_start, services_provided,
            billable, status, planned_minutes_c) values ('$ORG', '$C1', '$T1', '$M1', date '$d', time '14:00', array['Grundpflege'],
-           false, 'planned', 30) returning id" | head -1)
+           false, 'planned', 30) returning id")
   absent "$d" "$d" "$s" > "$tmp/a" & sleep 0.5; tap "$v" "$d" > "$tmp/b"; wait
   # The values of «absence, then tap» one after the other, as today: a case visit without a person may be started by any
   # member of the team, also by the carer who is absent. Whether that is wanted is a question for `po` and `cra`.
@@ -365,7 +365,7 @@ check "closes (two cases at once)" "first $(short "$tmp/a"), second $(short "$tm
 d=$(day $n)
 v=$(q "insert into public.care_visits (organization_id, case_id, team_id, responsible_user_id, visit_date, time_start, time_end, services_provided,
          billable, status, planned_minutes_c) values ('$ORG', '$C1', '$T1', '$M1', date '$d', time '14:00', time '14:30', array['Grundpflege'],
-         false, 'planned', 30) returning id" | head -1)
+         false, 'planned', 30) returning id")
 q "begin; select pg_advisory_xact_lock(hashtextextended('order_take_member:$M1', 0)); select pg_sleep(1.5); commit" > /dev/null &
 sleep 0.4; tap "$v" "$d" > "$tmp/a" & sleep 0.9; moved "$v" "$d" > "$tmp/b"; wait
 check "moved (tap, reschedule)" "tap $(short "$tmp/a"), reschedule $(short "$tmp/b")" "tap ok, reschedule rejected" "$(case_state "$v")" "hers / on_the_way"
