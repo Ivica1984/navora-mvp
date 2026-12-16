@@ -552,3 +552,9 @@ Muster:
 - **Was war die technische Ursache?** `psql` ohne `-q` gibt nach der Zeile noch `INSERT 0 1` aus. `head -1` hat die Leitung dann oft schon geschlossen, und `pipefail` macht daraus einen Abbruch.
 - **Die verbindliche Lösungsregel ab jetzt:** In `scripts/db-concurrency` liest `psql -q -At` genau die gewünschte Zeile; kein `| head` hinter `psql`.
 - **Abgesichert durch:** `q()` in `scripts/db-concurrency/tap-lock-order.sh` (je drei Läufe mit gleichem Ergebnis).
+
+### [2026-12-16 / TAP-LOCK-ORDER-F1 #2673, `ci`-Job 153196223276 (`db`)] Gelernte Lektion: Wer eine gespeicherte Reihenfolge braucht, schreibt die Zeilen in einer Anweisung
+- **Was war das Fehlerbild?** `tap-lock-order.sh` brach im Fall «closes» ab: «no case with the stored order». Auf dem Stand davor war derselbe Fall mit gleichem Code grün.
+- **Was war die technische Ursache?** Die Testvorbereitung schrieb zwei Zeilen über zwei Verbindungen. PostgreSQL schickt jede neue Verbindung reihum zur nächsten Seite mit freiem Platz. Gibt es genau zwei solche Seiten, landen die Zeilen entweder immer richtig oder immer falsch herum, und zwanzig Wiederholungen ändern nichts. Lokal an einer Hilfstabelle nachgestellt (0 von 20 richtig). Dass es im CI-Lauf genau so war, ist ein Schluss.
+- **Die verbindliche Lösungsregel ab jetzt:** Braucht ein Test eine bestimmte Speicherreihenfolge, schreibt er alle Zeilen in einer einzigen Anweisung mit `order by` und prüft danach `ctid`.
+- **Abgesichert durch:** `stored_case()` und `two_visits()` in `scripts/db-concurrency/tap-lock-order.sh`.

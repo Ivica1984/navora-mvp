@@ -237,9 +237,15 @@ visit() {  # $1 case, $2 person, $3 day, $4 time, $5 id or '' → visit id
 stored() { q "select string_agg(right(responsible_user_id::text, 1), ',' order by ctid) from public.care_visits where case_id = '$1'"; }
 stored_case() {  # $1 day, $2 person, $3 time, $4 person, $5 time → a case with two visits, the first one stored first
   # close_case meets the rows in their physical order, and a table with free space may store a later row further ahead.
+  # One statement for both rows: with a connection per row, each new one is sent to the next page with free space, and with
+  # two such pages the rows landed in the wrong order 20 times out of 20 (db job 153196223276).
   local c i
   for i in $(seq 1 20); do
-    c=$(new_case); visit "$c" "$2" "$1" "$3" > /dev/null; visit "$c" "$4" "$1" "$5" > /dev/null
+    c=$(new_case)
+    psql_q -c "insert into public.care_visits (organization_id, case_id, team_id, responsible_user_id, visit_date, time_start, services_provided,
+        billable, status, planned_minutes_c)
+      select '$ORG', '$c', '$T1', x.who, date '$1', x.t, array['Grundpflege'], false, 'planned', 30
+      from (values (1, '$2'::uuid, time '$3'), (2, '$4'::uuid, time '$5')) x (n, who, t) order by x.n"
     if [ "$(stored "$c")" = "${2: -1},${4: -1}" ]; then echo "$c"; return; fi
     q "delete from public.care_visits where case_id = '$c'" > /dev/null
   done
@@ -291,10 +297,11 @@ two_visits() {  # $1 case, $2 person, $3 day, $4 pair number, $5 and $6 times of
   hi=$(printf '00000000-0000-4000-c0e4-0000000%03d02' "$4"); lo=$(printf '00000000-0000-4000-c0e4-0000000%03d01' "$4")
   # Without a time of day the rows are read in their stored order, and free space may reverse it: repeat until it fits.
   for i in $(seq 1 20); do
-    visit "$1" "$2" "$3" 08:00 "$hi" > /dev/null; visit "$1" "$2" "$3" 10:00 "$lo" > /dev/null
     psql_q -c "set session_replication_role = replica;
-      update public.care_visits set time_start = nullif('$5', '')::time, planned_minutes_b = 20 where id = '$hi';
-      update public.care_visits set time_start = nullif('$6', '')::time, planned_minutes_b = 20 where id = '$lo'"
+      insert into public.care_visits (id, organization_id, case_id, team_id, responsible_user_id, visit_date, time_start, services_provided,
+        billable, status, planned_minutes_b, planned_minutes_c)
+      select x.id, '$ORG', '$1', '$T1', '$2', date '$3', x.t, array['Grundpflege'], false, 'planned', 20, 30
+      from (values (1, '$hi'::uuid, nullif('$5', '')::time), (2, '$lo'::uuid, nullif('$6', '')::time)) x (n, id, t) order by x.n"
     if [ "$(q "select (select ctid from public.care_visits where id = '$hi') < (select ctid from public.care_visits where id = '$lo')")" = t ]; then
       echo "$hi $lo"; return; fi
     q "delete from public.care_visits where id in ('$hi', '$lo')" > /dev/null
