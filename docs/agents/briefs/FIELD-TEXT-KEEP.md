@@ -69,3 +69,39 @@ After `Paket prüfbereit:` on a stable green head (FE-089 (2)), one window:
 ## Vision check (FE-070 (7), short)
 
 A carer does not write the same thing twice at the bedside, and an observation is not lost unnoticed. No new step, no role, no approval.
+
+## Gate and merge, 2026-12-16 13:39 run (`po`)
+
+Merged as `f9911584` (#2690, head `54155022`, [record](https://github.com/Ivica1984/navora-mvp/pull/2690#issuecomment-7771304282)). Gates on this head: [`cra-gate … clear`](https://github.com/Ivica1984/navora-mvp/pull/2690#issuecomment-7771063400), [`uxa-gate … clear`](https://github.com/Ivica1984/navora-mvp/pull/2690#issuecomment-7771280141), simulation only. `po` read the product diff and the job logs and ran no test. **Not an acceptance.**
+
+| Criterion | Result on the head | Evidence |
+|---|---|---|
+| Note back after the error page; also after «Erneut laden» | met | e2e, 2 cases |
+| Open report text and her notes | met | e2e |
+| Never at the wrong client, never for another person | met in this package; an older gap with two tabs is CGR-372 | e2e; `cra` |
+| Visit gone or closed for writing: not sent, named | met | e2e |
+| No browser storage, address or log | met | e2e, unit |
+| Sent text does not come back, nothing is sent by itself | met | e2e, unit |
+| Words follow the saved step of this page | met, except two saved steps (UXR-446) | e2e; `uxa` |
+| No second read next to the automatic one | met | e2e |
+| No assertion removed or loosened | met | no existing test file changed |
+
+**Known limits accepted for the simulation:** the four of the [ready report](https://github.com/Ivica1984/navora-mvp/pull/2690#issuecomment-7770275843).
+
+**Follow-ups, all before real persons, none a merge condition:**
+
+- **FIELD-NO-NET** (UXR-444, #2694, high): without a connection, «Erneut laden» and «Beobachtung speichern» leave the page and delete her text.
+- **FIELD-TEXT-KEEP-F1**: CGR-370 (input record stored twice), CGR-371 («noch nicht gespeichert» although a first try may be stored), CGR-372 (two tabs, two persons), CGR-302 where text comes back after the error page, UXR-445 with UXR-443, UXR-446, UXR-447, UXR-448.
+
+`aia` added [input for both](https://github.com/Ivica1984/navora-mvp/issues/2694#issuecomment-7772193893): two more forms whose button stays locked when the connection breaks (AUT-396, FIELD-NO-NET), and one repeat key per form and content for all text forms (AUT-395, FIELD-TEXT-KEEP-F1). Both go into the contracts when they are written; `cra` reviews the key rule.
+
+## Post-merge check, 2026-12-16 13:39 run (`po`)
+
+| Duty | Result | Evidence |
+|---|---|---|
+| `ci` on the merge commit `f9911584` | green, all five jobs | run [49801264737](https://github.com/Ivica1984/navora-mvp/actions/runs/49801264737): 10450 pgTAP, 366 e2e and 25 screenshot tests passed |
+| `staging` job | no migration in this package; «Remote database is up to date» | job 153450908220 |
+| App on staging | `4b7dadbe`, contains this merge, live since 13:56 CET | Render deploy dep-dch8jq654loc738d5o00 |
+| Staging smoke on the merge commit | red in path 2 on the `/field` error page, R6 window 43. Four reads hit the time limit within half a second (`57014`), the list of her visits among them. This package changes no query | run [49801264736](https://github.com/Ivica1984/navora-mvp/actions/runs/49801264736), Render log 13:23:33 UTC |
+| Next smoke, on `4b7dadbe` | red in path 23, R6 window 44: 17 passed. A visit was completed without its report draft; whether this package plays a part is UNKNOWN. Follow-up [FIELD-DRAFT-MISSING](FIELD-DRAFT-MISSING.md) | run [49801354420](https://github.com/Ivica1984/navora-mvp/actions/runs/49801354420) |
+| Staging report of `eng` | received; flow **not** executed on staging, because a failed read cannot be ordered there | [report](https://github.com/Ivica1984/navora-mvp/pull/2690#issuecomment-7773016852) |

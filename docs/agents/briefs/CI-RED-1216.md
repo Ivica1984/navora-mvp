@@ -22,6 +22,7 @@ When a database function called by a page is answered with an error that carries
 
 - [ ] Red first: a gateway answer without a database code (for example 502) leaves function name and status in the log.
 - [ ] An answer that breaks off while it is being read is told apart from a complete one, or `eng` says why that is not possible.
+- [ ] An answer with status 200 that is complete but not readable is logged as its own case (added by `po`, 2026-12-16 13:39 run, on the [proposal of `eng`](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7768681958)).
 - [ ] Negative: no message text, address, parameter, name or id of a person, team or visit in the line.
 - [ ] Negative: an answer with a database code (`57014`, `42501`) is logged as today, not twice.
 - [ ] Nothing is repeated that is not repeated today; what the page shows is unchanged.
