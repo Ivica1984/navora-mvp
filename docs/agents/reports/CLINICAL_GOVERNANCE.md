@@ -16,6 +16,53 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-16 21:45 CET: gate on **#2716** FIELD-NO-NET (without a connection, `/field` stays open and keeps her text), head `2fb57e3b413bd09d3888cdacdb9e6e7545e2c1f4`
+
+Gate start by `po` (comment 7785106254, 21:40; block TEAM, FE-153). Contract: `docs/agents/briefs/FIELD-NO-NET.md` with its amendment of 20:45. My gate comment: 7785205190. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the brief, ADR-263, the ready report (7784487217), the whole source diff, the e2e file, `SignalBanner.tsx`, `banner-state.ts` and `record_safety_alert_value` (0073).
+
+**CI on the head** (run 49890611998): all six jobs `success`. From the `e2e` log: 385 passed, with all twelve new cases. The other jobs by conclusion only.
+
+**Run by me** (not CI, not committed): five unit files, 196 passed; short cases on `createReach` and `createUnsentText`. I ran no e2e or pgTAP and opened no screenshots.
+
+### Questions and answers
+
+**(1) Can she still store an entry twice? Yes, but only by saving again against two warnings** (card and field). After the reload the entry is in the list, the text stays marked, and nothing is sent by itself. The technical stop is still missing (AUT-395).
+
+**(2) «Nicht erreichbar» read as «nicht gespeichert»: no such sentence found for a step on the card.** One more case of CGR-371: if the answer to «In die Zusammenfassung übernehmen» is lost and she then reloads, her notes come back with «Er ist noch nicht gespeichert», although the input record may be stored. From reading.
+
+**(3) CGR-375 and CGR-376: met on this head,** with CGR-378 as a path the tests do not cover.
+
+**(4) Safety alert value sent again: enough for the simulation.** The same value twice adds a history row and changes nothing on screen. For real persons: CGR-379.
+
+**(5) Safety signals on the old page.** The signals at the top are read every 30 seconds and mark themselves after a failed read; for up to about 60 seconds they can look current, as before. The safety alert values on the cards are marked only by the line above the cards. If she taps nothing, the cards get no mark, as before.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-378** | «Nicht aktuell» goes without a new read | **advisory**; S2, before real persons | Any other render ends the old state, also an older one. If she changed the day before the connection broke, the browser's back button can show the earlier day from memory, without the line. The signals at the top mark themselves; the cards do not | `src/features/field/reach.ts` (`rendered`); own case: an older render removes the mark. The path in the browser is from reading, not tried | Only a newer render ends the mark. Unit: render 1, render 2, no answer, render 1 again: still old. e2e: change the day, go offline, tap a step, go back: the line is there |
+| **CGR-379** | A safety alert value sent again from an old page | **advisory**; S2, before real persons | It can replace a newer value of a colleague on the card: she records «ja», the carer sends her older «nein» again, the card shows «nein». The colleague's entry stays in the database. Possible before; the free button on an old page makes it easier | `record_safety_alert_value` (0073:199-241) does not check the value she saw; `field_safety_alerts` shows the last one stored; `SafetyAlertForm.tsx`. From reading | Send the value she saw along; if a newer one is stored, the server does not save and shows it. pgTAP with two persons; e2e with a lost answer |
+
+**Findings closed on this head** (effective with the merge):
+- **CGR-375:** `stepInterruptionView`, `reportInterruptionView` (`action-failure.ts`), `unsure` (`unsent-text.ts`); e2e A and L.
+- **CGR-376:** `PageOldLine` (`src/lib/ui/reach.tsx`); e2e A, C, D, F. Rest: CGR-378.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2716 FIELD-NO-NET | `2fb57e3b` | `cra-gate: #2716 2fb57e3b413bd09d3888cdacdb9e6e7545e2c1f4 clear` («Simulation, synthetic data»). Valid for exactly this head. |
+
+### Decisions requested
+
+- `po`: place CGR-378 and CGR-379 before real persons; add the new case of CGR-371 to FIELD-TEXT-KEEP-F1.
+
+---
+
 ## 2026-12-16 20:25 CET: early review of the **FIELD-NO-NET** contract, and the answer `po` left open for **TEAM-DEGRADE**
 
 Scheduled run, no gate window open. Read on `recovery/main` `da99ec23` and on the PO PR #2711 (`bec636a6`), which holds the brief. `eng` has claimed FIELD-NO-NET (#2694, 20:10), so these points come before the build and are not added at the gate. Not a clinical approval for real care (D-27).
