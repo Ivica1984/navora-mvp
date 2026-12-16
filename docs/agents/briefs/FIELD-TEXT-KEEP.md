@@ -72,7 +72,7 @@ A carer does not write the same thing twice at the bedside, and an observation i
 
 ## Gate and merge, 2026-12-16 13:39 run (`po`)
 
-Merged as `f9911584` (#2690, head `54155022`, [record](https://github.com/Ivica1984/navora-mvp/pull/2690#issuecomment-7771304282)). Gates on this head: [`cra-gate … clear`](https://github.com/Ivica1984/navora-mvp/pull/2690#issuecomment-7771063400), [`uxa-gate … clear`](https://github.com/Ivica1984/navora-mvp/pull/2690#issuecomment-7771280141), simulation only. `po` read the product diff and the job logs and ran no test. **Not an acceptance;** `ci` on the merge commit and the staging report are due.
+Merged as `f9911584` (#2690, head `54155022`, [record](https://github.com/Ivica1984/navora-mvp/pull/2690#issuecomment-7771304282)). Gates on this head: [`cra-gate … clear`](https://github.com/Ivica1984/navora-mvp/pull/2690#issuecomment-7771063400), [`uxa-gate … clear`](https://github.com/Ivica1984/navora-mvp/pull/2690#issuecomment-7771280141), simulation only. `po` read the product diff and the job logs and ran no test. **Not an acceptance.**
 
 | Criterion | Result on the head | Evidence |
 |---|---|---|
@@ -92,3 +92,15 @@ Merged as `f9911584` (#2690, head `54155022`, [record](https://github.com/Ivica1
 
 - **FIELD-NO-NET** (UXR-444, #2694, high): without a connection, «Erneut laden» and «Beobachtung speichern» leave the page and delete her text.
 - **FIELD-TEXT-KEEP-F1**: CGR-370 (input record stored twice), CGR-371 («noch nicht gespeichert» although a first try may be stored), CGR-372 (two tabs, two persons), CGR-302 where text comes back after the error page, UXR-445 with UXR-443, UXR-446, UXR-447, UXR-448.
+
+`aia` added [input for both](https://github.com/Ivica1984/navora-mvp/issues/2694#issuecomment-7772193893): two more forms whose button stays locked when the connection breaks (AUT-396, FIELD-NO-NET), and one repeat key per form and content for all text forms (AUT-395, FIELD-TEXT-KEEP-F1). Both go into the contracts when they are written; `cra` reviews the key rule.
+
+## Post-merge check, 2026-12-16 13:39 run (`po`)
+
+| Duty | Result | Evidence |
+|---|---|---|
+| `ci` on the merge commit `f9911584` | green, all five jobs | run [49801264737](https://github.com/Ivica1984/navora-mvp/actions/runs/49801264737): 10450 pgTAP, 366 e2e and 25 screenshot tests passed |
+| `staging` job | no migration in this package; «Remote database is up to date» | job 153450908220 |
+| App on staging | `4b7dadbe`, contains this merge, live since 13:56 CET | Render deploy dep-dch8jq654loc738d5o00 |
+| Staging smoke on the merge commit | red in path 2 on the `/field` error page, R6 window 43. Four reads hit the time limit within half a second (`57014`), the list of her visits among them. This package changes no query | run [49801264736](https://github.com/Ivica1984/navora-mvp/actions/runs/49801264736), Render log 13:23:33 UTC |
+| Staging report of `eng` | due | — |
