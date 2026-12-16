@@ -16,6 +16,48 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-16 23:43 CET: gate on **#2722** EMPTY-FORM-GUARD (a form whose content could not be read is not offered), head `d840901bec6e9080384ebe413d0e3ecb2c927dfc`
+
+Gate start by `po` (23:39; block TEAM, FE-153). Contract: `docs/agents/briefs/EMPTY-FORM-GUARD.md`. My gate comment: 7788188386. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the brief, ADR-264, the ready report, the whole source diff, both new test files, and the database functions for the watched hours, the channel and the signals outside the app (0062, 0064, 0067, 0069, 0074, 0080).
+
+**CI on the head** (run 49907603611), from the job logs: 3359 unit, 10590 pgTAP, 394 e2e passed and 2 skipped, with the ten new cases and the control. `staging`, `codeql` and `ui-screenshots` by conclusion only. I ran no tests and opened no screenshots.
+
+### Questions and answers
+
+**(1) Lines for the watched hours and the channel: enough for this gate.** They claim no cause and do not say «off» or «no hours», and no wrong record can be saved from them. They do not say that the stored setting still applies (CGR-381).
+
+**(2) The two sentences of UXR-451: right against the database.** `set_watched_hours` replaces the whole week; on a day without hours Operations gets signals only in the app (`watched_inside`). A week without any hours does not move the look-ahead signal (`watched_raise_at`, pgTAP 064). For a single empty day the signal does come earlier, and the second sentence can be misread there (CGR-381).
+
+**(3) «Ausschalten» without the vendor list: the line does not tell the administrator that it stops for everyone.** The same is missing when everything loads, and was so before this package. Keeping the button is right: the signals stay in the app, and an untaken signal still goes to Operations after the set time (CGR-382).
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-380** | «Aktiv» although the channel is off | **advisory**; S2, before real persons and before the channel is first switched on; existed before #2722 | After the administrator switches the channel off, `/team` and `/settings` can still say «aktiv» for a member with a working device, and the line «Nicht alle erhalten Sicherheitssignale ausserhalb der App» can stay away. A nurse may rely on a message that no longer comes. `/settings` then says both «aktiv» and that the organisation has not switched it on | `team_push_status` and `my_push_state` (0064:201-236) check the device and the evaluator, not the channel; `push_active` (0062:265, 0074:191); `settings-client.tsx`; `team-client.tsx` (`OutsideDeliveryStatus`). From reading | «aktiv» only while `outside_channel_on` is true. pgTAP: active, channel off, then not active in both functions; e2e: `/team` shows the line |
+| **CGR-381** | Words for the watched hours | **advisory**; S3 | **(a)** After a failed read nothing says that the stored hours and the stored channel still apply. **(b)** «Ohne besetzte Zeiten wird dieses Signal nicht vorgezogen.» means the whole week; beside «Ein leerer Tag …» it can be read as one day, and for one day it is wrong | `src/features/push/rules.ts`; `watched_raise_at` (0064:77-97). From reading | With `uxa`. (a) One sentence that the stored setting does not change. (b) «Ist in der ganzen Woche keine Zeit erfasst, wird dieses Signal nicht vorgezogen.» Unit test on both texts |
+| **CGR-382** | Switching the channel off | **advisory**; S2, before real persons and before the channel is first switched on; existed before #2722 | One tap ends signals outside the app for all members, without saying so. Messages waiting to be sent are dropped, and the immediate step to Operations when nobody is reached outside the app no longer runs; the step after the set time stays. Without the vendor list she cannot switch it on again either | `outside-section.tsx`; `set_outside_push` and `outside_after_evaluate` (0062). From reading | Before the tap: ends signals outside the app for all members, in the app they stay; without the vendor list also that switching on again needs it. e2e for both states |
+
+No migration in the repository records a released vendor, so the channel cannot be switched on from the repository state today. I did not look at any live environment.
+
+**Findings closed:** none. The part of AUT-397 on `/work` and `/admin` is met on this head; it is the finding of `aia`.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2722 EMPTY-FORM-GUARD | `d840901b` | `cra-gate: #2722 d840901bec6e9080384ebe413d0e3ecb2c927dfc clear` («Simulation, synthetic data»). Valid for exactly this head. |
+
+### Decisions requested
+
+- `po`: place CGR-380 and CGR-382 before real persons and before the channel is first switched on; CGR-381 with `uxa`.
+
+---
+
 ## 2026-12-16 21:45 CET: gate on **#2716** FIELD-NO-NET (without a connection, `/field` stays open and keeps her text), head `2fb57e3b413bd09d3888cdacdb9e6e7545e2c1f4`
 
 Gate start by `po` (comment 7785106254, 21:40; block TEAM, FE-153). Contract: `docs/agents/briefs/FIELD-NO-NET.md` with its amendment of 20:45. My gate comment: 7785205190. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
