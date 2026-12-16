@@ -5348,3 +5348,10 @@ Full text, measurements and labels: [`STG-DB-57014_MEASUREMENT.md`](STG-DB-57014
 - **What disappears for people:** an error at the moment of reporting sick, and the second entry after it.
 - **Way back:** the previous function bodies and dropping the helper, in one migration. No stored data changes.
 - **AI label:** none; database locking.
+- **Addendum 2026-12-16, TAP-LOCK-ORDER-F1 (CGR-367, migration 0234; PROPOSED, branch `feature/tap-lock-order-f1`):** «rows by id» above is replaced.
+  - **Fault:** the minute job locks orders by start; the release of visits, the confirmation of proposals and the day plan lock visits by date and time. With two rows whose ids run against their time, each command held what the other needed next. 0233 made one of these crossings new (a lowered qualification against an end of access).
+  - **Decision:** `lock_member_commitments` locks orders by `starts_at, id` and visits by `visit_date, time_start, id`; `close_case` uses the same visit order. `release_visits_between` gets the id as last key, because visits may have no time of day. Without it the case «untimed» ends in a deadlock even with the other two changes.
+  - **Answer to the brief, scope 2:** yes, a ticked list of proposals crossed an absence, with both outcomes seen. The new order closes it; `plan3_confirm_lock` is unchanged.
+  - **Found on the way:** a closure of a case crossed a lowered qualification in the same way. Closed by the same change, case «downgrade close».
+  - **Still open:** a visit or take given to her between the two locks; a reschedule that releases one of her shifts; `institution_withdraw_gap_order`; `record_member_contract` (CONTRACT-SECOND-TEAM). New, by code reading only: `change_absence` sorts returned visits by date and time without the id, so two visits without a time could cross a case closure.
+  - **Way back:** the three previous function files in one migration.

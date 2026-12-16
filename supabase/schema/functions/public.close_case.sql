@@ -26,12 +26,12 @@ begin
   if c.id is null then return private.end_command('rejected'); end if;
   if c.lifecycle = 'closed' then return private.end_command('wrong_state'); end if;
 
-  -- TAP-LOCK-ORDER (CGR-360, ADR-256): the visits this closes, by id, then the persons on them, in one fixed order, before
-  -- the first note: the foreign key check of a note already locks its visit row, and the cancel below takes the person
-  -- locks (recheck_takes_trigger). So an absence, or the closure of another case of the same persons, waits its turn.
+  -- TAP-LOCK-ORDER (CGR-360, ADR-256): the visits this closes, by date and time like the other
+  -- paths (CGR-367), then the persons on them, in one fixed order, before the first note: the foreign key check of a note
+  -- already locks its visit row, and the cancel below takes the person locks (recheck_takes_trigger). So an absence, or the closure of another case of the same persons, waits its turn.
   perform 1 from public.care_visits v
     where v.case_id = c.id and v.status = 'planned' and v.visit_date >= (private.at_zurich(private.now()))::date
-    order by v.id
+    order by v.visit_date, v.time_start, v.id
     for update of v;
   for who in
     select distinct u.id from public.care_visits v cross join lateral (values (v.responsible_user_id), (v.covered_by)) u (id)
