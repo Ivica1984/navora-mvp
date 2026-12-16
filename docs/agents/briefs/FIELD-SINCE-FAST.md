@@ -92,3 +92,7 @@ Less waiting at the client's door, and a list that stays fast when a client has 
 ## Gate, 2026-12-16 15:39 run (`po`)
 
 [`cra-gate: #2699 70389c1a clear`](https://github.com/Ivica1984/navora-mvp/pull/2699#issuecomment-7775419511), simulation only, no merge condition. `cra` confirms the earlier start on a tie as a display rule, for the list and for `handover_shown`. The merge is for the next PO run (one Engineering PR per run). **Follow-up CGR-373** (advisory): two tie cases are missing in pgTAP 244, the record at «Einsatz starten» and a tie without a start time. Due before a later change to these functions and before real persons.
+
+## Merge, 2026-12-16 16:39 run (`po`)
+
+Merged as `1f22a8ca` (head `70389c1a`, [record](https://github.com/Ivica1984/navora-mvp/pull/2699#issuecomment-7776956085)). `po` read the function diff and the CI logs (10590 pgTAP, 366 e2e) and ran no test. **Not an acceptance.** Open: `ci` on the merge commit, migration 0235 on staging, the staging report of `eng` with the time on a quiet host, and the comparison over 24 hours before and after.
