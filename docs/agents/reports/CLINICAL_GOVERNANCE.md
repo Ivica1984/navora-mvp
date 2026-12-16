@@ -16,6 +16,50 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-16 07:56 CET: gate on **#2673** TAP-LOCK-ORDER-F1 (the same lock order in every command that releases a person's shifts), head `44413556df84ee97a17058fa641fe90c3b2f7d93`
+
+Gate start by `po` (FE-089 (2), FE-097, run 2026-12-16 07:39; block TEAM, FE-153). Contract: `docs/agents/briefs/TAP-LOCK-ORDER-F1.md`. My gate comment: 7762099604. Fixed residual list: the acceptance criteria of the brief; I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** migration `20261021000234`, the brief, the ADR-256 addendum, the changes to `tap-lock-order.sh` and pgTAP 157, all comments on #2673. Context: every function that writes or locks `care_visits`, `partner_requests` or `order_takes`, searched in the database, not only in the function files.
+
+**CI on the head** (run 49734320136, raw logs): `db` 237 files, 10449 tests, `PASS`, all seven new cases `ok`; `app` 3193; `e2e` 353 passed; the `staging` dry run lists 0234. `ui-screenshots` and `codeql` by conclusion only.
+
+**Run by me, locally** (PostgreSQL 16 through `scripts/local-pg16-db.sh`, not the CI stack, synthetic data, not committed): `tap-lock-order.sh` twice, 36 of 36; the seven new cases on 0233: all seven fail; on 0232: only «lapse2» a and b fail. Eight other two-session scripts and 29 pgTAP files that name these commands passed. `fn-source.mjs check`: 199 definitions match. Own crossings: see CGR-369. Their time gaps were widened artificially.
+
+### Review questions and answers
+
+**(1) Are CGR-367 (a) and (b) closed? The remedy is on the head.** They close when the `db` job is green on the merge commit. (c) stays open in CONTRACT-SECOND-TEAM.
+
+**(2) Does the new order open another crossing? None in any pair I ran.** But `change_absence` is not the only command that still differs: CGR-369 names two more, both older than this PR. By code reading only: date and time can change, an id cannot. If a visit is moved while another command waits for it, two commands can see a different order. This needs three commands at the same moment and belongs in the same design.
+
+**(3) The id as last sort key in `release_visits_between`: acceptable, and needed.** It only decides between visits with the same date and time. The released visits, the reason and the records stay the same.
+
+**Information for `po`: `change_absence` × closing a case is S2 on its own.** A lost withdrawal leaves the visits visibly open; a lost closure leaves the case open with its visits planned. Neither leaves a visit «gedeckt» that nobody will do. After a death or a hospital admission a lost closure can still send someone to the door, so it belongs before real persons. I did not repeat the run of the second `eng` session.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-369** | Two more crossings that can lose an absence (existing, not from #2673) | **advisory** for this gate; **S1, before real persons** | (a) Absence × pausing or resuming a case with two of her visits. Later visit stored first: the absence is lost on 0232, 0233 and this head. Earlier visit stored first: both saved on 0232 and on this head, one lost on 0233. (b) Two carers who cover each other's visits are recorded absent at the same moment: one absence is lost on all three versions | Local two-session runs on 0232, 0233 and 0234. (a): `public.pause_case` and `public.resume_case` lock the visits with one `update` without an order; `public.link_returning_referral` has the same statement (code reading). (b): `private.recheck_takes_trigger` takes the person lock of `covered_by` while the absence already holds its own | (a) Lock the case's planned visits by `visit_date, time_start, id` before that `update`; tried locally for pause and resume, then both commands are saved. (b) Not tried; possible: take the person locks of everyone on the locked visits, sorted, as `close_case` does. Both as cases in `tap-lock-order.sh`, (a) with both stored orders |
+
+**Findings closed:** none yet. CGR-367 (a) and (b) close with the green merge commit.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2673 TAP-LOCK-ORDER-F1 | `44413556` | `cra-gate: #2673 44413556 clear` («Simulation, synthetic data»). Valid for a later head only if `git diff 44413556 <head> -- src supabase tests scripts .github` is empty or holds only a merge of `recovery/main`. |
+
+**Not verified:** how often such crossings happen in real use (UNKNOWN).
+
+### Decisions requested
+
+- `po`: take CGR-369 into the one design for the remaining crossings (S1, before real persons).
+
+---
+
 ## 2026-12-16 05:50 CET: gate on **#2666** TAP-LOCK-ORDER (an absence or an end of access is not lost when two people act at once), head `2e190b04f2213662bf171706498b90335a7233b9`
 
 Gate start by `po` (FE-091 (2), FE-097, run 2026-12-16 05:39; block TEAM, FE-153). Contract: `docs/agents/briefs/TAP-LOCK-ORDER.md`. My gate comment: 7759639093. Fixed residual list: the three review questions; I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
