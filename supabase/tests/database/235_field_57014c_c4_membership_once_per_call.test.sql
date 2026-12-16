@@ -20,7 +20,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(19);
+select plan(20);
 
 set local statement_timeout = '300s';
 
@@ -80,6 +80,21 @@ create function pg_temp.rows_of(p_lbl text, p_name text) returns int language sq
 
 -- 0. Measuring is on --------------------------------------------------------------------------------------------------
 select is(current_setting('track_functions'), 'all', 'the db job sets track_functions = all, so the call counts below measure');
+
+-- PGTAP-235-STABLE (po 2026-12-16): the count also depends on the plan PostgreSQL picks. New table statistics between the
+-- two reads (autovacuum, or ANALYZE in another session) can change the plan and move a count by one although no row costs
+-- more. ANALYZE and VACUUM need this lock, so the statistics of every table stay as they are until the rollback; reading
+-- and writing are not held up. The comparison itself stays exact: no growth at all.
+do $$ declare t text; begin
+  select string_agg(c.oid::regclass::text, ', ' order by c.relname) into t
+  from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p');
+  execute 'lock table ' || t || ' in share update exclusive mode';
+end $$;
+select is((select count(*)::int from pg_class c
+           where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+             and not exists (select 1 from pg_locks l where l.pid = pg_backend_pid() and l.relation = c.oid and l.granted
+                             and l.mode = 'ShareUpdateExclusiveLock')),
+          0, 'the statistics of every table stay fixed between the two reads');
 
 -- Fixture (as the table owner): 6 Nord visits on d1, measured; then 24 more, 12 of them with a handover note.
 insert into public.care_visits (organization_id, id, case_id, team_id, visit_date, time_start, time_end, billable, status)
