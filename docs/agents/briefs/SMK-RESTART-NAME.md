@@ -29,3 +29,17 @@ Render may replace the app instance on the free plan without a deploy and withou
 - The CI step «Built app serves its migration level» also checks that the start time is that of the running process, not of the build.
 
 Details and limits: ADR-262. AI label: no model; a fixed rule.
+
+## Merge and post-merge check, 2026-12-16 19:39 run (`po`)
+
+Merged as `a54bb886` (#2708, head `cbac62c4`, [record](https://github.com/Ivica1984/navora-mvp/pull/2708#issuecomment-7781736328)). `po` read the diff and the job logs and ran no test. **Not an acceptance.**
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| One new field, no host or instance name | met | unit test on the exact field list; built-app check in the `app` job |
+| Read before and after the paths, sentence in the result line | met in tests; first real line OPEN | unit tests; smoke 49874907174 |
+| Window stays red, no verdict changes | met | the deciding function does not receive the start times |
+| Unreadable is said, never «no restart» | met | unit test, five pairs |
+| F8 corrected | met | `R6_STAGING_DIAGNOSIS.md` |
+| `ci` on the merge commit | green, five jobs | [49874907233](https://github.com/Ivica1984/navora-mvp/actions/runs/49874907233): 10590 pgTAP, 373 e2e, 25 screenshot tests |
+| Migration | none; «Remote database is up to date» | job 153710315830 |
