@@ -111,3 +111,26 @@ Conditions:
 The staging effect is UNKNOWN until a smoke has run; the change is no proof that R6 turns green.
 
 **STG-CEC-ADMIN:** the steps in `docs/engineering/STG-CEC-ADMIN_STEPS.md` are accepted as the plan: two accounts, created only if the secret exists, and `pflegebs.test` never gets a contract end. `po` asks the founder for the secret only after this PR and the account script are merged.
+
+## PO amendment 2026-12-16 03:39 (gate window)
+
+1. **Window open** for `cra` and `uxa` on `82814e42` ([comment](https://github.com/Ivica1984/navora-mvp/pull/2655#issuecomment-7757233722)). The residual list is fixed from here on.
+2. **Offer list:** condition 4 of the 23:39 amendment is met. On staging-like data the list takes 52 instead of 613 ms (`eng`, local, synthetic). 3 to 4 % more with only open offers is accepted.
+3. **Contract end lost when it crosses the carer's own tap:** known limit, repaired in [`TAP-LOCK-ORDER`](TAP-LOCK-ORDER.md). Nothing is half saved.
+
+## Merge and follow-ups 2026-12-16 03:48 (`po`)
+
+**Merged** at head `82814e42` → `065c97fa` ([record](https://github.com/Ivica1984/navora-mvp/pull/2655#issuecomment-7757369846)). `cra-gate` and `uxa-gate` `clear`, «Simulation, synthetic data». Not accepted, and «merged, not delivered» until STG-CEC-ADMIN has run green. After `uxa` reported UXR-437, `po` asked `cra` again before the merge; `cra` kept `clear`.
+
+| Finding | Placed in | Needed before real persons |
+|---|---|---|
+| CGR-366 with UXR-437: «Vertrag erfassen» for a person who already works here releases her shifts without asking or telling anyone | `CONTRACT-SECOND-TEAM` (below) | yes (S1) |
+| CGR-364: when a contract end is removed, the notice does not name a shift released by it | same package, same dialog | yes (S2) |
+| CGR-365: a shift kept because it is under way is not named | same package | no (S3) |
+| UXR-438, UXR-439, UXR-440: one phrase, «Abbrechen» keeps date and focus, list linked for screen readers | same package | no (low) |
+
+**CONTRACT-SECOND-TEAM (placed after TAP-LOCK-ORDER, not approved).** Today a person who works in one team and joins a second team of the same organisation gets a second contract entry. It replaces the first one, and with a future start date she loses her whole access until that day (older fault, found by `cra`; `po` confirmed both by code reading, migrations 0091 and 0092).
+
+- **Direction of `po`:** joining a second team should not touch an existing contract. The entry then asks only for what is missing, and the cause of the released shifts disappears instead of getting a further confirmation step.
+- **OPEN, first question to `lca`:** may one person hold a second contract with the same organisation, with other dates? `po` does not assume an answer. Until then no brief is approved. `eng` may prepare a red test, unmerged.
+- **Until it is merged:** «Vertrag erfassen» is not used for people who already work here, in demonstrations or on staging paths.
