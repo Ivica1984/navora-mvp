@@ -47,3 +47,28 @@ No clinical, planning or access rule. No model; fixed rules. Gate: `uxa` only if
 ## Vision check
 
 She completes a visit with one tap and finds her report ready, without searching for it. Way back: revert the commit.
+
+## Result of the probe and decision (`po`, 2026-12-16 15:39 run)
+
+**Probe** ([#2700](https://github.com/Ivica1984/navora-mvp/pull/2700), `e2e` 153489317055, [report of `eng`](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7774451436)): the late page of «Einsatz starten» did not lose the draft in four timings. A draft call that breaks off before it reaches the server does: the visit is completed and no draft follows. That this happened on staging is an inference. Why the call got no answer is UNKNOWN. No revert.
+
+**Decision** ([comment](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7775907595), on the [proposal of `eng`](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7775675474)): **the server creates the draft itself**, as a second command in the same request, directly after the completion is stored. No migration. Earlier in the same run `po` had allowed one repeated call from the app; this replaces it, and «no write is repeated by itself» stays whole.
+
+- The completion is stored first and on its own. A refused, failed or timed-out draft changes nothing about it; the card names the missing report and offers the button.
+- `create_report_draft` stays unchanged and runs as the signed-in person. An existing draft counts as success here.
+- **Gate `cra`**, because the way a report is created changes. `uxa` only if words or places change.
+
+**Added acceptance criteria:**
+
+- [ ] The answer to the completion is lost: one draft exists without another tap (red before).
+- [ ] Draft refused, failed or timed out: the visit stays completed; missing report named, button there.
+- [ ] Completion refused: no draft is requested.
+- [ ] Two quick taps: one completion, one draft.
+
+**Exception to the last acceptance criterion:** unit tests that describe the two calls from the browser may be replaced, each by one that asks the same question for the one request. The ready report lists old and new side by side; `cra` sees the list. Every other assertion stays.
+
+**Still not covered:** the server stops between the two commands. Then the button remains. Only one shared database step would close that gap; out of scope.
+
+**Follow-up VISITS-COMPLETE, before real persons:** by `eng`'s code reading, the older page `/visits` completes a visit without asking for a draft. It creates the draft the same way, or its button goes.
+
+The smoke may write one log line when a card says «nicht bestätigt» (test code only, no name or id).
