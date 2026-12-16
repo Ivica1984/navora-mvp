@@ -38,6 +38,7 @@ On a slow system, one tap causes fewer full reads. The person sees the same word
 - [ ] First read never ends: «Seite neu laden» still appears at the same time as today, and a person's tap on it always works.
 - [ ] The sentences, the hidden old buttons and their times are unchanged; the old buttons never come back while the old state is shown.
 - [ ] No saved step is sent a second time, and no refusal or error is hidden.
+- [ ] Two saved acts at two places of the page, first read slow: no automatic read starts while one is running, and one reload serves both (AUT-394, added by `po` 2026-12-16 08:39, before the build).
 - [ ] No existing assertion is removed or loosened.
 
 ## Rules, AI, integration
@@ -63,3 +64,7 @@ It saves waiting time at the bedside and adds no step, no role and no approval. 
 ## Gate
 
 `uxa`, one window after `Paket prüfbereit:`. Question: does a person on a slow connection still see at every moment that the step is saved, and what to do next? `cra`, `lca`, `aia`: not required.
+
+## Start, 2026-12-16 08:39 run (`po`)
+
+TAP-LOCK-ORDER-F1 is merged (`6398f810`), so the feature code may start once the first check has shown that the page can tell a running read. The added criterion closes a gap `aia` found by code reading: the limit «at most once per tap» counts per place, and each section of `/field` has its own guard. If one shared reload is not possible without a larger rebuild, `eng` reports that before building further; `po` then decides.

@@ -60,3 +60,19 @@ From the [review of the second `eng` session](https://github.com/Ivica1984/navor
 
 - **Test fixture, belongs here:** `stored_case`, on `recovery/main` since #2666, could not store two visits in the wanted order in 20 attempts and turned `db` red (job 153196223276). It is repaired in this package, because it can also turn `ci-repeat` red. The order check stays.
 - **One more crossing, not in this package; placed, not approved:** `change_absence` (withdrawing an absence) against `close_case`. With more than 10 returned visits, one of the two commands is lost; 10 are saved. Shown by `eng` in local runs with a widened time gap; how often it happens in real use is UNKNOWN. The person gets an error and can repeat the action. It existed before #2673. It joins the one design for the remaining crossings (S1, before real persons, see «Out of scope»). `cra` classifies it there.
+
+## Merge 2026-12-16 08:39 run (`po`)
+
+Merged: #2673, `44413556` → `6398f810`, after [`cra-gate` clear](https://github.com/Ivica1984/navora-mvp/pull/2673#issuecomment-7762099604) ([record](https://github.com/Ivica1984/navora-mvp/pull/2673#issuecomment-7763034593)). The evidence table follows after `ci` on the merge commit. CGR-367 (a) and (b) close with a green `db` job there.
+
+**For the one design for the remaining crossings (S1, before real persons, not approved), now complete as far as known:**
+
+| Source | Crossing |
+|---|---|
+| CGR-369 (a) | an absence, while a colleague pauses or resumes a case with two of her visits (`link_returning_referral` has the same statement, by code reading) |
+| CGR-369 (b) | two carers who cover each other's visits are recorded absent at the same moment |
+| `eng`, 07:14 comment | withdrawing an absence that returns more than 10 visits, against closing a case; `cra`: S2 on its own, still before real persons |
+| this brief | a visit or take given to her between the two locks; a reschedule that releases one of her shifts; `institution_withdraw_gap_order` (S2) |
+| `cra`, code reading | a visit that is moved while another command waits for it |
+
+How often any of them happens in real use is UNKNOWN.

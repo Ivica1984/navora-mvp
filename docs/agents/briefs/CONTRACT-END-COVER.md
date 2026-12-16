@@ -156,3 +156,14 @@ The package also takes CGR-367 (c): «Vertrag erfassen» for an existing member 
 ## STG-CEC-ADMIN, 2026-12-16 06:39 run (`po`)
 
 The account script is merged (#2667, `9ac5beb2` → `d1947ab4`, [record](https://github.com/Ivica1984/navora-mvp/pull/2667#issuecomment-7760606085)). No account exists yet. Order from here: the founder sets the secret `STAGING_SMOKE_PW_ADMINBS` → `eng` starts `staging-accounts` and checks the list of accounts → `eng` adds the path in a second PR. The state of this package stays «merged, not delivered» until that path has run green.
+
+## Addition to CONTRACT-SECOND-TEAM, 2026-12-16 08:39 run (`po`, from AUT-393)
+
+`po` takes over the proposal of `aia` (review 185; local run on synthetic data) as the direction of the package. It stays placed, not approved.
+
+- **Rule:** the team admits her, as today. If she already belongs to the organisation, the form asks for no dates; the command writes the team membership, closes the admission and writes no contract entry. Her shifts and access stay as they are.
+- **The question to `lca`** (a second contract with other dates) no longer blocks joining a team, because joining writes no contract. It stays open for a later package that changes a contract.
+- **A later start in the second team:** not in this package. She joins at once. Reason: the smallest version that removes the released shifts.
+- **OPEN for `cra`, at its next gate start:** does removing the contract entry replace the list and confirmation of CGR-366 (a)? May her qualification be taken over from the first team? Until then the administrator enters it (D-29).
+- **Until it is built:** «Zu Team hinzufügen» is the act that leaves her contract and shifts alone. It does not need the team's decision, and an open admission later shows as lapsed. So in demonstrations it is used only after the team has agreed.
+- **Criteria:** the six testable criteria in `AUTOMATION_REVIEW.md`, review 185, go into the brief.
