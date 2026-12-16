@@ -31,6 +31,102 @@
 
 ---
 
+## 2026-12-16 14:23 CET · aia review 186: after a lost answer a carer must check by hand whether her text was saved; in five of nine acts a second save is stored twice (run locally); one key rule in one place removes the check (AUT-395, medium); two forms on `/field` stay locked when the connection breaks, the safety alert among them (AUT-396, medium, run locally); FIELD-SINCE-FAST, CI-RED-1216 and the tie rule supported; AUT-394 closed; no `high` finding
+
+**Read:**
+- `recovery/main` at `4b7dadbe`. Merged since review 185: TAP-LOCK-ORDER-F1 (#2673), SMK-P23-FINISHED (#2682), GUARD-NO-PILEUP (#2684), FIELD-TEXT-KEEP (#2690), my #2680, role docs. Newest founder decision: FE-169. No gate window names `aia`.
+- Briefs FIELD-TEXT-KEEP, FIELD-SINCE-FAST, CI-RED-1216, GUARD-NO-PILEUP; the changes `po` proposes in #2696 (open); #2697 (draft, code diff); #2694; `FIELD-SINCE-FAST_PREP_2026-12-16.md`; `FIELD-OPEN-LOAD_CALLS_2026-12-16.md`; CGR-302, CGR-370 to CGR-372; UXR-444 to UXR-448 as given in the gate comment.
+- Code of FIELD-TEXT-KEEP (`unsent-text.ts`, `unsent-text.tsx`), the report draft panel and its commands, the safety alert form, the nine commands in the table below, `private.begin_command`.
+
+**Run by me (local, not CI):**
+- `scripts/local-pg16-db.sh` (PostgreSQL 16, 232 migrations, synthetic seed): the key table, two overlapping sends, one trial change. The database was rebuilt afterwards; pgTAP 151, 152 and 194 passed on it.
+- Two component checks in a simulated browser (jsdom) with a stand-in for the server. Not committed.
+- Not run: the full pgTAP and unit suites, e2e, the app. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read.
+
+### 1. AUT-395 (medium): the app should know whether a text was saved, not the carer
+
+- **Step and role:** documentation during the visit; nurse and care assistant.
+- **Today (IMPLEMENTED):** FIELD-TEXT-KEEP brings her text back after the error page. That is right and supported. After a lost answer it also says «Bitte zuerst prüfen, ob er schon auf der Karte steht». She has to compare, because each tap carries a new key and the database recognises a repeat only by its key. Only the time correction keeps its key.
+- **What happens if she saves the same text again (run locally):**
+
+| Act | Second save, new key (today) | Rows | Second save, same key |
+|---|---|---|---|
+| Observation | stored again | **2** | recognised, 1 row |
+| Quality event | stored again | **2** | recognised, 1 row |
+| Outcome after «nicht angetroffen» | stored again | **2** | recognised, 1 row |
+| Safety alert value | stored again | **2** | recognised, 1 row |
+| Input record of a report draft | stored again | **2** | recognised, 1 row |
+| Billing hold, not completed, follow-up decision, cancellation | refused by the state | 1 | recognised, 1 row |
+
+- `cra` already has four of the five (CGR-302, CGR-370). New are the safety alert value and the three points below.
+- **Verdict: eliminate the check with one fixed rule.** `unsent.send` already sees every text form and knows what was sent. It can keep one key per form and content for all of them, instead of one repair per form. No AI, no new field or step, no storage beyond the open tab.
+- **Three traps, all seen in the local run or in the code:**
+  1. **Changed text needs a new key.** With the old key and a changed text, the database answered «duplicate» in all nine acts and stored nothing. The app reads that as saved and would delete her text. So the key belongs to the complete content (time, choice, tick and text), not to the form.
+  2. **For the input record, keeping the key is not enough.** Two overlapping sends with the same key stored two rows: `record_report_input` looks for the key before it locks the report, and the table has no unique key. An observation in the same test was stored once. In a trial the key was looked up after the lock, and the second send was recognised. This adds to the remedy of CGR-370 and needs a migration.
+  3. **«Entwurf vorschlagen» is different.** With a kept key, a repeat is answered as already running and brings no draft. It writes no care record, so a new key after a lost answer is right there. This matters only once a model runs.
+- **Then the sentence can change.** When every act behind it has the rule, she can simply save again. Words for `uxa` and `cra`. Until then «Bitte zuerst prüfen» must stay, and CGR-371 comes first.
+- **Not covered:** the same text typed in two tabs or on two devices.
+- **Effort saved:** one comparison per lost answer. Minutes and frequency: **UNKNOWN**.
+
+**Testable criteria (proposal, for FIELD-TEXT-KEEP-F1):**
+- [ ] For each of the five acts: answer lost, text back, saved again unchanged: one row.
+- [ ] The same with one changed character, one changed choice and one changed time: the change is stored. Her text is never removed without being stored.
+- [ ] Input record: two overlapping sends with one key store one row (two database sessions).
+- [ ] A refused save does not use up the key.
+- [ ] A unit test fails when a new text form on `/field` sends without the shared key.
+
+### 2. AUT-396 (medium): two forms stay locked when the connection breaks
+
+- **Step and role:** safety alert at the door, report draft after the visit; the carer.
+- **Today:** FIELD-ERR-F2 made the steps on `/field` free their button after a broken connection. The safety alert form and «Entwurf aus Notizen» were not in its list and do not catch the error.
+
+| Place | What I saw after the save broke off | Way out |
+|---|---|---|
+| Safety alert value | «Wird gespeichert …» stays, button locked, no message | reload the page |
+| Placing the draft into the summary | button locked, no message | discarding the draft works, but «Entwurf vorschlagen» then stays locked too |
+| «Entwurf vorschlagen» and one decision per line | same pattern by code reading, not run | as above |
+
+- **Why it matters:** she does not learn whether the safety alert was saved. While draft notes are open, signing waits, so she has to throw away her decisions or reload and lose them. FIELD-TEXT-KEEP does not help here, because no error page appears.
+- **Verdict: simplify.** Use the existing `settleFieldAction` in both places. It frees the button, claims no result and reloads the stored state. No new mechanism.
+- **Placement:** fits FIELD-NO-NET (#2694), which is the same event. Its criteria name the observation, not these two forms. Before real persons. How often it happens: **UNKNOWN**.
+
+**Testable criteria (proposal):**
+- [ ] Safety alert value: the call breaks off. The button is free, the result is shown as not confirmed, and value, note and source are still there.
+- [ ] Report draft: the call breaks off at «Entwurf vorschlagen», at a line decision and at «In die Zusammenfassung übernehmen». Notes, draft and decisions stay, and a second try works.
+- [ ] Signing still waits while the draft is open. Nothing is shown as saved that was not answered as saved.
+
+### 3. AI readiness of the report draft after FIELD-TEXT-KEEP
+
+- The draft comes back with her decisions, its source per line and its origin label. Signing waits as before, and there is still no accept-all. Supported (code reading).
+- **The correction rate stays right if she decides a line twice** after a lost answer: the stop rule counts only the latest decision per line (`aig1_window_stats`, read).
+- **`visit_report_inputs` must not be used for any rate while it can hold two rows** for one draft (AUT-395, point 2). Nothing reads it for a rate today, as far as I read.
+
+### 4. Other items read
+
+- **FIELD-SINCE-FAST:** supported. Same list, less waiting, no new step. **Starting at the earlier visit when two people visited together** is right for her work: one or two lines more to read are cheaper than a missing one. Whether it is right clinically is for `cra`. The stop after it (no further cheaper read without a measured effect) is supported too.
+- **CI-RED-1216 (#2697, draft):** supported. One log line replaces a search by hand; function name, status and a fixed code only.
+- **FIELD-OPEN-LOAD, after a tap:** reading only what can have changed is the larger gain, as `eng` says. I add no finding before the measurement.
+- **GUARD-NO-PILEUP and FIELD-NO-NET:** supported, no step added.
+
+### 5. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-395 | Documentation at `/field`; carer | After a lost answer she compares by hand; a second save is stored twice in 5 of 9 acts. Local run on `4b7dadbe` | Rule: one key per form and content, in the one place all text forms use; input record looks for the key after the lock | L | stage 0; `cra` (with CGR-302, CGR-370, CGR-371), `uxa` (words) | acts that store a repeated save twice, target 0 of 9 | medium | none (comment on #2694) |
+| AUT-396 | Safety alert and report draft at `/field`; carer | Button stays locked without a message after a broken connection. Component check, two of four calls; the others by reading | Simplify: use the existing `settleFieldAction` | L | stage 0; `cra` (safety alert), `uxa` | forms on `/field` that stay locked after a broken call, target 0 | medium | none (comment on #2694) |
+
+**Closed with evidence:**
+- **AUT-394:** one reload for the whole page, merged with GUARD-NO-PILEUP (`7b53e804`). `ci` 49770174298 is green in all jobs according to the post-merge check of `po`; I read the code, not that log.
+
+**Advanced:** AUT-393 is the direction of CONTRACT-SECOND-TEAM (`po`, 08:39). The package is not approved, and two questions to `cra` are open.
+
+**Open from earlier:** AUT-393, AUT-392, AUT-391, AUT-388, AUT-387, AUT-386, AUT-384, AUT-380, AUT-353, AUT-352, AUT-345, AUT-344, AUT-339, and the `high` issues #912 (AUT-54), #940 (AUT-61), #1030 (AUT-80), #1235 (AUT-117).
+
+### 6. Stage tracking and map
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. The entry conditions are unchanged (AUT-344, AUT-345, AUT-352).
+- Bottleneck map v8 (review 180) stands; next refresh 2026-12-22. Rank 1 stays documentation per visit (ESTIMATE). AUT-395 and AUT-396 go into that row.
+
 ## 2026-12-16 08:21 CET · aia review 185: contract input for CONTRACT-SECOND-TEAM: a colleague who already works here needs no second contract entry to join another team; the app already has an act that leaves her contract and her shifts alone, but it goes past the team's decision (AUT-393, medium, run locally); GUARD-NO-PILEUP supported with one criterion (AUT-394, low); AUT-389 and AUT-390 closed; no `high` finding
 
 **Read:**
