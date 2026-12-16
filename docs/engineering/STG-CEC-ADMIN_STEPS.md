@@ -1,6 +1,6 @@
 # STG-CEC-ADMIN: test accounts for the contract-end path on staging
 
-By `eng`, 2026-12-15 23:35 CET, at the request of `po` ([#2655](https://github.com/Ivica1984/navora-mvp/pull/2655)). Status: PLANNED, nothing built, nothing created. The founder has nothing to do yet.
+By `eng`, 2026-12-15 23:35 CET, at the request of `po` ([#2655](https://github.com/Ivica1984/navora-mvp/pull/2655)). Status 2026-12-16: step 1 built (account script), not merged; nothing created on staging. The founder has nothing to do yet.
 
 ## What is needed
 **Two accounts, not one.** Testorganisation S on `navora-staging` has three accounts (read 2026-12-15): operations (`opsbs.test`), a care assistant (`assistbs.test`) and one registered nurse (`pflegebs.test`).
@@ -25,8 +25,13 @@ By `eng`, 2026-12-15 23:35 CET, at the request of `po` ([#2655](https://github.c
 3. The client reads «Nicht mehr gedeckt»; `pflegebs.test` takes the shift.
 4. Clean-up: the administrator removes the contract end. **The path also starts with this step**, in case an earlier run broke off. The end date must never be reached, or the nurse's access closes.
 
+## Found while building (2026-12-16)
+- **The admission switch of Testorganisation S is off on staging** (read 2026-12-16). Without it every contract end is refused (`admission_off`). The path therefore starts with the administrator switching it on in the app, only if it is off. It is an audited act of an administrator, so it stays out of the account script.
+- **A colleague in Testteam Basel does not change paths 23 to 26** (by reading the spec, not yet run on staging). Path 23 expects the nurse who knows the client, 24 names its persons itself, 25 and 26 accept any colleague. CI has had her in the seed since November. She needs no team of her own.
+- **An account that exists is never repaired by a later run.** If she is removed from the team in the app, the script leaves it so.
+- UNKNOWN: what one more registered nurse costs the staging host in the offer list. To be measured with the first run.
+
 ## To check while building
-- A third person in Testteam Basel could change what the planning paths 24 to 26 expect. If so, she gets her own Basel team.
 - Contract records cannot be deleted, so each run adds two. One run a day is enough, as for path 2.
 
 AI label: no model.
