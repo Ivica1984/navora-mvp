@@ -1,0 +1,49 @@
+---
+id: FIELD-DRAFT-MISSING
+title: A completed visit always gets its report draft, or says that it has none
+author: po (from eng finding on #2623)
+status: approved
+updated: 2026-12-16
+---
+
+# FIELD-DRAFT-MISSING: a completed visit always gets its report draft, or says that it has none
+
+Approved by `po` 2026-12-16 13:39 CET run on the [finding of `eng`](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7773017290). Block TEAM (FE-153), fix on the acceptance path. Gate reached by this package: «Simulation, synthetic data» only.
+
+## Problem
+
+On staging a care assistant completed a visit (path 23, smoke [49801354420](https://github.com/Ivica1984/navora-mvp/actions/runs/49801354420)). The completion was stored; the report draft that normally follows was not. Found by `eng`, not repeated by `po`: 1 of the last 60 completions on staging.
+
+Without a report the visit cannot be signed or billed. Nothing she recorded is lost. By the code the card should say «Bericht nicht automatisch erstellt» and offer a button; whether it did is not shown.
+
+**Cause: UNKNOWN.** The draft is a second call from her browser after the completion. GUARD-NO-PILEUP changed how it is started, and FIELD-TEXT-KEEP was on this commit too. One case shows neither as the cause.
+
+## Scope
+
+1. A red test that reproduces the missing draft. First try: complete a visit while the page's own reload after «Einsatz starten» is still due.
+2. The smallest fix for the cause that the test shows.
+3. If it cannot be reproduced, `eng` reports what was tried and what is missing to name the cause. No fix on suspicion.
+
+## Acceptance criteria
+
+- [ ] Red first, 390 px: the visit is completed and no draft is created. Green after the fix.
+- [ ] After every completion the card shows either the draft or «Bericht nicht automatisch erstellt» with its button. Never neither of them.
+- [ ] The button creates exactly one draft, also after two quick taps and after a lost answer.
+- [ ] The completion itself is stored once and is not changed.
+- [ ] The saved-step reload of GUARD-NO-PILEUP and the kept text of FIELD-TEXT-KEEP still work; no existing assertion is removed or loosened.
+
+## If a merge of today is the cause
+
+Then this package goes before everything else in build, and `eng` says whether a fix or a revert of that part is safer.
+
+## Out of scope
+
+Creating the draft in the same database step as the completion. It is sturdier, but needs a migration, its own decision of `po` and a `cra` gate.
+
+## Rules, AI, gate
+
+No clinical, planning or access rule. No model; fixed rules. Gate: `uxa` only if words or places on the card change; otherwise none. A change to when or how a report is created needs `cra`.
+
+## Vision check
+
+She completes a visit with one tap and finds her report ready, without searching for it. Way back: revert the commit.

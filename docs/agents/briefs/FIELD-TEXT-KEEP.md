@@ -103,4 +103,5 @@ Merged as `f9911584` (#2690, head `54155022`, [record](https://github.com/Ivica1
 | `staging` job | no migration in this package; «Remote database is up to date» | job 153450908220 |
 | App on staging | `4b7dadbe`, contains this merge, live since 13:56 CET | Render deploy dep-dch8jq654loc738d5o00 |
 | Staging smoke on the merge commit | red in path 2 on the `/field` error page, R6 window 43. Four reads hit the time limit within half a second (`57014`), the list of her visits among them. This package changes no query | run [49801264736](https://github.com/Ivica1984/navora-mvp/actions/runs/49801264736), Render log 13:23:33 UTC |
-| Staging report of `eng` | due | — |
+| Next smoke, on `4b7dadbe` | red in path 23, R6 window 44: 17 passed. A visit was completed without its report draft; whether this package plays a part is UNKNOWN. Follow-up [FIELD-DRAFT-MISSING](FIELD-DRAFT-MISSING.md) | run [49801354420](https://github.com/Ivica1984/navora-mvp/actions/runs/49801354420) |
+| Staging report of `eng` | received; flow **not** executed on staging, because a failed read cannot be ordered there | [report](https://github.com/Ivica1984/navora-mvp/pull/2690#issuecomment-7773016852) |
