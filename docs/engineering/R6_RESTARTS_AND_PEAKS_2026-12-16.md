@@ -51,6 +51,28 @@ The 12 stalls, with the requests per minute in the six minutes before:
 - **The busy minutes are partly made by the smoke itself.** Her day on `/field` had 32 cards at 10:34 and 47 at 15:47, because earlier runs of the same day leave their visits behind. Each finished shift adds one call (`my_take_invoice_state`): 112 of 403 requests in 15:49.
 - In the night from 15 to 16 December, commands kept being cancelled for hours without a single request through the app. So a stall can last without our load. What ends it is UNKNOWN.
 
+## 3. Do failed `/field` reads rise with the number of cards? (added 18:30 CET)
+
+Question of `po` (17:41 CET, #2623). Method: Supabase API log of 16 December, 05:00 to 17:00 UTC, per hour. Her finished shifts are estimated from the invoice calls per page read (one call per finished shift). 11:00 to 13:00 had no reads. «Failed» is an answer with status 500 or higher.
+
+| Hour (UTC) | Page reads | Invoice calls per read | Visit list, middle value | Report list, middle value | Failed: visits + reports + returned reports | Failed: «Seit deinem letzten Einsatz» |
+|---|---|---|---|---|---|---|
+| 05 | 49 | 1.8 | 375 ms | 229 ms | 2 | 4 |
+| 06 | 73 | 2.6 | 352 ms | 289 ms | 1 | 2 |
+| 07 | 80 | 4.0 | 448 ms | 391 ms | 0 | 0 |
+| 08 | 41 | 4.7 | 403 ms | 458 ms | 4 | 3 |
+| 09 | 85 | 5.3 | 422 ms | 462 ms | 3 | 7 |
+| 10 | 39 | 7.4 | 406 ms | 458 ms | 0 | 0 |
+| 13 | 54 | 6.8 | 437 ms | 466 ms | 1 | 1 |
+| 14 | 93 | 7.6 | 566 ms | 532 ms | 1 | 0 |
+| 15 | 111 | 9.9 | 496 ms | 542 ms | 2 | 1 |
+| 16 | 70 | 13.4 | 537 ms | 608 ms | 1 | 0 |
+
+- **No, they do not rise together.** With few cards (05 to 09) 10 of 328 page reads had a failed visit or report read, with many cards (10 to 16) 5 of 367. The other read shows the same direction: 16 against 2.
+- **The cards do cost time:** the visit list takes about 1.4 times as long at the end of the day, the report list about 2.7 times. Both stay far below the limit of 8 seconds in a normal minute.
+- **So a smoke that starts with a normal day would make `/field` lighter, but these figures do not suggest that it turns R6 green.** The stalls decide whether a read fails.
+- **Limits:** one day, few failures, and the hours differ in more than the cards. `0235` made «Seit deinem letzten Einsatz» faster only from 16:16. One page read can have more than one failed call.
+
 ## Proposal for `po`
 
 1. **The smoke names a restart, and nothing else changes.** It notes the running instance before and after the paths and writes «App-Instanz während der Pfade gewechselt» into the result line. The window stays red and gets no repeat, so no real error is hidden. The smoke reads the version from `/api/version`, which does not say which instance answers. It would need one more field there: the start time of the process, no name and no secret. That is a small app change. Decision needed.
@@ -59,9 +81,9 @@ The 12 stalls, with the requests per minute in the six minutes before:
 
 ## Status
 
-- IMPLEMENTED: nothing.
+- IMPLEMENTED: nothing on staging. Proposal 1 was approved and is built in #2708 (SMK-RESTART-NAME), not merged.
 - PLANNED: `/team` next to `/field` (second part of FIELD-OPEN-LOAD).
-- OPEN: proposal 1; proposal 2.
+- OPEN: proposal 2.
 - UNKNOWN: why the instance is replaced; what starts the stalls without a peak; what ends a long stall.
 
 AI label: no model; fixed rules, log reading.

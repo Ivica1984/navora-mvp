@@ -22,6 +22,14 @@ export function runningVersion(): AppVersion {
   return appVersion({ RENDER_GIT_COMMIT: process.env.RENDER_GIT_COMMIT, NAVORA_MIGRATION: process.env.NAVORA_MIGRATION });
 }
 
+/**
+ * SMK-RESTART-NAME: when this process started. `performance.timeOrigin` is fixed for the life of the process, so two
+ * different values on /api/version mean that the host replaced the instance. No host and no instance name.
+ */
+export function processStartedAt(): string {
+  return new Date(performance.timeOrigin).toISOString();
+}
+
 /** Highest migration version from the file names in supabase/migrations («20261021000152_name.sql» → «20261021000152»). */
 export function highestMigration(files: readonly string[]): string | null {
   const versions = files.map((f) => /^(\d{14})_.+\.sql$/.exec(f)?.[1]).filter((v): v is string => !!v);
