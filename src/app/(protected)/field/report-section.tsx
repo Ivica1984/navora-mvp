@@ -27,6 +27,7 @@ import type { TakeInvoiceState } from "@/features/invoices/queries";
 import { fieldInvoiceLine } from "@/features/invoices/rules";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 import { REPORT_ACT } from "@/features/field/write-acts";
+import { useReloadPage } from "@/lib/ui/page-read";
 import { WriteCommittedLine, joinDescribedBy, useWriteGuard } from "@/lib/ui/write-guard";
 import { UnsentForm, heldText, useUnsent } from "@/lib/ui/unsent-text";
 
@@ -66,6 +67,7 @@ export default function ReportSection({
   const router = useRouter();
   // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
   const guard = useWriteGuard();
+  const reloadPage = useReloadPage();
   // FIELD-TEXT-KEEP: each form belongs to this version of the report; it opens again only where its act is still offered.
   const unsent = useUnsent();
   const placeOf = (kind: ReportActionKind) => (kind === "create" ? "report-create" : `report-${kind}:${report?.report_id ?? ""}:${report?.version ?? ""}`);
@@ -99,13 +101,13 @@ export default function ReportSection({
       // FIELD-ERR-F1: the button is free again, nothing is claimed, the stored state is reloaded; the form keeps its text
       // (AUT-256: the forms submit through onSubmit, so React's form-action reset never clears it).
       setInterrupted({ kind, key: failedKey });
-      void guard.track(async () => router.refresh()); // FIELD-57014a reload-after-failure: no action render came back
+      guard.read(() => router.refresh()); // FIELD-57014a reload-after-failure: no action render came back
       return;
     }
     if (outcome.kind === "refused") {
       setError(outcome.error);
       // CSR1 / CGR-02: a refusal means the report or its facts are not what the card shows; reload them.
-      void guard.track(async () => router.refresh()); // FIELD-57014a reload-after-failure: no action render came back
+      guard.read(() => router.refresh()); // FIELD-57014a reload-after-failure: no action render came back
       return;
     }
     guard.committed(tap, REPORT_ACT[kind]);
@@ -186,7 +188,7 @@ export default function ReportSection({
             <button
               type="button"
               data-testid="command-interrupted-reload"
-              onClick={() => window.location.reload()}
+              onClick={reloadPage}
               className="min-h-11 rounded-lg border border-rose-400 bg-white font-semibold"
             >
               {RELOAD_PAGE_LABEL}

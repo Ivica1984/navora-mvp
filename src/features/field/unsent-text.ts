@@ -179,6 +179,20 @@ export function createUnsentText(later: (run: () => void) => void = queueMicrota
     },
     anyHeld: (): boolean => [...entries.values()].some((entry) => entry.held),
 
+    /**
+     * FIELD-NO-NET: she reloads the page herself while it holds unsent text. All forms are about to be opened anew in the
+     * same step; their copies are held for them, as the error page does. `settle` then names what found no form.
+     */
+    holdAll(): void {
+      if (entries.size === 0) return;
+      for (const [key, entry] of entries) entries.set(key, { ...entry, held: true });
+      changed();
+    },
+    /** FIELD-NO-NET: is there any text on the page that was not answered as saved? */
+    any: (): boolean => entries.size > 0,
+    /** FIELD-NO-NET: its fields, for the warning before she leaves. Never the text. */
+    open: (): readonly LostText[] => [...entries.values()].map(told),
+
     /** The page of `day` is complete: what is still held for this day has no form any more. */
     settle(person: string, day: string): void {
       const gone: LostText[] = [];
@@ -243,6 +257,11 @@ export function unsentLostText(item: LostText): string {
   return item.state === "unsure"
     ? `Dein Text konnte nicht zurückgeholt werden: ${what}. Ob er gespeichert wurde, ist nicht bestätigt.`
     : `Dein Text konnte nicht zurückgeholt werden: ${what}. Er wurde nicht gespeichert.`;
+}
+
+/** FIELD-NO-NET: one field in the warning before she leaves. */
+export function unsentFieldText(item: LostText): string {
+  return `${item.field}${item.when ? ` (${item.when})` : ""}`;
 }
 
 export const UNSENT_WAITING_LINK = "Zu diesem Tag";

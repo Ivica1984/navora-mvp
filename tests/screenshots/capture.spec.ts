@@ -489,3 +489,36 @@ for (const viewport of VIEWPORTS) {
     reportContrast("f1-guard", viewport.name, findings);
   });
 }
+
+// FIELD-NO-NET (brief docs/agents/briefs/FIELD-NO-NET.md; gates `uxa` and `cra`): /field while Yunelora cannot be
+// reached, with unsent text: the line above the tab bar, and the warning before she leaves. Not full page: the line stays
+// in view while she scrolls, so the picture shows the screen she sees. Same render-error and contrast rules.
+for (const viewport of VIEWPORTS) {
+  test(`FIELD-NO-NET: Yunelora cannot be reached on /field at ${viewport.name}`, async ({ page, context }) => {
+    test.setTimeout(120_000);
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    const visit = F1_CORR_VISITS[viewport.name];
+    seedF1CorrVisit(visit);
+    await signIn(page, F1_CORR_NURSE);
+    await page.goto("/field");
+    await expect(page.getByTestId("hydration-gate")).toHaveAttribute("data-hydrated", "true");
+    const card = page.getByRole("article", { name: new RegExp(`${visit.start} – ${visit.end}`) });
+    await card.getByLabel("Neue Beobachtung").fill("Synthetisch: Haut reizlos (Bild FIELD-NO-NET).");
+    const findings: ContrastFinding[] = [];
+    await context.setOffline(true);
+    await card.getByRole("button", { name: "Beobachtung speichern" }).click();
+    const notice = page.getByTestId("reach-notice");
+    await expect(notice).toHaveAttribute("data-phase", "unreachable", { timeout: 10_000 });
+    await page.screenshot({ path: fileName("teamc-nurse", "/field_nicht_erreichbar", viewport.name) });
+    findings.push(...(await contrastFindings(page, "/field (FIELD-NO-NET line)")));
+    await notice.getByRole("button", { name: "Trotzdem neu laden" }).click();
+    await expect(page.getByTestId("reach-notice-text")).toContainText("geht der Text verloren");
+    await page.screenshot({ path: fileName("teamc-nurse", "/field_nicht_erreichbar_verlassen", viewport.name) });
+    findings.push(...(await contrastFindings(page, "/field (FIELD-NO-NET warning)")));
+    await context.setOffline(false);
+    expect(errors, "uncaught page errors").toEqual([]);
+    reportContrast("field-no-net", viewport.name, findings);
+  });
+}

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
+import { usePageRead } from "@/lib/ui/page-read";
 import {
   VISIT_ALERTS_RELOAD_LABEL,
   VISIT_ALERTS_UNAVAILABLE_MISSING,
@@ -16,6 +17,7 @@ import {
 // Wording and placement are for the `uxa` gate; `cra` checks the content (CGR-277).
 export default function HintsUnavailableNotice() {
   const router = useRouter();
+  const page = usePageRead(); // FIELD-NO-NET: on /field only once Yunelora answers
   const [pending, startTransition] = useTransition();
   return (
     <div data-testid="visit-alerts-unavailable" data-tone="warning"
@@ -25,7 +27,11 @@ export default function HintsUnavailableNotice() {
         {VISIT_ALERTS_UNAVAILABLE_MISSING} {VISIT_ALERTS_UNAVAILABLE_NEXT}
       </p>
       <button type="button" disabled={pending} aria-busy={pending || undefined}
-        onClick={() => startTransition(() => router.refresh())} // FIELD-57014a user-reload: the person asks for it, no write
+        onClick={() => {
+          const reload = () => startTransition(() => router.refresh()); // FIELD-57014a user-reload: the person asks for it, no write
+          if (page) page.read(reload);
+          else reload();
+        }}
         className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-amber-700 bg-white px-3 font-semibold text-amber-900 disabled:opacity-60">
         {VISIT_ALERTS_RELOAD_LABEL}
       </button>

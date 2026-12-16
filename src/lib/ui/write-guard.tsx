@@ -6,7 +6,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { RELOAD_PAGE_LABEL } from "@/features/field/action-failure";
-import { usePageRead } from "@/lib/ui/page-read";
+import { usePageRead, useReloadPage } from "@/lib/ui/page-read";
 import {
   writeAdvanceSlot,
   writeBlockedFor,
@@ -49,6 +49,8 @@ export type WriteGuard = {
    * On a page without `PageReadProvider` it only calls the command.
    */
   track: <R>(call: () => Promise<R>) => Promise<R>;
+  /** FIELD-NO-NET: the reload after a failure; on /field only once Yunelora answers, elsewhere at once. */
+  read: (start: () => void) => void;
   /** The guard while it shows (render marker unchanged since the tap), else null. */
   shown: WriteCommitted | null;
   /**
@@ -145,6 +147,7 @@ export function useWriteGuard(
   }, []);
   const tap = useCallback(() => writeTap(markerRef.current), []);
   const track = useCallback(<R,>(call: () => Promise<R>): Promise<R> => (page ? page.track(call) : call()), [page]);
+  const read = useCallback((start: () => void) => (page ? page.read(start) : start()), [page]);
   const commitFor = useCallback(
     (key: string | undefined, at: number | null, act?: string) => setState((current) => writeCommitKey(current, key, at, act)),
     [],
@@ -157,6 +160,7 @@ export function useWriteGuard(
     return {
       tap,
       track,
+      read,
       committed: (at, stepAct) => commitFor(key, at, stepAct),
       shown,
       blocked,
@@ -183,6 +187,7 @@ export function useWriteGuard(
 export function WriteCommittedLine({ guard, className = "", quiet = false }: { guard: WriteGuard; className?: string; quiet?: boolean }) {
   const committed = quiet ? null : guard.shown;
   const stale = committed?.phase === "stale";
+  const reloadPage = useReloadPage();
   return (
     <div role="status" data-testid="write-committed-region" className={committed ? undefined : "sr-only"}>
       {committed && (
@@ -197,7 +202,7 @@ export function WriteCommittedLine({ guard, className = "", quiet = false }: { g
             <button
               type="button"
               data-testid="write-committed-reload"
-              onClick={() => window.location.reload()}
+              onClick={reloadPage}
               className="min-h-11 rounded-lg border border-stone-400 bg-white font-semibold"
             >
               {RELOAD_PAGE_LABEL}

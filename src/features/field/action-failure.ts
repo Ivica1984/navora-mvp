@@ -107,12 +107,13 @@ export type FieldStepKind =
   | "observe" | "correct_time" | "move_today"
   | "cancel" | "no_show" | "no_show_outcome" | "end_not_completed"
   | "quality_event" | "quality_status" | "quality_hold"
-  | "accept_cover" | "withdraw_cover" | "take";
+  | "accept_cover" | "withdraw_cover" | "take"
+  | "safety_alert";
 
 export const FIELD_STEP_KINDS: readonly FieldStepKind[] = [
   "depart", "start", "pause", "resume", "complete", "observe", "correct_time", "move_today", "cancel", "no_show",
   "no_show_outcome", "end_not_completed", "quality_event", "quality_status", "quality_hold", "accept_cover",
-  "withdraw_cover", "take",
+  "withdraw_cover", "take", "safety_alert",
 ];
 
 const STEP_UNCONFIRMED: Record<FieldStepKind, string> = {
@@ -134,6 +135,7 @@ const STEP_UNCONFIRMED: Record<FieldStepKind, string> = {
   accept_cover: "der Einsatz übernommen",
   withdraw_cover: "die Übernahme zurückgegeben",
   take: "der Einsatz übernommen",
+  safety_alert: "der Wert gespeichert",
 };
 
 /** Where the stored state of the step is shown on the page (what counts, CGR-297 (1)). */
@@ -156,6 +158,7 @@ const STEP_AUTHORITY: Record<FieldStepKind, { counts: string; reloaded: string }
   accept_cover: { counts: "die Liste", reloaded: "Die Liste" },
   withdraw_cover: { counts: "die Liste", reloaded: "Die Liste" },
   take: { counts: "die Liste", reloaded: "Die Liste" },
+  safety_alert: { counts: "der Wert oben", reloaded: "Der Wert oben" },
 };
 
 /**
@@ -199,16 +202,26 @@ export type FieldStepHooks = {
    * F1-GUARD (PO decision 2026-12-09 19:39): the committed-write guard of the site (`useWriteGuard`). The render marker
    * is taken before the call and the guard is told of an ok answer; refusals and interruptions never reach it.
    */
-  guard?: { tap: () => number | null; committed: (tap: number | null, act?: string) => void; blocked?: boolean; track?: TrackRead };
+  guard?: { tap: () => number | null; committed: (tap: number | null, act?: string) => void; blocked?: boolean; track?: TrackRead; read?: StartRead };
   /** GUARD-NO-PILEUP: `track` of a site without a write guard (the visit card, the corrected time). */
   track?: TrackRead;
+  /** FIELD-NO-NET: `read` of a site without a write guard. */
+  read?: StartRead;
 };
 
 /** GUARD-NO-PILEUP: starts a command so that the page knows the read its answer carries is running. */
 export type TrackRead = <R>(call: () => Promise<R>) => Promise<R>;
 
-/** The reload after a failure, as before; the page also knows that this read is running (GUARD-NO-PILEUP). */
-export function refreshAfterFailure(hooks: Pick<FieldStepHooks, "refresh" | "guard" | "track">): void {
+/** FIELD-NO-NET: starts a read of the page, on /field only once Yunelora answers (`reach.ts`). */
+export type StartRead = (start: () => void) => void;
+
+/**
+ * The reload after a failure, as before; the page also knows that this read is running (GUARD-NO-PILEUP). FIELD-NO-NET:
+ * where the page can ask first whether Yunelora answers, it does, so a lost connection never takes the page away.
+ */
+export function refreshAfterFailure(hooks: Pick<FieldStepHooks, "refresh" | "guard" | "track" | "read">): void {
+  const read = hooks.read ?? hooks.guard?.read;
+  if (read) return read(() => hooks.refresh());
   const track = hooks.track ?? hooks.guard?.track;
   if (track) void track(async () => hooks.refresh());
   else hooks.refresh();
