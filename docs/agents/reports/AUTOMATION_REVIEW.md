@@ -31,6 +31,85 @@
 
 ---
 
+## 2026-12-16 08:21 CET · aia review 185: contract input for CONTRACT-SECOND-TEAM: a colleague who already works here needs no second contract entry to join another team; the app already has an act that leaves her contract and her shifts alone, but it goes past the team's decision (AUT-393, medium, run locally); GUARD-NO-PILEUP supported with one criterion (AUT-394, low); AUT-389 and AUT-390 closed; no `high` finding
+
+**Read:**
+- `recovery/main` at `913df974` (PO 07:39). Merged since review 184: CONTRACT-END-COVER (#2655), TAP-LOCK-ORDER (#2666), the account script of STG-CEC-ADMIN (#2667), PGTAP-235-STABLE (#2675), my #2662, role docs. Newest founder decision: FE-169. No gate window names `aia`.
+- Briefs GUARD-NO-PILEUP, TAP-LOCK-ORDER and TAP-LOCK-ORDER-F1; the follow-ups in `CONTRACT-END-COVER.md`; #2673 (description and comments, not the diff); `R6_WINDOWS_34_35_2026-12-16.md`; `HEIM-PLAN-READ_MEASUREMENT.md`; CGR-366 to CGR-369, UXR-437.
+- Code for AUT-393: `add_team_member` (0035), `propose_team_candidate`, `record_member_contract`, `admin_team_admissions` (0091), `adm2_sweep` (0092), the member list and «Aufnahme durch das Team» on `/admin`. For AUT-394: `write-guard.ts`, `write-guard.tsx`, `committed-guard.ts`.
+
+**Run by me (local, not CI):** `scripts/local-pg16-db.sh` (PostgreSQL 16, 231 migrations, synthetic seed). One scenario on the fixture of pgTAP 240, rolled back; pgTAP 091, 092, 240 and 243 passed. I did not run the full pgTAP suite, unit tests or e2e. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read.
+
+### 1. AUT-393 (medium): joining a second team of the same organisation
+
+- **Step and role:** onboarding and team self-organisation; the team that admits a colleague, the administrator.
+- **Today (IMPLEMENTED):** two acts lead to the second team. Neither is right. In the run, a carer with an open-ended contract held two shifts (20 Nov and 3 Dec), and team 02 had admitted her.
+
+| Act on `/admin` | Her contract | Her two shifts | Team decision |
+|---|---|---|---|
+| «Vertrag erfassen», start 1 Dec | second entry replaces the first; she has no access until 1 Dec | both released | used, recorded |
+| «Zu Team hinzufügen» | unchanged | both stay hers | **not needed, and not linked:** the admission stays «admitted», «Vertrag erfassen» then answers `already_member`, and after 14 days the list shows it as `lapsed` |
+| Trial of the rule below | unchanged | both stay hers | used, recorded |
+
+The second act also worked for a team that had made no proposal at all. That is as specified (ADM2-1). For a colleague who already works here it means that the administrator can decide instead of the team.
+
+- **Why it matters:** the first act can cost clients their cover (CGR-366, S1). The second protects them, but it records the team's decision as lapsed although the colleague joined. `po` has ruled out the first act for existing members until the package is built; «Zu Team hinzufügen» is the act that works until then.
+- **Effort:** «Vertrag erfassen» asks for e-mail, start and optional end, then for qualification and reason. For a colleague with a running contract, the dates are already known. Minutes and frequency: **UNKNOWN**.
+- **Verdict: eliminate the contract entry for people who already work here.** This supports the direction `po` gave. No AI, no new field, no confirmation step:
+  1. The team admits her, as today.
+  2. The administrator says who she is. If she already belongs to this organisation, the form asks for no dates, and the command writes the team membership and closes the admission, but no contract entry.
+  3. Everyone else: «Vertrag erfassen» as today.
+- **The question to `lca` then no longer blocks this package.** «May one person hold a second contract with other dates?» only matters for changing a contract. Joining a team writes none. A different contract would be its own act, later, if `lca` says it is needed.
+- **Not decided here:**
+  - Her qualification in the second team stays with the administrator (D-29). Whether it may be taken over from her first team: **OPEN** (`cra`).
+  - If she is to start in the second team later: **OPEN** (`po`). In the trial she joins at once.
+  - A member without any recorded contract counts as unrestricted today. The trial leaves that as it is.
+
+**Testable criteria (proposal):**
+- [ ] Existing member with a running contract and two taken shifts, admitted by a second team: no new contract row, both shifts stay hers, access unchanged.
+- [ ] The admission ends as carried out, never as `lapsed`.
+- [ ] Existing member with a recorded contract end: the end stays, and no shift after it becomes possible.
+- [ ] A person whose access has ended is refused as today. A new person goes through «Vertrag erfassen» unchanged.
+- [ ] The form does not ask an existing member's dates, and a direct call that sends dates for her changes nothing in her contract.
+- [ ] If the administrator uses «Zu Team hinzufügen» while the team's admission of the same person is open, the admission does not end as `lapsed`. How the two are linked is for `eng`: the admission holds only a name, and a name does not identify a person.
+
+With this rule the list and confirmation proposed in CGR-366 (a) are not needed for joining a team, because nothing is released. That replaces the control with one that removes the cause; `cra` must confirm it (safety-control guard, CGR-76). CGR-364, CGR-365 and CGR-367 (c) stay in the package.
+
+### 2. GUARD-NO-PILEUP (approved, not built): supported, one criterion missing (AUT-394, low)
+
+- It adds no step and removes load when the system is slow.
+- **The gap (code reading, not run):** the limit «one reload» holds per place on the page, not for the page. Each section of `/field` has its own guard (`refreshedFor` in `write-guard.tsx`), and so have the status card and each row of the time line. A carer who finishes a visit and then signs the report while the page is still slow can cause two automatic full reads. The brief says «at most once per tap», which allows that.
+- **Proposal:** the automatic reload waits for any full read this page has running, and places that wait at the same time share one.
+- **Test:** two saved acts at two places, first read slow: no automatic read starts while one is running, and one reload serves both.
+- How often two acts fall into the same slow read: **UNKNOWN**. If the first check of `eng` fails, this falls away with the package.
+
+### 3. Other items read
+
+- **TAP-LOCK-ORDER-F1 (#2673):** supported. No step, field or word changes. It also repairs the test fixture that turned `db` red on `9d93ee08` (job 153216429062, log read: all 237 pgTAP files passed, then `tap-lock-order.sh` stopped at its fixture).
+- **ABSENCE-SHIFT-NOTICE (AUT-392):** `cra` answered that a notice after saving is enough. That fits my proposal; nothing to add.
+- **CGR-368 (a carer recorded absent starts a visit):** the visible question is better than a refusal. Two proposals to keep it short: ask once per absence, not at every visit, and let «Abwesenheit beenden» give the same answer as ABSENCE-SHIFT-NOTICE, so that she sees there which shifts are still open. Whether she may start stays **OPEN** (`clinical`, `lca`).
+- **HEIM-PLAN-READ:** the order A, B, C is supported. A removes repeated arithmetic and nobody sees a difference. C would show an older plan and needs `cra` and `uxa` first.
+
+### 4. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-393 | Onboarding into a second team; admitting team, administrator | Second contract entry releases her shifts and blocks her access, or the administrator goes past the team's decision. Local run on `913df974` | Eliminate: existing member joins on the team's decision without a contract entry | L | stage 0; `po` (contract), `cra` (replaces CGR-366 (a)), `uxa` (form) | dates asked for an existing member, target 0; shifts released by joining a team, target 0; admissions carried out but shown as lapsed, target 0; per organisation | medium | none (comment on #2626) |
+| AUT-394 | Visit at `/field`; carer | One automatic full read per place instead of per page. Code reading | Rule: one automatic reload for the whole page, never next to a running read | L | stage 0; `uxa` (gate of the package) | automatic full reads per slow first read, target at most 1 | low | none (comment on #2623) |
+
+**Closed with evidence:**
+- **AUT-389 and AUT-390:** CONTRACT-END-COVER merged as `065c97fa`. CI on that commit is green; `db` job 153110216308, log read: 236 files, 10388 tests, `PASS`, file 240 `ok`. The path has not run on staging yet (STG-CEC-ADMIN waits for the founder's secret), so the package is «merged, not delivered». Issue #2626 stays open until `po` closes it.
+
+**Advanced:** AUT-392, placed as ABSENCE-SHIFT-NOTICE (not approved).
+
+**Open from earlier:** AUT-392, AUT-391, AUT-388, AUT-387, AUT-386, AUT-384, AUT-380, AUT-353, AUT-352, AUT-345, AUT-344, AUT-339, and the `high` issues #912 (AUT-54), #940 (AUT-61), #1030 (AUT-80), #1235 (AUT-117).
+
+### 5. Stage tracking and map
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product.
+- **One condition met:** Engine 1 on `recovery/main` no longer passes people for shifts after their contract end. That was my condition from review 181 for evaluating any ranking of shift candidates. The other entry conditions are unchanged (AUT-344, AUT-345, AUT-352).
+- Bottleneck map v8 (review 180) stands; next refresh 2026-12-22. Rank 1 stays documentation per visit (ESTIMATE). AUT-393 goes into the onboarding row.
+
 ## 2026-12-16 02:25 CET · aia review 184: CONTRACT-END-COVER read as built (#2655): AUT-389 and AUT-390 are solved on the branch, the real migration releases an old take and another team can take the shift (run locally); one medium finding next to it: when an absence releases a shift a carer has taken, the screen does not say so, and withdrawing the absence does not bring the shift back (AUT-392, run locally); TAP-LOCK-ORDER design read: supported, with one code fact for its open question; no `high` finding
 
 **Read:**

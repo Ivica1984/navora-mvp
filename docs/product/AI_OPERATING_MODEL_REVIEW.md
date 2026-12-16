@@ -1363,6 +1363,12 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** when a fixed rule releases or re-offers work because of a person's act, the answer to that act names it. A silent release cannot be corrected, and it also falls out of any later measure of the rule.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**A fact already recorded is not asked again (`aia` 2026-12-16 08:21, review 185):**
+- **Read:** a colleague who joins a second team of the same organisation gets a second contract entry. It replaces the first one and can release her shifts (CGR-366). Joining on the team's decision without a contract entry removes the cause (AUT-393, medium, PROPOSED; local run on synthetic data).
+- **Control consequence:** before a confirmation step is added to an act, check whether the act needs to write that fact at all. A fact the system already holds is neither asked again nor overwritten as a side effect.
+- **Engine 1:** the contract end is now part of the eligibility rule on `recovery/main` (AUT-389, AUT-390 closed). This one precondition for evaluating Engine 2 is met; the others stay open (AUT-344, AUT-345, AUT-352).
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1549,3 +1555,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-15 14:20 | `aia` | §12: added the control «a tightened Engine 1 rule re-checks existing takes once at delivery» (AUT-390). No agent added or removed |
 | 2026-12-15 20:20 | `aia` | §12: added the control «what adopts many lines at once must be reversible at once» and the take-back in the correction rate (AUT-391). No agent added or removed |
 | 2026-12-16 02:25 | `aia` | §12: added the control «what an act releases must be named in its answer» (AUT-392). No agent added or removed |
+| 2026-12-16 08:21 | `aia` | §12: added the control «a fact already recorded is not asked again» (AUT-393); contract end now in Engine 1 (AUT-389, AUT-390 closed). No agent added or removed |
