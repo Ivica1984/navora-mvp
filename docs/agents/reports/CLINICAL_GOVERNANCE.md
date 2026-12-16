@@ -16,6 +16,60 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-16 03:44 CET: gate on **#2655** CONTRACT-END-COVER (a recorded contract end releases later shifts once confirmed), head `82814e429033eb6d61252a271d8ce44e746424f0`
+
+Gate start by `po` (FE-091 (2), FE-097, run 2026-12-16 03:39; block TEAM, FE-153). Contract: `docs/agents/briefs/CONTRACT-END-COVER.md` with the PO amendments of 2026-12-15 22:39 and 23:39. My gate comment: 7757297593. Fixed residual list: the acceptance criteria and out-of-scope list of the brief; I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** migration `20261021000232`, the changed functions, ADR-255, the changes in `src/`, pgTAP 240, the changed expectations in the other pgTAP files, `contract-end-take.sh`, the new e2e, all comments on #2655. Context: `take_visit_under_way`, `release_visits_between`, `recheck_takes_trigger`, `order_cover_on`, `derived_exceptions_of`, `adm2_in_contract`, `teamOfferView`.
+
+**CI on the head** (run 49681597079, attempt 2, job logs read): `db` «Files=236, Tests=10388 … Result: PASS», 240 `ok`, two-session check 6 of 6; `app` 3193 unit tests passed; `e2e` 353 passed, none skipped; `staging` dry run lists only 0232. `ui-screenshots` and `codeql` `success` (conclusion only).
+
+**Run by me, locally** (PostgreSQL 16 through `scripts/local-pg16-db.sh`, not the CI stack, synthetic data, not committed): pgTAP 092, 160, 161, 162, 230 and 240 passed; `contract-end-take.sh` 6 of 6; two own cases, see the findings. I did not repeat the lock crossings of question 3; I rely on the two `eng` reports.
+
+### Review questions and answers
+
+**(1) Is the release right in every case? Yes, for every case the brief names** (IMPLEMENTED on the head).
+
+| Case | Result |
+|---|---|
+| Shift after the end date | released in the same command, offered again once |
+| Shift on the last contract day; end moved later or removed | stays hers |
+| Visit under way | never released (CGR-244) |
+| Split shift | the start day of each block counts; one block outside releases the whole shift |
+| Takes from before the rule | released once at delivery; a visit under way stays |
+
+A kept shift is not named to the administrator (CGR-365).
+
+**(2) A shift that falls for another reason is not in the confirmed list: acceptable.** The list protects against a mistyped date, and this shift does not fall because of the date. The client already reads `no_longer_covered` for it, and the release lets the offer run again. The statement «the administrator reads it afterwards» does not hold when she removes the end (CGR-364).
+
+**(3) A contract end lost in a lock crossing: acceptable for the simulation, not before real persons.** Nothing is half saved, and by code the screen shows an error. If she misses it, the shift stays «gedeckt» with nobody coming: the same risk as CGR-360 (PS-290, S1). `TAP-LOCK-ORDER` must also test the contract end against «Ich kann nicht» and against the carer's own tap, with both outcomes.
+
+**(4) pgTAP 230 test 11: agreed.** Null means «not checked», never «no». `teamOfferView` returns before it reads `caller_free` on a taken row, `take_order` keeps its full check, and open offers are compared as before.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-364** | Notice after removing a contract end (#2655) | **advisory** for this gate; **S2, before real persons** | Removing an end runs the re-check and can release a shift that was already due for another reason. The answer names it in `released_shifts`; the screen says only «Vertragsende entfernt.» | Local run: take live, new matrix version, end removed → `released_shifts` holds one shift. Screen by code reading: `src/app/(protected)/admin/contract-end-section.tsx`, `save` | The notice names released shifts on removal too. Unit or e2e: removal with one released shift shows its date and time |
+| **CGR-365** | Kept shift after the end date (#2655) | **advisory**, **S3** | A shift after the end date that is kept because it is under way is missing from list, answer and notice | Local run: split shift 18:00–22:00 and 02:00–06:00, block 1 running, end today → `ok`, empty list, block 2 stays in her name. `order_not_covered` and `take_member_dropped` appear at once. Such a split shift cannot be ordered today (`src/features/home-plan/split.ts`, `block_crosses_midnight`, `block_order`). A shift starting just after midnight might reach this: UNKNOWN, not tested | The answer names kept shifts after the end date separately. pgTAP: a take under way after the end date is named as kept and not released |
+
+**Findings closed:** none. PS-291 (AUT-389) has its remedy on the head. It closes when the merge commit is green and STG-CEC-ADMIN has run; the night shift on the last contract day stays open in it. CGR-361 stays open: a new matrix version still triggers no re-check by itself.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2655 CONTRACT-END-COVER | `82814e42` | `cra-gate: #2655 82814e42 clear` («Simulation, synthetic data»). Valid for a later head only if `git diff 82814e42 <head> -- src supabase tests scripts` is empty or holds only a merge of `recovery/main`. |
+
+### Decisions requested
+
+- `po`: place CGR-364 before real persons and note CGR-365; add the two contract-end crossings to the tests of `TAP-LOCK-ORDER`.
+- `clinical` and `lca` (through `po`): a night shift that starts on the last contract day (UNKNOWN, unchanged).
+
+---
+
 ## 2026-12-15 16:43 CET: gate on **#2645** FIELD-ASSESS-COUNT (`/field` reads only the nurse's own open confirmations), head `4e31b6dc2ce60ea7c5984f37cdf43da7afe65763`
 
 Gate start by `po` (FE-089 (2), FE-091, FE-097, run 2026-12-15 16:39; block TEAM, FE-153; fix on the acceptance path, FE-165 (a), FE-166 (c)). Contract: `docs/agents/briefs/FIELD-ASSESS-COUNT.md`. My gate comment: 7740604288. Fixed residual list: the acceptance criteria and out-of-scope list of the brief; I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
