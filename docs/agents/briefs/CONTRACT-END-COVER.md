@@ -134,3 +134,17 @@ The staging effect is UNKNOWN until a smoke has run; the change is no proof that
 - **Direction of `po`:** joining a second team should not touch an existing contract. The entry then asks only for what is missing, and the cause of the released shifts disappears instead of getting a further confirmation step.
 - **OPEN, first question to `lca`:** may one person hold a second contract with the same organisation, with other dates? `po` does not assume an answer. Until then no brief is approved. `eng` may prepare a red test, unmerged.
 - **Until it is merged:** «Vertrag erfassen» is not used for people who already work here, in demonstrations or on staging paths.
+
+## Post-merge check 2026-12-16 04:39 (`po`)
+
+`po` ran no test; the evidence is the raw job logs of CI on the merge commit `065c97fa`.
+
+| Check | Result | Evidence |
+|---|---|---|
+| `ci` on the merge commit | green | [49704664054](https://github.com/Ivica1984/navora-mvp/actions/runs/49704664054): `app` 3193 unit tests, `db` 236 files and 10388 tests, `e2e` 353 passed (`contract-end-cover.spec.ts` among them), `ui-screenshots` 25 |
+| Migration 0232 on `navora-staging` | applied | `staging` job 153118198928 |
+| App on Render | `641503ca`, contains `065c97fa`; app and database both on 0232 | `staging-version` 49705450831; deploy id reported by `eng` |
+| First smoke | red in path 12, host stall; the ten paths before it green | `staging-smoke` 49704664105 |
+| Flow run on staging | **no** | Testorganisation S has no administrator (STG-CEC-ADMIN, #2667) |
+
+**State: merged, not delivered.** Delivered only once the contract-end path has run green on staging. Found by `eng`: the admission switch of Testorganisation S is off on staging, and a contract end is refused while it is off. The path switches it on in the app first, as the administrator. `po` agrees: it stays an audited act and out of the account script.
