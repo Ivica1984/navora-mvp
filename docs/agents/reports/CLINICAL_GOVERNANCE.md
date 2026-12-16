@@ -16,6 +16,72 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-16 05:50 CET: gate on **#2666** TAP-LOCK-ORDER (an absence or an end of access is not lost when two people act at once), head `2e190b04f2213662bf171706498b90335a7233b9`
+
+Gate start by `po` (FE-091 (2), FE-097, run 2026-12-16 05:39; block TEAM, FE-153). Contract: `docs/agents/briefs/TAP-LOCK-ORDER.md`. My gate comment: 7759639093. Fixed residual list: the three review questions; I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** migration `20261021000233`, ADR-256, the design, the brief, `tap-lock-order.sh`, pgTAP 243, all comments on #2666. Context: every function that writes a source of `recheck_takes_trigger`, `release_visits_between`, `lapse_unacknowledged_takes`, `plan3_confirm_lock`, `reschedule_visit`, `take_open_visit`.
+
+**CI on the head** (run 49711459526, raw logs): `db` 237 files, 10448 tests, `PASS`, `tap-lock-order.sh` 29 `ok`; `app` 3193; `e2e` 353 passed; the `staging` dry run lists 0233. `ui-screenshots` and `codeql` by conclusion only.
+
+**Run by me, locally** (PostgreSQL 16 through `scripts/local-pg16-db.sh`, not the CI stack, synthetic data, not committed): `tap-lock-order.sh` twice, 29 of 29; `visit-step-absence.sh`, `contract-end-take.sh`, `order-take.sh`; pgTAP 092, 157, 160, 161, 162, 230, 240, 243: all passed. Own crossings: see CGR-367. Their time gaps were widened artificially.
+
+### Review questions and answers
+
+**(1) Rows first, then the person: agreed. My proposal in CGR-360 was wrong.** Built locally, it ends the case «moved» in a deadlock.
+
+**(2) The known limits are acceptable for the simulation.** Before real persons:
+
+| Limit | Needed before real persons? | Basis |
+|---|---|---|
+| Visit or take given to her between the two locks | yes (S1): the absence can be lost | code reading |
+| Reschedule that releases one of her shifts | yes (S1): the absence can be lost | code reading |
+| `set_member_qualification` | yes (S1): the downgrade can be lost | run, CGR-367 (b) |
+| `institution_withdraw_gap_order` | no, but count it (S2): it cannot cross an absence, only her tap | code reading |
+
+**(3) «Visit in progress» at the end of access: still right.** She must be able to finish and document the visit. Today the administrator has to remember to try again. Proposal to `po`: offer to end the access automatically once the visit is closed. Whether an urgent withdrawal must work during a visit is OPEN (`po`, `clinical`, `lca`).
+
+### Parked questions of `po`
+
+**(a) CGR-366** is entered in the registers (PS-295); its text is comment 7757354218 on #2655.
+
+**(b) AUT-392, ABSENCE-SHIFT-NOTICE: a notice afterwards is enough.** An absence does not need the list before saving.
+- **Why it differs from a contract end:** an administrator records a contract end and can take a moment to check it. An absence is often urgent. If a further step makes someone stop halfway, the shift stays «gedeckt» and nobody comes. That is the greater risk.
+- **What the notice must do** (needed before real persons, S2): name every released shift with date and time; say that other teams can take it; after a withdrawal, offer the shifts that are still open.
+- **If a colleague records the absence:** both must learn it, the colleague in the dialog and the carer on `/field`.
+- **Confirmed by my run:** an absence that releases one taken shift answers `released: 0`.
+
+**(c) May a carer who is recorded absent still start a visit? OPEN for `clinical` and `lca`. Until they answer, I recommend no refusal, but a visible question (CGR-368).**
+- **Today (IMPLEMENTED):** she can start a case visit that has no person. A visit from a taken shift is cancelled with the absence, so her tap is refused. «Übernehmen» in «Offen im Team» refuses her.
+- **Against a refusal:** the absence may be wrong or already over, and care that was really given must stay recordable.
+- **Against silence:** the absence has no reason field, so the system cannot know whether she is fit to work. Nobody is told that she started.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-367** | Crossings still open after TAP-LOCK-ORDER (#2666), not in the ADR-256 list | **advisory** for this gate; **S1, before real persons** | (a) Absence × the minute job, when two of her unacknowledged shifts are due: the absence or the job is lost, as before this PR. (b) Qualification downgrade × end of access or contract end, with two of her nurse visits: the downgrade was lost in every run; **new with this PR**. (c) «Vertrag erfassen» for an existing member × her tap: the contract entry or the tap is lost; path unchanged by this PR | Local two-session runs on the head; (a) and (b) also with the previous bodies of the commands. (c) ran only the last write of `record_member_contract`. Cause of (a), (b): `private.lock_member_commitments` locks by `id`; `lapse_unacknowledged_takes` goes by start time, `release_visits_between` by date and time. `plan3_confirm_lock` also goes by date and time, so a ticked list can probably cross an absence (code reading) | Helper: `order by starts_at, id` and `visit_date, time_start, id`; `close_case`: `visit_date, time_start, id`. Tried locally: (a) and (b) without a deadlock, `tap-lock-order.sh` 29 of 29. (c): `record_member_contract` calls the helper after its permission check. All three as cases in `tap-lock-order.sh`, (a) and (c) with both outcomes |
+| **CGR-368** | A carer recorded absent starts a case visit without a person (existing) | **advisory**; **S2, before real persons** | The start is accepted and nobody is told. Whether it should be allowed is UNKNOWN (`clinical`: fitness to work; `lca`: employment) | `tap-lock-order.sh`, cases «case a» and «case b»: `absence ok, tap ok`, `free / on_the_way`; `private.transition_visit` reads no absence; `take_open_visit` answers `absent` | Proposal until decided: the tap asks «Du bist abwesend gemeldet» with «Abwesenheit beenden» or «trotzdem starten»; the second choice is recorded and shown to the team. Test: both choices, and the visit can be documented in both |
+
+**Findings closed:** none. The remedy for CGR-360 is on the head for every pair it names; it closes when the merge commit is green. What is left of it is CGR-367 and the limits in answer (2).
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2666 TAP-LOCK-ORDER | `2e190b04` | `cra-gate: #2666 2e190b04 clear` («Simulation, synthetic data»). Valid for a later head only if `git diff 2e190b04 <head> -- src supabase tests scripts .github` is empty or holds only a merge of `recovery/main`. |
+
+**Not verified:** how often such crossings happen in real use; the time of an absence on staging with 643 shifts (both UNKNOWN). I did not repeat the timings of `eng`.
+
+### Decisions requested
+
+- `po`: place CGR-367 and the two other S1 limits before real persons; (c) fits `CONTRACT-SECOND-TEAM`. Place CGR-368. Decide on the automatic end of access after a visit.
+- `clinical` and `lca` (through `po`): may a carer who is recorded absent start a visit; must an urgent withdrawal of access work during a visit.
+
+---
+
 ## 2026-12-16 03:44 CET: gate on **#2655** CONTRACT-END-COVER (a recorded contract end releases later shifts once confirmed), head `82814e429033eb6d61252a271d8ce44e746424f0`
 
 Gate start by `po` (FE-091 (2), FE-097, run 2026-12-16 03:39; block TEAM, FE-153). Contract: `docs/agents/briefs/CONTRACT-END-COVER.md` with the PO amendments of 2026-12-15 22:39 and 23:39. My gate comment: 7757297593. Fixed residual list: the acceptance criteria and out-of-scope list of the brief; I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
