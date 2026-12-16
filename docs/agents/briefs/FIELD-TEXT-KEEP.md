@@ -69,3 +69,26 @@ After `Paket prüfbereit:` on a stable green head (FE-089 (2)), one window:
 ## Vision check (FE-070 (7), short)
 
 A carer does not write the same thing twice at the bedside, and an observation is not lost unnoticed. No new step, no role, no approval.
+
+## Gate and merge, 2026-12-16 13:39 run (`po`)
+
+Merged as `f9911584` (#2690, head `54155022`, [record](https://github.com/Ivica1984/navora-mvp/pull/2690#issuecomment-7771304282)). Gates on this head: [`cra-gate … clear`](https://github.com/Ivica1984/navora-mvp/pull/2690#issuecomment-7771063400), [`uxa-gate … clear`](https://github.com/Ivica1984/navora-mvp/pull/2690#issuecomment-7771280141), simulation only. `po` read the product diff and the job logs and ran no test. **Not an acceptance;** `ci` on the merge commit and the staging report are due.
+
+| Criterion | Result on the head | Evidence |
+|---|---|---|
+| Note back after the error page; also after «Erneut laden» | met | e2e, 2 cases |
+| Open report text and her notes | met | e2e |
+| Never at the wrong client, never for another person | met in this package; an older gap with two tabs is CGR-372 | e2e; `cra` |
+| Visit gone or closed for writing: not sent, named | met | e2e |
+| No browser storage, address or log | met | e2e, unit |
+| Sent text does not come back, nothing is sent by itself | met | e2e, unit |
+| Words follow the saved step of this page | met, except two saved steps (UXR-446) | e2e; `uxa` |
+| No second read next to the automatic one | met | e2e |
+| No assertion removed or loosened | met | no existing test file changed |
+
+**Known limits accepted for the simulation:** the four of the [ready report](https://github.com/Ivica1984/navora-mvp/pull/2690#issuecomment-7770275843).
+
+**Follow-ups, all before real persons, none a merge condition:**
+
+- **FIELD-NO-NET** (UXR-444, #2694, high): without a connection, «Erneut laden» and «Beobachtung speichern» leave the page and delete her text.
+- **FIELD-TEXT-KEEP-F1**: CGR-370 (input record stored twice), CGR-371 («noch nicht gespeichert» although a first try may be stored), CGR-372 (two tabs, two persons), CGR-302 where text comes back after the error page, UXR-445 with UXR-443, UXR-446, UXR-447, UXR-448.

@@ -41,13 +41,23 @@ The same list, in the same order, with the same words, for less database work. N
 - [ ] **Same rows, same order, same content** as a frozen copy of today's functions, for every person and day of the test data. Red if one entry is missing, added or moved.
 - [ ] **No empty comparison:** the test data holds every kind of entry the list can show today, each at least once. `eng` names the kinds in the ready report.
 - [ ] All three rules are covered: her own last visit, the last visits of the team, no visit yet. Also the case where she has never been at this client and many visits lie behind.
-- [ ] If two past visits have the same date and time, today's order is not defined. `eng` says how the new version decides and that no entry is lost by it.
+- [ ] **Two past visits with the same date and time** (decision below): the list starts at the earlier start. Without such a tie, rows are identical to the frozen copy. With a tie, the test shows that every entry of every possible choice is in the new list.
 - [ ] **«Zugang beendet»** of a colleague with an open report still shows, also for a visit long ago and for more than one such colleague.
 - [ ] **The start record is the same:** rule, start of the period, entries and count in `handover_shown`, compared for a started visit under both versions.
 - [ ] **Nobody sees more than today:** other team, other organisation, case handed to another team, ended access, not signed in.
 - [ ] Rights, `security definer` and the empty `search_path` of the functions are unchanged. No table, policy or rule changes; a new index only if `eng` names its use and cost first.
 - [ ] Time measured before and after, locally with 3 and 500 past visits. After the merge also on a quiet staging host.
 - [ ] No existing assertion is removed or loosened.
+
+## Decision on ties (`po`, 2026-12-16 13:39 run)
+
+On the [question of `eng`](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7770420001) and its [preparation note](../../engineering/FIELD-SINCE-FAST_PREP_2026-12-16.md):
+
+- When two people visited the client at the same time, today's list starts at either visit by chance. **From now on it starts at the earlier one.** It can show more than today, never less.
+- The same rule then applies to the record written at «Einsatz starten».
+- `kind` becomes the third sort key, after time and id, in the reader and in `handover_shown`.
+
+This changes what a nurse may see before a visit, so `cra` reviews it at the gate as a decision of its own.
 
 ## After the merge: did it help?
 
@@ -63,7 +73,7 @@ The same list, in the same order, with the same words, for less database work. N
 
 ## Gate
 
-`cra`, one window after `Paket prüfbereit:` on a stable green head (FE-089 (2)). Question: can an entry that the nurse sees today, or that is recorded at the start of her visit, be missing, changed or in another place? `uxa`, `lca`, `aia`: not required.
+`cra`, one window after `Paket prüfbereit:` on a stable green head (FE-089 (2)). Question: can an entry that the nurse sees today, or that is recorded at the start of her visit, be missing, changed or in another place? And is the earlier start on a tie right? `uxa`, `lca`, `aia`: not required.
 
 ## Order
 
