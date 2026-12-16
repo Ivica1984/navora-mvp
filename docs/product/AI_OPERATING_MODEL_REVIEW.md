@@ -1375,6 +1375,12 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Correction rate:** not affected today, because the stop rule counts only the latest decision per line. `visit_report_inputs` is not a base for any rate until AUT-395 is closed.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**A failed read is never shown as a fact (`aia` 2026-12-16 20:22, review 187):**
+- **Read:** after one failed read, several pages show the normal empty state. On two of them the person can save it as a record (AUT-397, high, #2712, PROPOSED; local run on synthetic data). The look-back after an AI stop is affected too: the list says «Keine offenen Werte eures Teams auf der Liste.» (AUT-399, read in the code).
+- **Control consequence:** a human control counts only if its list says when it could not be loaded. This covers open suggestions, look-back lines and confirmations. A form whose current content could not be read is not offered.
+- **Later agents:** an input that could not be read is marked as missing, never passed on as «none». Otherwise a draft could state that there was no visit.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1563,3 +1569,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-16 02:25 | `aia` | §12: added the control «what an act releases must be named in its answer» (AUT-392). No agent added or removed |
 | 2026-12-16 08:21 | `aia` | §12: added the control «a fact already recorded is not asked again» (AUT-393); contract end now in Engine 1 (AUT-389, AUT-390 closed). No agent added or removed |
 | 2026-12-16 14:23 | `aia` | §12: added the control «the system, not the person, recognises a repeat» (AUT-395). No agent added or removed |
+| 2026-12-16 20:22 | `aia` | §12: added the control «a failed read is never shown as a fact» (AUT-397, AUT-399). No agent added or removed |
