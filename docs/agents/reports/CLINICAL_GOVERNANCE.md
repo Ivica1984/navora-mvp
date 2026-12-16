@@ -16,6 +16,54 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-16 13:44 CET: gate on **#2690** FIELD-TEXT-KEEP (text typed on `/field` and not sent survives the error page), head `5415502263feebb60d8a232d6e8c9a5128b4382b`
+
+Gate start by `po` (FE-089 (2), FE-097, comment 7770977302, 13:41; block TEAM, FE-153). Contract: `docs/agents/briefs/FIELD-TEXT-KEEP.md`. My gate comment: 7771063400. Fixed residual list: the known limits 1 to 4 of the ready report, offline use, `/team` and other pages, storage beyond the open tab; I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the brief, the ready report (7770275843), the review and its answer (7768681609, 7769722650), the product diff, both new test files, migrations 0040 (`correct_visit_time`), 0151 and 0152.
+
+**CI on the head** (run 49790382587, logs): `app` 3261 tests; `e2e` 366 passed. `db`, `ui-screenshots`, `staging` and `codeql` by conclusion only.
+
+**Run by me, locally** (not CI, not committed): `field-text-keep.test.ts`, 39 passed; 13 own cases in a simulated browser (jsdom) with the real form and key code and a stand-in for the database. I did not run the app or the e2e tests.
+
+### Review questions and answers
+
+**(1) Wrong visit, client or person: no, in every path of this package I checked.** Person, visit and form are in the key. Two clients, sign-out, change of person, another day, a cancelled visit and a visit no longer on her page were covered by e2e or my own cases. An older gap without an error page: CGR-372.
+
+**(2) Restored text does not look like a record.** The reverse can happen in two rare cases: CGR-371.
+
+**(3) The correction is stored once, and the key does not swallow a changed one.** A changed time or reason gets a new key and is stored as a second correction; the first stays in the trail. A change of spaces only counts as the same correction.
+
+**(4) Known limit 3: acceptable for the simulation, not for real persons.** CGR-370.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-370** | Input record of a report draft stored twice (known limit 3) | **advisory**; S2, before real persons | If the error page comes while she places a decided draft, the draft returns and the next tap has a new key. `visit_report_inputs` can then hold two rows for one signed version, with different decisions if she changes one. Nothing is signed or billed by it; the summary does not get the text twice | Code reading: `report-assist-panel.tsx` (`apply`), `report-draft-command.ts` (`recordReportInput`), migration 0152 (append-only, duplicate only by key) | Keep the key with the draft and send through `unsent.send`. Test: answer arrives after the error page, draft placed again, one row |
+| **CGR-371** | «Noch nicht gespeichert» although the result is unknown | **advisory**; S2, before real persons | After a lost answer the line changes from «nicht bestätigt» to «noch nicht gespeichert» if the second try is refused, or if she typed on while the first was being sent. The first try may be stored | Own cases; `src/features/field/unsent-text.ts` (`send`, `keep`) | After a lost answer the state stays «nicht bestätigt» until an ok answer or a cleared form. Unit test for both cases |
+| **CGR-372** | First person's typed text under a second person's name (older, not from #2690) | **advisory**; S2, before real persons | If another person signs in in a second tab and the first tab only refreshes, the typed text stays in the open form and could be saved under the second person's name | Own component case: the text stays in the field when the person changes without a new page. Real app: not tested | Remount the page when the person changes (`key`). e2e with two tabs: field empty, nothing stored |
+
+**Known finding, now also reached through the error page:** CGR-302 (FIELD-ERR-F3, H-67). Only the time correction keeps its key. An observation or event whose answer was lost comes back with its text, and a second save can store it twice. Today only the sentence «Bitte zuerst prüfen» protects her, and CGR-371 weakens it.
+
+**Findings closed:** none.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2690 FIELD-TEXT-KEEP | `54155022` | `cra-gate: #2690 5415502263feebb60d8a232d6e8c9a5128b4382b clear` («Simulation, synthetic data»). Valid for exactly this head. |
+
+**Not verified:** how often an answer is lost or the error page appears in real use (UNKNOWN).
+
+### Decisions requested
+
+- `po`: place CGR-370, CGR-371 and CGR-372 before real persons; take CGR-371 together with FIELD-ERR-F3.
+
+---
+
 ## 2026-12-16 07:56 CET: gate on **#2673** TAP-LOCK-ORDER-F1 (the same lock order in every command that releases a person's shifts), head `44413556df84ee97a17058fa641fe90c3b2f7d93`
 
 Gate start by `po` (FE-089 (2), FE-097, run 2026-12-16 07:39; block TEAM, FE-153). Contract: `docs/agents/briefs/TAP-LOCK-ORDER-F1.md`. My gate comment: 7762099604. Fixed residual list: the acceptance criteria of the brief; I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
