@@ -203,6 +203,17 @@ visit() {  # $1 case, $2 person, $3 day, $4 time, $5 id or '' → visit id
   q "insert into public.care_visits (id, organization_id, case_id, team_id, responsible_user_id, visit_date, time_start, services_provided,
        billable, status, planned_minutes_c) values (coalesce(nullif('${5:-}', '')::uuid, gen_random_uuid()), '$ORG', '$1', '$T1', '$2', date '$3', time '$4', array['Grundpflege'],
        false, 'planned', 30) returning id" | head -1; }
+stored() { q "select string_agg(right(responsible_user_id::text, 1), ',' order by ctid) from public.care_visits where case_id = '$1'"; }
+stored_case() {  # $1 day, $2 person, $3 time, $4 person, $5 time → a case with two visits, the first one stored first
+  # close_case meets the rows in their physical order, and a table with free space may store a later row further ahead.
+  local c i
+  for i in $(seq 1 20); do
+    c=$(new_case); visit "$c" "$2" "$1" "$3" > /dev/null; visit "$c" "$4" "$1" "$5" > /dev/null
+    if [ "$(stored "$c")" = "${2: -1},${4: -1}" ]; then echo "$c"; return; fi
+    q "delete from public.care_visits where case_id = '$c'" > /dev/null
+  done
+  echo "not ok - fixture: no case with the stored order $2, $4" >&2; return 1
+}
 lapse() {  # $1 order → number of takes the minute job let lapse | the error (clock pinned to the order's latest cover time)
   psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 <<SQL 2>&1 | grep -v '^$' || true
 begin;
@@ -300,9 +311,9 @@ check "rows (close, absence over two visits)" "absence $(short "$tmp/a"), close 
       "$(case_state "$v")" "hers / cancelled"
 
 # «closes»: two cases, the same two persons, stored in opposite order. Both commands have locked their first person.
-d=$(day $n); n=$((n + 1)); c=$(new_case); c2=$(new_case)
-visit "$c" "$M1" "$d" 08:00 > /dev/null; visit "$c" "$(member 7)" "$d" 08:00 > /dev/null
-visit "$c2" "$(member 7)" "$d" 11:00 > /dev/null; visit "$c2" "$M1" "$d" 11:00 > /dev/null
+d=$(day $n); n=$((n + 1)); M7=$(member 7)
+c=$(stored_case "$d" "$M1" 08:00 "$M7" 08:00); c2=$(stored_case "$d" "$M7" 11:00 "$M1" 11:00)
+echo "# closes: stored order $(stored "$c") and $(stored "$c2")"
 close_ "$c" navora.probe_close_gap 0.8 > "$tmp/a" & sleep 0.3; close_ "$c2" navora.probe_close_gap 0.8 > "$tmp/b"; wait
 check "closes (two cases at once)" "first $(short "$tmp/a"), second $(short "$tmp/b")" "first ok, second ok" \
       "$(q "select string_agg(distinct lifecycle, ',') from public.cases where id in ('$c', '$c2')")" "closed"
