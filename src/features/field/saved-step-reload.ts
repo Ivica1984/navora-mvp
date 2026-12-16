@@ -20,6 +20,8 @@ export type SavedStepReload = {
   used: () => void;
   /** The error page asks: true at most once per render, and then it must reload. */
   claim: () => boolean;
+  /** FIELD-TEXT-KEEP (UXR-441): the render on the screen misses a saved step. Only /field's own mark, no time limit. */
+  isSaved: () => boolean;
   /** The answer of a step may arrive after the error page is shown. */
   subscribe: (listener: () => void) => () => void;
 };
@@ -47,6 +49,7 @@ export function createSavedStepReload(): SavedStepReload {
       usedOn = shown;
       return true;
     },
+    isSaved: () => shown !== undefined && savedOn === shown,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => {

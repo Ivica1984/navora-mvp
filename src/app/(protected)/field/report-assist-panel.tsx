@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   applyLabel,
   composeSummary,
@@ -15,6 +15,7 @@ import {
   type SignGate,
   unplacedHeading,
 } from "@/features/field/report-assist";
+import { UnsentBackLine, heldText, useUnsent, useUnsentState } from "@/lib/ui/unsent-text";
 import { decideReportDraftLine, proposeReportDraft, recordReportInput } from "@/features/field/report-draft-command";
 
 /**
@@ -29,26 +30,36 @@ import { decideReportDraftLine, proposeReportDraft, recordReportInput } from "@/
  */
 export default function ReportAssistPanel({
   visitId,
+  reportId,
   day,
   summary,
   onSummary,
   onSignGate,
 }: {
   visitId: string;
+  reportId: string;
   day: string;
   summary: string;
   onSummary: (text: string) => void;
   onSignGate: (g: SignGate) => void;
 }) {
-  const [notes, setNotes] = useState("");
-  const [assist, setAssist] = useState<ReportAssist | null>(null);
+  // FIELD-TEXT-KEEP: her notes and the draft she was deciding on come back together, with her decisions; signing then
+  // waits as before.
+  const unsent = useUnsent();
+  const place = `report-notes:${reportId}`;
+  const [kept] = useState(() => unsent.held(place));
+  const [notes, setNotes] = useState(heldText(kept, "notes") ?? "");
+  const [assist, setAssist] = useState<ReportAssist | null>((kept?.assist as ReportAssist | undefined) ?? null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(heldText(kept, "notice"));
   // AI1 (ADR-227 point 2): one key per request. A second tap while it runs reuses it, so the database reserves one call.
   const proposeKey = useRef<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [expanded, setExpanded] = useState(false);
+
+  const unfinished = assist !== null || notes.trim().length > 0;
+  useUnsentState(place, "Deine Notizen", useMemo(() => (unfinished ? { notes, assist, notice } : null), [unfinished, notes, assist, notice]));
 
   // CGR-260 (a): the gate follows the draft and the notes field.
   useEffect(() => onSignGate(signGate(assist, notes)), [assist, notes, onSignGate]);
@@ -61,7 +72,7 @@ export default function ReportAssistPanel({
   }
 
   // UXR-252: while notes or a draft exist the panel cannot be collapsed, so nothing the wait line names is hidden.
-  const locked = assist !== null || notes.trim().length > 0;
+  const locked = unfinished;
 
   async function propose() {
     proposeKey.current ??= crypto.randomUUID();
@@ -138,6 +149,7 @@ export default function ReportAssistPanel({
       >
         Entwurf aus Notizen
       </summary>
+      <UnsentBackLine place={place} />
 
       {!assist && (
         <div className="grid gap-2">

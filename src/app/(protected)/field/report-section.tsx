@@ -28,6 +28,7 @@ import { fieldInvoiceLine } from "@/features/invoices/rules";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 import { REPORT_ACT } from "@/features/field/write-acts";
 import { WriteCommittedLine, joinDescribedBy, useWriteGuard } from "@/lib/ui/write-guard";
+import { UnsentForm, heldText, useUnsent } from "@/lib/ui/unsent-text";
 
 const TONE_CLASS = {
   open: "border-amber-500 bg-amber-50",
@@ -65,14 +66,20 @@ export default function ReportSection({
   const router = useRouter();
   // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
   const guard = useWriteGuard();
-  const [mode, setMode] = useState<"idle" | "edit" | "correct" | "withdraw" | "return">("idle");
+  // FIELD-TEXT-KEEP: each form belongs to this version of the report; it opens again only where its act is still offered.
+  const unsent = useUnsent();
+  const placeOf = (kind: ReportActionKind) => (kind === "create" ? "report-create" : `report-${kind}:${report?.report_id ?? ""}:${report?.version ?? ""}`);
+  const [mode, setMode] = useState<"idle" | "edit" | "correct" | "withdraw" | "return">(() => {
+    const offered: readonly string[] = reportView(visitStatus, report)?.actions ?? [];
+    return (["correct", "return"] as const).find((kind) => offered.includes(kind) && unsent.held(placeOf(kind)) !== null) ?? "idle";
+  });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // FIELD-ERR-F1: an action that threw; `key` is the stored state the card showed when it threw (CGR-297 (1)).
   const [interrupted, setInterrupted] = useState<{ kind: ReportActionKind; key: string } | null>(null);
   // BK-e2a part 2 (ADR-207): the summary in the sign form, so a decided draft can be placed into it;
   // whether signing waits for the draft: lines or sentences undecided, or decided but not yet placed (UXR-251).
-  const [signSummary, setSignSummary] = useState<string | null>(null);
+  const [signSummary, setSignSummary] = useState<string | null>(() => heldText(unsent.held(placeOf("sign")), "summary"));
   const [draftGate, setDraftGate] = useState<SignGate>({ kind: "clear" });
   const draftWait = signWaitText(draftGate);
 
@@ -110,7 +117,7 @@ export default function ReportSection({
     (event: React.FormEvent<HTMLFormElement>) => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
-      void run(kind, () => call(form));
+      void run(kind, () => unsent.send(placeOf(kind), () => call(form)));
     };
   const shownInterruption = interrupted ? interruptionMessage(interrupted.kind, interrupted.key, reportStateKey(report)) : null;
 
@@ -195,7 +202,9 @@ export default function ReportSection({
       )}
 
       {view.actions.includes("create") && (
-        <form method="post"
+        <UnsentForm method="post"
+          place={placeOf("create")}
+          field="Zusammenfassung"
           onSubmit={submitWith("create", (form) => createReportDraft({ visitId, summary: summaryOf(form), idempotencyKey: crypto.randomUUID() }))}
           className="grid gap-2"
         >
@@ -206,11 +215,13 @@ export default function ReportSection({
           <p className="text-xs text-secondary">
             Zeiten, geplante Minuten, Leistungen und Beobachtungen übernimmt der Entwurf automatisch.
           </p>
-        </form>
+        </UnsentForm>
       )}
 
       {mode === "edit" && report && (
-        <form method="post"
+        <UnsentForm method="post"
+          place={placeOf("edit")}
+          field="Zusammenfassung"
           onSubmit={submitWith("edit", (form) =>
             updateReportDraft({ reportId: report.report_id, summary: summaryOf(form), idempotencyKey: crypto.randomUUID() }),
           )}
@@ -225,11 +236,13 @@ export default function ReportSection({
               Abbrechen
             </button>
           </div>
-        </form>
+        </UnsentForm>
       )}
 
       {mode === "correct" && report && (
-        <form method="post"
+        <UnsentForm method="post"
+          place={placeOf("correct")}
+          field="Korrektur des Berichts"
           onSubmit={submitWith("correct", (form) =>
             correctReport({
               reportId: report.report_id,
@@ -256,12 +269,15 @@ export default function ReportSection({
           <p className="text-xs text-secondary">
             Die abgeschlossene Fassung bleibt unverändert; die neue Fassung wird erneut unterschrieben.
           </p>
-        </form>
+        </UnsentForm>
       )}
 
       {mode === "idle" && report && view.actions.includes("sign") && (
         // F7: review and sign at completion, one confirmation; the summary is optional.
-        <form method="post"
+        <UnsentForm method="post"
+          place={placeOf("sign")}
+          field="Zusammenfassung"
+          watch={signSummary}
           aria-label="Bericht prüfen und unterschreiben"
           onSubmit={submitWith("sign", (form) =>
             signAtCompletion({
@@ -279,6 +295,7 @@ export default function ReportSection({
           {visitDate && report.status === "draft" && report.i_am_performer && (
             <ReportAssistPanel
               visitId={visitId}
+              reportId={report.report_id}
               day={visitDate}
               summary={signSummary ?? report.summary ?? ""}
               onSummary={setSignSummary}
@@ -306,7 +323,7 @@ export default function ReportSection({
           >
             {pending ? "Wird gespeichert …" : "Bericht unterschreiben"}
           </button>
-        </form>
+        </UnsentForm>
       )}
 
       {mode === "idle" && report && view.actions.includes("withdraw") && (
@@ -346,7 +363,9 @@ export default function ReportSection({
 
       {mode === "return" && report && (
         // F6R-8: required reason; the confirmation names what happens.
-        <form method="post"
+        <UnsentForm method="post"
+          place={placeOf("return")}
+          field="Grund der Rückgabe"
           aria-label="Bericht zurückgeben"
           onSubmit={submitWith("return", (form) =>
             returnReport({ reportId: report.report_id, reason: String(form.get("reason") ?? ""), idempotencyKey: crypto.randomUUID() }),
@@ -366,7 +385,7 @@ export default function ReportSection({
               Abbrechen
             </button>
           </div>
-        </form>
+        </UnsentForm>
       )}
 
       {mode === "idle" && report && view.actions.includes("countersign") && (

@@ -5373,3 +5373,25 @@ Full text, measurements and labels: [`STG-DB-57014_MEASUREMENT.md`](STG-DB-57014
 **Limits.** It relies on how React and Next.js work together; `tests/e2e/guard-no-pileup.spec.ts` checks it at every update. «Heute machen» and the interruption follow-up form do not report their reads. `/team` has the same fault at 13 places and is a later candidate.
 
 **Way back.** Remove the provider from `field-client.tsx` and the effect from `field/error.tsx`.
+
+### ADR-258 — FIELD-TEXT-KEEP: unsent text on `/field` lives in the memory of the tab, keyed by person, visit and form (PROPOSED, `eng` 2026-12-16, branch `feature/field-text-keep`; brief `docs/agents/briefs/FIELD-TEXT-KEEP.md`, approved by `po` 2026-12-16 10:39)
+
+**Problem.** When a read after a tap fails, the error page of `/field` replaces the whole page. Text that was typed and not sent was gone, without a word (UXR-442).
+
+**Decision.**
+1. One store in the memory of the open tab (`src/features/field/unsent-text.ts`). No browser storage, address, log or server.
+2. The key is person, visit and form. A wrong client or another person is excluded by the key, not by a later check. Sign-out and a change of person also delete everything (`ForgetUnsentText` in the protected layout).
+3. `UnsentForm` is a plain `<form>` with a place and a field name. It remembers all its fields, so «Für die Übergabe markieren» or a chosen reason comes back with the text. The notes of the report draft use the same store as state.
+4. Only the error page holds the text (`hold`). A form that was cancelled, sent, or left without an error page is forgotten, as before.
+5. A form opens again only where its act is still offered. Otherwise the text is deleted, and a notice names the field and the visit time.
+6. Text whose sending got no answer comes back with «nicht bestätigt», never with «nicht gespeichert».
+7. With unsent text, «Erneut laden» refreshes inside the tab, because a full document load would empty the memory. Without unsent text it stays the full load. While a reload runs, a tap starts no second one; after 30 s the tap counts again.
+8. The words of the error page follow the saved step of this page (`savedStepReload.isSaved`), not the 2-minute mark shared with `/team`.
+
+**Not chosen.** `sessionStorage`: care text in browser storage needs `lca` first. Keeping the old cards on the screen under the error: they would show an old state as if it were current. A form library: not needed.
+
+**Limits.** «Seite neu laden» in a card, a reload by the browser and a fully lost connection load the document again and empty the memory. Changing the day loses text as before.
+
+**Guard.** `tests/unit/field-text-keep.test.ts` fails when a free-text field is added to `/field` outside `UnsentForm`.
+
+**Way back.** Revert the commit; there is no stored data.

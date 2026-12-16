@@ -1,0 +1,200 @@
+"use client";
+
+// FIELD-TEXT-KEEP (brief docs/agents/briefs/FIELD-TEXT-KEEP.md): the React side. The rule is in
+// `src/features/field/unsent-text.ts`; the behaviour in the real app is tests/e2e/field-text-keep.spec.ts.
+//
+// Only /field has `UnsentTextPage`. Without it (/team, /operations, /intake) a shared form behaves as before.
+
+import {
+  createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore,
+  type ComponentProps, type ReactNode,
+} from "react";
+import {
+  UNSENT_DISMISS_LABEL, unsentBackText, unsentLostText, unsentText, type LostText, type UnsentAt, type UnsentValues,
+} from "@/features/field/unsent-text";
+
+const PageContext = createContext<{ person: string; day: string } | null>(null);
+const VisitContext = createContext<{ person: string; day: string; visit: string; when: string } | null>(null);
+const NO_LOST: readonly LostText[] = [];
+
+/** The page of one person and one day. After its forms have taken their text, what is left has no form any more. */
+export function UnsentTextPage({ person, day, children }: { person: string | undefined; day: string; children: ReactNode }) {
+  useEffect(() => {
+    if (person) unsentText.settle(person, day);
+  }, [person, day]);
+  const value = useMemo(() => (person ? { person, day } : null), [person, day]);
+  return <PageContext.Provider value={value}>{children}</PageContext.Provider>;
+}
+
+/** Everything typed below belongs to this visit. `when` is its time on screen, for the line about text that is lost. */
+export function UnsentTextVisit({ visit, when, children }: { visit: string; when: string; children: ReactNode }) {
+  const page = useContext(PageContext);
+  const value = useMemo(() => (page ? { ...page, visit, when } : null), [page, visit, when]);
+  return <VisitContext.Provider value={value}>{children}</VisitContext.Provider>;
+}
+
+export type Unsent = {
+  /** What a form at `place` gets back. Only for the first value of a state (`useState(() => …)`). */
+  held: (place: string) => UnsentValues | null;
+  /** Sends the form at `place`; the answer is returned unchanged. */
+  send: <R extends { ok: boolean }>(place: string, call: () => Promise<R>) => Promise<R>;
+};
+
+export function useUnsent(): Unsent {
+  const at = useContext(VisitContext);
+  return useMemo<Unsent>(
+    () => ({
+      held: (place) => (at ? unsentText.held({ ...at, place })?.values ?? null : null),
+      send: (place, call) => (at ? unsentText.send({ ...at, place }, call) : call()),
+    }),
+    [at],
+  );
+}
+
+/** A held text value as a string, for the first value of a controlled field. */
+export function heldText(values: UnsentValues | null, name: string): string | null {
+  const value = values?.[name];
+  return typeof value === "string" ? value : null;
+}
+
+function useAt(place: string): (UnsentAt & { when: string }) | null {
+  const visit = useContext(VisitContext);
+  return useMemo(() => (visit ? { ...visit, place } : null), [visit, place]);
+}
+
+/** The line at a form whose text came back. */
+export function UnsentBackLine({ place }: { place: string }) {
+  const at = useAt(place);
+  const state = useSyncExternalStore(
+    unsentText.subscribe,
+    useCallback(() => (at ? unsentText.restored(at) : null), [at]),
+    () => null,
+  );
+  if (!state) return null;
+  return (
+    <p role="status" data-testid="unsent-restored" className="rounded-lg border border-stone-300 bg-stone-50 p-2 text-sm font-semibold text-stone-900">
+      {unsentBackText(state)}
+    </p>
+  );
+}
+
+/** Unsent text that is component state instead of form fields (notes and their draft). `values` null: nothing unsent. */
+export function useUnsentState(place: string, field: string, values: UnsentValues | null): void {
+  const at = useAt(place);
+  const [owner] = useState(() => ({}));
+  useEffect(() => {
+    if (!at) return;
+    unsentText.adopt(at, owner);
+    return () => unsentText.release(at, owner);
+  }, [at, owner]);
+  useEffect(() => {
+    if (at) unsentText.keep(at, owner, values ? { field, when: at.when, values, opened: "" } : null);
+  }, [at, owner, field, values]);
+}
+
+type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+const isControl = (el: Element): el is Control =>
+  (el instanceof HTMLInputElement && !["hidden", "submit", "button"].includes(el.type)) || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement;
+const controls = (form: HTMLFormElement): Control[] => Array.from(form.elements).filter(isControl).filter((el) => el.name !== "");
+const isCheck = (el: Control): el is HTMLInputElement => el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio");
+
+function readForm(form: HTMLFormElement): UnsentValues {
+  const values: Record<string, string | boolean> = {};
+  for (const el of controls(form)) {
+    if (!isCheck(el)) values[el.name] = el.value;
+    else if (el.type === "checkbox") values[el.name] = el.checked;
+    else values[el.name] = el.checked ? el.value : (values[el.name] ?? "");
+  }
+  return values;
+}
+
+function writeForm(form: HTMLFormElement, values: UnsentValues): void {
+  for (const el of controls(form)) {
+    if (!(el.name in values)) continue;
+    const value = values[el.name];
+    if (!isCheck(el)) el.value = String(value);
+    else el.checked = el.type === "checkbox" ? value === true : el.value === value;
+  }
+}
+
+/**
+ * A form on a visit whose typed fields survive the error page: a plain `<form>` with a place in the visit and the name of
+ * its text field. `watch` names a value that code (not typing) may change in a controlled field of the form.
+ */
+export function UnsentForm({ place, field, watch, onInput, ref: outer, children, ...form }: ComponentProps<"form"> & { place: string; field: string; watch?: unknown }) {
+  const at = useAt(place);
+  const [owner] = useState(() => ({}));
+  const [held] = useState(() => (at ? unsentText.held(at) : null));
+  const ref = useRef<HTMLFormElement>(null);
+  const opened = useRef<string | null>(null);
+  const attach = useCallback((el: HTMLFormElement | null) => {
+    ref.current = el;
+    if (typeof outer === "function") outer(el);
+  }, [outer]);
+
+  useLayoutEffect(() => {
+    if (!ref.current || opened.current !== null) return;
+    opened.current = held ? held.opened : JSON.stringify(readForm(ref.current));
+    if (held) writeForm(ref.current, held.values);
+  }, [held]);
+
+  useEffect(() => {
+    if (!at) return;
+    unsentText.adopt(at, owner, () => ref.current?.reset());
+    return () => unsentText.release(at, owner);
+  }, [at, owner]);
+
+  const remember = useCallback(() => {
+    if (!at || !ref.current || opened.current === null) return;
+    const values = readForm(ref.current);
+    const unchanged = JSON.stringify(values) === opened.current;
+    unsentText.keep(at, owner, unchanged ? null : { field, when: at.when, values, opened: opened.current });
+  }, [at, owner, field]);
+  useEffect(() => {
+    if (watch !== undefined) remember();
+  }, [watch, remember]);
+
+  return (
+    <form
+      {...form}
+      ref={attach}
+      onInput={(event) => {
+        remember();
+        onInput?.(event);
+      }}
+    >
+      <UnsentBackLine place={place} />
+      {children}
+    </form>
+  );
+}
+
+/** Text that could not be brought back: which field, at which visit time. Never the text itself. */
+export function UnsentLostNotice() {
+  const lost = useSyncExternalStore(unsentText.subscribe, unsentText.lost, () => NO_LOST);
+  const ref = useRef<HTMLDivElement>(null);
+  // The page may come back scrolled to a card further down; a loss outside the screen would still be a silent one.
+  useEffect(() => {
+    if (lost.length > 0) ref.current?.scrollIntoView({ block: "center" });
+  }, [lost]);
+  if (lost.length === 0) return null;
+  return (
+    <div ref={ref} role="alert" data-testid="unsent-lost" className="mb-4 grid gap-2 rounded-xl border border-amber-800 bg-amber-50 p-3 text-sm font-semibold text-stone-900">
+      {lost.map((item, index) => (
+        <p key={index}>{unsentLostText(item)}</p>
+      ))}
+      <button type="button" onClick={() => unsentText.dismissLost()} className="min-h-11 rounded-lg border border-stone-400 bg-white font-semibold">
+        {UNSENT_DISMISS_LABEL}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * In the protected layout: it goes when she signs out (or her access ends), and its `person` changes when another person
+ * signs in. Both delete everything that was typed.
+ */
+export function ForgetUnsentText({ person }: { person: string }) {
+  useEffect(() => () => unsentText.clear(), [person]);
+  return null;
+}

@@ -338,6 +338,7 @@ test.describe("FIELD-TEXT-KEEP: unsent text on /field survives the error page", 
       lock.kill();
     }
     const lost = page.getByTestId("unsent-lost");
+    await expect(lost, "visible without scrolling").toBeInViewport();
     await expect(lost).toContainText("Neue Beobachtung (09:20 – 09:28)");
     await expect(lost).toContainText("nicht gespeichert");
     await expect(lost).not.toContainText("FTK 5");

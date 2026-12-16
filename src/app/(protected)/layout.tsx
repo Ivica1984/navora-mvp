@@ -6,6 +6,7 @@ import { errorFields, logEvent } from "@/lib/log";
 import { getNavAccess } from "@/lib/auth/nav-access";
 import { NavAccessProvider } from "@/components/layout/nav-access";
 import { AppShell } from "@/components/layout/AppShell";
+import { ForgetUnsentText } from "@/lib/ui/unsent-text";
 
 // Second guard after the proxy: no protected route renders without a valid
 // session. Queries and commands check again themselves (ADR-017).
@@ -14,7 +15,7 @@ export default async function ProtectedLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { supabase } = await requireUser();
+  const { user, supabase } = await requireUser();
 
   // LEAVE1-6 (ADR-088): a person whose access ended sees one notice on every route, with no client data, names or
   // counts. The database already returns her nothing and refuses every command (LEAVE1-3); this only replaces the page.
@@ -47,6 +48,8 @@ export default async function ProtectedLayout({
   const access = await getNavAccess();
   return (
     <NavAccessProvider access={access}>
+      {/* FIELD-TEXT-KEEP: unsent text in the memory of this tab goes with her sign-out, or when another person signs in. */}
+      <ForgetUnsentText person={user.id} />
       <AppShell>{children}</AppShell>
     </NavAccessProvider>
   );
