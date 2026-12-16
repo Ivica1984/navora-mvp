@@ -227,7 +227,10 @@ jobs:
       # 02:54:02 UTC, inside path 4) is named in the log, so a red path is not mistaken for an app defect. Diagnostic
       # only: it never turns a red run green or a green run red.
       - name: App commit Render serves before the click paths
-        run: echo "SERVED_BEFORE=$(node scripts/staging-served-commit.mjs)" >> "$GITHUB_ENV"
+        run: |
+          echo "SERVED_BEFORE=$(node scripts/staging-served-commit.mjs)" >> "$GITHUB_ENV"
+          # SMK-RESTART-NAME: start time of the app process; the result line names an instance Render replaced.
+          echo "STARTED_BEFORE=$(node scripts/staging-served-commit.mjs started)" >> "$GITHUB_ENV"
       # STG-SMOKE-3 (b) (brief docs/agents/briefs/STG-SMOKE-3.md): the first run never ends the job by itself; its
       # outcome stays visible (steps.paths.outcome) and the verdict step below decides the job.
       # STG-SMK-PRE (PO 2026-12-02 22:39): a path whose accounts the founder has not made yet (their secrets missing)
@@ -291,6 +294,7 @@ jobs:
         run: |
           after="$(node scripts/staging-served-commit.mjs)"
           echo "SERVED_AFTER=${after}" >> "$GITHUB_ENV"
+          echo "STARTED_AFTER=$(node scripts/staging-served-commit.mjs started)" >> "$GITHUB_ENV"
           echo "FAILED_PATHS=$(node scripts/staging-smoke-verdict.mjs count)" >> "$GITHUB_ENV"
           # SMK-WINDOW: the path labels of the last-failed set (from the first run's JSON report, read before a rerun
           # overwrites it), so the summary names the rerun paths. Labels only, never an error text.
@@ -327,6 +331,9 @@ jobs:
           path: test-results/staging-smoke/**/*.png
           if-no-files-found: ignore
           retention-days: 7
+      - name: Start time of the app process after the rerun (SMK-RESTART-NAME)
+        if: always() && (steps.rerun.outcome == 'success' || steps.rerun.outcome == 'failure')
+        run: echo "STARTED_END=$(node scripts/staging-served-commit.mjs started)" >> "$GITHUB_ENV"
       - name: Click paths end time (UTC)
         id: t1
         if: always() && steps.t0.outcome == 'success'

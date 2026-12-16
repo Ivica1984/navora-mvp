@@ -16,6 +16,7 @@ if (!want) {
 
 // No RENDER_GIT_COMMIT and no NAVORA_MIGRATION in the run-time environment, as on Render for the migration level.
 const env = { ...process.env, RENDER_GIT_COMMIT: "0000000", NAVORA_MIGRATION: "" };
+const spawnedAt = Date.now();
 const server = spawn("npx", ["next", "start", "--hostname", "127.0.0.1", "--port", port], { env, stdio: "ignore", detached: true });
 const stop = () => {
   try {
@@ -48,6 +49,12 @@ if (body.migration !== want) {
 }
 if (body.commit !== "0000000") {
   console.error(`built-version-check: the commit must come from RENDER_GIT_COMMIT at run time, got ${body.commit}`);
+  process.exit(1);
+}
+// SMK-RESTART-NAME: the start time must be that of the running process, not a value fixed at build time.
+const startedAt = Date.parse(body.started_at);
+if (!(startedAt >= spawnedAt - 1000 && startedAt <= Date.now() + 1000)) {
+  console.error(`built-version-check: started_at must be the start of this process, got ${body.started_at}`);
   process.exit(1);
 }
 console.log("built-version-check: ok");

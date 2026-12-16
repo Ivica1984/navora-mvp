@@ -5470,3 +5470,23 @@ Full text, measurements and labels: [`STG-DB-57014_MEASUREMENT.md`](STG-DB-57014
 **Not covered.** The old page `/visits` still completes without a draft (VISITS-COMPLETE, `po`).
 
 **Steps saved for the carer:** one waiting time per visit, and the extra tap after a lost call. **Way back.** Revert the commit; no migration, no stored data. **AI label:** no model; a fixed rule.
+
+### ADR-262 — SMK-RESTART-NAME: the staging smoke names a replaced app instance (PROPOSED, `eng` 2026-12-16, branch `feature/smk-restart-name`; brief `docs/agents/briefs/SMK-RESTART-NAME.md`, approved by `po` 2026-12-16 on #2623; gate none)
+
+**Problem.** On the free plan Render may replace the app instance at any time, without a deploy and without an event. In R6 window 48 a click path failed because of that, and it looked like an error in the app. Finding it took a comparison of logs by hand.
+
+**Decision.** `/api/version` also answers `started_at`, the start time of the running process (`performance.timeOrigin`, fixed for the life of the process). The smoke reads it before the paths, after them and after a rerun, and adds one sentence to its result line:
+
+| Readings | Sentence |
+|---|---|
+| different | «App-Instanz während der Pfade gewechselt», with or without a deploy, and the start times |
+| equal | «App-Instanz während der Pfade nicht gewechselt» |
+| one is missing | «Startzeit der App-Instanz nicht lesbar (…): ein Neustart ist nicht ausgeschlossen» |
+
+**It only names.** The function that decides the window does not receive these values. State, rerun, `full` and exit code stay as they were; a red window stays red.
+
+**Public value.** The endpoint needs no session, so anyone can read when the app last started, also on `yunelora-prod` once this version runs there. It shows no host, no instance name and no data.
+
+**Not chosen.** Render's instance name (names the host). Reading Render's log in the workflow (needs a new secret).
+
+**Limits.** It says that the instance changed between two readings, not at which path. It assumes one instance, as staging has today. **Way back.** Revert the commit; no migration. **AI label:** no model; a fixed rule.
