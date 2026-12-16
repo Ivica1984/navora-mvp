@@ -33,11 +33,11 @@ An absence and a qualification downgrade are saved even if the minute job or a s
 
 ## Acceptance criteria
 
-- [ ] (a) and (b) are cases in `tap-lock-order.sh`: red on `0b1beaec`, green on the head; (a) with both outcomes.
-- [ ] A ticked list of proposals against an absence is a case in the same script.
-- [ ] The existing 29 cases and the other two-session scripts stay green; no existing assertion is removed or loosened.
-- [ ] If a later check refuses an action, it gives its existing reason, never a database error.
-- [ ] The helper stays without any app role, and the permission check stays before the locks.
+- [x] (a) and (b) are cases in `tap-lock-order.sh`: red on `0b1beaec`, green on the head; (a) with both outcomes.
+- [x] A ticked list of proposals against an absence is a case in the same script.
+- [x] The existing 29 cases and the other two-session scripts stay green; no existing assertion is removed or loosened.
+- [x] If a later check refuses an action, it gives its existing reason, never a database error.
+- [x] The helper stays without any app role, and the permission check stays before the locks.
 
 ## Out of scope
 
@@ -76,3 +76,20 @@ Merged: #2673, `44413556` → `6398f810`, after [`cra-gate` clear](https://githu
 | `cra`, code reading | a visit that is moved while another command waits for it |
 
 How often any of them happens in real use is UNKNOWN.
+
+## Post-merge check 2026-12-16 09:39 run (`po`)
+
+`po` ran no test; the evidence is the raw job logs on the merge commit `6398f810`.
+
+| Criterion or check | Result | Evidence |
+|---|---|---|
+| `ci` on the merge commit | green in all jobs | [49745944297](https://github.com/Ivica1984/navora-mvp/actions/runs/49745944297): `db` 237 files and 10450 tests, `e2e` 353 passed |
+| (a) absence against the minute job, both outcomes | met | `db` job 153245490466, `tap-lock-order.sh`: `lapse2 a` and `lapse2 b` `ok` |
+| (b) lowered qualification against the end of access or contract | met | same log: `downgrade access`, `contract`, `close` and `untimed` `ok` |
+| A ticked list of proposals against an absence; red on the base | met at the merge | gate line of `cra` and merge record on #2673; not read again in this run |
+| Earlier cases stay green; refusals keep their reasons | met | same log, no `not ok` in this script; refusals such as `has_visit_in_progress`, no database error |
+| No app role on the helper, permission check before the locks | met at the merge | diff read by `po`, merge record |
+| Migration 0234 on `navora-staging` | applied | `staging` job 153254193830 on `fe04a108`, which contains `6398f810`; the job on `6398f810` then read «up to date» |
+| App on Render | `95a5da83`, contains `6398f810` | [staging report of `eng`](https://github.com/Ivica1984/navora-mvp/pull/2673#issuecomment-7763583138) |
+
+**State:** merged and running on staging. CGR-367 (a) and (b) are closed for the simulation. Not an acceptance; the remaining crossings in the table above stay open before real persons.

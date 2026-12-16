@@ -68,3 +68,21 @@ It saves waiting time at the bedside and adds no step, no role and no approval. 
 ## Start, 2026-12-16 08:39 run (`po`)
 
 TAP-LOCK-ORDER-F1 is merged (`6398f810`), so the feature code may start once the first check has shown that the page can tell a running read. The added criterion closes a gap `aia` found by code reading: the limit «at most once per tap» counts per place, and each section of `/field` has its own guard. If one shared reload is not possible without a larger rebuild, `eng` reports that before building further; `po` then decides.
+
+## Decision 2026-12-16 09:39 run (`po`): option A, the error page reloads once by itself
+
+The [first check of `eng`](../../engineering/GUARD-NO-PILEUP_CHECK_2026-12-16.md) answers scope 1: yes, the page can tell that a read is still running. It also found that criterion 2 («as today») does not describe today: a first read that fails before 6 s gets no automatic reload, and one that fails later is replaced by the reload at 6 s. Without an addition, the new rule would show the error page more often than today. `po` chose option A.
+
+**Criterion 2 now reads:** first read failed after a saved step: exactly one automatic reload, started from the `/field` error page, whenever the read failed.
+
+**Added criteria:**
+
+- [ ] If that reload fails too, the error page stays with today's words and «Erneut laden»; no second automatic try.
+- [ ] An error page without a saved step before it, for example at the first opening, behaves as today.
+- [ ] Red first: the first read fails after more than 6 s, then one reload and the cards are back; and the case where the reload fails as well.
+
+**Accepted price, named by `eng`:** if the first read is stuck and a second one would have been fast, the carer sees the new state later than today. She waits for the first read or taps «Seite neu laden» at 14 s. How often this happens is UNKNOWN. `eng` names it in the ready report.
+
+**Scope 3:** the interruption follow-up form, shared with `/team`, stays unchanged.
+
+**Added question for `uxa`:** is the short error page before the reload acceptable, or must it say that the page is reloading? And is the accepted price acceptable at the bedside?
