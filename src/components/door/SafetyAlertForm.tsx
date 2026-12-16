@@ -1,11 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import InterruptedAlert from "@/app/(protected)/field/interrupted-alert";
 import { recordSafetyAlertValue } from "@/features/door/commands";
 import {
   ALERT_NOTE_MAX, ALERT_SOURCES, ALERT_SOURCE_LABEL, ALERT_VALUES, accessHistory, accessLine, alertMetaLine, alertValueError, alertValueText,
   alertValueTone,
 } from "@/features/door/rules";
+import { fieldStateKey, settleFieldAction, type StepInterruption } from "@/features/field/action-failure";
 import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 import { UnsentForm, useUnsent } from "@/lib/ui/unsent-text";
 
@@ -33,6 +36,11 @@ const VALUE_HINT: Record<string, string> = {
   ja: "ja",
 };
 
+/** FIELD-NO-NET: the stored value the card shows; a save that got no answer compares against it. */
+const storedKeyOf = (v: AlertValueView | null) => fieldStateKey(v?.value, v?.note, v?.source, v?.recorded_at);
+/** At intake the stored values are not shown (DOOR1-9), so there is nothing to point to. */
+const INTAKE_UNCONFIRMED = "Verbindung unterbrochen. Ob der Wert gespeichert wurde, ist nicht bestätigt.";
+
 /**
  * DOOR1-4: one safety-alert category on the /field card: its latest value (or "nicht erfasst") with who, when and source,
  * and the form to record a new value. Display only (DOOR1-8). The database decides who may record (0073).
@@ -50,7 +58,7 @@ export function SafetyAlertRow({ caseId, category, current }: { caseId: string; 
       </div>
       {current?.note && <p data-testid="alert-note" className="text-sm">{current.note}</p>}
       {meta && <p data-testid="alert-meta" className="text-xs text-secondary">{meta}</p>}
-      <SafetyAlertForm caseId={caseId} category={category} label="Ändern" defaultSource="team" />
+      <SafetyAlertForm caseId={caseId} category={category} label="Ändern" defaultSource="team" storedKey={storedKeyOf(current)} />
     </div>
   );
 }
@@ -102,7 +110,7 @@ export function AccessRow({
           </ol>
         </details>
       )}
-      {category && <SafetyAlertForm caseId={caseId} category={category} label="Ändern" defaultSource="team" />}
+      {category && <SafetyAlertForm caseId={caseId} category={category} label="Ändern" defaultSource="team" storedKey={storedKeyOf(current)} />}
     </div>
   );
 }
@@ -117,12 +125,15 @@ export default function SafetyAlertForm({
   label = "Erfassen",
   defaultSource,
   onSaved,
+  storedKey,
 }: {
   caseId: string;
   category: AlertCategoryView;
   label?: string;
   defaultSource: (typeof ALERT_SOURCES)[number];
   onSaved?: () => void;
+  /** FIELD-NO-NET: the stored value shown above the form (/field only). */
+  storedKey?: string;
 }) {
   // FIELD-TEXT-KEEP: on /field the open form comes back after the error page; at intake nothing changes.
   const unsent = useUnsent();
@@ -133,6 +144,9 @@ export default function SafetyAlertForm({
   // F1-GUARD (`aia` condition 1, gate `cra`): after an ok answer, the saved line next to the reopened button while the
   // carried render has not landed. It is added; the stored value, its signal and next step are never hidden or replaced.
   const guard = useWriteGuard();
+  const router = useRouter();
+  // FIELD-NO-NET (AUT-396): a save that got no answer. The form stays usable and nothing is claimed.
+  const [interrupted, setInterrupted] = useState<StepInterruption | null>(null);
 
   async function submit(form: FormData) {
     const value = String(form.get("value") ?? "");
@@ -143,13 +157,19 @@ export default function SafetyAlertForm({
     if (guard.blocked) return; // AUT-363: the stored value is not shown yet; nothing is sent again
     setPending(true);
     setError(null);
+    setInterrupted(null);
     const tap = guard.tap();
     // FIELD-TEXT-KEEP: `track`, so the error page of /field knows that this value is saved (UXR-441).
-    const result = await guard.track(() => unsent.send(place, () => recordSafetyAlertValue({
+    const outcome = await settleFieldAction(() => guard.track(() => unsent.send(place, () => recordSafetyAlertValue({
       caseId, category: category.code, value, note, source, refusesCodes: category.refuses_codes, idempotencyKey: crypto.randomUUID(),
-    })));
+    }))), "Speichern fehlgeschlagen.");
     setPending(false);
-    if (!result.ok) return setError(result.error);
+    if (outcome.kind === "interrupted") {
+      setInterrupted({ kind: "safety_alert", key: storedKey ?? "" });
+      if (storedKey !== undefined) guard.read(() => router.refresh()); // FIELD-57014a reload-after-failure: no action render came back
+      return;
+    }
+    if (outcome.kind === "refused") return setError(outcome.error);
     guard.committed(tap, category.label); // F1-GUARD-UX: the category on screen (`cra`)
     setOpen(false);
     onSaved?.();
@@ -203,11 +223,15 @@ export default function SafetyAlertForm({
       {error && (
         <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>
       )}
+      {storedKey !== undefined && <InterruptedAlert interruption={interrupted} currentKey={storedKey} />}
+      {storedKey === undefined && interrupted && (
+        <p role="alert" data-testid="step-interrupted" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{INTAKE_UNCONFIRMED}</p>
+      )}
       <div className="grid grid-cols-2 gap-2">
         <button type="submit" disabled={pending || guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
           {pending ? "Wird gespeichert …" : "Speichern"}
         </button>
-        <button type="button" onClick={() => { setOpen(false); setError(null); }} className="min-h-11 rounded-lg border border-stone-300 font-semibold">
+        <button type="button" onClick={() => { setOpen(false); setError(null); setInterrupted(null); }} className="min-h-11 rounded-lg border border-stone-300 font-semibold">
           Abbrechen
         </button>
       </div>

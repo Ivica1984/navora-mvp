@@ -16,7 +16,7 @@ import { FOCUS_TARGET_CLASS, focusInView } from "@/lib/ui/focus-target";
 
 const shownGuard = (phase: "waiting" | "stale"): WriteGuard => ({
   tap: () => null,
-  track: (call) => call(),
+  track: (call) => call(), read: (start) => start(),
   committed: () => {},
   shown: { marker: 1, phase },
   blocked: true,

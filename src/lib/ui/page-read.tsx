@@ -11,9 +11,19 @@
 // The transition is a plain one, never `async`: only the start of the call is inside it, so waiting for an answer never
 // holds back a change of page. A page without the provider (today /team, /operations, /intake) behaves as before.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useTransition, type ReactNode } from "react";
+//
+// FIELD-NO-NET: every read this page starts goes through `reach` (`src/features/field/reach.ts`): no answer, no read, and
+// the page stays. The commands themselves are never held back by it.
+
+import {
+  Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition,
+  type ReactNode,
+} from "react";
+import { useRouter } from "next/navigation";
 import { decideReload, type ReloadRequest } from "@/features/field/page-read";
+import { reach } from "@/features/field/reach";
 import { savedStepReload } from "@/features/field/saved-step-reload";
+import { unsentText } from "@/features/field/unsent-text";
 
 export type PageRead = {
   /** Starts a command whose answer carries a page read (or a reload after a failure); returns its promise unchanged. */
@@ -22,6 +32,15 @@ export type PageRead = {
   started: () => number;
   /** A guard's 6 s ran out: reload now, or when the running read has ended, and only if still wanted. */
   request: (request: ReloadRequest) => void;
+  /** FIELD-NO-NET: a read of this page after a step (or on her tap), started only once Yunelora answers. */
+  read: (start: () => void) => void;
+  /** FIELD-NO-NET: the page moves on to `href` (another day after a step), started only once Yunelora answers. */
+  go: (href: string, start: () => void) => void;
+  /**
+   * FIELD-NO-NET: «Seite neu laden» on a card. Without unsent text a full page load, as before. With it, the page is read
+   * again and all of it opens anew with the stored state, as after a full load, and her text comes back to its fields.
+   */
+  reloadPage: () => void;
 };
 
 const PageReadContext = createContext<PageRead | null>(null);
@@ -32,15 +51,51 @@ export function PageReadProvider({ marker, children }: { marker: number | undefi
   const readingNow = useRef(false);
   const startedCount = useRef(0);
   const waiting = useRef<ReloadRequest[]>([]);
+  const router = useRouter();
+  const routerRef = useRef(router);
+  const onScreen = useRef(true);
+  const openAnew = useRef(false);
+  const [opened, setOpened] = useState(0);
+  const shownMarker = useRef(marker);
 
   const settle = useCallback(() => {
     const { reload, waiting: left } = decideReload(waiting.current, startedCount.current, readingNow.current);
     waiting.current = left;
     if (!reload) return;
     startedCount.current += 1;
-    savedStepReload.used();
-    startTransition(() => reload());
+    reach.run({
+      by: "page",
+      kind: "reload",
+      start: () => {
+        // A command that started during the question carries a read of its own.
+        if (!onScreen.current || readingNow.current) return;
+        savedStepReload.used();
+        startTransition(() => reload());
+      },
+      leave: () => window.location.reload(),
+    });
   }, []);
+
+  useEffect(() => {
+    routerRef.current = router;
+  });
+  useEffect(() => {
+    onScreen.current = true;
+    return () => {
+      onScreen.current = false;
+    };
+  }, []);
+  // A newer render is on the screen. After «Seite neu laden» with unsent text, everything below opens anew before the
+  // first paint, so no tap or letter falls between the old forms and the new ones.
+  useLayoutEffect(() => {
+    reach.rendered(marker);
+    if (shownMarker.current === marker) return;
+    shownMarker.current = marker;
+    if (!openAnew.current) return;
+    openAnew.current = false;
+    unsentText.holdAll();
+    setOpened((n) => n + 1);
+  }, [marker]);
 
   useEffect(() => savedStepReload.rendered(marker), [marker]);
   // No dependency list on purpose: every started transition renders this provider again, also when React shows «pending»
@@ -74,13 +129,53 @@ export function PageReadProvider({ marker, children }: { marker: number | undefi
         waiting.current = [...waiting.current, request];
         settle();
       },
+      read: (start) =>
+        reach.run({
+          by: "page",
+          kind: "reload",
+          start: () => {
+            if (onScreen.current) startTransition(() => start());
+          },
+          leave: () => window.location.reload(),
+        }),
+      go: (href, start) =>
+        reach.run({
+          by: "her",
+          kind: "go",
+          start: () => {
+            if (onScreen.current) start();
+          },
+          leave: () => window.location.assign(href),
+        }),
+      reloadPage: () =>
+        reach.run({
+          by: "her",
+          kind: "reload",
+          start: () => {
+            if (!onScreen.current) return;
+            if (!unsentText.any()) return window.location.reload();
+            openAnew.current = true;
+            startTransition(() => routerRef.current.refresh());
+          },
+          leave: () => window.location.reload(),
+        }),
     }),
     [settle],
   );
-  return <PageReadContext.Provider value={value}>{children}</PageReadContext.Provider>;
+  return (
+    <PageReadContext.Provider value={value}>
+      <Fragment key={opened}>{children}</Fragment>
+    </PageReadContext.Provider>
+  );
 }
 
 /** The page's read state, or null on a page without the provider. */
 export function usePageRead(): PageRead | null {
   return useContext(PageReadContext);
+}
+
+/** «Seite neu laden» on a card: see `reloadPage`; on a page without the provider the full page load, as before. */
+export function useReloadPage(): () => void {
+  const page = usePageRead();
+  return useCallback(() => (page ? page.reloadPage() : window.location.reload()), [page]);
 }

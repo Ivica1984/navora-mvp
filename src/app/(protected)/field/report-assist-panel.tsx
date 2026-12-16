@@ -16,7 +16,16 @@ import {
   unplacedHeading,
 } from "@/features/field/report-assist";
 import { UnsentBackLine, heldText, useUnsent, useUnsentState } from "@/lib/ui/unsent-text";
+import { catchInterruption } from "@/features/field/action-failure";
 import { decideReportDraftLine, proposeReportDraft, recordReportInput } from "@/features/field/report-draft-command";
+
+// FIELD-NO-NET (AUT-396): a call that got no answer. The panel stays usable, nothing is claimed, her notes and the draft
+// stay. Words PROPOSED by `eng`; `uxa` and `cra` decide at the gate.
+const NO_ANSWER = {
+  propose: "Verbindung unterbrochen. Es ist kein Entwurf angekommen. Deine Notizen sind noch da.",
+  decide: "Verbindung unterbrochen. Ob dein Entscheid zu dieser Zeile gespeichert wurde, ist nicht bestätigt. Die Zeile bleibt hier offen.",
+  apply: "Verbindung unterbrochen. Ob deine Notizen und Entscheide gespeichert wurden, ist nicht bestätigt. Der Entwurf ist noch da und steht noch nicht in der Zusammenfassung.",
+} as const;
 
 /**
  * BK-e2a part 2 (ADR-207): «Entwurf aus Notizen» on the carer's open report.
@@ -79,9 +88,12 @@ export default function ReportAssistPanel({
     setPending(true);
     setError(null);
     setNotice(null);
-    const result = await proposeReportDraft({ visitId, day, text: notes, idempotencyKey: proposeKey.current });
+    const key = proposeKey.current;
+    const caught = await catchInterruption(() => proposeReportDraft({ visitId, day, text: notes, idempotencyKey: key }));
     proposeKey.current = null;
     setPending(false);
+    if (caught.interrupted) return setError(NO_ANSWER.propose);
+    const result = caught.result;
     if (!result.ok) {
       setError(result.error);
       return;
@@ -98,8 +110,10 @@ export default function ReportAssistPanel({
     if (!record) return;
     setPending(true);
     setError(null);
-    const res = await recordReportInput({ visitId, day, record, idempotencyKey: crypto.randomUUID() });
+    const caught = await catchInterruption(() => recordReportInput({ visitId, day, record, idempotencyKey: crypto.randomUUID() }));
     setPending(false);
+    if (caught.interrupted) return setError(NO_ANSWER.apply);
+    const res = caught.result;
     if (!res.ok) {
       setError(res.error);
       return;
@@ -116,13 +130,11 @@ export default function ReportAssistPanel({
     if (line?.suggestionId && decision !== "open") {
       setPending(true);
       setError(null);
-      const res = await decideReportDraftLine({
-        suggestionId: line.suggestionId,
-        decision,
-        text: line.text,
-        idempotencyKey: crypto.randomUUID(),
-      });
+      const { suggestionId, text } = line;
+      const caught = await catchInterruption(() => decideReportDraftLine({ suggestionId, decision, text, idempotencyKey: crypto.randomUUID() }));
       setPending(false);
+      if (caught.interrupted) return setError(NO_ANSWER.decide);
+      const res = caught.result;
       if (!res.ok) {
         setError(res.error);
         return;

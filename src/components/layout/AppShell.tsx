@@ -8,6 +8,7 @@ import { demoPagesEnabled } from "@/lib/flags";
 import { menuItemsFor, type NavItem, type NavKey } from "@/lib/auth/nav";
 import { MORE_LABEL, activeNavKey, shellItemsFor, tabLabel } from "@/lib/auth/shell";
 import { useNavAccess } from "./nav-access";
+import { ReachNotice, useHeldLinks } from "./reach-notice";
 
 // UX2-1 (ADR-131): one shell around every protected route, rendered once by src/app/(protected)/layout.tsx.
 // Phone (< 768 px): a tab bar at the bottom, Heute (/field), Team (/team), Arbeitstag (/work) and "Mehr" (every other
@@ -211,12 +212,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   const items = menuItemsFor(access, demoPagesEnabled);
   const { tabs, more } = shellItemsFor(access, demoPagesEnabled);
   const active = activeNavKey(pathname);
+  // FIELD-NO-NET: on /field only, a link is followed once Yunelora answers; on every other page nothing changes.
+  const onField = pathname === "/field";
+  const holdLinks = useHeldLinks(onField);
   return (
-    <div data-testid="app-shell" className="min-h-screen md:grid md:grid-cols-[280px_minmax(0,1fr)]">
+    <div data-testid="app-shell" onClickCapture={holdLinks} className="min-h-screen md:grid md:grid-cols-[280px_minmax(0,1fr)]">
       <Sidebar items={items} active={active} />
       {/* Room for the fixed tab bar below 768 px, so it never covers the end of a page. */}
       <div data-testid="shell-content" className="min-w-0 pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
         {children}
+        {onField && <ReachNotice />}
       </div>
       <TabBar key={pathname} tabs={tabs} more={more} active={active} />
     </div>

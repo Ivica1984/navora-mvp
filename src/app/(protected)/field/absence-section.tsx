@@ -42,7 +42,7 @@ function useAbsenceRun() {
       setPending(false);
     }
     if (!result.ok) setError(result.error ?? null);
-    if (!result.ok) void guard.track(async () => router.refresh()); // FIELD-57014a reload-after-failure: no action render came back
+    if (!result.ok) guard.read(() => router.refresh()); // FIELD-57014a reload-after-failure: no action render came back
     else guard.committed(tap, act);
     return result;
   }

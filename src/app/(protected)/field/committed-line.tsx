@@ -4,7 +4,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import { RELOAD_PAGE_LABEL } from "@/features/field/action-failure";
 import { committedAdvance, committedDelay, committedShown, committedText, type FieldCommitted } from "@/features/field/committed-guard";
 import { focusInView } from "@/lib/ui/focus-target";
-import { usePageRead } from "@/lib/ui/page-read";
+import { usePageRead, useReloadPage } from "@/lib/ui/page-read";
 
 /**
  * FIELD-57014a-F1: runs the card guard's timers. Only while the card still shows the stored state of the tap; once the
@@ -97,6 +97,7 @@ export default function CommittedLine({
   /** F1-FOCUS: keep an empty `role="status"` region mounted before the act (test id `<testId>-region`). */
   mountedRegion?: boolean;
 }) {
+  const reloadPage = useReloadPage();
   const line = committed ? (
     <div
       role={mountedRegion ? undefined : "status"}
@@ -110,7 +111,7 @@ export default function CommittedLine({
         <button
           type="button"
           data-testid={`${testId}-reload`}
-          onClick={() => window.location.reload()}
+          onClick={reloadPage}
           className="min-h-11 rounded-lg border border-stone-400 bg-white font-semibold"
         >
           {RELOAD_PAGE_LABEL}

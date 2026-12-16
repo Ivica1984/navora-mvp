@@ -17,7 +17,7 @@ import { signWaitText, type SignGate } from "@/features/field/report-assist";
 import ReportAssistPanel from "./report-assist-panel";
 import {
   RELOAD_PAGE_LABEL,
-  interruptionMessage,
+  reportInterruptionView,
   reportStateKey,
   settleFieldAction,
   type FieldActionResult,
@@ -27,6 +27,9 @@ import type { TakeInvoiceState } from "@/features/invoices/queries";
 import { fieldInvoiceLine } from "@/features/invoices/rules";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 import { REPORT_ACT } from "@/features/field/write-acts";
+import { REACH_READ_LABEL } from "@/features/field/reach";
+import { useReloadPage } from "@/lib/ui/page-read";
+import { useInterruptionPhase } from "@/lib/ui/reach";
 import { WriteCommittedLine, joinDescribedBy, useWriteGuard } from "@/lib/ui/write-guard";
 import { UnsentForm, heldText, useUnsent } from "@/lib/ui/unsent-text";
 
@@ -66,6 +69,7 @@ export default function ReportSection({
   const router = useRouter();
   // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
   const guard = useWriteGuard();
+  const reloadPage = useReloadPage();
   // FIELD-TEXT-KEEP: each form belongs to this version of the report; it opens again only where its act is still offered.
   const unsent = useUnsent();
   const placeOf = (kind: ReportActionKind) => (kind === "create" ? "report-create" : `report-${kind}:${report?.report_id ?? ""}:${report?.version ?? ""}`);
@@ -77,6 +81,7 @@ export default function ReportSection({
   const [error, setError] = useState<string | null>(null);
   // FIELD-ERR-F1: an action that threw; `key` is the stored state the card showed when it threw (CGR-297 (1)).
   const [interrupted, setInterrupted] = useState<{ kind: ReportActionKind; key: string } | null>(null);
+  const { phase, unreachable, checking } = useInterruptionPhase(interrupted);
   // BK-e2a part 2 (ADR-207): the summary in the sign form, so a decided draft can be placed into it;
   // whether signing waits for the draft: lines or sentences undecided, or decided but not yet placed (UXR-251).
   const [signSummary, setSignSummary] = useState<string | null>(() => heldText(unsent.held(placeOf("sign")), "summary"));
@@ -99,13 +104,13 @@ export default function ReportSection({
       // FIELD-ERR-F1: the button is free again, nothing is claimed, the stored state is reloaded; the form keeps its text
       // (AUT-256: the forms submit through onSubmit, so React's form-action reset never clears it).
       setInterrupted({ kind, key: failedKey });
-      void guard.track(async () => router.refresh()); // FIELD-57014a reload-after-failure: no action render came back
+      guard.read(() => router.refresh()); // FIELD-57014a reload-after-failure: no action render came back
       return;
     }
     if (outcome.kind === "refused") {
       setError(outcome.error);
       // CSR1 / CGR-02: a refusal means the report or its facts are not what the card shows; reload them.
-      void guard.track(async () => router.refresh()); // FIELD-57014a reload-after-failure: no action render came back
+      guard.read(() => router.refresh()); // FIELD-57014a reload-after-failure: no action render came back
       return;
     }
     guard.committed(tap, REPORT_ACT[kind]);
@@ -119,7 +124,7 @@ export default function ReportSection({
       const form = new FormData(event.currentTarget);
       void run(kind, () => unsent.send(placeOf(kind), () => call(form)));
     };
-  const shownInterruption = interrupted ? interruptionMessage(interrupted.kind, interrupted.key, reportStateKey(report)) : null;
+  const shownInterruption = interrupted ? reportInterruptionView(interrupted.kind, interrupted.key, reportStateKey(report), phase, unreachable) : null;
 
   const summaryOf = (form: FormData) => {
     const text = String(form.get("summary") ?? "").trim();
@@ -180,16 +185,18 @@ export default function ReportSection({
       )}
 
       {shownInterruption && (
-        <div role="alert" data-testid="command-interrupted" className="grid gap-2 rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">
+        <div role="alert" data-testid="command-interrupted" data-phase={phase}
+          className={`grid gap-2 rounded-lg border p-2 font-semibold ${phase === "now" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-amber-800 bg-amber-50 text-stone-900"}`}>
           <p>{shownInterruption.text}</p>
-          {!shownInterruption.reloaded && (
+          {shownInterruption.reload && (
             <button
               type="button"
               data-testid="command-interrupted-reload"
-              onClick={() => window.location.reload()}
+              aria-disabled={checking || undefined}
+              onClick={() => { if (!checking) reloadPage(); }}
               className="min-h-11 rounded-lg border border-rose-400 bg-white font-semibold"
             >
-              {RELOAD_PAGE_LABEL}
+              {phase === "now" ? RELOAD_PAGE_LABEL : REACH_READ_LABEL}
             </button>
           )}
         </div>

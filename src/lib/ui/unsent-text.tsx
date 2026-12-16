@@ -12,7 +12,7 @@ import {
 } from "react";
 import { formatShortDate } from "@/features/field/rules";
 import {
-  UNSENT_DISMISS_LABEL, UNSENT_WAITING_LINK, unsentBackText, unsentLostText, unsentText, unsentWaitingText,
+  UNSENT_DISMISS_LABEL, UNSENT_UNSURE_TEXT, UNSENT_WAITING_LINK, unsentBackText, unsentLostText, unsentText, unsentWaitingText,
   type LostText, type UnsentAt, type UnsentValues, type WaitingText,
 } from "@/features/field/unsent-text";
 
@@ -81,6 +81,18 @@ export function UnsentBackLine({ place }: { place: string }) {
     useCallback(() => (at ? unsentText.restored(at) : null), [at]),
     () => null,
   );
+  const unsure = useSyncExternalStore(
+    unsentText.subscribe,
+    useCallback(() => (at ? unsentText.unsure(at) : false), [at]),
+    () => false,
+  );
+  if (unsure) {
+    return (
+      <p data-testid="unsent-unsure" className="rounded-lg border border-amber-800 bg-amber-50 p-2 text-sm font-semibold text-stone-900">
+        {UNSENT_UNSURE_TEXT}
+      </p>
+    );
+  }
   if (!state) return null;
   return (
     <p role="status" data-testid="unsent-restored" className="rounded-lg border border-stone-300 bg-stone-50 p-2 text-sm font-semibold text-stone-900">

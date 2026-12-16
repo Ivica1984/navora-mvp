@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { StaleViewContext, StaleViewLine } from "@/components/layout/stale-view-line";
+import { reach } from "@/features/field/reach";
 import { savedStepReload } from "@/features/field/saved-step-reload";
 import { UNSENT_HELD_TEXT, unsentText } from "@/features/field/unsent-text";
 
@@ -21,6 +22,9 @@ const RELOAD_STUCK_AFTER_MS = 30_000;
 // FIELD-TEXT-KEEP: this page holds what she typed and did not send (`unsent-text.ts`), in the memory of the tab. With
 // such text «Erneut laden» uses `retry`, because a full document load would empty that memory; without it, the full load
 // stays as before. While a reload runs, a tap starts no second one.
+//
+// FIELD-NO-NET: both reloads start only once Yunelora answers (`reach.ts`). Otherwise this page and her text stay, and the
+// shell says so (`ReachNotice`).
 export default function FieldError({ retry }: { retry: () => void }) {
   const retryRef = useRef(retry);
   useEffect(() => {
@@ -30,32 +34,57 @@ export default function FieldError({ retry }: { retry: () => void }) {
   const [stuck, setStuck] = useState(false);
   const saved = useSyncExternalStore(savedStepReload.subscribe, savedStepReload.isSaved, () => false);
   const holdsText = useSyncExternalStore(unsentText.subscribe, unsentText.anyHeld, () => false);
-  const waiting = reloading && !stuck;
+  const asking = useSyncExternalStore(reach.subscribe, () => reach.view().phase === "checking", () => false);
+  const busy = reloading || asking;
+  const waiting = busy && !stuck;
+  const onScreen = useRef(true);
+  useEffect(() => {
+    onScreen.current = true;
+    return () => {
+      onScreen.current = false;
+    };
+  }, []);
 
   // Before the first paint, so that the line does not change its words at once.
   useLayoutEffect(() => {
     const attempt = () => {
-      if (savedStepReload.claim()) startReload(() => retryRef.current());
+      if (!savedStepReload.claim()) return;
+      reach.run({
+        by: "her", // there are no cards here that could say it, so the shell does
+        kind: "reload",
+        start: () => {
+          if (onScreen.current) startReload(() => retryRef.current());
+        },
+        leave: () => window.location.reload(),
+      });
     };
     attempt();
     return savedStepReload.subscribe(attempt);
   }, []);
   useEffect(() => unsentText.hold(), []);
   useEffect(() => {
-    if (!reloading) return;
+    if (!busy) return;
     const timer = setTimeout(() => setStuck(true), RELOAD_STUCK_AFTER_MS);
     return () => {
       clearTimeout(timer);
       setStuck(false);
     };
-  }, [reloading]);
+  }, [busy]);
 
   const reload = useCallback(() => {
     if (waiting) return;
-    if (unsentText.anyHeld()) startReload(() => retryRef.current());
-    else window.location.reload();
+    reach.run({
+      by: "her",
+      kind: "reload",
+      start: () => {
+        if (!onScreen.current) return;
+        if (unsentText.anyHeld()) startReload(() => retryRef.current());
+        else window.location.reload();
+      },
+      leave: () => window.location.reload(),
+    });
   }, [waiting]);
-  const view = useMemo(() => ({ saved, reloading, waiting, reload }), [saved, reloading, waiting, reload]);
+  const view = useMemo(() => ({ saved, reloading: busy, waiting, reload }), [saved, busy, waiting, reload]);
   return (
     <div className="mx-auto grid max-w-xl gap-3 p-4" data-testid="route-error">
       <StaleViewContext value={view}>

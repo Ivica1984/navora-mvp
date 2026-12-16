@@ -5490,3 +5490,42 @@ Full text, measurements and labels: [`STG-DB-57014_MEASUREMENT.md`](STG-DB-57014
 **Not chosen.** Render's instance name (names the host). Reading Render's log in the workflow (needs a new secret).
 
 **Limits.** It says that the instance changed between two readings, not at which path. It assumes one instance, as staging has today. **Way back.** Revert the commit; no migration. **AI label:** no model; a fixed rule.
+
+### ADR-263 — FIELD-NO-NET: `/field` asks whether Yunelora answers before it leaves or reads the page again (PROPOSED, `eng` 2026-12-16, branch `feature/field-no-net`; brief `docs/agents/briefs/FIELD-NO-NET.md`, approved by `po` 2026-12-16 19:39 on #2623; gates `uxa`, `cra`)
+
+**Problem.** When Next.js cannot read a page, it falls back to a normal page load. Without a connection that is the browser's error page, and the text the carer typed is gone (probe #2709, six of six cases red). The card's own «Seite neu laden» did the same with a working connection.
+
+**Decision.** One place, `src/features/field/reach.ts`, asks `/api/version` first. It needs no sign-in, reads no database and gets no cookie.
+
+| Answer | What happens |
+|---|---|
+| Yunelora's own version answer within 5 s | the read or the link goes on as before |
+| nothing, an error, the host's error page, a Wi-Fi sign-in page | nothing starts; the page stays and says that Yunelora could not be reached |
+
+After her own tap on a reload or a link, a line above the tab bar offers «Hier bleiben», a second try and the way out, and names the fields whose text would be lost. Nothing is tried again by itself and nothing is sent. Commands are never held back: a save is sent at once, as before.
+
+**The page that stays open is old (CGR-375, CGR-376).** From the first question without an answer until a newer render of the page:
+- one line above the cards says that the display is not current, with the time of the last read;
+- the card of a step without an answer says that its list shows the state from before, and offers the reload first. After the reload it says so and asks her to check;
+- a text that was sent without an answer is marked in its form as possibly stored, also when it never left the page.
+
+**Where it applies**
+- Reads: `PageReadProvider` (`src/lib/ui/page-read.tsx`), the error page of `/field`, and the hint notice. A unit test searches all files of `/field` for a read that does not ask.
+- Links: the shell holds back every link while `/field` is shown: menu, header, day, work item. After an answer the same link is tapped again, so it does what it did before.
+- `/team`, `/heim`, `/order` and all other pages: unchanged.
+
+**«Seite neu laden» on a card.** Without unsent text it stays a full page load. With text, the page is read again and all of it opens anew with the stored state; the text comes back to its field with the known line «Dein Text ist wieder da …». A text whose form does not open again is named.
+
+**Two forms that stayed locked (AUT-396).** The safety alert value uses `settleFieldAction`; «Entwurf vorschlagen», the decision per line and «In die Zusammenfassung übernehmen» use `catchInterruption`. All four are usable again and claim no result.
+
+**Not chosen**
+- `navigator.onLine`: it can be true on a connection that does not work.
+- `experimental.useOffline` of Next.js: it sends a waiting command later, without her (CGR-297).
+- A repeat key for these forms: it belongs to FIELD-TEXT-KEEP-F1, where `cra` reviews the rule. Until then a repeat after a lost answer can store the input record or the alert value twice (CGR-370, AUT-395).
+
+**Limits**
+- If the connection breaks between the answer and the read, the page is still lost.
+- The browser's own reload button and closing the tab still lose the text.
+- «Abmelden» does not ask. Signing out deletes unsent text by design.
+
+**Cost.** One small request before each such read or link. **Way back.** Revert the commit; no migration, no stored data. **AI label:** no model; a fixed rule.

@@ -99,6 +99,7 @@ import { TAKE_ENDED_STATUS, takeEndedText } from "@/features/field/take-end";
 import { TAKE_CANNOT_GO_LINE, fieldMoreItems, showTakeCannotGoLine } from "@/features/field/more-actions";
 import { RenderMarkerProvider, WriteCommittedLine, useWriteGuard, type WriteGuard } from "@/lib/ui/write-guard";
 import { PageReadProvider, usePageRead } from "@/lib/ui/page-read";
+import { PageOldLine } from "@/lib/ui/reach";
 import { UnsentForm, UnsentLostNotice, UnsentTextPage, UnsentTextVisit, UnsentWaitingNotice, heldText, useUnsent } from "@/lib/ui/unsent-text";
 import { FOCUS_TARGET_CLASS, focusInView } from "@/lib/ui/focus-target";
 
@@ -242,6 +243,7 @@ export default function FieldClient({ day, person, renderedAt, isToday, today: t
         {/* UX1-6 order (ADR-104): (1) SIG1 safety signals, unchanged and above everything; (2) her next visit; (3) her
             other visits; then open decisions and reports; (4) "Offen im Team", collapsed; (5) workday link and counters. */}
         <SignalBanner initial={signals} />
+        <PageOldLine />
         <UnsentLostNotice />
         <UnsentWaitingNotice />
         {unqualifiedTeams.length > 0 && (
@@ -562,6 +564,7 @@ function VisitCard({
     setInterrupted,
     refresh: () => router.refresh(),
     track: page?.track,
+    read: page?.read,
   };
 
   // FIELD-57014a-F1: while the card still shows the state of an ok step, the guard line replaces the old buttons.
@@ -581,7 +584,7 @@ function VisitCard({
       // BK-e1c (PROPOSED, `uxa`): a completed carried visit is no longer listed on this day; go to its own day.
       afterCompleteHref: afterCompleteHref(visit),
       hooks: stepHooks,
-      push: (href) => router.push(href),
+      push: (href) => (page ? page.go(href, () => router.push(href)) : router.push(href)),
       mintKey: () => crypto.randomUUID(),
       setCommitted,
     });
@@ -1065,7 +1068,7 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
       "correct_time",
       eventKey,
       () => unsent.send(correctionPlace(event), () => correctVisitTime({ eventId, correctedAt, reason, idempotencyKey: held.key })),
-      { setPending, setError, setInterrupted, refresh: () => router.refresh(), track: page?.track },
+      { setPending, setError, setInterrupted, refresh: () => router.refresh(), track: page?.track, read: page?.read },
     );
     heldKey.current = heldAfterOutcome(held, outcome);
     unsent.keepResend(correctionPlace(event), heldKey.current);
@@ -1185,6 +1188,7 @@ const MOVE_PLACE = "move-to-today";
 
 function MoveToToday({ visit, today }: { visit: FieldVisit; today: string }) {
   const router = useRouter();
+  const page = usePageRead();
   const unsent = useUnsent();
   // FIELD-TEXT-KEEP: the form as she left it when the error page came; today's date is never taken from it.
   const [kept] = useState(() => unsent.held(MOVE_PLACE));
@@ -1276,7 +1280,8 @@ function MoveToToday({ visit, today }: { visit: FieldVisit; today: string }) {
     if (caught.interrupted) {
       // FIELD-ERR-F2: nothing is claimed; the form stays open with the typed times and reason; the stored day reloads.
       setInterrupted({ kind: "move_today", key: failedKey });
-      router.refresh(); // FIELD-57014a reload-after-failure: no action render came back
+      // FIELD-NO-NET: only once Yunelora answers.
+      if (page) page.read(() => router.refresh()); // FIELD-57014a reload-after-failure: no action render came back
       return;
     }
     const result = caught.result;
@@ -1307,7 +1312,9 @@ function MoveToToday({ visit, today }: { visit: FieldVisit; today: string }) {
     // VIS2-5 (2): an overlap the server found that the form did not show travels to the moved card's notice.
     const missed = overlapParam(overlapAfterSave(overlap.shown, result.overlap));
     const href = movedNoticeHref(visit.visit_id, result.released, result.flags);
-    router.push(missed ? `${href}&${new URLSearchParams({ ueberschneidung: missed }).toString()}` : href);
+    const to = missed ? `${href}&${new URLSearchParams({ ueberschneidung: missed }).toString()}` : href;
+    if (page) page.go(to, () => router.push(to));
+    else router.push(to);
   }
 
   if (!open) {
