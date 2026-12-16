@@ -91,7 +91,7 @@ Merged as `f9911584` (#2690, head `54155022`, [record](https://github.com/Ivica1
 **Follow-ups, all before real persons, none a merge condition:**
 
 - **FIELD-NO-NET** (UXR-444, #2694, high): without a connection, «Erneut laden» and «Beobachtung speichern» leave the page and delete her text.
-- **FIELD-TEXT-KEEP-F1**: CGR-370 (input record stored twice), CGR-371 («noch nicht gespeichert» although a first try may be stored), CGR-372 (two tabs, two persons), CGR-302 where text comes back after the error page, UXR-445 with UXR-443, UXR-446, UXR-447, UXR-448.
+- **FIELD-TEXT-KEEP-F1**: CGR-370 (input record stored twice), CGR-371 («noch nicht gespeichert» although a first try may be stored; also after «In die Zusammenfassung übernehmen» with a lost answer and a reload, `cra` on #2716), CGR-372 (two tabs, two persons), CGR-302 where text comes back after the error page, UXR-445 with UXR-443, UXR-446, UXR-447, UXR-448.
 
 `aia` added [input for both](https://github.com/Ivica1984/navora-mvp/issues/2694#issuecomment-7772193893): two more forms whose button stays locked when the connection breaks (AUT-396, FIELD-NO-NET), and one repeat key per form and content for all text forms (AUT-395, FIELD-TEXT-KEEP-F1). Both go into the contracts when they are written; `cra` reviews the key rule.
 
