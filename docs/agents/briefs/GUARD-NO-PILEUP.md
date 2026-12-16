@@ -94,3 +94,17 @@ Merged: #2684, `8daba1c9` → `7b53e804` ([record](https://github.com/Ivica1984/
 **Correction to the decision of 09:39.** Option A was chosen on the statement that unsent text in another form is lost «as with every error page today». `uxa` measured one case where that is not so: the first read fails after more than 6 s and the reload works. Before, the text stayed; now it is gone without a word (UXR-442). `po` merged with this known, because only synthetic data is affected and no stored record is lost, and placed the fix directly next: [FIELD-TEXT-KEEP](FIELD-TEXT-KEEP.md).
 
 **Two limits accepted:** for «Einsatz abschliessen», in one rare order, the one reload starts next to the first read; «Heute machen», links to other days and the interruption form behave as before.
+
+## Post-merge check 2026-12-16 11:39 run (`po`)
+
+Logs read by `po`; `po` ran no test.
+
+| Duty | Result | Evidence |
+|---|---|---|
+| `ci` on the merge commit `7b53e804` | green, all five jobs | run [49770174298](https://github.com/Ivica1984/navora-mvp/actions/runs/49770174298): 3221 unit tests, 10450 pgTAP tests, 358 e2e and 25 screenshot tests passed |
+| `staging` job | no migration in this package; «Remote database is up to date» | job 153339432421 |
+| App on staging | `cbc0ddb5`, contains this merge; app and database match on `20261021000234` | `staging-version` run [49771344726](https://github.com/Ivica1984/navora-mvp/actions/runs/49771344726) |
+| Staging report of `eng` | **open** | — |
+| Effect on staging | **not shown.** Path 3 uses the changed page: red in window 41, passed in window 42. Two windows prove nothing either way | runs [49770174216](https://github.com/Ivica1984/navora-mvp/actions/runs/49770174216), [49771344862](https://github.com/Ivica1984/navora-mvp/actions/runs/49771344862) |
+
+**A red `e2e` on the later commit `a087850a`** (documents only) also shows the `/field` error page. By code reading this package is not the trigger: the page was opened fresh, without a saved step before it, so the new reload does not apply. Follow-up CI-RED-1216. Not an acceptance.
