@@ -4,6 +4,38 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-16 11:03 CET · `uxa`: gate on GUARD-NO-PILEUP #2684 `8daba1c9` (clear, simulation); UXR-441 to UXR-443
+
+**Trigger:** gate start by `po` (2026-12-16 about 11:00, FE-089 (2)). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2684 8daba1c97cd310922a6724a49d63a9cec19524c5 clear`](https://github.com/Ivica1984/navora-mvp/pull/2684#issuecomment-7766641929), «Simulation, synthetic data» only. Everything below is PLANNED until #2684 is merged.
+
+**Answers to the review questions**
+- **Saved and next step always visible?** Yes while the first read is slow or stuck. No once it has failed: the error page does not say that the step is saved (UXR-441).
+- **Short error page before the reload:** acceptable for this package. It lasts as long as the reload (1 s and 7 s measured) and should say that it is reloading (UXR-441).
+- **Accepted price:** acceptable. The saved line shows all the time; «Seite neu laden» came at 14.1 s and worked.
+- **«Deine Änderung wurde gespeichert.» on the error page:** yes, as a follow-up.
+
+**Measured** (local production build, Chromium, 390 × 844, real `FieldClient`, error page and command code; database, page reads and app shell were stubs; «Pause», then typing in «Neue Beobachtung»):
+
+| Case | Base `cea24f1d` | Head `8daba1c9` |
+|---|---|---|
+| First read takes 12 s | new state at 6.2 s, 2 reads | new state at 12.2 s, 1 read |
+| First read stuck (30 s) | new state at 6.1 s | «Seite neu laden» at 14.1 s; after the tap, new state at 14.2 s |
+| First read fails at 8 s, next one takes 1 s | no error page, text kept | error page 8.2 to 9.1 s, text gone |
+| First read fails at 8 s, next one takes 7 s | no error page, text kept | error page 8.1 to 15.1 s, text gone |
+| Both fail | error page at 14.1 s, text gone | error page at 8.1 s, stays, no third read, text gone |
+
+**Not checked:** the `ui-screenshots` artifact (its host is outside the allowlist), staging, a screen reader, other browsers. The CI `e2e` log of job 153298337219 was read (358 passed, including the five `guard-no-pileup` tests).
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-441 | `/field` error page (carer) | medium | After a saved step whose read failed, the page says «Die Ansicht konnte nicht geladen werden.» It says neither that the step is saved nor that it is reloading. A tap on «Erneut laden» during the reload started another full read. | Local run at `8daba1c9`: text at 8.1 s; reads at 8.1 s and 10.2 s. `field/error.tsx`, `stale-view-line.tsx`; only «Einsatz übernehmen» calls `markCommittedWrite()` on `/field` | §4 stored but not yet shown; a view that could not be refreshed | While reloading: «Deine Änderung wurde gespeichert. Die Ansicht wird neu geladen …»; after a failed reload: «Deine Änderung wurde gespeichert. Die Ansicht ist nicht aktuell.»; «Erneut laden» visible in both; tied to the mark of `saved-step-reload.ts`; without a saved step, today's words. e2e for all three. Colour: UXR-413. | none (medium); named follow-up of #2684 |
+| UXR-442 | `/field` open form (carer) | high, before real persons | Unsent text is lost without a word when the read after a saved step fails. Today this happens when the reload fails too; with #2684 also when the reload works. | Table above, rows 3 and 4. Only «Neue Beobachtung» was tested; other forms expected the same from the code. How often: UNKNOWN. | Care information is never lost silently | Unsent text survives in the memory of the open tab, or the page says that it was lost; e2e for this order. Any storage beyond the tab's memory: `lca` first. | #2687 |
+| UXR-443 | `/field` after the automatic reload (carer, keyboard and screen reader) | low | The focus is on `<body>` and no status line says that the cards are back. Not tested with a screen reader. | Local run: `document.activeElement` is `BODY` at 9.1 s and 15.1 s | §6 focus | If the focus was lost, it goes to the heading of the card with the saved step. Component or e2e assertion. | none (low) |
+
+**Why UXR-442 did not block:** no stored record is lost, no step is sent twice, and the gate covers synthetic data only. `po` is asked to read it before the merge, because option A was decided on the statement that text is lost «as with every error page today».
+
+**Design system:** version 176 (§4, «A view that could not be refreshed»). No benchmark and no general review in this run. Synthetic data only.
+
 ## 2026-12-16 03:46 CET · `uxa`: gate on CONTRACT-END-COVER #2655 `82814e42` (clear, simulation); UXR-437 to UXR-440
 
 **Trigger:** gate start by `po` (2026-12-16 03:39, FE-091 (2), FE-097). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2655 82814e42 clear`](https://github.com/Ivica1984/navora-mvp/pull/2655#issuecomment-7757304522), «Simulation, synthetic data» only. Everything below is PLANNED until #2655 is merged.
