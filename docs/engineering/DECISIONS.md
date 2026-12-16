@@ -5529,3 +5529,33 @@ After her own tap on a reload or a link, a line above the tab bar offers «Hier 
 - «Abmelden» does not ask. Signing out deletes unsent text by design.
 
 **Cost.** One small request before each such read or link. **Way back.** Revert the commit; no migration, no stored data. **AI label:** no model; a fixed rule.
+
+### ADR-264 — EMPTY-FORM-GUARD: a form whose content could not be read is not offered (PROPOSED, `eng` 2026-12-16, branch `feature/empty-form-guard`; contract `docs/agents/briefs/EMPTY-FORM-GUARD.md`, approved by `po` 2026-12-16 21:39; gates `uxa`, `cra`)
+
+**Problem.** After a failed read, `/work` and `/admin` showed an empty form as if nothing were recorded. Saving it stored a wrong record: a working day with 0 care minutes, or 1 of 5 watched weekdays (probe #2717, five of five cases red).
+
+**Decision.**
+1. **Failed is not empty.** `getWorkingTimeNotice`, `getMyWorkingDay`, `getMyWorkingDayVersions` and each part of `getAdminPush` return `null` after an error. The type makes the page handle it. The error is logged as before.
+2. **One notice** (`src/components/feedback/NotLoaded.tsx`) stands in place of the form: one line per failed read, one «Erneut laden».
+3. **The form is taken off the page, not hidden.** Both forms take their content only when they first appear, so after a working reload they start from the stored content.
+
+| Failed read | Offered | Not offered |
+|---|---|---|
+| visit times, day not confirmed | other days, export | the day form |
+| visit times, day confirmed | the confirmed day and its correction | – |
+| confirmed versions | other days, export | the day form |
+| state of the information text | other days | the text, the day form, the export |
+| watched hours | channel and switch | the week form |
+| state of the channel | week form | state and switch |
+| vendor list | week form; «Ausschalten» if the channel is on | «Einschalten» |
+
+**Not chosen**
+- The error page for the whole route: it would also take away what could be read.
+- A check in the two database commands: they cannot know what the page showed, and it would need a migration.
+
+**Limits**
+- If she is correcting a day and the read of her versions fails during a reload, her entries are lost. So the notice on a confirmed day offers no reload while she corrects.
+- On `/admin`, hours typed but not saved are lost if a reload of the channel fails for the hours too.
+- Two administrators who save the week one after the other: unchanged (out of scope).
+
+**Cost.** None: no extra read. **Way back.** Revert the commit; no migration, no stored data. **AI label:** no model; a fixed rule.

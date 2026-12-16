@@ -73,7 +73,26 @@ export const WATCHED_HOURS_HELP =
   "Besetzte Zeiten (Pilotplan, SIG1-8), z. B. «07:00-20:00». Operations erhält Signale ausserhalb der App nur während dieser Zeiten. " +
   "Ein vorausschauendes Signal «Einsatz ohne Zuständige (Spitalaustritt)», dessen Frist ausserhalb dieser Zeiten beginnen würde, " +
   "erscheint in der letzten besetzten Zeit davor, 2 Stunden vor ihrem Ende (frühestens bei ihrem Beginn): früher, nie später. " +
-  "Leer = keine Änderung für dieses Signal.";
+  "Ohne besetzte Zeiten wird dieses Signal nicht vorgezogen.";
+
+/** UXR-451: directly above «Zeiten speichern». `set_watched_hours` replaces the whole week. */
+export const WATCHED_HOURS_WHOLE_WEEK = "Gespeichert wird die ganze Woche. Ein leerer Tag gilt als nicht besetzt.";
+
+/** EMPTY-FORM-GUARD (#2712): the words of `uxa`; the vendor lines are a proposal of `eng` until `uxa` has given them. */
+export const HOURS_NOT_LOADED = "Die besetzten Zeiten konnten nicht geladen werden. Du kannst sie ändern, sobald sie geladen sind.";
+export const CHANNEL_NOT_LOADED = "Ob die Benachrichtigung ausserhalb der App eingeschaltet ist, konnte nicht geladen werden.";
+export const VENDORS_NOT_LOADED = "Die Anbieter konnten nicht geladen werden.";
+
+/**
+ * The lines in place of the channel and its switch. With the channel off, switching on needs the vendor list; with it on,
+ * «Ausschalten» stays usable and the line says so (`po` 2026-12-16, point 1).
+ */
+export function channelNotLoaded(enabled: boolean | null, vendorsRead: boolean): string[] {
+  const lines = enabled === null ? [CHANNEL_NOT_LOADED] : [];
+  if (vendorsRead) return lines;
+  const next = enabled === null ? "" : enabled ? " Ausschalten geht weiterhin." : " Einschalten geht erst, wenn sie geladen sind.";
+  return [...lines, VENDORS_NOT_LOADED + next];
+}
 
 export const TEAM_STATUS_NOTE =
   "Ausserhalb der App erhalten nur Mitglieder mit aktiver Benachrichtigung ein Signal, innerhalb ihrer geplanten Arbeitszeit. " +

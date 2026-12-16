@@ -2,6 +2,7 @@ import "server-only";
 
 // WORK1 (migration 0079): the signed-in person's own working day. The database returns only her own rows (WORK1-5);
 // there is no person argument. A failure never blocks the page.
+// EMPTY-FORM-GUARD (ADR-264): a read that failed returns null, never the empty value; the page then offers no form.
 
 import { requireUser } from "@/lib/auth/session";
 import { errorFields, logEvent } from "@/lib/log";
@@ -24,33 +25,36 @@ export type DayVersion = {
   note: string | null;
 };
 
-/** WORK1-8: whether she acknowledged the current information text. */
-export async function getWorkingTimeNotice(): Promise<NoticeState> {
+/** WORK1-8: whether she acknowledged the current information text. null = could not be read. */
+export async function getWorkingTimeNotice(): Promise<NoticeState | null> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.rpc("my_working_time_notice");
-  if (error) logEvent("error", "work.notice_failed", errorFields(error));
+  if (error) {
+    logEvent("error", "work.notice_failed", errorFields(error));
+    return null;
+  }
   const d = (data ?? {}) as { text_version?: string; acknowledged?: boolean };
   return { textVersion: String(d.text_version ?? ""), acknowledged: Boolean(d.acknowledged) };
 }
 
-/** WORK1-1: her proposal for a Zurich day (empty before the information text is acknowledged). */
-export async function getMyWorkingDay(day: string): Promise<ProposalRow[]> {
+/** WORK1-1: her proposal for a Zurich day (empty before the information text is acknowledged). null = could not be read. */
+export async function getMyWorkingDay(day: string): Promise<ProposalRow[] | null> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.rpc("my_working_day", { p_date: day });
   if (error) {
     logEvent("error", "work.proposal_failed", errorFields(error));
-    return [];
+    return null;
   }
   return (data ?? []) as ProposalRow[];
 }
 
-/** WORK1-3: every confirmed version of her day, newest first. */
-export async function getMyWorkingDayVersions(day: string): Promise<DayVersion[]> {
+/** WORK1-3: every confirmed version of her day, newest first. null = could not be read. */
+export async function getMyWorkingDayVersions(day: string): Promise<DayVersion[] | null> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.rpc("my_working_day_versions", { p_date: day });
   if (error) {
     logEvent("error", "work.versions_failed", errorFields(error));
-    return [];
+    return null;
   }
   return (data ?? []).map((v) => ({
     ...v,
