@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // CI-RED-1216 (brief docs/agents/briefs/CI-RED-1216.md): a database function answered with an error that carries no
 // database code leaves ONE log line with the function name and the HTTP status. Real client factory of the app, real
 // Supabase library, real HTTP server, as in read-retry.test.ts. Synthetic values only.
-// Names PROPOSED by `eng`: event `db.answer_failed`, codes NO_DB_CODE, BODY_LOST, BODY_UNREADABLE.
+// Event `db.answer_failed`, codes NO_DB_CODE, BODY_LOST, BODY_UNREADABLE (ADR-259).
 
 const cookieJar: { name: string; value: string }[] = [];
 vi.mock("server-only", () => ({}));
@@ -93,6 +93,39 @@ describe("CI-RED-1216: an answer without a database code names the function and 
     answer = reply;
     await read();
     expect(requests).toBe(1);
+    expect(lines).toEqual([]);
+  });
+
+  it.each([
+    ["a number is not a database code", whole(502, JSON.stringify({ code: 502, message: SECRET })), 502],
+    ["404, empty: the library reports no error at all", whole(404, ""), 404],
+  ])("%s", async (_name, reply, status) => {
+    answer = reply;
+    await read();
+    expect(requests).toBe(1);
+    expect(lines).toEqual([expect.objectContaining({ event: "db.answer_failed", op: "field_visits", status, code: "NO_DB_CODE" })]);
+  });
+
+  it("a lost connection, then a gateway answer to the repeat: both are named, no third request", async () => {
+    answer = (res) => (requests === 1 ? void res.socket?.destroy() : whole(502, SECRET, "text/plain")(res));
+    const { error } = await read();
+    expect(error).not.toBeNull();
+    expect(requests).toBe(2);
+    expect(lines.map(({ event, code, status }) => [event, code, status])).toEqual([
+      ["db.no_answer", "REPEAT_ERROR", 502],
+      ["db.answer_failed", "NO_DB_CODE", 502],
+    ]);
+  });
+
+  it("a read given up by the caller is not a lost answer", async () => {
+    const { createSupabaseServerClient } = await import("@/lib/supabase/server");
+    const stop = new AbortController();
+    answer = (res) => {
+      res.writeHead(200, { "content-type": "application/json", "content-length": "5000" });
+      res.write("[", () => setTimeout(() => stop.abort(), 50));
+    };
+    const { error } = await (await createSupabaseServerClient()).rpc("field_visits", { p_date: PARAM }).abortSignal(stop.signal);
+    expect(error).not.toBeNull();
     expect(lines).toEqual([]);
   });
 });

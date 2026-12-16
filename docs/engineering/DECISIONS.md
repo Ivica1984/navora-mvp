@@ -5398,3 +5398,27 @@ Full text, measurements and labels: [`STG-DB-57014_MEASUREMENT.md`](STG-DB-57014
 **Guard.** `tests/unit/field-text-keep.test.ts` fails when a free-text field is added to `/field` outside `UnsentForm`.
 
 **Way back.** Revert the commit; there is no stored data.
+
+### ADR-259 — CI-RED-1216: a database function answered without a database code leaves its name and the HTTP status in the log (PROPOSED, `eng` 2026-12-16, branch `feature/ci-red-1216`; brief `docs/agents/briefs/CI-RED-1216.md`, approved by `po` 2026-12-16 11:39 and 13:39)
+
+**Problem.** `ci` 49771304467 was red once with `cover.load_failed` and no code. The Supabase library hands an error page of a gateway to the app without its status, so nobody can say which service answered.
+
+**Decision.** The server client's `fetch` (ADR-253) looks at each answer of a database function when the library reads it (`src/lib/supabase/answer-log.ts`). One line `db.answer_failed` with `op`, `status`, `durationMs` and one code:
+
+| Code | Meaning |
+|---|---|
+| `NO_DB_CODE` | error status, and the answer holds no database code |
+| `BODY_LOST` | the status arrived, then the connection broke while the body was read |
+| `BODY_UNREADABLE` | good status, complete, but not readable |
+
+**Unchanged.** The page receives the same answer or the same error; nothing is repeated. An answer with a code (`57014`, `42501`, `PGRST…`) gets no extra line. A read given up by the caller gets none either. The body never reaches the log: only the fields above are passed, and `src/lib/log.ts` lets nothing else through.
+
+**After a repeat (READ-RETRY).** If the connection was lost and the repeat gets such an answer, two lines appear: `db.no_answer` (`REPEAT_ERROR`) and `db.answer_failed`. They name two different failures.
+
+**Found while building, not changed (OPEN, `po`).** The library turns an empty `404` into a success without data. A page would then show an empty list instead of an error. The new line makes it visible (`NO_DB_CODE`, 404). Whether a gateway ever answers like this is UNKNOWN.
+
+**Not covered.** Calls outside this client: the sign-in check in `proxy.ts` and the push dispatch.
+
+**How to read it.** After a red run or a smoke window, search the app log for `db.answer_failed` next to `db.no_answer`.
+
+**Way back.** Revert the commit; there is no stored data. **AI label:** no model; a fixed rule.

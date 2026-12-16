@@ -27,6 +27,18 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-16 / CI-RED-1216, `ci` 49771304467 (`e2e`, `ux1.spec.ts:386`)] Gelernte Lektion: Ein Fehler ohne Code braucht den HTTP-Status an der Stelle, an der er noch bekannt ist
+- **Was war das Fehlerbild?** `/field` öffnete einmal mit der Fehlerseite. Im Log stand `cover.load_failed` ohne Code; welcher Dienst geantwortet hatte, blieb UNKNOWN.
+- **Was war die technische Ursache?** Antwortet ein Gateway ohne Datenbank-Code, gibt die Supabase-Bibliothek im Fehlerobjekt nur den Text weiter. Der Text darf nicht ins Log, und der Status steht nicht im Fehlerobjekt.
+- **Die verbindliche Lösungsregel ab jetzt:** Status und Funktionsname werden dort geloggt, wo die Antwort ankommt (`answer-log.ts`), nicht auf jeder Seite einzeln. Die Ursache des ersten Ausfalls gilt weiter als UNKNOWN.
+- **Abgesichert durch:** `tests/unit/ci-red-1216.test.ts`.
+
+### [2026-12-16 / `staging-smoke` 49780184339 auf `3353eb8e`] Gelernte Lektion (Arbeitsweise): Bei rotem Smoke ohne gestarteten Pfad zuerst den Render-Deploy lesen
+- **Was war das Fehlerbild?** Smoke und `staging-version` waren nach einem reinen Dokumenten-Merge rot, ohne dass ein Pfad lief.
+- **Was war die technische Ursache?** Render baute den Commit, sah aber seinen Port nicht (`update_failed`) und behielt die alte Version. Warum, ist UNKNOWN.
+- **Die verbindliche Lösungsregel ab jetzt:** Zuerst den Status des Deploys lesen. Ein solcher Lauf ist kein R6-Fenster. Ein erneuter Start desselben Commits ist nur in den Grenzen von `po` erlaubt (#2623, 2026-12-16 13:41).
+- **Abgesichert durch:** OPEN (Arbeitsregel, kein Test).
+
 ### [2026-12-16 / FIELD-TEXT-KEEP #2690, Review der zweiten `eng`-Sitzung (7768681609)] Gelernte Lektion: Wer ein Formular wiederherstellt, stellt auch seinen Wiederholungsschlüssel wieder her
 - **Was war das Fehlerbild?** Nach verlorener Antwort und Fehlerseite kam die Zeitkorrektur mit Text zurück. Erneutes Speichern legte eine zweite, gleiche Korrektur an (nachgestellt gegen einen Supabase-Ersatz: 2 statt 1).
 - **Was war die technische Ursache?** Der Schlüssel lag in einem `useRef` der Zeile und verschwand mit der Seite. Das Paket stellte nur die sichtbaren Felder wieder her.
