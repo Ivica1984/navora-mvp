@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # TEAM-1 C1: lock every navora.test account that still accepts the public seed password (accounts-lock.sql).
 #
-# Usage: DB_URL=... APPLY=true|false [STAGING_SMOKE_PW_OPSBS=...] [STAGING_SMOKE_PW_ASSISTBS=...] accounts-lock.sh
+# Usage: DB_URL=... APPLY=true|false [STAGING_SMOKE_PW_OPSBS=...] [STAGING_SMOKE_PW_ASSISTBS=...] \
+#          [STAGING_SMOKE_PW_ADMINBS=...] accounts-lock.sh
 #   APPLY=false (default): dry run, every change and check runs and is rolled back.
 #   APPLY=true: commit. Used only by .github/workflows/staging-accounts.yml against navora-staging.
 # The passwords stay in the environment; the SQL reads them with \getenv and sends them only as bind parameters.
@@ -27,14 +28,17 @@ fi
 # 47609376041): that was the quoted `\bind :'pw_…'` in accounts-lock.sql (review 7452806071 on #2248).
 trimmed() { V="$1" node -e 'process.stdout.write((process.env.V ?? "").trim())'; }
 command -v node > /dev/null || { echo "accounts-lock: node is needed to trim the secrets as staging-smoke does" >&2; exit 2; }
-raw_opsbs="${STAGING_SMOKE_PW_OPSBS:-}"; raw_assistbs="${STAGING_SMOKE_PW_ASSISTBS:-}"
+raw_opsbs="${STAGING_SMOKE_PW_OPSBS:-}"; raw_assistbs="${STAGING_SMOKE_PW_ASSISTBS:-}"; raw_adminbs="${STAGING_SMOKE_PW_ADMINBS:-}"
 STAGING_SMOKE_PW_OPSBS="$(trimmed "$raw_opsbs")"; STAGING_SMOKE_PW_ASSISTBS="$(trimmed "$raw_assistbs")"
+STAGING_SMOKE_PW_ADMINBS="$(trimmed "$raw_adminbs")"
 ws_opsbs=no; [ "$STAGING_SMOKE_PW_OPSBS" = "$raw_opsbs" ] || ws_opsbs=yes
 ws_assistbs=no; [ "$STAGING_SMOKE_PW_ASSISTBS" = "$raw_assistbs" ] || ws_assistbs=yes
-unset raw_opsbs raw_assistbs
+ws_adminbs=no; [ "$STAGING_SMOKE_PW_ADMINBS" = "$raw_adminbs" ] || ws_adminbs=yes
+unset raw_opsbs raw_assistbs raw_adminbs
 has_opsbs=false; [ -n "$STAGING_SMOKE_PW_OPSBS" ] && has_opsbs=true
 has_assistbs=false; [ -n "$STAGING_SMOKE_PW_ASSISTBS" ] && has_assistbs=true
-export STAGING_SMOKE_PW_OPSBS STAGING_SMOKE_PW_ASSISTBS
+has_adminbs=false; [ -n "$STAGING_SMOKE_PW_ADMINBS" ] && has_adminbs=true
+export STAGING_SMOKE_PW_OPSBS STAGING_SMOKE_PW_ASSISTBS STAGING_SMOKE_PW_ADMINBS
 
 # TEAM-1-F2: test hook. accounts-lock-test.sh passes a check file that runs inside the transaction, before the rollback,
 # and compares the stored hash with the expected value in plain SQL, i.e. independently of the \bind path it tests.
@@ -48,7 +52,7 @@ if [ -n "${ACCOUNTS_LOCK_VERIFY_SQL:-}" ]; then
   verify=(-v verify_sql="$ACCOUNTS_LOCK_VERIFY_SQL")
 fi
 
-echo "accounts-lock: apply=$APPLY, local_seed=$LOCAL_SEED, opsbs secret present=$has_opsbs (surrounding whitespace removed: $ws_opsbs), assistbs secret present=$has_assistbs (surrounding whitespace removed: $ws_assistbs)"
-psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v apply="$APPLY" -v has_opsbs="$has_opsbs" -v has_assistbs="$has_assistbs" \
+echo "accounts-lock: apply=$APPLY, local_seed=$LOCAL_SEED, opsbs secret present=$has_opsbs (surrounding whitespace removed: $ws_opsbs), assistbs secret present=$has_assistbs (surrounding whitespace removed: $ws_assistbs), adminbs secret present=$has_adminbs (surrounding whitespace removed: $ws_adminbs)"
+psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v apply="$APPLY" -v has_opsbs="$has_opsbs" -v has_assistbs="$has_assistbs" -v has_adminbs="$has_adminbs" \
   -v local_seed="$LOCAL_SEED" "${verify[@]}" \
   -f "$(dirname "$0")/accounts-lock.sql"
