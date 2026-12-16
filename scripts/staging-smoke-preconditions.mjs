@@ -64,13 +64,18 @@ export const TIME_WINDOWS = Object.freeze([
   // (smokePath3SlotSearch: the shift and its corrected times stay on one day). Smokes 48422786448 and 48422885749
   // started their click paths at 00:16 and 00:20 and ended red only on that guard. Before path 3 run exactly the sign-in
   // check, path 1 and path 2, none with an own timeout, so path 3 starts at most 3 × 180 s (config timeout) after the
-  // click paths: the window ends 10 minutes before the guard's 23:20 (measured on staging: 2.1–2.5 min, runs above).
+  // click paths (measured on staging: 2.1–2.5 min, runs above).
+  // SMK-P3-WINDOW (PO 2026-12-16 on #2623): the window ends 21:10, before 23:10. Path 2 orders the night 22:00–07:00 of
+  // the next day, so the night ordered yesterday covers this evening from 22:00 (staging-smoke 49900599036, path 3 at
+  // 22:10; confirmed in the staging orders). Path 3 takes 10 minutes from 20 minutes after its own start, so it must
+  // start by 21:30. From 21:10 it starts by 21:19 at the latest and still has two slots before 22:00, so one slot of an
+  // earlier smoke may be in the way. No lower bound changes: last night ends 07:00 and the search then moves past it.
   Object.freeze({
     id: "path-3-day-window",
-    label: "path 3 day window 00:30–23:10 Zurich at the start of the click paths (STG-SMK-P3-WINDOW, TEAM-1-F1 class)",
+    label: "path 3 day window 00:30–21:10 Zurich at the start of the click paths (STG-SMK-P3-WINDOW, SMK-P3-WINDOW, TEAM-1-F1 class)",
     paths: Object.freeze(["path 3"]),
     fromMinute: 30,
-    toMinute: 23 * 60 + 10,
+    toMinute: 21 * 60 + 10,
   }),
   Object.freeze({
     id: "team-1-path-23-day-window",
