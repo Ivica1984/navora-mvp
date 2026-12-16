@@ -1446,6 +1446,7 @@
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "x.order_take_id is null",
+        "order by x.visit_date, x.time_start, x.id",
         "for update",
         "'released'"
       ]
@@ -2063,8 +2064,8 @@
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''",
-        "order by p.id",
-        "order by v.id",
+        "order by p.starts_at, p.id",
+        "order by v.visit_date, v.time_start, v.id",
         "order_take_member:"
       ]
     },
@@ -2088,7 +2089,7 @@
         "SET search_path TO ''",
         "begin_command('close_case'",
         "private.case_for_team_or_ops(",
-        "order by v.id",
+        "order by v.visit_date, v.time_start, v.id",
         "order_take_member:"
       ]
     }

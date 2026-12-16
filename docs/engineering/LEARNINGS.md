@@ -539,7 +539,7 @@ Muster:
 - **Was war das Fehlerbild?** Das Paket behob 22 Kreuzungen, bei denen die Datenbank einen von zwei Befehlen abbrach. `cra` fand danach eine neue: Wird die Qualifikation einer Person herabgestuft, während ihr Zugang oder ihr Vertrag endet, geht die Herabstufung verloren.
 - **Was war die technische Ursache?** Der neue Helfer `lock_member_commitments` sperrt die Einsätze nach `id`. `release_visits_between` sperrt dieselben Einsätze nach Datum und Uhrzeit, der Minutenlauf die Aufträge nach Startzeit. Bei zwei Zeilen in umgekehrter Reihenfolge warten beide Befehle aufeinander. ADR-256 nannte `set_member_qualification` als «nicht abgedeckt, nur gelesen»; dass die Änderung dort eine neue Kreuzung erzeugt, wurde nicht geprüft.
 - **Die verbindliche Lösungsregel ab jetzt:** (1) Wer eine Sperre über mehrere Zeilen einführt, listet zuerst alle Funktionen auf, die dieselbe Tabelle mit `for update` sperren, und übernimmt deren Sortierung. (2) Jeder Befehl auf dieser Liste bekommt einen Zwei-Sitzungs-Fall mit mindestens zwei Zeilen in umgekehrter Reihenfolge. (3) Eine «bekannte Grenze» wird vorher und nachher ausgeführt, nicht nur gelesen.
-- **Abgesichert durch:** noch nichts (OPEN). Die Fälle (a) und (b) aus CGR-367 kommen mit dem Folgepaket in `scripts/db-concurrency/tap-lock-order.sh`.
+- **Abgesichert durch:** die Fälle «lapse2», «downgrade» und «list» in `scripts/db-concurrency/tap-lock-order.sh` (TAP-LOCK-ORDER-F1, rot mit 0233, grün mit 0234).
 
 ### [2026-12-16 / #2666, `ci` 49707642130, Job 153120324686 (`db`)] Gelernte Lektion: Vor «Paket prüfbereit» jeden roten Job des PR ansehen, auch auf älteren Ständen
 - **Was war das Fehlerbild?** pgTAP 235 Test 11 war auf einem früheren Stand rot und auf dem gemeldeten Stand grün, bei gleichen Migrationen und Funktionen. Die Bereitmeldung erwähnte den roten Lauf nicht.
@@ -552,3 +552,9 @@ Muster:
 - **Was war die technische Ursache?** `psql` ohne `-q` gibt nach der Zeile noch `INSERT 0 1` aus. `head -1` hat die Leitung dann oft schon geschlossen, und `pipefail` macht daraus einen Abbruch.
 - **Die verbindliche Lösungsregel ab jetzt:** In `scripts/db-concurrency` liest `psql -q -At` genau die gewünschte Zeile; kein `| head` hinter `psql`.
 - **Abgesichert durch:** `q()` in `scripts/db-concurrency/tap-lock-order.sh` (je drei Läufe mit gleichem Ergebnis).
+
+### [2026-12-16 / TAP-LOCK-ORDER-F1 #2673, `ci`-Job 153196223276 (`db`)] Gelernte Lektion: Wer eine gespeicherte Reihenfolge braucht, schreibt die Zeilen in einer Anweisung
+- **Was war das Fehlerbild?** `tap-lock-order.sh` brach im Fall «closes» ab: «no case with the stored order». Auf dem Stand davor war derselbe Fall mit gleichem Code grün.
+- **Was war die technische Ursache?** Die Testvorbereitung schrieb zwei Zeilen über zwei Verbindungen. PostgreSQL schickt jede neue Verbindung reihum zur nächsten Seite mit freiem Platz. Gibt es genau zwei solche Seiten, landen die Zeilen entweder immer richtig oder immer falsch herum, und zwanzig Wiederholungen ändern nichts. Lokal an einer Hilfstabelle nachgestellt (0 von 20 richtig). Dass es im CI-Lauf genau so war, ist ein Schluss.
+- **Die verbindliche Lösungsregel ab jetzt:** Braucht ein Test eine bestimmte Speicherreihenfolge, schreibt er alle Zeilen in einer einzigen Anweisung mit `order by` und prüft danach `ctid`.
+- **Abgesichert durch:** `stored_case()` und `two_visits()` in `scripts/db-concurrency/tap-lock-order.sh`.
