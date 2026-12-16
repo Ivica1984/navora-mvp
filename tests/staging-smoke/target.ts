@@ -432,6 +432,21 @@ export function path23BusyFromFieldCards(cards: readonly FieldCardFacts[]): Busy
   }));
 }
 
+/**
+ * SMK-P23-FINISHED (R6 window 36, staging-smoke 49738717140): what the day proposal counts as busy for her today. It
+ * counts every visit of hers that is not cancelled, finished ones included (`private.plan3_lines`), by its planned times.
+ * An earlier run's finished care visit 12:10-12:40 therefore blocked this run's care visit at the same time: it was
+ * correctly proposed to the care assistant. Only the care visit needs this; `plan_visit` allows the assessment there.
+ */
+export function path23CareBusyFromFieldCards(cards: readonly FieldCardFacts[]): BusyMinutes[] {
+  return [
+    ...path23BusyFromFieldCards(cards),
+    ...nurseBusyFromFieldCards(cards
+      .filter((c) => (FIELD_FINAL_STATUS as readonly string[]).includes(c.status.trim()) && c.status.trim() !== "Abgesagt")
+      .map((c) => ({ ...c, status: "" }))),
+  ];
+}
+
 /** The gap between assessment end and care-visit start in `durchgangSlots` (the care assistant's slot, DELEGATED_MINUTES). */
 const DELEGATED_GAP_MINUTES = 15;
 
@@ -463,12 +478,16 @@ function firstFreeStart(path: number, from: string, span: number, busy: readonly
  * SMK-P23 (b): the slots of path 23, as `durchgangSlots(nowMs)` (same window, same refusal as `null`), moved to the first
  * five-minute start at which the whole span assessment → care visit meets none of her `busy` intervals of today. Throws
  * when no such span ends by 23:40 (a named refusal, never a skip). Same durations and gap, so `path23DelegatedSlot`
- * and every correction stay as they were.
+ * and every correction stay as they were. `careBusy` (SMK-P23-FINISHED) only keeps the care visit free: an interval that
+ * ends at b frees the care visit once the span starts at b minus the care visit's offset in the span.
  */
-export function path23Slots(nowMs: number, busy: readonly BusyMinutes[]): DurchgangSlots | null {
+export function path23Slots(nowMs: number, busy: readonly BusyMinutes[], careBusy: readonly BusyMinutes[] = []): DurchgangSlots | null {
   const base = durchgangSlots(nowMs);
   if (base === null) return null;
-  const a = firstFreeStart(23, base.assessment.from, PATH23_SPAN_MINUTES, busy);
+  const a = firstFreeStart(23, base.assessment.from, PATH23_SPAN_MINUTES, [
+    ...busy,
+    ...careBusy.map(([x, y]): BusyMinutes => [x, y - (PATH23_SPAN_MINUTES - CARE_MINUTES)]),
+  ]);
   const aTo = a + ASSESSMENT_MINUTES;
   const cFrom = aTo + DELEGATED_GAP_MINUTES;
   return { assessment: { from: hhmm(a), to: hhmm(aTo) }, care: { from: hhmm(cFrom), to: hhmm(cFrom + CARE_MINUTES) } };
