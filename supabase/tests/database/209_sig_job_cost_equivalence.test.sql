@@ -457,7 +457,7 @@ select ok(not has_function_privilege('authenticated', 'private.derived_exception
           and not has_function_privilege('service_role', 'private.derived_exceptions_of(uuid, text[])', 'execute'),
           'C4 no app role may execute private.derived_exceptions_of (revoke unchanged)');
 -- FIELD-57014d D2 (b), migration 0227: the step body is private.order_member_step_on; order_member_step delegates to it.
-select ok(position('private.access_ended' in (select prosrc from pg_proc where oid = 'private.order_member_step_on(uuid, uuid, uuid, public.member_qualification_evidence[], text)'::regprocedure)) > 0
+select ok(position('private.access_ended' in (select prosrc from pg_proc where oid = 'private.order_member_step_on(uuid, uuid, uuid, public.member_qualification_evidence[], text, public.member_contract_events[])'::regprocedure)) > 0
           and position('private.order_member_step_on(p_order_id, p_team_id, p_user_id, null, null)' in (select prosrc from pg_proc where oid = 'private.order_member_step(uuid, uuid, uuid)'::regprocedure)) > 0,
           'C5 LEAVE1: the step body (order_member_step_on) still checks private.access_ended; order_member_step delegates to it');
 select ok((select prosecdef and proconfig = array['search_path=""'] from pg_proc

@@ -13,7 +13,7 @@ export type OfferCommandResult = { ok: true; status?: string } | { ok: false; er
 const TEAM_PATH = "/team";
 const ORDER_PATH = "/order";
 
-type Answer = { result?: string; reason?: string };
+type Answer = { result?: string; reason?: string; own_reason?: string };
 
 function answer(op: string, data: unknown, error: { message: string } | null): OfferCommandResult {
   // FIELD-57014a: every answer (also a refusal or a failed call) brings the re-rendered page in its response, so the offer
@@ -29,7 +29,7 @@ function answer(op: string, data: unknown, error: { message: string } | null): O
   // A lost race is a neutral state, not an error colour (template §3).
   if (r.reason === "already_taken") return { ok: false, error: "", status: ALREADY_TAKEN_TEXT };
   if (r.reason === "already_declined") return { ok: false, error: "", status: DECLINED_TEXT };
-  return { ok: false, error: offerCommandText(r.reason) };
+  return { ok: false, error: offerCommandText(r.reason, r.own_reason) };
 }
 
 const takeInput = z.object({ orderId: z.uuid(), teamId: z.uuid(), memberId: z.uuid(), idempotencyKey: z.uuid() });

@@ -318,7 +318,11 @@ export function clientCoverLines(o: ClientCoverInput): { headline: string; detai
 export const ALREADY_TAKEN_TEXT = "Bereits übernommen. Ein anderes Team hat diese Schicht übernommen. Für euch ist nichts gespeichert.";
 export const DECLINED_TEXT = "Abgelehnt. Ihr seht dieses Angebot nicht mehr.";
 
-export function offerCommandText(reason: string | null | undefined): string {
+/** CONTRACT-END-COVER: the database sends this cause only to the person it is about, when she names herself. */
+export const OWN_CONTRACT_TEXT = "Diese Schicht liegt ausserhalb deines erfassten Vertrags. Du kannst sie nicht übernehmen. Stimmt das Datum nicht, wende dich an die Administration.";
+
+export function offerCommandText(reason: string | null | undefined, ownReason?: string | null): string {
+  if (reason === "member_not_eligible" && ownReason === "outside_contract") return OWN_CONTRACT_TEXT;
   switch (reason) {
     case "already_taken":
       return ALREADY_TAKEN_TEXT;

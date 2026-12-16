@@ -132,7 +132,8 @@
         "and q.starts_at < o.ends_at and q.ends_at > o.starts_at",
         "between o.starts_at - interval '32 hours' and o.ends_at + interval '6 hours'",
         "private.qual_evidence_state_of(ev, o.organization_id, p_user_id, 'grade', o.ends_at)",
-        "private.member_activity_ok_on(ev, p_version"
+        "private.member_activity_ok_on(ev, p_version",
+        "private.member_contract_rows(array[p_user_id])"
       ],
       "note": [
         "FIELD-57014d D2 (b): the body of order_member_step (AUT-385, one body); guards moved here from the wrapper."
@@ -856,7 +857,8 @@
         "clock as materialized (select private.now() as now_)",
         "mine as materialized (",
         "facts as materialized (",
-        "private.order_member_step_on(p.id, f.team_id, (select auth.uid())"
+        "private.order_member_step_on(p.id, f.team_id, (select auth.uid())",
+        "private.member_contract_rows("
       ]
     },
     {
@@ -871,7 +873,7 @@
         "t.acknowledged_at is not null",
         "t.released_at is null",
         "q.id <> o.id",
-        "private.order_member_step_on(p_order_id, p_team_id, m.user_id, p_ev, p_version) = 4"
+        "private.order_member_step_on(p_order_id, p_team_id, m.user_id, p_ev, p_version, p_contracts) = 4"
       ]
     },
     {
@@ -1967,7 +1969,8 @@
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "access_ended",
-        "LEAVE1-3"
+        "LEAVE1-3",
+        "v.responsible_user_id = (select auth.uid())"
       ]
     },
     {
@@ -2005,6 +2008,52 @@
         "SET search_path TO ''",
         "x.team_id is distinct from p_team",
         "(x.responsible_user_id = p_user or x.covered_by = p_user)"
+      ]
+    },
+    {
+      "name": "private.order_in_contract",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.adm2_in_contract"
+      ]
+    },
+    {
+      "name": "private.contract_end_takes",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.take_visit_under_way"
+      ]
+    },
+    {
+      "name": "private.recheck_contract_end_members",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.recheck_member_takes"
+      ]
+    },
+    {
+      "name": "public.set_member_contract_end",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "begin_command",
+        "access_ended",
+        "private.leave1_org_for",
+        "has_planned_visits",
+        "order_take_member:",
+        "confirm_shifts",
+        "audit_command",
+        "change_log"
+      ]
+    },
+    {
+      "name": "private.member_contract_rows",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''"
       ]
     }
   ]

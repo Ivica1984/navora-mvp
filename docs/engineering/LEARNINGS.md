@@ -528,3 +528,9 @@ Muster:
 - **Was war die technische Ursache?** Eine neue Pflegeplan-Leistung erscheint auf der Fallkarte zweimal: in der Pflegeplanzeile und in der Zeile der automatischen Planung («C · Synthetisch: Körperpflege …»). Der Locator ohne `exact` traf beide. Kein Produktfehler.
 - **Die verbindliche Lösungsregel ab jetzt:** Ein e2e-Locator auf einen selbst angelegten Text auf `/team` nutzt `{ exact: true }` oder eine `data-testid` des Abschnitts, nie die blosse Teilzeichenkette auf der ganzen Fallkarte.
 - **Abgesichert durch:** `tests/e2e/field-57014a-f1-guard-ux-offers.spec.ts` (Schlussprüfung mit `exact: true`).
+
+### [2026-12-15 / pgTAP 240 lokal, CONTRACT-END-COVER] Gelernte Lektion: Eine Schleife, deren eigener Schreibzugriff dieselbe Prüfung wieder auslöst, bearbeitet Zeilen mehrfach
+- **Was war das Fehlerbild?** Ein Befehl löste eine Person aus drei Schichten. Die drei Aufträge standen danach in Angebotsrunde 2, 3 und 4 statt je in Runde 2; das Audit-Protokoll hatte sechs statt drei Einträge.
+- **Was war die technische Ursache?** `recheck_member_takes` liest die Übernahmen einmal und geht sie durch. Das Lösen der ersten sagt ihren Einsatz ab, und der Trigger auf `care_visits` ruft dieselbe Funktion verschachtelt auf. Der innere Aufruf löst die übrigen, danach löst sie die äussere Schleife noch einmal. Die bisherigen Tests lösten nur eine Übernahme je Befehl.
+- **Die verbindliche Lösungsregel ab jetzt:** Eine Schleife, deren Schreibzugriff über einen Trigger wieder dieselbe Funktion auslösen kann, prüft jede Zeile vor der Bearbeitung neu. Ein Test für «löst X aus» enthält immer einen Fall mit mehreren Zeilen und zählt die Folgen (Runden, Audit-Einträge).
+- **Abgesichert durch:** pgTAP 240, Abschnitt C3 (rot ohne die Prüfung, grün mit ihr).

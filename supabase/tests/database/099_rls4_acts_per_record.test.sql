@@ -198,6 +198,7 @@ select is((select string_agg(c.table_name || '.' || c.column_name, ',' order by 
                                   'quality_events', 'quality_event_log', 'quality_holds', 'billable_facts', 'referral_links')
              and not has_column_privilege('authenticated', format('public.%I', c.table_name), c.column_name, 'select')),
           'billable_facts.created_by,care_plan_items.created_by,care_plan_items.retired_by,care_visits.suspended_by,'
+          || 'care_visits.system_end_reason,'  -- CONTRACT-END-COVER (0232): why a take ended, to its named member only
           || 'care_visits.team_member_name,case_lifecycle_events.actor_id,case_tasks.done_by,cover_events.nurse_id,'
           || 'quality_event_log.actor_id,quality_events.author_id,quality_holds.lifted_by,quality_holds.set_by,'
           || 'referral_links.actor_id,team_decisions.actor_id,visit_plan_changes.actor_id,visit_report_returns.performer_id,'

@@ -26,6 +26,9 @@ select plan(24);
 
 set local statement_timeout = '300s';
 
+-- CONTRACT-END-COVER (0232) closed care_visits.system_end_reason for `authenticated`; the frozen copy of field_visits still
+-- reads the column directly. Granted back in this transaction only, so the comparison of the rows stays complete.
+grant select (system_end_reason) on public.care_visits to authenticated;
 create schema c4_old;
 
 -- Frozen copies (generated from git; c4_old.* replaces every reference to a changed helper) ----------------------------

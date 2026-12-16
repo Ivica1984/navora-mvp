@@ -33,6 +33,10 @@ begin
      order by l.starts_at, l.id'  -- BK-E1B-R (CGR-244): never while her visit is under way
     using p_user, now_
   loop
+    -- CONTRACT-END-COVER: releasing one take cancels its visit, and that write re-checks her again inside this loop
+    -- (recheck_takes_trigger on care_visits). Takes released there are done: without this line they were written again
+    -- and their orders offered in a further round, once per remaining take.
+    continue when not exists (select 1 from public.order_takes t where t.id = k.id and t.released_at is null);
     step := private.order_member_step(k.order_id, k.team_id, k.member_id);
     if step < 4 then
       update public.order_takes set released_at = private.now(), release_reason = 'step_' || step where id = k.id;

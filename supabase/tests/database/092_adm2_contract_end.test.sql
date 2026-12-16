@@ -107,6 +107,7 @@ select is(pg_temp.set_end('admin', 'l', null, 9) ->> 'result', 'no_contract', 'A
 -- ADM2-11 Recorded: release in the same command -----------------------------------------------------------------------------
 select is(pg_temp.set_end('admin', 'l', pg_temp.e(), 10),
           jsonb_build_object('result', 'ok', 'released', jsonb_build_object('00000000-0000-4000-a000-000000000101', 1),
+                             'released_shifts', '[]'::jsonb,  -- CONTRACT-END-COVER (0232): she took no shift
                              'access_ends_on', pg_temp.e() + 1),
           'ADM2-11: recorded for an ADM1 member; her one planned visit after the end date is released to Nord; no count');
 select is((select responsible_user_id from public.care_visits where id = 'a0920000-0000-4000-8000-000000000502'), null,

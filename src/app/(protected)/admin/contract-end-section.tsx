@@ -2,7 +2,8 @@
 
 // ADM2 part (b) on /admin (migration 0092, ADR-115):
 // * ADM2-11: "Vertragsende" per member: record, change or remove the end date (switch on). Her planned visits after it
-//   go to the team at once; her access ends at the start of the Zurich day after it, without a further step (ADM2-13).
+//   go to the team at once, shifts she took after it are listed first and released once confirmed (CONTRACT-END-COVER);
+//   her access ends at the start of the Zurich day after it, without a further step (ADM2-13).
 // * ADM2-12 / ADM2-14 (b) / ADM2-15 (a): leavers of the next 14 days with their open cases, visits and reports; the entry
 //   "Austritt vorbereiten" opens the recorded access-end read (prepare_member_access_end, 0087), so her unexported-days
 //   count is read inside the access-end path only and every read leaves its audit row.
@@ -10,7 +11,7 @@ import { useState, useTransition } from "react";
 import { prepareMemberAccessEnd } from "@/features/admin/commands";
 import { unexportedDaysText, unexportedEndPrompt } from "@/features/admin/rules";
 import { setMemberContractEnd } from "@/features/contract-end/commands";
-import { contractEndLine, contractEndNotice, type Contract, type Leaver } from "@/features/contract-end/rules";
+import { confirmShiftsSentence, contractEndLine, contractEndNotice, dayLabel, shiftLabel, type AffectedShift, type Contract, type Leaver } from "@/features/contract-end/rules";
 import type { LeaverOpenReport } from "@/features/contract-end/queries";
 import { LeaverEntry } from "../team/contract-end-section";
 import { CONTRACT_END_REMOVE_CONSEQUENCE } from "@/features/admin/confirm-texts";
@@ -25,17 +26,26 @@ export function ContractEndControl({ userId, contract, today, enabled }: {
   userId: string; contract: Contract | undefined; today: string; enabled: boolean;
 }) {
   // UX2-23 (ADR-124): "Vertragsende entfernen" asks once ("confirm-remove"); "Abbrechen" changes nothing.
-  const [mode, setMode] = useState<"idle" | "edit" | "confirm-remove">("idle");
+  const [mode, setMode] = useState<"idle" | "edit" | "confirm-remove" | "confirm-shifts">("idle");
+  // CONTRACT-END-COVER: the date entered and the shifts the database listed for it; confirming sends exactly these.
+  const [ask, setAsk] = useState<{ endDate: string; shifts: AffectedShift[]; changed: boolean } | null>(null);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const line = contractEndLine(contract, today);
-  const save = (endDate: string | null) => start(async () => {
+  const save = (endDate: string | null, confirmed?: AffectedShift[]) => start(async () => {
     setError(null);
     setNotice(null);
-    const r = await setMemberContractEnd({ userId, endDate, idempotencyKey: crypto.randomUUID() });
+    const r = await setMemberContractEnd({ userId, endDate, idempotencyKey: crypto.randomUUID(),
+      ...(confirmed ? { confirmedTakes: confirmed.map((s) => s.take_id) } : {}) });
+    if (!r.ok && r.confirm) {
+      if (!endDate) return;
+      setAsk({ endDate, shifts: r.confirm, changed: confirmed !== undefined });
+      return setMode("confirm-shifts");
+    }
     if (!r.ok) return setError(r.error);
-    setNotice(endDate ? contractEndNotice(r.released, r.accessEndsOn) : "Vertragsende entfernt.");
+    setAsk(null);
+    setNotice(endDate ? contractEndNotice(r.released, r.accessEndsOn, r.releasedShifts) : "Vertragsende entfernt.");
     setMode("idle");
   });
   return (
@@ -61,6 +71,22 @@ export function ContractEndControl({ userId, contract, today, enabled }: {
           onConfirm={() => save(null)}
         />
       )}
+      {enabled && mode === "confirm-shifts" && ask && (
+        <div className="grid gap-2">
+          <ul data-testid="contract-end-shifts" aria-label="Übernommene Schichten nach dem Vertragsende" className="grid gap-1">
+            {ask.shifts.map((s) => <li key={s.take_id} className="text-stone-900">{shiftLabel(s)}</li>)}
+          </ul>
+          <ConfirmStep
+            key={ask.shifts.map((s) => s.take_id).join(",")}
+            testId="contract-end-shifts-confirm"
+            sentence={`Letzter Vertragstag ${dayLabel(ask.endDate)}. ${confirmShiftsSentence(ask.shifts.length, ask.changed)}`}
+            actionLabel={ask.shifts.length === 1 ? "Speichern und Schicht abgeben" : "Speichern und Schichten abgeben"}
+            pending={pending}
+            onCancel={() => { setAsk(null); setMode("edit"); }}
+            onConfirm={() => save(ask.endDate, ask.shifts)}
+          />
+        </div>
+      )}
       {mode === "edit" && (
         <form method="post" aria-label="Vertragsende erfassen" className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
           e.preventDefault();
@@ -72,7 +98,8 @@ export function ContractEndControl({ userId, contract, today, enabled }: {
           <button type="submit" disabled={pending} className={button}>Speichern</button>
           <button type="button" className={secondary} onClick={() => setMode("idle")}>Abbrechen</button>
           <p className="w-full text-xs text-stone-600">
-            Ihre geplanten Einsätze nach diesem Tag werden sofort offen im Team. Ihr Zugang endet am Tag danach um 00:00 Uhr,
+            Ihre geplanten Einsätze nach diesem Tag werden sofort offen im Team. Hat sie Schichten danach übernommen, siehst du
+            sie vor dem Speichern. Ihr Zugang endet am Tag danach um 00:00 Uhr,
             ohne weiteren Schritt. Endet sie früher, braucht es «Zugang beenden».
           </p>
         </form>
