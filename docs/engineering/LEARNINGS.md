@@ -45,6 +45,12 @@ Muster:
 - **Die verbindliche Lösungsregel ab jetzt:** Wer Formularzustand über eine neue Seite rettet, listet zuerst allen Zustand der Komponente auf, auch Refs, und entscheidet für jeden, ob er mitkommt.
 - **Abgesichert durch:** `tests/e2e/field-text-keep.spec.ts` («stored once»), `tests/unit/field-text-keep.test.ts`.
 
+### [2026-12-16 / FIELD-SINCE-FAST #2699] Gelernte Lektion: Eine Umformung der Abfrage ist erst schneller, wenn sie gemessen ist
+- **Was war das Fehlerbild?** Die erste Fassung las die ausgeschiedenen Kolleginnen «einmal pro Person», war lokal aber kaum schneller als vorher.
+- **Was war die technische Ursache?** PostgreSQL zog die Teilabfrage wieder in die Hauptabfrage hinein und prüfte das Ende des Zugangs erneut je Einsatz.
+- **Die verbindliche Lösungsregel ab jetzt:** Soll eine Prüfung nur einmal laufen, steht die Liste in `with … as materialized`. Vorher und nachher wird mit 3 und 500 Zeilen gemessen, nicht am SQL-Text beurteilt. Ein Vergleich mit einer eingefrorenen Kopie gilt erst, wenn absichtliche Fehler ihn rot machen.
+- **Abgesichert durch:** `supabase/tests/database/244_field_since_fast.test.sql` (Teil 7 prüft `materialized`; Teile 2 bis 6 den Vergleich). Die Zeit selbst: OPEN, kein Test.
+
 ### [2026-12-16 / FIELD-TEXT-KEEP #2690, UXR-442 (#2687), rot zuerst: Job 153336552699 (`e2e`)] Gelernte Lektion: Wer ändert, wann eine Fehlerseite erscheint, prüft, was sie wegräumt
 - **Was war das Fehlerbild?** Eine Pflegekraft tippte «Pause» und schrieb eine Beobachtung. Scheiterte danach der Lesevorgang, kam die Karte mit leerem Feld zurück, ohne ein Wort.
 - **Was war die technische Ursache?** Die Fehlerseite der Route ersetzt den ganzen Seitenbaum und damit jeden ungespeicherten Formularinhalt. GUARD-NO-PILEUP (#2684) liess sie in einem Fall mehr erscheinen; `eng` hatte das als «wie bei jeder Fehlerseite heute» beschrieben, was für diesen Fall nicht stimmte.

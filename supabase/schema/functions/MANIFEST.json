@@ -2092,6 +2092,38 @@
         "order by v.visit_date, v.time_start, v.id",
         "order_take_member:"
       ]
+    },
+    {
+      "name": "private.handover_rule",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "STABLE",
+        "private.visit_performer(",
+        "public.team_memberships"
+      ]
+    },
+    {
+      "name": "private.handover_entries",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "STABLE",
+        "public.organization_memberships",
+        "public.team_memberships",
+        "private.access_ended(",
+        "private.handover_rule("
+      ]
+    },
+    {
+      "name": "private.record_handover_shown",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.user_in_team(",
+        "private.handover_rule(",
+        "private.handover_entries("
+      ]
     }
   ]
 }
