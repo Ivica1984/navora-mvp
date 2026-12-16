@@ -201,7 +201,7 @@ export default function FieldClient({ day, renderedAt, isToday, today: todayProp
   return (
     // F1-GUARD: the render marker for the committed-write guard of every write site on the page.
     // GUARD-NO-PILEUP: the page knows its running reads, so no automatic reload starts next to one.
-    <PageReadProvider>
+    <PageReadProvider marker={renderedAt}>
     <RenderMarkerProvider marker={renderedAt}>
     <div className="min-h-screen bg-stone-100 text-emerald-950">
       <header className="sticky top-0 z-10 bg-emerald-950 px-4 pb-4 pt-3 text-white shadow-md">

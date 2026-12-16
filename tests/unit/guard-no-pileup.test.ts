@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { refreshAfterFailure, runFieldStep, type FieldStepHooks, type TrackRead } from "@/features/field/action-failure";
 import { decideReload, type ReloadRequest } from "@/features/field/page-read";
+import { createSavedStepReload } from "@/features/field/saved-step-reload";
 import { runVisitAction } from "@/features/field/visit-action";
 
 const request = (over: Partial<ReloadRequest> = {}): ReloadRequest => ({ since: 0, wanted: () => true, reload: () => {}, ...over });
@@ -98,7 +99,7 @@ describe("the commands of /field report their read", () => {
 
   it("/field has the one shared place; /team, /operations and /intake do not (unchanged there)", () => {
     const source = (path: string) => readFileSync(path, "utf8");
-    expect(source("src/app/(protected)/field/field-client.tsx")).toContain("<PageReadProvider>");
+    expect(source("src/app/(protected)/field/field-client.tsx")).toContain("<PageReadProvider marker={renderedAt}>");
     for (const other of ["team/team-client.tsx", "operations/exception-center.tsx", "intake/intake-client.tsx"]) {
       expect(source(`src/app/(protected)/${other}`)).not.toContain("PageReadProvider");
     }
@@ -107,5 +108,75 @@ describe("the commands of /field report their read", () => {
   it("report and absence report their read (they do not use runFieldStep)", () => {
     expect(readFileSync("src/app/(protected)/field/report-section.tsx", "utf8")).toContain("settleFieldAction(() => guard.track(call)");
     expect(readFileSync("src/app/(protected)/field/absence-section.tsx", "utf8")).toContain("await guard.track(fn)");
+  });
+});
+
+describe("option A: the error page reloads once, only after a saved step", () => {
+  const on = (marker: number) => {
+    const s = createSavedStepReload();
+    s.rendered(marker);
+    return s;
+  };
+
+  it("a saved step whose read failed: exactly once, also if the reload fails as well", () => {
+    const s = on(1);
+    s.saved(s.current());
+    expect(s.claim()).toBe(true);
+    expect(s.claim()).toBe(false);
+  });
+
+  it("no saved step, or the page was never shown: never", () => {
+    expect(on(1).claim()).toBe(false);
+    expect(createSavedStepReload().claim()).toBe(false);
+  });
+
+  it("the saved step already reached the screen: a later failed opening is not its failure", () => {
+    const s = on(1);
+    s.saved(s.current());
+    s.rendered(2);
+    expect(s.claim()).toBe(false);
+  });
+
+  it("the read landed before the answer was handled: nothing is remembered", () => {
+    const s = on(1);
+    const tappedOn = s.current();
+    s.rendered(2);
+    s.saved(tappedOn);
+    expect(s.claim()).toBe(false);
+  });
+
+  it("a guard already used the page's one reload: the error page does not add a second", () => {
+    const s = on(1);
+    s.saved(s.current());
+    s.used();
+    expect(s.claim()).toBe(false);
+  });
+
+  it("a second answer on the same render (the report draft) gives no second reload", () => {
+    const s = on(1);
+    s.saved(s.current());
+    expect(s.claim()).toBe(true);
+    s.saved(s.current());
+    expect(s.claim()).toBe(false);
+  });
+
+  it("the answer arrives after the error page is shown: the page is told, until it is gone", () => {
+    const s = on(1);
+    const attempt = vi.fn();
+    const stop = s.subscribe(attempt);
+    s.saved(s.current());
+    expect(attempt).toHaveBeenCalledTimes(1);
+    stop();
+    s.saved(s.current());
+    expect(attempt).toHaveBeenCalledTimes(1);
+  });
+
+  it("a new render brings a new chance for the next saved step", () => {
+    const s = on(1);
+    s.saved(s.current());
+    s.claim();
+    s.rendered(2);
+    s.saved(s.current());
+    expect(s.claim()).toBe(true);
   });
 });

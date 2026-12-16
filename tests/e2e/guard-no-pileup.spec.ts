@@ -193,6 +193,7 @@ test.describe("GUARD-NO-PILEUP: the page's own reload", () => {
     const card = await openCard(page, VISITS.old);
     const changed = await answersWithoutPage(page);
     const reloads = watch(page, isReload);
+    const tappedAt = Date.now();
     await card.getByRole("button", { name: "Einsatz abschliessen" }).click();
     await expect(card.getByTestId("step-committed")).toBeVisible({ timeout: 15_000 });
     const shownAt = Date.now();
@@ -202,10 +203,10 @@ test.describe("GUARD-NO-PILEUP: the page's own reload", () => {
     expect(changed(), "the fixture: the answers carried a page").toBeGreaterThan(0);
     // Past every time limit of the guard (6 s + 8 s): no second reload follows.
     await page.waitForTimeout(Math.max(0, shownAt + 16_000 - Date.now()));
-    const own = [...reloads.values()].map((r) => r.start - shownAt);
+    const own = [...reloads.values()].map((r) => r.start - tappedAt);
     console.log(`GUARD-NO-PILEUP old state: own reloads ${JSON.stringify(own)}`);
     expect(own.length, "full reads the page started by itself").toBe(1);
-    expect(own[0], "not before the 6 s").toBeGreaterThan(5000);
+    expect(own[0], "not before the 6 s").toBeGreaterThanOrEqual(6000);
   });
 
   test("390 px: two saved acts at two places share one reload", async ({ page }) => {

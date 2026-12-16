@@ -13,6 +13,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useTransition, type ReactNode } from "react";
 import { decideReload, type ReloadRequest } from "@/features/field/page-read";
+import { savedStepReload } from "@/features/field/saved-step-reload";
 
 export type PageRead = {
   /** Starts a command whose answer carries a page read (or a reload after a failure); returns its promise unchanged. */
@@ -25,7 +26,8 @@ export type PageRead = {
 
 const PageReadContext = createContext<PageRead | null>(null);
 
-export function PageReadProvider({ children }: { children: ReactNode }) {
+/** `marker` is the instant the server rendered the page; a saved step is remembered for the error page with it (option A). */
+export function PageReadProvider({ marker, children }: { marker: number | undefined; children: ReactNode }) {
   const [reading, startTransition] = useTransition();
   const readingNow = useRef(false);
   const startedCount = useRef(0);
@@ -36,9 +38,11 @@ export function PageReadProvider({ children }: { children: ReactNode }) {
     waiting.current = left;
     if (!reload) return;
     startedCount.current += 1;
+    savedStepReload.used();
     startTransition(() => reload());
   }, []);
 
+  useEffect(() => savedStepReload.rendered(marker), [marker]);
   // No dependency list on purpose: every started transition renders this provider again, also when React shows «pending»
   // and its end in one commit. The guards are below it, so their own effects have already seen the new state.
   useEffect(() => {
@@ -49,6 +53,7 @@ export function PageReadProvider({ children }: { children: ReactNode }) {
   const value = useMemo<PageRead>(
     () => ({
       track<R>(call: () => Promise<R>): Promise<R> {
+        const tappedOn = savedStepReload.current();
         let answer: Promise<R> | null = null;
         startTransition(() => {
           // A synchronous throw becomes a rejected promise for the caller; it must not reach React's error boundary.
@@ -58,7 +63,11 @@ export function PageReadProvider({ children }: { children: ReactNode }) {
             answer = Promise.reject(error);
           }
         });
-        return answer ?? Promise.reject(new Error("page-read: the call did not start"));
+        const started: Promise<R> = answer ?? Promise.reject(new Error("page-read: the call did not start"));
+        return started.then((result) => {
+          if ((result as { ok?: unknown } | undefined)?.ok === true) savedStepReload.saved(tappedOn);
+          return result;
+        });
       },
       started: () => startedCount.current,
       request: (request) => {
