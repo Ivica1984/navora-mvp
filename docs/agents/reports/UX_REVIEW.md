@@ -4,6 +4,36 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-16 21:45 CET · `uxa`: gate on FIELD-NO-NET #2716 `2fb57e3b` (clear, simulation); UXR-452, UXR-453
+
+**Trigger:** gate start by `po` (21:39, FE-089 (2), FE-097). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2716 2fb57e3b413bd09d3888cdacdb9e6e7545e2c1f4 clear`](https://github.com/Ivica1984/navora-mvp/pull/2716#issuecomment-7785201955), «Simulation, synthetic data» only. The package is PLANNED until #2716 is merged.
+
+**Answers to the review questions**
+- **What happened, what is kept, what next?** Yes. After a failed save, the mark at the field, the text and the card's message are on one screen at 390 px.
+- **Split between card and line above the tab bar:** right. The page's own read is answered on the card, her own tap above the tab bar.
+- **«Die Liste … zeigt noch den Stand von vorher»:** good, keep. `cra` owns the sentence.
+- **Slow, but not down:** the way out is clear (stay, try again, leave). Two follow-ups below.
+
+**Measured** (local build of `2fb57e3b`, Chromium; real `/field` client and app shell, made-up visits, page and layout data stubbed, no database):
+
+| Case | Result |
+|---|---|
+| 390 × 844, offline, «Beobachtung speichern» | mark, text and message with «Erneut laden» in view without scrolling |
+| Her tap on «Erneut laden», then on «Team» | line above the tab bar, 230 px high, names the text at risk; buttons 44 px high; safety signal not covered at the top of the page |
+| Connection back, reload | text back in its field, marked «nicht bestätigt»; old-page line gone |
+| Answer after 8 s | «Verbindung wird geprüft …» on screen at 1.7 s, choices after 5 s, second try 5.3 s, «Trotzdem öffnen» opens the page |
+| 320 px, 844 × 390, 1440 px | all choices on screen, no sideways scroll |
+| Keyboard | choices reachable; focus lost after «Hier bleiben» and after a retry (UXR-453) |
+
+**Not checked:** the `ui-screenshots` artifact 17043731625 (its host is blocked here), staging, a real screen reader, a save that reaches a database (read in the spec, cases A, I, L; CI job `e2e` is `success`).
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-452 | `/field`, Yunelora answers slowly (carer) | medium, before real persons | If every answer takes more than 5 s, «Erneut laden» never gets through. Only «Trotzdem neu laden» does, and it costs her the text. «Nicht erreichbar» (my own proposal) is too strong for a slow app. | Table, row 4. `features/field/reach.ts` `REACH_LIMIT_MS`, `retry`, `unreachableText` | §1 what to do next; a message says only what is known | «Yunelora antwortet gerade nicht.» (`cra` confirms). Her own second try waits longer. e2e: answer after 8 s, second try, text kept. | none (medium) |
+| UXR-453 | `/field`, card message and line above the tab bar (carer, keyboard) | low | After «Hier bleiben» the focus does not return to the card's «Erneut laden»; after a retry from the line it falls to the top of the page. One more Enter sent nothing. | Local run; `reach-notice.tsx`: `before` is taken at the page's own check, the buttons leave while it checks | §6 focus | Remember the element at her own tap; keep the focus in the line while it checks. e2e for both. | none (low) |
+
+**Closed:** none. UXR-444 (#2694) can be closed once #2716 is on `recovery/main`. **Design system:** unchanged; its rule for an app that cannot be reached stays PROPOSED until the merge. Synthetic data only; no AI model in the product change.
+
 ## 2026-12-16 20:26 CET · `uxa`: UXR-441 and UXR-442 closed; words for FIELD-NO-NET, TEAM-DEGRADE and AUT-397; UXR-449 to UXR-451; benchmark unreachable app and partly loaded page
 
 **Trigger:** scheduled run, no gate open. Read on `recovery/main` `da99ec23`. Since 13:53 two merges touched screens: FIELD-TEXT-KEEP (#2690, `f9911584`) and FIELD-DRAFT-MISSING (#2703, `87746e98`). FIELD-SINCE-FAST, CI-RED-1216 and SMK-RESTART-NAME change no screen. No open PR changes a screen; FIELD-NO-NET is being built and has no PR yet.
