@@ -1277,9 +1277,10 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
   }
 
   return (
-    <div className="rounded-lg bg-stone-50 p-2 text-sm">
-      <div className="flex items-start justify-between gap-2">
-        <div>
+    <div className="@container rounded-lg bg-stone-50 p-2 text-sm">
+      {/* TEAM-WIDTH-390-F1: at 320 px the two buttons go below the visit instead of widening the whole page. */}
+      <div className="flex flex-wrap items-start justify-between gap-x-2">
+        <div className="w-min min-w-0 grow wrap-break-word">
           <p>
             <span className="font-semibold">{formatDayLabel(visit.date)}</span>{" "}
             <span className="tabular-nums">
@@ -1310,7 +1311,7 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
           <Flags flags={visit.flags} />
         </div>
         {isPlanned && mode === "view" && (
-          <div className="flex shrink-0 gap-1">
+          <div className="flex max-w-full shrink-0 flex-wrap gap-x-1">
             <button type="button" onClick={() => { setSlot(visitSlot); setAfter(null); setMemberAfter(null); setMode("move"); }} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 px-2 font-semibold underline underline-offset-4 disabled:opacity-60">
               Verschieben
             </button>

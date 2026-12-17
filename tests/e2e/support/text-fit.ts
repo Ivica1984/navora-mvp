@@ -33,3 +33,11 @@ export async function past(inner: Locator, outer: Locator): Promise<number> {
   if (!a || !b) throw new Error("text-fit: an element has no box");
   return Math.round(a.x + a.width - (b.x + b.width));
 }
+
+/** Elements whose right edge lies past the screen, innermost first, so a red run names the cause; empty: nothing sticks out. */
+export const stickingOut = (page: Page) => page.evaluate(() => {
+  if (document.documentElement.scrollWidth <= window.innerWidth) return [];
+  const wide = [...document.body.querySelectorAll("*")].filter((el) => el.getBoundingClientRect().right > window.innerWidth + 0.5);
+  return wide.filter((el) => !wide.some((other) => other !== el && el.contains(other))).slice(0, 8)
+    .map((el) => `${Math.round(el.getBoundingClientRect().right - window.innerWidth)} px: <${el.tagName.toLowerCase()}> ${(el.textContent ?? "").trim().slice(0, 60)}`);
+});

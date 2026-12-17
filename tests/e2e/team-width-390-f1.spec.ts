@@ -1,10 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
-import { past, shownLines, sideScroll } from "./support/text-fit";
+import { past, shownLines, sideScroll, stickingOut } from "./support/text-fit";
 
 // TEAM-WIDTH-390-F1 (`po` 2026-12-17 12:30, #2623 comment 7804475275; `uxa` UXR-466 and UXR-467 on #2756).
 // Red on the probe #2763 without the fix. Places where a text did not fit its card:
 //   1. the request title beside the urgency on /team and on /intake: one long German word at 320 px;
+//      On /team the two buttons of a planned visit also widened the page at 320 px, whatever the title;
 //   2. a visit card on /field at 320 and 360 px: an ordinary surname breaks inside the word beside the widest status;
 //   3. a visit card on /field with text at 200 %: a status of one long word is wider than its own box.
 // The heading «Übernommene Schicht» beside «Nicht mehr deine Schicht» needs a real take: bk-e1b-take-card.spec.ts.
@@ -92,6 +93,7 @@ test.describe("TEAM-WIDTH-390-F1: texts stay inside their card on a narrow phone
       await expect(card.getByRole("heading", { name: LONG_WORD })).toBeVisible();
       expect(await shownLines(card.getByRole("heading", { name: LONG_WORD })), "the word is whole").toEqual([LONG_WORD]);
       expect(await past(card.getByText(label, { exact: true }).first(), card), "the urgency stays inside the card").toBeLessThanOrEqual(0);
+      expect(await stickingOut(page), "what sticks out of the page").toEqual([]);
       expect(await sideScroll(page), "no sideways scroll").toBeLessThanOrEqual(0);
     });
 
