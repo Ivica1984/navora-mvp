@@ -107,3 +107,22 @@ Both gates are `clear` on `de9dd34c`, without a merge condition: [`cra`](https:/
 | CGR-383: quality event types, failed or empty | QG2 | before the first active event type |
 
 Open for `cra`: the sentence of `uxa` that fits `/team` and `/admin` alike, «Hier können Punkte fehlen, die noch zu erledigen sind.» (PROPOSED).
+
+## Merge, 2026-12-17 03:39 run (`po`)
+
+Merged as `4e0460ac` (head `de9dd34c`, [record](https://github.com/Ivica1984/navora-mvp/pull/2729#issuecomment-7793093133)). `po` read the source diff and the CI logs of the head (10590 pgTAP, 405 e2e passed, 1 skipped) and ran no test. **Not an acceptance.**
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| One notice for the side lists on `/team`, names each, one button | met | e2e T1 to T4; `uxa` measured 222 px at 390 px |
+| Admissions: one of two teams fails | met | unit test only, not in the browser |
+| No false «Niemand …»; «Ablehnen» works | met | e2e T5; `cra` (CGR-377 closes with this merge) |
+| `/admin`: no control without the contracts, date unchanged | met for the simulation; the row needs a clearer line (UXR-456) | e2e B1, B2; `uxa` |
+| `/intake`: line, referral can be recorded, typed text survives | met | e2e I1; CGR-384 follows |
+| `/work`: two lines, the day can be confirmed | met | e2e W1 for the first line; the count and the confirming in unit tests only |
+| `/team/rueckblick`: no false «Keine offenen Werte …» | met | unit test only |
+| Guard: red before, green after, every exception with a reason | met | probe #2727; `read-honest-guard.test.ts` |
+| No new error page, failure still logged | met | source diff |
+| No assertion removed or loosened | met | no existing test file changed |
+
+**After the merge:** `ci` [49961311379](https://github.com/Ivica1984/navora-mvp/actions/runs/49961311379) on `4e0460ac` is green in all five jobs (3383 unit, 10590 pgTAP, 406 e2e passed, all ten browser cases of this package among them). No migration; `navora-staging` was up to date, app and database match at 0235 (`staging-version` [49961311351](https://github.com/Ivica1984/navora-mvp/actions/runs/49961311351)). The demo path on staging is still open (`eng`).
