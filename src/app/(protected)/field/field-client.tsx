@@ -87,10 +87,9 @@ import QualitySection from "./quality-section";
 import VisitLifecycle from "./visit-lifecycle";
 import CardHead, { CARD_BADGE_CLASS } from "@/components/layout/CardHead";
 import InterruptionFollowupForm from "@/components/lifecycle/InterruptionFollowupForm";
-import HintsUnavailableNotice from "@/components/visits/HintsUnavailableNotice";
-import NotLoaded from "@/components/feedback/NotLoaded";
+import FieldNotLoaded from "./field-not-loaded";
 import PartNotLoaded from "@/components/feedback/PartNotLoaded";
-import { SAFETY_ALERTS_HINT, SAFETY_ALERTS_NOT_LOADED, fieldNoticeLines, type FieldMissing } from "@/features/field/not-loaded";
+import { SAFETY_ALERTS_HINT, SAFETY_ALERTS_NOT_LOADED, type FieldMissing } from "@/features/field/not-loaded";
 import type { VisitStatusNote } from "@/features/lifecycle/queries";
 import type { FieldQuality, QualityEventType } from "@/features/quality/queries";
 import type { TeamVisitAlert } from "@/features/team/queries";
@@ -275,9 +274,7 @@ export default function FieldClient({ day, person, renderedAt, isToday, today: t
         {moved && !visits.some((v) => v.visit_id === movedId) && <MovedNoticeBlock moved={moved} overlapText={movedOverlapText} />}
         {/* PERF1 (CGR-272): above the visit cards, on every render while the hint list fails. */}
         {/* FIELD-DEGRADE-1b: several missing lists are one box with one button; the hint list alone looks as before. */}
-        {notLoaded.length === 1 && notLoaded[0] === "visitAlerts"
-          ? <HintsUnavailableNotice />
-          : notLoaded.length > 0 && <div className="mb-4"><NotLoaded testId="field-not-loaded" lines={fieldNoticeLines(notLoaded)} /></div>}
+        <FieldNotLoaded missing={notLoaded} />
         {(openFollowups.length > 0 || returned.length > 0 || countersign.length > 0 || assessmentsToConfirm.count > 0 || openTeamOffers > 0) && (
           // UX1-6 (ADR-104): the open decisions and reports sit below her visits; one line at the top keeps them in sight.
           // UX1-27 (CGR-80, ADR-106): inside the first viewport, above the next visit; the follow-up link carries the

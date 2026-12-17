@@ -154,6 +154,10 @@ describe("/field", () => {
   });
 });
 
+it("UXR-482: the line after a second failure names the time of that read, in Swiss time", () => {
+  expect(W.triedAgainText(Date.parse("2027-01-06T19:31:00Z"))).toBe("Um 20:31 erneut versucht: Das fehlt weiterhin.");
+});
+
 it("no word of the notice claims that a list is empty or names a cause nobody knows", () => {
   const words = W.fieldNoticeLines(ALL).flatMap((l) => [l.text, l.hint ?? ""]).join(" ");
   expect(words).not.toMatch(/keine |nichts |nicht erfasst|Verbindung|Datenbank/i);

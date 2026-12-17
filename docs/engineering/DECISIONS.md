@@ -5787,6 +5787,8 @@ After her own tap on a reload or a link, a line above the tab bar offers «Hier 
 4. **A saved act stays visible.** If only the read after it fails, its list says «Übernahme gespeichert.». A step without an answer is never called «neu geladen» or «unverändert» while its list is missing.
 5. **CGR-363: no row means not loaded.** The database gives one row per category, also when nothing is recorded. Exception: visits before 24 October 2026, when the first category began (0073).
 
+6. **«Erneut laden» answers** (UXR-482). If something is still missing, the box says so with the time. If everything is there, the focus goes to the first part that appeared, but never away from a place she has chosen herself.
+
 **Unchanged.** Visits, reports, her own memberships and the read of the safety alerts still lead to the error page.
 
 **Not chosen**

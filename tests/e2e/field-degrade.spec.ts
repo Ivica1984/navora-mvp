@@ -166,6 +166,26 @@ test.describe("FIELD-DEGRADE-1b: /field when a side list cannot be read (390 px)
     }
   });
 
+  test("UXR-482: «Erneut laden» fails again, the box says so with the time; it works, and the focus goes to what appeared", async ({ page }) => {
+    await openField(page);
+    const again = page.getByRole("button", { name: "Erneut laden" });
+    breakRead("my_covers");
+    try {
+      await page.reload();
+      await ready(page);
+      await expect(boxOf(page)).not.toContainText("erneut versucht");
+      await again.click();
+      await expect(boxOf(page).getByRole("status")).toContainText(/Um \d{2}:\d{2} erneut versucht: Das fehlt weiterhin\./);
+      await expect(again).toBeFocused();
+    } finally {
+      restoreRead("my_covers");
+    }
+    await again.click();
+    await expect(boxOf(page)).toHaveCount(0);
+    await expect(page.getByTestId("cover")).toBeFocused();
+    await expect(page.getByTestId("cover")).toBeInViewport();
+  });
+
   test("she takes an open visit, and only the read after it fails: the line that confirms it stays", async ({ page }) => {
     await openField(page);
     const section = page.getByTestId("open-in-team");

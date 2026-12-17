@@ -8,6 +8,7 @@ import { SINCE_LAST_MISSING_TEXT } from "@/features/handover/rules";
 import {
   VISIT_ALERTS_UNAVAILABLE_MISSING, VISIT_ALERTS_UNAVAILABLE_NEXT, VISIT_ALERTS_UNAVAILABLE_NOTICE,
 } from "@/features/team/aux-list";
+import { zurichTime } from "./time";
 import { COUNTERSIGN_HEADING, RETURNED_HEADING, TEAM_OFFERS_HEADING } from "./todo";
 
 /** The side lists of /field in the order of the page, each with the name it has there. */
@@ -32,6 +33,25 @@ export const COLLEAGUES_HINT = "Wenn du nicht arbeiten kannst, melde dich direkt
 export const QUALITY_TYPES_NOT_LOADED = "Die Liste der Qualitätsereignisse konnte nicht geladen werden.";
 /** In the section of the card, where the form for an event would stand. */
 export const QUALITY_TYPES_INSTEAD = "Ein Ereignis melden geht erst wieder, wenn sie geladen ist. Beobachtungen kannst du erfassen.";
+
+/** UXR-482: she tapped «Erneut laden» and something is still missing. `at` is the instant the server read the page. */
+export const triedAgainText = (at: number) => `Um ${zurichTime(new Date(at).toISOString())} erneut versucht: Das fehlt weiterhin.`;
+/** UXR-482: where a part stands once it is there; null when it has no place of its own. An empty list has none either. */
+export const APPEARS_AT: Record<FieldMissing, string | null> = {
+  safetyAlerts: '[data-testid="safety-alerts"]',
+  visitAlerts: "#entscheid-offen",
+  sinceLast: '[data-testid="since-last"] > summary',
+  returned: "#zurueckgegeben",
+  countersign: "#gegenzeichnung",
+  assessments: '[data-testid="todo-assessment-confirm"]',
+  teamOffers: '[data-testid="todo-team-offers"]',
+  openVisits: '[data-testid="open-in-team"]',
+  cover: '[data-testid="cover"]',
+  teamOpenReports: '[data-testid="team-open-reports"]',
+  absences: '[data-testid="absence-list"]',
+  colleagues: '[data-testid="absence-open"]',
+  qualityTypes: null,
+};
 
 /** CGR-363: a visit of a case without any alert row. The database gives one row per category, also when nothing is recorded. */
 export const SAFETY_ALERTS_NOT_LOADED = "Die Sicherheitshinweise zu diesem Einsatz konnten nicht geladen werden.";
