@@ -41,6 +41,8 @@ type OperationsClientProps = {
   evaluator?: EvaluatorOrgState[] | null;
   /** B1.1-1 (ADR-186): «Region nicht zugeordnet» (null without an admin or Operations role). */
   unmappedRegions?: UnmappedRegionPanel | null;
+  /** OPS-AGE-HYDRATE: the instant the server rendered at, for text derived from "now". */
+  renderedAt?: number;
 };
 
 function getAverageUtilization(teams: TeamRow[]) {
@@ -50,7 +52,7 @@ function getAverageUtilization(teams: TeamRow[]) {
   return Math.round(total / teams.length);
 }
 
-export default function OperationsClient({ dashboard, holds, continuity, billing, month, lifecycle, signals, evaluator = [], unmappedRegions = null }: OperationsClientProps) {
+export default function OperationsClient({ dashboard, holds, continuity, billing, month, lifecycle, signals, evaluator = [], unmappedRegions = null, renderedAt }: OperationsClientProps) {
   const { cases, teams } = dashboard;
 
   const [selectedEntity, setSelectedEntity] = useState<SelectedEntity | null>(null);
@@ -94,7 +96,7 @@ export default function OperationsClient({ dashboard, holds, continuity, billing
           seriousQualityEvents={dashboard.exceptions.filter((e) => e.exception_type === "quality_serious_open").length}
         />
 
-        <ExceptionCenter exceptions={dashboard.exceptions} />
+        <ExceptionCenter exceptions={dashboard.exceptions} renderedAt={renderedAt} />
 
         {unmappedRegions && <UnmappedRegionsPanel data={unmappedRegions} />}
         <HoldsPanel holds={holds} />

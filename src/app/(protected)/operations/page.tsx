@@ -3,6 +3,7 @@ import { getOperationsDashboard } from "@/features/operations/queries";
 import { getOpenHolds } from "@/features/quality/queries";
 import { getContinuity } from "@/features/team/queries";
 import { todayInZurich } from "@/features/field/rules";
+import { instantNow } from "@/features/field/time";
 import { getBillingPreview } from "@/features/billing/queries";
 import { monthStart } from "@/features/billing/rules";
 import { getOpsCaseLifecycle } from "@/features/lifecycle/queries";
@@ -24,6 +25,8 @@ export default async function OperationsPage() {
     getSignalEvaluatorHealth(),
     getUnmappedRegionPanel(),
   ]);
+  // OPS-AGE-HYDRATE: one clock read after the data, so no age is older than the data it belongs to.
+  const renderedAt = instantNow();
 
-  return <OperationsClient dashboard={dashboard} holds={holds} continuity={continuity} billing={billing} month={month} lifecycle={lifecycle} signals={signals} evaluator={evaluator} unmappedRegions={unmappedRegions} />;
+  return <OperationsClient dashboard={dashboard} holds={holds} continuity={continuity} billing={billing} month={month} lifecycle={lifecycle} signals={signals} evaluator={evaluator} unmappedRegions={unmappedRegions} renderedAt={renderedAt} />;
 }
