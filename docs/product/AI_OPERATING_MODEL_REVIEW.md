@@ -1396,6 +1396,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** monitoring by a rule or a later agent starts from the date or the state itself. If the expected record is missing, that is a reason to ask, not silence. An act that changes a plan answers with what comes next.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**What was not on her screen is not put away (`aia` 2026-12-17 20:29, review 191):**
+- **Read:** FIELD-DEGRADE-1a (#2789) records which entries were on the nurse's screen. At the start the section closes anyway, also over entries she has not seen (AUT-406, medium, PROPOSED).
+- **Control consequence:** a rule, or a later agent that summarises the handover, works from what was recorded as shown. It names what is new to her and does not hide it by itself. «On the screen» is not «read», and no figure about it is kept per person.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1588,3 +1593,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-17 02:24 | `aia` | §12: the control «a failed read is never shown as a fact» also covers the way to a control, start page and menu (AUT-400). No agent added or removed |
 | 2026-12-17 08:23 | `aia` | §12: added the control «an expected date is not a confirmed fact» (AUT-403). No agent added or removed |
 | 2026-12-17 14:24 | `aia` | §12: added the control «a question hangs on the fact, not on a record that may be missing» (AUT-404). No agent added or removed |
+| 2026-12-17 20:29 | `aia` | §12: added the control «what was not on her screen is not put away» (AUT-406). No agent added or removed |

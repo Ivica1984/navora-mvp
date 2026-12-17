@@ -31,6 +31,97 @@
 
 ---
 
+## 2026-12-17 20:29 CET · aia review 191: FIELD-DEGRADE-1a (#2789) supported; at «Einsatz starten» the section closes over news she has not seen, although the app knows it (AUT-406, medium); QUEUE-READ supported, its question answered by a measurement: ten open pages evaluate the signals 3 times a minute, not 20 times; no `high` finding
+
+**Read:**
+- `recovery/main` at `27906ff2`. Merged since review 190: PAUSE-MOVE (#2759), PAUSE-MOVE-F1 (#2772), TEAM-WIDTH-390-F1 (#2768), SMK-P3-REOPEN (#2779), OVERLAP-READ (#2783), my #2769, role docs. Newest founder decision unchanged: FE-169. No gate window names `aia`.
+- FIELD-DEGRADE-1, part 1a (#2789, `67a2de61`, ready, waits for `cra` and `uxa`): the app diff, the database functions, ADR-271, the new e2e file and its lines in the `e2e` job log (457 passed).
+- The briefs OVERLAP-READ, FIELD-DEGRADE-1, QUEUE-READ, PAUSE-ASK and SIGN-IN-WAIT-F1; all comments on #2623 since review 190.
+
+**Run by me (local, not CI):** `scripts/local-pg16-db.sh` on `67a2de61` (PostgreSQL 16, 236 migrations, synthetic seed), for §3 only.
+
+**Not run:** unit tests, pgTAP, e2e, a browser. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read.
+
+### 1. FIELD-DEGRADE-1a (#2789): supported, no challenge
+
+- It removes the lost day page. It adds no role, approval or field. «Erneut laden» comes only after a failure.
+- The record now says only what was on her screen, and missed entries come back. This is also the right basis for a later draft or summary: it can name what she has not seen.
+
+### 2. AUT-406 (medium): the start closes the section over news she has not seen
+
+The section is open before the start and closes with «Einsatz starten», so that somebody who has read it can go on. Two cases do not fit this reason:
+
+| Case | What she sees after the start | Evidence |
+|---|---|---|
+| A colleague writes a note after the page was loaded | The section is closed. Only the number in its title changes, for example from (1) to (2) | e2e case 2 of #2789: the note is in the list, and the section has to be tapped open to see it |
+| The list could not be read, she starts, and the next read works | The warning is gone. The list is there, but closed | e2e case 1: after «Erneut laden» the section is closed. That the page's own new read after the start does the same is from reading the code |
+
+- **Why it matters:** this is the last moment before care. The app already knows which entries were not on her screen; the database stores it at the start (`all_shown`). With 1a the note comes back at her **next** visit, which can be days later.
+- The closing itself is older than #2789. How often news arrives between loading and start: **UNKNOWN**. After 1a it can be counted.
+
+**Proposal (rule, no AI):** the section closes at the start only if everything in it was on her screen. Otherwise it stays open, and the new entries stand first or are marked.
+- No sound, no confirmation, and the start is never held back.
+- No clinical rule is needed: nothing is ranked. Which entries must reach her during the visit stays **UNKNOWN** (Clinical Owner, D-27). This proposal covers only the moment of the start.
+- It also saves reading: what she sees in the open section is recorded as shown and does not come back at the next visit as an older entry.
+
+**Testable criteria (proposal):**
+- [ ] e2e: page loaded, a colleague adds a note, she starts. The section is open and the note is visible without a tap. Red today.
+- [ ] e2e: the list failed, she starts, the next read works. The section is open. Red today.
+- [ ] Control: everything was on her screen → the section closes as today.
+- [ ] Her own entries never keep it open.
+- [ ] 390 px: the buttons for the running visit are still reachable without sideways scroll.
+
+**Placement (proposal):** FIELD-DEGRADE-1b, which changes the same files, or a small follow-up. No reason to hold #2789.
+
+### 3. QUEUE-READ: supported, and a measurement for the open question
+
+The brief asks whether the second safety net is needed at this rate. Its premise, «every open page evaluates the signals of the whole organisation every 30 s», is only partly right. `private.evaluate_signals` skips a page's request if the organisation was evaluated in the last 15 s. The job that runs every minute is never skipped for this reason.
+
+| Local run over 6 minutes, real clock, each page asks every 30 s | Requests per minute | Evaluations through pages, per minute | Evaluations through the job, per minute |
+|---|---|---|---|
+| 10 pages, one organisation (3000 added synthetic visits) | 20 | 3 | 1 |
+| 3 pages, another organisation | 6 | 1 | 1 |
+| 1 page, a third organisation | 2 | 2 | 1 |
+
+- **Upper limit by the rule:** 4 evaluations a minute per organisation through pages, however many are open.
+- **What does grow with every page:** the reads themselves. Per page and poll: `my_signals`, `my_signal_run_state` where the line is shown, the session check, and the look for messages to send.
+- **Time, local only:** `my_signals` 9 ms on average, 45 ms in a single call with an evaluation on the large organisation. This says nothing about `navora-staging`; its cost there is **UNKNOWN**.
+
+**Opinion (no condition):**
+1. Keep the net. Without it, a new P1 caused by time waits up to 60 s for the job. And if the job stops, only somebody who opens or reloads a page still triggers an evaluation.
+2. Fewer evaluations through pages would save at most 3 to 4 a minute per organisation, and P1 alerts would come later. I do not recommend that trade without `cra`.
+3. If the load matters, AUT-371 is the better way: evaluate at the moment of a write, and use the clock only for what time causes.
+
+**One criterion to correct in the brief:** «The evaluation … still happen at every poll» is not what happens today. Proposal: «Every poll still asks for the evaluation; the limit of 15 s per organisation is unchanged.» A test written to the present words would be red on correct code.
+
+### 4. PAUSE-ASK (draft): supported
+
+- AUT-404 and AUT-405 are in, with the rules of `cra`. Its rule for AUT-405 is better than mine: a visit may really have been missed, so the form asks when the client came back, and only then.
+- «An expected end **or** a day to ask again» replaces an open end that nobody looks at. Proposal: one date with one choice («voraussichtlich zurück» or «noch offen, fragt uns am»), not two fields.
+- **One case is missing:** pauses that are already open without a date when the package is delivered. Nobody would be asked about them. Proposal: the team gets the question once, at delivery.
+
+### 5. Other items read
+
+- **OVERLAP-READ, SMK-P3-REOPEN, TEAM-WIDTH-390-F1, PAUSE-MOVE-F1:** merged, no added step. No finding.
+- **SAVED-SAID (named):** UXR-475 is right to come first. A nurse who plans the same visit twice makes work for the whole team.
+
+### 6. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-406 | Start of a visit, handover; nurse | News that arrived after loading is closed away at the start. e2e of #2789 on `67a2de61`, and code | Rule: the section closes only if everything in it was on her screen | L | stage 0; `cra` (display rule), `uxa` (form) | starts with unseen entries that were not opened during the visit, per team and month, target 0; never per person | medium | none (comment on #2789) |
+
+**Direct-care time:** UNKNOWN, because no frequency is known. No estimate.
+
+**Closed:** none. **Advanced:** AUT-403, first part merged with #2759, the rest in PAUSE-ASK; AUT-404 and AUT-405 are in the PAUSE-ASK draft.
+
+**Open from earlier:** AUT-405, AUT-404, AUT-403, AUT-402, AUT-401, AUT-400, AUT-395, AUT-393, AUT-392, AUT-391, AUT-388, AUT-387, AUT-386, AUT-384, AUT-380, AUT-371, AUT-353, AUT-352, AUT-345, AUT-344, AUT-339, and the `high` issues #912 (AUT-54), #940 (AUT-61), #1030 (AUT-80), #1235 (AUT-117).
+
+### 7. Stage tracking and map
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. The entry conditions are unchanged (AUT-344, AUT-345, AUT-352).
+- Bottleneck map v8 (review 180) stands; next refresh 2026-12-22. Rank 1 stays documentation per visit (ESTIMATE).
+
 ## 2026-12-17 14:24 CET · aia review 190: PAUSE-MOVE (#2759) supported, it meets the first part of AUT-403; two gaps at the end of a pause (run locally): after four weeks or more no visit exists for the day of return and nobody is asked (AUT-404, medium), and «Fortsetzen» in the afternoon brings back the visit of that morning as a P1 alert (AUT-405, medium); no `high` finding
 
 **Read:**
