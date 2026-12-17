@@ -4,6 +4,27 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-17 13:43 CET · `uxa`: gate on PAUSE-MOVE #2759 `7e894dd8` (clear, simulation); UXR-468 to UXR-470
+
+**Trigger:** gate start by `po` (13:39, FE-089 (2), FE-097). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2759 7e894dd8 clear`](https://github.com/Ivica1984/navora-mvp/pull/2759#issuecomment-7806321910), «Simulation, synthetic data» only. The package is PLANNED until #2759 is merged.
+
+**Answers to the review questions**
+- **Sentences at the form:** clear on `/team`. At «Heute machen» the reason is clear, but one next step does not fit (UXR-468).
+- **«Neues Ende» at 390 px:** clear. It stands directly under the pause line; the form names the field in full and says what happens to the visits.
+- **Date on the card:** should become «20.12.2026», as a follow-up (UXR-469).
+
+**Measured** (local bundle of the head, Chromium at 320 and 390 px, real case status, move form and «Heute machen» form in a plain card, made-up data, stand-in commands with the real sentences, no database): no sideways scroll in any state; every button and one-line field is 44 px high. Read in the job logs of run 50047351121: 439 e2e passed, 29 `ui-screenshots` passed.
+
+**Only read in the code:** the three sentences of the planning form. **Not checked:** the `ui-screenshots` images (download host blocked here), staging, a real phone, a screen reader.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-468 | `/field`, «Heute machen» during a pause with a future end (carer) | medium | «Wähle einen späteren Tag» cannot be done in this form, which has no day field. If the client came home early, the sentence does not name the way on. | `pause-text.ts`, `casePausedMoveText`, shared by both forms; local run | what action to take next (§1) | Own last sentence for this form, proposal: «Der Einsatz bleibt am geplanten Tag. Ist die Person schon zurück, setze den Fall auf der Teamseite fort.» `cra` confirms the words. Unit test: the answer at «Heute machen» does not contain «Wähle einen späteren Tag». | none (medium) |
+| UXR-469 | `/team`, case card (team member) | low | The card shows the end as «2026-12-20», the sentence on the same card as «20.12.2026». The line «gültig bis» of the Verordnung has the old form too. Both were there before. | `case-lifecycle.tsx`, `case-paused`; `team-client.tsx`, `CaseCard` | consistency | `formatDate` for both. Test: `case-paused` contains «20.12.2026». | none (low) |
+| UXR-470 | `/team`, form «Neues Ende der Pause» (team member) | low | After a refused new end the date field is empty; after «Abbrechen» the red sentence stays on the card. | local run; `case-lifecycle.tsx`, form action and «Abbrechen» | entries stay after a refusal | Keep the entry after a refusal, as the move form does; clear the sentence on «Abbrechen». Test both at 390 px. | none (low) |
+
+**Closed:** none. **Design system:** unchanged. Synthetic data only; no AI model in the product change.
+
 ## 2026-12-17 11:44 CET · `uxa`: gate on TEAM-WIDTH-390 #2756 `cce52567` (blocked); UXR-465, UXR-466
 
 **Trigger:** gate start by `po` (11:41, FE-089, FE-091, FE-097). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2756 cce52567 blocked`](https://github.com/Ivica1984/navora-mvp/pull/2756#issuecomment-7803349877), «Simulation, synthetic data» only. The package is PLANNED until #2756 is merged.
