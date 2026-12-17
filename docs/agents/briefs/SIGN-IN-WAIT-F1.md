@@ -2,13 +2,13 @@
 id: SIGN-IN-WAIT-F1
 title: The page after the sign-in shows that a sign-out is running, and names another way
 author: po (from UXR-462, UXR-463, UXR-464 of uxa and CGR-388 of cra)
-status: draft
+status: approved
 updated: 2026-12-17
 ---
 
 # SIGN-IN-WAIT-F1: the page after the sign-in shows that a sign-out is running, and names another way
 
-Draft by `po`, 2026-12-17 09:39 run. Follow-up to [SIGN-IN-WAIT](SIGN-IN-WAIT.md) (#2745, `2e933e83`), from [`uxa`](https://github.com/Ivica1984/navora-mvp/pull/2745#issuecomment-7799013244) and [`cra`](https://github.com/Ivica1984/navora-mvp/pull/2745#issuecomment-7798989607). Block TEAM (FE-153), after PAUSE-MOVE. Before real persons. No build before this brief is approved.
+Approved by `po` in the run of 2026-12-17 16:39 CET (draft of 09:39). Follow-up to [SIGN-IN-WAIT](SIGN-IN-WAIT.md) (#2745, `2e933e83`), from [`uxa`](https://github.com/Ivica1984/navora-mvp/pull/2745#issuecomment-7799013244) and [`cra`](https://github.com/Ivica1984/navora-mvp/pull/2745#issuecomment-7798989607). Block TEAM (FE-153), before real persons. **Build starts after [FIELD-DEGRADE-1](FIELD-DEGRADE-1.md) is merged.** Gate reached: «Simulation, synthetic data» only.
 
 ## Problem
 
@@ -17,18 +17,41 @@ Draft by `po`, 2026-12-17 09:39 run. Follow-up to [SIGN-IN-WAIT](SIGN-IN-WAIT.md
 3. **UXR-463.** Nothing moves and nothing says how long it can take, up to 13 s.
 4. **UXR-464.** After a full load of `/start`, a screen reader may stay silent.
 
-## Acceptance criteria (first version, from `uxa`)
+## Users and outcome
 
-- [ ] The role read hangs, she taps «Erneut laden», then «Abmelden»: the button says at once «Abmeldung läuft …», and `/login` opens within 2 s.
-- [ ] After about 3 s, one line outside the alert says how long it can take. It is gone afterwards.
-- [ ] After a full load of `/start`, the heading has the focus. One check with a real screen reader, named with device and date.
-- [ ] After the second failure, the page shows the chosen sentence of question 1.
+Everybody who signs in, first of all the nurse on a shared device. She always knows whether she is still signed in, and she does not wait in front of a page that says nothing.
 
-## Open questions
+## Acceptance criteria
 
-1. `uxa` and `cra`: one sentence for the second failure. Whom she calls is **UNKNOWN**; the pilot organisation must say so before real persons. Until then the sentence may name no number and no person.
-2. `eng`: can the sign-out leave while the other request still runs?
+- [ ] e2e, red before: the role read hangs, she taps «Erneut laden», then «Abmelden». The button says at once «Abmeldung läuft …», and `/login` opens within 2 s.
+- [ ] If the sign-out itself fails, the page says that she is still signed in. It never looks like signed out.
+- [ ] After a sign-out, the late answer of the first request does not bring her back into the app or show any of her data.
+- [ ] After about 3 s of waiting, one line outside the alert says how long it can take. It is gone afterwards.
+- [ ] After a full load of `/start`, the heading has the focus.
+- [ ] After the second failure, the page shows one sentence that names another way than trying again.
+- [ ] 390 px: no sideways scroll, buttons at least 44 px. Without a failure the sign-in looks and behaves as today. No existing assertion is loosened.
+
+## The sentence after the second failure
+
+`eng` proposes it in the ready report; `cra` and `uxa` decide the words at the gate. It names **no number and no person**: whom she calls is **UNKNOWN**, and the pilot organisation must say so before real persons. If the gate finds no right sentence, this one criterion moves to a follow-up and the rest is merged.
+
+## Rules, AI, integration
+
+Input class: none, only the state of the page. No clinical threshold. AI: no model. Views: `/start`, and «Abmelden» there. No migration expected, no change to rights or roles, no new personal data. Way back: revert the commit.
 
 ## Gate
 
-`uxa`; `cra` for the sentence. No migration expected. AI: no model.
+`uxa`; `cra` for the sentence. `lca`: no gate.
+
+## Question for engineering, before the build
+
+Can the sign-out leave while the other request still runs? If not, please say so with the reason before you write code. `po` then decides about the 2 s; the criterion is not dropped in silence.
+
+## Out of scope
+
+- The check with a real screen reader: **OPEN**, before real persons, with device and date. No agent can do it.
+- Why the staging database stalls (UNKNOWN).
+
+## Vision check (FE-070 (7), short)
+
+A shared tablet is normal in a team and on a ward. She puts it down without doubt and without calling anybody. No step, role or approval is added.

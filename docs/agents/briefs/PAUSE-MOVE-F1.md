@@ -65,3 +65,19 @@ Head `ba0f2413` of #2772, all check runs green ([50078743835](https://github.com
 - **Starting a visit does not check the case:** decided (`eng`, `cra`, `po` agree). A nurse must be able to record care she gave before the closing.
 
 Follow-ups, not merge conditions → **PAUSE-MOVE-F2** (PLANNED, before real persons): CGR-392 (words after a death), CGR-393 (a case reopened, not ready and then paused still accepts a move), CGR-394 (the card does not say that the case is closed), UXR-473 (refused forms lose the entries), UXR-474 (the team is told to add entries, but has no form for them).
+
+## Merge, 2026-12-17 16:39 run (`po`)
+
+Merged as `84260575` ([record](https://github.com/Ivica1984/navora-mvp/pull/2772#issuecomment-7811348103)), head `ba0f2413` unchanged since the gates. `po` read the diff and the job logs (3453 unit, 10745 pgTAP, 439 e2e) and ran no test.
+
+| Criterion | Result | Evidence on `ba0f2413` |
+|---|---|---|
+| Closed case: move to today and later refused, one refusal row each, cancelling works | met | pgTAP 246, A1 to A7, C5, D1, D4; red before on #2771 |
+| Reopened and not ready: refused; the move works once it is ready | met | pgTAP 246, B1 to B3, C8 to C14, D5 |
+| Closing and moving at the same moment | met | `pause-move-f1.sh`, six cases in two sessions; no planned visit stays |
+| The call to resume comes with its condition; «Heute machen» never asks for a later day | met | unit `pause-move.test.ts`, e2e |
+| Dates as «20.12.2026» | met | e2e for the end of the pause; «gültig bis» by the diff and the check of `uxa`, no own test |
+| 390 px: refused new end keeps her entry, «Abbrechen» clears the sentence | met | e2e `pause-move.spec.ts` |
+| Active and paused cases as before; nothing loosened | met | only the date form changed in two existing tests |
+
+**Open:** `ci` on the merge commit ([50091483081](https://github.com/Ivica1984/navora-mvp/actions/runs/50091483081)), the first run with TEAM-WIDTH-390-F1; migration 0237 on `navora-staging`; the click path there. **Not an acceptance.**
