@@ -4,6 +4,31 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-17 21:47 CET · `uxa`: gate on FIELD-DEGRADE-1b #2791 `5dff98a9` (clear, simulation); UXR-483 to UXR-487
+
+**Trigger:** gate start by `po` (21:39, FE-089 (2)). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2791 5dff98a9 clear`](https://github.com/Ivica1984/navora-mvp/pull/2791#issuecomment-7820436916), «Simulation, synthetic data» only. The package is PLANNED until #2791 is merged.
+
+**Answers to the review questions**
+- **Height when everything fails:** acceptable for this rare case. 618 px at 390 px and 658 px at 320 px; the first visit starts at 898 px instead of 500 px (390 px). One missing list costs 154 px.
+- **The words:** right for this step; one sentence can be misread (UXR-483).
+- **Focus after a good reload:** works as asked in UXR-482, but that remedy was too simple (UXR-484).
+- **Hint list alone:** yes, it should get the same line. Follow-up (UXR-486).
+- **CGR-402, words (PROPOSED):** «Auch ein Einsatz, den du übernommen hast, kann fehlen.» is clear.
+
+**Measured** (the real `/field` page of the head, built locally, Chromium at 320 and 390 px, made-up data, a stand-in for the database): each list failed alone and all together, failed again, came back, came back empty; no connection; another day; typing during a reload. One box, one button, 44 px high, no sideways scroll. A typed reason stayed. Read in the job logs of run 50145380169: 472 e2e, 29 `ui-screenshots`, 3536 unit and 10856 pgTAP tests passed.
+
+**Not checked:** the `ui-screenshots` images (download host blocked here), staging, a real phone, a screen reader.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-483 | `/field`, box when everything fails (carer, phone) | low | The box is long; neither the first visit nor the whole button is in the first view. «Das steht auch beim Einsatz.» stands there twice and can be read as if the safety notes stood at the visit. «Zurückgegeben» does not say what was returned. | Local run at 390 px: box 244 to 862 px, tab bar from 787 px; `not-loaded.ts`, `ON_THE_CARD_HINT` | plain language (§4) | Drop the sentence or say «Beim Einsatz steht, was du tun kannst.»; «Zurückgegebene Berichte». `cra` confirms. e2e at 390 px: everything fails, «Erneut laden» is fully above the tab bar. | none (low) |
+| UXR-484 | `/field`, after a good «Erneut laden» (carer) | medium | The page can jump far away from her next visit, for example to «Abwesenheiten». It also jumps when she has scrolled on during a slow reload. | Local run at 390 px: scroll position 0 to 3,275 px; 2,193 to 3,095 px after she had scrolled; `field-not-loaded.tsx`, `APPEARS_AT` | what needs attention now (§1) | Focus the link under «Zu erledigen» if there is one, otherwise the first visit. If she has scrolled since her tap, the page does not move. e2e for the three cases. Replaces the remedy of UXR-482. | none (medium) |
+| UXR-485 | `/field`, line «erneut versucht» (carer) | low | It takes the time of every later read, also on another day without a new tap. A list that fails for the first time is then called «weiterhin» missing (`eng`, read in the code). | Local run: failed reload, then «Folgetag»; `field-not-loaded.tsx` | workflow clarity | Only for what was missing at her tap, with the time of that read; gone on another day. e2e: failed reload, then «Folgetag». | none (low) |
+| UXR-486 | `/field`, only the hint list fails (carer, keyboard) | low | Nothing shows that the second try failed, and the focus falls to the top of the page. Older than this package. | Local run: same text, focus on `body`; `HintsUnavailableNotice.tsx` | workflow clarity; focus (§6) | The same line and button behaviour as in the box. e2e for both. | none (low) |
+| UXR-487 | `/field`, visit card without loaded safety notes (carer) | medium | The missing safety notes are plain text; the missing «Seit deinem letzten Einsatz» below has a box. The more important one looks weaker. | Local run, card at 390 px; `PartNotLoaded.tsx`, `since-last-section.tsx` | visual hierarchy | The same box for the safety notes; the place stays. `cra` confirms. Component test: both have the same look. | none (medium) |
+
+**Closed on #2791 (PLANNED until merged):** UXR-482; its focus part goes on as UXR-484. **Design system:** unchanged. Synthetic data only; no AI model in the product change.
+
 ## 2026-12-17 20:45 CET · `uxa`: gate on FIELD-DEGRADE-1a #2789 `67a2de61` (clear, simulation); UXR-479 to UXR-482
 
 **Trigger:** gate start by `po` (20:39, FE-089 (2)). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2789 67a2de61 clear`](https://github.com/Ivica1984/navora-mvp/pull/2789#issuecomment-7818555716), «Simulation, synthetic data» only. The package is PLANNED until #2789 is merged.
