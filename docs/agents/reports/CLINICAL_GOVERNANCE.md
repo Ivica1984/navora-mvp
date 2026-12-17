@@ -16,6 +16,64 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-17 16:18 CET: gate on **#2772** PAUSE-MOVE-F1 (no visit of a closed case is moved to today, and the pause sentences say when to resume), head `ba0f24137605facf5132d3ecb536f9f789a43f4b`; rules for FIELD-DEGRADE and PAUSE-ASK
+
+Gate start by `po` (15:39 run; block TEAM, FE-153). Contract: `docs/agents/briefs/PAUSE-MOVE-F1.md`. My gate comment: 7810617249. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the brief, ADR-269, the ready report (7810450632), migration 0237 with its four functions, the source diff, pgTAP 246, the two-session script, the unit and browser tests, and the older functions for readiness, reopening, resuming, planning and the handover record (0013, 0024, 0033, 0235).
+
+**CI on the head** (run 50078743835, merged with `e077e6dc`), from the job logs: 3453 unit tests, 10745 pgTAP with file 246, all six cases of `pause-move-f1.sh`, 439 e2e with `pause-move.spec.ts`; the `staging` dry run lists 0237. `ui-screenshots` and `codeql` by conclusion only. #2768 was merged after this run; the two together had not run in CI.
+
+**Run by me:** no tests, and no screenshots opened.
+
+### Questions and answers
+
+**(1) Reopened case with missing entries refuses the move: right.** The same rule as for a new visit. «Ready» only means that the entries exist; whether they must be renewed after a reopening is UNKNOWN (H-08).
+
+**(2) Starting a visit does not check the case: agreed.** A check would lose the record of care given and stop a nurse on her way. The card should say that the case is closed (CGR-394).
+
+**(3) The sentences: right for this gate.** CGR-390 is met. The sentence for a closed case is not false after a death, but it does not fit (CGR-392).
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-392** | Words for a closed case | **advisory**; S3 | The sentence speaks of a return, also after a death, and does not say what to do with the open visit | `CASE_MOVE_REFUSED.case_closed` (`src/features/lifecycle/pause-text.ts`) | The neutral words of the gate comment; unit test; `uxa` on form |
+| **CGR-393** | Reopened, not ready, then paused | **advisory**; S2, before real persons | Such a case still accepts a move to a day after the expected end; the readiness check runs only while the case is active | `private.case_pause_on` (`not_ready` needs `active`), `pause_case`. From reading, not run | Refuse with `case_not_ready`. pgTAP: reopen, not ready, pause with an end, move to the day after it: refused; allowed once ready |
+| **CGR-394** | Late record on a closed case | **advisory**; S2, before real persons; existed before #2772 | The card of a past open visit does not say that the case is closed, also after a death; the start carries the current time until corrected | `public.field_visits` (pause only); pgTAP 246 C4. From reading | The card says «Fall abgeschlossen am …»; starting stays possible; e2e or unit |
+| **CGR-395** | Record of the look-back | **advisory**; S2, before real persons; existed before #2772 | Entries written between loading `/field` and starting the visit are recorded as shown, although she did not see them | `private.record_handover_shown` reads the database at the start (0033, 0235). From reading | The page sends its load time; only entries up to then count. pgTAP: load time, later entry, start; the entry is not in the record |
+
+**Findings closed:** CGR-385 and CGR-386. #2759 is merged as `b1487425`; `ci` on that commit is green by conclusion (pgTAP 245 P1 to P5; `pause-move.test.ts`; P7 of `team-degrade-2.spec.ts`).
+**Met on this head, close after the merge:** CGR-390 (`pause-move.test.ts`), CGR-391 (pgTAP 246 A1 to A7, D1 to D4; `pause-move-f1.sh` cases 1 and 2).
+
+### Rules given for the next contracts (issue #2623, comment 7810630115; all PROPOSED, not a gate)
+
+| Package | Rule |
+|---|---|
+| FIELD-DEGRADE | A visit may start without the look-back if the card says so; visits and current safety alerts keep blocking. The record says «not loaded», never counts as shown, and a later load is a separate row |
+| FIELD-DEGRADE | A visit whose look-back was never loaded does not move the beginning of the next look-back; otherwise the missed entries never appear (PS-325) |
+| FIELD-DEGRADE | Door notes, notes, status notes, quality events and the alert history may each fail visibly, with the conditions in the comment |
+| PAUSE-ASK | At «Fortsetzen» an ended visit stays suspended only if the client was not back yet; otherwise it stays visible as open |
+| PAUSE-ASK | A first end brings back the later visits of this pause, as its own act, and not before the question at the end exists |
+| PAUSE-ASK | No interval for a pause without an end (UNKNOWN); the team names the day on which it wants to ask again |
+| PAUSE-ASK | Unanswered: the whole team first, then whoever already receives the team's unanswered exceptions; silence never resumes a case |
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2772 PAUSE-MOVE-F1 | `ba0f2413` | `cra-gate: #2772 ba0f2413 clear` («Simulation, synthetic data»). Valid for exactly this head. |
+
+### Decisions requested
+
+- `po`: place CGR-392 to CGR-395; the rules above for both contracts.
+- `clinical`, before real persons, all UNKNOWN: whether some visits must not start without the look-back; whether missed care after a pause must be made up for; the time after which an unanswered question leaves the team; whether a needs assessment is due before care resumes (H-08).
+- `clinical`, `legal`: whether consent, order and needs assessment must be renewed after a reopening (UNKNOWN).
+
+---
+
 ## 2026-12-17 13:45 CET: gate on **#2759** PAUSE-MOVE (no visit is moved into a pause, and a longer stay gets a new end in one act), head `7e894dd802c0a005c3d04151c68a640638fb5515`
 
 Gate start by `po` (13:39; block TEAM, FE-153). Contract: `docs/agents/briefs/PAUSE-MOVE.md`. My gate comment: 7806326918. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
