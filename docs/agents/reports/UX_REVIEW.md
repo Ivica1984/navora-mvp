@@ -4,6 +4,27 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-17 16:18 CET · `uxa`: gate on PAUSE-MOVE-F1 #2772 `ba0f2413` (clear, simulation); UXR-473, UXR-474
+
+**Trigger:** gate start by `po` (15:39, FE-089/FE-091). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2772 ba0f2413 clear`](https://github.com/Ivica1984/navora-mvp/pull/2772#issuecomment-7810629561), «Simulation, synthetic data» only. The package is PLANNED until #2772 is merged.
+
+**Answers to the review questions**
+- **Last sentence at «Heute machen»:** clear. It says what happens to the visit and what to do if the person is back.
+- **Both dates on the case card:** right, «20.12.2026».
+- **Refused new end and «Abbrechen»:** right, also that «Abbrechen» clears the sentence for pausing and closing.
+- **Two new sentences (form only, the substance is for `cra`):** the one for a closed case is clear. The one for a case that is not ready names a step the team has no form for (UXR-474).
+
+**Measured** (local bundles of the head and of a trial merge with `recovery/main` `a7dddc21`, Chromium at 320 and 390 px, real case card and «Heute machen» form, made-up data, stand-in commands with the real sentences, no database): no sideways scroll in any state, also with all five refusals; after a refused new end the date stays; both bundles gave the same results. Read in the job logs of run 50078743835: 439 e2e passed, 29 `ui-screenshots` passed.
+
+**Only read in the code:** migration 0237. **Not checked:** the `ui-screenshots` images (download host blocked here), staging, a real phone, a screen reader.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-473 | `/team`, forms «Fall pausieren» and «Fall abschliessen» (team member) | medium | After a refusal the reason, the date and the note are gone. This also happens when only the note for «Anderer Grund» is missing. It was there before this package. | Local run; `case-lifecycle.tsx`, the form action with fields React does not control | entries stay after a refusal | Keep the entries, as «Neues Ende der Pause» does now. Test at 390 px for both forms: after a refusal reason, date and note are unchanged. | none (medium) |
+| UXR-474 | `/team` and `/field`, move or new visit on a reopened case with missing entries (team member, carer) | medium | «Ergänzt sie zuerst» asks the team for something it has no form for. The entries are edited on «Aufnahme», which only admin and Operations can open. The older sentence for a new visit has the same gap. | `pause-text.ts`, `case_not_ready` and `NV003`; `nav.ts`, `INTAKE_PAGE_ROLES`; see also UXR-182 | what action to take next (§1) | Both sentences name who adds the entries. `po` decides the way, `cra` confirms the words. Unit test: both sentences contain the same next step. | none (medium) |
+
+**Closed on #2772 (PLANNED until merged):** UXR-468, UXR-469, UXR-470. **Still open:** UXR-471, measured again with the same result. **Design system:** unchanged. Synthetic data only; no AI model in the product change.
+
 ## 2026-12-17 15:45 CET · `uxa`: gate on TEAM-WIDTH-390-F1 #2768 `69c59bf9` (clear, simulation); UXR-471, UXR-472
 
 **Trigger:** gate start by `po` (15:39, FE-089/FE-091). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2768 69c59bf9 clear`](https://github.com/Ivica1984/navora-mvp/pull/2768#issuecomment-7809616319), «Simulation, synthetic data» only. The package is PLANNED until #2768 is merged.
