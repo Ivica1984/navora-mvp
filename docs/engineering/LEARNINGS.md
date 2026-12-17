@@ -27,6 +27,12 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-17 / `ci` 49993269366, `ui-screenshots` 154101770526, `/operations`] Gelernte Lektion: Wer eine Fehlerklasse auf einer Seite behebt, sucht sie auf allen Seiten
+- **Was war das Fehlerbild?** React-Fehler 418 auf `/operations` bei 1440 px, auf einem Stand, der nur Dokumente änderte.
+- **Was war die technische Ursache?** «seit N min» (`formatAge`) liest im Browser die Uhr noch einmal. Wechselt dazwischen die Minute, unterscheiden sich die Texte. Lokal mit 300 ms Abstand nachgestellt; dass es in diesem Lauf so war, ist ein Schluss. TEAM-HOURS-HYDRATE hatte dieselbe Klasse behoben, aber nur auf `/team`.
+- **Die verbindliche Lösungsregel ab jetzt:** Nach einer Korrektur die Funktion im ganzen `src` suchen und jede übrige Stelle im PR nennen: behoben oder offen.
+- **Abgesichert durch:** `tests/unit/ops-age-hydrate.test.ts` und `formatAge` ohne eigene Uhr (OPS-AGE-HYDRATE, #2752, noch nicht gemergt). OPEN: «Antwort in N min» auf `/team`.
+
 ### [2026-12-17 / R6-Fenster 59, `staging-smoke` 49986181657, #2623] Gelernte Lektion (Arbeitsweise): Ob eine Minute sauber war, sagt die Regel des Smokes, nicht eine eigene Abfrage
 - **Was war das Fehlerbild?** Ich meldete die Minute 07:32 CET als sauber und schrieb, die Host-Prüfung habe den Stillstand nicht gesehen. Die Prüfung desselben Laufs hatte sie als schlecht gezählt.
 - **Was war die technische Ursache?** Meine Abfrage las nur Status und Laufzeit der Minuten-Jobs. Die Regel (SMK-HOST-LAG) verlangt auch einen Start innerhalb von 2 s; die Jobs starteten 3.9 s zu spät. Das Protokoll des Prüf-Jobs hatte ich nicht gelesen.
