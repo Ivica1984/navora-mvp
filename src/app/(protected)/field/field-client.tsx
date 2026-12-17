@@ -1213,7 +1213,7 @@ function MoveToToday({ visit, today }: { visit: FieldVisit; today: string }) {
   const moveKey = fieldStateKey(visit.visit_date, visit.time_start, visit.time_end, visit.status);
   const dayNoteRef = useRef<HTMLParagraphElement>(null);
   // VIS2-1 / VIS2-5 (1): the overlap for the times in the form, re-read as they change and when the form is offered again.
-  const overlap = useOverlapNote(null, visit.visit_id, { date: shownDay, start: typed.start, end: typed.end }, shownDay, open);
+  const overlap = useOverlapNote(null, visit.visit_id, { date: shownDay, start: typed.start, end: typed.end }, shownDay, open, pending);
   // VIS1-8: undefined while the answer is loading, null when there is none (no sentence then).
   const [leaves, setLeaves] = useState<boolean | null | undefined>(undefined);
   const openRef = useRef<HTMLButtonElement>(null);

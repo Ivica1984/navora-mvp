@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getMemberOverlapFact } from "@/features/visits/overlap-commands";
+import { readMemberBusyFact } from "@/features/visits/overlap-read";
 import { memberBusyNote, type MemberBusyFact } from "@/features/visits/member-overlap-rules";
 import type { OverlapSlot } from "@/components/visits/OverlapNote";
 import { ATTENTION_LINE_CLASS } from "@/lib/ui/colors";
@@ -10,6 +10,7 @@ import { ATTENTION_LINE_CLASS } from "@/lib/ui/colors";
  * PLAN3-16 (ADR-161, `cra` CGR-137): whether the chosen member already has a visit at the form's times, in any team.
  * Re-read whenever member or slot changes (debounced); an answer for an earlier member or slot is never used.
  * `shown` is whether the sentence is on screen now: the save sends it as `member_overlap_shown`.
+ * OVERLAP-READ (ADR-270): while `saving`, nothing is asked and a running question is dropped, as in `useOverlapNote`.
  */
 export function useMemberOverlapNote(
   caseId: string | null,
@@ -17,6 +18,7 @@ export function useMemberOverlapNote(
   member: { id: string; label: string; me: boolean } | null,
   slot: OverlapSlot,
   enabled = true,
+  saving = false,
 ) {
   const [fact, setFact] = useState<{ key: string; value: MemberBusyFact } | null>(null);
   const memberId = member?.id ?? "";
@@ -24,10 +26,11 @@ export function useMemberOverlapNote(
   const active = enabled && memberId !== "";
 
   useEffect(() => {
-    if (!active) return;
+    if (!active || saving) return;
     let live = true;
+    const question = new AbortController();
     const timer = setTimeout(() => {
-      void getMemberOverlapFact({ caseId, visitId, memberId, date: slot.date, start: slot.start, end: slot.end }).then(
+      void readMemberBusyFact({ caseId, visitId, memberId, date: slot.date, start: slot.start, end: slot.end }, question.signal).then(
         (value) => { if (live) setFact({ key, value }); },
         () => { if (live) setFact({ key, value: null }); },
       );
@@ -35,8 +38,9 @@ export function useMemberOverlapNote(
     return () => {
       live = false;
       clearTimeout(timer);
+      question.abort();
     };
-  }, [active, key, caseId, visitId, memberId, slot.date, slot.start, slot.end]);
+  }, [active, saving, key, caseId, visitId, memberId, slot.date, slot.start, slot.end]);
 
   const answered = active && fact !== null && fact.key === key;
   const busy = answered ? memberBusyNote(fact.value, member) : null;

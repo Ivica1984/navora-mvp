@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page, type Request, type Response } from "@playwright/test";
 import { LostWriteTapError, isNotArgumentlessAction, tapWrite } from "../e2e/support/write-tap";
 import { ASSESSMENT_MINUTES, CARE_MINUTES, CORRECTION_BACK, durchgangSlots, minutesBack, zurichDay, zurichWall } from "../e2e/support/durchgang-time";
+import { OVERLAP_READ_PATH } from "@/features/visits/overlap-read";
 import { TEAM_OFFERS_HEADING } from "@/features/field/todo";
 import { formatDayLabel } from "@/features/field/rules";
 import { REFERENCE_NOT_VALIDATED } from "@/features/billing/rules";
@@ -271,9 +272,13 @@ async function correctionSaved(card: Locator, timeline: Locator, row: Locator, o
 
 const escapeRegExp =(t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** A POST to the app: a server action (header `next-action`) or the native form POST before hydration. */
+/**
+ * A POST to the app: a server action (header `next-action`) or the native form POST before hydration. OVERLAP-READ: the
+ * overlap check of a form is a POST too, but it stores nothing, so it is never taken for the write of a tap.
+ */
 function isActionPost(r: { method(): string; url(): string }): boolean {
-  return r.method() === "POST" && new URL(r.url()).origin === new URL(stagingTarget(process.env)).origin;
+  const url = new URL(r.url());
+  return r.method() === "POST" && url.origin === new URL(stagingTarget(process.env)).origin && url.pathname !== OVERLAP_READ_PATH;
 }
 
 async function finishAction(answered: Promise<Response>, started: number, label: string) {
