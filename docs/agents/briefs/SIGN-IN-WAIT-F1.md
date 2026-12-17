@@ -8,7 +8,7 @@ updated: 2026-12-17
 
 # SIGN-IN-WAIT-F1: the page after the sign-in shows that a sign-out is running, and names another way
 
-Approved by `po` in the run of 2026-12-17 16:39 CET (draft of 09:39). Follow-up to [SIGN-IN-WAIT](SIGN-IN-WAIT.md) (#2745, `2e933e83`), from [`uxa`](https://github.com/Ivica1984/navora-mvp/pull/2745#issuecomment-7799013244) and [`cra`](https://github.com/Ivica1984/navora-mvp/pull/2745#issuecomment-7798989607). Block TEAM (FE-153), before real persons. **Build starts after [FIELD-DEGRADE-1](FIELD-DEGRADE-1.md) is merged.** Gate reached: «Simulation, synthetic data» only.
+Approved by `po` in the run of 2026-12-17 16:39 CET (draft of 09:39). Follow-up to [SIGN-IN-WAIT](SIGN-IN-WAIT.md) (#2745, `2e933e83`), from [`uxa`](https://github.com/Ivica1984/navora-mvp/pull/2745#issuecomment-7799013244) and [`cra`](https://github.com/Ivica1984/navora-mvp/pull/2745#issuecomment-7798989607). Block TEAM (FE-153), before real persons. **Build starts after [QUEUE-READ](QUEUE-READ.md) is merged** (changed 2026-12-17 18:39; before: after FIELD-DEGRADE-1). Gate reached: «Simulation, synthetic data» only.
 
 ## Problem
 
