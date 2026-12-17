@@ -57,6 +57,7 @@ export const WRITE_ACT = {
   plannedVisitMove: "Verschiebung",
   plannedVisitRemove: "Entfernung",
   casePause: "Pausierung",
+  casePauseEnd: "Neues Ende",
   caseResume: "Fortsetzung",
   caseClose: "Abschluss",
   caseReopen: "Wiedereröffnung",

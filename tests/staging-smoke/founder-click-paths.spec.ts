@@ -2392,9 +2392,42 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   await expect(line.getByTestId("day-plan-refusal")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
-  // ── Clean-up: she closes the case; the planned visit of day +2 is cancelled with it (0031). ─────────────────────
+  // ── PAUSE-MOVE (0236, docs/agents/briefs/PAUSE-MOVE.md): the case is paused until tomorrow; the visit of day +2 can not be
+  // moved into the pause and the form says why; the stay lasts longer, one act gives the new end; then «Fortsetzen». ──
   await gotoChecked(page, "/team");
   const lifecycle = teamCase.getByTestId("case-lifecycle");
+  const paused = lifecycle.getByTestId("case-paused");
+  await clickAndSettle(page, lifecycle.getByRole("button", { name: "Pausieren" }));
+  const pause = lifecycle.getByRole("form", { name: "Fall pausieren" });
+  await pause.locator("select[name=code]").selectOption("hospital_stay");
+  await pause.getByLabel("Voraussichtliches Ende (optional)").fill(tomorrow);
+  await tapWriteAndSettle(page, pause.getByRole("button", { name: "Pausieren" }), "pause case");
+  await guardedStored(page, "path 25 pause case", async () => (await paused.count()) === 1, lifecycle.getByTestId("command-error"));
+  await expect(paused, "path 25: the case is paused until tomorrow").toContainText(tomorrow);
+
+  const planned = teamCase.getByRole("list", { name: "Geplante Einsätze" }).getByRole("listitem").filter({ hasText: `${slot.from}–${slot.to}` });
+  await clickAndSettle(page, planned.getByRole("button", { name: "Verschieben" }));
+  const move = planned.getByRole("form", { name: "Einsatz verschieben" });
+  await move.getByLabel("Datum").fill(tomorrow);
+  await move.getByLabel("Grund").fill("Testlauf: in die Pause verschoben");
+  await clickAndSettle(page, move.getByRole("button", { name: "Verschieben" }), "move into the pause");
+  await expect(planned.getByTestId("command-error"), "path 25: the move into the pause is refused and says why")
+    .toContainText(`Der Fall ist voraussichtlich bis ${deDate(tomorrow)} pausiert`);
+  await clickAndSettle(page, move.getByRole("button", { name: "Abbrechen" }));
+
+  await clickAndSettle(page, lifecycle.getByRole("button", { name: "Neues Ende" }));
+  const extend = lifecycle.getByRole("form", { name: "Neues Ende der Pause" });
+  await extend.getByLabel("Neues voraussichtliches Ende").fill(planDay);
+  await tapWriteAndSettle(page, extend.getByRole("button", { name: "Ende speichern" }), "new end of the pause");
+  await guardedStored(page, "path 25 new end", async () => ((await paused.textContent()) ?? "").includes(planDay), lifecycle.getByTestId("command-error"));
+  await expect(paused, "path 25: the pause has the new end").toContainText(planDay);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await tapWriteAndSettle(page, lifecycle.getByRole("button", { name: "Fortsetzen" }), "resume case");
+  await guardedStored(page, "path 25 resume case", async () => (await paused.count()) === 0, lifecycle.getByTestId("command-error"));
+  await expect(paused, "path 25: the case runs again").toHaveCount(0);
+
+  // ── Clean-up: she closes the case; the planned visit of day +2 is cancelled with it (0031). ─────────────────────
+  await gotoChecked(page, "/team");
   await clickAndSettle(page, lifecycle.getByRole("button", { name: "Fall abschliessen" }));
   const close = lifecycle.getByRole("form", { name: "Fall abschliessen" });
   await close.locator("select[name=code]").selectOption("goal_reached");

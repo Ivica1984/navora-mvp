@@ -11,6 +11,7 @@ import { errorFields, logEvent } from "@/lib/log";
 import { parseOverlapFact, type OverlapFact } from "@/features/visits/overlap-rules";
 import { parseMemberOverlap, type MemberOverlapFact } from "@/features/visits/member-overlap-rules";
 import { DECLINE_REASONS } from "./rules";
+import { caseNotPlannableText, casePausedMoveText } from "@/features/lifecycle/pause-text";
 import { isTakeWindowError, parseTakeWindow, TAKE_WINDOW_REASON, takeWindowText } from "@/features/team/take-window";
 
 const decisionSchema = z.object({
@@ -137,6 +138,9 @@ function planResult(op: string, data: unknown, error: { code?: string; message?:
     // QUAL1-10 (0121): the backstop refused the member for this visit (hand assignment, move).
     const qual = qualificationRefusal(error);
     if (qual) return { ok: false, error: qual };
+    // PAUSE-MOVE (CGR-385): the case is paused, closed or not ready after reopening; the form says which.
+    const notPlannable = caseNotPlannableText(error);
+    if (notPlannable) return { ok: false, error: notPlannable };
     // HD-3s-F2-F1 (0185): the database backstop refused a person inside her live take window.
     if (isTakeWindowError(error)) return { ok: false, error: takeWindowText(null, op === "plan_visit" ? "plan" : "move") };
     return {
@@ -146,13 +150,15 @@ function planResult(op: string, data: unknown, error: { code?: string; message?:
   }
   const res = (data ?? {}) as {
     result?: string; reason?: string; flags?: unknown; released?: unknown; overlap?: unknown; member_overlap?: unknown;
-    take?: unknown;
+    take?: unknown; expected_end?: unknown; end_passed?: unknown;
   };
   if (res.result === "rejected") {
     // HD-3s-F2-F1 (CGR-289 (c)): inside the window of her live take; the server names the take.
     if (res.reason === TAKE_WINDOW_REASON) {
       return { ok: false, error: takeWindowText(parseTakeWindow(res.take), op === "plan_visit" ? "plan" : "move") };
     }
+    // PAUSE-MOVE (CGR-386): the day lies inside the pause of the case.
+    if (res.reason === "case_paused") return { ok: false, error: casePausedMoveText(res.expected_end, res.end_passed) };
     if (op === "reschedule_visit" && res.reason === "responsible_absent") return { ok: false, error: MOVE_RESPONSIBLE_ABSENT };
     return { ok: false, error: PLAN_REASONS[res.reason ?? ""] ?? "Nicht gespeichert." };
   }

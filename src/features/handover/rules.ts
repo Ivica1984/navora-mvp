@@ -127,6 +127,7 @@ export const ENTRY_TITLE: Record<string, string> = {
   visit_interrupted: "Einsatz nicht abgeschlossen",
   visit_interruption_followup: "Nicht abgeschlossen: Entscheid",
   case_pause: "Fall pausiert",
+  case_pause_extended: "Pause verlängert",
   case_resume: "Fall fortgesetzt",
   case_close: "Fall abgeschlossen",
   case_reopen: "Fall wiedereröffnet",
@@ -245,12 +246,14 @@ export function entryLines(kind: string, detail: Record<string, unknown>): strin
     case "visit_interrupted":
     case "visit_interruption_followup":
     case "case_pause":
+    case "case_pause_extended":
     case "case_resume":
     case "case_close":
     case "case_reopen":
       add(reasonCode && (REASON_LABEL[reasonCode] ?? reasonCode));
       add(str(detail.note));
-      add(str(detail.expected_end) && `voraussichtlich bis ${formatDate(str(detail.expected_end))}`);
+      add(str(detail.expected_end) && `voraussichtlich bis ${formatDate(str(detail.expected_end))}${
+        str(detail.previous_end) ? ` (bisher ${formatDate(str(detail.previous_end))})` : ""}`);
       break;
     case "primary_nurse":
       add("primary_new" in detail && `Bezugspflege: ${personLabel(detail.primary_old)} → ${personLabel(detail.primary_new)}`);

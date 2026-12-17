@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { closeCase, pauseCase, reopenCase, resumeCase } from "@/features/lifecycle/commands";
+import { closeCase, extendPause, pauseCase, reopenCase, resumeCase } from "@/features/lifecycle/commands";
 import { CLOSE_REASONS, PAUSE_REASONS, REASON_LABEL, reasonError } from "@/features/lifecycle/rules";
 import type { CaseLifecycle } from "@/features/lifecycle/queries";
 import { useHydrated } from "@/lib/ui/use-hydrated";
@@ -22,7 +22,7 @@ export default function CaseLifecycleControls({ item: loaded, operations = false
   const item = unavailable ? last : loaded;
   const saved = useSavedAct(`status:${item?.case_id}`, unavailable);
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
-  const [mode, setMode] = useState<"idle" | "pause" | "close">("idle");
+  const [mode, setMode] = useState<"idle" | "pause" | "extend" | "close">("idle");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
@@ -64,10 +64,33 @@ export default function CaseLifecycleControls({ item: loaded, operations = false
             <button type="button" disabled={pending || guard.blocked || !hydrated} aria-describedby={guard.describedBy} onClick={() => run(WRITE_ACT.caseResume, () => resumeCase({ caseId: item.case_id, idempotencyKey: crypto.randomUUID() }))}
               className="min-h-11 rounded-lg bg-emerald-800 px-3 font-bold text-white disabled:opacity-60">Fortsetzen</button>
           )}
+          {/* PAUSE-MOVE (AUT-403): only where an end is recorded; without one the pause already covers every day. */}
+          {item.lifecycle === "paused" && item.expected_end && !operations && (
+            <button type="button" onClick={() => { setError(null); setMode("extend"); }} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold disabled:opacity-60">Neues Ende</button>
+          )}
           <button type="button" onClick={() => setMode("close")} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold disabled:opacity-60">Fall abschliessen</button>
         </div>
       )}
-      {mode !== "idle" && item && (
+      {mode === "extend" && item && (
+        <form
+          aria-label="Neues Ende der Pause"
+          action={(f) => run(WRITE_ACT.casePauseEnd, () => extendPause({ caseId: item.case_id, expectedEnd: String(f.get("end") ?? ""), idempotencyKey: crypto.randomUUID() }))}
+          className="grid gap-2"
+        >
+          <label className="grid gap-1 text-xs font-semibold">
+            Neues voraussichtliches Ende
+            <input name="end" type="date" required className={field} />
+          </label>
+          <p className="text-xs text-stone-600">Geplante Einsätze bis und mit diesem Tag werden ausgesetzt, spätere bleiben geplant.</p>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="submit" disabled={pending || guard.blocked || unavailable} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+              {pending ? "Wird gespeichert …" : "Ende speichern"}
+            </button>
+            <button type="button" onClick={() => setMode("idle")} className="min-h-11 rounded-lg border border-stone-300 font-semibold">Abbrechen</button>
+          </div>
+        </form>
+      )}
+      {(mode === "pause" || mode === "close") && item && (
         <form
           aria-label={mode === "pause" ? "Fall pausieren" : "Fall abschliessen"}
           action={(f) => {

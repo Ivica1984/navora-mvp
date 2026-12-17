@@ -20,6 +20,8 @@ declare
   mo     boolean;
   tk     uuid;
   new_iv tstzrange;
+  pause  jsonb;
+  free   boolean := false;
 begin
   if uid is null then
     return jsonb_build_object('result', 'rejected', 'reason', 'not_team_member');
@@ -30,6 +32,11 @@ begin
     return jsonb_build_object('result', 'duplicate');
   end if;
 
+  -- PAUSE-MOVE (CGR-386, ADR-268): before the visit row, so a pause or a new end of its case is stored or still waits. It is
+  -- the first lock of this command. Moves share it and never wait for each other.
+  perform private.lock_case_pause(w.case_id, false) from public.care_visits w
+    where w.id = p_visit_id and w.case_id is not null
+      and private.is_org_member(w.organization_id) and private.is_team_member(w.team_id);
   select * into v from public.care_visits where id = p_visit_id for update;
   -- BK-E1B-M (CGR-249): a visit written from a take is never moved or re-dated by a person command.
   if found and v.order_take_id is not null
@@ -42,6 +49,18 @@ begin
      or not private.is_org_member(v.organization_id) or not private.is_team_member(v.team_id) then
     perform private.end_command('rejected');
     return jsonb_build_object('result', 'rejected', 'reason', 'not_team_member');
+  end if;
+  -- PAUSE-MOVE (CGR-386, ADR-268): never to a day on which the case is paused; one refusal row, nothing moves. An ok move to
+  -- a day after the pause, or on a case that runs again, ends the suspension, so «ok» is true for the nurse.
+  if v.case_id is not null then
+    pause := private.case_pause_on(v.case_id, p_visit_date);
+    if pause ->> 'state' = 'paused' then
+      perform private.write_visit_refusal(v, 'reschedule_visit', 'case_paused');
+      perform private.end_command('rejected');
+      return jsonb_build_object('result', 'rejected', 'reason', 'case_paused',
+                                'expected_end', pause -> 'expected_end', 'end_passed', pause -> 'end_passed');
+    end if;
+    free := v.suspended_at is not null and pause ->> 'state' = 'free';
   end if;
   if coalesce(v.planned_minutes_a, 0) + coalesce(v.planned_minutes_b, 0) + coalesce(v.planned_minutes_c, 0)
      > extract(epoch from (p_time_end - p_time_start)) / 60 then
@@ -73,7 +92,9 @@ begin
   absent := v.status = 'planned'
             and v.visit_date < (private.at_zurich(private.now()))::date
             and private.visit_responsible_absent(v.id);
-  update public.care_visits set visit_date = p_visit_date, time_start = p_time_start, time_end = p_time_end
+  update public.care_visits set visit_date = p_visit_date, time_start = p_time_start, time_end = p_time_end,
+    suspended_at = case when free then null else suspended_at end,
+    suspended_by = case when free then null else suspended_by end
   where id = v.id returning * into v;
 
   -- VIS2-4 (ADR-121): what the form showed, on this command's audit row only.
@@ -82,7 +103,10 @@ begin
   perform set_config('navora.member_overlap_shown', coalesce(p_member_overlap_shown::text, ''), true);
   insert into public.visit_plan_changes (organization_id, visit_id, case_id, team_id, change, before, after, reason, actor_id,
                                          responsible_absent)
-  values (v.organization_id, v.id, v.case_id, v.team_id, 'moved', before, private.visit_slot_json(v), why, uid, absent);
+  values (v.organization_id, v.id, v.case_id, v.team_id, 'moved',
+          before || case when free then '{"suspended": true}'::jsonb else '{}'::jsonb end,
+          private.visit_slot_json(v) || case when free then '{"suspended": false}'::jsonb else '{}'::jsonb end,
+          why, uid, absent);
   perform set_config('navora.overlap_shown', '', true);
   perform set_config('navora.member_overlap_shown', '', true);
 
@@ -138,4 +162,4 @@ $function$;
 revoke all on function public.reschedule_visit(p_visit_id uuid, p_visit_date date, p_time_start time without time zone, p_time_end time without time zone, p_reason text, p_idempotency_key uuid, p_overlap_shown boolean, p_member_overlap_shown boolean) from public, anon, authenticated, service_role;
 grant execute on function public.reschedule_visit(p_visit_id uuid, p_visit_date date, p_time_start time without time zone, p_time_end time without time zone, p_reason text, p_idempotency_key uuid, p_overlap_shown boolean, p_member_overlap_shown boolean) to authenticated;
 grant execute on function public.reschedule_visit(p_visit_id uuid, p_visit_date date, p_time_start time without time zone, p_time_end time without time zone, p_reason text, p_idempotency_key uuid, p_overlap_shown boolean, p_member_overlap_shown boolean) to service_role;
-comment on function public.reschedule_visit(p_visit_id uuid, p_visit_date date, p_time_start time without time zone, p_time_end time without time zone, p_reason text, p_idempotency_key uuid, p_overlap_shown boolean, p_member_overlap_shown boolean) is 'J3: moves a planned visit with a reason. ABS1-C4: a move into the absence of its responsible member is not refused; the visit is released (fixed text Abwesenheit) and returns {result, visit_id, released: true, flags}. ABS1-C5: when the visit would still name a member absent at its interval (a date the release rule does not cover, i.e. before today), the move is refused with responsible_absent and nothing is written. AN2 / CGR-35: a past planned visit whose responsible member is recorded absent at its interval is moved with responsible_absent = true on its moved row (server side). VIS2 (ADR-121): p_overlap_shown (what the form showed) is recorded as overlap_shown on the moved audit row; an ok result carries overlap (the server''s check). Never refused for an overlap. PLAN3-16 (ADR-161): p_member_overlap_shown is recorded as member_overlap_shown on the moved audit row; an ok result carries member_overlap (yes/no, any team). Never refused for it. BK-e1b / CGR-249: a visit written from a take (order_take_id) is refused with take_visit; the way out is the release (CGR-242). BK-e1b / CGR-252: a take_visit refusal writes one audit row (outcome take_visit, no key). HD-3s-F2-F1 (CGR-289 (c), ADR-230): a move into the window of a live take of its responsible or covering person (pause included) is refused with reason member_take_window and the take named (work date, blocks, the home only within its own team); one refusal row, nothing moves.';
+comment on function public.reschedule_visit(p_visit_id uuid, p_visit_date date, p_time_start time without time zone, p_time_end time without time zone, p_reason text, p_idempotency_key uuid, p_overlap_shown boolean, p_member_overlap_shown boolean) is 'J3: moves a planned visit with a reason. ABS1-C4: a move into the absence of its responsible member is not refused; the visit is released (fixed text Abwesenheit) and returns {result, visit_id, released: true, flags}. ABS1-C5: when the visit would still name a member absent at its interval (a date the release rule does not cover, i.e. before today), the move is refused with responsible_absent and nothing is written. AN2 / CGR-35: a past planned visit whose responsible member is recorded absent at its interval is moved with responsible_absent = true on its moved row (server side). VIS2 (ADR-121): p_overlap_shown (what the form showed) is recorded as overlap_shown on the moved audit row; an ok result carries overlap (the server''s check). Never refused for an overlap. PLAN3-16 (ADR-161): p_member_overlap_shown is recorded as member_overlap_shown on the moved audit row; an ok result carries member_overlap (yes/no, any team). Never refused for it. BK-e1b / CGR-249: a visit written from a take (order_take_id) is refused with take_visit; the way out is the release (CGR-242). BK-e1b / CGR-252: a take_visit refusal writes one audit row (outcome take_visit, no key). HD-3s-F2-F1 (CGR-289 (c), ADR-230): a move into the window of a live take of its responsible or covering person (pause included) is refused with reason member_take_window and the take named (work date, blocks, the home only within its own team); one refusal row, nothing moves. PAUSE-MOVE (CGR-386, ADR-268): a move to a day on which its case is paused (today to the expected end; every day from today without an end or after a passed one) is refused with case_paused, expected_end and end_passed; one refusal row, nothing moves. An ok move to a day after the pause or on an active case ends the suspension (before/after carry suspended).';
