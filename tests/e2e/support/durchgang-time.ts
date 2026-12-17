@@ -2,16 +2,19 @@
 // Playwright import, unit-tested in tests/unit/bd2-durchgang-time.test.ts. The seed, the app and the run share one
 // Europe/Zurich calendar day (ADR-068, ADR-113); CI's clock runs in UTC.
 
+// One formatter each for all calls: building one costs far more than using it (SMK-P3-WINDOW-F1).
+const ZURICH_DAY = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Zurich" });
+const ZURICH_WALL = new Intl.DateTimeFormat("de-CH", { timeZone: "Europe/Zurich", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
 /** A Europe/Zurich calendar day as yyyy-mm-dd, `offset` days from the day of `nowMs`. */
 export function zurichDay(nowMs: number = Date.now(), offset = 0): string {
-  const [y, m, d] = new Date(nowMs).toLocaleDateString("sv-SE", { timeZone: "Europe/Zurich" }).split("-").map(Number);
+  const [y, m, d] = ZURICH_DAY.format(new Date(nowMs)).split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + offset)).toISOString().slice(0, 10);
 }
 
 /** Swiss wall-clock time "HH:MM" (24 h) of an instant. */
 export function zurichWall(ms: number): string {
-  return new Intl.DateTimeFormat("de-CH", { timeZone: "Europe/Zurich", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
-    .format(new Date(ms));
+  return ZURICH_WALL.format(new Date(ms));
 }
 
 /** Minutes since Zurich midnight of an instant. */
