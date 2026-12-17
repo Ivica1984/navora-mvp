@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   ASSESSMENT_MINUTES,
   CARE_MINUTES,
@@ -145,6 +145,28 @@ describe("INTERNAL_CODE (uxa G-6)", () => {
     for (const s of ["D-18", "siehe CR-029", "CGR-176 (1)", "SIG-2"]) expect(s).toMatch(INTERNAL_CODE);
     for (const s of ["Basel-Stadt", "A 45 min", "KVG", "Testlauf: simulierte Einsatzdauer", "CHF 12.00", "BD-2"]) {
       expect(s).not.toMatch(INTERNAL_CODE);
+    }
+  });
+});
+
+// SMK-P3-WINDOW-F1 (PO 2026-12-17 on #2623): building an Intl formatter is far dearer than using one. These helpers built
+// one per call, so the test over every start minute of path 3's window ran at its 5 s limit and turned `app` red.
+// Counted, not timed: the result does not depend on the runner.
+describe("the Zurich clock helpers share their formatters", () => {
+  it("no call builds a formatter", () => {
+    const Real = Intl.DateTimeFormat;
+    const built = vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function (...args: ConstructorParameters<typeof Real>) {
+      return new Real(...args);
+    } as unknown as typeof Real);
+    const localised = vi.spyOn(Date.prototype, "toLocaleDateString");
+    try {
+      const ms = Date.parse("2026-07-01T22:30:00Z");
+      expect([zurichDay(ms), zurichDay(ms, 1), zurichWall(ms), zurichMinuteOfDay(ms)]).toEqual(["2026-07-02", "2026-07-03", "00:30", 30]);
+      expect(built).not.toHaveBeenCalled();
+      expect(localised).not.toHaveBeenCalled();
+    } finally {
+      built.mockRestore();
+      localised.mockRestore();
     }
   });
 });
