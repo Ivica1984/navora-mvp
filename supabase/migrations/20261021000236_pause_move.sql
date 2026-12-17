@@ -463,7 +463,8 @@ AS $function$
     union all
     -- C1: pause, resume, close, reopen of the case.
     select 'case_' || l.kind, l.id::text, l.created_at, null, null, private.member_code(k.team_id, l.actor_id, p_user),
-           jsonb_build_object('reason_code', l.reason_code, 'note', l.note, 'expected_end', l.expected_end, 'previous_end', l.previous_end)
+           jsonb_build_object('reason_code', l.reason_code, 'note', l.note, 'expected_end', l.expected_end)
+             || case when l.previous_end is null then '{}'::jsonb else jsonb_build_object('previous_end', l.previous_end) end  -- PAUSE-MOVE: only on pause_extended
     from case_ok k join public.case_lifecycle_events l on l.case_id = k.case_id and l.organization_id = k.organization_id
     where l.created_at > k.since_at
     union all
