@@ -45,10 +45,10 @@ const seedOffer = (title: string) => asOwner(`
   insert into public.matching_requests (organization_id, id, created_at, case_id, request_title, region, urgency, required_services, status)
   values ('${ORG_A}', '${OFFER}', private.now(), '${OFFER_CASE}', '${title}', 'Basel-Stadt', 'niedrig', array['Grundpflege'], 'open')`);
 
-/** One open referral without a stored urgency: «Dringlichkeit fehlt» is the widest label the badge can show. */
+/** One open referral. A referral always has a stored urgency (partner_requests_order_shape), so «niedrig» is the widest label. */
 const seedRequest = (title: string) => asOwner(`
   insert into public.partner_requests (organization_id, id, created_at, partner_name, partner_type, region, city, urgency, request_title, need_summary, status)
-  values ('${ORG_A}', '${REQUEST}', private.now(), 'Testpartner Breite', 'Spital', 'Basel-Stadt', 'Teststadt', null, '${title}', 'Synthetischer Bedarf', 'open')`);
+  values ('${ORG_A}', '${REQUEST}', private.now(), 'Testpartner Breite', 'Spital', 'Basel-Stadt', 'Teststadt', 'niedrig', '${title}', 'Synthetischer Bedarf', 'open')`);
 
 const seedVisit = (status: string) => asOwner(`
   insert into public.care_visits (organization_id, id, created_at, case_id, team_id, visit_date, time_start, time_end,
@@ -112,7 +112,7 @@ test.describe("TEAM-WIDTH-390-F1: texts stay inside their card on a narrow phone
 
   for (const [view, email, seed, label] of [
     ["/team", "pflege.test@navora.test", seedOffer, "niedrig"],
-    ["/intake", "ops.test@navora.test", seedRequest, "Dringlichkeit fehlt"],
+    ["/intake", "ops.test@navora.test", seedRequest, "niedrig"],
   ] as const) {
     test(`${view} at 320 px: «${LONG_WORD}» beside «${label}»`, async ({ page }) => {
       seed(LONG_WORD);
