@@ -12,3 +12,15 @@ export type SignInState = { error: string | null };
 
 /** One message for every failure, so the form does not reveal which accounts exist. */
 export const SIGN_IN_FAILED = "Anmeldung fehlgeschlagen. Bitte Zugangsdaten prüfen.";
+
+/** SIGN-IN-WAIT: how often «Erneut laden» on /start did not find her start page either. */
+export type StartState = { failed: number };
+
+// Wording PROPOSED by `eng`; `uxa` decides at the gate. No cause is named, because the app does not know it.
+export const START_NOT_LOADED = {
+  signedIn: "Du bist angemeldet.",
+  line: "Deine Startseite konnte nicht geladen werden.",
+  again: "Auch dieses Mal konnte sie nicht geladen werden.",
+  reload: "Erneut laden",
+  loading: "Wird geladen …",
+} as const;

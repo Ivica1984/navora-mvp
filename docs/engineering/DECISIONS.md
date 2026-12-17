@@ -5622,3 +5622,37 @@ After her own tap on a reload or a link, a line above the tab bar offers «Hier 
 - The guard of ADR-265 did not see an empty answer that contains `null`. Now it does. It found one more silent place: the line «Zu bestätigen: Bedarfsabklärung» on `/field` (in the list for READ-HONEST-REST).
 
 **Cost.** No extra read. **Way back.** Revert the commit; no migration, no stored data. **AI label:** no model; a fixed rule.
+
+### ADR-267 — SIGN-IN-WAIT: after the password she is led on within a limit, and never to a guessed page (PROPOSED, `eng` 2026-12-17, branch `feature/sign-in-wait`; contract approved by `po` 2026-12-17 06:46 on #2623; gates `uxa`, `cra`)
+
+**Problem.** After a correct password, the sign-in waited without a limit for her open invitations and for her role (154.6 s once on staging, smoke window 57). When the role could not be read, it opened «Ausnahmen» without a word, also for a nurse. The start address `/` read and guessed in the same way (probe #2738).
+
+**Decision.**
+1. **Invitations: at most 5 s.** The call is not cancelled. It may still finish, and accepting twice changes nothing (0035).
+2. **Her start page: at most 8 s** for all its reads together (roles, client account, home). Then the reads are cancelled.
+3. **Not known is not guessed.** After a failed or missing answer she gets `/start`: «Du bist angemeldet. Deine Startseite konnte nicht geladen werden.», with «Erneut laden» and «Abmelden». «Erneut laden» repeats both steps.
+
+| Her invitations | Her start page | She gets |
+|---|---|---|
+| any result | a role, a client account or a home was read | her page, as today |
+| answered | read, nothing assigned | «Ausnahmen», as today |
+| failed or no answer | read, nothing assigned | `/start`: an invitation may still be open |
+| refused (42501) | failed or no answer | the protected page that says «Zugang beendet» (LEAVE1-6) |
+| otherwise | failed or no answer | `/start` |
+
+4. **`/start` stands outside the protected layout.** Menu and access check read the database without a limit, so the page would hang exactly when it is needed. It reads nothing, shows no data, and the proxy still asks for a session.
+5. **`/`, and `/login` for somebody who is signed in, use the same reads and limits.** They accept no invitation: opening a page never writes.
+
+**Not chosen**
+- Let `/start` try again by itself: more load on a database that does not answer.
+- Offer links to «Mein Tag» or «Ausnahmen» there: the app does not know which one is hers.
+- Read the role while the invitations are still open: she could land on the fallback although the invitation gives her a role a moment later.
+
+**Access and data.** No right, policy, command, table or audit changes. The target still never comes from the request. New log code `NO_ANSWER` for the two existing events; no name, no address.
+
+**Limits**
+- The password check itself, the session check before `/`, and the menu and access check of the next page still have no limit (AUT-401, READ-HONEST-REST).
+- A second invitation of somebody who already has a page is accepted at her next sign-in. Before real persons this needs a repeat (`po`, 2026-12-17).
+- Somebody with nothing assigned who opens `/` herself still gets «Ausnahmen», also when an invitation is open.
+
+**Cost.** No extra read. **Way back.** Revert the commit; no migration, no stored data. **AI label:** no model; a fixed rule.

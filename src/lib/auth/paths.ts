@@ -9,6 +9,8 @@ export const LOGIN_PATH = "/login";
 export const HOME_PATH = "/operations";
 /** The nurse's day view (F1). */
 export const FIELD_PATH = "/field";
+/** SIGN-IN-WAIT: signed in, but her start page is not known. Needs a session like every route that is not public. */
+export const START_PATH = "/start";
 
 /**
  * Landing page after sign-in, derived from the user's organisation roles
