@@ -6,6 +6,12 @@
 // (Phase A); no PDF, no payment (R-12). Every function is a fixed rule; no AI model.
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import NotLoaded from "@/components/feedback/NotLoaded";
+import { INVOICE_DRAFTS_NOT_LOADED, PRICES_NOT_LOADED } from "@/features/team/section-reads";
+import { useLastLoaded } from "@/lib/ui/use-last-loaded";
+import { SavedActLine } from "@/components/feedback/PartNotLoaded";
+import { useRenderMarker } from "@/lib/ui/write-guard";
+import { markSavedAct, useSavedAct } from "@/lib/ui/saved-act";
 import type { TeamInvoiceRow, TeamPriceRow } from "@/features/invoices/queries";
 import { rebuildTeamInvoiceDraft, sendTeamInvoiceDraft, setTeamPrice } from "@/features/invoices/commands";
 import {
@@ -31,23 +37,34 @@ function day(iso: string | null) {
   return `${d}.${m}.${y}`;
 }
 
-export default function InvoiceDraftsSection({ rows, prices = [] }: { rows: TeamInvoiceRow[]; prices?: TeamPriceRow[] }) {
+/** TEAM-DEGRADE 2 (ADR-266): null = could not be read. Each draft carries its own price (0156), so it can be sent without the list of prices. */
+export default function InvoiceDraftsSection({ rows, prices = [] }: { rows: TeamInvoiceRow[] | null; prices?: TeamPriceRow[] | null }) {
+  // The price forms are hidden, not removed, so a price she is typing is still there once the prices are read again.
+  const priceForms = useLastLoaded(prices) ?? [];
+  const savedDraft = useSavedAct("invoice-drafts", rows === null);
+  const savedPrice = useSavedAct("team-prices", prices === null);
   return (
     <section aria-labelledby="invoice-drafts-heading" className="grid gap-3" data-testid="invoice-drafts">
       <h2 id="invoice-drafts-heading" className="text-lg font-bold">Rechnungsentwürfe</h2>
       <p data-testid="invoice-label" className="rounded-lg border border-amber-400 bg-amber-50 p-2 text-xs font-semibold text-amber-950">
         {INVOICE_LABEL}
       </p>
-      {prices.map((p) => (
-        <TeamPriceForm key={p.team_id} price={p} />
-      ))}
-      {rows.length === 0 && (
+      <SavedActLine act={savedDraft} />
+      <SavedActLine act={savedPrice} />
+      <NotLoaded testId="invoices-unavailable"
+        lines={[...(rows === null ? [INVOICE_DRAFTS_NOT_LOADED] : []), ...(prices === null ? [PRICES_NOT_LOADED] : [])]} />
+      <div className={prices === null ? "hidden" : "contents"}>
+        {priceForms.map((p) => (
+          <TeamPriceForm key={p.team_id} price={p} />
+        ))}
+      </div>
+      {rows?.length === 0 && (
         <p className="rounded-2xl border border-dashed border-emerald-900/20 bg-white/70 p-4 text-sm">
           Noch kein Rechnungsentwurf. Er entsteht von selbst, sobald ein Bericht einer übernommenen Schicht unterschrieben ist.
         </p>
       )}
       <ul className="grid gap-3" aria-label="Rechnungsentwürfe">
-        {rows.map((r) => (
+        {(rows ?? []).map((r) => (
           <li key={r.id}>
             <InvoiceDraftCard row={r} />
           </li>
@@ -74,7 +91,10 @@ function InvoiceDraftCard({ row }: { row: TeamInvoiceRow }) {
     setBusy(false);
     if (!res.ok) setError(res.error ?? "Nicht gespeichert.");
     if (!res.ok) router.refresh(); // FIELD-57014a reload-after-failure: no action render came back
-    else guard.committed(tap, act);
+    else {
+      guard.committed(tap, act);
+      markSavedAct("invoice-drafts", act, tap);
+    }
   }
 
   const refused = row.state === "refused";
@@ -137,6 +157,7 @@ function TeamPriceForm({ price }: { price: TeamPriceRow }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const marker = useRenderMarker() ?? null;
   const inputId = `team-price-${price.team_id}`;
 
   async function save(form: FormData) {
@@ -149,6 +170,7 @@ function TeamPriceForm({ price }: { price: TeamPriceRow }) {
     setMessage(null);
     const res = await setTeamPrice({ teamId: price.team_id, price: value, idempotencyKey: crypto.randomUUID() });
     setBusy(false);
+    if (res.ok) markSavedAct("team-prices", "Stundenpreis", marker);
     setMessage(res.ok ? { kind: "ok", text: "Preis gespeichert. Er gilt für Schichten, die ihr ab jetzt übernehmt." } : { kind: "error", text: res.error });
     if (!res.ok) router.refresh(); // FIELD-57014a reload-after-failure: no action render came back
   }

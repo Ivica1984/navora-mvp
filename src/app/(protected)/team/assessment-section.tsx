@@ -15,6 +15,7 @@ import {
   formatDate,
   instrumentLabel,
   prefillInstrumentId,
+  assessmentPlace,
   recordAnchor,
   REFERENCE_HINT,
   supersedeFirstLine,
@@ -31,6 +32,10 @@ import { ErrorText } from "./error-text";
 import { WRITE_ACT } from "@/features/field/write-acts";
 import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 import { useHydrated } from "@/lib/ui/use-hydrated";
+import PartNotLoaded from "@/components/feedback/PartNotLoaded";
+import { useLastLoaded } from "@/lib/ui/use-last-loaded";
+import { markSavedAct, useSavedAct } from "@/lib/ui/saved-act";
+import { ASSESSMENTS_NOT_LOADED, FORM_KEPT, INSTRUMENTS_NOT_LOADED } from "@/features/team/section-reads";
 
 type Member = { user_id: string; qualification: string | null; me: boolean; name?: string | null };
 
@@ -52,14 +57,18 @@ function textOrNull(v: FormDataEntryValue | null): string | null {
 /** ASM1-10: current assessment, history with superseded records marked, a form to record and to supersede. */
 export default function AssessmentSection({
   caseId,
-  view,
-  instruments,
+  view: loadedView,
+  unavailable = false,
+  instruments: loadedInstruments,
   members,
   canVoid = false,
 }: {
   caseId: string;
   view: CaseAssessments | null;
-  instruments: Instrument[];
+  /** TEAM-DEGRADE 2 (ADR-266, `cra` 2026-12-16): the records could not be read: never «Noch keine …», and no act. */
+  unavailable?: boolean;
+  /** null: the list could not be read; the records stay, only recording and replacing are unavailable. */
+  instruments: Instrument[] | null;
   members: Member[];
   /** ASM1-C6 (6): offered to a registered nurse of the team (provisional set; the database decides). */
   canVoid?: boolean;
@@ -70,27 +79,43 @@ export default function AssessmentSection({
   const [pending, setPending] = useState(false);
   // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
   const guard = useWriteGuard();
+  const [voiding, setVoiding] = useState<string | null>(null);
+  // TEAM-DEGRADE 2: a form that is already open keeps her entries when a later read fails; it cannot be sent meanwhile.
+  const lastView = useLastLoaded(loadedView);
+  const instruments = useLastLoaded(loadedInstruments) ?? [];
+  const view = unavailable ? (voiding !== null ? lastView : null) : loadedView;
+  const noRecording = unavailable || loadedInstruments === null;
   const records = view?.records ?? [];
+  const savedAct = useSavedAct(assessmentPlace(caseId), unavailable);
   // ASM1-C6 (3): each voided record as the void only (the reader returns no field of it).
   const voided = view?.voided_records ?? [];
-  const [voiding, setVoiding] = useState<string | null>(null);
   const current = currentRecord(view);
   const nurses = members.filter((m) => m.qualification === "registered_nurse");
   const historyRef = useRef<HTMLDetailsElement>(null);
+  const failedBefore = useRef(false);
 
   // ASM1-C1: the "Zu bestätigen" link on /field jumps to a record; when that record sits in the closed history, open it.
   useEffect(() => {
     const target = typeof window === "undefined" ? "" : window.location.hash.slice(1);
     const el = historyRef.current;
+    if (unavailable) {
+      failedBefore.current = true;
+      return;
+    }
+    // TEAM-DEGRADE 2: the link found no record while the read failed; go there once it is read.
+    if (target && failedBefore.current && records.some((r) => r.current && recordAnchor(r.id) === target)) document.getElementById(target)?.scrollIntoView();
+    failedBefore.current = false;
     if (!target || !el) return;
     if (el.querySelector(`[id="${CSS.escape(target)}"]`)) {
       el.open = true;
       document.getElementById(target)?.scrollIntoView();
     }
-  }, [records.length]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per new number of records or after a failed read, not per render
+  }, [records.length, unavailable]);
 
   async function submit(form: FormData) {
     if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
+    if (noRecording) return;
     setPending(true);
     setError(null);
     const tap = guard.tap();
@@ -115,7 +140,9 @@ export default function AssessmentSection({
       setError(result.error);
       return;
     }
-    guard.committed(tap, mode?.kind === "supersede" ? WRITE_ACT.assessmentReplace : WRITE_ACT.assessment);
+    const act = mode?.kind === "supersede" ? WRITE_ACT.assessmentReplace : WRITE_ACT.assessment;
+    guard.committed(tap, act);
+    markSavedAct(assessmentPlace(caseId), act, tap);
     setMode(null);
   }
 
@@ -131,6 +158,7 @@ export default function AssessmentSection({
       return;
     }
     guard.committed(tap, WRITE_ACT.assessmentConfirm);
+    markSavedAct(assessmentPlace(caseId), WRITE_ACT.assessmentConfirm, tap);
   }
 
   const prefill = mode?.kind === "supersede" ? mode.record : null;
@@ -185,7 +213,7 @@ export default function AssessmentSection({
           </p>
         )}
         <div className="mt-1 flex flex-wrap gap-2">
-          {r.assessor_is_me && r.state === "unconfirmed" && !r.superseded_by && (
+          {!unavailable && r.assessor_is_me && r.state === "unconfirmed" && !r.superseded_by && (
             <button
               type="button"
               disabled={pending || guard.blocked || !hydrated} aria-describedby={guard.describedBy}
@@ -195,7 +223,7 @@ export default function AssessmentSection({
               Als abklärende Pflegefachperson bestätigen
             </button>
           )}
-          {!r.superseded_by && (
+          {!noRecording && !r.superseded_by && (
             <button
               type="button"
               onClick={() => setMode({ kind: "supersede", record: r })}
@@ -206,7 +234,7 @@ export default function AssessmentSection({
             </button>
           )}
           {/* ASM1-C6 (`uxa` 15:50): beside "Korrigieren (ersetzen)" on a record that is not superseded. */}
-          {canVoid && !r.superseded_by && voiding !== r.id && (
+          {canVoid && !unavailable && !r.superseded_by && voiding !== r.id && (
             <button
               type="button"
               onClick={() => setVoiding(r.id)}
@@ -217,7 +245,8 @@ export default function AssessmentSection({
             </button>
           )}
         </div>
-        {voiding === r.id && <AssessmentVoidForm recordId={r.id} onClose={() => setVoiding(null)} guard={guard} />}
+        {voiding === r.id && <AssessmentVoidForm recordId={r.id} onClose={() => setVoiding(null)} guard={guard} held={unavailable}
+          onSaved={(tap) => markSavedAct(assessmentPlace(caseId), WRITE_ACT.assessmentVoid, tap)} />}
       </li>
     );
   }
@@ -226,8 +255,9 @@ export default function AssessmentSection({
     <section aria-label="Bedarfsabklärung" data-ref="ASM1" className="mt-3 rounded-xl bg-stone-50 p-2 text-sm">
       <h4 className="text-xs font-bold uppercase tracking-wide text-secondary">Bedarfsabklärung</h4>
       {/* UX2-30 (6) (uxa UXR-63): with no current record, the one fact she needs comes first, before the closed history; ASM1-C6 (3): voided records count as history. */}
-      {current === null && (records.length > 0 || voided.length > 0) && <p className="text-xs text-secondary">Keine aktuelle Bedarfsabklärung.</p>}
-      {records.length === 0 && voided.length === 0 ? (
+      {unavailable && <PartNotLoaded testId="assessments-unavailable" text={ASSESSMENTS_NOT_LOADED} saved={savedAct} hint={(mode !== null || voiding !== null) && FORM_KEPT} />}
+      {!unavailable && current === null && (records.length > 0 || voided.length > 0) && <p className="text-xs text-secondary">Keine aktuelle Bedarfsabklärung.</p>}
+      {records.length === 0 && voided.length === 0 ? !unavailable && (
         <p className="italic text-secondary">Noch keine Bedarfsabklärung erfasst.</p>
       ) : (
         <>
@@ -251,7 +281,8 @@ export default function AssessmentSection({
       {/* UX2-30 (3) (UXR-58): the screen's one error line (UX2-14 changes it in one place). */}
       <ErrorText message={error} testId="assessment-error" />
       <WriteCommittedLine guard={guard} />
-      {mode === null ? (
+      {!unavailable && loadedInstruments === null && <PartNotLoaded testId="instruments-unavailable" text={INSTRUMENTS_NOT_LOADED} hint={mode !== null && FORM_KEPT} />}
+      {mode === null ? !noRecording && (
         <button type="button" onClick={() => setMode({ kind: "new" })} disabled={guard.blocked} aria-describedby={guard.describedBy} className="mt-1 min-h-11 px-2 font-semibold underline disabled:opacity-60">
           Bedarfsabklärung erfassen
         </button>
@@ -348,7 +379,7 @@ export default function AssessmentSection({
             </label>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <button type="submit" disabled={pending || guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+            <button type="submit" disabled={pending || guard.blocked || noRecording} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
               {mode.kind === "supersede" ? "Ersatz speichern" : "Bedarfsabklärung speichern"}
             </button>
             <button type="button" onClick={() => setMode(null)} className="min-h-11 rounded-lg border border-stone-300 font-semibold">

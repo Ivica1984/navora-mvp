@@ -70,20 +70,26 @@ async function signIn(page: Page) {
 const logged = (fn: string) =>
   output.split("\n").filter((l) => l.includes('"db.no_answer"') && l.includes(`"op":"${fn}"`)).map((l) => JSON.parse(l).code);
 
-for (const [path, fn] of [["/team", "team_case_assessments"], ["/field", "field_visits"]] as const) {
-  test(`${path}: one lost connection of ${fn} shows the page, a second loss the error page`, async ({ page }) => {
+// TEAM-DEGRADE 2 (ADR-266): the assessments no longer take /team away, so after a second loss the page stays and names them.
+// `team_cases` stands for the reads of /team that still do.
+for (const [path, fn, after] of [
+  ["/team", "team_cases", "route-error"], ["/team", "team_case_assessments", "case-parts-unavailable"], ["/field", "field_visits", "route-error"],
+] as const) {
+  test(`${path}: one lost connection of ${fn} shows the page, a second loss ${after === "route-error" ? "the error page" : "what is missing"}`, async ({ page }) => {
     await signIn(page);
 
     setDrop(fn, 1);
     await page.goto(`${APP}${path}`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByTestId("route-error")).toHaveCount(0);
+    await expect(page.getByTestId(after)).toHaveCount(0);
     expect(calls).toBeGreaterThanOrEqual(2); // the dropped call and its repeat
     await expect.poll(() => logged(fn)).toEqual(["REPEAT_OK"]);
 
     setDrop(fn, Number.POSITIVE_INFINITY);
     await page.goto(`${APP}${path}`);
-    await expect(page.getByTestId("route-error")).toBeVisible();
+    await expect(page.getByTestId(after)).toBeVisible();
+    if (after !== "route-error") await expect(page.getByTestId("route-error")).toHaveCount(0);
     await expect.poll(() => logged(fn)).toContain("REPEAT_LOST");
     expect(logged(fn)).not.toContain("REPEAT_OK");
   });

@@ -32,6 +32,7 @@ function findings(path: string, text = readFileSync(path, "utf8")): Finding[] {
     return (ts.isArrayLiteralExpression(e) && e.elements.length === 0) ||
       (ts.isObjectLiteralExpression(e) && e.properties.every((p) => ts.isPropertyAssignment(p) && isEmpty(p.initializer))) ||
       e.kind === ts.SyntaxKind.FalseKeyword ||
+      (e.kind === ts.SyntaxKind.NullKeyword && ts.isPropertyAssignment(e.parent)) || // `{ count: 0, firstId: null }`
       (ts.isNumericLiteral(e) && e.text === "0") ||
       (ts.isStringLiteral(e) && e.text === "") ||
       (ts.isNewExpression(e) && !e.arguments?.length);
@@ -82,6 +83,7 @@ const ALLOWED: Record<Kind, Allowed> = {
     "field#getOpenTeamOfferCount": [1, "the line on /field is only a pointer; the offers themselves are on /team, which says when they fail"],
     "home-plan#getMyInstitutions": [1, `${REST}/heim says «Ihr Zugang ist keinem Heim zugeordnet.»`],
     "home-plan#getOrderChoices": [1, `${REST}the choices for an order on /heim are empty`],
+    "assessment#getMyAssessmentsToConfirm": [1, `${REST}the line «Zu bestätigen: Bedarfsabklärung» is missing on /field without a word; /team shows the records`],
     "quality#getQualityEventTypes": [1, `${REST}the list is empty until it is approved (D-16); question for cra at the gate of TEAM-DEGRADE 1`],
     "invoices#getTakeInvoiceStates": [1, "display only: the line on the card of /field is left out, nothing is claimed"],
     "contract-end#getLeaverOpenReports": [1, "her entry is left out of the map; the page then says «Offene Berichte konnten nicht geladen werden.»"],
@@ -105,6 +107,14 @@ const ALLOWED: Record<Kind, Allowed> = {
   },
   null: {
     "admission#getAdminAdmissions": [1, `${REST}the admission section and the contract controls are missing on /admin without a word`],
+    "assessment#getAssessmentInstruments": [1, "/team says so and offers no recording (TEAM-DEGRADE 2)"],
+    "assessment#getTeamCaseAssessments": [1, "every case card of /team says so and offers no act (TEAM-DEGRADE 2)"],
+    "billing#getBillingPreview": [1, "/team and /operations say so (TEAM-DEGRADE 2)"],
+    "gp#getGpNotices": [1, "every case card of /team says so (TEAM-DEGRADE 2)"],
+    "invoices#getMyTeamInvoiceDrafts": [1, "the section on /team says so (TEAM-DEGRADE 2)"],
+    "invoices#getMyTeamPrices": [1, "the section on /team says so (TEAM-DEGRADE 2)"],
+    "lifecycle#getCaseLifecycle": [1, "every case card of /team and its list of closed cases say so (TEAM-DEGRADE 2)"],
+    "team#getContinuity": [1, "every case card of /team and /operations say so (TEAM-DEGRADE 2)"],
     "ai#getOpenSuggestionCount": [1, "the link reads plain «Vorschläge», without a number"],
     "ai#getPlanTeamMeasures": [1, "both pages say so"],
     "ai#getStopMeasures": [1, "the page says «Die Zahlen konnten nicht geladen werden.»"],
@@ -146,6 +156,7 @@ describe("a read function says when it failed (AUT-399, ADR-265)", () => {
     const probe = (body: string) => findings("x-queries.ts", `export async function f() { ${body} }`).map((f) => f.kind);
     expect(probe("if (r.error) { log(); return []; } return r.data;")).toEqual(["empty"]);
     expect(probe("if (error) { return { lines: [], members: [] }; } return data;")).toEqual(["empty"]);
+    expect(probe("if (error) { return { count: 0, firstId: null }; } return data;")).toEqual(["empty"]);
     expect(probe("return r.error ? ([] as Row[]) : r.data;")).toEqual(["empty"]);
     expect(probe("if (error) log(); return data ?? [];")).toEqual(["continue"]);
     expect(probe("try { await g(); } catch (e) { log(e); }")).toEqual(["continue"]);

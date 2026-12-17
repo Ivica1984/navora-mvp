@@ -30,8 +30,9 @@ type SelectedEntity = { type: "team"; id: string };
 type OperationsClientProps = {
   dashboard: OperationsDashboard;
   holds: OpenHold[];
-  continuity: ContinuityRow[];
-  billing: BillingPreviewRow[];
+  /** TEAM-DEGRADE 2: null = could not be read; the panel says so and the page stays. */
+  continuity: ContinuityRow[] | null;
+  billing: BillingPreviewRow[] | null;
   month: string;
   lifecycle: CaseLifecycle[];
   /** SIG1: P1 safety signals delivered to Operations (fallback or untaken), or that they could not be read (S-1). */
