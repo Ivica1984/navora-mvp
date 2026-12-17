@@ -11,7 +11,9 @@ AS $function$
   -- FIELD-SINCE-FAST: the teams of p_user are read once per call, not once per row. The person is the parameter, not
   -- the signed-in user: record_handover_shown passes the actor of the visit event.
   with card as materialized (
-    select v.id, v.organization_id, v.case_id, v.team_id, c.assigned_team_id, r.since_at,
+    select v.id, v.organization_id, v.case_id, v.team_id, c.assigned_team_id, r.since_at as rule_at,
+           -- FIELD-DEGRADE-1a: read from here on; the last step keeps of the time before rule_at only what she missed.
+           least(r.since_at, private.handover_missed_from(v.id, p_user)) as since_at,
            array(select m.team_id from public.team_memberships m where m.user_id = p_user) as teams
     from public.care_visits v
     join public.cases c on c.id = v.case_id and c.organization_id = v.organization_id
@@ -20,6 +22,17 @@ AS $function$
       and exists (select 1 from public.organization_memberships m
                   where m.organization_id = v.organization_id and m.user_id = p_user)
       and private.user_in_team(v.team_id, p_user)
+  ),
+  -- FIELD-DEGRADE-1a (CGR-397): the entries recorded as shown to her at earlier starts of this client. An entry cannot be
+  -- shown before it is written, so records older than the period are not needed. Records of this visit itself do not count:
+  -- the card stays as it was when she reads it again during the visit.
+  shown as materialized (
+    select distinct x.e ->> 'id' as entry_id
+    from card k
+    join public.handover_shown h on h.nurse_id = p_user and h.case_id = k.case_id and h.visit_id <> k.id and h.created_at >= k.since_at
+    cross join lateral jsonb_array_elements(h.entries) x(e)
+    where k.since_at < k.rule_at
+      and h.id < coalesce((select min(o.id) from public.handover_shown o where o.visit_id = k.id and o.nurse_id = p_user), h.id + 1)
   ),
   case_ok as (select * from card where assigned_team_id = any(teams)),
   -- Everyone who started a completed visit of this case. `materialized` keeps the check of the ended access below out of
@@ -156,7 +169,14 @@ AS $function$
     where sv.status = 'completed' and private.visit_performer(sv.id) = g.actor_id
       and sv.team_id = any(k.teams)
   )
-  select * from entries order by at, entry_id, kind
+  -- Before rule_at only what was never recorded as shown to her, and nothing she wrote herself; marked, so that the card
+  -- says it is older. An open report of a person whose access ended is a state and always listed, as before.
+  select e.kind, e.entry_id, e.at, e.visit_date, e.time_start, e.author,
+         case when e.at <= k.rule_at and e.kind <> 'performer_access_ended' then e.detail || '{"missed": true}'::jsonb else e.detail end
+  from entries e cross join card k
+  where e.at > k.rule_at or e.kind = 'performer_access_ended'
+     or (e.author is distinct from 'me' and not exists (select 1 from shown s where s.entry_id = e.entry_id))
+  order by e.at, e.entry_id, e.kind
 $function$;
 
 revoke all on function private.handover_entries(p_visit uuid, p_user uuid) from public, anon, authenticated, service_role;

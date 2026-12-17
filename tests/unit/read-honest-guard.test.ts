@@ -94,6 +94,7 @@ const ALLOWED: Record<Kind, Allowed> = {
     "ai#getHomeLink": [1, "only the target of the back link"],
     "ai#getVisitRecord": [2, `${REST}the line that a value came from an assistant is missing on /visits/[id] without a word; the second place is only the member number`],
     "cover#getCover": [1, "the sync of new offers; the read after it throws when it fails"],
+    "field#getSinceLast": [1, "the function ends with unavailable(), and the card on /field says so (FIELD-DEGRADE-1a)"],
     "operations#getOperationsDashboard": [1, "the sync of handled exceptions; the read after it throws when it fails"],
     "planning#getPlanStatus": [1, "the refresh of the series; the read after it throws when it fails"],
     "orders#loadClientOrders": [1, "the function ends with null and the list on /order says so (ORDER-F1)"],

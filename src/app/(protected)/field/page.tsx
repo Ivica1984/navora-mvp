@@ -90,6 +90,11 @@ export default async function FieldPage({ searchParams }: PageProps<"/field">) {
   );
 
   // TEAM-HYDRATE H1–H3: nothing on the page is tappable before hydration; the «nicht bereit» line after 8 s.
+  // FIELD-DEGRADE-1a: the cards whose look-back could not be read (a carried card reads the previous day).
+  const sinceLastMissing = visits
+    .filter((v) => v.case_id && (carried.has(v.visit_id) ? prev?.[4].unavailable === true : sinceLast.unavailable))
+    .map((v) => v.visit_id);
+
   return (
     <HydrationGate notReadyLine>
     <FieldClient
@@ -109,7 +114,8 @@ export default async function FieldPage({ searchParams }: PageProps<"/field">) {
       countersign={countersign}
       returned={returned}
       cover={cover}
-      sinceLast={withCarriedRows(sinceLast, prev?.[4] ?? [], carried, byVisit)}
+      sinceLast={withCarriedRows(sinceLast.rows, prev?.[4].rows ?? [], carried, byVisit)}
+      sinceLastMissing={sinceLastMissing}
       openFollowups={visitAlerts.rows.filter((a) => a.exception_type === "visit_interrupted")}
       // PERF1 (CGR-272): the hint list failed; the day view and its commands stay, one notice line replaces the list.
       visitAlertsUnavailable={visitAlerts.unavailable}

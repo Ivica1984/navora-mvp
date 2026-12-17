@@ -444,8 +444,16 @@ select x.v, x.w, r.rule, r.since_at, e.entries, jsonb_array_length(e.entries) as
 from (values (30, 'p'), (31, 'k'), (32, 'two'), (34, 'p'), (35, 'p')) x(v, w), lateral sf_old.handover_rule(pg_temp.v(x.v), pg_temp.u(x.w)) r,
      lateral (select coalesce(jsonb_agg(jsonb_build_object('kind', o.kind, 'id', o.entry_id) order by o.at, o.entry_id), '[]'::jsonb) as entries
               from sf_old.handover_entries(pg_temp.v(x.v), pg_temp.u(x.w)) o) e;
-insert into public.visit_events (organization_id, visit_id, team_id, event_type, from_status, to_status, actor_id)
-select '00000000-0000-4000-b000-000000000011', pg_temp.v(v), pg_temp.c(101), 'started', 'planned', 'in_progress', pg_temp.u(w) from expected;
+-- FIELD-DEGRADE-1a (0238): each start reports, as start_visit does, that all these entries were on the screen.
+do $$ declare x record; begin
+  for x in select * from expected loop
+    perform set_config('navora.look_back', jsonb_build_object('visit', pg_temp.v(x.v), 'state', 'loaded',
+      'seen', (select coalesce(jsonb_agg(o ->> 'id'), '[]'::jsonb) from jsonb_array_elements(x.entries) o))::text, true);
+    insert into public.visit_events (organization_id, visit_id, team_id, event_type, from_status, to_status, actor_id)
+    values ('00000000-0000-4000-b000-000000000011', pg_temp.v(x.v), pg_temp.c(101), 'started', 'planned', 'in_progress', pg_temp.u(x.w));
+  end loop;
+  perform set_config('navora.look_back', '', true);
+end $$;
 select is((select row(s.rule, s.since_at, s.entries, s.entry_count)::text from public.handover_shown s where s.visit_id = pg_temp.v(x.v)),
           row(x.rule, x.since_at, x.entries, x.n)::text, format('the start of visit %s by %s stores the same record', x.v, x.w)) from expected x;
 select cmp_ok((select n from expected where v = 30), '>=', 22, 'the compared record is not empty');

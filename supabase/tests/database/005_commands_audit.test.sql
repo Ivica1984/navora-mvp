@@ -12,7 +12,7 @@ $$;
 -- ---------------------------------------------------------------------------
 -- Privileges
 -- ---------------------------------------------------------------------------
-select ok(not has_function_privilege('anon', 'public.start_visit(uuid, uuid)', 'execute'), 'anon cannot execute start_visit');
+select ok(not has_function_privilege('anon', 'public.start_visit(uuid, uuid, text, text[])', 'execute'), 'anon cannot execute start_visit');
 select ok(not has_function_privilege('anon', 'public.set_team_priority(uuid, boolean, uuid)', 'execute'), 'anon cannot execute set_team_priority');
 select ok(has_function_privilege('authenticated', 'public.complete_visit(uuid, uuid)', 'execute'), 'authenticated can execute complete_visit');
 select ok(not has_function_privilege('authenticated', 'private.write_audit_event()', 'execute'), 'authenticated cannot call the audit writer');

@@ -12,16 +12,36 @@ declare
   v public.care_visits%rowtype;
   r record;
   e jsonb;
+  v_told  jsonb;
+  v_state text := 'unknown';
+  v_from  timestamptz;
+  v_all   boolean := false;
 begin
   if new.event_type <> 'started' or new.actor_id is null then return null; end if;
   select * into v from public.care_visits where id = new.visit_id;
   if not found or v.case_id is null or not private.user_in_team(v.team_id, new.actor_id) then return null; end if;
   select * into r from private.handover_rule(v.id, new.actor_id);
   if r.rule is null then return null; end if;
-  select coalesce(jsonb_agg(jsonb_build_object('kind', x.kind, 'id', x.entry_id) order by x.at, x.entry_id, x.kind), '[]'::jsonb)
-    into e from private.handover_entries(v.id, new.actor_id) x;
-  insert into public.handover_shown (organization_id, visit_id, nurse_id, visit_event_id, rule, since_at, entries, entry_count)
-  values (v.organization_id, v.id, new.actor_id, new.id, r.rule, r.since_at, e, jsonb_array_length(e));
+  v_from := least(r.since_at, private.handover_missed_from(v.id, new.actor_id));
+  -- FIELD-DEGRADE-1a (CGR-395, ADR-271): what the page told start_visit about this visit. Recorded as shown is only what the
+  -- database lists for her itself and the page names; an unknown id is dropped. No entry is claimed for a list that was
+  -- not on the screen, and then nothing is read here, so a slow list cannot hold back the start either.
+  v_told := nullif(current_setting('navora.look_back', true), '')::jsonb;
+  if v_told ->> 'visit' = v.id::text then
+    v_state := case when v_told ->> 'state' = 'not_loaded' then 'not_loaded'
+                    when v_told ->> 'state' = 'loaded' and jsonb_typeof(v_told -> 'seen') = 'array' then 'loaded'
+                    else 'unknown' end;
+  end if;
+  if v_state = 'loaded' then
+    select coalesce(jsonb_agg(jsonb_build_object('kind', x.kind, 'id', x.entry_id) order by x.at, x.entry_id, x.kind)
+                      filter (where v_told -> 'seen' ? x.entry_id), '[]'::jsonb),
+           coalesce(bool_and(v_told -> 'seen' ? x.entry_id or x.author = 'me'), true)
+      into e, v_all from private.handover_entries(v.id, new.actor_id) x;
+  end if;
+  insert into public.handover_shown (organization_id, visit_id, nurse_id, visit_event_id, rule, since_at, entries, entry_count,
+                                     case_id, look_back, period_from, all_shown)
+  values (v.organization_id, v.id, new.actor_id, new.id, r.rule, r.since_at, e, jsonb_array_length(e),
+          v.case_id, v_state, v_from, v_all);
   return null;
 end;
 $function$;

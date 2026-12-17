@@ -1065,17 +1065,23 @@ isOneToOne: true
                   ]
                 },"handover_shown": {
                   Row: {
-                    "created_at": string,"entries": NonNullable<Json>,"entry_count": number,"id": number,"nurse_id": string,"organization_id": string,"rule": string,"since_at": string,"visit_event_id": number,"visit_id": string
+                    "after_start": boolean,"all_shown": boolean,"case_id": string | null,"created_at": string,"entries": Json | null,"entry_count": number | null,"id": number,"look_back": string | null,"nurse_id": string,"organization_id": string,"period_from": string | null,"rule": string,"since_at": string,"visit_event_id": number,"visit_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"entries": NonNullable<Json>,"entry_count": number,"id"?: never,"nurse_id": string,"organization_id": string,"rule": string,"since_at": string,"visit_event_id": number,"visit_id": string
+                    "after_start"?: boolean,"all_shown"?: boolean,"case_id"?: string | null,"created_at"?: string,"entries"?: Json | null,"entry_count"?: number | null,"id"?: never,"look_back"?: string | null,"nurse_id": string,"organization_id": string,"period_from"?: string | null,"rule": string,"since_at": string,"visit_event_id": number,"visit_id": string
                   }
                   Update: {
-                    "created_at"?: string,"entries"?: NonNullable<Json>,"entry_count"?: number,"id"?: never,"nurse_id"?: string,"organization_id"?: string,"rule"?: string,"since_at"?: string,"visit_event_id"?: number,"visit_id"?: string
+                    "after_start"?: boolean,"all_shown"?: boolean,"case_id"?: string | null,"created_at"?: string,"entries"?: Json | null,"entry_count"?: number | null,"id"?: never,"look_back"?: string | null,"nurse_id"?: string,"organization_id"?: string,"period_from"?: string | null,"rule"?: string,"since_at"?: string,"visit_event_id"?: number,"visit_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "handover_shown_case_id_organization_id_fkey"
+      columns: ["case_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "cases"
+      referencedColumns: ["id","organization_id"]
+    },{
       foreignKeyName: "handover_shown_organization_id_fkey"
       columns: ["organization_id"]
 isOneToOne: false
@@ -1084,7 +1090,7 @@ isOneToOne: false
     },{
       foreignKeyName: "handover_shown_visit_event_id_fkey"
       columns: ["visit_event_id"]
-isOneToOne: true
+isOneToOne: false
       referencedRelation: "visit_events"
       referencedColumns: ["id"]
     },{
@@ -4020,6 +4026,9 @@ isOneToOne: false
 "record_interruption_followup":
 { Args: { "p_decision": string,"p_idempotency_key": string,"p_note": string,"p_visit_id": string }; Returns: string
                            },
+"record_look_back_opened":
+{ Args: { "p_entries_seen": (string)[],"p_visit_id": string }; Returns: string
+                           },
 "record_lookback_lines":
 { Args: { "p_entity_id": string,"p_entity_type": string }; Returns: {
               "agent_name": string,"field": string,"record_open": boolean,"stop_id": string,"suggestion_id": string
@@ -4191,7 +4200,7 @@ isOneToOne: false
             }[]
                            },
 "start_visit":
-{ Args: { "p_idempotency_key": string,"p_visit_id": string }; Returns: string
+{ Args: { "p_entries_seen"?: (string)[],"p_idempotency_key": string,"p_look_back"?: string,"p_visit_id": string }; Returns: string
                            },
 "sync_cover_offers":
 { Args: Record<PropertyKey, never>; Returns: number

@@ -32,6 +32,8 @@ export type SinceLastEntry = {
   sourceVisitStart: string | null;
   author: string;
   detail: Record<string, unknown>;
+  /** FIELD-DEGRADE-1a (CGR-397): older than her last visit and never recorded as shown to her. */
+  missed: boolean;
 };
 
 export type SinceLast = { rule: string; sinceDate: string | null; lookback: number; entries: SinceLastEntry[] };
@@ -46,6 +48,7 @@ export function groupSinceLast(rows: SinceLastRow[]): Map<string, SinceLast> {
       byVisit.set(row.visit_id, block);
     }
     if (row.kind && row.entry_id && row.at) {
+      const detail = row.detail && typeof row.detail === "object" ? (row.detail as Record<string, unknown>) : {};
       block.entries.push({
         id: row.entry_id,
         kind: row.kind,
@@ -53,7 +56,8 @@ export function groupSinceLast(rows: SinceLastRow[]): Map<string, SinceLast> {
         sourceVisitDate: row.source_visit_date,
         sourceVisitStart: row.source_visit_start,
         author: row.author ?? "system",
-        detail: row.detail && typeof row.detail === "object" ? (row.detail as Record<string, unknown>) : {},
+        detail,
+        missed: detail.missed === true,
       });
     }
   }
@@ -109,6 +113,13 @@ export function emptyText(rule: string, sinceDate: string | null): string {
   if (rule === "since_own_visit") return `Nichts Neues seit deinem letzten Einsatz am ${formatDate(sinceDate)}.`;
   return "Noch nichts erfasst.";
 }
+
+// FIELD-DEGRADE-1a (ADR-271). Words PROPOSED by `eng`; gate `uxa` and `cra`.
+/** In place of the section when it could not be read: never «Nichts Neues». */
+export const SINCE_LAST_MISSING_TEXT = "«Seit deinem letzten Einsatz» konnte nicht geladen werden.";
+export const SINCE_LAST_MISSING_HINT = "Es kann Neues geben, das du hier nicht siehst. Frag im Zweifel im Team nach.";
+/** At an entry from before her last visit that was never recorded as shown to her. */
+export const MISSED_ENTRY_TEXT = "Von früher, noch nicht als gezeigt vermerkt";
 
 export const ENTRY_TITLE: Record<string, string> = {
   observation: "Beobachtung",

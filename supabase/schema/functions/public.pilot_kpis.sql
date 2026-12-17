@@ -176,19 +176,28 @@ with params as (
     group by grouping sets ((pc.organization_id, pc.team_id), (pc.organization_id))
   ),
   -- HAND1: completed visits whose previous completed visit of the case was done by another nurse.
-  handover_kpi as (
-    select d.organization_id, d.team_id, 'handover_shown_before_start' as kpi,
-           round(100.0 * count(*) filter (where exists (select 1 from public.handover_shown h where h.visit_id = d.id
-                                                          and h.nurse_id = d.performer)) / count(*), 1) as value,
-           count(*)::int as base
+  -- FIELD-DEGRADE-1a (ADR-271): «not loaded» and «unknown» stay in the base and do not count as shown; a list opened only after
+  -- the start does not count either. Records from before that package keep their meaning (look_back is null).
+  handover_counts as materialized (
+    select d.organization_id, d.team_id, count(*)::int as base,
+           count(*) filter (where s.states && array['loaded'])::int as shown,
+           count(*) filter (where s.states && array['not_loaded'])::int as not_loaded,
+           count(*) filter (where s.states && array['unknown'])::int as not_known
     from done d
     cross join lateral (
       select private.visit_performer(pv.id) as performer from public.care_visits pv
       where pv.case_id = d.case_id and pv.id <> d.id and pv.status = 'completed'
         and (pv.visit_date < d.visit_date or (pv.visit_date = d.visit_date and pv.time_start < d.time_start))
       order by pv.visit_date desc, pv.time_start desc nulls last limit 1) prev
+    cross join lateral (
+      select array_agg(coalesce(h.look_back, 'loaded')) as states from public.handover_shown h
+      where h.visit_id = d.id and h.nurse_id = d.performer and not h.after_start) s
     where d.case_id is not null and d.performer is not null and prev.performer is not null and prev.performer <> d.performer
     group by grouping sets ((d.organization_id, d.team_id), (d.organization_id))
+  ),
+  handover_kpi as (
+    select c.organization_id, c.team_id, 'handover_shown_before_start' as kpi, round(100.0 * c.shown / c.base, 1) as value, c.base
+    from handover_counts c
   ),
   -- RET1: referrals linked to an earlier case this month (coordination roles; organisation level only).
   returning_links as (
@@ -284,6 +293,8 @@ with params as (
                 then 'Pflege ÷ (Weg + Pflege + Pause) im Einsatz. Nicht enthalten: Dokumentation, Rückweg, Zeit ausserhalb der Einsätze.'
               when r.kpi = 'handover_shown_before_start'
                 then 'Gezeigt heisst: beim Start im Abschnitt «Seit deinem letzten Einsatz» vorhanden. Ob gelesen wurde, wird nicht erfasst.'
+                     || coalesce((select format(' Beim Start nicht geladen: %s. Nicht bekannt: %s.', c.not_loaded, c.not_known) from handover_counts c
+                                  where c.organization_id = r.organization_id and c.team_id is not distinct from r.team_id), '')
               when r.kpi = 'returning_previous_team_share'
                 then 'Mit früherem Fall verknüpfte Zuweisungen; Basis: fortgesetzte Fälle und neue Fälle mit Team.'
               when r.kpi = 'returning_referral_to_first_visit_days'

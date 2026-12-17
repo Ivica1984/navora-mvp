@@ -9,7 +9,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth/session";
 import { toCommandResult } from "@/lib/commands/result";
-import { visitCommandSchema, type CommandResult } from "./command-schemas";
+import { lookBackSchema, visitCommandSchema, type CommandResult } from "./command-schemas";
 import { errorFields, logEvent } from "@/lib/log";
 
 const INVALID: CommandResult = { ok: false, error: "Ungültige Eingabe." };
@@ -19,16 +19,18 @@ const REJECTED =
 async function runVisitCommand(
   fn: "depart_visit" | "start_visit" | "pause_visit" | "resume_visit" | "complete_visit",
   input: unknown,
-  failed: string
+  failed: string,
+  lookBack?: { p_look_back: string; p_entries_seen?: string[] },
 ): Promise<CommandResult> {
   const parsed = visitCommandSchema.safeParse(input);
   if (!parsed.success) return INVALID;
 
   const { supabase } = await requireUser();
-  const { data, error } = await supabase.rpc(fn, {
-    p_visit_id: parsed.data.visitId,
-    p_idempotency_key: parsed.data.idempotencyKey,
-  });
+  const args = { p_visit_id: parsed.data.visitId, p_idempotency_key: parsed.data.idempotencyKey };
+  let { data, error } = lookBack && fn === "start_visit" ? await supabase.rpc(fn, { ...args, ...lookBack }) : await supabase.rpc(fn, args);
+  // The app can be live before migration 0238: the database then does not know the two new arguments and has run nothing.
+  // She can still start; same key, so it is stored at most once.
+  if (lookBack && error?.code === "PGRST202") ({ data, error } = await supabase.rpc(fn, args));
   if (error) logEvent("error", "command.failed", { op: fn, ...errorFields(error) });
 
   const result = toCommandResult(data, error, { rejected: REJECTED, failed });
@@ -40,8 +42,12 @@ async function runVisitCommand(
   return result;
 }
 
+/** FIELD-DEGRADE-1a: `lookBack` is optional and never refuses a start; without a valid one the record says «unknown». */
 export async function startVisit(input: unknown): Promise<CommandResult> {
-  return runVisitCommand("start_visit", input, "Einsatz konnte nicht gestartet werden.");
+  const told = lookBackSchema.safeParse((input as { lookBack?: unknown } | null)?.lookBack);
+  const lookBack = !told.success ? undefined
+    : told.data.state === "loaded" ? { p_look_back: "loaded", p_entries_seen: told.data.seen } : { p_look_back: told.data.state };
+  return runVisitCommand("start_visit", input, "Einsatz konnte nicht gestartet werden.", lookBack);
 }
 
 export async function completeVisit(input: unknown): Promise<CommandResult> {

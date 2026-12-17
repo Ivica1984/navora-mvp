@@ -2115,7 +2115,8 @@
         "public.organization_memberships",
         "public.team_memberships",
         "private.access_ended(",
-        "private.handover_rule("
+        "private.handover_rule(",
+        "private.handover_missed_from("
       ]
     },
     {
@@ -2125,7 +2126,9 @@
         "SET search_path TO ''",
         "private.user_in_team(",
         "private.handover_rule(",
-        "private.handover_entries("
+        "private.handover_entries(",
+        "navora.look_back",
+        "not_loaded"
       ]
     },
     {
@@ -2180,7 +2183,8 @@
       "name": "public.start_visit",
       "required": [
         "SET search_path TO ''",
-        "private.transition_visit('start_visit'"
+        "private.transition_visit('start_visit'",
+        "navora.look_back"
       ]
     },
     {
@@ -2192,7 +2196,29 @@
         "private.access_ended(",
         "private.is_coordinator(",
         "private.is_team_member(",
-        "coalesce(tp.people, 0) < 3"
+        "coalesce(tp.people, 0) < 3",
+        "not h.after_start"
+      ]
+    },
+    {
+      "name": "private.handover_missed_from",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "STABLE",
+        "h.all_shown",
+        "not h.after_start"
+      ]
+    },
+    {
+      "name": "public.record_look_back_opened",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.access_ended(",
+        "private.user_in_team(",
+        "not h.after_start",
+        "private.handover_entries("
       ]
     }
   ]

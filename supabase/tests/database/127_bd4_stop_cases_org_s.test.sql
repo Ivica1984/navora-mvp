@@ -175,7 +175,7 @@ select is(pg_temp.plan_as(pg_temp.ops(), (select id from bd4), pg_temp.today() +
   'not_team_member', 'BD negative: Operations of org S cannot plan the team''s visit');
 select ok(not has_function_privilege('anon',
             'public.plan_visit(uuid, date, time, time, integer, integer, integer, boolean, uuid, uuid, boolean, boolean)', 'execute')
-          and not has_function_privilege('anon', 'public.start_visit(uuid, uuid)', 'execute')
+          and not has_function_privilege('anon', 'public.start_visit(uuid, uuid, text, text[])', 'execute')
           and not has_function_privilege('anon', 'public.team_cases()', 'execute'),
   'BD negative: anon may not plan, start or list team cases');
 select ok(pg_temp.rows_as('anon', null, format('select id from public.cases where id = %L', (select id from bd4)))
