@@ -115,7 +115,7 @@ test.describe("TEAM-DEGRADE 1: /team", () => {
       await expect(page.getByTestId("reach-link")).toBeVisible();
       await expect(page.getByTestId("push-team-status")).toHaveCount(0);
       await expect(main(page).getByText("Ob alle im Team Signale ausserhalb der App erhalten, konnte nicht geladen werden.")).toBeVisible();
-      await expect(main(page).getByText("Nicht geladen")).toHaveCount(0); // no list is missing
+      await expect(main(page).getByText(/Nicht geladen:/)).toHaveCount(0); // no list is missing
       await expect(main(page).getByRole("button", { name: "Erneut laden" })).toHaveCount(1);
     });
   });
@@ -166,9 +166,13 @@ test.describe("TEAM-DEGRADE 1: /team", () => {
     await whileFailing(["candidates"], async () => {
       await page.reload();
       await expect(card.getByText(NOT_LOADED)).toBeVisible();
+      // Other tests may have ordered a shift at the same time: exactly this one goes.
+      const sameTime = page.getByTestId("shift-offer-card").filter({ hasText: `${day} 07:00` });
+      const before = await sameTime.count();
       await card.getByRole("button", { name: "Ablehnen" }).click();
       await card.getByTestId("shift-offer-step").getByRole("button", { name: "Ablehnen" }).click();
-      await expect(page.getByTestId("shift-offer-card").filter({ hasText: `${day} 07:00` })).toHaveCount(0);
+      await expect(page.getByTestId("shift-offer-notice")).toContainText("Abgelehnt");
+      await expect(sameTime).toHaveCount(before - 1);
     });
   });
 });
