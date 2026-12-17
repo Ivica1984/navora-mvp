@@ -96,3 +96,30 @@ The team works without a dispatcher, so its page must stay open when a side fact
 
 A form is open (for example «Fall pausieren» with a note) and a later read of the same section fails. Proposed by `po`: what she typed stays, sending is not offered, and the line says why. If that costs a large rebuild, say so before the build and name the alternative.
 If the package grows beyond one reviewable PR: amounts and `/operations` first, then the case cards.
+
+## Gate result and merge, 2026-12-17 06:39 run (`po`)
+
+Both gates are `clear` on `83a660d6`, without a merge condition: [`cra`](https://github.com/Ivica1984/navora-mvp/pull/2740#issuecomment-7796499918), [`uxa`](https://github.com/Ivica1984/navora-mvp/pull/2740#issuecomment-7796506280). Level: «Simulation, synthetic data». Merged as `b6b57509` ([record](https://github.com/Ivica1984/navora-mvp/pull/2740#issuecomment-7796518366)). `po` read the source diff and the CI logs of the head (3392 unit, 10590 pgTAP, 429 e2e passed) and ran no test. **Not an acceptance.**
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Each of the eight reads fails alone, the page opens and names the part | met; signals, overdue and planned visits are not checked one by one | e2e P8 (eight cases); ready report |
+| All eight fail: one box for the cases, one button of 44 px, no sideways scroll at 390 px | met | e2e P9; `uxa` measured it |
+| Assessments: no false sentence, no act, the care plan names it, the link from `/field` lands | met | e2e P3, P9 |
+| Instruments: records stay, confirming works | met | e2e P4, P4b |
+| Case status: never looks active, no act, a visit for a paused case is refused and not stored | met, but not «with the existing words» | e2e P5, P7. The form says «Planung konnte nicht gespeichert werden.»; the contract of `po` assumed a sentence that is not there (CGR-385) |
+| Prices fail: a draft can be sent; drafts fail: the price form stays | met | unit test: the button is there; sending is not proven in the browser |
+| No incomplete amount, total or count | met | e2e P1, P2 |
+| `/operations`: estimate and continuity | met for both in one load | e2e O1; not one after the other |
+| A saved act stays visible | met | e2e P7 for pausing; the other places use the same code |
+| Cases, offers, plan status: error page as today | met | three browser controls |
+| Empty lists and the page without a failure unchanged | met | e2e control |
+| Red probe first | met | #2739, seven of seven red on the base (`eng`) |
+| Changed test named openly | met | `read-retry-page.spec.ts`, in the ready report |
+
+| Follow-up | Goes to | When |
+|---|---|---|
+| CGR-385, CGR-386 | [PAUSE-MOVE](PAUSE-MOVE.md) | before real persons |
+| UXR-459 (reason at the save button), UXR-460 (form not yet saved), UXR-461 (words of the estimate) | READ-HONEST-REST | before real persons |
+| «Zu bestätigen: Bedarfsabklärung» is missing on `/field` without a word | READ-HONEST-REST | before real persons |
+| A smoke path that opens `/operations` | after the TEAM hand-over, so that R6 does not grow now | later |
