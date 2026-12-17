@@ -4,6 +4,40 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-17 02:45 CET · `uxa`: gate on TEAM-DEGRADE 1 #2729 `de9dd34c` (clear, simulation); UXR-456 to UXR-458
+
+**Trigger:** gate start by `po` (02:45, FE-089 (2)). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2729 de9dd34c4c71bdfc6c908adbe66654be5bf4cf14 clear`](https://github.com/Ivica1984/navora-mvp/pull/2729#issuecomment-7792013691), «Simulation, synthetic data» only. The package is PLANNED until #2729 is merged.
+
+**Answers to the review questions**
+- **Does she see at once what is missing, also when several lists fail?** Yes. One box names them all, directly below the safety signal.
+- **Two lines without a button on `/work`:** right. A reload could cost her the day she is typing.
+- **The five wordings of `eng`:** confirmed for this package; better words for two of them below.
+- **Is the one line at the top of `/admin` enough?** For the simulation, yes. For real persons it belongs at the row too (UXR-456).
+
+**Measured** (local bundle of `de9dd34c`, Chromium; real client components without the app shell, made-up data, commands replaced by stand-ins, no database):
+
+| Case | Result |
+|---|---|
+| `/team`, three lists and the line about signals fail, 390 px | one box, 222 px high, below the safety signal, one button of 44 px |
+| `/team`, one list or four lists fail | one box each time; no sideways scroll at 320, 390 and 1440 px |
+| `/team`, three open shifts without their persons | three boxes with a button each, «Ablehnen» on all three (UXR-457) |
+| `/admin`, leavers and contracts fail | one box, one button; no contract control on any row |
+| `/work`, both reads fail | each line where its content is missing; no reload button |
+| `/intake`, text typed, «Erneut laden» fails, or works | text stays in both cases; the page is not read again |
+| Keyboard | second failure: focus stays on the button; working reload: focus falls to the top of the page (UXR-455) |
+
+**Not checked:** a real failed read (cases in `team-degrade-1.spec.ts`; CI job `e2e` is `success`, 405 passed, 1 skipped), `/team/rueckblick` and an intake case card in the browser (code only), the `ui-screenshots` artifact 17067092400 (its host is blocked here), staging, a real screen reader.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-456 | `/admin`, member row (administrator) | medium, before real persons | If the contracts cannot be read, nothing at the row says that her access may already have ended. The row shows «Zugang beenden» and a grey line below it; the explanation in the box at the top scrolls away. A needless end changes nothing (`end_member_access` answers `unchanged`, migration 0233). | Local run; `admin-client.tsx` `MemberRow`, `contract-end-section.tsx` `ContractEndControl` | §1 a failed read is never shown as a fact | In the row, above «Zugang beenden», in the warning colour: «Das Vertragsende konnte nicht geladen werden. Ihr Zugang kann schon beendet sein.» (`cra` confirms). Not on a row with «Zugang beendet seit …». e2e: extend case B2 with a person whose contract end has passed. | none (medium) |
+| UXR-457 | `/team`, open shifts (team member) | low | One read brings the persons for all open shifts. If it fails, every card shows its own «Erneut laden», and each button reads the whole page. | Local run with three open shifts; `team-queries.ts` `getTeamShiftOffers`, `shift-offers-section.tsx` | §1 one notice with one button | The line stays on every card; one button above the cards. e2e: two open shifts, one button, «Ablehnen» on both. | none (low) |
+| UXR-458 | `/work` (carer) | low | «Ob dein Vertrag bald endet …» can worry someone whose contract has no end, and neither line says what to do. | Local run; `contract-end/rules.ts` `MY_CONTRACT_END_NOT_LOADED`, `work/rules.ts` `UNEXPORTED_NOT_LOADED` | §1 what to do next | «Ob für dich ein Vertragsende erfasst ist, konnte nicht geladen werden. Schau später nochmals nach.» The same second sentence for the count. | none (low) |
+
+**Words proposed for `cra`:** «Hier können Punkte fehlen, die noch zu erledigen sind.» It also fits `/admin`, where one person reads it.
+
+**Closed:** none. UXR-450 can be closed once #2729 is on `recovery/main`. **Design system:** unchanged; «A failed read is never shown as a fact» stays PROPOSED until the merge. Synthetic data only; no AI model in the product change.
+
 ## 2026-12-16 23:45 CET · `uxa`: gate on EMPTY-FORM-GUARD #2722 `d840901b` (clear, simulation); UXR-454, UXR-455
 
 **Trigger:** gate start by `po` (23:39, FE-089 (2), FE-091). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2722 d840901bec6e9080384ebe413d0e3ecb2c927dfc clear`](https://github.com/Ivica1984/navora-mvp/pull/2722#issuecomment-7788201011), «Simulation, synthetic data» only. The package is PLANNED until #2722 is merged.
