@@ -27,6 +27,24 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-17 / PAUSE-MOVE-F1, Probe #2771] Gelernte Lektion: Eine Verweigerung allein schliesst ein Rennen nicht
+- **Was war das Fehlerbild?** Im lokalen Versuch verweigerte `reschedule_visit` den Einsatz eines geschlossenen Falls, und pgTAP war grün. In zwei echten Sitzungen blieben trotzdem 2 von 5 Fällen rot: Der geschlossene Fall behielt einen geplanten Einsatz von heute.
+- **Was war die technische Ursache?** `close_case` und `reschedule_visit` lasen beide den gespeicherten Stand. Keiner wartete auf die noch offene Änderung des anderen.
+- **Die verbindliche Lösungsregel ab jetzt:** Hängt eine neue Regel vom Zustand einer anderen Zeile ab, prüft `eng` auch den Befehl, der diesen Zustand ändert, in zwei Sitzungen und in beiden Reihenfolgen.
+- **Abgesichert durch:** `scripts/db-concurrency/pause-move-f1.sh` (Job `db`).
+
+### [2026-12-17 / PAUSE-MOVE-F1, Probe #2771] Gelernte Lektion (Arbeitsweise): Eine Vermutung über bestehendes Verhalten zuerst ausführen
+- **Was war das Fehlerbild?** Ich nahm an, ein Einsatz von gestern lasse sich nicht mehr starten. Der erste Lauf zeigte das Gegenteil.
+- **Was war die technische Ursache?** `private.visit_day_refusal` verweigert nur Einsätze nach heute. Ich hatte die Funktion nicht gelesen, sondern aus dem Namen `not_today` geschlossen.
+- **Die verbindliche Lösungsregel ab jetzt:** Bevor eine Aussage über bestehendes Verhalten in einen Bericht kommt, läuft sie als Kontrollfall.
+- **Abgesichert durch:** pgTAP 246, C4.
+
+### [2026-12-17 / `db` 154235701993, pgTAP 244, PAUSE-MOVE #2759] Gelernte Lektion: Ein neues Feld gehört nur in die Zeilen, die es brauchen
+- **Was war das Fehlerbild?** 9 von 102 Fällen in pgTAP 244 rot: Die Übergabe lieferte für ältere Pausen-Einträge nicht mehr dieselbe Antwort wie vorher.
+- **Was war die technische Ursache?** `private.handover_entries` schrieb `previous_end` in jeden Fallstatus-Eintrag, auch leer. Gebraucht wird es nur bei `pause_extended`. Der volle lokale pgTAP-Lauf war beim Push noch nicht fertig.
+- **Die verbindliche Lösungsregel ab jetzt:** Ein neues Feld in einer bestehenden Antwort nur dort ausgeben, wo es einen Wert hat. Vor dem Push alle pgTAP-Dateien laufen lassen, die eine geänderte Funktion nennen.
+- **Abgesichert durch:** `supabase/tests/database/244_field_since_fast.test.sql` (unverändert); pgTAP 245, X23.
+
 ### [2026-12-17 / `ci` 49993269366, `ui-screenshots` 154101770526, `/operations`] Gelernte Lektion: Wer eine Fehlerklasse auf einer Seite behebt, sucht sie auf allen Seiten
 - **Was war das Fehlerbild?** React-Fehler 418 auf `/operations` bei 1440 px, auf einem Stand, der nur Dokumente änderte.
 - **Was war die technische Ursache?** «seit N min» (`formatAge`) liest im Browser die Uhr noch einmal. Wechselt dazwischen die Minute, unterscheiden sich die Texte. Lokal mit 300 ms Abstand nachgestellt; dass es in diesem Lauf so war, ist ein Schluss. TEAM-HOURS-HYDRATE hatte dieselbe Klasse behoben, aber nur auf `/team`.
@@ -502,6 +520,7 @@ Muster:
 - **Was war die technische Ursache?** `.github/workflows/ci-repeat.yml` wird von `scripts/ci-repeat.mjs` aus `ci.yml` erzeugt (B0-2). Eine Änderung nur an `ci.yml` macht die erzeugte Datei veraltet.
 - **Die verbindliche Lösungsregel ab jetzt:** Nach jeder Änderung an `ci.yml` läuft `node scripts/ci-repeat.mjs --write`, und beide Dateien kommen in denselben Commit. Vor dem Push läuft `npm test`.
 - **Abgesichert durch:** `tests/unit/b0-2-ci-repeat.test.ts` (fängt es schon heute).
+- **Nachtrag 2026-12-17 (Probe #2771, `app` 154374080921):** nicht angewendet. Auch ein Schritt, der nur auf einem Probe-Branch steht, braucht die neu erzeugte Datei im selben Commit.
 
 ### [2026-11-20 / PR #1581, CI 44707414690] Gelernte Lektion: Browsertests teilen eine Datenbank: nur eigene Datensätze zählen
 - **Was war das Fehlerbild?** `e2e` auf `630d5ba` rot (Job 136190356902). `tests/e2e/durchgang-ambulant.spec.ts:407` (BD-2) erwartete «exactly the two visits of the run» und fand 3.

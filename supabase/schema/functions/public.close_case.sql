@@ -24,6 +24,11 @@ begin
   if private.begin_command('close_case', p_idempotency_key) then return private.end_command('duplicate'); end if;
   select * into c from private.case_for_team_or_ops(p_case_id, true);
   if c.id is null then return private.end_command('rejected'); end if;
+  -- PAUSE-MOVE-F1 (CGR-391, ADR-269): the first lock, as in pause_case. A move of a visit of this case to today is stored
+  -- before this reads the visits, or waits and then sees the closed case. The case is read again behind the lock.
+  perform private.lock_case_pause(c.id, true);
+  select * into c from private.case_for_team_or_ops(p_case_id, true);
+  if c.id is null then return private.end_command('rejected'); end if;
   if c.lifecycle = 'closed' then return private.end_command('wrong_state'); end if;
 
   -- TAP-LOCK-ORDER (CGR-360, ADR-256): the visits this closes, by date and time like the other
