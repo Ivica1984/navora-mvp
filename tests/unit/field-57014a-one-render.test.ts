@@ -16,9 +16,6 @@ const SCOPE = ["team", "field"] as const;
 
 // Server functions that write nothing (reads, polls, probes): no page render needed. Each with its reason.
 const READ_ONLY: Record<string, string> = {
-  getMoveLeavesFact: "reads the release fact for the «Heute machen» form",
-  pollSignals: "reads new signals for the banner",
-  pollSignalRunState: "reads the evaluator state line",
   proposeReportDraft: "BK-e2a: proposes lines; writes nothing to the report (the panel shows the answer)",
 };
 

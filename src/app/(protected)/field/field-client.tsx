@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { departVisit, pauseVisit, resumeVisit, startVisit } from "@/features/visits/commands";
 import { moveVisitToToday } from "@/features/team/commands";
-import { getMoveLeavesFact } from "@/features/field/commands";
+import { readMoveLeaves } from "@/features/visits/move-leaves-read";
 import OverlapNote, { useOverlapNote } from "@/components/visits/OverlapNote";
 import { cardAccessibleName, overlapAfterSave, overlapNote, overlapParam, sameSlotInfo, sameSlotPositions, type OverlapFact } from "@/features/visits/overlap-rules";
 import { PLAN_FLAG_LABEL } from "@/features/team/rules";
@@ -1246,11 +1246,20 @@ function MoveToToday({ visit, today }: { visit: FieldVisit; today: string }) {
   const startRef = useRef<HTMLInputElement>(null);
   const returnFocus = useRef(false);
 
-  // FIELD-TEXT-KEEP: a form that came back asks for the VIS1-8 fact again and takes no focus.
+  // FIELD-TEXT-KEEP: a form that came back takes no focus.
   const cameBack = useRef(kept !== null);
+
+  // VIS1-8: asked when the form opens or comes back. QUEUE-READ (ADR-273): an ordinary request, so the move she taps never
+  // waits for it. While the move runs, nothing is asked and a running question is dropped: its answer could already
+  // speak of the day after the move. If the move is refused, the form asks again.
   useEffect(() => {
-    if (cameBack.current) void getMoveLeavesFact(visit.visit_id).then(setLeaves, () => setLeaves(null));
-  }, [visit.visit_id]);
+    if (!open || pending || leaves !== undefined) return;
+    const question = new AbortController();
+    void readMoveLeaves(visit.visit_id, question.signal).then((fact) => {
+      if (!question.signal.aborted) setLeaves(fact);
+    });
+    return () => question.abort();
+  }, [open, pending, leaves, visit.visit_id]);
 
   // VIS1-3e (1): focus into the form ("Von") on open; back to "Heute machen" after "Abbrechen".
   useEffect(() => {
@@ -1280,7 +1289,6 @@ function MoveToToday({ visit, today }: { visit: FieldVisit; today: string }) {
     setInterrupted(null);
     setTimesEpoch((n) => n + 1);
     setOpen(true);
-    void getMoveLeavesFact(visit.visit_id).then(setLeaves, () => setLeaves(null));
   }
 
   function cancel() {

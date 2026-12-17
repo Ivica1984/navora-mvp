@@ -20,7 +20,7 @@ const req = (method: string, headers: Record<string, string> = {}, body: string 
   method: () => method, url: () => "http://app.test/team", headers: () => headers, postData: () => body,
 });
 const action = req("POST", { "next-action": "abc123" }, '[{"caseId":"c1","idempotencyKey":"k1"}]');
-// pollSignals() / pollSignalRunState(): server actions without arguments, every 30 s on /team and /field.
+// A background read as a server action without arguments (the signal reads before QUEUE-READ, ADR-273).
 const poll = req("POST", { "next-action": "poll99" }, "[]");
 
 describe("tapWrite (F3-3)", () => {

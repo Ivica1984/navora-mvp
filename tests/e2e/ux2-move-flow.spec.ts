@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { MOVE_LEAVES_PATH } from "@/features/visits/move-leaves-read";
 import {
   DAY_CHANGED_RELOAD,
   MOVED_TO_TODAY_STATUS,
@@ -85,8 +86,9 @@ test.describe("UX2 move flow at 390 × 844", () => {
       // UX2-18: the VIS1-8 answer is held back for a moment, so the form is measured before and after it arrives.
       let release!: () => void;
       const held = new Promise<void>((resolve) => { release = resolve; });
-      await page.route("**/field**", async (route) => {
-        if (route.request().method() === "POST" && route.request().headers()["next-action"]) await held;
+      // QUEUE-READ (ADR-273): the question is an ordinary request with its own address, no longer a server action.
+      await page.route(`**${MOVE_LEAVES_PATH}`, async (route) => {
+        await held;
         await route.continue();
       });
       await page.goto(`/field?datum=${day}`);
@@ -104,7 +106,7 @@ test.describe("UX2 move flow at 390 × 844", () => {
       expect(before).not.toBeNull();
       expect(after).toEqual(before);
       await expect(von).toBeFocused();
-      await page.unroute("**/field**");
+      await page.unroute(`**${MOVE_LEAVES_PATH}`);
       await move.getByLabel("Von").fill("20:05");
       await move.getByLabel("Bis").fill("20:18");
       await move.getByLabel("Grund der Verschiebung").fill("Synthetisch: Seite seit gestern offen");
@@ -145,7 +147,7 @@ test.describe("UX2 move flow at 390 × 844", () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.width);
     } finally {
       // Clean up: an uncovered visit today would reach later specs as a signal; removed whatever happened above.
-      await page.unroute("**/field**").catch(() => {});
+      await page.unroute(`**${MOVE_LEAVES_PATH}`).catch(() => {});
       await removeVisit(page, [`${start}–${end}`, "20:05–20:18"]);
     }
   });

@@ -22,8 +22,9 @@ export function isServerActionPost(r: RequestLike): boolean {
 
 /**
  * The body Next.js sends for a server action called without arguments (React `encodeReply([])`; pinned for the
- * installed Next.js in tests/unit/write-tap.test.ts). /team and /field poll `pollSignals()` and `pollSignalRunState()`
- * every 30 s this way; every guarded write takes an argument object (TEAM-1-F3 review F3-R1, #2272 7481635252).
+ * installed Next.js in tests/unit/write-tap.test.ts). Until QUEUE-READ (ADR-273) the two
+ * signal reads every 30 s came this way; a background read that does so again is still never taken for a write.
+ * Every guarded write takes an argument object (TEAM-1-F3 review F3-R1, #2272 7481635252).
  */
 export const NO_ARGUMENT_ACTION_BODY = "[]";
 

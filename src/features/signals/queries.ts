@@ -12,6 +12,12 @@ import { mergeEvaluatorState, type EvaluatorOrgState, type RunDelayRow, type Tea
  * and the poll retries.
  */
 export async function getMySignals(): Promise<SignalLoad> {
+  // QUEUE-READ (ADR-273): when the server began, so a late page load never takes a newer read off the screen.
+  const readAt = Date.now();
+  return { ...(await loadMySignals()), readAt };
+}
+
+async function loadMySignals(): Promise<SignalLoad> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.rpc("my_signals");
   if (error) {
