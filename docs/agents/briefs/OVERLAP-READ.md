@@ -50,3 +50,21 @@ Input class: visit/schedule facts, displayed only. No clinical threshold. AI: no
 ## Vision check (FE-070 (7), short)
 
 What she taps goes first. No step, role or approval is added.
+
+## Merged 2026-12-17 (`po`, run 18:39)
+
+PR #2783, head `9424d451`, merge commit `40095927`. Not an acceptance. `po` ran no tests; the evidence is from the CI logs of [50107007483](https://github.com/Ivica1984/navora-mvp/actions/runs/50107007483), the diff and the gates ([`cra` clear](https://github.com/Ivica1984/navora-mvp/pull/2783#issuecomment-7815098924), [`uxa` clear](https://github.com/Ivica1984/navora-mvp/pull/2783#issuecomment-7815087851)).
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Planning: the save leaves within 3 s, the visit is stored once | met in CI | `overlap-read.spec.ts`, case 1; red before: #2782 |
+| Moving: the same | met in CI | case 2; red before: #2782 |
+| Overlap named after the save, the record says «not shown» | met in CI | cases 1 and 2 |
+| No late sentence at a closed form or another visit | met in CI | case 3 |
+| A failed check says nothing false, saving stays possible | met in CI | case 4 |
+| Nobody gets more than today; no ids in the address or the log | met in CI | case 5, `overlap-read.test.ts`; the request is a POST, as `eng` explains in ADR-270 |
+| Sentences, rights, final check unchanged; nothing loosened | met | diff: no migration; two unit tests only follow the new names |
+
+**Not tested:** «Heute machen» with a held-back check (read in the code only); the changed smoke on staging; a real phone.
+
+**Follow-ups, none a merge condition:** [QUEUE-READ](QUEUE-READ.md) (two more requests in the same queue); SAVED-SAID (UXR-475 to UXR-478, CGR-396), contract by `po`.
