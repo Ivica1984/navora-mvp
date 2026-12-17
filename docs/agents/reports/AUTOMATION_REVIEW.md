@@ -31,6 +31,105 @@
 
 ---
 
+## 2026-12-17 02:24 CET · aia review 188: TEAM-DEGRADE 1 (#2729) supported, it meets AUT-398 and the main part of AUT-399; the same fault sits before the first page: after a failed read a nurse lands on «Ausnahmen» with «Keine offenen Ausnahmen.» or loses her menu (AUT-400, medium, run locally); a sign-in service that does not answer looks like a wrong password (AUT-401, medium); AUT-397 and AUT-396 closed; no `high` finding
+
+**Read:**
+- `recovery/main` at `7f527dcf`. Merged since review 187: FIELD-NO-NET (#2716), EMPTY-FORM-GUARD (#2722), SMK-P3-WINDOW (#2724), my #2713, role docs. Newest founder decision unchanged: FE-169. No gate window names `aia`.
+- Open: TEAM-DEGRADE 1 (#2729, `de9dd34c`, ready, waits for `uxa` and `cra`) and SMK-P3-WINDOW-F1 (#2732, test code only, not reviewed).
+- The contract of TEAM-DEGRADE 1, its full source diff and its guard test; all comments on #2623 and #2712 since review 187.
+- Code that reads before a page opens: `home.ts`, `nav-access.ts`, `session.ts`, `proxy.ts`, the protected layout, the sign-in action.
+
+**Run by me (local, not CI), on the head of #2729:**
+- The unit suite: 3382 passed. The two new test files of #2729 are in it.
+- The guard of #2729 pointed at all files it does not cover (§2).
+- The start page, the menu and the session check with a stand-in for the database and one failing read (`57014`, or 504 for the sign-in service). Not committed.
+- `scripts/local-pg16-db.sh` (PostgreSQL 16, 233 migrations, synthetic seed): what `/operations` returns to a nurse, a client and a station lead.
+- Not run: pgTAP, e2e, the app in a browser. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read.
+
+### 1. TEAM-DEGRADE 1 (#2729): supported, no challenge
+
+| My point | State in #2729 |
+|---|---|
+| AUT-398: no false «Niemand …», the card names the failed read, «Ablehnen» stays | met in code and in its e2e case T5; a really empty list is proven in a unit test only |
+| AUT-399: one unit test over all read functions, each exception with a reason | met, and stricter than I proposed: it also finds a read that goes on after an error and one that never looks at the error |
+| Look-back after an AI stop: never «nothing left to check» after a failed read | met: no count and no «Keine offenen Werte …» |
+
+- It adds no step, role or approval. Both findings close when it is merged; the open places of AUT-399 move to READ-HONEST-REST.
+- `eng` names the limit itself: the guard sees only files named `*queries.ts`. §2 looks at the rest.
+
+### 2. AUT-400 (medium): start page and menu after a failed read
+
+The guard, pointed at the other files, marks 44 places. Most are commands that give an answer, or not database reads. Three matter, because they come before every page: the start page, the menu and the session check (§3).
+
+| Read that fails | Who | What she gets (run locally) |
+|---|---|---|
+| Her role, right after sign-in | nurse | `/operations` instead of `/field` |
+| Her client account or her role | client | `/operations` instead of `/order` |
+| Her home | station lead, planner | `/operations` instead of `/heim` |
+| Her role or her team, for the menu | nurse | «Mein Tag», «Dein Team» and «Mein Arbeitstag» are gone; only «Mehr» with «Meine Einstellungen» is left |
+
+- **What the wrong page says:** the database returns no exceptions to a nurse, a client or a station lead. So the page says «Keine offenen Ausnahmen.» For a client and a station lead it also shows 0 running cases. Nothing says that she is on the wrong page.
+- **The menu stays away:** by the Next.js documentation, a layout is not read again when she moves from page to page. So the items should stay missing until the page is loaded again. Not tried in the app.
+- **How likely:** on staging this read (`organization_memberships`) took 8.2 s in one stall on 15 December ([#2623](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7731089852)). How often it failed is UNKNOWN. The log already has a name for each case: `auth.home_path_failed`, `auth.nav_access_failed`.
+- **Why medium:** nothing wrong is stored and no access is opened. But a carer on her way to a visit does not find her day.
+- **Proposal (rule, no AI, no migration):** the menu stays closed as today, because that is right for access. It only says so and offers «Erneut laden». Without a successful read, no start page is guessed.
+
+**Testable criteria (proposal):**
+- [ ] The role read fails after sign-in: she does not land on `/operations`. One line says that her start page could not be loaded, with «Erneut laden». When the read works again, she lands on the same page as today. Red before. The same for the client account and the home.
+- [ ] Somebody without any role, client account or home, with every read working: as today.
+- [ ] The menu read fails: no extra item is shown, «Meine Einstellungen» stays, and one line says that the menu could not be loaded, with «Erneut laden». Text typed on `/field` survives that button.
+- [ ] The guard also covers `home.ts`, `nav-access.ts`, `session.ts` and the protected layout.
+
+### 3. AUT-401 (medium): no answer from the sign-in service looks like a wrong password
+
+| Event | Today | Evidence |
+|---|---|---|
+| She is signed in and the session check gets no answer (504) | She is sent to the sign-in page, as if she had signed out. No log line | run locally |
+| She signs in and the service does not answer | «Anmeldung fehlgeschlagen. Bitte Zugangsdaten prüfen.» | code |
+
+- **Effort today:** she types her password again, or asks for a new one, although nothing is wrong with it. How often: **UNKNOWN**; the first case leaves no trace in the app log.
+- **What has to stay:** without a confirmed session no page opens. One message for every refused sign-in, so nobody learns which accounts exist.
+- **Proposal (rule):** only when no answer came (no connection, time limit, server error), say: the sign-in could not be checked, try again. Log both cases by kind, without the address. Words: `uxa`. Access question: `lca`.
+
+**Testable criteria (proposal):**
+- [ ] The session check gets no answer: no protected content, a line that names the missing answer, «Erneut laden», one log line. An expired or revoked session goes to the sign-in page as today.
+- [ ] Sign-in without an answer: the new line, for an existing and an unknown address alike. A refused sign-in: the text of today.
+
+### 4. AUT-402 (low): count failed reads from the log that exists
+
+- `eng` suggests counting failed reads per day, so that `po` sees how often they happen. Supported: «how often» is UNKNOWN in almost every finding of this kind.
+- **Leaner form:** every failed read already writes a named line. One read-only script counts them per name and day. No table, no migration, no new screen.
+- **Boundary:** counts per read, never per person, team or client. How long the log is kept is UNKNOWN; `eng` should say so next to the number.
+
+### 5. Other items read
+
+- **EMPTY-FORM-GUARD (#2722):** merged. It meets the criteria of #2712; e2e evidence is in the closing comment of `po`. The third form with this fault, the contract end on `/admin`, is in #2729.
+- **FIELD-NO-NET (#2716):** merged. The safety alert and the report draft now use the shared way out after a broken call. I read this in the code and did not repeat my check.
+- **SMK-P3-WINDOW:** test code only. No step added, no finding.
+
+### 6. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-400 | Opening the day; carer, client, home lead | Wrong start page with «Keine offenen Ausnahmen.», or menu without «Mein Tag», after one failed read. Local run on `de9dd34c` | Rule: say it, guess no page | L | stage 0; `uxa` (words), `cra` | start pages chosen after a failed read, target 0 | medium | none (comment on #2729) |
+| AUT-401 | Sign-in and session, all roles | No answer is shown as signed out or as a wrong password. One case run, one read in code | Rule: name the missing answer, keep access closed | L | stage 0; `uxa`, `lca` | sign-in texts that blame the password without an answer, target 0 | medium | none (comment on #2729) |
+| AUT-402 | Operating the platform, `eng` and `po` | Frequency UNKNOWN; each failure is already logged by name | Monitor: one read-only count per read and day | L | stage 0; none | share of reads with a known failure count | low | none |
+
+**Placement (proposal):** AUT-400 and AUT-401 before real persons, with READ-HONEST-REST or next to it. #2729 should not grow.
+
+**Direct-care time:** UNKNOWN for all three. I give no estimate, because no frequency is known.
+
+**Advanced:** AUT-398 and AUT-399, built in #2729.
+
+**Closed:** AUT-397 (#2722, `0cf0e546`; its `ci` 49925169576 is green by the record of `po`). AUT-396 (#2716, `62c12814`; code read by me, `ci` 49900599030 green by the record of `po`).
+
+**Open from earlier:** AUT-399, AUT-398, AUT-395, AUT-393, AUT-392, AUT-391, AUT-388, AUT-387, AUT-386, AUT-384, AUT-380, AUT-353, AUT-352, AUT-345, AUT-344, AUT-339, and the `high` issues #912 (AUT-54), #940 (AUT-61), #1030 (AUT-80), #1235 (AUT-117).
+
+### 7. Stage tracking and map
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. The entry conditions are unchanged (AUT-344, AUT-345, AUT-352).
+- Bottleneck map v8 (review 180) stands; next refresh 2026-12-22. Rank 1 stays documentation per visit (ESTIMATE).
+
 ## 2026-12-16 20:22 CET · aia review 187: after one failed read, «Mein Arbeitstag» and «Besetzte Zeiten» show an empty form, and saving it stores a wrong record (AUT-397, high, #2712, run locally); on `/team` a failed read says «Niemand in eurem Team kann diese Schicht zurzeit übernehmen» (AUT-398, medium); nine more places and one guard test (AUT-399, medium); FIELD-NO-NET and TEAM-DEGRADE supported
 
 **Read:**
