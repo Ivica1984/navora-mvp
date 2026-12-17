@@ -16,6 +16,7 @@ const CASE_C1 = "00000000-0000-4000-a000-000000000261";
 const NURSE_ID = "00000000-0000-4000-a000-000000000960";
 const CARD_VISIT = "00000000-0000-4000-a000-00000039f001";
 const OPEN_VISIT = "00000000-0000-4000-a000-00000039f002";
+const PAUSE_EVENT = "00000000-0000-4000-a000-00000039f003";
 const DB_URL = process.env.E2E_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 const LOCAL_DB = /^postgres(ql)?:\/\/[^@]+@(127\.0\.0\.1|localhost):54322\//;
 
@@ -28,7 +29,8 @@ function asOwner(sql: string): string {
 
 const rename = (first: string, last: string) =>
   asOwner(`update public.cases set first_name = '${first}', last_name = '${last}' where id = '${CASE_C1}'`);
-const clean = () => asOwner(`delete from public.care_visits where id in ('${CARD_VISIT}', '${OPEN_VISIT}')`);
+const clean = () => asOwner(`delete from public.care_visits where id in ('${CARD_VISIT}', '${OPEN_VISIT}');
+  delete from public.case_lifecycle_events where id = '${PAUSE_EVENT}'`);
 
 function seedVisit(id: string, dayOffset: number, start: string, end: string, status: string, responsible: string | null) {
   asOwner(`insert into public.care_visits (organization_id, id, created_at, case_id, team_id, visit_date, time_start, time_end,
@@ -52,6 +54,28 @@ async function openField(page: Page, path: string) {
 }
 
 const sideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+/** The lines an element's text really takes on the screen, for example ["Anna", "Muster"]. */
+const shownLines = (target: Locator) => target.evaluate((element) => {
+  const lines: string[] = [];
+  let top: number | null = null;
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    for (let i = 0; i < (node.textContent ?? "").length; i++) {
+      const range = document.createRange();
+      range.setStart(node, i);
+      range.setEnd(node, i + 1);
+      const rect = range.getClientRects()[0];
+      if (!rect) continue;
+      if (top === null || Math.abs(rect.top - top) > 4) {
+        lines.push("");
+        top = rect.top;
+      }
+      lines[lines.length - 1] += node.textContent![i];
+    }
+  }
+  return lines.map((line) => line.trim());
+});
 
 /** How far the right edge of `inner` lies past the right edge of `outer`, in px (0 or less: inside). */
 async function past(inner: Locator, outer: Locator): Promise<number> {
@@ -84,6 +108,25 @@ test.describe("TEAM-WIDTH-390: a long name stays inside its card on /field at 39
       expect(await sideScroll(page), "no sideways scroll").toBeLessThanOrEqual(0);
     });
   }
+
+  // UXR-465 (`uxa` on #2756, cce52567): the widest status of a visit card squeezed the time and an ordinary name into pieces.
+  test("a paused visit: the time and «Anna Muster» stay whole beside the widest status", async ({ page }) => {
+    clean();
+    rename("Anna", "Muster");
+    asOwner(`insert into public.case_lifecycle_events (id, organization_id, case_id, kind, reason_code, actor_id, idempotency_key)
+             values ('${PAUSE_EVENT}', '${ORG_C}', '${CASE_C1}', 'pause', 'client_absence', '${NURSE_ID}', '${PAUSE_EVENT}')`);
+    seedVisit(CARD_VISIT, DAY, "14:00", "14:30", "planned", NURSE_ID);
+    asOwner(`update public.care_visits set suspended_at = private.now(), suspended_by = '${PAUSE_EVENT}' where id = '${CARD_VISIT}'`);
+    await openField(page, `/field?datum=${dayAt(DAY)}`);
+    const card = page.getByRole("article", { name: /14:00 – 14:30/ });
+    const status = card.getByTestId("visit-status");
+    await expect(status).toHaveText("pausiert · Ferien / Abwesenheit der Klient:in");
+    expect(await shownLines(card.getByText("14:00 – 14:30", { exact: true })), "the time is on one line").toEqual(["14:00 – 14:30"]);
+    const name = await shownLines(card.getByRole("heading", { name: "Anna Muster" }));
+    expect(name.join(" "), "the name breaks only at its space").toBe("Anna Muster");
+    expect(await past(status, card), "the status stays inside the card").toBeLessThanOrEqual(0);
+    expect(await sideScroll(page), "no sideways scroll").toBeLessThanOrEqual(0);
+  });
 
   test("«Offen im Team»: the next open visit of today beside «Übernehmen»", async ({ page }) => {
     clean();
