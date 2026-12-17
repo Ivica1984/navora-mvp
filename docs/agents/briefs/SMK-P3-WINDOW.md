@@ -58,3 +58,14 @@ Merged as `54c936bf` (head `e228bfba`, [record](https://github.com/Ivica1984/nav
 **After the merge:** `ci` [49936259310](https://github.com/Ivica1984/navora-mvp/actions/runs/49936259310) on `54c936bf` is green in all five jobs (3363 unit, 10590 pgTAP, 394 e2e passed, 2 skipped). The `staging` job found the database up to date.
 
 **Open:** the first smoke that starts after 21:10 CET shows whether path 3 is left out by name and the paths after it run.
+
+## Follow-up SMK-P3-WINDOW-F1, approved 2026-12-17 01:39 run (`po`)
+
+**Problem:** the case «every start the window allows finds a slot before that night …» runs close to its limit of 5 s. On `2cbb23fe` it ran 5.9 s on a slow runner and made `ci` red ([job](https://github.com/Ivica1984/navora-mvp/actions/runs/49941164883/job/153929277889)). In five other `app` jobs since the merge it took 2.4 to 2.9 s; by 01:50 CET it had failed in three more, at 5.4 to 6.3 s ([list](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7790912734)). It is therefore first in the order. The `staging` job needs a green `app` job, so this test could hold back a migration or make a `ci-repeat` round red. `po` missed the duration when reading the logs of #2724.
+
+- [ ] Every start minute of the window is still checked, in winter and in summer time, at the click-path start and at the latest start of path 3.
+- [ ] The test still goes red with the old window (23:10).
+- [ ] Negative: no skip, no retry, no longer limit for the whole test run.
+- [ ] `eng` names the new duration from the CI log.
+
+A cheaper check is better than a longer limit for this one test; `eng` chooses how. Test code only, no gate, no migration, no AI model. Way back: revert the commit.
