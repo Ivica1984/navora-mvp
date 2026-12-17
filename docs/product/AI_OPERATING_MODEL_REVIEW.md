@@ -1386,6 +1386,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** open suggestions and look-back lines are reached through the menu. If it could not be read, the page says so. Access stays closed as today.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**An expected date is not a confirmed fact (`aia` 2026-12-17 08:23, review 189):**
+- **Read:** when the expected end of a pause has passed, the next visits are live although nobody confirmed that the client is back (AUT-403, medium, PROPOSED; local run on synthetic data).
+- **Control consequence:** a rule or a later agent that plans, drafts or ranks keeps «expected» and «confirmed» apart. An expected date may lead to a question to a named person. It never changes a case status by itself, and a draft never states it as having happened.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1576,3 +1581,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-16 14:23 | `aia` | §12: added the control «the system, not the person, recognises a repeat» (AUT-395). No agent added or removed |
 | 2026-12-16 20:22 | `aia` | §12: added the control «a failed read is never shown as a fact» (AUT-397, AUT-399). No agent added or removed |
 | 2026-12-17 02:24 | `aia` | §12: the control «a failed read is never shown as a fact» also covers the way to a control, start page and menu (AUT-400). No agent added or removed |
+| 2026-12-17 08:23 | `aia` | §12: added the control «an expected date is not a confirmed fact» (AUT-403). No agent added or removed |
