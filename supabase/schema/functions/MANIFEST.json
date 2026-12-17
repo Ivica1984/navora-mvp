@@ -197,7 +197,9 @@
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "begin_command",
-        "member_take_window"
+        "member_take_window",
+        "private.lock_case_pause(",
+        "private.case_pause_on("
       ]
     },
     {
@@ -2131,7 +2133,45 @@
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "begin_command('pause_case'",
-        "private.case_for_team_or_ops("
+        "private.case_for_team_or_ops(",
+        "private.lock_case_pause("
+      ]
+    },
+    {
+      "name": "private.lock_case_pause",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "pg_advisory_xact_lock_shared(",
+        "case_pause:"
+      ]
+    },
+    {
+      "name": "private.case_pause_end",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "STABLE",
+        "pause_extended"
+      ]
+    },
+    {
+      "name": "private.case_pause_on",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "STABLE",
+        "private.case_pause_end("
+      ]
+    },
+    {
+      "name": "public.extend_pause",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "begin_command('extend_pause'",
+        "private.case_for_team_or_ops(",
+        "private.lock_case_pause("
       ]
     }
   ]

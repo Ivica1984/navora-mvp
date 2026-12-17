@@ -27,6 +27,11 @@ begin
   if private.begin_command('pause_case', p_idempotency_key) then return private.end_command('duplicate'); end if;
   select * into c from private.case_for_team_or_ops(p_case_id, false);
   if c.id is null then return private.end_command('rejected'); end if;
+  -- PAUSE-MOVE (CGR-386, ADR-268): a move of a visit of this case waits until this pause is stored, and the other way round.
+  -- The case is read again behind the lock.
+  perform private.lock_case_pause(c.id, true);
+  select * into c from private.case_for_team_or_ops(p_case_id, false);
+  if c.id is null then return private.end_command('rejected'); end if;
   if c.lifecycle <> 'active' then return private.end_command('wrong_state'); end if;
   insert into public.case_lifecycle_events (organization_id, case_id, kind, reason_code, note, expected_end, actor_id, idempotency_key)
   values (c.organization_id, c.id, 'pause', p_reason_code, why, p_expected_end, uid, p_idempotency_key)
