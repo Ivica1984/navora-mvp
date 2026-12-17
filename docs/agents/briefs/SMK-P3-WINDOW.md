@@ -69,3 +69,12 @@ Merged as `54c936bf` (head `e228bfba`, [record](https://github.com/Ivica1984/nav
 - [ ] `eng` names the new duration from the CI log.
 
 A cheaper check is better than a longer limit for this one test; `eng` chooses how. Test code only, no gate, no migration, no AI model. Way back: revert the commit.
+
+**Result, 2026-12-17 02:39 run (`po`):** merged with #2732 as `e29ca8ed`. `po` ran no test. This is not a block acceptance.
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Every start minute, winter and summer, both starts | met | The test is unchanged in the diff; only the clock helpers share their formatters |
+| Still red with the old window (23:10) | met, local check by `eng` | [ready report](https://github.com/Ivica1984/navora-mvp/pull/2732); not run in CI |
+| No skip, no retry, no longer limit | met | diff |
+| New duration from the CI log | met: 210 ms for the file of 12 tests | `app` job 153956293266, read by `po` |
