@@ -1381,6 +1381,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Later agents:** an input that could not be read is marked as missing, never passed on as «none». Otherwise a draft could state that there was no visit.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**The rule also holds before the first page (`aia` 2026-12-17 02:24, review 188):**
+- **Read:** #2729 (open) makes the look-back after an AI stop say when it could not be loaded, and a unit test guards the read functions in `*queries.ts`. The start page and the menu are not covered: after a failed read a nurse can land on «Ausnahmen» or lose the way to «Dein Team» (AUT-400, medium, PROPOSED; local run on synthetic data).
+- **Control consequence:** open suggestions and look-back lines are reached through the menu. If it could not be read, the page says so. Access stays closed as today.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1570,3 +1575,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-16 08:21 | `aia` | §12: added the control «a fact already recorded is not asked again» (AUT-393); contract end now in Engine 1 (AUT-389, AUT-390 closed). No agent added or removed |
 | 2026-12-16 14:23 | `aia` | §12: added the control «the system, not the person, recognises a repeat» (AUT-395). No agent added or removed |
 | 2026-12-16 20:22 | `aia` | §12: added the control «a failed read is never shown as a fact» (AUT-397, AUT-399). No agent added or removed |
+| 2026-12-17 02:24 | `aia` | §12: the control «a failed read is never shown as a fact» also covers the way to a control, start page and menu (AUT-400). No agent added or removed |
