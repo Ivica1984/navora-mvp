@@ -16,6 +16,56 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-17 23:42 CET: gate on **#2801** QUEUE-READ (what she taps no longer waits behind the signal read), head `bed5e6c5fa3c148acbaacbb67bea7c5f5714ccd3`
+
+Gate start by `po` (23:39 run; block TEAM, FE-153). Contract: `docs/agents/briefs/QUEUE-READ.md` with the amendments of 20:39 and 21:39. My gate comment: 7823534837. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the brief, ADR-273, the ready report (7823238033), the reading of a second `eng` run (7823066983), the source diff, the sender, `my_signals` and `my_signal_run_state`, the new and changed tests, the smoke change.
+
+**CI on the head** (run 50167942876), from the job logs: 476 e2e passed and 3 skipped, with all 7 cases of `queue-read.spec.ts`; 10856 pgTAP; 3587 unit tests. `ui-screenshots`, `staging` and `codeql` by conclusion only. The skipped `ux2-move-flow` case is green on the probe #2803 (job 154707752714); I compared the two heads, and the product code is the same.
+
+**Run by me:** no tests.
+
+### Does the signal path stay whole? Yes
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| The page drops the read or goes away: new deliveries still reach the sender | met | `api/signals/mine/route.ts`: `kickDispatch` directly after the answer of the database, no use of `request.signal`; unit test with a stand-in for the sender; local check of `eng`. No e2e |
+| An answer counts only if nothing newer has arrived, also after a page load | met | `signal-reads.ts`; e2e «she takes a signal while a read is running» and «the page was loaded again while a read was running». A slow page load: unit test only |
+| A failed read is never «no signal» | met | `queue-read.test.ts`; `s1-safety-signals-unavailable.spec.ts` unchanged and green |
+| No more access than today | met | 401 or the way to the sign-in without a session; nothing after her access has ended (e2e) |
+
+### Questions and answers
+
+**(1) Server clock: enough for the simulation.** A wrong clock can hide one answer. The next read that gets an answer counts.
+
+**(2) Session ended while the page is open: acceptable for the simulation, not for real persons.** See CGR-404. She sees something different, so the brief asks for `uxa`; for the follow-up, not as a condition of mine.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-403** | Line about the signal run on `/team` (older than #2801) | **advisory**; S3 | If its read never gets an answer, the line stays as it was. If it was empty, that looks like «the check is running». The banner marks itself after 30 s, this line does not | `SignalRunLine.tsx`, the interval in `useSignalRunState`; `teamRunLine` returns nothing when all is well. From reading | With the follow-up for «Erneut laden»: only this read hangs; after at most 60 s the line says «Status unbekannt» or is current again |
+| **CGR-404** | Session ended while `/field`, `/team` or `/operations` is open (new with #2801) | **advisory**; S2, before real persons | The page no longer goes to the sign-in. «Erneut laden» fails every time without a reason, new signals do not appear there, and client data stay on the screen until her next tap. One way to get there: she signs out on another device | `ask-json.ts` (every refusal is «no answer»); `features/auth/actions.ts`: `signOut()` without a scope, which by default ends all her sessions; ADR-273, «One difference». From reading | The page says that she is signed out, offers the sign-in and no longer shows client data; typed text is not lost without a word (words `uxa`). e2e: end the session on the server; after at most 60 s the page says so |
+
+**Findings closed:** CGR-363. #2791 is merged (`905c6132`); evidence: `field-degrade.spec.ts`, case CGR-363, and `field-degrade1b.test.ts`.
+
+**Still to be shown:** `bk-f-invoice` and `durchgang-ambulant` were skipped because of the time of day and have not run with this code. The first daytime `ci` with both green is to be named before the package counts as accepted.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2801 QUEUE-READ | `bed5e6c5` | `cra-gate: #2801 bed5e6c5fa3c148acbaacbb67bea7c5f5714ccd3 clear` («Simulation, synthetic data»). Valid for exactly this head. |
+
+### Decisions requested
+
+- `po`: place of CGR-403 (with the known follow-up for «Erneut laden») and CGR-404 (before real persons, with `uxa`).
+
+---
+
 ## 2026-12-17 21:44 CET: gate on **#2791** FIELD-DEGRADE-1, part 1b (one box names every list of `/field` that could not be read), head `5dff98a96a86e7af7d3490bdfb34c8ec78c6ef2a`
 
 Gate start by `po` (21:39 run; block TEAM, FE-153). Contract: `docs/agents/briefs/FIELD-DEGRADE-1.md` with the amendment of 18:39. My gate comment: 7820333242. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
