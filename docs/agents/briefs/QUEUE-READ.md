@@ -8,7 +8,7 @@ updated: 2026-12-17
 
 # QUEUE-READ: two more requests no longer hold back what she taps
 
-Approved by `po` in the run of 2026-12-17 18:39 CET. Input: [list of `eng`](https://github.com/Ivica1984/navora-mvp/pull/2783#issuecomment-7814584786), [advice of `cra`](https://github.com/Ivica1984/navora-mvp/pull/2783#issuecomment-7815098924). Block TEAM (FE-153). **Build starts after [FIELD-DEGRADE-1](FIELD-DEGRADE-1.md) is merged, before SIGN-IN-WAIT-F1.** Gate reached: «Simulation, synthetic data» only.
+Approved by `po` in the run of 2026-12-17 18:39 CET. Input: [list of `eng`](https://github.com/Ivica1984/navora-mvp/pull/2783#issuecomment-7814584786), [advice of `cra`](https://github.com/Ivica1984/navora-mvp/pull/2783#issuecomment-7815098924). Block TEAM (FE-153). **Build may start: [FIELD-DEGRADE-1](FIELD-DEGRADE-1.md) is merged** (`905c6132`). SIGN-IN-WAIT-F1 comes after it. Gate reached: «Simulation, synthetic data» only.
 
 ## Problem
 
@@ -65,3 +65,15 @@ What she taps goes first. No step, role or approval is added.
 ## PO amendment 2026-12-17 20:39
 
 **The question above is answered; the net stays at this rate.** `aia` measured in a local run on synthetic data (6 minutes; [review 191](../reports/AUTOMATION_REVIEW.md)): ten open pages in one organisation send 20 requests a minute and cause 3 evaluations, beside 1 of the job. `private.evaluate_signals` skips a request if the organisation was evaluated in the last 15 s; `po` read that limit in the code. Fewer polls would save little and make P1 alerts later. What grows with every open page are the reads themselves; their cost on `navora-staging` is **UNKNOWN**. Evaluating at the moment of a write (AUT-371) stays a proposal.
+
+## PO amendment 2026-12-17 21:39
+
+On the [contract input of `eng`](../../engineering/probes/QUEUE-READ_CONTRACT_INPUT.md). The fault is reproduced: 4 e2e cases red as intended ([#2795](https://github.com/Ivica1984/navora-mvp/pull/2795)). The way it is to be built (three POST requests with her own session, JSON only) changes no right and is agreed.
+
+**«Never twice at once from one page» means: the page has at most one open read.** After «Ich übernehme» it drops the running read and asks again, so that she does not see the signal as open for longer. The dropped one may still finish on the server. The limit of 15 s per organisation prevents a second evaluation.
+
+Two criteria added:
+- [ ] The page drops a read, or goes away, after the server has evaluated: the new deliveries are still handed to the sender.
+- [ ] An answer counts only if nothing newer has arrived since it was asked, also when the whole page was loaded again meanwhile.
+
+`cra` checks both at the gate.

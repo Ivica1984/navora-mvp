@@ -34,7 +34,7 @@ She keeps her visits and can go on working. What is missing is named, and nothin
 
 **Several fail in one load:** one box names them all, with one button (lesson of UXR-457). The line for «Seit deinem letzten Einsatz» stays on its card as well.
 
-**Still the error page, unchanged:** visits, reports, her own memberships, and the current safety alerts (CGR-273, UNKNOWN). So nobody starts a visit without the alerts.
+**Still the error page, unchanged:** visits, reports, her own memberships, and the current safety alerts (CGR-273, UNKNOWN). So nobody starts a visit after the read of the alerts has failed. Corrected 2026-12-17 21:39 (CGR-401): if the read works but has no row for a visit, the card says «nicht geladen» and she can still start, as before this package. Accepted for the simulation only.
 
 **The record of what she was shown (`handover_shown`, 0033).** The database writes it at the start of a visit. It reads the entries itself and does not know what the screen showed.
 
@@ -131,6 +131,8 @@ If 1b is already reported ready when `eng` reads this, UXR-482 goes into LOOK-BA
 
 ## Open before real persons
 
+Whether a visit may start while its safety alerts are not loaded (CGR-401, with CGR-273): **UNKNOWN**, Clinical Owner (D-27). If it stays possible, the start must record «alerts not loaded».
+
 Whether some situations, for example the first visit after a hospital stay, must not start without the look-back: **UNKNOWN**, Clinical Owner (D-27).
 
 Which entries must reach her **during** the visit: **UNKNOWN**, Clinical Owner (D-27). Until then nobody should rely on the look-back for something urgent.
@@ -161,3 +163,33 @@ PR #2789, head `67a2de61`, merge commit `e2f44950`, migration 0238. Not an accep
 **Not tested:** a failed read on staging (proven in CI only, as agreed); a real phone; a screen reader; the cost of the extra lookup on staging. A person whose access has ended is checked in the code, not by a test of its own.
 
 **Known limit, accepted by `cra` for the simulation:** an entry that is stored only after the start of her next visit, with a time from before the end of her last one, does not come back (ADR-271).
+
+## Merged: part 1b, 2026-12-17 (`po`, run 21:39)
+
+PR #2791, head `5dff98a9`, merge commit `905c6132`, no migration. Not an acceptance. `po` ran no tests; the evidence is from the CI logs of [50145380169](https://github.com/Ivica1984/navora-mvp/actions/runs/50145380169) (472 e2e, 10856 pgTAP, 3536 unit, 29 `ui-screenshots`), the diff and the gates ([`cra` clear](https://github.com/Ivica1984/navora-mvp/pull/2791#issuecomment-7820333242), [`uxa` clear](https://github.com/Ivica1984/navora-mvp/pull/2791#issuecomment-7820436916)).
+
+| Criterion of part 1b | Result | Evidence |
+|---|---|---|
+| A side list fails: her visits stay and the box names the list | met in CI | `field-degrade.spec.ts`, one case per list; six of them red before in #2621 |
+| Visits, reports, own memberships and a failed read of the alerts still lead to the error page | met in CI for visits and alerts | the two controls in `field-degrade-look-back.spec.ts` |
+| All fail at once, 390 px: one box, one button of 44 px, no sideways scroll | met in CI | `field-degrade.spec.ts`; measured by `uxa` at 320 and 390 px |
+| CGR-363: no alert row says «nicht geladen», never «nicht erfasst» | met in CI for the safety alerts | `field-degrade.spec.ts`, `field-degrade1b.test.ts`; the language line is open (CGR-400) |
+| UXR-482: failed again with the time; worked, focus moves | met in CI | `field-degrade.spec.ts`; `uxa` corrects her own rule with UXR-484 |
+| The smoke names what was not loaded and goes on | built, not seen on staging | `founder-click-paths.spec.ts` |
+
+**Not shown red first:** the three lists that failed without a word, CGR-363 and UXR-482. **Not tested:** a failed read on staging, a real phone, a screen reader.
+
+## Follow-ups of part 1b (PLANNED)
+
+**FIELD-DEGRADE-1-F1** (contract by `po` first; before real persons; gates `uxa`, `cra`):
+
+| Point | What changes |
+|---|---|
+| Typed text (found by `eng`, read in the code) | A note on a safety alert and a follow-up decision («Entscheid») stay when their list is missing after a reload, like the reason for giving a cover back. Red test first |
+| CGR-402 | If the covers are missing, the box says that a visit she took over may be missing too. Words of `uxa`: «Auch ein Einsatz, den du übernommen hast, kann fehlen.» |
+| UXR-484 | After «Erneut laden» the page does not jump away from her next visit, and not at all if she has scrolled since |
+| UXR-487 | The missing safety alerts get the same box on the card as the missing look-back |
+| UXR-485, UXR-486 | «Erneut versucht» only for what was missing at her tap; the hint list alone gets the line too |
+| UXR-483 | Shorter box, no sentence that can be misread |
+
+**CGR-400** (the language line says «nicht erfasst» although the door note was not read) goes into FIELD-DEGRADE-2.
