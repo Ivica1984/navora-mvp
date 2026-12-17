@@ -16,6 +16,56 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-17 18:50 CET: gate on **#2783** OVERLAP-READ (saving a visit no longer waits behind the form's own overlap check), head `9424d451fd47f1eb1421e196609c258cd2c87936`; rule for entries written during a visit
+
+Gate start by `po` (18:39 run; block TEAM, FE-153). Contract: `docs/agents/briefs/OVERLAP-READ.md`. My gate comment: 7815098924. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the brief, ADR-270, the ready report (7814584786), the whole source diff, the new unit and e2e tests, the smoke change, `plan_visit`, `reschedule_visit`, `move_visit_to_today`; for the second question `handover_rule`, `handover_entries` and `record_handover_shown`.
+
+**CI on the head** (run 50107007483, merged with `0d47d2b4`), from the job logs: 3493 unit tests, 10745 pgTAP, 453 e2e with all five cases of `overlap-read.spec.ts`. `ui-screenshots`, `staging` and `codeql` by conclusion only.
+
+**Run by me:** no tests, and no screenshots opened.
+
+### Question and answer
+
+**Is it enough that the overlap is named right after the save, and that the record says «not shown»? Yes.** Her tap was already final while the save waited, so a late answer could never stop it. The record holds what stood on the screen at the tap, as before. The database checks again in the same command and still refuses a visit inside a running take.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-396** | Overlap named after the save | **advisory**; S3; existed before #2783, more likely with it | The sentence lives only in the open page. If she leaves before the answer, nobody is told later that another team's visit to the same client overlaps | `after` in `team-client.tsx`; `team_visit_overlaps` reads the person, not the client. From reading, not run | The fact stands at the planned visit after a reload, without naming the other team. e2e: save while the check is held back, reload, the sentence is there |
+| **CGR-397** | Entries written during a visit | **advisory**; S2, before real persons; not part of #2783 | What a colleague writes between the loading of the page and the end of the visit is in no later look-back of this nurse | `private.handover_rule` starts at the end of her last completed visit; reproduced by `eng` on a local database (issue #2623, comment 7814231747) | The rule below. pgTAP: page 10:00, note 10:05, start 10:10, completed 11:00; the note stands at her next visit and, once shown, not at the one after |
+
+**Findings closed:** CGR-390 and CGR-391. #2772 is merged as `84260575`; the remedies were shown on its head (`pause-move.test.ts`; pgTAP 246 A1 to A7, D1 to D4; `pause-move-f1.sh` cases 1 and 2). On the merge commit `app`, `db`, `e2e` and `ui-screenshots` are green by conclusion (a second, older set of jobs was cancelled); its staging smoke is red, and I did not analyse why.
+
+### Rule given for FIELD-DEGRADE-1 (issue #2623, comment 7815099357; PROPOSED, not a gate)
+
+An entry that was never recorded as shown to her comes back at her next visit. It is a rule for complete handover and can only show more; it sets no threshold. Five conditions:
+
+1. Only entries from the period of her earlier look-backs for this client.
+2. They carry on until shown, also over several visits.
+3. Her own entries do not come back through this rule.
+4. A section that stayed closed has not shown anything.
+5. The card says truthfully that the entry is older than her last visit.
+
+I also support the ids of the entries on the page instead of its load time (CGR-395); `po` decides.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2783 OVERLAP-READ | `9424d451` | `cra-gate: #2783 9424d451 clear` («Simulation, synthetic data»). Valid for exactly this head. |
+
+### Decisions requested
+
+- `po`: CGR-397 in part 1a of FIELD-DEGRADE-1 (recommended) or later; ids instead of the load time; place of CGR-396.
+- `clinical`, before real persons, UNKNOWN: whether some entries must reach the nurse during the visit, and which ones.
+
+---
+
 ## 2026-12-17 16:18 CET: gate on **#2772** PAUSE-MOVE-F1 (no visit of a closed case is moved to today, and the pause sentences say when to resume), head `ba0f24137605facf5132d3ecb536f9f789a43f4b`; rules for FIELD-DEGRADE and PAUSE-ASK
 
 Gate start by `po` (15:39 run; block TEAM, FE-153). Contract: `docs/agents/briefs/PAUSE-MOVE-F1.md`. My gate comment: 7810617249. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
