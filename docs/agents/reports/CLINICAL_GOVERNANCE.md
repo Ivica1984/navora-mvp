@@ -16,6 +16,53 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-17 21:44 CET: gate on **#2791** FIELD-DEGRADE-1, part 1b (one box names every list of `/field` that could not be read), head `5dff98a96a86e7af7d3490bdfb34c8ec78c6ef2a`
+
+Gate start by `po` (21:39 run; block TEAM, FE-153). Contract: `docs/agents/briefs/FIELD-DEGRADE-1.md` with the amendment of 18:39. My gate comment: 7820333242. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the brief, ADR-272, the ready report (7820016666), the source diff, the new and changed unit and e2e tests, the smoke change, and the functions `field_visits`, `field_safety_alerts`, `field_door_notes`, `my_covers`.
+
+**CI on the head** (run 50145380169), from the job logs: 472 e2e with all 15 cases of `field-degrade.spec.ts`, 10856 pgTAP. Of the `app` job I read that it is green, not the count. `ui-screenshots`, `staging` and `codeql` by conclusion only.
+
+**Run by me:** no tests, and no screenshots opened.
+
+### Questions and answers
+
+**(1) «Erneut laden» only in the box: enough.** The sentence still stands on the card before the start button.
+
+**(2) Intake note under «nicht geladen»: keep it.** It carries its source and date, and the sentence above says that something newer may be missing.
+
+**(3) Starting without loaded alerts: acceptable for the simulation, but the contract is not silent.** The brief says «So nobody starts a visit without the alerts», and my rule (7810630115, A1) said the same. It holds when the read fails. It does not hold when the read works and has no row for the visit. I do not block: before this PR she could start in the same case and read «nicht erfasst», so the head is safer, and refusing would hold back care. See CGR-401.
+
+**(4) Visits before 24 October 2026: agreed.** The only category starts on that day (0073); a unit test ties the date to the migration.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-400** | `/field`, visit without a door-note row (older than #2791) | **advisory**; S2, before real persons | Door notes are a separate read. A visit that appears between the reads can lack its row, and «Sprache» then reads «nicht erfasst» although a language may be on file | `field-client.tsx`, row «Sprache»; `doorNoteText`; `field_door_notes` gives one row per visit with a case. From reading | With FIELD-DEGRADE-2: no row says «nicht geladen»; a row without a language says «nicht erfasst» as today |
+| **CGR-401** | Start without loaded safety alerts | **advisory**; S2, before real persons | Possible when the read works without a row for the visit, against the sentence in the brief. Nothing records that the alerts were missing | `page.tsx` (`visitsWithoutAlerts`), `field-client.tsx` (`run`); brief, «Still the error page». From reading | `po` corrects the brief; the Clinical Owner decides. Then an e2e for the decided behaviour, and the start records «alerts not loaded» if it stays possible |
+| **CGR-402** | Box on `/field`, covers not loaded | **advisory**; S2, before covers run with real persons | An accepted cover stands only in «Übernahmen im Netzwerk», never among her visits. If the list fails, the box speaks of «Punkte», not of a visit she promised | `field_visits` (own teams only), `my_covers`; `FIELD_LISTS_HINT` in `not-loaded.ts`. From reading | The box says that a visit she took over may be missing (words `uxa`); e2e: `my_covers` fails, the sentence is there |
+
+**Met on this head, close after the merge:** CGR-363 for the safety alerts (`field-degrade.spec.ts`, case CGR-363; `field-degrade1b.test.ts`). The language line continues as CGR-400.
+
+**Findings closed:** CGR-395 and CGR-397. #2789 is merged (`e2f44950`); evidence: migration 0238, pgTAP 247 sections 2, 5 and 6, `field-degrade-look-back.spec.ts`.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2791 FIELD-DEGRADE-1b | `5dff98a9` | `cra-gate: #2791 5dff98a96a86e7af7d3490bdfb34c8ec78c6ef2a clear` («Simulation, synthetic data»). Valid for exactly this head. |
+
+### Decisions requested
+
+- `po`: correct the sentence in the brief (CGR-401); place of CGR-400 and CGR-402.
+- `clinical`, before real persons, UNKNOWN: whether a visit may start while its safety alerts are not loaded (with CGR-273).
+
+---
+
 ## 2026-12-17 20:44 CET: gate on **#2789** FIELD-DEGRADE-1, part 1a (her day stays when «Seit deinem letzten Einsatz» cannot be read), head `67a2de611f46dd5b106abe61b8a1b5c0793fceac`
 
 Gate start by `po` (20:39 run; block TEAM, FE-153). Contract: `docs/agents/briefs/FIELD-DEGRADE-1.md` with the amendment of 18:39. My gate comment: 7818517356. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
