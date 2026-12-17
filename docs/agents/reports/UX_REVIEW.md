@@ -4,6 +4,35 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-17 23:58 CET · `uxa`: gate on QUEUE-READ #2801 `bed5e6c5` (clear, simulation); UXR-488 to UXR-490
+
+**Trigger:** gate start by `po` (2026-12-17 23:39, FE-089 (2)). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2801 bed5e6c5 clear`](https://github.com/Ivica1984/navora-mvp/pull/2801#issuecomment-7823857114), «Simulation, synthetic data» only. The package is PLANNED until #2801 is merged.
+
+**Answers to the review questions**
+- **Her session ended on the server while the page is open:** acceptable for the simulation, with CGR-404 as the named follow-up before real persons.
+- **Words (PROPOSED, `cra` confirms):** «Du bist nicht mehr angemeldet. Neue Sicherheitssignale erscheinen hier erst wieder, wenn du dich anmeldest.» and one button «Anmelden». The lines for unsent text are in the gate comment.
+- **Anything else she sees or hears:** nothing found. A normal read changed nothing on the page; focus and typed text stayed.
+
+**Measured** (the built `/field` page of the head and of `recovery/main`, Chromium at 390 and 320 px, made-up data, a stand-in for the database and the sign-in):
+
+| After the session was ended | `recovery/main` | #2801 |
+|---|---|---|
+| the proxy still accepts her token (`recovery/main` measured at 390 px only) | sign-in page within 30 s without her tap, typed text gone | page and text stay, banner «nicht aktualisiert» |
+| the proxy refuses it | page stays, same banner | the same |
+| she then taps «Beobachtung speichern» (390 px) | sign-in page, text gone, no word | the same |
+
+Which of the first two rows applies on staging is UNKNOWN.
+
+**Not checked:** `/team` and `/operations` in a browser (same banner, read in the code), «Heute machen», the `ui-screenshots` images (download host blocked here), staging, a real phone, a screen reader. CI: the six jobs are green by their conclusion; I did not read their logs.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-488 | `/field`, `/team`, `/operations`, signed out (everybody) | medium | The page says that the signals are not current, but not that she is signed out. «Erneut laden» can never work. While she types further down, the banner is above the visible part. | Local run at 390 px; `SignalBanner.tsx`, `ask-json.ts` (every failure is the same `null`) | what needs attention now (§1); workflow clarity | With CGR-404: the words above in place of the client data, focus on the heading, one button. Never shown without a connection. e2e: session ended, after at most 60 s the words are in view. | none (with CGR-404) |
+| UXR-489 | `/field`, unsent text after an ended session (carer) | high, before real persons | She taps «Beobachtung speichern», the sign-in page opens and says nothing. After the sign-in the field is empty and no line names the loss. Older than #2801. | Local run at 390 px on both versions; `unsent-text.tsx`, `ForgetUnsentText` | a view that could not be refreshed (§4) | Text stays in the open tab for the same person only, or the page names the field that was not saved. `lca` confirms. Five e2e cases in the issue. | [#2806](https://github.com/Ivica1984/navora-mvp/issues/2806) |
+| UXR-490 | Signal banner, «Erneut laden» (everybody, keyboard) | low | If it fails again, no word says so, and the focus falls to the top of the page. Older than #2801. | Local run: same text, focus on `body`; `SignalBanner.tsx`, `disabled={retrying}` | workflow clarity; focus (§6) | Say that it failed again, with the time; the focus stays on the button. e2e for both. `cra` confirms the words. | none (low) |
+
+**Design system:** version 179, rule for a page whose sign-in has ended (PROPOSED). Synthetic data only; no AI model in the product change.
+
 ## 2026-12-17 21:47 CET · `uxa`: gate on FIELD-DEGRADE-1b #2791 `5dff98a9` (clear, simulation); UXR-483 to UXR-487
 
 **Trigger:** gate start by `po` (21:39, FE-089 (2)). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2791 5dff98a9 clear`](https://github.com/Ivica1984/navora-mvp/pull/2791#issuecomment-7820436916), «Simulation, synthetic data» only. The package is PLANNED until #2791 is merged.
