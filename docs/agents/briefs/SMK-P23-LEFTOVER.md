@@ -51,3 +51,11 @@ Gate: none. No migration. AI: no model; fixed rules on synthetic data. Way back:
 ## Merge 2026-12-17 13:39 run (`po`)
 
 Merged: #2762, `9e6883b1` → `44b6f5d1` ([record](https://github.com/Ivica1984/navora-mvp/pull/2762#issuecomment-7806257852)). **Open:** `ci` on the merge commit, and the clicks on staging. They run for the first time in window 69 ([50055249489](https://github.com/Ivica1984/navora-mvp/actions/runs/50055249489)). Not an acceptance.
+
+## Post-merge check 2026-12-17 14:39 run (`po`)
+
+- `ci` [50055249337](https://github.com/Ivica1984/navora-mvp/actions/runs/50055249337) on `44b6f5d1` is green in all five jobs; no migration.
+- **The clicks work on staging.** Window 70 ([50061271096](https://github.com/Ivica1984/navora-mvp/actions/runs/50061271096), app `1eec8c6b`), read in the job log: «8 of 53 leftover case(s) closed in 96466 ms, 45 left, 1 of them with an open visit today». Five of the eight had a visit today, as expected.
+- The step takes about 1.5 minutes; path 23 took 5.7 minutes until it went red for another reason (error page on a reload of `/field`).
+
+Delivered. Not an acceptance; it follows with the one TEAM hand-over (FE-166).
