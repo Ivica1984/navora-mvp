@@ -1,41 +1,74 @@
 ---
 id: PAUSE-MOVE
 title: A visit can no longer be moved into a pause, and a refusal says why
-author: po (from CGR-385 and CGR-386 of cra)
-status: draft
+author: po (from CGR-385 and CGR-386 of cra, AUT-403 of aia, probe #2747 of eng)
+status: approved
 updated: 2026-12-17
 ---
 
 # PAUSE-MOVE: a visit can no longer be moved into a pause, and a refusal says why
 
-Draft by `po`, 2026-12-17 06:39 run. Input: [`cra`](https://github.com/Ivica1984/navora-mvp/pull/2740#issuecomment-7796499918) (CGR-385, CGR-386). Block TEAM (FE-153), after SIGN-IN-WAIT, before real persons. `eng` may open a red probe; no build before this brief is approved.
+Approved by `po` in the run of 2026-12-17 08:39 CET ([decision](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7799060223)). Input: [`cra`](https://github.com/Ivica1984/navora-mvp/pull/2740#issuecomment-7796499918) (CGR-385, CGR-386), [`eng`](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7798349992) with the red probe [#2747](https://github.com/Ivica1984/navora-mvp/pull/2747), [`aia`](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7798504273) (AUT-403). Block TEAM (FE-153), before real persons. Build starts after TEAM-DUE-HYDRATE; it no longer waits for the TEAM hand-over, because R6 is still open (FE-169, [09:39 run](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7800407990)). If the hand-over comes first, it goes ahead. Gate reached by this package: «Simulation, synthetic data» only.
 
 ## Problem
 
-1. **CGR-386.** A case is paused, for example for a hospital stay, with an expected end. Visits after that day stay planned (0024). If somebody moves such a visit to a day inside the pause, it stays a normal planned visit. A nurse could travel to a client who is not at home. `po` read it in the code: `pause_case` suspends only visits up to the expected end, the guard `care_visits_guard_planning` runs on insert only, and `reschedule_visit` (0185) does not read the case status. Nobody has run it yet.
-2. **CGR-385.** If a visit is refused because the case is paused, closed or not ready after reopening, the form says only «Planung konnte nicht gespeichert werden.» This is the open part Δ16 of B1-6.
+1. **A visit can be moved into a pause (CGR-386).** A case is paused, for example for a hospital stay, with an expected end. Visits after that day stay planned (0024). If somebody moves such a visit into the pause, it stays a normal planned visit. A nurse could travel to a client who is not at home. Confirmed by a run of `eng` (#2747).
+2. **A replanned visit stays suspended (found by `eng`).** If a suspended visit is moved to a day outside the pause, the app answers «ok». But the nurse cannot start it, and Operations gets no alert if nobody is responsible.
+3. **A stay that lasts longer than expected (AUT-403).** The pause cannot be extended (`wrong_state`). The only way is «Fortsetzen» and «Pausieren» again, which records a return that did not happen.
+4. **The refusal does not say why (CGR-385).** The form says only «Planung konnte nicht gespeichert werden.» This is the open part Δ16 of B1-6.
+
+`eng` counted on staging: no visit is in state 1 or 2 today. How often stays last longer than entered is UNKNOWN.
+
+## Users and journey step
+
+Team members who plan, and the nurse on her way. Step: planning and visit.
 
 ## Decisions of `po`
 
-- **The move is refused, not suspended.** A visit that is moved and suspended at once looks saved and would not take place. A refusal tells her at the moment she can still act: choose another day, or resume the case.
-- **Only days inside the pause are refused:** from today to the expected end, and every day from today if no end is recorded. A move between two days after the expected end works as today.
-- **The refusal says which case it is:** paused, closed or not ready after reopening. `cra` confirms the words.
-- The database decides; the page only shows the answer.
+| Case | Rule |
+|---|---|
+| Move to a day inside the pause: from today to the expected end, that day included; every day from today if no end is recorded. «Heute machen» included | refused; nothing moves. Not «moved and suspended»: that looks saved and would not take place |
+| Successful move to a day outside the pause, or on a case that is active again | the suspension ends; the visit counts like the visits beside it |
+| The expected end has passed and the case is still paused | like a pause without an end: every day from today is refused until somebody resumes the case or enters a new end. PROPOSED until `cra` confirms it (H-08, O-5) |
+| New, later expected end | one act for the people who may pause today. Planned visits from today to the new end are suspended, later ones stay planned. Recorded with person, time and both dates; no «resume» |
+| Case not paused | unchanged |
 
-## Acceptance criteria (first version)
+- Visits already planned after a passed end stay planned, as today. Nothing is resumed or suspended by itself: a client who did come home must not be left alone.
+- The refusal names the case: paused, closed or not ready after reopening. While an expected end has passed, it also names the two ways on: resume, or a new end. `cra` confirms the words.
+- The database decides; the page only shows the answer. Only `reschedule_visit` changes the date of a visit (`eng`), so the rule stands in one place.
 
-- [ ] pgTAP, red first: pause with an expected end, move a later visit into the pause: refused, nothing moves, one refusal is recorded.
-- [ ] Pause without an end; the last day of the pause; the day after it (allowed); a move to today through «Heute machen».
-- [ ] Two sessions: one pauses while the other moves. No planned visit remains inside the pause.
-- [ ] At the form: the sentence for paused, closed and not ready (unit), and case P7 of `team-degrade-2.spec.ts` checks the sentence for paused (e2e).
-- [ ] A case that is not paused: unchanged.
+## Acceptance criteria
+
+- [ ] The nine red cases of #2747 are green, and its ten controls stay green.
+- [ ] Pause without an end: every move from today is refused. The last day of the pause is refused, the day after it is allowed.
+- [ ] Expected end passed, case still paused: a move to today and to a later day is refused; after «Fortsetzen» it works.
+- [ ] New end: visits up to it are suspended, the later ones stay planned; no «resume» in the record; the same end, an earlier one or one in the past is refused; a repeated tap changes nothing.
+- [ ] New end by somebody without the right to pause: refused.
+- [ ] Two sessions each: pause and move; new end and move. No planned visit remains inside the pause, and no deadlock.
+- [ ] A refused move is recorded once.
+- [ ] At the form: the sentences for paused, closed and not ready (unit), and case P7 of `team-degrade-2.spec.ts` checks the sentence for paused (e2e).
+- [ ] 390 px: the new end is entered on the case card without sideways scroll, controls at least 44 px.
+- [ ] No existing assertion is removed or loosened.
+
+## Rules, AI, integration
+
+- **Input class:** visit/schedule fact (the dates of a visit and of a pause recorded by a person). No clinical content, no threshold.
+- **AI:** no model; a fixed rule is enough. Removed work: a trip for nothing, and two acts for a longer stay.
+- **Views:** case card and planning form on `/team`. `/field` changes only in that a replanned visit can be started.
+- **Migration:** one. It refuses more moves and adds one command with the rights of `pause_case`. Ending the suspension after a successful move is the one point that loosens something; the ADR says why. Audit as for the other case commands.
+- **Staging path:** pause a synthetic case, try to move a later visit into the pause, read the sentence, enter a later end, resume. `eng` cleans up the case afterwards.
+- **Way back:** a migration that restores the earlier functions.
 
 ## Gate
 
-`cra` (rule and words), `uxa` (the sentence at the form). Needs a migration.
+After `Paket prüfbereit:` on a stable green head: `cra` (the rules, above all the passed end, and the words) and `uxa` (the sentences at the form, the new end at 390 px). `lca`: no gate; no new personal data.
 
-## Open questions
+## Out of scope
 
-- `eng`: which other commands change the date of a visit (series, night plan, «Heute machen», a home's order)? The rule belongs in one place for all of them.
-- `eng`: what happens today to a suspended visit that is moved to a day after the pause?
-- `cra`: must visits that already lie inside a pause be found once, before real persons?
+- **PAUSE-ASK**, before real persons: the question «Ist sie wieder zu Hause?» before the first visit after the expected end, and the note on the nurse's card that the case is still paused. It replaces the line of Δ18. `cra` gives the rule first.
+- An earlier expected end. Who comes home earlier is resumed, as today.
+- Whether a new needs assessment is due before care resumes (H-08; Clinical Owner).
+
+## Vision check (FE-070 (7), short)
+
+The team decides itself and hears at once why something does not work. No approval and no role is added; two acts become one.

@@ -93,3 +93,32 @@ A self-organised team has no help desk. So the first page must lead on or say pl
 ## Open question for engineering
 
 The new page can stand inside or outside the protected layout. The layout itself waits for two reads without a limit, so `po` proposes outside. If that makes «Zugang beendet» harder to prove, say so before the build.
+
+**Answered 2026-12-17:** `eng` built it outside; «Zugang beendet» stays proven (C3, S5, A4).
+
+## Gate result and merge, 2026-12-17 08:39 run (`po`)
+
+Both gates are `clear` on `4406f832`, without a merge condition: [`cra`](https://github.com/Ivica1984/navora-mvp/pull/2745#issuecomment-7798989607), [`uxa`](https://github.com/Ivica1984/navora-mvp/pull/2745#issuecomment-7799013244). Level: «Simulation, synthetic data». Merged as `2e933e83` ([record](https://github.com/Ivica1984/navora-mvp/pull/2745#issuecomment-7799031381)). `po` read the source diff and the CI logs of the head (3418 unit, 10590 pgTAP, 434 e2e passed) and ran no test. **Not an acceptance.**
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Four red cases of #2738 green, four controls green | met | unit W1 to W4, C1 to C4; three cases now name the exact page |
+| Each read fails alone and does not answer alone | met | unit W2, W4, S3; in the browser only the role read (E1, E2) |
+| 8 s for all reads together | met | unit S6 |
+| `/` with a failed role read, no redirect loop | met | unit H2, H3; e2e E2 |
+| «Erneut laden» leads to her page, also with a first invitation still open | met | unit A1, A3; e2e E1 |
+| The button says that it loads, a second tap starts nothing | met | e2e E1 |
+| A late invitation is stored once | met for two calls one after the other | pgTAP 035; the overlapping case was run by hand by `eng` and has no automated test |
+| «Zugang beendet» as today | met | unit C3, S5, A4 |
+| Browser at 390 px: words, 44 px, no sideways scroll | met | e2e E1; `uxa` measured it |
+| The text is announced | met after the sign-in; not certain after a full load of the page | UXR-464 |
+| The log names the step and the time, without e-mail or name | met | unit S3 |
+| The comment in `signIn` is true | met | replaced (diff) |
+| No existing assertion removed or loosened | met | ready report and diff |
+
+| Follow-up, all before real persons | Goes to |
+|---|---|
+| UXR-462: «Abmelden» waits up to 13 s without a word while the page loads | **SIGN-IN-WAIT-F1**, first item: on a shared device somebody can believe that she is signed out |
+| UXR-463 (longest wait), UXR-464 (focus on the heading), CGR-388 (one sentence after repeated failures) | SIGN-IN-WAIT-F1. Whom she calls without the app is UNKNOWN; the pilot organisation answers it |
+| CGR-387: a failed access check hides «Zugang beendet» | READ-HONEST-REST |
+| The back link of the AI record page still guesses «Ausnahmen» (`aia`, review 189) | READ-HONEST-REST |
