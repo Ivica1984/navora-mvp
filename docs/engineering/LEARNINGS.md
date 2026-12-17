@@ -667,3 +667,9 @@ Muster:
 - **Was war die technische Ursache?** Die Anzeige kennt den Text «Dringlichkeit fehlt», und die Spalte `urgency` darf seit Migration 0129 leer sein. Daraus schloss ich, dass eine Zuweisung ohne Dringlichkeit möglich ist. Die Prüfregel `partner_requests_order_shape` in derselben Migration verbietet genau das. `session_replication_role = replica` schaltet Trigger ab, aber keine Prüfregeln.
 - **Die verbindliche Lösungsregel ab jetzt:** Vor einer direkt geschriebenen Testzeile die Prüfregeln der Tabelle in den Migrationen lesen. Ein roter Probelauf gilt erst als Nachweis, wenn jede rote Zeile aus der erwarteten Prüfung kommt und nicht aus der Vorbereitung.
 - **Abgesichert durch:** die Prüfregel selbst, die den Fall abbricht. Das Lesen ist eine Arbeitsregel ohne Test (OPEN).
+
+### [2026-12-17 / `e2e` 154337551084, TEAM-WIDTH-390-F1 #2768] Gelernte Lektion: «Die Seite scrollt seitlich» sagt nicht, welches Element zu breit ist
+- **Was war das Fehlerbild?** Nach der Korrektur lag jede Karte richtig, aber `/team` war bei 320 px weiterhin 30 px zu breit.
+- **Was war die technische Ursache?** Die Knöpfe «Verschieben» und «Entfernen» neben einem geplanten Einsatz mit «Bedarfsabklärung». Sie machten das ganze Raster der Seite breiter. Schon der rote Fall der Probe #2763 hatte diese Ursache; ich hatte ihn nur dem Titel der Anfrage zugeschrieben.
+- **Die verbindliche Lösungsregel ab jetzt:** Eine Breitenprüfung nennt die Elemente, die über den Rand ragen (`stickingOut` in `tests/e2e/support/text-fit.ts`). Ein roter Probefall gilt erst als Nachweis, wenn das zu breite Element benannt ist.
+- **Abgesichert durch:** `tests/e2e/team-width-390-f1.spec.ts` für `/team` und `/intake` (im PR #2768). Für andere Seiten kein automatischer Test (OPEN).
