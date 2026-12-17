@@ -16,6 +16,53 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-17 20:44 CET: gate on **#2789** FIELD-DEGRADE-1, part 1a (her day stays when «Seit deinem letzten Einsatz» cannot be read), head `67a2de611f46dd5b106abe61b8a1b5c0793fceac`
+
+Gate start by `po` (20:39 run; block TEAM, FE-153). Contract: `docs/agents/briefs/FIELD-DEGRADE-1.md` with the amendment of 18:39. My gate comment: 7818517356. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the brief, ADR-271, the ready report (7817293012), the review of `aia` (7818120804), the source diff, the functions of migration 0238, pgTAP 247, the changes in 005, 033, 095, 127, 157 and 244, the new unit and e2e tests, the smoke change.
+
+**CI on the head** (run 50127414231), from the job logs: 10856 pgTAP with file 247, 457 e2e with all four cases of `field-degrade-look-back.spec.ts`, 3518 unit tests. `ui-screenshots`, `staging` and `codeql` by conclusion only.
+
+**Run by me:** no tests, and no screenshots opened.
+
+### Questions and answers
+
+**(1) Rule of CGR-397: read correctly.** All five conditions are in the code; pgTAP 247 covers the period, her own notes, two failed look-backs in a row, the later opening and another nurse.
+
+**(2) How far back: enough for the simulation.** The period closes only when nothing listed was missing. Accepted limit (ADR-271): an entry stored only after the start of her next visit, with a time from before the end of her last one. A nurse who always starts from `/visits` gets a growing list until it is shown; that is the safe direction.
+
+**(3) Words beside the key figure: right.** «Nicht bekannt» could name what is not known; optional, `uxa`.
+
+**(4) pgTAP 095: confirmed.** `record_look_back_opened` stores kinds and ids, returns one word, and works only on her own start while she belongs to the team.
+
+**AUT-406 (`aia`): the display rule is right, with one condition.** The section may stay open if something in it was not on her screen. Staying open by itself does not count as shown; only her own opening does (CGR-399).
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-398** | Key figure `handover_shown_before_start` | **advisory**; S3 | A start counts as «shown» even if some listed entries were not on her screen | `public.pilot_kpis` reads `look_back` only; `all_shown` is stored and not reported. From reading | The number of these starts stands beside the figure. pgTAP: one entry missing at the start, the number is 1 |
+| **CGR-399** | Section kept open at the start (AUT-406, PLANNED) | **advisory**; S2, applies only if AUT-406 is built | The page reports every list in an open section after the start. An entry she did not notice would be recorded as shown and never come back | `since-last-section.tsx`, effect on `key` and `visitStatus`. From reading | e2e: entry added after loading, start, the section stays open and untouched: no second row. pgTAP: the entry stands at her next visit |
+
+**Met on this head, close after the merge:** CGR-395 (pgTAP 247, section 2; e2e case 2), CGR-397 (pgTAP 247, sections 5 and 6).
+**Findings closed:** none.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2789 FIELD-DEGRADE-1a | `67a2de61` | `cra-gate: #2789 67a2de611f46dd5b106abe61b8a1b5c0793fceac clear` («Simulation, synthetic data»). Valid for exactly this head. |
+
+### Decisions requested
+
+- `po`: place of AUT-406 with the condition of CGR-399; place of CGR-398.
+- `clinical`, before real persons, UNKNOWN: which entries must reach the nurse during the visit; whether some visits must not start without the look-back.
+
+---
+
 ## 2026-12-17 18:50 CET: gate on **#2783** OVERLAP-READ (saving a visit no longer waits behind the form's own overlap check), head `9424d451fd47f1eb1421e196609c258cd2c87936`; rule for entries written during a visit
 
 Gate start by `po` (18:39 run; block TEAM, FE-153). Contract: `docs/agents/briefs/OVERLAP-READ.md`. My gate comment: 7815098924. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
