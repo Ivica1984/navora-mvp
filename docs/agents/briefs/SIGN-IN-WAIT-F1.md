@@ -45,7 +45,7 @@ Input class: none, only the state of the page. No clinical threshold. AI: no mod
 
 ## Question for engineering, before the build
 
-Can the sign-out leave while the other request still runs? If not, please say so with the reason before you write code. `po` then decides about the 2 s; the criterion is not dropped in silence.
+Can the sign-out leave while the other request still runs? `eng` found on window 72 that Next.js sends [one server action at a time](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7812030130), and [OVERLAP-READ](OVERLAP-READ.md) solves the same problem for the save. If that way does not work here, please say so with the reason before you write code. `po` then decides about the 2 s; the criterion is not dropped in silence.
 
 ## Out of scope
 

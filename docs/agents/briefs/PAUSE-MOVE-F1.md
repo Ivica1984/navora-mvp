@@ -80,4 +80,6 @@ Merged as `84260575` ([record](https://github.com/Ivica1984/navora-mvp/pull/2772
 | 390 px: refused new end keeps her entry, «Abbrechen» clears the sentence | met | e2e `pause-move.spec.ts` |
 | Active and paused cases as before; nothing loosened | met | only the date form changed in two existing tests |
 
-**Open:** `ci` on the merge commit ([50091483081](https://github.com/Ivica1984/navora-mvp/actions/runs/50091483081)), the first run with TEAM-WIDTH-390-F1; migration 0237 on `navora-staging`; the click path there. **Not an acceptance.**
+**After the merge:** `ci` on `84260575` is green ([50091483081](https://github.com/Ivica1984/navora-mvp/actions/runs/50091483081): 3454 unit, 10745 pgTAP, 448 e2e), the first run together with TEAM-WIDTH-390-F1. The `staging` job applied 0237 to `navora-staging` at 17:04 CET.
+
+**Open:** the staging report of `eng` and the click path there. **Not an acceptance.**
