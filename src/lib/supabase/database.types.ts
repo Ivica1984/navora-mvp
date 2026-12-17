@@ -655,14 +655,14 @@ isOneToOne: false
                   ]
                 },"case_lifecycle_events": {
                   Row: {
-                    "actor_id": string,"case_id": string,"created_at": string,"expected_end": string | null,"id": string,"idempotency_key": string,"kind": string,"note": string | null,"organization_id": string,"reason_code": string | null
+                    "actor_id": string,"case_id": string,"created_at": string,"expected_end": string | null,"id": string,"idempotency_key": string,"kind": string,"note": string | null,"organization_id": string,"previous_end": string | null,"reason_code": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "actor_id": string,"case_id": string,"created_at"?: string,"expected_end"?: string | null,"id"?: string,"idempotency_key": string,"kind": string,"note"?: string | null,"organization_id": string,"reason_code"?: string | null
+                    "actor_id": string,"case_id": string,"created_at"?: string,"expected_end"?: string | null,"id"?: string,"idempotency_key": string,"kind": string,"note"?: string | null,"organization_id": string,"previous_end"?: string | null,"reason_code"?: string | null
                   }
                   Update: {
-                    "actor_id"?: string,"case_id"?: string,"created_at"?: string,"expected_end"?: string | null,"id"?: string,"idempotency_key"?: string,"kind"?: string,"note"?: string | null,"organization_id"?: string,"reason_code"?: string | null
+                    "actor_id"?: string,"case_id"?: string,"created_at"?: string,"expected_end"?: string | null,"id"?: string,"idempotency_key"?: string,"kind"?: string,"note"?: string | null,"organization_id"?: string,"previous_end"?: string | null,"reason_code"?: string | null
                   }
                   Relationships: [
                     {
@@ -3603,6 +3603,9 @@ isOneToOne: false
                            },
 "export_working_month":
 { Args: { "p_idempotency_key": string,"p_month": string }; Returns: Json
+                           },
+"extend_pause":
+{ Args: { "p_case_id": string,"p_expected_end": string,"p_idempotency_key": string }; Returns: string
                            },
 "field_countersign_queue":
 { Args: Record<PropertyKey, never>; Returns: {
