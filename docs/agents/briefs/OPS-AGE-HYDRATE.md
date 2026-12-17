@@ -34,6 +34,12 @@ The same fix as TEAM-HOURS-HYDRATE on `/team`: server and first browser render u
 
 Input class: none, display only. AI: no model. No migration, no change of rights, no new view. Way back: revert the commit.
 
+## Review of the ready head, 2026-12-17 09:39 run (`po`)
+
+[`Paket prüfbereit:`](https://github.com/Ivica1984/navora-mvp/pull/2752#issuecomment-7800374291) on `23d96a07`. `po` read the whole diff: the server passes its time, the browser uses it for the first render and its own clock afterwards; words and order are unchanged; `formatAge` no longer reads a clock by itself. All six check runs are `success`. `po` merges it after smoke window 62 has ended; the merge record stands on #2752. Not an acceptance.
+
+The same fault in «Antwort in N min» on the offer card of `/team` becomes **TEAM-DUE-HYDRATE**: one line, one test that is red before, no gate, no migration ([decision](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7800407990)). Dates that can differ only at midnight stay out.
+
 ## Gate
 
 None: no word, rule or order changes. `po` reads the diff. If a word or the order has to change, `uxa` and `cra` are needed first.

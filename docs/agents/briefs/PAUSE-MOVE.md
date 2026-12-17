@@ -8,7 +8,7 @@ updated: 2026-12-17
 
 # PAUSE-MOVE: a visit can no longer be moved into a pause, and a refusal says why
 
-Approved by `po` in the run of 2026-12-17 08:39 CET ([decision](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7799060223)). Input: [`cra`](https://github.com/Ivica1984/navora-mvp/pull/2740#issuecomment-7796499918) (CGR-385, CGR-386), [`eng`](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7798349992) with the red probe [#2747](https://github.com/Ivica1984/navora-mvp/pull/2747), [`aia`](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7798504273) (AUT-403). Block TEAM (FE-153), before real persons. Build starts after OPS-AGE-HYDRATE is merged and the TEAM hand-over is done. Gate reached by this package: «Simulation, synthetic data» only.
+Approved by `po` in the run of 2026-12-17 08:39 CET ([decision](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7799060223)). Input: [`cra`](https://github.com/Ivica1984/navora-mvp/pull/2740#issuecomment-7796499918) (CGR-385, CGR-386), [`eng`](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7798349992) with the red probe [#2747](https://github.com/Ivica1984/navora-mvp/pull/2747), [`aia`](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7798504273) (AUT-403). Block TEAM (FE-153), before real persons. Build starts after TEAM-DUE-HYDRATE; it no longer waits for the TEAM hand-over, because R6 is still open (FE-169, [09:39 run](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7800407990)). If the hand-over comes first, it goes ahead. Gate reached by this package: «Simulation, synthetic data» only.
 
 ## Problem
 
