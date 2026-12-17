@@ -73,6 +73,9 @@ export const LIFECYCLE_MESSAGES: Record<string, string> = {
   already_decided: "Schon entschieden: Eine Kollegin oder Operations hat den Entscheid bereits erfasst.",
   invalid: "Bitte die Eingaben prüfen (Grund wählen; Begründung bzw. Notiz mindestens 3 Zeichen).",
   failed: "Konnte nicht gespeichert werden.",
+  // PAUSE-MOVE (migration 0236): the new end of a pause.
+  end_required: "Bitte das neue voraussichtliche Ende angeben.",
+  end_not_later: "Nicht gespeichert: Das neue Ende muss nach dem bisherigen liegen und darf nicht in der Vergangenheit sein. Ist die Person früher zurück, setze den Fall fort.",
   // BK-e1b / CGR-248 (migration 0141): a visit written from a take cannot be cancelled; same words as on the card.
   take_visit: TAKE_CANNOT_GO_LINE,
 };

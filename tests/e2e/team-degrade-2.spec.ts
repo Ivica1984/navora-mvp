@@ -284,6 +284,7 @@ test.describe("TEAM-DEGRADE 2: /team", () => {
       await plan.getByLabel("A", { exact: true }).fill("30");
       await plan.getByRole("button", { name: "Einsatz speichern" }).click();
       await expect(plan.getByTestId("command-error")).toBeVisible(); // the database refuses (0024)
+      await expect(plan.getByTestId("command-error")).toContainText("Der Fall ist pausiert."); // PAUSE-MOVE: and says why
       await expect(visits).toHaveCount(before);
       await plan.getByRole("button", { name: "Abbrechen" }).click();
     });

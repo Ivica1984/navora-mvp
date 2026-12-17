@@ -5656,3 +5656,38 @@ After her own tap on a reload or a link, a line above the tab bar offers «Hier 
 - Somebody with nothing assigned who opens `/` herself still gets «Ausnahmen», also when an invitation is open.
 
 **Cost.** No extra read. **Way back.** Revert the commit; no migration, no stored data. **AI label:** no model; a fixed rule.
+
+### ADR-268 — PAUSE-MOVE: no visit is moved into a pause, and a longer stay gets a new end in one act (PROPOSED, `eng` 2026-12-17, branch `feature/pause-move`; contract `docs/agents/briefs/PAUSE-MOVE.md`, approved by `po` 2026-12-17 08:39; gates `cra`, `uxa`)
+
+**Problem.** A case is paused, for example for a hospital stay. A later visit could be moved into the pause and stayed planned, so a nurse could travel to a client who is not at home (CGR-386). The opposite also happened: a suspended visit moved out of the pause stayed suspended although the answer was «ok». A longer stay could only be entered as «Fortsetzen» and «Pausieren», which records a return that did not happen (AUT-403). The form never said why it refused (CGR-385). Red first: #2747.
+
+**Decision** (migration 0236).
+
+| A move to | Result |
+|---|---|
+| today up to the expected end, that day included | refused |
+| any day from today, when no end is recorded | refused |
+| any day from today, when the recorded end has passed and nobody has resumed the case | refused. PROPOSED until `cra` confirms it (H-08, O-5) |
+| a day after the expected end, or a case that runs again | moved, and the suspension ends |
+| a day before today, or a closed case | as before; a suspension stays |
+
+1. **One place.** `private.case_pause_on` answers for a case and a day. Only `reschedule_visit` changes the date of a visit, so it asks there; «Heute machen» goes through it. The refusal carries the end and whether it has passed, and leaves one audit row.
+2. **Ending the suspension is the one point that loosens something.** Without it, «ok» was not true: the nurse could not start the visit, and Operations got no alert if nobody was responsible. The plan log says so (`suspended` true, then false).
+3. **A new end is its own act,** `extend_pause`, for the people who may pause. It stores `pause_extended` with both dates, the person and the time. Planned visits from today to the new end are suspended, later ones stay planned. Only a later end is accepted.
+4. **A pause without an end takes no end afterwards.** It already covers every day; an end would shorten it, and shortening is out of scope.
+5. **One lock per case, taken first.** Pausing and a new end take it alone, moves share it. So either the move sees the pause, or the pause sees the moved visit.
+6. **The form names the reason:** paused (with the end, or that it has passed and the two ways on), closed, or not ready after reopening.
+
+**Not chosen**
+- Lock the case row before the visit, as in the first trial: `close_case` and the completion of an assessment lock the visit first and the case after it. The move would have added a new deadlock.
+- Move the visit and suspend it at once: it looks saved and would not take place.
+- Resume or suspend something by itself when the end passes: a client who did come home must not be left alone.
+
+**Access and data.** No policy changes. New right: `extend_pause` for `authenticated`, checked inside like `pause_case`; a person whose access ended is refused (LEAVE1-3). `previous_end` is readable like `expected_end`. The three internal functions are callable by no app role.
+
+**Limits**
+- Closing a case at the same moment as pausing or extending it can still end in a deadlock, as before for pausing; PostgreSQL then ends one of the two and nothing is half stored. OPEN.
+- Changing only the time of a visit inside the pause counts as a move and is refused too.
+- The nurse's card does not say that a case is still paused after the end has passed (PAUSE-ASK).
+
+**What it removes.** A trip for nothing, and two acts for a longer stay. **Cost.** One short read and one lock per move. **Way back.** The previous whole functions from git and drop the four new ones, in one migration; entries of the new kind stay as history. **AI label:** no model; a fixed rule.
