@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getClientOverlapFact } from "@/features/visits/overlap-commands";
+import { readClientOverlapFact } from "@/features/visits/overlap-read";
 import { overlapNote, type OverlapFact } from "@/features/visits/overlap-rules";
 
 export type OverlapSlot = { date: string; start: string; end: string };
@@ -20,16 +20,20 @@ export function slotFromForm(form: HTMLFormElement, fallback: OverlapSlot): Over
  * VIS2-1 / VIS2-2 / VIS2-5 (1) (ADR-121): the client's overlap for the times in the form. Re-read whenever the slot
  * changes (debounced) and whenever the form is offered again (mount); an answer for an earlier slot is never used.
  * `shown` is whether the sentence is on screen now: the save sends it as `overlap_shown` (VIS2-4).
+ * OVERLAP-READ (ADR-270): while `saving`, nothing is asked and a running question is dropped. An answer that came later
+ * could already count the visit she is just saving, and would stand there as an overlap with itself. What is on screen
+ * stays. If the save is refused or its answer is lost, the form asks again.
  */
-export function useOverlapNote(caseId: string | null, visitId: string | null, slot: OverlapSlot, today: string, enabled = true) {
+export function useOverlapNote(caseId: string | null, visitId: string | null, slot: OverlapSlot, today: string, enabled = true, saving = false) {
   const [fact, setFact] = useState<{ key: string; value: OverlapFact } | null>(null);
   const key = `${caseId ?? ""}|${visitId ?? ""}|${slot.date}|${slot.start}|${slot.end}`;
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || saving) return;
     let live = true;
+    const question = new AbortController();
     const timer = setTimeout(() => {
-      void getClientOverlapFact({ caseId, visitId, date: slot.date, start: slot.start, end: slot.end }).then(
+      void readClientOverlapFact({ caseId, visitId, date: slot.date, start: slot.start, end: slot.end }, question.signal).then(
         (value) => { if (live) setFact({ key, value }); },
         () => { if (live) setFact({ key, value: null }); },
       );
@@ -37,8 +41,9 @@ export function useOverlapNote(caseId: string | null, visitId: string | null, sl
     return () => {
       live = false;
       clearTimeout(timer);
+      question.abort();
     };
-  }, [enabled, key, caseId, visitId, slot.date, slot.start, slot.end]);
+  }, [enabled, saving, key, caseId, visitId, slot.date, slot.start, slot.end]);
 
   const answered = enabled && fact !== null && fact.key === key;
   const note = answered ? overlapNote(slot.date, fact.value, today) : null;

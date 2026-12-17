@@ -5719,3 +5719,28 @@ After her own tap on a reload or a link, a line above the tab bar offers «Hier 
 - After a reopening, a past open visit waits until the missing entries are added. Cancelling it works at once.
 
 **What it removes.** A trip to a client whose case is closed. The lock also lets closing and pausing wait for each other, so the deadlock named in ADR-268 did not occur in either order. **Cost.** One lock per closing. **Way back.** The previous whole functions from git, in one migration. **AI label:** no model; a fixed rule.
+
+### ADR-270 — OVERLAP-READ: saving a visit does not wait behind the form's own overlap check (PROPOSED, `eng` 2026-12-17, branch `feature/overlap-read`; contract `docs/agents/briefs/OVERLAP-READ.md`, approved by `po` 2026-12-17 16:39; gates `uxa`, `cra` for one question)
+
+**Problem.** «Einsatz planen», «Verschieben» and «Heute machen» ask by themselves whether the time overlaps. The question was a server action, and Next.js sends one server action at a time. On a slow database the save stood behind it and was not sent. In staging window 72 the page was closed first, and the visit was never stored. Red first: #2782.
+
+**Decision**
+
+1. **The question is an ordinary request,** `POST /api/visits/overlap`, with her own session. The same three database functions decide who gets an answer; no right, policy or migration changes.
+2. **POST although it only reads.** The ids of the case, the visit and the member stay in the body, as today. With GET they would stand in the address and in every access log.
+3. **While a save runs, the form asks nothing, and a running question is dropped.** This is new and needed: the two requests now overlap in time, so a late answer could already count the visit she is just saving and name it as an overlap with itself. What is on screen stays. If the save is refused or its answer is lost, the form asks again.
+4. **No answer is never «no overlap».** A failed read is HTTP 500, and the form says nothing. The database checks again at the save, as before.
+
+**Consequence for the record.** If the save leaves before the answer, `overlap_shown` and `member_overlap_shown` are `false`, and the sentence stands at the visit after the save. The fields, the rule and the sentences are unchanged.
+
+**Not chosen**
+- GET as in `/api/order/days`: ids in the address.
+- Sending the save first and keeping the server action: Next.js has no priority in that queue.
+- A time limit on the question: without the queue, a slow answer holds nothing back.
+
+**Limits**
+- «Heute machen» still asks one more thing through the queue when it opens (`getMoveLeavesFact`), and so do the two polls every 30 s. They can hold back a tap in the same way; the list is in the ready report, and `po` decides.
+- The staging smoke counted every POST as the sent save. It now leaves this address out, so a lost tap is still found.
+- Why the staging database stalls is UNKNOWN.
+
+**What it removes.** Seconds of waiting after «Einsatz speichern», and a visit lost when she puts the phone away in them. **Cost.** None in the database: the same reads. **Way back.** Revert the commit. **AI label:** no model; a fixed rule.

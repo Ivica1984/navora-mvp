@@ -1097,14 +1097,14 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
   const initialSlot = { date: shiftDay(todayInZurich(), 1), start: "08:00", end: "08:45" };
   const [slot, setSlot] = useState<OverlapSlot>(initialSlot);
   const today = todayInZurich();
-  const overlap = useOverlapNote(caseId, null, slot, today, open);
+  const overlap = useOverlapNote(caseId, null, slot, today, open, pending);
   // VIS2-5 (2): the server's overlap the form did not show, stated after the save.
   const [after, setAfter] = useState<string | null>(null);
   // PLAN3-16: the chosen responsible member, for the member-overlap line under "Verantwortlich".
   const initialResponsible = members.find((m) => m.me)?.user_id ?? "";
   const [responsibleId, setResponsibleId] = useState<string>(initialResponsible);
   const chosen = overlapMember(members, responsibleId);
-  const memberOverlap = useMemberOverlapNote(caseId, null, chosen, slot, open);
+  const memberOverlap = useMemberOverlapNote(caseId, null, chosen, slot, open, pending);
   const [memberAfter, setMemberAfter] = useState<string | null>(null);
 
   async function plan(form: FormData) {
@@ -1228,12 +1228,12 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
   const visitSlot = { date: visit.date, start: hhmm(visit.start), end: hhmm(visit.end) };
   const [slot, setSlot] = useState<OverlapSlot>(visitSlot);
   const today = todayInZurich();
-  const overlap = useOverlapNote(null, visit.visit_id, slot, today, mode === "move");
+  const overlap = useOverlapNote(null, visit.visit_id, slot, today, mode === "move", pending);
   // VIS2-5 (2): the server's overlap the form did not show, stated after the move.
   const [after, setAfter] = useState<string | null>(null);
   // PLAN3-16: a move keeps the responsible member; the line says when she is busy at the new time (any team).
   const holder = visit.responsible_set ? overlapMember(members, visit.responsible_id) : null;
-  const memberOverlap = useMemberOverlapNote(null, visit.visit_id, holder, slot, mode === "move");
+  const memberOverlap = useMemberOverlapNote(null, visit.visit_id, holder, slot, mode === "move", pending);
   const [memberAfter, setMemberAfter] = useState<string | null>(null);
 
   async function submit(form: FormData) {

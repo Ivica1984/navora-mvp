@@ -1,8 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
-
-vi.mock("@/features/visits/overlap-commands", () => ({ getMemberOverlapFact: async () => null }));
+import { describe, expect, it } from "vitest";
 
 import MemberOverlapNote from "@/components/visits/MemberOverlapNote";
 import {
