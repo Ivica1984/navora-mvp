@@ -38,7 +38,7 @@ async function within<T>(ms: number, work: PromiseLike<T>): Promise<T | NoAnswer
 async function acceptInvitations(supabase: ServerClient): Promise<"done" | "refused" | "unknown"> {
   const accepted = await within(INVITATIONS_LIMIT_MS, supabase.rpc("accept_my_invitations"));
   if (accepted === NO_ANSWER) {
-    logEvent("warn", "auth.accept_invitations_failed", { code: "NO_ANSWER", durationMs: INVITATIONS_LIMIT_MS });
+    logEvent("warn", "auth.accept_invitations_failed", { op: "accept_my_invitations", code: "NO_ANSWER", durationMs: INVITATIONS_LIMIT_MS });
     return "unknown";
   }
   if (!accepted.error) return "done";
@@ -55,6 +55,7 @@ type Home = { path: string; assigned: boolean };
  */
 async function readHome(supabase: ServerClient): Promise<Home | null> {
   const stop = new AbortController();
+  let reading = "organization_memberships"; // names the read without an answer in the log
   const read = async (): Promise<Home | null> => {
     const failed = (event: string, error: unknown) => {
       if (!stop.signal.aborted) logEvent("warn", event, errorFields(error)); // otherwise given up below, with its own line
@@ -65,11 +66,13 @@ async function readHome(supabase: ServerClient): Promise<Home | null> {
     const roles = (data ?? []).map((row) => row.role);
     if (roles.length > 0) return { path: homePathForRoles(roles), assigned: true };
     // BK-a (ADR-192 (6)): a client account member has no organisation role and lands on /order.
+    reading = "my_client_accounts";
     const { data: accounts, error: aError } = await supabase.rpc("my_client_accounts").abortSignal(stop.signal);
     if (aError) return failed("auth.client_accounts_failed", aError);
     if ((accounts ?? []).length > 0) return { path: homePathFor(roles, true), assigned: true };
     // HEIM-ACL (founder 2026-12-02): a home member without a team role or client account (a station lead, a staff
     // member, a planner) lands on her plan. The page and the database check the membership again.
+    reading = "my_institutions";
     const { data: homes, error: hError } = await supabase.rpc("my_institutions" as never).abortSignal(stop.signal);
     if (hError) return failed("auth.institutions_failed", hError);
     if (((homes ?? []) as unknown[]).length > 0) return { path: HOME_PLAN_PATH, assigned: true };
@@ -78,7 +81,7 @@ async function readHome(supabase: ServerClient): Promise<Home | null> {
   const home = await within(HOME_LIMIT_MS, read());
   if (home !== NO_ANSWER) return home;
   stop.abort(); // reads only, so nothing is lost; the database need not answer any more
-  logEvent("warn", "auth.home_path_failed", { code: "NO_ANSWER", durationMs: HOME_LIMIT_MS });
+  logEvent("warn", "auth.home_path_failed", { op: reading, code: "NO_ANSWER", durationMs: HOME_LIMIT_MS });
   return null;
 }
 

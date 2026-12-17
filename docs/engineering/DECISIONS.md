@@ -5623,14 +5623,14 @@ After her own tap on a reload or a link, a line above the tab bar offers «Hier 
 
 **Cost.** No extra read. **Way back.** Revert the commit; no migration, no stored data. **AI label:** no model; a fixed rule.
 
-### ADR-267 — SIGN-IN-WAIT: after the password she is led on within a limit, and never to a guessed page (PROPOSED, `eng` 2026-12-17, branch `feature/sign-in-wait`; contract approved by `po` 2026-12-17 06:46 on #2623; gates `uxa`, `cra`)
+### ADR-267 — SIGN-IN-WAIT: after the password she is led on within a limit, and never to a guessed page (PROPOSED, `eng` 2026-12-17, branch `feature/sign-in-wait`; contract `docs/agents/briefs/SIGN-IN-WAIT.md`, approved by `po` 2026-12-17 06:39; gates `uxa`, `cra`)
 
 **Problem.** After a correct password, the sign-in waited without a limit for her open invitations and for her role (154.6 s once on staging, smoke window 57). When the role could not be read, it opened «Ausnahmen» without a word, also for a nurse. The start address `/` read and guessed in the same way (probe #2738).
 
 **Decision.**
 1. **Invitations: at most 5 s.** The call is not cancelled. It may still finish, and accepting twice changes nothing (0035).
 2. **Her start page: at most 8 s** for all its reads together (roles, client account, home). Then the reads are cancelled.
-3. **Not known is not guessed.** After a failed or missing answer she gets `/start`: «Du bist angemeldet. Deine Startseite konnte nicht geladen werden.», with «Erneut laden» and «Abmelden». «Erneut laden» repeats both steps.
+3. **Not known is not guessed.** After a failed or missing answer she gets `/start`: «Die Anmeldung hat funktioniert. Die Startseite konnte nicht geladen werden.», with «Erneut laden» and «Abmelden». «Erneut laden» repeats both steps.
 
 | Her invitations | Her start page | She gets |
 |---|---|---|
@@ -5648,7 +5648,7 @@ After her own tap on a reload or a link, a line above the tab bar offers «Hier 
 - Offer links to «Mein Tag» or «Ausnahmen» there: the app does not know which one is hers.
 - Read the role while the invitations are still open: she could land on the fallback although the invitation gives her a role a moment later.
 
-**Access and data.** No right, policy, command, table or audit changes. The target still never comes from the request. New log code `NO_ANSWER` for the two existing events; no name, no address.
+**Access and data.** No right, policy, command, table or audit changes. The target still never comes from the request. New log code `NO_ANSWER` for the two existing events, with the read and the waiting time; no name, no address.
 
 **Limits**
 - The password check itself, the session check before `/`, and the menu and access check of the next page still have no limit (AUT-401, READ-HONEST-REST).

@@ -78,13 +78,24 @@ test("E1: her role does not answer: /start says so at 390 px, and «Erneut laden
   setFault(ROLE, "hang");
   await signIn(page);
   await page.waitForURL(/\/start$/, { timeout: 20_000 });
-  await expect(notice(page).getByRole("heading", { level: 1, name: "Du bist angemeldet." })).toBeVisible();
-  await expect(notice(page).getByRole("status")).toHaveText("Deine Startseite konnte nicht geladen werden.");
+  await expect(notice(page).getByRole("heading", { level: 1, name: "Die Anmeldung hat funktioniert." })).toBeVisible();
+  await expect(notice(page).getByRole("alert")).toHaveText("Die Startseite konnte nicht geladen werden.");
   await expect(page.getByRole("navigation")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   for (const button of [reload(page), notice(page).getByRole("button", { name: "Abmelden" })]) {
     expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }
+
+  // While it loads, the button says so and a second tap starts nothing.
+  setFault(ROLE, "hang");
+  await reload(page).click();
+  const loading = page.getByRole("button", { name: "Wird geladen …", exact: true });
+  await expect(loading).toHaveAttribute("aria-disabled", "true");
+  await loading.click({ force: true });
+  await expect(reload(page)).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(500); // a second, queued load would have started by now
+  await expect(reload(page)).not.toHaveAttribute("aria-disabled");
+  expect(hits).toBe(1);
 
   setFault(null);
   await reload(page).click();

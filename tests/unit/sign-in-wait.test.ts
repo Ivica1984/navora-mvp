@@ -169,6 +169,15 @@ describe("SIGN-IN-WAIT: further answers after the password", () => {
       replies[`/rest/v1/rpc/${read}`] = FAILS;
       expect(await signInResult()).toBe("/start");
     });
+
+    it(`S3: no role, and ${read} does not answer: not a guess, and the log names the read`, async () => {
+      replies["/rest/v1/organization_memberships"] = json(200, []);
+      replies[`/rest/v1/rpc/${read}`] = hang;
+      expect(await signInResult()).toBe("/start");
+      const lines = vi.mocked(console.warn).mock.calls.map(([line]) => JSON.parse(String(line)));
+      expect(lines).toEqual([expect.objectContaining({ event: "auth.home_path_failed", op: read, code: "NO_ANSWER", durationMs: 8_000 })]);
+      expect(JSON.stringify(lines)).not.toContain("navora.test");
+    }, PATIENCE);
   }
 
   it("S4: a client and a home member keep their pages, also when the invitations fail", async () => {
@@ -211,6 +220,28 @@ describe("SIGN-IN-WAIT: «Erneut laden» on /start", () => {
   it("A2: fails again: she stays, and the page can say so", async () => {
     replies["/rest/v1/organization_memberships"] = FAILS;
     expect(await again(1)).toBe("failed: 2");
+  });
+});
+
+describe("SIGN-IN-WAIT: first access after a late or missing invitation", () => {
+  it("A3: the first invitation was still open: after the tap she has her access", async () => {
+    replies["/rest/v1/rpc/accept_my_invitations"] = hang;
+    replies["/rest/v1/organization_memberships"] = json(200, []);
+    expect(await signInResult()).toBe("/start");
+    // Now the database answers: the role exists only once the invitation is accepted (0035).
+    replies["/rest/v1/rpc/accept_my_invitations"] = (res) => {
+      replies["/rest/v1/organization_memberships"] = json(200, [{ role: "nurse" }]);
+      json(200, 1)(res);
+    };
+    const { loadStartAgain } = await import("@/features/auth/actions");
+    expect(await resultOf(loadStartAgain({ failed: 0 }).then((state) => `failed: ${state.failed}`))).toBe("/field");
+  }, PATIENCE);
+
+  it("A4: access ended, coming from /start: the protected page that says so", async () => {
+    replies["/rest/v1/rpc/accept_my_invitations"] = json(403, { code: "42501", message: "access_ended" });
+    replies["/rest/v1/organization_memberships"] = json(200, []);
+    const { loadStartAgain } = await import("@/features/auth/actions");
+    expect(await resultOf(loadStartAgain({ failed: 0 }).then((state) => `failed: ${state.failed}`))).toBe("/operations");
   });
 });
 

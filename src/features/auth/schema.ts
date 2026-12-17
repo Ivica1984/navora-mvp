@@ -16,10 +16,11 @@ export const SIGN_IN_FAILED = "Anmeldung fehlgeschlagen. Bitte Zugangsdaten prü
 /** SIGN-IN-WAIT: how often «Erneut laden» on /start did not find her start page either. */
 export type StartState = { failed: number };
 
-// Wording PROPOSED by `eng`; `uxa` decides at the gate. No cause is named, because the app does not know it.
+// Words of the contract (briefs/SIGN-IN-WAIT.md), the same for clients and staff, so without «du»; `again` and `loading`
+// PROPOSED by `eng`. `uxa` confirms them at the gate. No cause is named, because the app does not know it.
 export const START_NOT_LOADED = {
-  signedIn: "Du bist angemeldet.",
-  line: "Deine Startseite konnte nicht geladen werden.",
+  signedIn: "Die Anmeldung hat funktioniert.",
+  line: "Die Startseite konnte nicht geladen werden.",
   again: "Auch dieses Mal konnte sie nicht geladen werden.",
   reload: "Erneut laden",
   loading: "Wird geladen …",
