@@ -601,7 +601,8 @@ function VisitCard({
       className="scroll-mt-4 rounded-2xl bg-white p-4 shadow-sm"
     >
       <div className="flex items-start justify-between gap-3">
-        <div>
+        {/* TEAM-WIDTH-390: a long name without a hyphen is one word; it wraps here instead of pushing the status out. */}
+        <div className="min-w-0 wrap-anywhere">
           <p className="text-lg font-bold tabular-nums">{time}</p>
           <h2 ref={headingRef} tabIndex={-1} className={`text-base font-semibold ${FOCUS_TARGET_CLASS}`}>{heading}</h2>
           {blocksLine && (
@@ -1164,7 +1165,7 @@ function Row({ label, value, muted = false, testId }: { label: string; value: st
   return (
     <div className="grid grid-cols-[7.5rem_1fr] gap-2">
       <dt className="text-secondary">{label}</dt>
-      <dd data-testid={testId} className={muted ? "text-secondary italic" : ""}>{value}</dd>
+      <dd data-testid={testId} className={`min-w-0 wrap-anywhere ${muted ? "text-secondary italic" : ""}`}>{value}</dd>
     </div>
   );
 }
