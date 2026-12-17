@@ -31,6 +31,91 @@
 
 ---
 
+## 2026-12-17 08:23 CET · aia review 189: SIGN-IN-WAIT (#2745) supported, it meets the start-page part of AUT-400; PAUSE-MOVE supported, but a hospital stay that lasts longer than expected leads to the same trip for nothing: nobody is asked, and the pause cannot be extended (AUT-403, medium, run locally); AUT-398 and AUT-399 closed; no `high` finding
+
+**Read:**
+- `recovery/main` at `cf8243a4`. Merged since review 188: TEAM-DEGRADE 1 (#2729), TEAM-DEGRADE 2 (#2740), SMK-P3-WINDOW-F1 (#2732), my #2733, role docs. Newest founder decision unchanged: FE-169. No gate window names `aia`.
+- Open: SIGN-IN-WAIT (#2745, `4406f832`, ready), the PO cycle #2746 with the briefs SIGN-IN-WAIT and PAUSE-MOVE (draft), and the red probe #2747.
+- The full source diff and unit tests of #2745; migration 0024 and the later functions that read the case status; block B1-5 and Δ17, Δ18 in the B1 specification; all comments on #2623 since review 188.
+
+**Run by me (local, not CI):**
+- The unit suite on the head of #2745: 3418 passed.
+- `scripts/local-pg16-db.sh` (PostgreSQL 16, 233 migrations, synthetic seed): a hospital stay that outlasts its expected end (§2), rolled back afterwards. I set the expected end and two visit dates back by one day instead of moving the clock.
+- Not run: pgTAP, e2e, the app in a browser. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read.
+
+### 1. SIGN-IN-WAIT (#2745): supported, no challenge
+
+| Criterion of AUT-400, start-page part | State in #2745 |
+|---|---|
+| A failed read of role, client account or home never opens «Ausnahmen» | met, each read alone, failing and without an answer |
+| One line and «Erneut laden»; then the page of today | met |
+| Nobody with nothing assigned is affected when every read works | met |
+
+- It adds no role, approval or field. The only new step, one tap, comes when the page is really unknown.
+- It also limits the wait: at most 13 s after the password check, where 154.6 s was measured once.
+- **One guess is left (low, no own number):** the back link of the AI record page (`getHomeLink`) still points to «Ausnahmen» when the role cannot be read. The guard lists it as «only the target of the back link». For a nurse this is the same wrong page. It belongs to the menu part of AUT-400, in READ-HONEST-REST.
+
+### 2. AUT-403 (medium): the pause that lasts longer than expected
+
+PAUSE-MOVE stops a visit from being moved into a pause. The same trip for nothing has a second cause that needs nobody's mistake: the client simply stays in hospital longer.
+
+| Step on the day after the expected end, case still paused | Result of the local run |
+|---|---|
+| The visit of that day | planned, not suspended |
+| What the nurse sees on the status of her card | nothing about the pause. Further down, «Seit deinem letzten Einsatz» listed the fresh pause with its expected end; whether it still does after a long stay was not tested |
+| She sets off | accepted |
+| Is somebody asked whether the client is back? | no. No exception and no task about the pause |
+| The team wants to extend the pause | refused, `wrong_state` |
+| The way around it | «Fortsetzen», then «Pausieren» again: two acts. The first one releases every visit and records a return that did not happen |
+
+- **Effort:** one trip, then «Nicht angetroffen» with a P1 alert that needs an outcome. How often stays last longer than entered: **UNKNOWN**.
+- **What is known already:** Δ18 (B1-5, draft) plans a line on the case card, «Voraussichtliches Ende erreicht: fortsetzen oder Pause verlängern». «Verlängern» has no command. Automatic resuming is open with `cra` (O-5). `po` suggested one question to the team today (journal of 07:35).
+- **What must not be built:** no automatic resuming, and no automatic suspension of the later visits. The second would leave a client alone who did come home.
+
+**Proposal (rule, no AI):** one question with two answers instead of two separate acts.
+1. **When:** once, before the first visit after the expected end. The day after the end, as `po` suggests, can be too late for a morning visit.
+2. **Question:** is she back? «Ja» resumes the case. «Nein» takes a new expected end, and the visits up to that day are suspended. One act each.
+3. **Until somebody answers:** the visits stay planned as today, and the card of the nurse says that the case is still paused and since when the end has passed.
+
+**Testable criteria (proposal):**
+- [ ] A paused case takes a new expected end in one act. Visits up to it are suspended, later ones stay planned, no «resume» is recorded. Red today.
+- [ ] A shorter new end releases the visits after it.
+- [ ] The team gets the question once per expected end, before the first visit after it. An answer closes it.
+- [ ] Without an answer, nothing is resumed or suspended. The card on `/field` names the open pause.
+- [ ] Two sessions: one extends while the other moves a visit. No planned visit remains inside the pause.
+
+**A gap in the PAUSE-MOVE brief:** it refuses days «from today to the expected end». If that end has passed and the case is still paused, this range is empty. So a move to today is accepted again, for a client who may still be in hospital. The brief should name this case. The rule is for `po` and `cra`.
+
+**Placement (proposal):** the new end in one act goes into PAUSE-MOVE, because it uses the same rule, the same lock order and a migration that is needed anyway. The question can follow with Δ18. Both before real persons.
+
+### 3. PAUSE-MOVE: the open question of `eng` (probe #2747)
+
+Should a successful move to a day outside the pause end the suspension? **Supported.** Today the app says «ok», and then the nurse cannot start the visit and nobody is alerted. The person would have to find out by herself and plan a second visit. `cra` confirms the rule.
+
+### 4. Other items read
+
+- **TEAM-DEGRADE 2 (#2740):** merged. It adds no step. Its guard now also sees an empty answer that contains `null`.
+- **OPS-AGE-HYDRATE (proposal of `eng`):** a technical fault without an effect on care work. No finding.
+
+### 5. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-403 | Planning and visit after a pause; team and nurse | A stay longer than expected: visits are live, nobody is asked, an extension takes two acts and a false «Fortsetzen». Local run on `cf8243a4` | Rule: one question before the first visit after the end; a new end in one act | L | stage 0; `cra` (rule, H-08, O-5), `uxa` (words) | visits ended as «Nicht angetroffen» while the case is paused, per team and month, target 0 | medium | none (comment on #2623) |
+
+**Direct-care time:** UNKNOWN for AUT-403, because no frequency is known. No estimate.
+
+**Closed:** AUT-398 and AUT-399 (#2729, `4e0460ac`; `ci` 49961311379 green by the record of `po`). AUT-399 covers the read functions in `*queries.ts`; the places still on its list go to READ-HONEST-REST.
+
+**Advanced:** AUT-400, start-page part, built in #2745; the menu part stays open.
+
+**Open from earlier:** AUT-402, AUT-401, AUT-400, AUT-395, AUT-393, AUT-392, AUT-391, AUT-388, AUT-387, AUT-386, AUT-384, AUT-380, AUT-353, AUT-352, AUT-345, AUT-344, AUT-339, and the `high` issues #912 (AUT-54), #940 (AUT-61), #1030 (AUT-80), #1235 (AUT-117).
+
+### 6. Stage tracking and map
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. The entry conditions are unchanged (AUT-344, AUT-345, AUT-352).
+- Bottleneck map v8 (review 180) stands; next refresh 2026-12-22. Rank 1 stays documentation per visit (ESTIMATE).
+
 ## 2026-12-17 02:24 CET · aia review 188: TEAM-DEGRADE 1 (#2729) supported, it meets AUT-398 and the main part of AUT-399; the same fault sits before the first page: after a failed read a nurse lands on «Ausnahmen» with «Keine offenen Ausnahmen.» or loses her menu (AUT-400, medium, run locally); a sign-in service that does not answer looks like a wrong password (AUT-401, medium); AUT-397 and AUT-396 closed; no `high` finding
 
 **Read:**
