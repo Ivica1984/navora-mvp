@@ -4,6 +4,27 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-17 18:45 CET · `uxa`: gate on OVERLAP-READ #2783 `9424d451` (clear, simulation); UXR-475 to UXR-478
+
+**Trigger:** gate start by `po` (18:39, FE-089/FE-091, FE-097). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2783 9424d451 clear`](https://github.com/Ivica1984/navora-mvp/pull/2783#issuecomment-7815087851), «Simulation, synthetic data» only. The package is PLANNED until #2783 is merged.
+
+**Answers to the review questions**
+- **Between the tap and the answer:** right. A sentence that is already there stays, and no new one appears. After a refusal her times stay and the form asks again.
+- **The sentence after the save at 390 px:** easy enough to find. After planning it stands where the form was, after moving in the card of the moved visit. UXR-476 names the exception.
+
+**Measured** (local bundle of the head, Chromium at 320 and 390 px, real case card with the forms «Einsatz planen» and «Einsatz verschieben», made-up data, stand-in commands, no database): check held back, sentence already there, refusal, «Abbrechen» during the save, late page update. Both sentences were in view after the save; no sideways scroll in the states measured after it. Read in the job logs of run 50107007483: 453 e2e passed, with the five cases of `overlap-read.spec.ts`, and 29 `ui-screenshots` passed.
+
+**Only read in the code:** «Heute machen». **Not checked:** the `ui-screenshots` images (download host blocked here), staging, a real phone, a screen reader.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-475 | `/team`, after «Einsatz speichern» with an overlap (team member, phone) | medium | She reads only «… bereits ein Einsatz geplant.» Nothing there says that her own visit was saved, and its card can be far above the screen. It can read like a refusal, and she may plan it again. The text is older than this package and will now be seen more often. | Local run at 390 px: sentence at 458 px, the new card 354 px above the screen; `team-client.tsx`, `PlanForm`; `OverlapNote.tsx`, `OverlapAfterSave` | what needs attention now (§1) | First say that the visit is saved, with day and time, then the overlap. `cra` confirms the words. Test at 390 px: both stand together after the save. | none (medium) |
+| UXR-476 | `/team`, after «Verschieben» to another day (team member, phone, keyboard) | medium | The card jumps to its new place in the list. Without scroll anchoring the first sentence is fully out of view at 320 px; at 390 px it stayed visible with four cards in between. The keyboard focus is lost. It was there before this package. | Local run with `overflow-anchor: none`: sentence at -78 px (320) and 106 px (390); focus on `body` | workflow clarity; focus | Bring the moved card into view and set the focus on it. Test at 320 and 390 px with `overflow-anchor: none`. | none (medium) |
+| UXR-477 | `/team`, «Abbrechen» while a visit is being saved or moved (team member) | medium | The button stays active. The form closes, but the visit is still stored. If the save is refused after planning, she sees no message. It was there before this package; UXR-18 was the same kind of fault on `/field`. | Local run; `team-client.tsx`, `PlanForm` and `PlannedVisit` | workflow clarity | Hold «Abbrechen» until the answer is there. Test both forms with a held-back answer. | none (medium) |
+| UXR-478 | `/team`, button «Verschieben» while it saves (team member) | low | It only turns grey; the planning form says «Wird gespeichert …». It was there before this package. | Local run; `team-client.tsx`, `PlannedVisit` | consistency | The same words in both forms. Component test on the pending state. | none (low) |
+
+**Still open:** UXR-471, seen again in both forms. **Design system:** unchanged. Synthetic data only; no AI model in the product change.
+
 ## 2026-12-17 16:18 CET · `uxa`: gate on PAUSE-MOVE-F1 #2772 `ba0f2413` (clear, simulation); UXR-473, UXR-474
 
 **Trigger:** gate start by `po` (15:39, FE-089/FE-091). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2772 ba0f2413 clear`](https://github.com/Ivica1984/navora-mvp/pull/2772#issuecomment-7810629561), «Simulation, synthetic data» only. The package is PLANNED until #2772 is merged.
