@@ -74,7 +74,7 @@ test("a visit can not be moved into the pause; the form says why; a new end is o
   await pause.locator("select[name=code]").selectOption("hospital_stay");
   await pause.getByLabel("Voraussichtliches Ende (optional)").fill(day(3));
   await pause.getByRole("button", { name: "Pausieren" }).click();
-  await expect(status(page).getByTestId("case-paused")).toContainText(day(3));
+  await expect(status(page).getByTestId("case-paused")).toContainText(`bis voraussichtlich ${swiss(day(3))}`);
 
   // 1. A move to the last day of the pause is refused, with the end in the sentence; the visit has not moved.
   const error = item(page).getByTestId("command-error");
@@ -94,6 +94,9 @@ test("a visit can not be moved into the pause; the form says why; a new end is o
   await today.getByLabel("Grund der Verschiebung").fill("Synthetischer Grund");
   await today.getByRole("button", { name: "Auf heute verschieben" }).click();
   await expect(visit.getByTestId("move-to-today-error")).toContainText("Nicht verschoben: Der Fall ist voraussichtlich bis");
+  // PAUSE-MOVE-F1 (UXR-468): this form has no day field, so it does not ask for a later day.
+  await expect(visit.getByTestId("move-to-today-error")).toContainText("Der Einsatz bleibt am geplanten Tag.");
+  await expect(visit.getByTestId("move-to-today-error")).not.toContainText("späteren Tag");
   await noSidewaysScroll(page);
 
   // 3. The stay lasts longer: the same end is refused, a later one is stored in one act and suspends the visit.
@@ -109,9 +112,16 @@ test("a visit can not be moved into the pause; the form says why; a new end is o
   await end.fill(day(3));
   await save.click();
   await expect(status(page).getByTestId("command-error")).toContainText("muss nach dem bisherigen liegen");
+  // PAUSE-MOVE-F1 (UXR-470): her entry stays, and «Abbrechen» takes the red sentence away. The form opens empty again.
+  await expect(end).toHaveValue(day(3));
+  await noSidewaysScroll(page);
+  await extend.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(status(page).getByTestId("command-error")).toHaveCount(0);
+  await open.click();
+  await expect(end).toHaveValue("");
   await end.fill(day(9));
   await save.click();
-  await expect(status(page).getByTestId("case-paused")).toContainText(day(9));
+  await expect(status(page).getByTestId("case-paused")).toContainText(`bis voraussichtlich ${swiss(day(9))}`);
   await expect(status(page).getByTestId("case-paused")).toContainText("Spitalaufenthalt");
   await page.goto(`/field?datum=${day(9)}`);
   await expect(visit.getByTestId("visit-status")).toHaveText(/^pausiert · Spital/);

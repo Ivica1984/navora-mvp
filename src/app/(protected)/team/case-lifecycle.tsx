@@ -4,6 +4,7 @@ import { useState } from "react";
 import { closeCase, extendPause, pauseCase, reopenCase, resumeCase } from "@/features/lifecycle/commands";
 import { CLOSE_REASONS, PAUSE_REASONS, REASON_LABEL, reasonError } from "@/features/lifecycle/rules";
 import type { CaseLifecycle } from "@/features/lifecycle/queries";
+import { formatDate } from "@/features/assessment/rules";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 import { WRITE_ACT } from "@/features/field/write-acts";
 import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
@@ -25,6 +26,8 @@ export default function CaseLifecycleControls({ item: loaded, operations = false
   const [mode, setMode] = useState<"idle" | "pause" | "extend" | "close">("idle");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // UXR-470: her entry stays after a refusal; a form action empties a field React does not control.
+  const [newEnd, setNewEnd] = useState("");
   // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
   const guard = useWriteGuard();
 
@@ -42,6 +45,12 @@ export default function CaseLifecycleControls({ item: loaded, operations = false
     setMode("idle");
   }
 
+  // UXR-470: the refused sentence belongs to the form she leaves.
+  function cancel() {
+    setError(null);
+    setMode("idle");
+  }
+
   const field = "min-h-11 rounded-lg border border-stone-300 bg-white px-2";
   if (!item && !unavailable) return null;
   return (
@@ -50,7 +59,7 @@ export default function CaseLifecycleControls({ item: loaded, operations = false
       {!unavailable && item?.lifecycle === "paused" && (
         <p className="rounded-lg bg-amber-50 p-2 font-semibold text-amber-900" data-testid="case-paused">
           Pausiert: {REASON_LABEL[item.last_reason ?? ""] ?? item.last_reason}
-          {item.expected_end ? ` bis voraussichtlich ${item.expected_end}` : ""} · {item.suspended_visits} Einsätze ausgesetzt
+          {item.expected_end ? ` bis voraussichtlich ${formatDate(item.expected_end)}` : ""} · {item.suspended_visits} Einsätze ausgesetzt
         </p>
       )}
       {error && <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>}
@@ -66,7 +75,7 @@ export default function CaseLifecycleControls({ item: loaded, operations = false
           )}
           {/* PAUSE-MOVE (AUT-403): only where an end is recorded; without one the pause already covers every day. */}
           {item.lifecycle === "paused" && item.expected_end && !operations && (
-            <button type="button" onClick={() => { setError(null); setMode("extend"); }} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold disabled:opacity-60">Neues Ende</button>
+            <button type="button" onClick={() => { setError(null); setNewEnd(""); setMode("extend"); }} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold disabled:opacity-60">Neues Ende</button>
           )}
           <button type="button" onClick={() => setMode("close")} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold disabled:opacity-60">Fall abschliessen</button>
         </div>
@@ -74,19 +83,19 @@ export default function CaseLifecycleControls({ item: loaded, operations = false
       {mode === "extend" && item && (
         <form
           aria-label="Neues Ende der Pause"
-          action={(f) => run(WRITE_ACT.casePauseEnd, () => extendPause({ caseId: item.case_id, expectedEnd: String(f.get("end") ?? ""), idempotencyKey: crypto.randomUUID() }))}
+          action={() => run(WRITE_ACT.casePauseEnd, () => extendPause({ caseId: item.case_id, expectedEnd: newEnd, idempotencyKey: crypto.randomUUID() }))}
           className="grid gap-2"
         >
           <label className="grid gap-1 text-xs font-semibold">
             Neues voraussichtliches Ende
-            <input name="end" type="date" required className={field} />
+            <input name="end" type="date" required value={newEnd} onChange={(e) => setNewEnd(e.target.value)} className={field} />
           </label>
           <p className="text-xs text-stone-600">Geplante Einsätze bis und mit diesem Tag werden ausgesetzt, spätere bleiben geplant.</p>
           <div className="grid grid-cols-2 gap-2">
             <button type="submit" disabled={pending || guard.blocked || unavailable} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
               {pending ? "Wird gespeichert …" : "Ende speichern"}
             </button>
-            <button type="button" onClick={() => setMode("idle")} className="min-h-11 rounded-lg border border-stone-300 font-semibold">Abbrechen</button>
+            <button type="button" onClick={cancel} className="min-h-11 rounded-lg border border-stone-300 font-semibold">Abbrechen</button>
           </div>
         </form>
       )}
@@ -130,7 +139,7 @@ export default function CaseLifecycleControls({ item: loaded, operations = false
             <button type="submit" disabled={pending || guard.blocked || unavailable} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
               {pending ? "Wird gespeichert …" : mode === "pause" ? "Pausieren" : "Abschliessen"}
             </button>
-            <button type="button" onClick={() => setMode("idle")} className="min-h-11 rounded-lg border border-stone-300 font-semibold">Abbrechen</button>
+            <button type="button" onClick={cancel} className="min-h-11 rounded-lg border border-stone-300 font-semibold">Abbrechen</button>
           </div>
         </form>
       )}

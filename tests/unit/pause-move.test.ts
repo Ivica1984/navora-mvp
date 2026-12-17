@@ -6,7 +6,7 @@ vi.mock("@/lib/auth/session", () => ({ requireUser: async () => ({ supabase: { r
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 import { extendPause } from "@/features/lifecycle/commands";
-import { caseNotPlannableText, casePausedMoveText } from "@/features/lifecycle/pause-text";
+import { CASE_MOVE_REFUSED, caseNotPlannableText, casePausedMoveText } from "@/features/lifecycle/pause-text";
 import { LIFECYCLE_MESSAGES } from "@/features/lifecycle/rules";
 import { entryLines } from "@/features/handover/rules";
 import { moveVisitToToday, planVisit, rescheduleVisit } from "@/features/team/commands";
@@ -57,6 +57,37 @@ describe("moving a visit into a pause", () => {
       const text = casePausedMoveText(end, false);
       expect(text).toContain("kein Ende erfasst");
       expect(text).not.toMatch(/\d/);
+    }
+  });
+});
+
+// PAUSE-MOVE-F1 (CGR-390, CGR-391, UXR-468; migration 0237)
+describe("the sentences say when to resume, and only what the form can do", () => {
+  const every = [true, false].flatMap((toToday) => [casePausedMoveText(null, false, toToday), casePausedMoveText("2026-12-15", true, toToday), casePausedMoveText("2026-12-23", false, toToday)]);
+
+  it("a call to resume always comes with its condition", () => {
+    const calls = every.filter((t) => /setze den Fall/i.test(t));
+    expect(calls).toHaveLength(5); // all but the move on /team while the end is still ahead
+    for (const text of calls) expect(text).toMatch(/Ist die Person (schon )?zurück, setze den Fall auf der Teamseite fort\./);
+    for (const text of every) expect(text).not.toMatch(/(^|\. )Setze den Fall/);
+  });
+
+  it("«Heute machen» never asks for a later day; the move on /team does", async () => {
+    rpc.mockResolvedValue({ data: { result: "rejected", reason: "case_paused", expected_end: "2026-12-23", end_passed: false }, error: null });
+    const today = await moveVisitToToday(move);
+    expect(today).toMatchObject({ ok: false, error: expect.stringContaining("Der Einsatz bleibt am geplanten Tag.") });
+    expect(JSON.stringify(today)).not.toContain("Wähle einen späteren Tag");
+    expect(await rescheduleVisit(move)).toMatchObject({ ok: false, error: expect.stringContaining("Wähle einen späteren Tag.") });
+  });
+
+  it.each([
+    ["case_closed", "Der Fall ist abgeschlossen"],
+    ["case_not_ready", "Nach der Wiedereröffnung fehlen im Fall noch Angaben"],
+  ])("%s is named for both moves", async (reason, text) => {
+    rpc.mockResolvedValue({ data: { result: "rejected", reason }, error: null });
+    for (const result of [await rescheduleVisit(move), await moveVisitToToday(move)]) {
+      expect(result).toEqual({ ok: false, error: CASE_MOVE_REFUSED[reason] });
+      expect(CASE_MOVE_REFUSED[reason]).toContain(`Nicht verschoben: ${text}`);
     }
   });
 });

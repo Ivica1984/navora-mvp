@@ -5691,3 +5691,31 @@ After her own tap on a reload or a link, a line above the tab bar offers «Hier 
 - The nurse's card does not say that a case is still paused after the end has passed (PAUSE-ASK).
 
 **What it removes.** A trip for nothing, and two acts for a longer stay. **Cost.** One short read and one lock per move. **Way back.** The previous whole functions from git and drop the four new ones, in one migration; entries of the new kind stay as history. **AI label:** no model; a fixed rule.
+
+### ADR-269 — PAUSE-MOVE-F1: no visit of a closed case is moved to today or later (PROPOSED, `eng` 2026-12-17, branch `feature/pause-move-f1`; contract `docs/agents/briefs/PAUSE-MOVE-F1.md`, approved by `po` 2026-12-17 13:39; gates `cra`, `uxa`)
+
+**Problem.** Closing a case cancels its planned visits from today on. A past visit that nobody completed stays open, and it could still be moved to today or later, also after a death (CGR-391). It then counted as a normal planned visit. A reopened case that is not ready refuses a new visit, but accepted a moved one. Red first: #2771.
+
+**Decision** (migration 0237).
+
+| A move to today or later | Result |
+|---|---|
+| on a closed case | refused, `case_closed` |
+| on a reopened case that is not ready | refused, `case_not_ready`. PROPOSED until `cra` confirms it |
+| on an active or paused case | as in ADR-268 |
+
+1. **Same place as the pause.** `private.case_pause_on` answers for these two states too; `reschedule_visit` refuses and leaves one audit row. A move to yesterday and cancelling are unchanged.
+2. **`close_case` takes the lock of ADR-268 first.** The refusal alone is not enough: the closing does not see a move that is not stored yet, and the move does not see the closing. Both orders left a planned visit on a closed case. With the lock, one waits for the other.
+3. **Every call to resume names its condition** (CGR-390): «Ist die Person zurück, …». «Heute machen» no longer asks for a later day, because that form has no day field (UXR-468).
+
+**Not chosen**
+- A trigger on every change of a visit: it would also stop the late record of care given before the closing.
+- A check of the case when a visit is started. It would cost one read by key. But after this package a closed case has no planned visit from today on, and a visit of yesterday must still be recordable. OPEN until `cra` confirms it.
+
+**Access and data.** No policy, grant or table changes. `close_case` checks the right before the lock and again behind it.
+
+**Limits**
+- The answer on a page that was opened before the closing is covered by unit and database tests, not by an e2e case: closing a shared seed case would leave it «not ready» for later specs.
+- After a reopening, a past open visit waits until the missing entries are added. Cancelling it works at once.
+
+**What it removes.** A trip to a client whose case is closed. The lock also lets closing and pausing wait for each other, so the deadlock named in ADR-268 did not occur in either order. **Cost.** One lock per closing. **Way back.** The previous whole functions from git, in one migration. **AI label:** no model; a fixed rule.

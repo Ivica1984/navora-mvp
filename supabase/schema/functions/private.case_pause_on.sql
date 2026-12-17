@@ -12,13 +12,21 @@ declare
   today date := (private.at_zurich(private.now()))::date;
   state text;
   ends  date;
+  again boolean;
 begin
   -- PAUSE-MOVE (CGR-386, AUT-403, ADR-268): is this case paused on this day?
   --   paused  from today to the expected end, that day included; every day from today when no end is recorded or when the
   --           recorded end has passed and nobody has resumed the case (PROPOSED until `cra` confirms it: H-08, O-5)
   --   free    the case runs, or the day lies after the expected end
-  --   other   a day before today, or a closed case: this rule says nothing
-  select c.lifecycle into state from public.cases c where c.id = p_case;
+  -- PAUSE-MOVE-F1 (CGR-391, ADR-269), from today on:
+  --   closed     the case is closed
+  --   not_ready  the case was reopened and entries are missing, as for a new visit (NV003; PROPOSED until `cra` confirms it)
+  --   other      a day before today: this rule says nothing
+  select c.lifecycle, c.reopened_at is not null into state, again from public.cases c where c.id = p_case;
+  if state = 'closed' and p_date >= today then return jsonb_build_object('state', 'closed'); end if;
+  if state = 'active' and again and p_date >= today and jsonb_array_length(private.case_readiness(p_case)) > 0 then
+    return jsonb_build_object('state', 'not_ready');
+  end if;
   if state = 'active' then return jsonb_build_object('state', 'free'); end if;
   if state is distinct from 'paused' or p_date < today then return jsonb_build_object('state', 'other'); end if;
   ends := private.case_pause_end(p_case);
@@ -28,4 +36,4 @@ end;
 $function$;
 
 revoke all on function private.case_pause_on(p_case uuid, p_date date) from public, anon, authenticated, service_role;
-comment on function private.case_pause_on(p_case uuid, p_date date) is 'PAUSE-MOVE (CGR-386, AUT-403, ADR-268), internal: whether a case is paused on a day: {state: paused|free|other, expected_end, end_passed}. A passed end counts like no end (PROPOSED, H-08, O-5).';
+comment on function private.case_pause_on(p_case uuid, p_date date) is 'PAUSE-MOVE (CGR-386, AUT-403, ADR-268), internal: whether a case is paused on a day: {state: paused|free|closed|not_ready|other, expected_end, end_passed}. A passed end counts like no end (PROPOSED, H-08, O-5). PAUSE-MOVE-F1 (CGR-391, ADR-269): from today on also closed, or reopened and not ready.';
