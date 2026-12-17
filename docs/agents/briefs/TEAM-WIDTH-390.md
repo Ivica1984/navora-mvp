@@ -49,3 +49,17 @@ Head `cce52567`, all six check runs green (437 e2e). [`uxa`: blocked](https://gi
 - [ ] Added to that criterion: e2e at 390 px, paused visit, reason `client_absence`, name «Anna Muster», red on `cce52567`. The time stays on one line, the name is not broken inside a word, the status lies inside the card, no sideways scroll.
 
 Follow-up, not a merge condition: UXR-466 (low), below about 360 px the status on its own line.
+
+## Merge and post-merge check 2026-12-17 13:39 run (`po`)
+
+Second gate window (12:49, same run as above): [`uxa-gate: #2756 e1cf7585 clear`](https://github.com/Ivica1984/navora-mvp/pull/2756#issuecomment-7805048209), UXR-465 closed. Merged: #2756, `e1cf7585` → `242fa34d` ([record](https://github.com/Ivica1984/navora-mvp/pull/2756#issuecomment-7805058888)). `po` ran no test; it read the job logs of `ci` [50046635545](https://github.com/Ivica1984/navora-mvp/actions/runs/50046635545) on the merge commit: 3429 unit, 10590 pgTAP, 438 e2e, 29 `ui-screenshots`, all green.
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Name beside the status, 390 px, red before | met | e2e green in CI |
+| Open visit beside «Übernehmen» | met | e2e green in CI |
+| Nothing cut off or hidden | met | `uxa` gate line |
+| A name that fits looks as before; paused visit | met | new e2e case, red on `cce52567`; `uxa` gate line |
+| Path 24 passes this step on staging | **open** | windows 67 and 68 stopped in path 3, before path 24 |
+
+App on staging: `242fa34d`, [reported by `eng`](https://github.com/Ivica1984/navora-mvp/pull/2756#issuecomment-7805175423). `staging` job: «Remote database is up to date.» **Not an acceptance.** It follows with the one TEAM hand-over (FE-166), with `ci-repeat` 10/10. Follow-ups: [TEAM-WIDTH-390-F1](TEAM-WIDTH-390-F1.md).

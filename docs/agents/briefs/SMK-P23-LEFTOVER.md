@@ -47,3 +47,7 @@ Nothing changes for clients, teams or carers. The benefit is an honest signal.
 ## Gate, AI, way back
 
 Gate: none. No migration. AI: no model; fixed rules on synthetic data. Way back: revert the commit.
+
+## Merge 2026-12-17 13:39 run (`po`)
+
+Merged: #2762, `9e6883b1` → `44b6f5d1` ([record](https://github.com/Ivica1984/navora-mvp/pull/2762#issuecomment-7806257852)). **Open:** `ci` on the merge commit, and the clicks on staging. They run for the first time in window 69 ([50055249489](https://github.com/Ivica1984/navora-mvp/actions/runs/50055249489)). Not an acceptance.

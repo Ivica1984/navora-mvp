@@ -1391,6 +1391,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** a rule or a later agent that plans, drafts or ranks keeps «expected» and «confirmed» apart. An expected date may lead to a question to a named person. It never changes a case status by itself, and a draft never states it as having happened.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**A question hangs on the fact, not on a record that may be missing (`aia` 2026-12-17 14:24, review 190):**
+- **Read:** after a pause of four weeks or more, no visit exists for the day of return. A question planned «before the first visit» would never come (AUT-404, medium, PROPOSED; local run on synthetic data).
+- **Control consequence:** monitoring by a rule or a later agent starts from the date or the state itself. If the expected record is missing, that is a reason to ask, not silence. An act that changes a plan answers with what comes next.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1582,3 +1587,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-16 20:22 | `aia` | §12: added the control «a failed read is never shown as a fact» (AUT-397, AUT-399). No agent added or removed |
 | 2026-12-17 02:24 | `aia` | §12: the control «a failed read is never shown as a fact» also covers the way to a control, start page and menu (AUT-400). No agent added or removed |
 | 2026-12-17 08:23 | `aia` | §12: added the control «an expected date is not a confirmed fact» (AUT-403). No agent added or removed |
+| 2026-12-17 14:24 | `aia` | §12: added the control «a question hangs on the fact, not on a record that may be missing» (AUT-404). No agent added or removed |

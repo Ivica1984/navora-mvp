@@ -2,13 +2,14 @@ import { expect, test, type Locator, type Page, type Request, type Response } fr
 import { LostWriteTapError, isNotArgumentlessAction, tapWrite } from "../e2e/support/write-tap";
 import { ASSESSMENT_MINUTES, CARE_MINUTES, CORRECTION_BACK, durchgangSlots, minutesBack, zurichDay, zurichWall } from "../e2e/support/durchgang-time";
 import { TEAM_OFFERS_HEADING } from "@/features/field/todo";
+import { formatDayLabel } from "@/features/field/rules";
 import { REFERENCE_NOT_VALIDATED } from "@/features/billing/rules";
 import { TAKE_HEADING } from "@/features/field/heading";
 import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift as openShiftUntimed, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRows, path1Mode, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, awaitGuardedStored, awaitOfferTaken, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, path23CareBusyFromFieldCards, path23Slots, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine } from "./target";
+import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRows, path1Mode, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, awaitGuardedStored, awaitOfferTaken, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, path23CareBusyFromFieldCards, path23Slots, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
 // `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
@@ -1745,9 +1746,61 @@ async function path23Visit(page: Page, slot: { from: string; to: string }, clien
   await expect(report.getByTestId("command-error")).toHaveCount(0);
 }
 
+/**
+ * SMK-P23-LEFTOVER: before path 23 plans anything, the Basel nurse closes cases its own stopped runs left open, in the app
+ * with «Fall abschliessen» (audited like every closure; `path23Leftovers` chooses). Every closed case and the number left
+ * are in the log. A failure never turns the path red and is never silent: the log names it, and the window does not count
+ * for R6. The path's own steps and assertions follow unchanged.
+ */
+async function closePath23Leftovers(page: Page, own: { last: string }) {
+  const started = Date.now();
+  let closed = 0;
+  let closedToday = 0;
+  let current = "reading the cases";
+  // A missing button must not use up the whole path: here every action ends after 20 s (the config sets no action limit).
+  page.setDefaultTimeout(20_000);
+  try {
+    await signIn(page, "pflegeBs");
+    await gotoChecked(page, "/team");
+    await expect(page.getByRole("region", { name: "Abrechnungsvorschau" }), "path 23 leftovers: her /team page is read").toBeVisible();
+    const cards: TeamCaseCard[] = await page.locator('article[aria-label^="Fall "]').evaluateAll((articles) => articles.map((a) => ({
+      name: a.getAttribute("aria-label") ?? "",
+      visits: Array.from(a.querySelectorAll('ul[aria-label="Geplante Einsätze"] > li')).map((li) => li.querySelector("p")?.textContent ?? ""),
+    })));
+    const { close, found, foundToday } = path23Leftovers(cards, own, formatDayLabel(zurichDay()));
+    for (const { client, run, today } of close) {
+      if (Date.now() - started > PATH23_LEFTOVER_BUDGET_MS) {
+        console.log(`[smoke-residue] path 23: ${PATH23_LEFTOVER_BUDGET_MS / 1_000} s used, the rest waits for the next run`);
+        break;
+      }
+      current = `closing «${client}»`;
+      const card = page.getByRole("article", { name: `Fall ${client}`, exact: true });
+      const lifecycle = card.getByTestId("case-lifecycle");
+      await clickAndSettle(page, lifecycle.getByRole("button", { name: "Fall abschliessen" }));
+      const form = lifecycle.getByRole("form", { name: "Fall abschliessen" });
+      await form.locator("select[name=code]").selectOption("other");
+      await form.locator("input[name=note]").fill("Rest eines abgebrochenen Testlaufs (staging-smoke Pfad 23)");
+      await clickAndSettle(page, form.getByRole("button", { name: "Abschliessen" }), "close leftover case");
+      await guardedStored(page, "path 23 close leftover case", async () => (await card.count()) === 0, lifecycle.getByTestId("command-error"));
+      await expect(card, `path 23 leftovers: ${client} left her active list`).toHaveCount(0);
+      closed += 1;
+      if (today) closedToday += 1;
+      console.log(`[smoke-residue] path 23: «${client}» of run ${run} closed${today ? " (open visit today)" : ""}`);
+    }
+    console.log(`[smoke-residue] path 23: ${closed} of ${found} leftover case(s) closed in ${Date.now() - started} ms, ${found - closed} left, ${foundToday - closedToday} of them with an open visit today`);
+  } catch (failed) {
+    const reason = (failed instanceof Error ? failed.message : String(failed)).split("\n")[0];
+    console.log(`[smoke-residue] path 23: ${current} FAILED after ${closed} closed: ${reason}. This window does not count for R6.`);
+  } finally {
+    page.setDefaultTimeout(0); // the config's value again
+  }
+}
+
 test("path 23: referral → case → the Basel team takes it → assessment → care plan → day proposal → care visit → report → billable facts, then the case is closed (390 px)", async ({ page }) => {
   test.setTimeout(600_000);
   if (durchgangSlots() === null) throw new Error(PATH23_WINDOW_REFUSAL);
+  const names = path23Names(Number(process.env.GITHUB_RUN_NUMBER ?? 0), Number(process.env.GITHUB_RUN_ATTEMPT ?? 1), Date.now());
+  await closePath23Leftovers(page, names);
   // SMK-P23 (b): the slots come after the Basel nurse's live takes and open visits of today, read as herself on /field
   // (path 3 of the same run leaves a live take; plan_visit refuses a visit inside it, CGR-289 (c)).
   // SMK-P23-FINISHED: the same read also gives what the day proposal counts as busy (her finished visits too).
@@ -1764,7 +1817,7 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   if (delegated === null) throw new Error("path 23 C5: no 15-minute gap between the assessment and the care visit");
   const today = zurichDay();
   const { ops, assist } = teamFlow();
-  const { title, first, last } = path23Names(Number(process.env.GITHUB_RUN_NUMBER ?? 0), Number(process.env.GITHUB_RUN_ATTEMPT ?? 1), Date.now());
+  const { title, first, last } = names;
   const client = `${first} ${last}`;
   const offerTitle = `Teamsuche: ${title}`;
 

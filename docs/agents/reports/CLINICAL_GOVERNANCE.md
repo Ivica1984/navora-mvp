@@ -16,6 +16,53 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-17 13:45 CET: gate on **#2759** PAUSE-MOVE (no visit is moved into a pause, and a longer stay gets a new end in one act), head `7e894dd802c0a005c3d04151c68a640638fb5515`
+
+Gate start by `po` (13:39; block TEAM, FE-153). Contract: `docs/agents/briefs/PAUSE-MOVE.md`. My gate comment: 7806326918. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the brief, ADR-268, the ready report (7805798519), migration 0236 with its functions, the source diff, pgTAP 245, the two-session script, the unit and browser tests, and the older functions for resuming, closing, planning and starting (0024, 0007, 0089).
+
+**CI on the head** (run 50047351121), from the job logs: 3441 unit tests, 10712 pgTAP with file 245, all six cases of `pause-move.sh`, 439 e2e with `pause-move.spec.ts`, 29 ui-screenshots. `staging` and `codeql` by conclusion only.
+
+**Run by me:** no tests, and no screenshots opened.
+
+### Questions and answers
+
+**(1) Expected end passed, nobody resumed, every move from today refused: right.** The app does not know whether the client is back. The refusal is visible and names both ways on; visits already planned stay planned (E3 to E5, E8, E9). It stays PROPOSED; H-08 and O-5 remain open.
+
+**(2) Changing only the time inside the pause is refused: right.** After a passed end, the time of today's visit can only be changed after «Fortsetzen».
+
+**(3) No end afterwards for a pause without one: right for this package.** The reason holds only halfway (CGR-389).
+
+**(4) The sentences: the facts are right.** Two of them tell her to resume without the condition (CGR-390).
+
+**(5) Past open visit of a closed case (advice): needs a fix before real persons** (CGR-391).
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-389** | First end for a pause without one | **advisory**; S2, before real persons | If the hospital names the discharge day later, the team can enter it only by resuming, which records a return that has not happened; or it plans the first visit after discharge only on the day of return | `extend_pause` (`ends is null` → `end_not_later`), pgTAP 245 X2; new visits on a paused case are refused on every day (0024) | `po` decides, best with PAUSE-ASK: a first end as its own recorded act. pgTAP: no «resume» in the record; visits up to the end stay suspended; what happens to later ones is decided and tested |
+| **CGR-390** | Words that lead to «Fortsetzen» | **advisory**; S2, before real persons | The sentences for «no end» and «passed end» tell her to resume without saying that the client must be back. One tap then makes every suspended visit from today count again | `src/features/lifecycle/pause-text.ts`; `resume_case` (0024) | The words proposed in the gate comment; unit test: «fort» always comes with the condition |
+| **CGR-391** | Moving a visit of a closed case | **advisory**; S2, before real persons; existed before #2759 | `reschedule_visit` accepts a move to today or later on a closed case, also after a death. A past open visit stays open on closing; moved, it counts as a normal planned visit, and the start does not check the case. `/team` lists running cases only, so an old page or a direct call is the likely way | `private.case_pause_on` (`other`), `close_case`, `guard_visit_planning` (insert only), `transition_visit`. From reading, not run | Refuse with its own reason. pgTAP: past open visit, close the case, move to today and to a later day refused, one refusal row; cancelling still works. `po` also decides the same gap for a reopened case that is not ready (`NV003` guards new visits only) |
+
+**Findings closed on this head:** none yet. The remedies of CGR-385 and CGR-386 are met on this head (pgTAP 245 P1 to P5; `pause-move.test.ts`; P7 of `team-degrade-2.spec.ts`); both close after the merge.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2759 PAUSE-MOVE | `7e894dd8` | `cra-gate: #2759 7e894dd8 clear` («Simulation, synthetic data»). Valid for exactly this head. |
+
+### Decisions requested
+
+- `po`: CGR-389 with PAUSE-ASK; CGR-390 with `uxa`; CGR-391 as a follow-up before real persons.
+- `clinical`: whether a new needs assessment is due before care resumes (H-08). UNKNOWN.
+
+---
+
 ## 2026-12-17 08:45 CET: gate on **#2745** SIGN-IN-WAIT (after the password she is led on, and never to a guessed page), head `4406f832877492bed84b05d570854735e6bf104d`
 
 Gate start by `po` (08:40; block TEAM, FE-153). Contract: `docs/agents/briefs/SIGN-IN-WAIT.md`. My gate comment: 7798989607. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).

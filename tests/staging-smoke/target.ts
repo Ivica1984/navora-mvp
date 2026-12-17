@@ -902,6 +902,48 @@ export function path23Names(runNumber: number, attempt: number, nowMs: number): 
 }
 
 /**
+ * SMK-P23-LEFTOVER (`po` 2026-12-17 11:39, brief docs/agents/briefs/SMK-P23-LEFTOVER.md): a path 23 that stops leaves its
+ * case open, and its planned visit then takes the nurse's time in the next run (window 64). Which cases of the /team page
+ * path 23 closes before it plans anything: only cases that carry exactly the name `path23Names` gives and whose key (run,
+ * attempt, minute) lies before this run's own key. Any other name, a later key and a key that cannot be read stay untouched.
+ * First those with an open visit today, newest first (their times can still collide), at most PATH23_LEFTOVER_TODAY_MAX;
+ * then older ones, oldest first, at most PATH23_LEFTOVER_OLDER_MAX, so the pile goes down without a much longer window.
+ */
+export const PATH23_LEFTOVER_TODAY_MAX = 5;
+export const PATH23_LEFTOVER_OLDER_MAX = 3;
+/** No further case is closed once this much of path 23's own time is used (its time limit stays as it was). */
+export const PATH23_LEFTOVER_BUDGET_MS = 90_000;
+
+/** One case card of /team: its accessible name and the first line of each planned visit («Donnerstag, 17. Dezember 2026 13:15–13:45 · Geplant»). */
+export type TeamCaseCard = { name: string; visits: readonly string[] };
+export type Path23Leftover = { client: string; run: number; today: boolean };
+
+/** The key `path23Names` wrote into a client's name; null for every other name. */
+function path23Key(cardName: string): { client: string; key: [number, number, number] } | null {
+  const m = /^Fall (Test Teamablauf([a-j]+))$/.exec(cardName);
+  if (!m) return null;
+  const digits = m[2].replace(/[a-j]/g, (c) => String(c.charCodeAt(0) - 97));
+  const parts = /^([1-9]\d*)([1-9])(\d{4})$/.exec(digits); // run, attempt, Zurich minute of the day
+  if (!parts || Number(parts[3]) >= 24 * 60) return null;
+  return { client: m[1], key: [Number(parts[1]), Number(parts[2]), Number(parts[3])] };
+}
+
+export function path23Leftovers(cards: readonly TeamCaseCard[], own: { last: string }, todayLabel: string): { close: Path23Leftover[]; found: number; foundToday: number } {
+  const mine = path23Key(`Fall Test ${own.last}`)?.key;
+  if (!mine) return { close: [], found: 0, foundToday: 0 }; // no readable key of its own (not in a workflow run): nothing is closed
+  const compare = (a: readonly number[], b: readonly number[]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+  const found = cards.flatMap((card) => {
+    const read = path23Key(card.name);
+    if (!read || compare(read.key, mine) >= 0) return [];
+    const today = card.visits.some((line) => line.trim().startsWith(todayLabel) && !FIELD_FINAL_STATUS.some((status) => line.includes(`· ${status}`)));
+    return [{ client: read.client, key: read.key, today }];
+  }).sort((a, b) => compare(a.key, b.key));
+  const withToday = found.filter((c) => c.today);
+  const close = [...withToday.reverse().slice(0, PATH23_LEFTOVER_TODAY_MAX), ...found.filter((c) => !c.today).slice(0, PATH23_LEFTOVER_OLDER_MAX)];
+  return { close: close.map(({ client, key, today }) => ({ client, run: key[0], today })), found: found.length, foundToday: withToday.length };
+}
+
+/**
  * TEAM-1 (ADR-113, as BD-2 `durchgangSlots`): path 23 plans its two visits today and in the future and sets their
  * times back by up to 120 minutes (F3, Q-BD-1 (A)), so it runs only between 02:20 and about 22:00 Zurich. Outside that
  * window it refuses with this message (never a skip, never a false red that reads like a product break).
