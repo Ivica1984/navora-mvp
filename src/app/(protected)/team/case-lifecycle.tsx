@@ -7,10 +7,16 @@ import type { CaseLifecycle } from "@/features/lifecycle/queries";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 import { WRITE_ACT } from "@/features/field/write-acts";
 import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
+import PartNotLoaded from "@/components/feedback/PartNotLoaded";
+import { useLastLoaded } from "@/lib/ui/use-last-loaded";
+import { CASE_STATUS_NOT_LOADED, CLOSED_CASES_NOT_LOADED, FORM_KEPT } from "@/features/team/section-reads";
 
 /** C1 on the /team case card: pause, resume, close (with reasons). Closed cases are listed separately for reopening. */
 /** `operations`: Operations closes (and, in the closed list, reopens); pausing stays with the team. */
-export default function CaseLifecycleControls({ item, operations = false }: { item: CaseLifecycle; operations?: boolean }) {
+/** TEAM-DEGRADE 2 (ADR-266): `unavailable`: the status could not be read. Nothing is claimed and no act is offered; a form that is already open keeps her entries and cannot be sent. */
+export default function CaseLifecycleControls({ item: loaded, operations = false, unavailable = false }: { item: CaseLifecycle | null; operations?: boolean; unavailable?: boolean }) {
+  const last = useLastLoaded(loaded);
+  const item = unavailable ? last : loaded;
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const [mode, setMode] = useState<"idle" | "pause" | "close">("idle");
   const [pending, setPending] = useState(false);
@@ -31,9 +37,11 @@ export default function CaseLifecycleControls({ item, operations = false }: { it
   }
 
   const field = "min-h-11 rounded-lg border border-stone-300 bg-white px-2";
+  if (!item && !unavailable) return null;
   return (
     <section aria-label="Fallstatus" data-testid="case-lifecycle" className="mt-3 grid gap-2 text-sm">
-      {item.lifecycle === "paused" && (
+      {unavailable && <PartNotLoaded testId="case-status-unavailable" text={CASE_STATUS_NOT_LOADED} hint={mode !== "idle" && FORM_KEPT} />}
+      {!unavailable && item?.lifecycle === "paused" && (
         <p className="rounded-lg bg-amber-50 p-2 font-semibold text-amber-900" data-testid="case-paused">
           Pausiert: {REASON_LABEL[item.last_reason ?? ""] ?? item.last_reason}
           {item.expected_end ? ` bis voraussichtlich ${item.expected_end}` : ""} · {item.suspended_visits} Einsätze ausgesetzt
@@ -41,7 +49,7 @@ export default function CaseLifecycleControls({ item, operations = false }: { it
       )}
       {error && <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>}
       <WriteCommittedLine guard={guard} />
-      {mode === "idle" && (
+      {mode === "idle" && item && !unavailable && (
         <div className="flex flex-wrap gap-2">
           {item.lifecycle === "active" && !operations && (
             <button type="button" onClick={() => setMode("pause")} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold disabled:opacity-60">Pausieren</button>
@@ -53,7 +61,7 @@ export default function CaseLifecycleControls({ item, operations = false }: { it
           <button type="button" onClick={() => setMode("close")} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold disabled:opacity-60">Fall abschliessen</button>
         </div>
       )}
-      {mode !== "idle" && (
+      {mode !== "idle" && item && (
         <form
           aria-label={mode === "pause" ? "Fall pausieren" : "Fall abschliessen"}
           action={(f) => {
@@ -90,7 +98,7 @@ export default function CaseLifecycleControls({ item, operations = false }: { it
             <p className="text-xs text-stone-600">Alle künftigen geplanten Einsätze werden abgesagt; Berichte, Qualitätsereignisse und Abrechnungsfakten bleiben unverändert.</p>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <button type="submit" disabled={pending || guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
+            <button type="submit" disabled={pending || guard.blocked || unavailable} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">
               {pending ? "Wird gespeichert …" : mode === "pause" ? "Pausieren" : "Abschliessen"}
             </button>
             <button type="button" onClick={() => setMode("idle")} className="min-h-11 rounded-lg border border-stone-300 font-semibold">Abbrechen</button>
@@ -102,28 +110,33 @@ export default function CaseLifecycleControls({ item, operations = false }: { it
 }
 
 /** Closed cases of the team, each reopenable with a reason (the J1 readiness check runs again before planning). */
-export function ClosedCases({ items }: { items: CaseLifecycle[] }) {
-  if (items.length === 0) return null;
+/** TEAM-DEGRADE 2: null = could not be read; the list says so, and only an entry with an open form stays. */
+export function ClosedCases({ items }: { items: CaseLifecycle[] | null }) {
+  const shown = useLastLoaded(items) ?? [];
+  if (items !== null && shown.length === 0) return null;
   return (
     <section aria-label="Abgeschlossene Fälle" className="mt-6 grid gap-2">
       <h2 className="text-sm font-bold uppercase tracking-wide text-secondary">Abgeschlossene Fälle</h2>
+      {items === null && <PartNotLoaded testId="closed-cases-unavailable" text={CLOSED_CASES_NOT_LOADED} />}
       <ul className="grid gap-2">
-        {items.map((c) => <li key={c.case_id}><ClosedCase item={c} /></li>)}
+        {shown.map((c) => <ClosedCase key={c.case_id} item={c} unavailable={items === null} />)}
       </ul>
     </section>
   );
 }
 
-function ClosedCase({ item }: { item: CaseLifecycle }) {
+function ClosedCase({ item, unavailable }: { item: CaseLifecycle; unavailable: boolean }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   // F1-GUARD: after an ok reopen, the saved line while the carried render has not landed.
   const guard = useWriteGuard();
+  if (unavailable && !open) return null;
   return (
-    <article aria-label={`Abgeschlossen ${item.client_name ?? ""}`} className="rounded-xl bg-white p-3 text-sm shadow-sm">
+    <li><article aria-label={`Abgeschlossen ${item.client_name ?? ""}`} className="rounded-xl bg-white p-3 text-sm shadow-sm">
       <p className="font-semibold">{item.client_name ?? "Klient:in"} · {item.team_name}</p>
       <p className="text-xs text-stone-600">Abgeschlossen: {REASON_LABEL[item.last_reason ?? ""] ?? item.last_reason}</p>
+      {unavailable && <PartNotLoaded testId="closed-case-form-kept" text={FORM_KEPT} />}
       {error && <p role="alert" className="font-semibold text-rose-800">{error}</p>}
       <WriteCommittedLine guard={guard} />
       {!open ? (
@@ -142,9 +155,9 @@ function ClosedCase({ item }: { item: CaseLifecycle }) {
             Begründung
             <input name="reason" required minLength={3} maxLength={500} className="min-h-11 rounded-lg border border-stone-300 bg-white px-2" />
           </label>
-          <button type="submit" disabled={pending || guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">Wiedereröffnen</button>
+          <button type="submit" disabled={pending || guard.blocked || unavailable} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg bg-emerald-800 font-bold text-white disabled:opacity-60">Wiedereröffnen</button>
         </form>
       )}
-    </article>
+    </article></li>
   );
 }

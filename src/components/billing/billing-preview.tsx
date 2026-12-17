@@ -6,13 +6,16 @@ import { generateBillableFacts } from "@/features/billing/commands";
 import { REFERENCE_NOT_VALIDATED, formatChf, notBillableText, parseNotBillable } from "@/features/billing/rules";
 import type { BillingPreviewRow } from "@/features/billing/queries";
 import { useHydrated } from "@/lib/ui/use-hydrated";
+import NotLoaded from "@/components/feedback/NotLoaded";
+import { ESTIMATE_NOT_LOADED } from "@/features/team/section-reads";
 
 /**
  * J5: monthly billing preview per team. An ESTIMATE from billable facts — never an invoice.
  * Patient and residual shares appear only once cantonal reference data is on file (D-11).
  * CSR1 / CGR-08: unvalidated rates or minimums are labelled "nicht validiert".
+ * TEAM-DEGRADE 2 (ADR-266): `rows` null = the estimate could not be read: one line, no figure and no «Keine Teams.».
  */
-export default function BillingPreview({ rows, month }: { rows: BillingPreviewRow[]; month: string }) {
+export default function BillingPreview({ rows, month }: { rows: BillingPreviewRow[] | null; month: string }) {
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -42,7 +45,9 @@ export default function BillingPreview({ rows, month }: { rows: BillingPreviewRo
         </button>
       </div>
       {message && <p role="status" className="text-sm">{message}</p>}
-      {rows.length === 0 ? (
+      {rows === null ? (
+        <NotLoaded testId="estimate-unavailable" lines={[ESTIMATE_NOT_LOADED]} />
+      ) : rows.length === 0 ? (
         <p className="text-sm text-secondary">Keine Teams.</p>
       ) : (
         <ul className="grid gap-3">

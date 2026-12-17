@@ -1,6 +1,8 @@
 "use client";
 
 import NotLoaded from "@/components/feedback/NotLoaded";
+import PartNotLoaded from "@/components/feedback/PartNotLoaded";
+import { CONTINUITY_NOT_LOADED, GP_NOTICES_NOT_LOADED, PLAN_BASIS_NOT_LOADED, casePartLines, type CasePart } from "@/features/team/section-reads";
 import { SIDE_LIST_NAME, teamNoticeLines, type SideList } from "@/features/team/side-lists";
 import AdmissionSection from "./admission-section";
 import { ErrorText } from "./error-text";
@@ -122,10 +124,11 @@ export default function TeamClient({
 }: {
   offers: TeamOffer[];
   cases: TeamCase[];
-  continuity: ContinuityRow[];
-  billing: BillingPreviewRow[];
+  /** TEAM-DEGRADE 2 (ADR-266): here and below, null = could not be read; the part says so and the page stays. */
+  continuity: ContinuityRow[] | null;
+  billing: BillingPreviewRow[] | null;
   month: string;
-  lifecycle: CaseLifecycle[];
+  lifecycle: CaseLifecycle[] | null;
   planStatus: PlanStatus[];
   visitAlerts?: TeamVisitAlert[];
   /** PERF1 (CGR-272): team_visit_alerts could not be loaded; show the notice line instead of the list. */
@@ -135,7 +138,7 @@ export default function TeamClient({
   /** SIG-RUN-HEALTH (A5): the team's evaluator line, booleans per organisation; null = could not be read. */
   runState?: TeamRunState[] | null;
   /** ORD0-3: "Hausärztin/Hausarzt informiert" records of the team's cases. */
-  gpNotices?: GpNotice[];
+  gpNotices?: GpNotice[] | null;
   /** SIG2-2: per member, whether delivery outside the app is active (null: could not be loaded). */
   pushStatus?: TeamPushRow[] | null;
   /** SIG2-C1 (2): planned visits of the team's next 7 days outside the watched hours (null: could not be loaded). */
@@ -148,9 +151,9 @@ export default function TeamClient({
   /** ADM2-15 (b): open cases still naming a person whose access ended. */
   successorItems?: SuccessorItem[];
   /** ASM1 (0100): per case, the assessment records, the care plan's basis and the marker. */
-  assessments?: Record<string, CaseAssessments>;
+  assessments?: Record<string, CaseAssessments> | null;
   /** ASM1-6: the organisation's instrument entries. */
-  instruments?: Instrument[];
+  instruments?: Instrument[] | null;
   /** PLAN3-12 (ADR-148): open proposals of the caller's teams; null when unknown (the link then reads plain "Vorschläge"). */
   openSuggestions?: number | null;
   /** PLAN3-11 (ADR-149): stops with open look-back lines of the caller's own teams. */
@@ -160,14 +163,22 @@ export default function TeamClient({
   /** BK-c2 (ADR-200): the shift-order offers of the caller's teams (`team_order_offers()`). */
   shiftOffers?: TeamShiftOffer[] | null;
   /** BK-f (0156): invoice drafts of the caller's teams (drafts, sent, void after sending, newest refusal). */
-  invoiceDrafts?: TeamInvoiceRow[];
+  invoiceDrafts?: TeamInvoiceRow[] | null;
   /** BK-f (0155): the current price per hour of each of the caller's teams. */
-  teamPrices?: TeamPriceRow[];
+  teamPrices?: TeamPriceRow[] | null;
   /** F1-GUARD: the instant the server rendered the page (the render marker of the committed-write guard). */
   renderedAt?: number;
 }) {
   const suggestionsEntry = suggestionsLink(openSuggestions);
-  const gpByCase = latestNoticeByCase(gpNotices);
+  const gpByCase = latestNoticeByCase(gpNotices ?? []);
+  // TEAM-DEGRADE 2: the parts of the case cards that could not be read; one box with one button above the cards.
+  const missingParts: CasePart[] = [
+    ...(gpNotices === null ? ["gpNotices" as const] : []),
+    ...(lifecycle === null ? ["lifecycle" as const] : []),
+    ...(continuity === null ? ["continuity" as const] : []),
+    ...(assessments === null ? ["assessments" as const] : []),
+    ...(instruments === null ? ["instruments" as const] : []),
+  ];
   const open = offers.filter((o) => !o.my_team_declined);
   const declined = offers.filter((o) => o.my_team_declined);
   // UX1-22: the cards the banner shows now (polled), so a pointer line never points at a card that is gone.
@@ -250,6 +261,7 @@ export default function TeamClient({
 
         <section aria-label="Unsere Klientinnen und Klienten" className="mt-6 grid gap-3">
           <h2 className="text-lg font-bold">Unsere Klientinnen und Klienten</h2>
+          <NotLoaded testId="case-parts-unavailable" lines={casePartLines(missingParts)} />
           {cases.length === 0 && (
             <p className="rounded-2xl border border-dashed border-emerald-900/20 bg-white/70 p-6 text-center">
               Dein Team betreut noch keine Fälle.
@@ -260,12 +272,13 @@ export default function TeamClient({
               <li key={`${c.case_id}-${c.team_id}`}>
                 <CaseCard
                   teamCase={c}
-                  continuity={continuity.find((r) => r.case_id === c.case_id) ?? null}
-                  lifecycle={lifecycle.find((l) => l.case_id === c.case_id) ?? null}
+                  continuity={continuity?.find((r) => r.case_id === c.case_id) ?? null}
+                  lifecycle={lifecycle?.find((l) => l.case_id === c.case_id) ?? null}
                   planStatus={planStatus.find((p) => p.case_id === c.case_id) ?? null}
                   gpNotice={gpByCase.get(c.case_id) ?? null}
-                  assessment={assessments[c.case_id] ?? null}
+                  assessment={assessments?.[c.case_id] ?? null}
                   instruments={instruments}
+                  missing={missingParts}
                 />
               </li>
             ))}
@@ -274,7 +287,7 @@ export default function TeamClient({
 
         <AdmissionSection views={admissions} />
 
-        <ClosedCases items={lifecycle.filter((l) => l.lifecycle === "closed")} />
+        <ClosedCases items={lifecycle && lifecycle.filter((l) => l.lifecycle === "closed")} />
 
         <div className="mt-6">
           <BillingPreview rows={billing} month={month} />
@@ -604,9 +617,11 @@ function Flags({ flags }: { flags: string[] | null | undefined }) {
   );
 }
 
-function CaseCard({ teamCase, continuity, lifecycle, planStatus, gpNotice, assessment = null, instruments = [] }: {
+function CaseCard({ teamCase, continuity, lifecycle, planStatus, gpNotice, assessment = null, instruments = [], missing = [] }: {
   teamCase: TeamCase; continuity: ContinuityRow | null; lifecycle: CaseLifecycle | null; planStatus: PlanStatus | null;
-  gpNotice: GpNotice | null; assessment?: CaseAssessments | null; instruments?: Instrument[];
+  gpNotice: GpNotice | null; assessment?: CaseAssessments | null; instruments?: Instrument[] | null;
+  /** TEAM-DEGRADE 2: what could not be read; a null above is «none» only when the part is not named here. */
+  missing?: readonly CasePart[];
 }) {
   const upcoming = arr<Upcoming>(teamCase.upcoming, "visit_id");
   const plan = arr<PlanItem>(teamCase.care_plan, "category");
@@ -652,13 +667,16 @@ function CaseCard({ teamCase, continuity, lifecycle, planStatus, gpNotice, asses
         <p data-testid="gp-informed" className="mt-1 text-xs font-semibold text-emerald-900">{gpInformedText(gpNotice)}</p>
       )}
 
-      {lifecycle && <CaseLifecycleControls item={lifecycle} />}
+      {missing.includes("gpNotices") && <PartNotLoaded testId="gp-unavailable" text={GP_NOTICES_NOT_LOADED} />}
 
-      <Continuity teamCase={teamCase} members={members} continuity={continuity} />
+      <CaseLifecycleControls item={lifecycle} unavailable={missing.includes("lifecycle")} />
+
+      <Continuity teamCase={teamCase} members={members} continuity={continuity} unavailable={missing.includes("continuity")} />
 
       <AssessmentSection
         caseId={teamCase.case_id}
         view={assessment}
+        unavailable={missing.includes("assessments")}
         instruments={instruments}
         members={members}
         canVoid={members.some((m) => m.me && m.qualification === "registered_nurse")}
@@ -668,6 +686,7 @@ function CaseCard({ teamCase, continuity, lifecycle, planStatus, gpNotice, asses
         caseId={teamCase.case_id}
         items={plan}
         assessment={assessment}
+        assessmentUnavailable={missing.includes("assessments")}
         // ASM1-C4: offered to a registered nurse of the team (provisional set; the database decides).
         canReview={members.some((m) => m.me && m.qualification === "registered_nurse")}
       />
@@ -803,7 +822,7 @@ function GpInformedTask({ caseId }: { caseId: string }) {
 }
 
 // J6 (PO brief): primary nurse and deputy per case; changing needs a reason; the measure is per client only.
-function Continuity({ teamCase, members, continuity }: { teamCase: TeamCase; members: Member[]; continuity: ContinuityRow | null }) {
+function Continuity({ teamCase, members, continuity, unavailable }: { teamCase: TeamCase; members: Member[]; continuity: ContinuityRow | null; unavailable: boolean }) {
   const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -856,6 +875,7 @@ function Continuity({ teamCase, members, continuity }: { teamCase: TeamCase; mem
         </p>
       )}
       {continuity && <p className="text-xs text-secondary" data-testid="continuity">Diesen Monat: {formatContinuity(continuity)}</p>}
+      {unavailable && <PartNotLoaded testId="continuity-unavailable" text={CONTINUITY_NOT_LOADED} />}
       {error && <ErrorText message={error} />}
       <WriteCommittedLine guard={guard} />
       {!editing ? (
@@ -901,8 +921,8 @@ function Continuity({ teamCase, members, continuity }: { teamCase: TeamCase; mem
   );
 }
 
-function CarePlan({ caseId, items, assessment = null, canReview = false }: {
-  caseId: string; items: PlanItem[]; assessment?: CaseAssessments | null; canReview?: boolean;
+function CarePlan({ caseId, items, assessment = null, assessmentUnavailable = false, canReview = false }: {
+  caseId: string; items: PlanItem[]; assessment?: CaseAssessments | null; assessmentUnavailable?: boolean; canReview?: boolean;
 }) {
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -957,14 +977,14 @@ function CarePlan({ caseId, items, assessment = null, canReview = false }: {
   return (
     <section aria-label="Pflegeplan" className="mt-3 rounded-xl bg-stone-50 p-2 text-sm">
       <h4 className="text-xs font-bold uppercase tracking-wide text-secondary">Pflegeplan (Leistungen nach KLV)</h4>
-      <PlanAssessmentBasis
+      {assessmentUnavailable ? <PartNotLoaded testId="plan-basis-unavailable" text={PLAN_BASIS_NOT_LOADED} /> : <PlanAssessmentBasis
         view={assessment}
         items={items}
         reviewAction={(() => {
           const current = currentRecord(assessment);
           return canReview && current && items.length > 0 && reviewOffered(assessment) ? <PlanReviewButton caseId={caseId} current={current} /> : null;
         })()}
-      />
+      />}
       {items.length === 0 ? (
         <p className="italic text-secondary">Noch keine Leistungen erfasst.</p>
       ) : (

@@ -15,7 +15,11 @@ import { WRITE_ACT } from "@/features/field/write-acts";
 import type { WriteGuard } from "@/lib/ui/write-guard";
 
 /** F1-GUARD: `guard` is the assessment section's; the form closes after an ok answer, the section shows the saved line. */
-export default function AssessmentVoidForm({ recordId, onClose, guard }: { recordId: string; onClose: () => void; guard?: WriteGuard }) {
+export default function AssessmentVoidForm({ recordId, onClose, guard, held = false }: {
+  recordId: string; onClose: () => void; guard?: WriteGuard;
+  /** TEAM-DEGRADE 2: the records could not be read again; her entries stay and nothing is sent until they can. */
+  held?: boolean;
+}) {
   const [choice, setChoice] = useState<VoidChoice | null>(null);
   const [text, setText] = useState("");
   const [asking, setAsking] = useState(false);
@@ -25,6 +29,7 @@ export default function AssessmentVoidForm({ recordId, onClose, guard }: { recor
   async function run() {
     if (!choice) return;
     if (guard?.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
+    if (held) return;
     setPending(true);
     setError(null);
     const tap = guard ? guard.tap() : null;
@@ -46,7 +51,7 @@ export default function AssessmentVoidForm({ recordId, onClose, guard }: { recor
 
   return (
     <div data-testid="assessment-void" className="grid gap-1">
-      {asking ? (
+      {asking && !held ? (
         <ConfirmStep
           sentence={VOID_CONFIRM_SENTENCE}
           actionLabel={VOID_SUBMIT_LABEL}
@@ -60,7 +65,7 @@ export default function AssessmentVoidForm({ recordId, onClose, guard }: { recor
           idBase={`void-${recordId}`}
           choice={choice}
           text={text}
-          pending={pending}
+          pending={pending || held}
           onChoice={setChoice}
           onText={setText}
           onSubmit={() => setAsking(true)}

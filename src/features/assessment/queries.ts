@@ -9,18 +9,18 @@ import { toCaseAssessments, type CaseAssessments, type Instrument } from "./rule
  * "Neuere Bedarfsabklärung" date and the dated facts since the current assessment (public.team_case_assessments,
  * pgTAP 100). Members of the case's assigned team only.
  */
-export async function getTeamCaseAssessments(): Promise<Record<string, CaseAssessments>> {
+export async function getTeamCaseAssessments(): Promise<Record<string, CaseAssessments> | null> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.rpc("team_case_assessments");
   if (error) {
     logEvent("error", "assessment.load_failed", errorFields(error));
-    throw new Error("Bedarfsabklärungen konnten nicht geladen werden.");
+    return null; // TEAM-DEGRADE 2: every case card of /team says so
   }
   return toCaseAssessments(data);
 }
 
 /** ASM1-6: the organisation's instrument entries (names only, no personal data; RLS: members of the organisation). */
-export async function getAssessmentInstruments(): Promise<Instrument[]> {
+export async function getAssessmentInstruments(): Promise<Instrument[] | null> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase
     .from("assessment_instruments")
@@ -29,7 +29,7 @@ export async function getAssessmentInstruments(): Promise<Instrument[]> {
     .order("valid_from");
   if (error) {
     logEvent("error", "assessment.instruments_load_failed", errorFields(error));
-    throw new Error("Instrumentenliste konnte nicht geladen werden.");
+    return null; // TEAM-DEGRADE 2: /team says so and offers no recording
   }
   return (data ?? []) as Instrument[];
 }

@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/auth/session";
 import { errorFields, logEvent } from "@/lib/log";
 import type { GpNotice } from "./rules";
 
-export async function getGpNotices(): Promise<GpNotice[]> {
+export async function getGpNotices(): Promise<GpNotice[] | null> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase
     .from("case_gp_notices")
@@ -16,7 +16,7 @@ export async function getGpNotices(): Promise<GpNotice[]> {
     .limit(500);
   if (error) {
     logEvent("error", "gp.notices_load_failed", errorFields(error));
-    throw new Error("Angaben zur Hausärztin/zum Hausarzt konnten nicht geladen werden.");
+    return null; // TEAM-DEGRADE 2: every case card of /team says so
   }
   return data ?? [];
 }

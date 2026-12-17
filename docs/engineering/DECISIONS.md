@@ -5587,3 +5587,36 @@ After her own tap on a reload or a link, a line above the tab bar offers «Hier 
 - Open, in the list for READ-HONEST-REST: the places named in the contract, and four more that the guard showed (admissions on `/admin`; refused rows, stored proposal and order preview on `/heim`).
 
 **Cost.** No extra read. **Way back.** Revert the commit; no migration, no stored data. **AI label:** no model; a fixed rule.
+
+### ADR-266 — TEAM-DEGRADE 2: a part that could not be read fails in its own place (PROPOSED, `eng` 2026-12-17, branch `feature/team-degrade-2`; contract `docs/agents/briefs/TEAM-DEGRADE-2.md`, start by `po` on #2623, 2026-12-17 04:08 CET; gates `uxa`, `cra`)
+
+**Problem.** Eight side reads of `/team` replaced the whole page with the error page when one of them failed. A price that did not load could hide overdue visits and open offers (probe #2739). `/operations` lost the page in the same way through two of these reads.
+
+**Decision.**
+1. **The eight reads return `null` after an error** and log as before. The type makes each page handle it. Offers, cases and plan status keep the error page.
+2. **Case cards:** one box above the cards names every missing part and has the one «Erneut laden». Each card carries only a line where the part would stand.
+
+| Failed read | What the card says and offers |
+|---|---|
+| assessments | never «Noch keine Bedarfsabklärung erfasst»; no act; the care plan names it too, without the review |
+| instruments | the records stay with confirm and void; recording and replacing are unavailable, with the reason |
+| case status | unknown; no act; the list of closed cases says it was not loaded; planning stays open, because the database refuses a paused or closed case (0024) |
+| continuity, doctor notices | one line each |
+
+3. **Amounts:** the estimate, the drafts and the prices fail in their own section. No figure, no «Keine Teams.», no «Noch kein Rechnungsentwurf». A draft can still be sent without the prices, because it carries its own (0156).
+4. **A form is open and a later read of its part fails:** the form and her entries stay, one line says so, and it cannot be sent until the read works again. The last value that was read is kept for this only (`useLastLoaded`). Without an open form it is never shown.
+5. **`/operations`:** the estimate and the continuity say so in their panel, each with its own button.
+
+**Not chosen**
+- Show the last known status or assessment with a note: a paused case could look active.
+- Let her send the open form meanwhile: she would act on a record the page can no longer show.
+- One button per card: ten cards would have ten buttons for the same read of the page.
+
+**Access and data.** No right, policy, command, table or audit changes.
+
+**Limits**
+- If her act was saved and the read of its part fails in the answer, the part says that it could not be loaded, but not that the act was saved.
+- «Erneut laden» reads the page. If a main read fails then, the error page appears and typed text is lost, as before.
+- The guard of ADR-265 did not see an empty answer that contains `null`. Now it does. It found one more silent place: the line «Zu bestätigen: Bedarfsabklärung» on `/field` (in the list for READ-HONEST-REST).
+
+**Cost.** No extra read. **Way back.** Revert the commit; no migration, no stored data. **AI label:** no model; a fixed rule.

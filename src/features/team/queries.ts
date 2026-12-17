@@ -33,12 +33,12 @@ export async function getTeamCases(): Promise<TeamCase[]> {
 }
 
 /** J6: continuity per client this month (team: own cases; coordination roles: organisation). Never per nurse. */
-export async function getContinuity(month: string): Promise<ContinuityRow[]> {
+export async function getContinuity(month: string): Promise<ContinuityRow[] | null> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.rpc("continuity_by_case", { p_month: month });
   if (error) {
     logEvent("error", "team.continuity_load_failed", errorFields(error));
-    throw new Error("Kontinuität konnte nicht geladen werden.");
+    return null; // TEAM-DEGRADE 2: every case card of /team and /operations say so
   }
   return data ?? [];
 }
