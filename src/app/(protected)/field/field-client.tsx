@@ -4,7 +4,7 @@ import Link from "next/link";
 import { afterCompleteHref, carriedLine } from "@/features/field/carried";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { completeVisit, departVisit, pauseVisit, resumeVisit, startVisit } from "@/features/visits/commands";
+import { departVisit, pauseVisit, resumeVisit, startVisit } from "@/features/visits/commands";
 import { moveVisitToToday } from "@/features/team/commands";
 import { getMoveLeavesFact } from "@/features/field/commands";
 import OverlapNote, { useOverlapNote } from "@/components/visits/OverlapNote";
@@ -66,9 +66,9 @@ import type { TakeInvoiceState } from "@/features/invoices/queries";
 import { openReportsText } from "@/features/admin/rules";
 import { REASON_LABEL as LIFECYCLE_REASON_LABEL, doorNoteText } from "@/features/lifecycle/rules";
 import { ACCESS_CATEGORY } from "@/features/door/rules";
-import { createReportDraft } from "@/features/field/report-commands";
-import { catchInterruption, correctionIntent, fieldStateKey, heldAfterOutcome, keyForIntent, reportStateKey, runFieldStep, type HeldIntentKey, type StepInterruption } from "@/features/field/action-failure";
-import { runVisitAction } from "@/features/field/visit-action";
+import { completeVisitWithReport } from "@/features/field/complete-command";
+import { catchInterruption, correctionIntent, fieldStateKey, heldAfterOutcome, keyForIntent, runFieldStep, type HeldIntentKey, type StepInterruption } from "@/features/field/action-failure";
+import { runVisitAction, type VisitActionDeps } from "@/features/field/visit-action";
 import InterruptedAlert from "./interrupted-alert";
 import CommittedLine, { useCommittedFocus, useCommittedGuard } from "./committed-line";
 import { committedAt, correctionGuardKey, type CorrectionTarget, type FieldCommitted } from "@/features/field/committed-guard";
@@ -84,6 +84,7 @@ import { groupSinceLast, type SinceLast } from "@/features/handover/rules";
 import type { SinceLastRowDb } from "@/features/field/queries";
 import QualitySection from "./quality-section";
 import VisitLifecycle from "./visit-lifecycle";
+import CardHead, { CARD_BADGE_CLASS } from "@/components/layout/CardHead";
 import InterruptionFollowupForm from "@/components/lifecycle/InterruptionFollowupForm";
 import HintsUnavailableNotice from "@/components/visits/HintsUnavailableNotice";
 import type { VisitStatusNote } from "@/features/lifecycle/queries";
@@ -98,10 +99,15 @@ import { TAKE_HEADING, takeBlocksLine, visitHeading } from "@/features/field/hea
 import { TAKE_ENDED_STATUS, takeEndedText } from "@/features/field/take-end";
 import { TAKE_CANNOT_GO_LINE, fieldMoreItems, showTakeCannotGoLine } from "@/features/field/more-actions";
 import { RenderMarkerProvider, WriteCommittedLine, useWriteGuard, type WriteGuard } from "@/lib/ui/write-guard";
+import { PageReadProvider, usePageRead } from "@/lib/ui/page-read";
+import { PageOldLine } from "@/lib/ui/reach";
+import { UnsentForm, UnsentLostNotice, UnsentTextPage, UnsentTextVisit, UnsentWaitingNotice, heldText, useUnsent } from "@/lib/ui/unsent-text";
 import { FOCUS_TARGET_CLASS, focusInView } from "@/lib/ui/focus-target";
 
 type Props = {
   day: string;
+  /** FIELD-TEXT-KEEP: the signed-in person; unsent text comes back only for her. */
+  person?: string;
   /** UX1-20 from /field: the instant (ms) the server rendered at; the hydration pass derives running minutes from it. */
   renderedAt?: number;
   isToday: boolean;
@@ -152,12 +158,12 @@ type Props = {
   invoiceStates?: Record<string, TakeInvoiceState>;
 };
 
-const COMMANDS: Record<FieldAction, typeof startVisit> = {
+const COMMANDS: Record<FieldAction, VisitActionDeps["command"]> = {
   depart: departVisit,
   start: startVisit,
   pause: pauseVisit,
   resume: resumeVisit,
-  complete: completeVisit,
+  complete: completeVisitWithReport,
 };
 
 // Observations are possible from departure on (migration 0009 enforces the same).
@@ -175,7 +181,7 @@ const STATUS_CLASS: Record<string, string> = {
   interrupted: "bg-amber-100 text-amber-900",
 };
 
-export default function FieldClient({ day, renderedAt, isToday, today: todayProp, previousDay, nextDay, visits, notes, reports, quality, qualityTypes, statusNotes, countersign, returned = [], cover, sinceLast, openFollowups = [], visitAlertsUnavailable = false, absence, signals, doorNotes = [], safetyAlerts = [], alertHistory = [], teamOpenReports = [], focusAt = null, moved = null, movedOverlap = null, unqualifiedTeams = [], assessmentsToConfirm = { count: 0, firstId: null }, openTeamOffers = 0, invoiceStates = {} }: Props) {
+export default function FieldClient({ day, person, renderedAt, isToday, today: todayProp, previousDay, nextDay, visits, notes, reports, quality, qualityTypes, statusNotes, countersign, returned = [], cover, sinceLast, openFollowups = [], visitAlertsUnavailable = false, absence, signals, doorNotes = [], safetyAlerts = [], alertHistory = [], teamOpenReports = [], focusAt = null, moved = null, movedOverlap = null, unqualifiedTeams = [], assessmentsToConfirm = { count: 0, firstId: null }, openTeamOffers = 0, invoiceStates = {} }: Props) {
   const summary = summarizeDay(visits);
   const ordered = orderFieldVisits(visits);
   // VIS2-3: cards of the same client whose times overlap get a distinguishing line and accessible name.
@@ -199,7 +205,10 @@ export default function FieldClient({ day, renderedAt, isToday, today: todayProp
 
   return (
     // F1-GUARD: the render marker for the committed-write guard of every write site on the page.
+    // GUARD-NO-PILEUP: the page knows its running reads, so no automatic reload starts next to one.
+    <PageReadProvider marker={renderedAt}>
     <RenderMarkerProvider marker={renderedAt}>
+    <UnsentTextPage person={person} day={day}>
     <div className="min-h-screen bg-stone-100 text-emerald-950">
       <header className="sticky top-0 z-10 bg-emerald-950 px-4 pb-4 pt-3 text-white shadow-md">
         <div className="mx-auto flex max-w-xl flex-wrap items-center justify-between gap-x-2 gap-y-1">
@@ -235,6 +244,9 @@ export default function FieldClient({ day, renderedAt, isToday, today: todayProp
         {/* UX1-6 order (ADR-104): (1) SIG1 safety signals, unchanged and above everything; (2) her next visit; (3) her
             other visits; then open decisions and reports; (4) "Offen im Team", collapsed; (5) workday link and counters. */}
         <SignalBanner initial={signals} />
+        <PageOldLine />
+        <UnsentLostNotice />
+        <UnsentWaitingNotice />
         {unqualifiedTeams.length > 0 && (
           // UX2-22 (uxa UXR-45, cra 13:40: hide; ADR-124): once, at the top under the safety signals, in `info`; the
           // ADM2-16 refusal sentence unchanged. Her cards then offer no depart, start, resume or completion control.
@@ -311,6 +323,7 @@ export default function FieldClient({ day, renderedAt, isToday, today: todayProp
                   <p className="mb-1 mt-2 text-xs font-bold uppercase tracking-wide text-emerald-900">Weitere Einsätze</p>
                 )}
                 {moved && movedId === visit.visit_id && <MovedNoticeBlock moved={moved} overlapText={movedOverlapText} />}
+                <UnsentTextVisit visit={visit.visit_id} when={slotText(visit.time_start, visit.time_end)}>
                 <VisitCard
                   visit={visit}
                   today={today}
@@ -331,6 +344,7 @@ export default function FieldClient({ day, renderedAt, isToday, today: todayProp
                   unqualifiedTeams={unqualifiedTeams}
                   invoice={invoiceStates[visit.visit_id]}
                 />
+                </UnsentTextVisit>
               </li>
             ))}
           </ol>
@@ -343,7 +357,9 @@ export default function FieldClient({ day, renderedAt, isToday, today: todayProp
               {openFollowups.map((a) => (
                 <li key={a.exception_key} data-testid="followup-item" className="grid gap-1 rounded-xl bg-white p-2">
                   <p>{a.client_name ?? "Klient:in"} · {a.detail} · {a.team_name}</p>
-                  <InterruptionFollowupForm visitId={a.visit_id} />
+                  <UnsentTextVisit visit={a.visit_id} when={a.detail ?? ""}>
+                    <InterruptionFollowupForm visitId={a.visit_id} place="followup-list" />
+                  </UnsentTextVisit>
                 </li>
               ))}
             </ul>
@@ -425,8 +441,17 @@ export default function FieldClient({ day, renderedAt, isToday, today: todayProp
         </p>
       </main>
     </div>
+    </UnsentTextPage>
     </RenderMarkerProvider>
+    </PageReadProvider>
   );
+}
+
+/** The time of a visit as its card shows it. */
+function slotText(timeStart: string | null, timeEnd: string | null): string {
+  const start = formatTime(timeStart);
+  const end = formatTime(timeEnd);
+  return start ? (end ? `${start} – ${end}` : `ab ${start}`) : "Zeit offen";
 }
 
 function Stat({ label, value }: { label: string; value: number }) {
@@ -483,6 +508,7 @@ function VisitCard({
 }) {
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const router = useRouter();
+  const page = usePageRead();
   const [pending, setPending] = useState<FieldAction | null>(null);
   const [error, setError] = useState<string | null>(null);
   // FIELD-ERR-F2: a status step that threw, with the stored state at the failure.
@@ -504,9 +530,7 @@ function VisitCard({
   // UX2-22 (ADR-124): no control the database refuses her for a missing qualification (ADM2-16, 0094).
   const actions = visit.suspended ? [] : actionsForMember(fieldActionsOn(visit.status, visit.visit_date, today), visit.team_id, unqualifiedTeams);
   const canMove = canMoveToToday(visit.status, visit.suspended, visit.visit_date, today, visit.from_take === true);
-  const start = formatTime(visit.time_start);
-  const end = formatTime(visit.time_end);
-  const time = start ? (end ? `${start} – ${end}` : `ab ${start}`) : "Zeit offen";
+  const time = slotText(visit.time_start, visit.time_end);
   // BK-e1 / UXR-190 (ADR-202 (1)): a postcode without a street says so in text, not by colour alone.
   const place = placeLine(visit.address, visit.plz, visit.ort, visit.from_take);
   // BK-e1b / UXR-239: a take card names the kind, never «ohne Namen»; UXR-237: the place line names the simulation limit.
@@ -524,6 +548,9 @@ function VisitCard({
   const locked = visitFactsLocked(report);
   // F6R-3: a returned report is open for its performer only; everyone else sees why the facts are fixed.
   const lockedHint = report?.status === "draft" && report.returned ? RETURNED_LOCKED_HINT : FACTS_LOCKED_HINT;
+  // FIELD-TEXT-KEEP: a time correction she had begun when the error page came is not hidden in a closed list.
+  const unsent = useUnsent();
+  const [begunCorrection] = useState(() => !locked && events.some((event) => event.id && unsent.held(correctionPlace(event)) !== null));
   // VIS1-3e (1): after "Heute machen" focus lands on the moved card (once, on mount).
   const articleRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -532,12 +559,13 @@ function VisitCard({
 
   // FIELD-ERR-F2: the stored facts this card shows; a step that threw compares against them (CGR-297 (1)).
   const visitKey = fieldStateKey(visit.status, visit.suspended, visit.system_end_reason, visit.visit_date, visit.events);
-  const reportKey = reportStateKey(report);
   const stepHooks = {
     setPending: (on: boolean) => { if (!on) setPending(null); },
     setError,
     setInterrupted,
     refresh: () => router.refresh(),
+    track: page?.track,
+    read: page?.read,
   };
 
   // FIELD-57014a-F1: while the card still shows the state of an ok step, the guard line replaces the old buttons.
@@ -552,14 +580,12 @@ function VisitCard({
     setPending(action);
     await runVisitAction(action, {
       command: COMMANDS[action],
-      createDraft: createReportDraft,
       visitId: visit.visit_id,
       stateKey: visitKey,
-      reportKey,
       // BK-e1c (PROPOSED, `uxa`): a completed carried visit is no longer listed on this day; go to its own day.
       afterCompleteHref: afterCompleteHref(visit),
       hooks: stepHooks,
-      push: (href) => router.push(href),
+      push: (href) => (page ? page.go(href, () => router.push(href)) : router.push(href)),
       mintKey: () => crypto.randomUUID(),
       setCommitted,
     });
@@ -575,26 +601,28 @@ function VisitCard({
       aria-label={cardAccessibleName(time, visit.from_take ? TAKE_HEADING : visit.client_name ?? "Klient:in", sameSlot)}
       className="scroll-mt-4 rounded-2xl bg-white p-4 shadow-sm"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-lg font-bold tabular-nums">{time}</p>
-          <h2 ref={headingRef} tabIndex={-1} className={`text-base font-semibold ${FOCUS_TARGET_CLASS}`}>{heading}</h2>
-          {blocksLine && (
-            <p data-testid="take-blocks" className="mt-1 text-sm text-stone-800">
-              {blocksLine}
-            </p>
-          )}
-          {sameSlot && (
-            // VIS2-3 (ADR-121): tells two cards of one client at one time apart; a fact, `info`, nothing refused.
-            <p data-testid="same-slot-line" data-tone="info" className="mt-1 text-sm text-stone-700">
-              {sameSlotInfo(sameSlot, visit.responsible_me ? "du" : visit.responsible_set ? "Teammitglied" : "noch niemand")}
-            </p>
-          )}
-        </div>
-        <span data-testid="visit-status" className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${visit.suspended ? "bg-amber-100 text-amber-900" : STATUS_CLASS[visit.status ?? ""] ?? "bg-stone-200 text-stone-800"}`}>
+      {/* TEAM-WIDTH-390, UXR-465, UXR-466: the time stays on one line, and a name breaks inside a word only when it is wider
+          than the card. A wide status («pausiert · Ferien / Abwesenheit der Klient:in») takes two lines from 375 px on, and
+          its own line on a narrower card or with enlarged text. */}
+      <CardHead badge={
+        <span data-testid="visit-status" className={`${CARD_BADGE_CLASS} rounded-2xl @min-[19rem]:max-w-[55%] ${visit.suspended ? "bg-amber-100 text-amber-900" : STATUS_CLASS[visit.status ?? ""] ?? "bg-stone-200 text-stone-800"}`}>
           {takeEnded ? TAKE_ENDED_STATUS : visit.suspended ? `pausiert${visit.pause_reason ? ` · ${LIFECYCLE_REASON_LABEL[visit.pause_reason] ?? ""}` : ""}` : getVisitStatusLabel(visit.status)}
         </span>
-      </div>
+      }>
+        <p className="whitespace-nowrap text-lg font-bold tabular-nums">{time}</p>
+        <h2 ref={headingRef} tabIndex={-1} className={`text-base font-semibold ${FOCUS_TARGET_CLASS}`}>{heading}</h2>
+        {blocksLine && (
+          <p data-testid="take-blocks" className="mt-1 text-sm text-stone-800">
+            {blocksLine}
+          </p>
+        )}
+        {sameSlot && (
+          // VIS2-3 (ADR-121): tells two cards of one client at one time apart; a fact, `info`, nothing refused.
+          <p data-testid="same-slot-line" data-tone="info" className="mt-1 text-sm text-stone-700">
+            {sameSlotInfo(sameSlot, visit.responsible_me ? "du" : visit.responsible_set ? "Teammitglied" : "noch niemand")}
+          </p>
+        )}
+      </CardHead>
       {takeEnded && (
         <p data-testid="take-ended" className="mt-2 text-sm text-stone-800">
           {takeEnded}
@@ -667,7 +695,7 @@ function VisitCard({
 
       <RecordedTimes events={events} renderedAt={renderedAt} />
 
-      {events.length > 0 && <Timeline events={events} locked={locked} lockedHint={lockedHint} open={focused} />}
+      {events.length > 0 && <Timeline events={events} locked={locked} lockedHint={lockedHint} open={focused || begunCorrection} />}
 
       <Observations
         visitId={visit.visit_id}
@@ -689,7 +717,7 @@ function VisitCard({
         cancelRequested={moreAction === "cancel"} onCancelClosed={() => setMoreAction(null)}
       />
 
-      <InterruptedAlert interruption={interrupted} currentKey={interrupted?.scope === "report" ? reportKey : visitKey} className="mt-3" />
+      <InterruptedAlert interruption={interrupted} currentKey={visitKey} className="mt-3" />
 
       <CommittedLine committed={committedNow} className="mt-3" mountedRegion />
 
@@ -812,8 +840,11 @@ function Observations({
   );
 }
 
+const observationPlace = (supersedesId: string | null) => (supersedesId ? `observation:${supersedesId}` : "observation");
+
 function ObservationEntry({ visitId, note, locked, notesKey }: { visitId: string; note: FieldNote; locked: boolean; notesKey: string }) {
-  const [editing, setEditing] = useState(false);
+  const unsent = useUnsent();
+  const [editing, setEditing] = useState(() => note.own && !locked && unsent.held(observationPlace(note.id)) !== null);
   // F1-GUARD: the change form closes after an ok answer; the entry shows the saved line until the carried render lands.
   const guard = useWriteGuard();
   if (editing) {
@@ -876,6 +907,7 @@ function ObservationForm({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [formKey, setFormKey] = useState(0);
+  const unsent = useUnsent();
 
   // FIELD-ERR-F2: an observation that threw; `key` is the list of observations this card showed then.
   const [interrupted, setInterrupted] = useState<StepInterruption | null>(null);
@@ -888,13 +920,13 @@ function ObservationForm({
     const outcome = await runFieldStep(
       "observe",
       notesKey,
-      () => recordObservation({
+      () => unsent.send(observationPlace(supersedesId), () => recordObservation({
         visitId,
         content: String(form.get("content") ?? ""),
         forHandover: form.get("handover") === "on",
         supersedesId,
         idempotencyKey: crypto.randomUUID(),
-      }),
+      })),
       { setPending, setError, setInterrupted, refresh: () => router.refresh(), guard },
     );
     if (outcome.kind !== "done") return;
@@ -905,8 +937,10 @@ function ObservationForm({
   const label = supersedesId ? "Beobachtung ändern" : "Neue Beobachtung";
   return (
     // AUT-256 / FIELD-ERR-F2: submitted without a form action, so a throw or refusal never resets the typed text.
-    <form method="post"
+    <UnsentForm method="post"
       key={formKey}
+      place={observationPlace(supersedesId)}
+      field={label}
       onSubmit={(event) => {
         event.preventDefault();
         void save(new FormData(event.currentTarget));
@@ -953,9 +987,11 @@ function ObservationForm({
       <p className="text-xs text-secondary">
         Gespeichert wird mit deinem Zugang und der Uhrzeit. Änderungen werden als neue Fassung abgelegt; nur dein Team sieht Beobachtungen.
       </p>
-    </form>
+    </UnsentForm>
   );
 }
+
+const correctionPlace = (event: VisitEvent) => `time:${event.id ?? ""}`;
 
 function Timeline({ events, locked, lockedHint = FACTS_LOCKED_HINT, open = false }: { events: VisitEvent[]; locked: boolean; lockedHint?: string; open?: boolean }) {
   return (
@@ -979,7 +1015,9 @@ function Timeline({ events, locked, lockedHint = FACTS_LOCKED_HINT, open = false
 
 function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }) {
   const router = useRouter();
-  const [editing, setEditing] = useState(false);
+  const page = usePageRead();
+  const unsent = useUnsent();
+  const [editing, setEditing] = useState(() => !locked && Boolean(event.id) && unsent.held(correctionPlace(event)) !== null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const label = EVENT_LABEL[event.type] ?? event.type;
@@ -988,7 +1026,9 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
   const [interrupted, setInterrupted] = useState<StepInterruption | null>(null);
   const eventKey = fieldStateKey(event.at, event.corrected, event.recorded_at, event.reason);
   // PO amendment 09:39, decision 1 (a): one key per correction intent, kept until a definitive answer.
-  const heldKey = useRef<HeldIntentKey | null>(null);
+  // FIELD-TEXT-KEEP: the key comes back with her text after the error page, so the second try is still the same correction.
+  const [keptKey] = useState(() => unsent.heldResend(correctionPlace(event)) as HeldIntentKey | null);
+  const heldKey = useRef<HeldIntentKey | null>(keptKey);
   // F1-CORR (PO 2026-12-09 15:39): an ok correction, with the row's stored key at the tap and the values it stored. While
   // the row still shows that key (and not yet the stored correction), the guard line marks it: one bounded reload, then
   // the stale line with the reload button. Never the old time without a mark.
@@ -1025,14 +1065,16 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
     const eventId = event.id;
     const held = keyForIntent(heldKey.current, correctionIntent(eventId, correctedAt, reason), () => crypto.randomUUID());
     heldKey.current = held;
+    unsent.keepResend(correctionPlace(event), held);
     setCommitted(null);
     const outcome = await runFieldStep(
       "correct_time",
       eventKey,
-      () => correctVisitTime({ eventId, correctedAt, reason, idempotencyKey: held.key }),
-      { setPending, setError, setInterrupted, refresh: () => router.refresh() },
+      () => unsent.send(correctionPlace(event), () => correctVisitTime({ eventId, correctedAt, reason, idempotencyKey: held.key })),
+      { setPending, setError, setInterrupted, refresh: () => router.refresh(), track: page?.track, read: page?.read },
     );
     heldKey.current = heldAfterOutcome(held, outcome);
+    unsent.keepResend(correctionPlace(event), heldKey.current);
     if (outcome.kind !== "done") return;
     setEditing(false);
     // F1-CORR: no second refresh (57014a: one render per write); the guard reloads once only if the carried render is late.
@@ -1069,7 +1111,9 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
       <CommittedLine committed={committedNow} testId="correction-committed" className="mt-2" mountedRegion={editing || committedNow !== null} />
       {editing && (
         // AUT-256 / FIELD-ERR-F2: submitted without a form action, so the typed reason stays after a throw or refusal.
-        <form method="post"
+        <UnsentForm method="post"
+          place={correctionPlace(event)}
+          field={`Zeitkorrektur ${label}`}
           onSubmit={(e) => {
             e.preventDefault();
             void save(new FormData(e.currentTarget));
@@ -1113,7 +1157,7 @@ function TimelineEntry({ event, locked }: { event: VisitEvent; locked: boolean }
               Abbrechen
             </button>
           </div>
-        </form>
+        </UnsentForm>
       )}
     </div>
   );
@@ -1123,7 +1167,7 @@ function Row({ label, value, muted = false, testId }: { label: string; value: st
   return (
     <div className="grid grid-cols-[7.5rem_1fr] gap-2">
       <dt className="text-secondary">{label}</dt>
-      <dd data-testid={testId} className={muted ? "text-secondary italic" : ""}>{value}</dd>
+      <dd data-testid={testId} className={`min-w-0 wrap-anywhere ${muted ? "text-secondary italic" : ""}`}>{value}</dd>
     </div>
   );
 }
@@ -1143,21 +1187,27 @@ function Row({ label, value, muted = false, testId }: { label: string; value: st
  * typed reason kept, the VIS1-8 line unchanged; nothing is stored until she confirms again. Where the visit is no
  * longer dated after the new today, the reload sentence instead.
  */
+const MOVE_PLACE = "move-to-today";
+
 function MoveToToday({ visit, today }: { visit: FieldVisit; today: string }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const page = usePageRead();
+  const unsent = useUnsent();
+  // FIELD-TEXT-KEEP: the form as she left it when the error page came; today's date is never taken from it.
+  const [kept] = useState(() => unsent.held(MOVE_PLACE));
+  const [open, setOpen] = useState(kept !== null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [times, setTimes] = useState<{ start: string; end: string }>({ start: "", end: "" });
+  const [times, setTimes] = useState<{ start: string; end: string }>({ start: heldText(kept, "start") ?? "", end: heldText(kept, "end") ?? "" });
   // VIS2-1: the slot as she types it (the inputs stay uncontrolled); read by the overlap sentence.
-  const [typed, setTyped] = useState<{ start: string; end: string }>({ start: "", end: "" });
+  const [typed, setTyped] = useState<{ start: string; end: string }>(times);
   // VIS1-10: the date shown as "Heute" (the render's today until the database names another one), the sentence after
   // `day_changed`, the reload fallback, and a counter that re-mounts the time inputs with the re-derived values.
   const [shownDay, setShownDay] = useState(today);
   const [dayNote, setDayNote] = useState<string | null>(null);
   const [reload, setReload] = useState(false);
   const [timesEpoch, setTimesEpoch] = useState(0);
-  const [reasonText, setReasonText] = useState("");
+  const [reasonText, setReasonText] = useState(heldText(kept, "reason") ?? "");
   // FIELD-ERR-F2: a move that threw, and the stored visit (day, times, status) at the failure.
   const [interrupted, setInterrupted] = useState<StepInterruption | null>(null);
   const moveKey = fieldStateKey(visit.visit_date, visit.time_start, visit.time_end, visit.status);
@@ -1170,9 +1220,16 @@ function MoveToToday({ visit, today }: { visit: FieldVisit; today: string }) {
   const startRef = useRef<HTMLInputElement>(null);
   const returnFocus = useRef(false);
 
+  // FIELD-TEXT-KEEP: a form that came back asks for the VIS1-8 fact again and takes no focus.
+  const cameBack = useRef(kept !== null);
+  useEffect(() => {
+    if (cameBack.current) void getMoveLeavesFact(visit.visit_id).then(setLeaves, () => setLeaves(null));
+  }, [visit.visit_id]);
+
   // VIS1-3e (1): focus into the form ("Von") on open; back to "Heute machen" after "Abbrechen".
   useEffect(() => {
-    if (open) startRef.current?.focus();
+    if (open && cameBack.current) cameBack.current = false;
+    else if (open) startRef.current?.focus();
     else if (returnFocus.current) {
       returnFocus.current = false;
       openRef.current?.focus();
@@ -1212,7 +1269,7 @@ function MoveToToday({ visit, today }: { visit: FieldVisit; today: string }) {
     setError(null);
     setInterrupted(null);
     const failedKey = moveKey;
-    const caught = await catchInterruption(() => moveVisitToToday({
+    const caught = await catchInterruption(() => unsent.send(MOVE_PLACE, () => moveVisitToToday({
       visitId: visit.visit_id,
       // VIS1-10: the date shown as "Heute" in this form; the database moves to its today only if it is this one.
       date: String(form.get("shown") ?? shownDay),
@@ -1221,12 +1278,13 @@ function MoveToToday({ visit, today }: { visit: FieldVisit; today: string }) {
       reason: String(form.get("reason") ?? ""),
       idempotencyKey: crypto.randomUUID(),
       overlapShown: overlap.shown,
-    }));
+    })));
     setPending(false);
     if (caught.interrupted) {
       // FIELD-ERR-F2: nothing is claimed; the form stays open with the typed times and reason; the stored day reloads.
       setInterrupted({ kind: "move_today", key: failedKey });
-      router.refresh(); // FIELD-57014a reload-after-failure: no action render came back
+      // FIELD-NO-NET: only once Yunelora answers.
+      if (page) page.read(() => router.refresh()); // FIELD-57014a reload-after-failure: no action render came back
       return;
     }
     const result = caught.result;
@@ -1257,7 +1315,9 @@ function MoveToToday({ visit, today }: { visit: FieldVisit; today: string }) {
     // VIS2-5 (2): an overlap the server found that the form did not show travels to the moved card's notice.
     const missed = overlapParam(overlapAfterSave(overlap.shown, result.overlap));
     const href = movedNoticeHref(visit.visit_id, result.released, result.flags);
-    router.push(missed ? `${href}&${new URLSearchParams({ ueberschneidung: missed }).toString()}` : href);
+    const to = missed ? `${href}&${new URLSearchParams({ ueberschneidung: missed }).toString()}` : href;
+    if (page) page.go(to, () => router.push(to));
+    else router.push(to);
   }
 
   if (!open) {
@@ -1293,7 +1353,9 @@ function MoveToToday({ visit, today }: { visit: FieldVisit; today: string }) {
 
   return (
     // FIELD-ERR-F2 / AUT-256: submitted without a form action, so a throw never resets the typed times.
-    <form method="post"
+    <UnsentForm method="post"
+      place={MOVE_PLACE}
+      field="Grund der Verschiebung"
       onSubmit={(e) => {
         e.preventDefault();
         void submit(new FormData(e.currentTarget));
@@ -1371,7 +1433,7 @@ function MoveToToday({ visit, today }: { visit: FieldVisit; today: string }) {
           Abbrechen
         </button>
       </div>
-    </form>
+    </UnsentForm>
   );
 }
 

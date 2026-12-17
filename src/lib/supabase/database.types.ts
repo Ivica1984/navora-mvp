@@ -655,14 +655,14 @@ isOneToOne: false
                   ]
                 },"case_lifecycle_events": {
                   Row: {
-                    "actor_id": string,"case_id": string,"created_at": string,"expected_end": string | null,"id": string,"idempotency_key": string,"kind": string,"note": string | null,"organization_id": string,"reason_code": string | null
+                    "actor_id": string,"case_id": string,"created_at": string,"expected_end": string | null,"id": string,"idempotency_key": string,"kind": string,"note": string | null,"organization_id": string,"previous_end": string | null,"reason_code": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "actor_id": string,"case_id": string,"created_at"?: string,"expected_end"?: string | null,"id"?: string,"idempotency_key": string,"kind": string,"note"?: string | null,"organization_id": string,"reason_code"?: string | null
+                    "actor_id": string,"case_id": string,"created_at"?: string,"expected_end"?: string | null,"id"?: string,"idempotency_key": string,"kind": string,"note"?: string | null,"organization_id": string,"previous_end"?: string | null,"reason_code"?: string | null
                   }
                   Update: {
-                    "actor_id"?: string,"case_id"?: string,"created_at"?: string,"expected_end"?: string | null,"id"?: string,"idempotency_key"?: string,"kind"?: string,"note"?: string | null,"organization_id"?: string,"reason_code"?: string | null
+                    "actor_id"?: string,"case_id"?: string,"created_at"?: string,"expected_end"?: string | null,"id"?: string,"idempotency_key"?: string,"kind"?: string,"note"?: string | null,"organization_id"?: string,"previous_end"?: string | null,"reason_code"?: string | null
                   }
                   Relationships: [
                     {
@@ -3604,6 +3604,9 @@ isOneToOne: false
 "export_working_month":
 { Args: { "p_idempotency_key": string,"p_month": string }; Returns: Json
                            },
+"extend_pause":
+{ Args: { "p_case_id": string,"p_expected_end": string,"p_idempotency_key": string }; Returns: string
+                           },
 "field_countersign_queue":
 { Args: Record<PropertyKey, never>; Returns: {
               "client_name": string,"kind": string,"performer_access_ended": string,"performer_name": string,"report_id": string,"returned": boolean,"returned_at": string,"signed_at": string,"team_name": string,"time_start": string,"visit_date": string,"visit_id": string
@@ -3830,6 +3833,11 @@ isOneToOne: false
                            },
 "my_access_state":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"my_assessments_to_confirm":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "first_record_id": string,"open_count": number
+            }[]
                            },
 "my_client_accounts":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -4125,7 +4133,7 @@ isOneToOne: false
 { Args: { "p_amount": number,"p_escalate_to_p1_after_hours": number,"p_exception_type": string,"p_idempotency_key": string,"p_organization_id": string,"p_priority": string }; Returns: string
                            },
 "set_member_contract_end":
-{ Args: { "p_end_date": string,"p_idempotency_key": string,"p_user_id": string }; Returns: Json
+{ Args: { "p_confirmed_takes"?: (string)[],"p_end_date": string,"p_idempotency_key": string,"p_user_id": string }; Returns: Json
                            },
 "set_member_qualification":
 { Args: { "p_idempotency_key": string,"p_qualification": string,"p_reason": string,"p_team_id": string,"p_user_id": string }; Returns: string

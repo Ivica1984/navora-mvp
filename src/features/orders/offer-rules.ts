@@ -87,6 +87,8 @@ export type TeamOfferView =
       callerNotFree: string | null;
       /** UXR-226: nobody in the team passes; replaces the «Du selbst …» line and the primary button. */
       nobodyLine: string | null;
+      /** CGR-377, AUT-398: the persons could not be read; then neither «Niemand …» nor a choice, only this line and a reload. */
+      candidatesLine: string | null;
       candidates: { userId: string; label: string }[];
       preselected: string | null;
       /** The primary button's label before a person is ticked; null = no primary button (UXR-226). */
@@ -104,6 +106,8 @@ export const TAKE_FOOTER =
 
 // UXR-226 (PO 12:39 (3); template §3).
 export const NOBODY_LINE = "Niemand in eurem Team kann diese Schicht zurzeit übernehmen.";
+/** CGR-377, AUT-398 (words of `uxa`, #2623): the list of possible persons could not be read. */
+export const CANDIDATES_NOT_LOADED = "Wer diese Schicht übernehmen kann, konnte nicht geladen werden.";
 
 /** UXR-224 (PO 12:39 (1); #1361; template §3): the inline confirm steps. The first tap writes nothing. */
 export type ConfirmStep = { sentence: string; action: string; back: "Zurück" };
@@ -171,12 +175,12 @@ function releaseText(kind: string | null, member: string, latestCoverAt: string 
   }
 }
 
-/** The card for one offer row, as seen by the caller (`callerId`). */
+/** The card for one offer row, as seen by the caller (`callerId`). `candidates` null: they could not be read (never «nobody»). */
 export function teamOfferView(
   row: TeamOrderOfferRow,
   callerId: string,
   names: Map<string, string>,
-  candidates: TakeCandidateRow[],
+  candidates: TakeCandidateRow[] | null,
 ): TeamOfferView {
   const nameOf = (id: string | null) => shortName(id ? names.get(id) : null);
   if (row.offer_state === "released") {
@@ -221,12 +225,18 @@ export function teamOfferView(
       wayBack: null,
     };
   }
+  const releaseLine = releaseText(row.release_kind, nameOf(row.released_member_id), row.latest_cover_at);
+  if (candidates === null) {
+    return {
+      kind: "offer", tag: "Neues Angebot", broadcast: BROADCAST_LINE, releaseLine, callerNotFree: null, nobodyLine: null,
+      candidatesLine: CANDIDATES_NOT_LOADED, candidates: [], preselected: null, chooseLabel: null, reasonLine: null,
+    };
+  }
   const list = candidates.map((c) => ({
     userId: c.user_id,
     label: c.is_caller ? `Ich (${firstName(names.get(c.user_id))})` : shortName(names.get(c.user_id)),
   }));
   const callerListed = candidates.some((c) => c.is_caller);
-  const releaseLine = releaseText(row.release_kind, nameOf(row.released_member_id), row.latest_cover_at);
   const nobody = list.length === 0;
   return {
     kind: "offer",
@@ -235,6 +245,7 @@ export function teamOfferView(
     releaseLine,
     callerNotFree: nobody || (row.caller_free && callerListed) ? null : "Du selbst kannst diese Schicht nicht übernehmen.",
     nobodyLine: nobody ? NOBODY_LINE : null,
+    candidatesLine: null,
     candidates: list,
     preselected: row.caller_free && callerListed ? callerId : null,
     chooseLabel: nobody ? null : releaseLine ? "Andere Person wählen" : "Person wählen",
@@ -318,7 +329,11 @@ export function clientCoverLines(o: ClientCoverInput): { headline: string; detai
 export const ALREADY_TAKEN_TEXT = "Bereits übernommen. Ein anderes Team hat diese Schicht übernommen. Für euch ist nichts gespeichert.";
 export const DECLINED_TEXT = "Abgelehnt. Ihr seht dieses Angebot nicht mehr.";
 
-export function offerCommandText(reason: string | null | undefined): string {
+/** CONTRACT-END-COVER: the database sends this cause only to the person it is about, when she names herself. */
+export const OWN_CONTRACT_TEXT = "Diese Schicht liegt ausserhalb deines erfassten Vertrags. Du kannst sie nicht übernehmen. Stimmt das Datum nicht, wende dich an die Administration.";
+
+export function offerCommandText(reason: string | null | undefined, ownReason?: string | null): string {
+  if (reason === "member_not_eligible" && ownReason === "outside_contract") return OWN_CONTRACT_TEXT;
   switch (reason) {
     case "already_taken":
       return ALREADY_TAKEN_TEXT;

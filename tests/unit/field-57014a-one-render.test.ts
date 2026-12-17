@@ -94,8 +94,7 @@ describe("FIELD-57014a: the /field status buttons rely on the action's render (r
     let n = 0;
     const d: VisitActionDeps = {
       command: vi.fn(async () => ({ ok: true })),
-      createDraft: vi.fn(async () => ({ ok: true })),
-      visitId: "v1", stateKey: "visit-key", reportKey: "none", afterCompleteHref: null,
+      visitId: "v1", stateKey: "visit-key", afterCompleteHref: null,
       hooks, push, mintKey: () => `key-${++n}`, setCommitted: vi.fn(), ...over,
     };
     return { d, hooks, push };
@@ -110,7 +109,7 @@ describe("FIELD-57014a: the /field status buttons rely on the action's render (r
   });
 
   it("the commands behind the buttons and the draft revalidate /field", () => {
-    const uses = actionUses("field").filter((u) => ["departVisit", "startVisit", "pauseVisit", "resumeVisit", "completeVisit", "createReportDraft"].includes(u.action));
+    const uses = actionUses("field").filter((u) => ["departVisit", "startVisit", "pauseVisit", "resumeVisit", "completeVisitWithReport", "createReportDraft"].includes(u.action));
     expect(uses.length).toBeGreaterThanOrEqual(6);
     for (const use of uses) expect(use.revalidates).toContain("/field");
   });

@@ -35,14 +35,14 @@ function useAbsenceRun() {
     const tap = guard.tap();
     let result: R;
     try {
-      result = await fn();
+      result = await guard.track(fn);
     } catch {
       result = { ok: false, error: ABSENCE_MESSAGES.failed } as R;
     } finally {
       setPending(false);
     }
     if (!result.ok) setError(result.error ?? null);
-    if (!result.ok) router.refresh(); // FIELD-57014a reload-after-failure: no action render came back
+    if (!result.ok) guard.read(() => router.refresh()); // FIELD-57014a reload-after-failure: no action render came back
     else guard.committed(tap, act);
     return result;
   }
@@ -336,7 +336,7 @@ export function OpenVisitsSection({ open: all, today, unqualifiedTeams = [] }: {
       )}
       {first && (
         <div data-testid="open-visit-next" className="flex items-center justify-between gap-2 rounded-xl bg-white p-2">
-          <p className="font-semibold">
+          <p className="min-w-0 wrap-anywhere font-semibold">
             Heute · {formatTime(first.time_start) ?? "Zeit offen"}{first.time_end ? `–${formatTime(first.time_end)}` : ""} · {first.client_name ?? "Klient:in"}
           </p>
           <button type="button" disabled={pending !== null || guard.blocked || !hydrated} aria-describedby={guard.describedBy} onClick={() => take(first.visit_id, false)}

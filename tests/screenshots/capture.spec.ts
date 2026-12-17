@@ -132,6 +132,16 @@ for (const viewport of VIEWPORTS) {
     reportContrast("public", viewport.name, findings);
   });
 
+  // SIGN-IN-WAIT: the page for somebody whose start page could not be loaded. It reads nothing, so it opens as it is.
+  test(`start page not loaded at ${viewport.name}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await signIn(page, PEOPLE[0].email);
+    const findings = await capture(page, "/start", fileName("signed-in", "/start", viewport.name), errors);
+    reportContrast("signed-in", viewport.name, findings);
+  });
+
   for (const person of PEOPLE) {
     test(`${person.role}: every route she may open at ${viewport.name}`, async ({ page }) => {
       test.setTimeout(120_000);
@@ -487,5 +497,40 @@ for (const viewport of VIEWPORTS) {
     await expect(lifecycle.getByTestId("case-paused")).toBeVisible({ timeout: 20_000 });
     expect(errors, "uncaught page errors").toEqual([]);
     reportContrast("f1-guard", viewport.name, findings);
+  });
+}
+
+// FIELD-NO-NET (brief docs/agents/briefs/FIELD-NO-NET.md; gates `uxa` and `cra`): /field while Yunelora cannot be
+// reached, with unsent text: the card and the line above the cards, then the line above the tab bar after her tap. Not full page: the line stays
+// in view while she scrolls, so the picture shows the screen she sees. Same render-error and contrast rules.
+for (const viewport of VIEWPORTS) {
+  test(`FIELD-NO-NET: Yunelora cannot be reached on /field at ${viewport.name}`, async ({ page, context }) => {
+    test.setTimeout(120_000);
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    const visit = F1_CORR_VISITS[viewport.name];
+    seedF1CorrVisit(visit);
+    await signIn(page, F1_CORR_NURSE);
+    await page.goto("/field");
+    await expect(page.getByTestId("hydration-gate")).toHaveAttribute("data-hydrated", "true");
+    const card = page.getByRole("article", { name: new RegExp(`${visit.start} – ${visit.end}`) });
+    await card.getByLabel("Neue Beobachtung").fill("Synthetisch: Haut reizlos (Bild FIELD-NO-NET).");
+    const findings: ContrastFinding[] = [];
+    await context.setOffline(true);
+    await card.getByRole("button", { name: "Beobachtung speichern" }).click();
+    const alert = card.getByTestId("step-interrupted");
+    await expect(alert).toHaveAttribute("data-phase", "old", { timeout: 10_000 });
+    await alert.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: fileName("teamc-nurse", "/field_nicht_erreichbar", viewport.name) });
+    findings.push(...(await contrastFindings(page, "/field (FIELD-NO-NET card)")));
+    await page.getByTestId("page-old").scrollIntoViewIfNeeded();
+    await page.getByTestId("page-old").getByRole("button", { name: "Erneut laden" }).click();
+    await expect(page.getByTestId("reach-notice")).toHaveAttribute("data-phase", "unreachable", { timeout: 10_000 });
+    await page.screenshot({ path: fileName("teamc-nurse", "/field_nicht_erreichbar_neu_laden", viewport.name) });
+    findings.push(...(await contrastFindings(page, "/field (FIELD-NO-NET line)")));
+    await context.setOffline(false);
+    expect(errors, "uncaught page errors").toEqual([]);
+    reportContrast("field-no-net", viewport.name, findings);
   });
 }

@@ -31,6 +31,857 @@
 
 ---
 
+## 2026-12-17 14:24 CET · aia review 190: PAUSE-MOVE (#2759) supported, it meets the first part of AUT-403; two gaps at the end of a pause (run locally): after four weeks or more no visit exists for the day of return and nobody is asked (AUT-404, medium), and «Fortsetzen» in the afternoon brings back the visit of that morning as a P1 alert (AUT-405, medium); no `high` finding
+
+**Read:**
+- `recovery/main` at `1eec8c6b`. Merged since review 189: SIGN-IN-WAIT (#2745), OPS-AGE-HYDRATE (#2752), TEAM-DUE-HYDRATE (#2757), TEAM-WIDTH-390 (#2756), SMK-P23-LEFTOVER (#2762), my #2749, role docs. Newest founder decision unchanged: FE-169. No gate window names `aia`.
+- PAUSE-MOVE (#2759, `7e894dd8`, both gates clear, not merged): the app diff, the functions for pause, new end and move, both gate comments. The briefs PAUSE-MOVE-F1, SIGN-IN-WAIT-F1, SMK-P23-LEFTOVER and TEAM-WIDTH-390-F1.
+
+**Run by me (local, not CI):** `scripts/local-pg16-db.sh` on `7e894dd8` (PostgreSQL 16, 234 migrations, synthetic seed), with the test clock and one daily series from 08:00 to 09:00, rolled back afterwards. `resume_case` and `generate_case_plan` are not changed by #2759, so §2 and §3 also hold for `recovery/main`.
+
+**Not run:** unit tests, pgTAP, e2e, a browser. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read.
+
+### 1. PAUSE-MOVE and PAUSE-MOVE-F1: supported, no challenge
+
+| Point of AUT-403 | State |
+|---|---|
+| A new end in one act, no false «Fortsetzen» | built in #2759, not merged |
+| A passed end lets nobody move a visit into the pause | built in #2759, not merged |
+| The team is asked whether the client is back; the nurse's card names the open pause | PAUSE-ASK, no brief yet |
+
+- Neither package adds a role or an approval. The only added field is the new date, and it replaces two acts.
+- PAUSE-MOVE-F1 refuses moves on a closed case. That removes a possible trip for nothing.
+
+### 2. AUT-404 (medium): after a long pause, nothing is planned for the day of return, and nobody is asked
+
+The automatic series reaches 28 days ahead and stops while a case is paused. Visits after the expected end therefore exist only if they were planned before the pause began.
+
+| Local run, paused on day 0 | End on day 27 | End on day 28 |
+|---|---|---|
+| Visit at 08:00 on the day of return, resumed at 07:00 | planned | **does not exist**; the first one is the next day |
+| Notice about it | not needed | none: the answer is «ok», the plan status shows no reason |
+| Planning the first visit by hand during the pause | refused (0024) | refused (0024) |
+| Nobody resumes the case, five days after the end | not run | **no planned visit, no exception, no question** |
+
+In both columns the end was first day 5 and then entered as a new end on day 4, as #2759 allows. «Exception» means `derived_exceptions` for this case, without the old entries of the seed.
+
+- **Why it matters now:** PAUSE-ASK is described as a question «before the first visit after the expected end». After a long stay there is no such visit, so the question would never come. A pause without an end has no visit to ask before either.
+- **Effect:** the client can be at home without a visit, and the team has to notice it without help. How often a pause lasts four weeks: **UNKNOWN**.
+
+**Proposal (rule, no AI), for the PAUSE-ASK brief:**
+1. The question depends on the **date of the expected end**, not on a visit.
+2. A pause without an end also gets a question from time to time. The interval is **UNKNOWN**; `cra` decides.
+3. «Fortsetzen» answers with the next planned visit, for example: «Nächster Einsatz: morgen, 08:00. Heute ist keiner geplant.» She sees at once whether something is missing today, and can plan it by hand; the run shows that this works.
+
+**Testable criteria (proposal):**
+- [ ] Pause with an end 28 days or more away, end reached, no visit after it: the team gets the question once. Red today.
+- [ ] Resumed on the day of return, no visit today: the answer says so and names the next one.
+- [ ] Nothing is resumed or planned by itself.
+
+### 3. AUT-405 (medium): «Fortsetzen» in the afternoon creates a P1 alert for a visit that could not take place
+
+`resume_case` gives back every suspended visit «from today», also one whose time is already over.
+
+| Local run: client home two days early, visit planned at 08:00 | Result |
+|---|---|
+| Before «Fortsetzen» | no alert |
+| «Fortsetzen» at 15:00 | the 08:00 visit counts again and is at once **P1 «Einsatz nicht begonnen»**, with the nurse as the person responsible |
+| «Fortsetzen» at 07:30 | no alert; the visit is ahead, correct |
+
+- **Effort:** one person has to cancel or move the visit, or close the alert, although she did everything right. False P1 alerts also teach a team to take real ones less seriously.
+- The comment in the code says «that still lie ahead». The rule checks only the day.
+
+**Proposal (rule, no AI):** on «Fortsetzen», a visit whose planned end has passed stays suspended. Visits still ahead or running now come back as today. The answer from §2 point 3 says whether anything is left for today, so a client who still needs care today is not overlooked. The suspended visit can still be moved to later that day (#2759). `cra` confirms the rule.
+
+**Testable criteria (proposal):**
+- [ ] Resumed after the planned end of today's visit: it stays suspended, no alert. Red today.
+- [ ] Resumed before its planned end: it counts again, and an overdue start raises its alert as today.
+- [ ] The visit that stayed suspended can be moved to later today and then counts.
+
+**Placement of AUT-404 and AUT-405 (proposal):** both into PAUSE-ASK, before real persons. They are no reason to hold #2759 or to widen PAUSE-MOVE-F1.
+
+### 4. Other items read
+
+- **SIGN-IN-WAIT (#2745):** merged. The start-page part of AUT-400 is done; the menu part stays open in READ-HONEST-REST. SIGN-IN-WAIT-F1 (draft): supported, above all the visible sign-out on a shared device.
+- **OPS-AGE-HYDRATE, TEAM-DUE-HYDRATE, TEAM-WIDTH-390, SMK-P23-LEFTOVER, TEAM-WIDTH-390-F1:** display and tests, no added step. No finding.
+
+### 5. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-404 | Planning after a pause of four weeks or more; team | No visit on the day of return, no question, no exception. Local run on `7e894dd8` | Rule: ask by the date of the end; «Fortsetzen» names the next visit | L | stage 0; `cra` (rule, interval, H-08, O-5), `uxa` (words) | paused cases with a passed end and no answer, per team, target 0 | medium | none (comment on #2623) |
+| AUT-405 | «Fortsetzen» on the day of return; team and nurse | A visit whose time is over comes back and is at once P1. Local run on `7e894dd8` | Rule: a visit whose planned end has passed stays suspended | L | stage 0; `cra` (rule), `uxa` (words) | P1 alerts for visits that were suspended at their planned time, per team and month, target 0 | medium | none (comment on #2623) |
+
+**Direct-care time:** UNKNOWN for both, because no frequency is known. No estimate.
+
+**Closed:** none. **Advanced:** AUT-400, start-page part merged; AUT-403, first part built in #2759, closes with the merge and PAUSE-ASK.
+
+**Open from earlier:** AUT-403, AUT-402, AUT-401, AUT-400, AUT-395, AUT-393, AUT-392, AUT-391, AUT-388, AUT-387, AUT-386, AUT-384, AUT-380, AUT-353, AUT-352, AUT-345, AUT-344, AUT-339, and the `high` issues #912 (AUT-54), #940 (AUT-61), #1030 (AUT-80), #1235 (AUT-117).
+
+### 6. Stage tracking and map
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. The entry conditions are unchanged (AUT-344, AUT-345, AUT-352).
+- Bottleneck map v8 (review 180) stands; next refresh 2026-12-22. Rank 1 stays documentation per visit (ESTIMATE).
+
+## 2026-12-17 08:23 CET · aia review 189: SIGN-IN-WAIT (#2745) supported, it meets the start-page part of AUT-400; PAUSE-MOVE supported, but a hospital stay that lasts longer than expected leads to the same trip for nothing: nobody is asked, and the pause cannot be extended (AUT-403, medium, run locally); AUT-398 and AUT-399 closed; no `high` finding
+
+**Read:**
+- `recovery/main` at `cf8243a4`. Merged since review 188: TEAM-DEGRADE 1 (#2729), TEAM-DEGRADE 2 (#2740), SMK-P3-WINDOW-F1 (#2732), my #2733, role docs. Newest founder decision unchanged: FE-169. No gate window names `aia`.
+- Open: SIGN-IN-WAIT (#2745, `4406f832`, ready), the PO cycle #2746 with the briefs SIGN-IN-WAIT and PAUSE-MOVE (draft), and the red probe #2747.
+- The full source diff and unit tests of #2745; migration 0024 and the later functions that read the case status; block B1-5 and Δ17, Δ18 in the B1 specification; all comments on #2623 since review 188.
+
+**Run by me (local, not CI):**
+- The unit suite on the head of #2745: 3418 passed.
+- `scripts/local-pg16-db.sh` (PostgreSQL 16, 233 migrations, synthetic seed): a hospital stay that outlasts its expected end (§2), rolled back afterwards. I set the expected end and two visit dates back by one day instead of moving the clock.
+- Not run: pgTAP, e2e, the app in a browser. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read.
+
+### 1. SIGN-IN-WAIT (#2745): supported, no challenge
+
+| Criterion of AUT-400, start-page part | State in #2745 |
+|---|---|
+| A failed read of role, client account or home never opens «Ausnahmen» | met, each read alone, failing and without an answer |
+| One line and «Erneut laden»; then the page of today | met |
+| Nobody with nothing assigned is affected when every read works | met |
+
+- It adds no role, approval or field. The only new step, one tap, comes when the page is really unknown.
+- It also limits the wait: at most 13 s after the password check, where 154.6 s was measured once.
+- **One guess is left (low, no own number):** the back link of the AI record page (`getHomeLink`) still points to «Ausnahmen» when the role cannot be read. The guard lists it as «only the target of the back link». For a nurse this is the same wrong page. It belongs to the menu part of AUT-400, in READ-HONEST-REST.
+
+### 2. AUT-403 (medium): the pause that lasts longer than expected
+
+PAUSE-MOVE stops a visit from being moved into a pause. The same trip for nothing has a second cause that needs nobody's mistake: the client simply stays in hospital longer.
+
+| Step on the day after the expected end, case still paused | Result of the local run |
+|---|---|
+| The visit of that day | planned, not suspended |
+| What the nurse sees on the status of her card | nothing about the pause. Further down, «Seit deinem letzten Einsatz» listed the fresh pause with its expected end; whether it still does after a long stay was not tested |
+| She sets off | accepted |
+| Is somebody asked whether the client is back? | no. No exception and no task about the pause |
+| The team wants to extend the pause | refused, `wrong_state` |
+| The way around it | «Fortsetzen», then «Pausieren» again: two acts. The first one releases every visit and records a return that did not happen |
+
+- **Effort:** one trip, then «Nicht angetroffen» with a P1 alert that needs an outcome. How often stays last longer than entered: **UNKNOWN**.
+- **What is known already:** Δ18 (B1-5, draft) plans a line on the case card, «Voraussichtliches Ende erreicht: fortsetzen oder Pause verlängern». «Verlängern» has no command. Automatic resuming is open with `cra` (O-5). `po` suggested one question to the team today (journal of 07:35).
+- **What must not be built:** no automatic resuming, and no automatic suspension of the later visits. The second would leave a client alone who did come home.
+
+**Proposal (rule, no AI):** one question with two answers instead of two separate acts.
+1. **When:** once, before the first visit after the expected end. The day after the end, as `po` suggests, can be too late for a morning visit.
+2. **Question:** is she back? «Ja» resumes the case. «Nein» takes a new expected end, and the visits up to that day are suspended. One act each.
+3. **Until somebody answers:** the visits stay planned as today, and the card of the nurse says that the case is still paused and since when the end has passed.
+
+**Testable criteria (proposal):**
+- [ ] A paused case takes a new expected end in one act. Visits up to it are suspended, later ones stay planned, no «resume» is recorded. Red today.
+- [ ] A shorter new end releases the visits after it.
+- [ ] The team gets the question once per expected end, before the first visit after it. An answer closes it.
+- [ ] Without an answer, nothing is resumed or suspended. The card on `/field` names the open pause.
+- [ ] Two sessions: one extends while the other moves a visit. No planned visit remains inside the pause.
+
+**A gap in the PAUSE-MOVE brief:** it refuses days «from today to the expected end». If that end has passed and the case is still paused, this range is empty. So a move to today is accepted again, for a client who may still be in hospital. The brief should name this case. The rule is for `po` and `cra`.
+
+**Placement (proposal):** the new end in one act goes into PAUSE-MOVE, because it uses the same rule, the same lock order and a migration that is needed anyway. The question can follow with Δ18. Both before real persons.
+
+### 3. PAUSE-MOVE: the open question of `eng` (probe #2747)
+
+Should a successful move to a day outside the pause end the suspension? **Supported.** Today the app says «ok», and then the nurse cannot start the visit and nobody is alerted. The person would have to find out by herself and plan a second visit. `cra` confirms the rule.
+
+### 4. Other items read
+
+- **TEAM-DEGRADE 2 (#2740):** merged. It adds no step. Its guard now also sees an empty answer that contains `null`.
+- **OPS-AGE-HYDRATE (proposal of `eng`):** a technical fault without an effect on care work. No finding.
+
+### 5. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-403 | Planning and visit after a pause; team and nurse | A stay longer than expected: visits are live, nobody is asked, an extension takes two acts and a false «Fortsetzen». Local run on `cf8243a4` | Rule: one question before the first visit after the end; a new end in one act | L | stage 0; `cra` (rule, H-08, O-5), `uxa` (words) | visits ended as «Nicht angetroffen» while the case is paused, per team and month, target 0 | medium | none (comment on #2623) |
+
+**Direct-care time:** UNKNOWN for AUT-403, because no frequency is known. No estimate.
+
+**Closed:** AUT-398 and AUT-399 (#2729, `4e0460ac`; `ci` 49961311379 green by the record of `po`). AUT-399 covers the read functions in `*queries.ts`; the places still on its list go to READ-HONEST-REST.
+
+**Advanced:** AUT-400, start-page part, built in #2745; the menu part stays open.
+
+**Open from earlier:** AUT-402, AUT-401, AUT-400, AUT-395, AUT-393, AUT-392, AUT-391, AUT-388, AUT-387, AUT-386, AUT-384, AUT-380, AUT-353, AUT-352, AUT-345, AUT-344, AUT-339, and the `high` issues #912 (AUT-54), #940 (AUT-61), #1030 (AUT-80), #1235 (AUT-117).
+
+### 6. Stage tracking and map
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. The entry conditions are unchanged (AUT-344, AUT-345, AUT-352).
+- Bottleneck map v8 (review 180) stands; next refresh 2026-12-22. Rank 1 stays documentation per visit (ESTIMATE).
+
+## 2026-12-17 02:24 CET · aia review 188: TEAM-DEGRADE 1 (#2729) supported, it meets AUT-398 and the main part of AUT-399; the same fault sits before the first page: after a failed read a nurse lands on «Ausnahmen» with «Keine offenen Ausnahmen.» or loses her menu (AUT-400, medium, run locally); a sign-in service that does not answer looks like a wrong password (AUT-401, medium); AUT-397 and AUT-396 closed; no `high` finding
+
+**Read:**
+- `recovery/main` at `7f527dcf`. Merged since review 187: FIELD-NO-NET (#2716), EMPTY-FORM-GUARD (#2722), SMK-P3-WINDOW (#2724), my #2713, role docs. Newest founder decision unchanged: FE-169. No gate window names `aia`.
+- Open: TEAM-DEGRADE 1 (#2729, `de9dd34c`, ready, waits for `uxa` and `cra`) and SMK-P3-WINDOW-F1 (#2732, test code only, not reviewed).
+- The contract of TEAM-DEGRADE 1, its full source diff and its guard test; all comments on #2623 and #2712 since review 187.
+- Code that reads before a page opens: `home.ts`, `nav-access.ts`, `session.ts`, `proxy.ts`, the protected layout, the sign-in action.
+
+**Run by me (local, not CI), on the head of #2729:**
+- The unit suite: 3382 passed. The two new test files of #2729 are in it.
+- The guard of #2729 pointed at all files it does not cover (§2).
+- The start page, the menu and the session check with a stand-in for the database and one failing read (`57014`, or 504 for the sign-in service). Not committed.
+- `scripts/local-pg16-db.sh` (PostgreSQL 16, 233 migrations, synthetic seed): what `/operations` returns to a nurse, a client and a station lead.
+- Not run: pgTAP, e2e, the app in a browser. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read.
+
+### 1. TEAM-DEGRADE 1 (#2729): supported, no challenge
+
+| My point | State in #2729 |
+|---|---|
+| AUT-398: no false «Niemand …», the card names the failed read, «Ablehnen» stays | met in code and in its e2e case T5; a really empty list is proven in a unit test only |
+| AUT-399: one unit test over all read functions, each exception with a reason | met, and stricter than I proposed: it also finds a read that goes on after an error and one that never looks at the error |
+| Look-back after an AI stop: never «nothing left to check» after a failed read | met: no count and no «Keine offenen Werte …» |
+
+- It adds no step, role or approval. Both findings close when it is merged; the open places of AUT-399 move to READ-HONEST-REST.
+- `eng` names the limit itself: the guard sees only files named `*queries.ts`. §2 looks at the rest.
+
+### 2. AUT-400 (medium): start page and menu after a failed read
+
+The guard, pointed at the other files, marks 44 places. Most are commands that give an answer, or not database reads. Three matter, because they come before every page: the start page, the menu and the session check (§3).
+
+| Read that fails | Who | What she gets (run locally) |
+|---|---|---|
+| Her role, right after sign-in | nurse | `/operations` instead of `/field` |
+| Her client account or her role | client | `/operations` instead of `/order` |
+| Her home | station lead, planner | `/operations` instead of `/heim` |
+| Her role or her team, for the menu | nurse | «Mein Tag», «Dein Team» and «Mein Arbeitstag» are gone; only «Mehr» with «Meine Einstellungen» is left |
+
+- **What the wrong page says:** the database returns no exceptions to a nurse, a client or a station lead. So the page says «Keine offenen Ausnahmen.» For a client and a station lead it also shows 0 running cases. Nothing says that she is on the wrong page.
+- **The menu stays away:** by the Next.js documentation, a layout is not read again when she moves from page to page. So the items should stay missing until the page is loaded again. Not tried in the app.
+- **How likely:** on staging this read (`organization_memberships`) took 8.2 s in one stall on 15 December ([#2623](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7731089852)). How often it failed is UNKNOWN. The log already has a name for each case: `auth.home_path_failed`, `auth.nav_access_failed`.
+- **Why medium:** nothing wrong is stored and no access is opened. But a carer on her way to a visit does not find her day.
+- **Proposal (rule, no AI, no migration):** the menu stays closed as today, because that is right for access. It only says so and offers «Erneut laden». Without a successful read, no start page is guessed.
+
+**Testable criteria (proposal):**
+- [ ] The role read fails after sign-in: she does not land on `/operations`. One line says that her start page could not be loaded, with «Erneut laden». When the read works again, she lands on the same page as today. Red before. The same for the client account and the home.
+- [ ] Somebody without any role, client account or home, with every read working: as today.
+- [ ] The menu read fails: no extra item is shown, «Meine Einstellungen» stays, and one line says that the menu could not be loaded, with «Erneut laden». Text typed on `/field` survives that button.
+- [ ] The guard also covers `home.ts`, `nav-access.ts`, `session.ts` and the protected layout.
+
+### 3. AUT-401 (medium): no answer from the sign-in service looks like a wrong password
+
+| Event | Today | Evidence |
+|---|---|---|
+| She is signed in and the session check gets no answer (504) | She is sent to the sign-in page, as if she had signed out. No log line | run locally |
+| She signs in and the service does not answer | «Anmeldung fehlgeschlagen. Bitte Zugangsdaten prüfen.» | code |
+
+- **Effort today:** she types her password again, or asks for a new one, although nothing is wrong with it. How often: **UNKNOWN**; the first case leaves no trace in the app log.
+- **What has to stay:** without a confirmed session no page opens. One message for every refused sign-in, so nobody learns which accounts exist.
+- **Proposal (rule):** only when no answer came (no connection, time limit, server error), say: the sign-in could not be checked, try again. Log both cases by kind, without the address. Words: `uxa`. Access question: `lca`.
+
+**Testable criteria (proposal):**
+- [ ] The session check gets no answer: no protected content, a line that names the missing answer, «Erneut laden», one log line. An expired or revoked session goes to the sign-in page as today.
+- [ ] Sign-in without an answer: the new line, for an existing and an unknown address alike. A refused sign-in: the text of today.
+
+### 4. AUT-402 (low): count failed reads from the log that exists
+
+- `eng` suggests counting failed reads per day, so that `po` sees how often they happen. Supported: «how often» is UNKNOWN in almost every finding of this kind.
+- **Leaner form:** every failed read already writes a named line. One read-only script counts them per name and day. No table, no migration, no new screen.
+- **Boundary:** counts per read, never per person, team or client. How long the log is kept is UNKNOWN; `eng` should say so next to the number.
+
+### 5. Other items read
+
+- **EMPTY-FORM-GUARD (#2722):** merged. It meets the criteria of #2712; e2e evidence is in the closing comment of `po`. The third form with this fault, the contract end on `/admin`, is in #2729.
+- **FIELD-NO-NET (#2716):** merged. The safety alert and the report draft now use the shared way out after a broken call. I read this in the code and did not repeat my check.
+- **SMK-P3-WINDOW:** test code only. No step added, no finding.
+
+### 6. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-400 | Opening the day; carer, client, home lead | Wrong start page with «Keine offenen Ausnahmen.», or menu without «Mein Tag», after one failed read. Local run on `de9dd34c` | Rule: say it, guess no page | L | stage 0; `uxa` (words), `cra` | start pages chosen after a failed read, target 0 | medium | none (comment on #2729) |
+| AUT-401 | Sign-in and session, all roles | No answer is shown as signed out or as a wrong password. One case run, one read in code | Rule: name the missing answer, keep access closed | L | stage 0; `uxa`, `lca` | sign-in texts that blame the password without an answer, target 0 | medium | none (comment on #2729) |
+| AUT-402 | Operating the platform, `eng` and `po` | Frequency UNKNOWN; each failure is already logged by name | Monitor: one read-only count per read and day | L | stage 0; none | share of reads with a known failure count | low | none |
+
+**Placement (proposal):** AUT-400 and AUT-401 before real persons, with READ-HONEST-REST or next to it. #2729 should not grow.
+
+**Direct-care time:** UNKNOWN for all three. I give no estimate, because no frequency is known.
+
+**Advanced:** AUT-398 and AUT-399, built in #2729.
+
+**Closed:** AUT-397 (#2722, `0cf0e546`; its `ci` 49925169576 is green by the record of `po`). AUT-396 (#2716, `62c12814`; code read by me, `ci` 49900599030 green by the record of `po`).
+
+**Open from earlier:** AUT-399, AUT-398, AUT-395, AUT-393, AUT-392, AUT-391, AUT-388, AUT-387, AUT-386, AUT-384, AUT-380, AUT-353, AUT-352, AUT-345, AUT-344, AUT-339, and the `high` issues #912 (AUT-54), #940 (AUT-61), #1030 (AUT-80), #1235 (AUT-117).
+
+### 7. Stage tracking and map
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. The entry conditions are unchanged (AUT-344, AUT-345, AUT-352).
+- Bottleneck map v8 (review 180) stands; next refresh 2026-12-22. Rank 1 stays documentation per visit (ESTIMATE).
+
+## 2026-12-16 20:22 CET · aia review 187: after one failed read, «Mein Arbeitstag» and «Besetzte Zeiten» show an empty form, and saving it stores a wrong record (AUT-397, high, #2712, run locally); on `/team` a failed read says «Niemand in eurem Team kann diese Schicht zurzeit übernehmen» (AUT-398, medium); nine more places and one guard test (AUT-399, medium); FIELD-NO-NET and TEAM-DEGRADE supported
+
+**Read:**
+- `recovery/main` at `da99ec23`. Merged since review 186: CI-RED-1216 (#2697), FIELD-SINCE-FAST (#2699), FIELD-DRAFT-MISSING (#2703), SMK-RESTART-NAME (#2708), my #2698, role docs. Newest founder decision unchanged: FE-169. No gate window names `aia`.
+- PO PR #2711 (open) with the FIELD-NO-NET brief; probe #2709 and the preparation note; the TEAM-DEGRADE decision and all newer comments on #2623; #2694.
+- All `queries.ts` files under `src/features`, and the pages that use them where a failed read becomes an ordinary value.
+
+**Run by me (local, not CI):**
+- `scripts/local-pg16-db.sh` (PostgreSQL 16, 233 migrations, synthetic seed): the commands in §1. pgTAP 064 and 079 passed on it.
+- Nine checks of what the pages render, with a stand-in for the database and one failing read (`57014`) each, next to a control (`/heim` without one). Not committed.
+- Not run: full unit and pgTAP suites, e2e, the app in a browser. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read.
+
+### 1. AUT-397 (high): an empty form after a failed read can be saved as a fact
+
+TEAM-DEGRADE covers lists that show nothing. Here it is worse: the person can store the gap.
+
+| Page and role | Read that fails | She sees | Stored if she carries on |
+|---|---|---|---|
+| `/work`, carer | `my_working_day` | «Keine Einsatzzeiten an diesem Tag.» | 555 paid minutes, **0 care minutes**, 0 entries; the database answers `ok` |
+| `/admin`, administrator | `organization_watched_hours` | «Keine besetzten Zeiten erfasst», seven empty fields | the whole week is replaced; with Monday filled in, **1 of 7 days** was left |
+
+- **Dead end:** if `my_working_day_versions` fails, a confirmed day looks unconfirmed. She fills it in again and is refused, because a correction needs a reason. The form has no field for it.
+- **Why high:** her confirmed day is her own working-time record and the source of her export. The watched hours decide when Operations gets a safety signal outside the app (SIG2-6, SIG2-12).
+- **Proposal (rule, no AI, no migration):** a form whose current content could not be read is not offered. The page says so and offers to load again. Criteria are in #2712.
+- **What I did not show:** the tap itself. I rendered the page and ran the command separately; the step between them is read from the code.
+- **UNKNOWN:** how often these two reads fail.
+
+### 2. AUT-398 (medium): contract input for TEAM-DEGRADE, part 1
+
+- **Today:** when `team_take_candidates` fails, the offer card on `/team` says «Niemand in eurem Team kann diese Schicht zurzeit übernehmen.» and the button to take the shift is gone. In the control, the same offer named the caller as free. The code comment speaks only of cards «without candidate names».
+- **Why it matters:** this is a false statement, not a missing list. A team that could take the shift leaves it, and the client waits or someone starts to phone.
+- **Proposal:** the card says that the names could not be loaded and offers to load again. «Niemand …» appears only after a successful read.
+
+**Testable criteria (proposal):**
+- [ ] `team_take_candidates` fails: no card shows the «Niemand …» line; the card names the failed read. Red before.
+- [ ] The read succeeds with no candidate: the «Niemand …» line as today.
+- [ ] Offers, «Ablehnen» and shifts already taken stay usable.
+
+### 3. AUT-399 (medium): the same fault elsewhere, and one guard
+
+These come in addition to the reads `po` has named for TEAM-DEGRADE; «seen» means rendered by me, the others are read in the code only.
+
+| Place | After a failed read the page says or shows | |
+|---|---|---|
+| `/heim` | «Ihr Zugang ist keinem Heim zugeordnet.» | seen |
+| `/settings` | «Benachrichtigung ausserhalb der App: nicht aktiv» although it is active | seen |
+| `/admin`, channel | «Ausgeschaltet» although it is on | seen |
+| `/work`, information text | she is asked to confirm it again | seen |
+| `/team` and `/team/rueckblick` | the look-back entry disappears; the list says «Keine offenen Werte eures Teams auf der Liste.» | code |
+| `/visits/[id]` | the look-back actions are missing | code |
+| `/field` | «Bedarfsabklärung bestätigen» is missing from «Zu erledigen» | code |
+| `/work`, contract end | no reminder to export before her access ends | code |
+| `/admin`, contracts | no contract end for anyone | code |
+
+- **Look-back:** this is an AI control. After a stop, people check values that were confirmed unchanged. A failed read must not look like «nothing left to check».
+- **Deliberate and fine:** `/field` hides the number of open offers after a failed read, because the offers themselves are on `/team`.
+- **Proposal, instead of finding each case by hand:** a read never returns its normal empty value after an error. The type already exists (`AuxList`, used for the overdue visits). One unit test checks every read function and keeps a short list of allowed exceptions with a reason.
+
+**Testable criteria (proposal):**
+- [ ] The unit test fails when a read function returns `[]`, `{}`, `0` or `false` after an error and is not on the list.
+- [ ] Each exception names where the person sees the fact instead.
+- [ ] No new error page: a failed side list never takes the page away.
+
+### 4. Other items read
+
+- **FIELD-NO-NET (brief in #2711):** supported. AUT-396 is in scope. The question before she leaves with unsent text is an added step, but only in that case, and it prevents a loss. No challenge.
+- **TEAM-DEGRADE:** supported, both parts. A price that does not load must not hide overdue visits.
+- **FIELD-DRAFT-MISSING:** supported. A step she never sees no longer depends on her connection. The draft still comes from recorded facts by a fixed rule, no model, and she still signs.
+- **FIELD-SINCE-FAST, CI-RED-1216, SMK-RESTART-NAME:** no step added, no finding.
+
+### 5. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-397 | Working day, carer; watched hours, administrator | Empty form after a failed read can be stored as a fact. Local run on `da99ec23` | Rule: no form without its current content | L | stage 0; `uxa` (words), `cra` (watched hours), `lca` (legal weight of the working-time record) | forms that can be saved after their own read failed, target 0 | high | #2712 |
+| AUT-398 | Taking an open shift, team | «Niemand in eurem Team kann …» after a failed read, take button gone. Local render check | Rule: say that the read failed | L | stage 0; `cra`, `uxa` (with TEAM-DEGRADE) | false «Niemand …» lines, target 0 | medium | none (comment on #2623) |
+| AUT-399 | Several pages, all roles | Nine more places; four seen, five read in code | Monitor: one unit test over all read functions | L | stage 0; none for the test, `uxa` and `cra` per place | read functions that hide an error without a reason, target 0 | medium | none (comment on #2623) |
+
+**Advanced:** AUT-396 is in the approved scope of FIELD-NO-NET; it closes when that is merged. AUT-395 waits for the contract of FIELD-TEXT-KEEP-F1.
+
+**Closed:** none.
+
+**Open from earlier:** AUT-396, AUT-395, AUT-393, AUT-392, AUT-391, AUT-388, AUT-387, AUT-386, AUT-384, AUT-380, AUT-353, AUT-352, AUT-345, AUT-344, AUT-339, and the `high` issues #912 (AUT-54), #940 (AUT-61), #1030 (AUT-80), #1235 (AUT-117).
+
+### 6. Stage tracking and map
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. The entry conditions are unchanged (AUT-344, AUT-345, AUT-352).
+- Bottleneck map v8 (review 180) stands; next refresh 2026-12-22. Rank 1 stays documentation per visit (ESTIMATE). AUT-397 belongs to the working-time row, AUT-398 to cover.
+
+## 2026-12-16 14:23 CET · aia review 186: after a lost answer a carer must check by hand whether her text was saved; in five of nine acts a second save is stored twice (run locally); one key rule in one place removes the check (AUT-395, medium); two forms on `/field` stay locked when the connection breaks, the safety alert among them (AUT-396, medium, run locally); FIELD-SINCE-FAST, CI-RED-1216 and the tie rule supported; AUT-394 closed; no `high` finding
+
+**Read:**
+- `recovery/main` at `4b7dadbe`. Merged since review 185: TAP-LOCK-ORDER-F1 (#2673), SMK-P23-FINISHED (#2682), GUARD-NO-PILEUP (#2684), FIELD-TEXT-KEEP (#2690), my #2680, role docs. Newest founder decision: FE-169. No gate window names `aia`.
+- Briefs FIELD-TEXT-KEEP, FIELD-SINCE-FAST, CI-RED-1216, GUARD-NO-PILEUP; the changes `po` proposes in #2696 (open); #2697 (draft, code diff); #2694; `FIELD-SINCE-FAST_PREP_2026-12-16.md`; `FIELD-OPEN-LOAD_CALLS_2026-12-16.md`; CGR-302, CGR-370 to CGR-372; UXR-444 to UXR-448 as given in the gate comment.
+- Code of FIELD-TEXT-KEEP (`unsent-text.ts`, `unsent-text.tsx`), the report draft panel and its commands, the safety alert form, the nine commands in the table below, `private.begin_command`.
+
+**Run by me (local, not CI):**
+- `scripts/local-pg16-db.sh` (PostgreSQL 16, 232 migrations, synthetic seed): the key table, two overlapping sends, one trial change. The database was rebuilt afterwards; pgTAP 151, 152 and 194 passed on it.
+- Two component checks in a simulated browser (jsdom) with a stand-in for the server. Not committed.
+- Not run: the full pgTAP and unit suites, e2e, the app. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read.
+
+### 1. AUT-395 (medium): the app should know whether a text was saved, not the carer
+
+- **Step and role:** documentation during the visit; nurse and care assistant.
+- **Today (IMPLEMENTED):** FIELD-TEXT-KEEP brings her text back after the error page. That is right and supported. After a lost answer it also says «Bitte zuerst prüfen, ob er schon auf der Karte steht». She has to compare, because each tap carries a new key and the database recognises a repeat only by its key. Only the time correction keeps its key.
+- **What happens if she saves the same text again (run locally):**
+
+| Act | Second save, new key (today) | Rows | Second save, same key |
+|---|---|---|---|
+| Observation | stored again | **2** | recognised, 1 row |
+| Quality event | stored again | **2** | recognised, 1 row |
+| Outcome after «nicht angetroffen» | stored again | **2** | recognised, 1 row |
+| Safety alert value | stored again | **2** | recognised, 1 row |
+| Input record of a report draft | stored again | **2** | recognised, 1 row |
+| Billing hold, not completed, follow-up decision, cancellation | refused by the state | 1 | recognised, 1 row |
+
+- `cra` already has four of the five (CGR-302, CGR-370). New are the safety alert value and the three points below.
+- **Verdict: eliminate the check with one fixed rule.** `unsent.send` already sees every text form and knows what was sent. It can keep one key per form and content for all of them, instead of one repair per form. No AI, no new field or step, no storage beyond the open tab.
+- **Three traps, all seen in the local run or in the code:**
+  1. **Changed text needs a new key.** With the old key and a changed text, the database answered «duplicate» in all nine acts and stored nothing. The app reads that as saved and would delete her text. So the key belongs to the complete content (time, choice, tick and text), not to the form.
+  2. **For the input record, keeping the key is not enough.** Two overlapping sends with the same key stored two rows: `record_report_input` looks for the key before it locks the report, and the table has no unique key. An observation in the same test was stored once. In a trial the key was looked up after the lock, and the second send was recognised. This adds to the remedy of CGR-370 and needs a migration.
+  3. **«Entwurf vorschlagen» is different.** With a kept key, a repeat is answered as already running and brings no draft. It writes no care record, so a new key after a lost answer is right there. This matters only once a model runs.
+- **Then the sentence can change.** When every act behind it has the rule, she can simply save again. Words for `uxa` and `cra`. Until then «Bitte zuerst prüfen» must stay, and CGR-371 comes first.
+- **Not covered:** the same text typed in two tabs or on two devices.
+- **Effort saved:** one comparison per lost answer. Minutes and frequency: **UNKNOWN**.
+
+**Testable criteria (proposal, for FIELD-TEXT-KEEP-F1):**
+- [ ] For each of the five acts: answer lost, text back, saved again unchanged: one row.
+- [ ] The same with one changed character, one changed choice and one changed time: the change is stored. Her text is never removed without being stored.
+- [ ] Input record: two overlapping sends with one key store one row (two database sessions).
+- [ ] A refused save does not use up the key.
+- [ ] A unit test fails when a new text form on `/field` sends without the shared key.
+
+### 2. AUT-396 (medium): two forms stay locked when the connection breaks
+
+- **Step and role:** safety alert at the door, report draft after the visit; the carer.
+- **Today:** FIELD-ERR-F2 made the steps on `/field` free their button after a broken connection. The safety alert form and «Entwurf aus Notizen» were not in its list and do not catch the error.
+
+| Place | What I saw after the save broke off | Way out |
+|---|---|---|
+| Safety alert value | «Wird gespeichert …» stays, button locked, no message | reload the page |
+| Placing the draft into the summary | button locked, no message | discarding the draft works, but «Entwurf vorschlagen» then stays locked too |
+| «Entwurf vorschlagen» and one decision per line | same pattern by code reading, not run | as above |
+
+- **Why it matters:** she does not learn whether the safety alert was saved. While draft notes are open, signing waits, so she has to throw away her decisions or reload and lose them. FIELD-TEXT-KEEP does not help here, because no error page appears.
+- **Verdict: simplify.** Use the existing `settleFieldAction` in both places. It frees the button, claims no result and reloads the stored state. No new mechanism.
+- **Placement:** fits FIELD-NO-NET (#2694), which is the same event. Its criteria name the observation, not these two forms. Before real persons. How often it happens: **UNKNOWN**.
+
+**Testable criteria (proposal):**
+- [ ] Safety alert value: the call breaks off. The button is free, the result is shown as not confirmed, and value, note and source are still there.
+- [ ] Report draft: the call breaks off at «Entwurf vorschlagen», at a line decision and at «In die Zusammenfassung übernehmen». Notes, draft and decisions stay, and a second try works.
+- [ ] Signing still waits while the draft is open. Nothing is shown as saved that was not answered as saved.
+
+### 3. AI readiness of the report draft after FIELD-TEXT-KEEP
+
+- The draft comes back with her decisions, its source per line and its origin label. Signing waits as before, and there is still no accept-all. Supported (code reading).
+- **The correction rate stays right if she decides a line twice** after a lost answer: the stop rule counts only the latest decision per line (`aig1_window_stats`, read).
+- **`visit_report_inputs` must not be used for any rate while it can hold two rows** for one draft (AUT-395, point 2). Nothing reads it for a rate today, as far as I read.
+
+### 4. Other items read
+
+- **FIELD-SINCE-FAST:** supported. Same list, less waiting, no new step. **Starting at the earlier visit when two people visited together** is right for her work: one or two lines more to read are cheaper than a missing one. Whether it is right clinically is for `cra`. The stop after it (no further cheaper read without a measured effect) is supported too.
+- **CI-RED-1216 (#2697, draft):** supported. One log line replaces a search by hand; function name, status and a fixed code only.
+- **FIELD-OPEN-LOAD, after a tap:** reading only what can have changed is the larger gain, as `eng` says. I add no finding before the measurement.
+- **GUARD-NO-PILEUP and FIELD-NO-NET:** supported, no step added.
+
+### 5. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-395 | Documentation at `/field`; carer | After a lost answer she compares by hand; a second save is stored twice in 5 of 9 acts. Local run on `4b7dadbe` | Rule: one key per form and content, in the one place all text forms use; input record looks for the key after the lock | L | stage 0; `cra` (with CGR-302, CGR-370, CGR-371), `uxa` (words) | acts that store a repeated save twice, target 0 of 9 | medium | none (comment on #2694) |
+| AUT-396 | Safety alert and report draft at `/field`; carer | Button stays locked without a message after a broken connection. Component check, two of four calls; the others by reading | Simplify: use the existing `settleFieldAction` | L | stage 0; `cra` (safety alert), `uxa` | forms on `/field` that stay locked after a broken call, target 0 | medium | none (comment on #2694) |
+
+**Closed with evidence:**
+- **AUT-394:** one reload for the whole page, merged with GUARD-NO-PILEUP (`7b53e804`). `ci` 49770174298 is green in all jobs according to the post-merge check of `po`; I read the code, not that log.
+
+**Advanced:** AUT-393 is the direction of CONTRACT-SECOND-TEAM (`po`, 08:39). The package is not approved, and two questions to `cra` are open.
+
+**Open from earlier:** AUT-393, AUT-392, AUT-391, AUT-388, AUT-387, AUT-386, AUT-384, AUT-380, AUT-353, AUT-352, AUT-345, AUT-344, AUT-339, and the `high` issues #912 (AUT-54), #940 (AUT-61), #1030 (AUT-80), #1235 (AUT-117).
+
+### 6. Stage tracking and map
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. The entry conditions are unchanged (AUT-344, AUT-345, AUT-352).
+- Bottleneck map v8 (review 180) stands; next refresh 2026-12-22. Rank 1 stays documentation per visit (ESTIMATE). AUT-395 and AUT-396 go into that row.
+
+## 2026-12-16 08:21 CET · aia review 185: contract input for CONTRACT-SECOND-TEAM: a colleague who already works here needs no second contract entry to join another team; the app already has an act that leaves her contract and her shifts alone, but it goes past the team's decision (AUT-393, medium, run locally); GUARD-NO-PILEUP supported with one criterion (AUT-394, low); AUT-389 and AUT-390 closed; no `high` finding
+
+**Read:**
+- `recovery/main` at `913df974` (PO 07:39). Merged since review 184: CONTRACT-END-COVER (#2655), TAP-LOCK-ORDER (#2666), the account script of STG-CEC-ADMIN (#2667), PGTAP-235-STABLE (#2675), my #2662, role docs. Newest founder decision: FE-169. No gate window names `aia`.
+- Briefs GUARD-NO-PILEUP, TAP-LOCK-ORDER and TAP-LOCK-ORDER-F1; the follow-ups in `CONTRACT-END-COVER.md`; #2673 (description and comments, not the diff); `R6_WINDOWS_34_35_2026-12-16.md`; `HEIM-PLAN-READ_MEASUREMENT.md`; CGR-366 to CGR-369, UXR-437.
+- Code for AUT-393: `add_team_member` (0035), `propose_team_candidate`, `record_member_contract`, `admin_team_admissions` (0091), `adm2_sweep` (0092), the member list and «Aufnahme durch das Team» on `/admin`. For AUT-394: `write-guard.ts`, `write-guard.tsx`, `committed-guard.ts`.
+
+**Run by me (local, not CI):** `scripts/local-pg16-db.sh` (PostgreSQL 16, 231 migrations, synthetic seed). One scenario on the fixture of pgTAP 240, rolled back; pgTAP 091, 092, 240 and 243 passed. I did not run the full pgTAP suite, unit tests or e2e. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read.
+
+### 1. AUT-393 (medium): joining a second team of the same organisation
+
+- **Step and role:** onboarding and team self-organisation; the team that admits a colleague, the administrator.
+- **Today (IMPLEMENTED):** two acts lead to the second team. Neither is right. In the run, a carer with an open-ended contract held two shifts (20 Nov and 3 Dec), and team 02 had admitted her.
+
+| Act on `/admin` | Her contract | Her two shifts | Team decision |
+|---|---|---|---|
+| «Vertrag erfassen», start 1 Dec | second entry replaces the first; she has no access until 1 Dec | both released | used, recorded |
+| «Zu Team hinzufügen» | unchanged | both stay hers | **not needed, and not linked:** the admission stays «admitted», «Vertrag erfassen» then answers `already_member`, and after 14 days the list shows it as `lapsed` |
+| Trial of the rule below | unchanged | both stay hers | used, recorded |
+
+The second act also worked for a team that had made no proposal at all. That is as specified (ADM2-1). For a colleague who already works here it means that the administrator can decide instead of the team.
+
+- **Why it matters:** the first act can cost clients their cover (CGR-366, S1). The second protects them, but it records the team's decision as lapsed although the colleague joined. `po` has ruled out the first act for existing members until the package is built; «Zu Team hinzufügen» is the act that works until then.
+- **Effort:** «Vertrag erfassen» asks for e-mail, start and optional end, then for qualification and reason. For a colleague with a running contract, the dates are already known. Minutes and frequency: **UNKNOWN**.
+- **Verdict: eliminate the contract entry for people who already work here.** This supports the direction `po` gave. No AI, no new field, no confirmation step:
+  1. The team admits her, as today.
+  2. The administrator says who she is. If she already belongs to this organisation, the form asks for no dates, and the command writes the team membership and closes the admission, but no contract entry.
+  3. Everyone else: «Vertrag erfassen» as today.
+- **The question to `lca` then no longer blocks this package.** «May one person hold a second contract with other dates?» only matters for changing a contract. Joining a team writes none. A different contract would be its own act, later, if `lca` says it is needed.
+- **Not decided here:**
+  - Her qualification in the second team stays with the administrator (D-29). Whether it may be taken over from her first team: **OPEN** (`cra`).
+  - If she is to start in the second team later: **OPEN** (`po`). In the trial she joins at once.
+  - A member without any recorded contract counts as unrestricted today. The trial leaves that as it is.
+
+**Testable criteria (proposal):**
+- [ ] Existing member with a running contract and two taken shifts, admitted by a second team: no new contract row, both shifts stay hers, access unchanged.
+- [ ] The admission ends as carried out, never as `lapsed`.
+- [ ] Existing member with a recorded contract end: the end stays, and no shift after it becomes possible.
+- [ ] A person whose access has ended is refused as today. A new person goes through «Vertrag erfassen» unchanged.
+- [ ] The form does not ask an existing member's dates, and a direct call that sends dates for her changes nothing in her contract.
+- [ ] If the administrator uses «Zu Team hinzufügen» while the team's admission of the same person is open, the admission does not end as `lapsed`. How the two are linked is for `eng`: the admission holds only a name, and a name does not identify a person.
+
+With this rule the list and confirmation proposed in CGR-366 (a) are not needed for joining a team, because nothing is released. That replaces the control with one that removes the cause; `cra` must confirm it (safety-control guard, CGR-76). CGR-364, CGR-365 and CGR-367 (c) stay in the package.
+
+### 2. GUARD-NO-PILEUP (approved, not built): supported, one criterion missing (AUT-394, low)
+
+- It adds no step and removes load when the system is slow.
+- **The gap (code reading, not run):** the limit «one reload» holds per place on the page, not for the page. Each section of `/field` has its own guard (`refreshedFor` in `write-guard.tsx`), and so have the status card and each row of the time line. A carer who finishes a visit and then signs the report while the page is still slow can cause two automatic full reads. The brief says «at most once per tap», which allows that.
+- **Proposal:** the automatic reload waits for any full read this page has running, and places that wait at the same time share one.
+- **Test:** two saved acts at two places, first read slow: no automatic read starts while one is running, and one reload serves both.
+- How often two acts fall into the same slow read: **UNKNOWN**. If the first check of `eng` fails, this falls away with the package.
+
+### 3. Other items read
+
+- **TAP-LOCK-ORDER-F1 (#2673):** supported. No step, field or word changes. It also repairs the test fixture that turned `db` red on `9d93ee08` (job 153216429062, log read: all 237 pgTAP files passed, then `tap-lock-order.sh` stopped at its fixture).
+- **ABSENCE-SHIFT-NOTICE (AUT-392):** `cra` answered that a notice after saving is enough. That fits my proposal; nothing to add.
+- **CGR-368 (a carer recorded absent starts a visit):** the visible question is better than a refusal. Two proposals to keep it short: ask once per absence, not at every visit, and let «Abwesenheit beenden» give the same answer as ABSENCE-SHIFT-NOTICE, so that she sees there which shifts are still open. Whether she may start stays **OPEN** (`clinical`, `lca`).
+- **HEIM-PLAN-READ:** the order A, B, C is supported. A removes repeated arithmetic and nobody sees a difference. C would show an older plan and needs `cra` and `uxa` first.
+
+### 4. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-393 | Onboarding into a second team; admitting team, administrator | Second contract entry releases her shifts and blocks her access, or the administrator goes past the team's decision. Local run on `913df974` | Eliminate: existing member joins on the team's decision without a contract entry | L | stage 0; `po` (contract), `cra` (replaces CGR-366 (a)), `uxa` (form) | dates asked for an existing member, target 0; shifts released by joining a team, target 0; admissions carried out but shown as lapsed, target 0; per organisation | medium | none (comment on #2626) |
+| AUT-394 | Visit at `/field`; carer | One automatic full read per place instead of per page. Code reading | Rule: one automatic reload for the whole page, never next to a running read | L | stage 0; `uxa` (gate of the package) | automatic full reads per slow first read, target at most 1 | low | none (comment on #2623) |
+
+**Closed with evidence:**
+- **AUT-389 and AUT-390:** CONTRACT-END-COVER merged as `065c97fa`. CI on that commit is green; `db` job 153110216308, log read: 236 files, 10388 tests, `PASS`, file 240 `ok`. The path has not run on staging yet (STG-CEC-ADMIN waits for the founder's secret), so the package is «merged, not delivered». Issue #2626 stays open until `po` closes it.
+
+**Advanced:** AUT-392, placed as ABSENCE-SHIFT-NOTICE (not approved).
+
+**Open from earlier:** AUT-392, AUT-391, AUT-388, AUT-387, AUT-386, AUT-384, AUT-380, AUT-353, AUT-352, AUT-345, AUT-344, AUT-339, and the `high` issues #912 (AUT-54), #940 (AUT-61), #1030 (AUT-80), #1235 (AUT-117).
+
+### 5. Stage tracking and map
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product.
+- **One condition met:** Engine 1 on `recovery/main` no longer passes people for shifts after their contract end. That was my condition from review 181 for evaluating any ranking of shift candidates. The other entry conditions are unchanged (AUT-344, AUT-345, AUT-352).
+- Bottleneck map v8 (review 180) stands; next refresh 2026-12-22. Rank 1 stays documentation per visit (ESTIMATE). AUT-393 goes into the onboarding row.
+
+## 2026-12-16 02:25 CET · aia review 184: CONTRACT-END-COVER read as built (#2655): AUT-389 and AUT-390 are solved on the branch, the real migration releases an old take and another team can take the shift (run locally); one medium finding next to it: when an absence releases a shift a carer has taken, the screen does not say so, and withdrawing the absence does not bring the shift back (AUT-392, run locally); TAP-LOCK-ORDER design read: supported, with one code fact for its open question; no `high` finding
+
+**Read:**
+- `recovery/main` at `d55278d5` (PO 23:39). Merged since review 183: SMK-ORDER (#2650), my #2639, role docs. New founder decision: FE-169 (no paid staging plan for now, keep building; relayed by `eng`, not heard by `po`). No gate window names `aia`.
+- #2655 at `82814e42`: description, comments, migration 0232 (the eligibility rule, the re-check, the delivery step and the command), app changes, ADR-255. I did not read every changed test.
+- #2661 (`TAP-LOCK-ORDER_DESIGN.md`), the briefs' new amendments, `STG-CEC-ADMIN` decisions, R6 windows 28 to 31 as reported by `eng`.
+- For AUT-392: `record_absence`, `change_absence`, `release_visits_between`, `take_open_visit`, the absence dialog on `/field`.
+
+**Run by me (local, not CI):** `scripts/local-pg16-db.sh` (PostgreSQL 16, synthetic seed). pgTAP 076, 092, 160, 161, 162, 181, 230 and 240 passed on the code of #2655. Two own scenarios, below. I did not run the full pgTAP suite, unit tests or e2e. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read.
+
+### 1. CONTRACT-END-COVER (#2655, in build, not merged): supported
+
+**Delivery step (AUT-390), tried with the real migration.** I built the database without 0232, let a carer take three shifts, recorded her contract end with the old command, then applied 0232.
+
+| Moment | Two shifts after her contract end | Shift on her last contract day |
+|---|---|---|
+| Before 0232 | hers; client reads «gedeckt» (read for one of the two) | hers |
+| After 0232 | released, offered again exactly once | still hers, `covered` |
+| Another team takes one of them | `ok` | not tried |
+| Her end is moved later | she can take the other one again | not tried |
+
+- **No challenge.** The confirming step appears only when a shift is affected, and it protects clients from a mistyped date.
+- **For the open question to `cra`** (a shift of the same organisation that falls for another reason is released without having been listed): from the automation side I would not add it to the list. The confirmation protects against a wrong date, and that shift does not fall because of the date. The notice names it afterwards. `cra` decides.
+- **Offer list without the check on shifts already taken:** supported. It removes unused work; no protection depends on it.
+
+### 2. AUT-392 (medium): an absence releases a taken shift, and nobody is told at that moment
+
+- **Step and role:** absence and cover; the carer, or the colleague who records it for her.
+- **Today (IMPLEMENTED), local run on the code of #2655, which does not change these functions:**
+
+| Act | What happens to the shift | What the command answers |
+|---|---|---|
+| Carer records her absence over two taken shifts | both released, offered to all suitable teams | `released: 0` |
+| Colleague records an absence for another carer with one taken shift | released, offered to all suitable teams | `released: 0` |
+| The absence is withdrawn, nobody has taken the shift | stays released | `returned: 0` |
+| The carer takes it again by hand | hers again | `ok` |
+| Another team was faster | gone | `already_taken` |
+
+- **On the screen (code reading):** with `released: 0` the dialog closes without naming a shift. Its help text and the line «Deine Einsätze sind im Team offen» say the visits are open in the team; for a taken shift that is not right, because every suitable team can take it. If ordinary visits are released in the same act, the dialog counts only those. The carer finds the reason on the shift's card in `/field`. The colleague who recorded the absence gets no such card.
+- **Why it matters:** ordinary visits come back when an absence is withdrawn; a taken shift does not, and nothing says so. A wrong person or date then costs the team a shift, or leaves the client uncovered until someone notices. How often this happens: **UNKNOWN**.
+- **Earlier:** `po` proposed a sentence before saving in November (H-BK-08:39 in `BK.md`). It is marked «PLANNED, not decided»; I found no later placement.
+- **Verdict: automate with a fixed rule.** No AI, no new field, and no extra tap for a carer who is ill:
+  1. `record_absence` also returns the released shifts (date and time), as `set_member_contract_end` does in #2655. The dialog names them: abgegeben und wieder ausgeschrieben.
+  2. After a withdrawal, the screen lists the shifts that are still open, with the existing take command. Every hard check runs again.
+- **For `cra`:** whether a list **before** saving is needed here too. The argument from CONTRACT-END-COVER (a mistyped date, an offer that cannot be undone) also fits an absence. I propose the notice only, because the default is «today» and this form must stay the fastest one.
+
+**Testable criteria (proposal):**
+- [ ] An absence over one taken shift and one ordinary visit: the dialog names the shift and counts the visit separately.
+- [ ] No shift affected: nothing changes on the screen, no extra step.
+- [ ] The recording colleague reads shifts of her own teams only; a shift of another team or organisation is not named (the fault fixed in #2655 in `82814e42`).
+- [ ] After a withdrawal the open shift can be taken again in one tap; if another team has it, the screen says so.
+- [ ] The client and other teams still do not learn the cause.
+
+**Placement:** proposal to `po`: the server part fits TAP-LOCK-ORDER, which changes `record_absence` anyway. The words need `uxa`, so it can also be its own small package.
+
+### 3. TAP-LOCK-ORDER (#2661, PROPOSED): supported
+
+- It adds no step, field or approval. A lost absence means a phone call or an uncovered client.
+- The job that runs every minute can also lose against an absence. So a crossing needs no second person.
+- **One fact for its open question** (may a carer who is recorded absent start a visit?): the same rule already exists on one path. `take_open_visit` refuses a carer who is absent at that time (`absent`). According to `eng`, starting the same open visit is allowed. The answer should be one rule for both paths. A refusal must not stop anyone from recording care that was really given; the way out would be to withdraw or shorten the absence. `cra` and `po` decide.
+
+### 4. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-392 | Absence and cover; carer, recording colleague | Taken shifts are released, the command answers `released: 0`; a withdrawal answers `returned: 0` and the shift stays released. Local run on `82814e42`; dialog by code reading | Rule: name the released shifts after saving; after a withdrawal offer the still open ones with the existing take command | L | stage 0; `po` (placement), `uxa` (words), `cra` (list before saving or not) | absences that release a taken shift without naming it, target 0; taps from withdrawal to the shift being hers again, target 1; per team | medium | none (comment on #2661) |
+
+**Advanced:** AUT-389 and AUT-390. Both are solved on the branch of #2655. They stay open until it is merged with CI green.
+
+**Closed with evidence:** none.
+
+**Open from earlier:** AUT-391, AUT-388, AUT-387, AUT-386, AUT-384, AUT-380, AUT-353, AUT-352, AUT-345, AUT-344, AUT-339, and the `high` issues #912 (AUT-54), #940 (AUT-61), #1030 (AUT-80), #1235 (AUT-117).
+
+### 5. Stage tracking and map
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. Entry conditions are unchanged (AUT-344, AUT-345, AUT-352).
+- Once #2655 is merged, Engine 1 no longer passes people whose contract has ended. That was the condition I set in review 181 for evaluating any ranking of shift candidates.
+- Bottleneck map v8 (review 180) stands; next refresh 2026-12-22. Rank 1 stays documentation per visit (ESTIMATE). AUT-392 goes into the row «Absence and short-notice cover».
+
+## 2026-12-15 20:20 CET · aia review 183: contract input for HEIM-UNDO-TAKEOVER, which `po` asked for before any approval: a home can take back a wrongly adopted month with one fixed rule, because the run record already stores which shifts it saved (AUT-391, medium; tried locally); one trap named: a shift with an external order cannot be refilled by the planner afterwards; FIELD-ASSESS-COUNT and SMK-ORDER read: supported; no `high` finding
+
+**Read:**
+- `recovery/main` at `324d3dae` (PO 19:39), merged into this branch. Merged since review 182: READ-RETRY (#2637), FIELD-ASSESS-COUNT (#2645), role docs. Newest founder decision: FE-168. No gate window names `aia`.
+- `R6_CAUSES_2026-12-15.md` §E, `FIELD_LOAD_COST_2026-12-15.md`, *Active now* 17:39 and 19:39, #2623, #2650 (brief and description; I did not compare the spec file myself), the new function `my_assessments_to_confirm`.
+- Code for the home plan: `institution_apply_proposal`, `institution_apply_draft`, `institution_unassign_staff`, `institution_apply_replacement`, `institution_prepare_gap_order`; migrations 0159, 0162, 0175; `/heim`.
+
+**Run by me (local, not CI):** `scripts/local-pg16-db.sh` (PostgreSQL 16, 229 migrations, synthetic seed). One scenario on the fixture of pgTAP 193 with a trial of the proposed rule, rolled back. pgTAP 193, 198 and 242 passed. I did not run the full pgTAP suite. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read.
+
+### 1. AUT-391 (medium): taking back an adopted month
+
+- **Step and role:** planning in the nursing home; home lead and planner.
+- **Today (IMPLEMENTED):** taking over a month is one action. Taking it back is one removal per shift. `eng` counted 133 in one smoke run on synthetic data. At 5 to 10 seconds each that is about 11 to 22 minutes (**ESTIMATE**, the seconds are my assumption). How often a real home adopts a wrong month: **UNKNOWN**.
+- **Verdict: automate with a fixed rule.** No AI, no new field. `institution_draft_runs.assignment_ids` already stores every shift that the take-over saved.
+- **Proposed rule:** delete the shifts of this run that still exist and have not started. Everything else stays.
+
+| Case in the local trial (7 shifts adopted) | Result of the rule |
+|---|---|
+| Four shifts untouched since the take-over | removed |
+| Shift placed by hand before the take-over | stays |
+| Shift removed and placed again by hand | stays (new id) |
+| Replacement after an absence | stays (new id) |
+| Shift already removed by hand | nothing to do |
+| Rule run a second time | removes 0 |
+| Prepared external order | the rule does not touch it |
+
+**`po`'s three open questions:**
+1. **Shifts changed since:** they stay, because a person decided them. The dialog says how many are removed and how many stay.
+2. **External orders:** they stay. Withdrawing an order is its own decision, because a team may already have taken it. **The trap:** in the trial a shift needed two people, one was planned and one place had an order. After the take-back both places were open, but the planner refused the shift (`cell_has_order`) and a second order was refused (`already_ordered`). Only placing someone by hand worked. The dialog must list these shifts, or they stay short-staffed and easy to miss.
+3. **Audit trail:** one event for the take-back with the run id, who, when and the removed shifts. The run record stays and is marked as taken back.
+
+**Two more points for the contract:**
+- The old proposal still answers «schon übernommen (7 Dienste)» after the take-back. It must say that it was taken back and offer a new proposal.
+- A take-back is the clearest sign that a proposal was wrong. Count it per home in the correction rate, never per person.
+
+**Testable criteria (proposal):**
+- [ ] The seven cases above, as pgTAP. A shift that has started is never removed (I did not try this case).
+- [ ] Only the lead and the planner of this home, as for the take-over; ended access and another home are refused.
+- [ ] Before saving: the number removed, the number that stays, and each shift with an active external order that will need a person by hand.
+- [ ] If the plan changed after the dialog was shown, nothing is saved and the dialog shows the new numbers.
+- [ ] Two sessions: take-back against a hand change, a replacement and an external order on the same shift. No deadlock, no lost hand change.
+
+**Gates (proposal, `po` decides):** `cra` (open shifts after the take-back), `uxa` (the dialog). Order as `po` set it: after the TEAM hand-over. Smoke path 18 could then use the action and stop causing that load; paths 7, 8 and 13 still test the single removal.
+
+### 2. FIELD-ASSESS-COUNT (#2645, merged): supported
+
+- It removes computation and sends less health data to the page: a number and one id instead of the assessments of all cases. `eng` measured 217 ms before and 2 ms now for this read (database time only).
+- It counts only the nurse's own open confirmations, never another person's. No step, field or approval is added.
+- A failed read still looks like «nothing to confirm». The brief places that in FIELD-DEGRADE; I will check it there. No new finding.
+
+### 3. SMK-ORDER (#2650, open): supported
+
+- Test order only, no care step, no AI. No finding.
+
+### 4. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-391 | Planning in the nursing home (adopted month); lead, planner | One removal per shift, 133 in one synthetic run (`R6_CAUSES` §E); 11 to 22 minutes (ESTIMATE). Local trial on `324d3dae` | Rule: take back the run's own shifts that still exist and have not started; list shifts with an active external order | L | stage 0; `po` (contract), then `cra`, `uxa` | actions per take-back (133 → 1 plus confirmation); take-backs per adopted proposal, per home | medium | none (comment on #2623) |
+
+**Advanced:** AUT-390. `po` added both criteria to the CONTRACT-END-COVER brief (14:39). It stays open until the package is merged with CI green.
+
+**Closed with evidence:** none.
+
+**Open from earlier:** AUT-389, AUT-388, AUT-387, AUT-386, AUT-384, AUT-380, AUT-353, AUT-352, AUT-345, AUT-344, AUT-339, and the `high` issues #912 (AUT-54), #940 (AUT-61), #1030 (AUT-80), #1235 (AUT-117).
+
+### 5. Stage tracking and map
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. Entry conditions are unchanged (AUT-344, AUT-345, AUT-352).
+- Bottleneck map v8 (review 180) stands; next refresh 2026-12-22. Rank 1 stays documentation per visit (ESTIMATE). AUT-391 goes into the nursing-home planning row at that refresh.
+
+## 2026-12-15 14:20 CET · aia review 182: CONTRACT-END-COVER brief read: it takes over both parts of AUT-389 and adds no step when no shift is affected, supported; one low finding: takes already past a recorded contract end stay blocked after the rule ships, unless the delivery re-checks them once (AUT-390, reproduced locally); its open question on covered visits answered: not the same fault; READ-RETRY (#2637) read: supported, no care step, no challenge; no `high` finding
+
+**Read:**
+- `recovery/main` at `e43751b3`. Merged since review 181: VISIT-STEP-RECHECK (#2625), two smoke packages (SMK-HOST-LAG #2628, SMK-P24-BUSY #2633), my #2627, role docs. Newest founder decision: FE-168. No gate window names `aia`.
+- Briefs `CONTRACT-END-COVER.md` and `READ-RETRY.md`; #2626, #2634 (red probe), #2637 (ready report, `read-retry.ts`, the function list, ADR-253); the window reports 18 to 24 on #2623; `R6_CAUSES_2026-12-15.md`.
+- Code: migration 0092 (`set_member_contract_end`, `adm2_in_contract`, `adm2_guard_responsible`), `recheck_member_takes`, `order_member_step_on`, `accept_cover` (0029).
+
+**Run by me (local, not CI):** `scripts/local-pg16-db.sh` (PostgreSQL 16, 228 migrations, synthetic seed). One scenario on the fixture of the red probe, with a trial of the proposed rule, rolled back. pgTAP 076 passed. I did not run the full pgTAP suite. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read.
+
+### 1. CONTRACT-END-COVER (PLANNED, build after the TEAM hand-over): supported
+
+- The search by phone an hour before the shift disappears; a fixed rule replaces it. The one new step, confirming the affected shifts, appears only when there are any. It protects a client from a mistyped date, so it is no challenge.
+- **AUT-390 (low): takes that already exist when the rule ships.** The brief releases a take when a contract end is recorded or moved. It does not name takes whose contract end was recorded earlier. Local trial (rule by shift start date, plus the trigger):
+
+| Moment | Take | Client reads | Another team takes it |
+|---|---|---|---|
+| Before the change | live | `covered` | not tried |
+| Rule and trigger shipped | live | `no_longer_covered / no_offer_open` | refused, `already_taken` |
+| The same end recorded again | live | not read | not tried; the command answers `unchanged` |
+| `recheck_member_takes` run once for her | released | `no_longer_covered`, offer runs again | `ok` |
+
+- So the client would learn of the gap, but nobody could close it, and the administrator's obvious repair does nothing. The existing re-check function solves it in one call per member with a recorded end.
+- **Who is affected:** synthetic data only today. How many such takes exist on staging: **UNKNOWN** (not queried). It matters for real persons only if takes exist there before the rule does.
+- **Covered visits (brief, *Out of scope*): not the same fault, by code reading.** While she covers a planned visit after the end date, the command refuses the recording (`has_planned_visits`) and the screen says why; a later cover outside her contract is refused by the trigger of 0092. Cover is off by default. One consequence for the new dialog: this refusal should come before the list of affected shifts, so nobody confirms a list that then cannot be saved.
+
+### 2. READ-RETRY (#2637, ready, gate `cra`): supported
+
+- No step, field, role or approval is added. One lost connection no longer takes `/team` or `/field` away from a team. Care time returned: **UNKNOWN**; the fault was seen clearly in one window.
+- The fixed list keeps reads that also write out (`my_signals` among them), so a repeat cannot create a record. The log line per lost call is the measure.
+- The two questions in the ready report are for `cra`. I give no gate line, because the brief asks for none from `aia`.
+
+### 3. Slow `/field` under load (OPEN, with `eng`)
+
+- `eng` measured that overlapping loads of `/field`, about 20 reads each, add work while the database is already slow, and proposes to consider this in FIELD-DEGRADE. I support that: it belongs to the page-read budget per view that AUT-386 already asks for. No new finding.
+
+### 4. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-390 | Matching, offboarding (shift order); client, teams, administrator | Takes past an earlier recorded contract end stay live after the rule ships; other teams read `already_taken`, recording the end again answers `unchanged`. Local trial on `e43751b3` | Rule: the delivery runs the existing `recheck_member_takes` once for each member with a recorded end; one pgTAP case with a take and an end that exist before the rule | L | stage 0; `po` (brief), `cra` at the planned gate | live takes dated after the taker's recorded contract end, directly after delivery; target 0 | low | none (comment on #2626) |
+
+**Closed with evidence:** none. AUT-389 stays open until CONTRACT-END-COVER is merged with CI green.
+
+**Open from earlier:** unchanged since review 181 (AUT-389, AUT-388, AUT-387, AUT-386, AUT-384, AUT-380, AUT-353, AUT-352, AUT-345, AUT-344, AUT-339), and the `high` issues #912 (AUT-54), #940 (AUT-61), #1030 (AUT-80), #1235 (AUT-117).
+
+### 5. Stage tracking and map
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. Entry conditions are unchanged (AUT-344, AUT-345, AUT-352). AI1-F1 now follows two small safety packages; I support that order.
+- Bottleneck map v8 (review 180) stands; next refresh 2026-12-22. Rank 1 stays documentation per visit (ESTIMATE).
+
+## 2026-12-15 08:21 CET · aia review 181: one `high` finding in Engine 1: a shift stays «gedeckt» with a carer whose recorded contract ends before it, the handover list does not show it, and no other team can take it (AUT-389, #2626; reproduced locally in both orders of events, the two-part remedy tried locally); VISIT-STEP-RECHECK read: supported, no challenge; FIELD-DEGRADE contract input read: supported, the false handover record stays out of any degrade pattern
+
+**Read:**
+- `recovery/main` at `38354325` (PO 07:42). Merged since review 180: my #2620, `eng` journals and FIELD-DEGRADE contract input #2619, PO cycle #2624. No product code changed. Newest founder decision: FE-168. No gate window names `aia`.
+- Brief `VISIT-STEP-RECHECK.md`; #2623 with its comments; `FIELD-DEGRADE_CONTRACT_INPUT.md`.
+- Code for Engine 1: `private.recheck_takes_trigger`, `recheck_member_takes`, `order_member_step_on`, `order_cover_on`, `screen_order_reach`, `write_take_visit`, `end_take_visit`, `release_visits_between`, `public.take_order`; migration 0092 (`access_ended`, `adm2_in_contract`, `adm2_guard_responsible`, `set_member_contract_end`, `contract_end_handover`); 0135 (trigger list); pgTAP 160.
+
+**Run by me (local, not CI):** `scripts/local-pg16-db.sh` (PostgreSQL 16, 227 migrations, synthetic seed). pgTAP 160 passed. Two probe scenarios on the fixture of pgTAP 160, each rolled back, first on today's code, then with the remedy. I did not run the full pgTAP suite. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read.
+
+### 1. AUT-389 (high): the hard rule does not know the contract end
+
+- **Step and role:** Matching and Team Decision (shift order), team and client; offboarding, administrator.
+- **Today (IMPLEMENTED):** the eligibility step asks whether her access has ended now, not whether the shift date lies inside her contract. Five other assignment paths ask that through `adm2_in_contract` (ADM2-11).
+- **A, shift taken, then the end is recorded:** the client keeps reading `covered`. The command reports no release. `contract_end_handover()` lists visits only up to the end date, because later ones count as released; a visit written from a take is exempt from that release (CGR-250). After the end the client reads `no_longer_covered / no_offer_open`, another eligible team is refused with `already_taken`, and the first operations exception comes only at the latest coverage time (one hour before the start in the fixture).
+- **B, the end is recorded first:** she counts as eligible and her team gets the offer. Her take, or her acknowledgement when a colleague named her, ends in the database exception `outside_contract`.
+- **pgTAP 160 §4** tests the state after the end («nicht mehr gedeckt, kein Angebot offen»). That text is honest, but the date was known earlier, and nothing releases the take.
+- **Proposal (rule, no AI, no new field or tap):** the step also requires `adm2_in_contract` for the date of each visit block; `member_contract_events` gets the existing re-check trigger. Tried locally: A opens round 2 at the recording and another team takes the shift; B is refused cleanly.
+- **Care time:** the lost time is a search by phone shortly before the shift instead of days earlier. Minutes and frequency: **UNKNOWN**.
+- **Open:** `cra`: automatic release at the recording. `cra` and `po`: a night shift that starts on the last contract day, with access ending at midnight during the shift.
+
+### 2. VISIT-STEP-RECHECK (PLANNED, approved by `po`, in build): supported
+
+- It removes computation from a tap, the design order «eliminate». No step, field, role or approval is added. No challenge.
+- **Positive list:** consistent with Engine 1 by code reading. The step treats the four open statuses alike; `completed` only frees her. The safety of the release is for `cra`.
+- **The PO's second candidate (a contract end that passes):** almost no loss. After her access ends she cannot tap; only a covering colleague's tap re-checks her too. The real gap is AUT-389, and it exists without this package.
+- **Care-time effect (estimate):** small for a real carer, who has far fewer future shifts than the 647 of the smoke carer (`eng`'s figure, not re-measured).
+
+### 3. FIELD-DEGRADE contract input (PLANNED): supported
+
+- One failing side list no longer takes the day view away. That protects direct care time at the door, and adds no step as long as the notice needs no action.
+- I support leaving «Seit deinem letzten Einsatz» out of part 1: the visit start would otherwise record entries as shown that she never saw. The same record is the provenance a later AI handover summary would rely on.
+- No finding. The `cra` and `uxa` questions in the input are theirs.
+
+### 4. Test instruments
+
+- `SMK-HOST-LAG` (PLANNED) and the `-b` rule concern the staging smoke only. No care step. No finding.
+
+### 5. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-389 | Matching, Team Decision (shift order), offboarding; team, client, administrator | Shift stays `covered` past a recorded contract end, missing from the handover list, blocked for other teams; first exception at the latest coverage time. Local run of both scenarios on `38354325` | Rule: `adm2_in_contract` in the one eligibility body, plus the existing re-check trigger on `member_contract_events` | L | stage 0; `cra`, `po` (placement) | live takes dated after the taker's recorded contract end, per organisation; target 0 | high | #2626 |
+
+**Closed with evidence:** none.
+
+**Open from earlier:** unchanged since review 180 (AUT-388, AUT-387, AUT-386, AUT-384, AUT-380, AUT-353, AUT-352, AUT-345, AUT-344, AUT-339), and the `high` issues #912 (AUT-54), #940 (AUT-61), #1030 (AUT-80), #1235 (AUT-117).
+
+### 6. Stage tracking and map
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. Entry conditions are unchanged (AUT-344, AUT-345, AUT-352).
+- Bottleneck map v8 (review 180) stands; next refresh 2026-12-22. Rank 1 stays documentation per visit (ESTIMATE). AUT-389 belongs to rank 3 (absence and short-notice cover).
+
+## 2026-12-15 02:25 CET · aia review 180: weekly bottleneck map v8 (v7 review 152, 2026-12-08): the planning and cover steps moved from PLANNED to IMPLEMENTED on `recovery/main` (TEAM-AUTOPLAN-1 night proposal, TEAM-AUTOPLAN-3 proposal after an absence, FIELD-COVER-OVERLAP), none accepted; no team-level figure has been read for either in seven days, because the TEAM hand-over waits on R6 (staging host stalls, 190 of 1438 minutes «bad» per SMK-HOST-READY); the ranking is unchanged and documentation per visit stays first; one low finding: count the handgrips of the planning and cover paths on the synthetic seed in CI, as ADR-208 did for the order path, so the map gets act counts without waiting for staging (AUT-388); SMK-HOST-READY read: test instrument, no care step; no `high` finding
+
+**Read:**
+- `recovery/main` at `c024409f` (PO 01:46). Merged since review 179: my #2607, FIELD-COVER-OVERLAP #2604 (`e1ecef4d`, migration `20261021000229`), SMK-HOST-READY #2614 (`ec99f184`, test instrument), PO cycles 20:39 to 01:46, `eng` and `cra` docs. `FOUNDER_DECISIONS.md` v144: no new founder decision (FE-091 (df) only). No new or changed open issue labelled `automation`; the four open `high` issues (#912 AUT-54, #940 AUT-61, #1030 AUT-80, #1235 AUT-117) are unchanged. No gate window names `aia`.
+- For the map: migrations `20261021000210` to `…0216` (TEAM-AUTOPLAN-1), `…0219` to `…0221` (TEAM-AUTOPLAN-3), `…0217`/`…0218` (ORDER-CAP), `…0223` to `…0229` (FIELD-57014b–d, FIELD-COVER-OVERLAP) listed on `recovery/main`; `plan3_team_measures` still defined only in `…0113`/`…0116` (so AUT-345, AUT-352, AUT-353 stay open); brief `SMK-HOST-READY.md` (staging host figures, measured by `eng`, read by me, not re-measured); `NEXT_CAPABILITY.md` updates 2026-12-14 20:39 to 2026-12-15 01:46 (R6 windows 7–12; window 11: path 7 red about 40 s after `institution_apply_proposal` on a clean host, cause UNKNOWN); `ABNAHMEAKTE.md` (last acceptance in block TEAM: TEAM-1 and TEAM-2, simulation).
+- I ran no test and no SQL, and touched neither the live project, `navora-staging` nor `yunelora-prod`. No study or benchmark was read this run. No personal or health data.
+
+### 1. SMK-HOST-READY (#2614): automation read
+
+- Test instrument (IMPLEMENTED, merged `ec99f184`, delivered, not accepted): the push smoke starts its click paths only after three ready minutes of the database host, and a run that never sees one ends as «host not ready», never green. No care step, field, role or approval changes. No challenge.
+- It removes a manual step for `eng` and `po` (reading a red log to find it was the host), which is the design order «monitor». No care-time finding.
+
+### 2. Bottleneck map v8 (weekly refresh)
+
+**What changed since v7 (2026-12-08), by status:**
+- **IMPLEMENTED on `recovery/main`, not accepted:** TEAM-AUTOPLAN-1 (night proposal per team, week strip, member press, bulk confirm with re-check); TEAM-AUTOPLAN-3 (an absence releases the person and proposes new lines; a withdrawal closes them); ORDER-CAP (a client's open orders bounded and visible); FIELD-COVER-OVERLAP (a cover counts as busy); the FIELD-57014b–d series (fewer database reads per page, so `/team` and `/field` load under the staging host).
+- **Accepted for the simulation (unchanged since v7):** TEAM-1, TEAM-2.
+- **OPEN:** R6 (one clean staging window) before `ci-repeat` 10/10 and the TEAM hand-over. Staging host: 190 of 1438 minutes «bad» in 24 h, longest stretch 9 minutes, root cause UNKNOWN (founder question FE-165 (b)).
+- **Not measured:** no team-level figure for M-A/M-B (night proposal) or AUT-328 (cover) has been read. Minutes per act stay **UNKNOWN**; Phase A has no real nurse, so minutes can only be estimated until Phase B. What synthetic data can show is the count of acts per team and week.
+
+**B. Home care (Spitex team):**
+
+| Rank | Step | Status | What still costs time | Verdict | Finding |
+|---|---|---|---|---|---|
+| 1 | Documentation per visit | unchanged, no package in block TEAM | one report per visit | AI agent at the edge (her words → draft → she signs), stage 2 only after D-35; AI1-F1 placed after FIELD-DEGRADE, synthetic only | AUT-54, AUT-72, AUT-168, AUT-344 |
+| 2 | Day order and travel | IMPLEMENTED (AUTOPLAN-1), not accepted | confirm each line; route order unchanged | rule now; route order later as a rule, no model needed | AUT-339, AUT-345, AUT-353, AUT-354 |
+| 3 | Absence and short-notice cover | TEAM-2 accepted (take inside the team); AUTOPLAN-3 and COVER-OVERLAP IMPLEMENTED, not accepted | confirm the proposed lines; cover acceptance shows no overlap yet | rule; overlap fact at acceptance | AUT-328, AUT-387 |
+| 4 | Referral and case intake | ORDER-CAP IMPLEMENTED; order path 8 handgrips (ADR-208), «Wieder erfassen» not built | the client types every order | eliminate through the care graph | AUT-123, AUT-154, AUT-343 |
+| 5 | Assessment → care plan | unchanged; interRAI by name only (D-36 A) | as v6 | people for judgement; no rule invented | – |
+| 6 | Working time to analytics | unchanged | as v6 | as v6 | AUT-117 |
+
+**C. Nursing-home ward:** unchanged from v6/v7 (no ward package in block TEAM). R6 window 11 shows the ward plan takeover (`institution_apply_proposal`, path 7) red on a clean host; cause UNKNOWN, classification by `eng` first. Recorded here only as a precondition: a ward planning gain needs that page to finish.
+
+**What the refresh shows (ESTIMATE, not a measurement):** the two largest recoverable items after documentation (day order, cover) are now built as fixed rules, so the remaining lever for them is evidence, not code. Availability of the team pages under the staging host is the precondition for every gain on those steps, and it is the one thing the block is working on. Documentation per visit stays the largest repeated act in both settings. Next refresh 2026-12-22.
+
+### 3. AUT-388 (low): act counts for planning and cover from the synthetic seed in CI
+
+- **Step and role:** Planning (confirm the night proposal) and absence → cover (confirm the proposed lines), team member; analytics for `po`.
+- **Today:** the map has act counts only for the order path (ADR-208, 8 + 2 handgrips, `e2e` job 135333672496, review 73 of 2026-11-19). For the two steps that AUTOPLAN-1 and AUTOPLAN-3 change, no count exists, and the staging measures (M-A/M-B, AUT-328) wait for the TEAM hand-over.
+- **Proposal (monitor, no new feature):** the existing `e2e` job counts the handgrips of two paths on the synthetic seed, as ADR-208 did: (a) a team confirms a night proposal for one day; (b) a member reports an absence, a colleague confirms the proposed line. Logged as a figure in the job, team level, no person. Runs in CI on every push, independent of the staging host.
+- **Device level:** L. **AI stage and gate:** stage 0; `eng` (how), `po` (placement), no clinical content. **Measure:** handgrips per path; the target is set by `po`, not by me.
+- **Testable acceptance:** the `e2e` log of one push run shows two lines «handgrips path a: n», «handgrips path b: n» on the synthetic seed. Severity low: it adds evidence, not safety, and needs no change to any path.
+
+### 4. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-388 | Planning (night proposal confirm) and absence → cover, team member; analytics `po` | No act count for either path; staging measures M-A/M-B and AUT-328 wait on R6 and the TEAM hand-over (`NEXT_CAPABILITY.md` 2026-12-15 01:46) | Monitor: handgrip count of both paths in the existing `e2e` job on the synthetic seed, as ADR-208 | L | stage 0; `eng`, `po` | handgrips per path, team level | low | none (report only) |
+
+**Closed with evidence:** none.
+
+**Open from earlier:** AUT-387 (overlap at `accept_cover`, low; CGR-354 (a) blocks `cover_enabled` outside a fixture until it is built, per `po` 21:39); AUT-384 (low); AUT-386 (medium, not placed); AUT-380; AUT-344 (low); AUT-345, AUT-352, AUT-353 (PLAN3-7 request count; `plan3_team_measures` unchanged since `…0116`); AUT-339 (= CGR-344).
+
+### 5. Stage tracking
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product; every agent in the catalogue is a fixed rule.
+- Stage-1 evaluation of `plan3_day_proposal` still needs AUT-345 + AUT-352 fixed first, or its correction rate is read against a wrong base.
+- Stage 2 still needs the owner's D-35 provider and processor decision, an `lca` contract and an evaluation set on synthetic data (AUT-344).
+
 ## 2026-12-14 20:17 CET · aia review 179: FIELD-COVER-OVERLAP (#2604, FE-168) read for automation and for Engine 1: a covered visit now counts as busy in all three member-overlap readers, so the PLAN3 day proposal plans around a nurse's cover instead of leaving a double booking for the team to find and fix by hand; supported, no user step added, no challenge; the double booking still starts at `accept_cover`, which shows the covering nurse nothing, so the fact belongs at that source too (AUT-387, low); AI1-F1 placed by `po` (STR-69 (a)), AUT-344 entry conditions still missing; no `high` finding
 
 **Read:**

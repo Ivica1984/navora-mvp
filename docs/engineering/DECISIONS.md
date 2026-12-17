@@ -5287,3 +5287,435 @@ Full text, measurements and labels: [`STG-DB-57014_MEASUREMENT.md`](STG-DB-57014
 - **Not covered:** `staging-smoke` (real staging accounts, other secrets) does not use this step; extending it there needs its own review.
 - **Way back:** delete the step (both workflows, `node scripts/ci-repeat.mjs --write`) and the script.
 - **AI label:** none; test infrastructure only.
+
+### ADR-253 — READ-RETRY: a listed database read is repeated once when no answer arrived (PROPOSED, `eng` 2026-12-15, scheduled run, branch `feature/read-retry`; brief `docs/agents/briefs/READ-RETRY.md`, approved by `po` 2026-12-15 12:42)
+
+- **Problem (MEASURED, R6 window 22, `R6_CAUSES_2026-12-15.md` cause C):** `supabase.rpc()` sends POST and the library repeats only GET, so one lost connection shows an error page.
+- **Decision:** a custom `fetch` for the server client (`src/lib/supabase/read-retry.ts`). It repeats a POST to `/rest/v1/rpc/<fn>` once, only if `fetch` itself failed (no status arrived) and `<fn>` is on the fixed list `repeatable-reads.ts`. The repeat is the identical request (token, body, POST). Every answer, `57014` and gateway errors included, is passed on.
+- **Read-only proof (pgTAP 241):** each listed function and every function it can reach (bodies, argument defaults, RLS policies, views, built-ins) is `stable` or `immutable`, and no reached body runs dynamic SQL. PostgreSQL refuses a write inside the body of a non-volatile function, so no statement on the way can write. Probe functions show that a hidden write and dynamic SQL are reported. Limit: calls are read from the source text by name; it names too many functions rather than too few. Functions in schemas outside the search path (`storage`, `realtime` …) count only when written with their schema.
+- **Waiting time:** only a connection lost within 3 s is repeated (in window 22 the four lost parallel reads failed within 0.4 s: `/team` started them after `planning.refresh_failed` 11:12:05.111, they failed at 11:12:05.513). Pause 0.25 s. All repeats of one client share a window of 10 s from its first loss; `requireUser()` keeps one client per page render, so repeats add at most 10 s to a page. The limits of a first attempt are unchanged (8 s statement limit in the database; waits before the statement starts have no limit of ours).
+- **Visibility:** every lost function call writes one line `db.no_answer` with `op` and `code`: `REPEAT_OK`, `REPEAT_ERROR` (answered with an error), `REPEAT_LOST`, `NOT_REPEATED`. **R6 classification:** search the Render app log of `navora-staging` for `db.no_answer` from start to end of the click paths and report the count per code, also for a green window.
+- **Rejected:** `{ get: true }` (ids in URLs and request logs; three repeats with up to 7 s of pauses); repeating every `stable` function without a list (a later function would join unseen); a repeat on `57014` (more load on a stalled database).
+- **Not covered:** `billing_preview` on `/team` is read-only but stays off the list, because D-18 (I1) allows no further file to name it without a `cra` review; reads that also write (`my_signals` and others); losses after the status line arrived; sign-in calls.
+- **Way back:** revert the commit; no data, grant or migration changes.
+- **AI label:** none; fixed technical rule.
+
+### ADR-254 — FIELD-ASSESS-COUNT: `/field` reads only the nurse's own open confirmations (PROPOSED, `eng` 2026-12-15, scheduled run, branch `feature/field-assess-count`; brief `docs/agents/briefs/FIELD-ASSESS-COUNT.md`, approved by `po` 2026-12-15 15:39)
+
+- **Problem (MEASURED, `FIELD_LOAD_COST_2026-12-15.md`):** for one line («Zu bestätigen: Bedarfsabklärung (n)») `/field` read `team_case_assessments()`, the assessment data of every case of the nurse's teams. On quiet `navora-staging` that was 214 of 588 ms database time per load for 120 cases, and it grows with every case the team ever had.
+- **Decision:** one new function `public.my_assessments_to_confirm()` (migration 0231). It returns the number and the id of the oldest open record, or no row when none waits (LEAVE1-3: a read model returns zero rows after the access ended, pgTAP 074). No parameter; the caller comes from `auth.uid()`.
+- **Same answer:** «confirmed» and «withheld» come from the existing helpers `private.assessment_confirmed` and `private.assessment_withheld`, and membership and ended access from `is_org_member`, `is_team_member` and `access_ended`, so no rule exists twice. pgTAP 242 compares count and first id with today's rule, as the same signed-in person, with open records present.
+- **Difference:** for two records with the same date and the same entry time the id decides. Today that order is not defined.
+- **Less data:** the server page receives a number and one id instead of the assessments of all cases.
+- **Failure:** no line and the page stays, as today. The log line is now `assessment.to_confirm_load_failed` (before: `assessment.load_failed`), so a failed read on `/field` can be told apart from one on `/team`.
+- **Rejected:** an index on `assessor_id` (the brief allows no table change, and the table is small); a parameter for team or day (a caller could name something that is not hers); keeping the large read with a cache (health data would stay longer in memory).
+- **Limits:** `/team` still needs the large read. No effect on R6 is shown. A failed read still looks like «nothing to confirm»; that belongs to FIELD-DEGRADE (brief, Out of scope).
+- **Way back:** revert the app commit; the unused function can stay.
+- **AI label:** none; fixed rule.
+
+### ADR-255 — CONTRACT-END-COVER: a recorded contract end releases the shifts after it, once the administrator has confirmed them (PROPOSED, `eng` 2026-12-15, live session with the founder, branch `feature/contract-end-cover`; brief `docs/agents/briefs/CONTRACT-END-COVER.md`, approved by `po` 2026-12-15 12:42 and 14:39)
+
+- **Problem (reproduced, #2634):** a carer took a shift, then her contract end was recorded before it. The client still read «gedeckt», and no other team could take the shift until an hour before the start.
+- **Eligibility:** `private.order_member_step_on` asks the existing rule (`private.adm2_in_contract`, ADM2-11) for the day each visit block starts on, the same day `write_take_visit` stores. Outside: step 3, the same step as an absence or an overlap, so a stored step never names the cause.
+- **Release:** the existing trigger `bk_c1_recheck_takes` now also fires on `member_contract_events`. No second release path.
+- **Confirmation in the database:** `set_member_contract_end` has a new optional argument with the confirmed takes. If shifts would be released and the list is not exactly the same, nothing is saved and the list comes back. The person lock comes before the list, so a take in flight is waited for and then listed.
+- **Her own reason:** `take_released_contract`, read only by herself.
+- **Deviation found and closed:** the code comments say that the reason reaches nobody else. In fact every team member could read `care_visits.system_end_reason` directly, also `take_released_absence`. The column is no longer granted to `authenticated`; `field_visits` gets it from `private.take_visit_places`, which returns only the caller's own take visits. No app code read the column directly.
+- **Second fault found and closed:** one command that released several takes offered some orders again more than once (measured in pgTAP 240: rounds 2, 3 and 4 instead of 2, 2, 2). Cause: a released take cancels its visit, and that write re-checks the same person inside the running loop. `private.recheck_member_takes` now skips takes that are already released. By code reading this also applied to an absence over several shifts.
+- **Delivery (AUT-390):** migration 0232 runs the re-check once for members with a recorded end who hold a live take.
+- **Rejected:** a step of its own for the contract (visible to the team in `order_takes.release_reason`); a check only on the screen (a second session could change the list); deriving the reason when the card is read (it would change when the end is moved later).
+- **Cost (`po` 22:39 point 3: at most 5 % for the team's offer list):** the first version read the contract once per check and made `team_order_offers()` about 10 to 30 % slower. Now the list reads the contracts once per member and call and hands them over, like the qualification facts. Measured locally with 700 open offers, a team of 8 and 350 live takes, old and new alternating in one session (60 pairs, four runs): 2.2 to 4.5 % more (median of the pairs), about 630 to 780 ms before. Reads of `member_contract_events` for this rule: one per call instead of about 1 050. Other readers pass nothing, and the check reads for itself.
+- **Offer list, check on taken shifts left out (`po` 2026-12-15 23:39):** `team_order_offers()` works out `caller_free` for open offers only; on a shift the team holds it is null, «not checked», never «no». No screen reads it there. Measured locally in one session, the list before the package against this version, alternating, team of 8 with contract records, all other values identical: 643 of 664 shifts taken (as on staging) 613 → 52 ms (20 pairs); 30 of 43 taken 39 → 18 ms; only open offers 45 → 46 ms (43 offers, +4 %) and 196 → 202 ms (200 offers, +3 %), about 0.03 ms per open offer. The effect on staging is UNKNOWN until a smoke has run.
+- **What disappears for people:** the phone search an hour before the start. One extra step for the administrator, only when shifts are affected.
+- **Two organisations (found in review, 2026-12-16):** the re-check covers a person's takes everywhere, so recording an end in one organisation can release a shift of another one that was already due for release. The answer and the change log first named that shift too (date, time, take id). Both now name shifts of the administrator's own organisation only (pgTAP 240 J, red before).
+- **Limits:** the notice names every take the command released in that organisation, also one that fell for another reason in the same re-check. A night shift that starts on the last contract day is unchanged (UNKNOWN, `clinical`, `lca`). The staging smoke path needs an administrator account of Testorganisation S, which does not exist on staging.
+- **Way back:** re-apply the previous function files, the previous constraint and the column grant, and drop the trigger, in one migration. Released takes stay released.
+- **AI label:** none; a fixed date rule.
+
+### ADR-256 — TAP-LOCK-ORDER: a command that ends what a person has promised locks orders, visits, then the person (PROPOSED, `eng` 2026-12-16, branch `feature/tap-lock-order`; brief `docs/agents/briefs/TAP-LOCK-ORDER.md`, approved by `po` 2026-12-16 03:39)
+
+- **Problem (reproduced, #2660):** two people act on one shift at the same moment, each command waits for the other, and PostgreSQL ends one. If that is the absence, nothing is saved and the shift stays «gedeckt».
+- **Cause:** `record_absence`, `end_member_access`, `remove_team_member` and `set_member_contract_end` locked the person first and her visits and orders afterwards. All other paths lock the rows first (ADR-249).
+- **Decision:** one internal helper, `private.lock_member_commitments`: her future taken orders, her planned visits from today, then her person lock, rows by id. The four commands call it after their permission check and before the first write that releases a shift. Checks on her visits run after it, so they see a visit she has just started.
+- **`close_case`:** locks the visits it cancels by id, then their persons, before the first note. The foreign key check of each note already locks a visit row, so a lock before the cancel alone came too late (found with the case «rows»).
+- **Rejected:** the person first in the tap (proposed in CGR-360): it clears the crossings with an absence and creates a new one between a tap and a colleague who moves the same visit (case «moved»). Repeating the lost command automatically: it hides the fault and waits at least a second.
+- **Cost (local, synthetic, median of 10, two runs):** `record_absence` with 5 taken shifts 13 to 26 ms before, 26 to 28 ms after, which is the spread between runs; with 643 taken shifts 1.9 s before and 1.8 to 1.9 s after. The helper alone takes 0.2 ms and 1.2 ms. The 1.9 s is older: the re-check works through every future shift of the person. On staging it may come near the time limit; not measured there.
+- **Known rest, not covered:**
+  - a visit or take given to her between the row locks and the person lock;
+  - `institution_withdraw_gap_order` (person before visit; it refuses a covered shift) and `set_member_qualification` (locks several visits by date, not by id). Both by code reading only;
+  - a reschedule that releases one of her takes in the same command: it holds a visit row and then needs an order row. By code reading only.
+- **Proof:** `scripts/db-concurrency/tap-lock-order.sh` in the `db` job, two real sessions per case; pgTAP 243: a refused command holds no lock of the person.
+- **What disappears for people:** an error at the moment of reporting sick, and the second entry after it.
+- **Way back:** the previous function bodies and dropping the helper, in one migration. No stored data changes.
+- **AI label:** none; database locking.
+- **Addendum 2026-12-16, TAP-LOCK-ORDER-F1 (CGR-367, migration 0234; PROPOSED, branch `feature/tap-lock-order-f1`):** «rows by id» above is replaced.
+  - **Fault:** the minute job locks orders by start; the release of visits, the confirmation of proposals and the day plan lock visits by date and time. With two rows whose ids run against their time, each command held what the other needed next. 0233 made one of these crossings new (a lowered qualification against an end of access).
+  - **Decision:** `lock_member_commitments` locks orders by `starts_at, id` and visits by `visit_date, time_start, id`; `close_case` uses the same visit order. `release_visits_between` gets the id as last key, because visits may have no time of day. Without it the case «untimed» ends in a deadlock even with the other two changes.
+  - **Answer to the brief, scope 2:** yes, a ticked list of proposals crossed an absence, with both outcomes seen. The new order closes it; `plan3_confirm_lock` is unchanged.
+  - **Found on the way:** a closure of a case crossed a lowered qualification in the same way. Closed by the same change, case «downgrade close».
+  - **Still open:** a visit or take given to her between the two locks; a reschedule that releases one of her shifts; `institution_withdraw_gap_order`; `record_member_contract` (CONTRACT-SECOND-TEAM). New, by code reading only: `change_absence` sorts returned visits by date and time without the id, so two visits without a time could cross a case closure.
+  - **Way back:** the three previous function files in one migration.
+
+### ADR-257 — GUARD-NO-PILEUP: one place per page knows its running reads and starts its one automatic reload (PROPOSED, `eng` 2026-12-16, branch `feature/guard-no-pileup`; brief `docs/agents/briefs/GUARD-NO-PILEUP.md`, approved by `po` 2026-12-16 07:39, 08:39 and 09:50)
+
+**Problem.** Each guard on `/field` asked for a reload 6 s after a saved step, even while the read carried by the answer was still running. On a slow database one tap caused two or three full reads.
+
+**Decision.**
+1. `PageReadProvider` (`src/lib/ui/page-read.tsx`) starts every guarded command and every reload of `/field` in one shared, plain `useTransition`. React ends it in the same commit that shows the read, so «ended» and «the new state is there» are known together.
+2. The guards keep their phases, texts and times. At 6 s they ask the page. It reloads only when no read is running and the place still shows the old state; a reload that started after a place's answer serves it (`decideReload`, AUT-394).
+3. After a saved step whose read failed, the `/field` error page reloads once (`src/features/field/saved-step-reload.ts`). The limit holds per render of the page and is shared with the guards, so there is no loop. Tab memory only.
+4. Pages without the provider behave as before.
+
+**Not chosen.** A longer timer: it guesses. An `async` transition: it could hold back a change of page. Counting network requests: it does not say when the new state is on the screen. A new library: not needed.
+
+**Cost.** If the first read is stuck and a second one would be fast, the new state appears later than today (until 14 s, then «Seite neu laden»). `po` accepted this on 2026-12-16 09:50.
+
+**Limits.** It relies on how React and Next.js work together; `tests/e2e/guard-no-pileup.spec.ts` checks it at every update. «Heute machen» and the interruption follow-up form do not report their reads. `/team` has the same fault at 13 places and is a later candidate.
+
+**Way back.** Remove the provider from `field-client.tsx` and the effect from `field/error.tsx`.
+
+### ADR-260 — FIELD-SINCE-FAST: «Seit deinem letzten Einsatz» reads teams once and people once (PROPOSED, `eng` 2026-12-16, branch `feature/field-since-fast`; brief `docs/agents/briefs/FIELD-SINCE-FAST.md`, approved by `po` 2026-12-16 10:39 and 13:41)
+
+**Problem.** This list is the largest read of `/field` and grew with every past visit of the client. When it hits the time limit, the whole page is replaced by the error page (smoke window 39).
+
+**Decision** (migration 0235, four whole functions, STAB-1).
+1. `private.handover_rule` walks her past visits from the newest backwards and stops at the first one she performed.
+2. `private.handover_entries` reads the teams of `p_user` once per call. It does not use `my_open_teams()`: that helper answers for the signed-in person, and `record_handover_shown()` passes the person of the visit event.
+3. Colleagues whose access ended are looked for once per person (`starters`, `gone`), no longer once per past visit. Both lists are `materialized`; without it the planner ran the check per visit again.
+4. **Tie:** if several visits share the date and time that start the list, the earliest start counts. She can see more than today, never less. The record in `handover_shown` follows the same rule.
+5. `kind` is the third sort key, after time and id, in the reader and in the record.
+
+**Unchanged.** Every condition on who may see what, `security definer`, the empty `search_path`, the rights, tables, policies and indexes. The functions stay `stable`, so the record still sees the state at the start of the statement. No lock, so no new race.
+
+**Proof.** pgTAP 244 compares with a frozen copy of the functions before 0235.
+
+**Cost measured** (local PostgreSQL 16, one card): 500 past visits 34.5 → 8.3 ms with an own visit, 37.9 → 12.9 ms without one; 3 past visits about the same. Staging is measured after the merge.
+
+**Limits.** If she has never been at the client, the walk of point 1 still looks at every past visit once. No promise that R6 turns green: the read may only be the first to fail on a slow host.
+
+**Not chosen.** A stored «last visit» per person and client: faster, but a second truth that every correction would have to keep right. A new index: not needed at 500 visits.
+
+**Way back.** A new migration with the four previous definitions; they are in the first commit of the package (`dc2a0704`). Running 0235 twice gives the same result. **AI label:** no model; a fixed rule.
+
+### ADR-258 — FIELD-TEXT-KEEP: unsent text on `/field` lives in the memory of the tab, keyed by person, visit and form (PROPOSED, `eng` 2026-12-16, branch `feature/field-text-keep`; brief `docs/agents/briefs/FIELD-TEXT-KEEP.md`, approved by `po` 2026-12-16 10:39)
+
+**Problem.** When a read after a tap fails, the error page of `/field` replaces the whole page. Text that was typed and not sent was gone, without a word (UXR-442).
+
+**Decision.**
+1. One store in the memory of the open tab (`src/features/field/unsent-text.ts`). No browser storage, address, log or server.
+2. The key is person, visit and form. A wrong client or another person is excluded by the key, not by a later check. Sign-out and a change of person also delete everything (`ForgetUnsentText` in the protected layout).
+3. `UnsentForm` is a plain `<form>` with a place and a field name. It remembers all its fields, so «Für die Übergabe markieren» or a chosen reason comes back with the text. The notes of the report draft use the same store as state.
+4. Only the error page holds the text (`hold`). A form that was cancelled, sent, or left without an error page is forgotten, as before.
+5. A form opens again only where its act is still offered. Otherwise the text is deleted, and a notice names the field and the visit time.
+6. Text whose sending got no answer comes back with «nicht bestätigt», never with «nicht gespeichert».
+7. With unsent text, «Erneut laden» refreshes inside the tab, because a full document load would empty the memory. Without unsent text it stays the full load. While a reload runs, a tap starts no second one; after 30 s the tap counts again.
+8. The words of the error page follow the saved step of this page (`savedStepReload.isSaved`), not the 2-minute mark shared with `/team`.
+
+9. The repeat key of a time correction is kept with its text (`keepResend`). After a lost answer and the error page, a second save is still the same correction (FIELD-ERR-F2, decision 1 of 2026-11-30). Found in the review by the second `eng` session.
+10. Held text of another day, for example after midnight, is named on the new day with a link to its own day.
+
+**Not chosen.** `sessionStorage`: care text in browser storage needs `lca` first. Keeping the old cards on the screen under the error: they would show an old state as if it were current. A form library: not needed.
+
+**Limits.** «Seite neu laden» in a card, a reload by the browser and a fully lost connection load the document again and empty the memory. Changing the day loses text as before. After a saved interruption follow-up or a taken-over signal, the error page still does not say «gespeichert»: these two places do not report their read, and `po` left the follow-up form unchanged on 2026-12-16 09:50.
+
+**Guard.** `tests/unit/field-text-keep.test.ts` fails when a free-text field is added to `/field` outside `UnsentForm`.
+
+**Way back.** Revert the commit; there is no stored data.
+
+### ADR-259 — CI-RED-1216: a database function answered without a database code leaves its name and the HTTP status in the log (PROPOSED, `eng` 2026-12-16, branch `feature/ci-red-1216`; brief `docs/agents/briefs/CI-RED-1216.md`, approved by `po` 2026-12-16 11:39 and 13:39)
+
+**Problem.** `ci` 49771304467 was red once with `cover.load_failed` and no code. The Supabase library hands an error page of a gateway to the app without its status, so nobody can say which service answered.
+
+**Decision.** The server client's `fetch` (ADR-253) looks at each answer of a database function when the library reads it (`src/lib/supabase/answer-log.ts`). One line `db.answer_failed` with `op`, `status`, `durationMs` and one code:
+
+| Code | Meaning |
+|---|---|
+| `NO_DB_CODE` | error status, and the answer holds no database code |
+| `BODY_LOST` | the status arrived, then the connection broke while the body was read |
+| `BODY_UNREADABLE` | good status, complete, but not readable |
+
+**Unchanged.** The page receives the same answer or the same error; nothing is repeated. An answer with a code (`57014`, `42501`, `PGRST…`) gets no extra line. A read given up by the caller gets none either. The body never reaches the log: only the fields above are passed, and `src/lib/log.ts` lets nothing else through.
+
+**After a repeat (READ-RETRY).** If the connection was lost and the repeat gets such an answer, two lines appear: `db.no_answer` (`REPEAT_ERROR`) and `db.answer_failed`. They name two different failures.
+
+**Found while building, not changed (OPEN, `po`).** The library turns an empty `404` into a success without data. A page would then show an empty list instead of an error. The new line makes it visible (`NO_DB_CODE`, 404). Whether a gateway ever answers like this is UNKNOWN.
+
+**Not covered.** Calls outside this client: the sign-in check in `proxy.ts` and the push dispatch.
+
+**How to read it.** After a red run or a smoke window, search the app log for `db.answer_failed` next to `db.no_answer`.
+
+**Way back.** Revert the commit; there is no stored data. **AI label:** no model; a fixed rule.
+
+### ADR-261 — FIELD-DRAFT-MISSING: the report draft is made on the server, in the request of «Einsatz abschliessen» (PROPOSED, `eng` 2026-12-16, branch `feature/field-draft-missing`; brief `docs/agents/briefs/FIELD-DRAFT-MISSING.md`, server version approved by `po` 2026-12-16 16:22 on #2623; gate `cra`)
+
+**Problem.** On staging one visit was completed without its report draft (smoke 49801354420). The browser asked for the draft in a second call after the completion. If that call is lost, or already the answer to the completion, no draft follows. Without a report the visit cannot be signed or billed.
+
+**Decision.** `/field` completes a visit through one server action, `completeVisitWithReport` (`src/features/field/complete-command.ts`). It runs two database commands one after the other:
+
+1. `complete_visit`, with the key of her tap. If it is refused or fails, no draft is asked for.
+2. `create_report_draft`, unchanged, as the signed-in person, with a key of its own. A draft that already exists is a success.
+
+| What happens | Result |
+|---|---|
+| Answer to «Einsatz abschliessen» lost | completed, draft exists |
+| Draft refused, failed or timed out | completed; the card names the missing report, says why and offers the button |
+| Server stops between the two commands | completed, no draft, button on the card. Only one shared database step would close this; out of scope |
+
+**Why not repeat the call from the browser** (approved first, then replaced): it would not cover a lost answer to the completion, and it would be the first exception to «no write is repeated by itself».
+
+**Side effect, wanted.** After a completion the page is read once instead of twice. The saving on staging is not measured.
+
+**Unchanged.** Who may complete a visit or create a draft, the audit trail with two separate commands, all words on the card. The text «Ob der Bericht automatisch angelegt wurde …» goes, because that case no longer exists; a lost answer now uses the sentence of every other step.
+
+**Not covered.** The old page `/visits` still completes without a draft (VISITS-COMPLETE, `po`).
+
+**Steps saved for the carer:** one waiting time per visit, and the extra tap after a lost call. **Way back.** Revert the commit; no migration, no stored data. **AI label:** no model; a fixed rule.
+
+### ADR-262 — SMK-RESTART-NAME: the staging smoke names a replaced app instance (PROPOSED, `eng` 2026-12-16, branch `feature/smk-restart-name`; brief `docs/agents/briefs/SMK-RESTART-NAME.md`, approved by `po` 2026-12-16 on #2623; gate none)
+
+**Problem.** On the free plan Render may replace the app instance at any time, without a deploy and without an event. In R6 window 48 a click path failed because of that, and it looked like an error in the app. Finding it took a comparison of logs by hand.
+
+**Decision.** `/api/version` also answers `started_at`, the start time of the running process (`performance.timeOrigin`, fixed for the life of the process). The smoke reads it before the paths, after them and after a rerun, and adds one sentence to its result line:
+
+| Readings | Sentence |
+|---|---|
+| different | «App-Instanz während der Pfade gewechselt», with or without a deploy, and the start times |
+| equal | «App-Instanz während der Pfade nicht gewechselt» |
+| one is missing | «Startzeit der App-Instanz nicht lesbar (…): ein Neustart ist nicht ausgeschlossen» |
+
+**It only names.** The function that decides the window does not receive these values. State, rerun, `full` and exit code stay as they were; a red window stays red.
+
+**Public value.** The endpoint needs no session, so anyone can read when the app last started, also on `yunelora-prod` once this version runs there. It shows no host, no instance name and no data.
+
+**Not chosen.** Render's instance name (names the host). Reading Render's log in the workflow (needs a new secret).
+
+**Limits.** It says that the instance changed between two readings, not at which path. It assumes one instance, as staging has today. **Way back.** Revert the commit; no migration. **AI label:** no model; a fixed rule.
+
+### ADR-263 — FIELD-NO-NET: `/field` asks whether Yunelora answers before it leaves or reads the page again (PROPOSED, `eng` 2026-12-16, branch `feature/field-no-net`; brief `docs/agents/briefs/FIELD-NO-NET.md`, approved by `po` 2026-12-16 19:39 on #2623; gates `uxa`, `cra`)
+
+**Problem.** When Next.js cannot read a page, it falls back to a normal page load. Without a connection that is the browser's error page, and the text the carer typed is gone (probe #2709, six of six cases red). The card's own «Seite neu laden» did the same with a working connection.
+
+**Decision.** One place, `src/features/field/reach.ts`, asks `/api/version` first. It needs no sign-in, reads no database and gets no cookie.
+
+| Answer | What happens |
+|---|---|
+| Yunelora's own version answer within 5 s | the read or the link goes on as before |
+| nothing, an error, the host's error page, a Wi-Fi sign-in page | nothing starts; the page stays and says that Yunelora could not be reached |
+
+After her own tap on a reload or a link, a line above the tab bar offers «Hier bleiben», a second try and the way out, and names the fields whose text would be lost. Nothing is tried again by itself and nothing is sent. Commands are never held back: a save is sent at once, as before.
+
+**The page that stays open is old (CGR-375, CGR-376).** From the first question without an answer until a newer render of the page:
+- one line above the cards says that the display is not current, with the time of the last read;
+- the card of a step without an answer says that its list shows the state from before, and offers the reload first. After the reload it says so and asks her to check;
+- a text that was sent without an answer is marked in its form as possibly stored, also when it never left the page.
+
+**Where it applies**
+- Reads: `PageReadProvider` (`src/lib/ui/page-read.tsx`), the error page of `/field`, and the hint notice. A unit test searches all files of `/field` for a read that does not ask.
+- Links: the shell holds back every link while `/field` is shown: menu, header, day, work item. After an answer the same link is tapped again, so it does what it did before.
+- `/team`, `/heim`, `/order` and all other pages: unchanged.
+
+**«Seite neu laden» on a card.** Without unsent text it stays a full page load. With text, the page is read again and all of it opens anew with the stored state; the text comes back to its field with the known line «Dein Text ist wieder da …». A text whose form does not open again is named.
+
+**Two forms that stayed locked (AUT-396).** The safety alert value uses `settleFieldAction`; «Entwurf vorschlagen», the decision per line and «In die Zusammenfassung übernehmen» use `catchInterruption`. All four are usable again and claim no result.
+
+**Not chosen**
+- `navigator.onLine`: it can be true on a connection that does not work.
+- `experimental.useOffline` of Next.js: it sends a waiting command later, without her (CGR-297).
+- A repeat key for these forms: it belongs to FIELD-TEXT-KEEP-F1, where `cra` reviews the rule. Until then a repeat after a lost answer can store the input record or the alert value twice (CGR-370, AUT-395).
+
+**Limits**
+- If the connection breaks between the answer and the read, the page is still lost.
+- The browser's own reload button and closing the tab still lose the text.
+- «Abmelden» does not ask. Signing out deletes unsent text by design.
+
+**Cost.** One small request before each such read or link. **Way back.** Revert the commit; no migration, no stored data. **AI label:** no model; a fixed rule.
+
+### ADR-264 — EMPTY-FORM-GUARD: a form whose content could not be read is not offered (PROPOSED, `eng` 2026-12-16, branch `feature/empty-form-guard`; contract `docs/agents/briefs/EMPTY-FORM-GUARD.md`, approved by `po` 2026-12-16 21:39; gates `uxa`, `cra`)
+
+**Problem.** After a failed read, `/work` and `/admin` showed an empty form as if nothing were recorded. Saving it stored a wrong record: a working day with 0 care minutes, or 1 of 5 watched weekdays (probe #2717, five of five cases red).
+
+**Decision.**
+1. **Failed is not empty.** `getWorkingTimeNotice`, `getMyWorkingDay`, `getMyWorkingDayVersions` and each part of `getAdminPush` return `null` after an error. The type makes the page handle it. The error is logged as before.
+2. **One notice** (`src/components/feedback/NotLoaded.tsx`) stands in place of the form: one line per failed read, one «Erneut laden».
+3. **The form is taken off the page, not hidden.** Both forms take their content only when they first appear, so after a working reload they start from the stored content.
+
+| Failed read | Offered | Not offered |
+|---|---|---|
+| visit times, day not confirmed | other days, export | the day form |
+| visit times, day confirmed | the confirmed day and its correction | – |
+| confirmed versions | other days, export | the day form |
+| state of the information text | other days | the text, the day form, the export |
+| watched hours | channel and switch | the week form |
+| state of the channel | week form | state and switch |
+| vendor list | week form; «Ausschalten» if the channel is on | «Einschalten» |
+
+**Not chosen**
+- The error page for the whole route: it would also take away what could be read.
+- A check in the two database commands: they cannot know what the page showed, and it would need a migration.
+
+**Limits**
+- If she is correcting a day and the read of her versions fails during a reload, her entries are lost. So the notice on a confirmed day offers no reload while she corrects.
+- On `/admin`, hours typed but not saved are lost if a reload of the channel fails for the hours too.
+- Two administrators who save the week one after the other: unchanged (out of scope).
+
+**Cost.** None: no extra read. **Way back.** Revert the commit; no migration, no stored data. **AI label:** no model; a fixed rule.
+
+### ADR-265 — TEAM-DEGRADE 1: a list that could not be read says so (PROPOSED, `eng` 2026-12-17, branch `feature/team-degrade-1`; contract `docs/agents/briefs/TEAM-DEGRADE-1.md`, approved by `po` 2026-12-16 23:39; gates `uxa`, `cra`)
+
+**Problem.** After a failed read, `/team`, `/admin`, `/work` and `/intake` looked as if there were nothing to do. One sentence was false: «Niemand in eurem Team kann diese Schicht zurzeit übernehmen.» On `/admin` a recorded contract end could be replaced by mistake (probe #2727, eight of eight cases red).
+
+**Decision.**
+1. **Failed is not empty.** The reads return `null` after an error. Where «none» is a normal answer, they return `{ value, failed }` (`src/lib/read-fact.ts`). The team admissions return the teams that could be read and `incomplete`.
+2. **One box on `/team`** names every missing list, with one «Erneut laden» (UXR-450). The sentence about signals outside the app is a further line in it. `/admin` uses the same box for the leavers and the contracts.
+3. **Open shift:** the card says that the persons could not be loaded. No choice and no take; «Ablehnen» stays. When the persons arrive after the reload, she is preselected as on a first load.
+4. **Contract end on `/admin`:** no control on any row without the contracts. The notice of a save that just worked stays visible.
+5. **`/intake`:** «Erneut laden» reads only the categories, through a server action, not the page. So typed text cannot be lost, also when another read fails at that moment. Categories that were read once stay if a later read fails.
+6. **`/work`:** one line each, without a reload button, because a page read could take away a day she is typing.
+7. **Guard:** `tests/unit/read-honest-guard.test.ts` reads the syntax of every `*queries.ts`. Every place that returns an empty value or null after an error, or goes on, stands in a list with its number and reason. A new place makes the test red.
+
+**Not chosen**
+- A box per list: up to four boxes between the safety signals and the open requests.
+- The error page: it would take away what could be read.
+- A reload of the whole page on `/intake`: another failed read would replace the page and the typed text.
+
+**Access and data.** No right, policy, command, table or audit changes. The new action runs the same read as the page, as the signed-in person.
+
+**Limits**
+- The guard does not see reads outside `*queries.ts`, and it cannot tell whether a page really names a null. Those reasons were checked by hand.
+- On `/team` and `/admin`, «Erneut laden» reads the page. If a main read fails then, the error page appears and typed text is lost, as with the existing reload on `/team`.
+- If her team does not use admissions and that read fails, the box still names the list: the app cannot know.
+- Open, in the list for READ-HONEST-REST: the places named in the contract, and four more that the guard showed (admissions on `/admin`; refused rows, stored proposal and order preview on `/heim`).
+
+**Cost.** No extra read. **Way back.** Revert the commit; no migration, no stored data. **AI label:** no model; a fixed rule.
+
+### ADR-266 — TEAM-DEGRADE 2: a part that could not be read fails in its own place (PROPOSED, `eng` 2026-12-17, branch `feature/team-degrade-2`; contract `docs/agents/briefs/TEAM-DEGRADE-2.md`, approved by `po` 2026-12-17 03:39; gates `uxa`, `cra`)
+
+**Problem.** Eight side reads of `/team` replaced the whole page with the error page when one of them failed. A price that did not load could hide overdue visits and open offers (probe #2739). `/operations` lost the page in the same way through two of these reads.
+
+**Decision.**
+1. **The eight reads return `null` after an error** and log as before. The type makes each page handle it. Offers, cases and plan status keep the error page.
+2. **Case cards:** one box above the cards names every missing part and has the one «Erneut laden». Each card carries only a line where the part would stand.
+
+| Failed read | What the card says and offers |
+|---|---|
+| assessments | never «Noch keine Bedarfsabklärung erfasst»; no act; the care plan names it too, without the review |
+| instruments | the records stay with confirm and void; recording and replacing are unavailable, with the reason |
+| case status | unknown; no act; the list of closed cases says it was not loaded; planning stays open, because the database refuses a paused or closed case (0024) |
+| continuity, doctor notices | one line each |
+
+3. **Amounts:** the estimate, the drafts and the prices fail in their own section. No figure, no «Keine Teams.», no «Noch kein Rechnungsentwurf». A draft can still be sent without the prices, because it carries its own (0156).
+4. **A form is open and a later read of its part fails:** the form and her entries stay, one line says so, and it cannot be sent until the read works again. The last value that was read is kept for this only (`useLastLoaded`). Without an open form it is never shown.
+5. **A save stays visible:** if her act was saved and only the read after it fails, the part says «<Akt> gespeichert.» above its line, until it is read again (`src/lib/ui/saved-act.ts`, memory of the tab, name of the act only). The line of F1-GUARD ends with the next page state, so it alone was not enough.
+6. **Without the estimate, «Abrechnungsfakten erzeugen» is not offered,** and the line says why.
+7. **The link from `/field` to one record** lands on the box that names the missing assessments, and on the record once it is read.
+8. **`/operations`:** the estimate and the continuity say so in their panel, each with its own button.
+
+**Not chosen**
+- Show the last known status or assessment with a note: a paused case could look active.
+- Let her send the open form meanwhile: she would act on a record the page can no longer show.
+- One button per card: ten cards would have ten buttons for the same read of the page.
+
+**Access and data.** No right, policy, command, table or audit changes.
+
+**Limits**
+- «Erneut laden» reads the page. If a main read fails then, the error page appears and typed text is lost, as before.
+- The guard of ADR-265 did not see an empty answer that contains `null`. Now it does. It found one more silent place: the line «Zu bestätigen: Bedarfsabklärung» on `/field` (in the list for READ-HONEST-REST).
+
+**Cost.** No extra read. **Way back.** Revert the commit; no migration, no stored data. **AI label:** no model; a fixed rule.
+
+### ADR-267 — SIGN-IN-WAIT: after the password she is led on within a limit, and never to a guessed page (PROPOSED, `eng` 2026-12-17, branch `feature/sign-in-wait`; contract `docs/agents/briefs/SIGN-IN-WAIT.md`, approved by `po` 2026-12-17 06:39; gates `uxa`, `cra`)
+
+**Problem.** After a correct password, the sign-in waited without a limit for her open invitations and for her role (154.6 s once on staging, smoke window 57). When the role could not be read, it opened «Ausnahmen» without a word, also for a nurse. The start address `/` read and guessed in the same way (probe #2738).
+
+**Decision.**
+1. **Invitations: at most 5 s.** The call is not cancelled. It may still finish, and accepting twice changes nothing (0035).
+2. **Her start page: at most 8 s** for all its reads together (roles, client account, home). Then the reads are cancelled.
+3. **Not known is not guessed.** After a failed or missing answer she gets `/start`: «Die Anmeldung hat funktioniert. Die Startseite konnte nicht geladen werden.», with «Erneut laden» and «Abmelden». «Erneut laden» repeats both steps.
+
+| Her invitations | Her start page | She gets |
+|---|---|---|
+| any result | a role, a client account or a home was read | her page, as today |
+| answered | read, nothing assigned | «Ausnahmen», as today |
+| failed or no answer | read, nothing assigned | `/start`: an invitation may still be open |
+| refused (42501) | failed or no answer | the protected page that says «Zugang beendet» (LEAVE1-6) |
+| otherwise | failed or no answer | `/start` |
+
+4. **`/start` stands outside the protected layout.** Menu and access check read the database without a limit, so the page would hang exactly when it is needed. It reads nothing, shows no data, and the proxy still asks for a session.
+5. **`/`, and `/login` for somebody who is signed in, use the same reads and limits.** They accept no invitation: opening a page never writes.
+
+**Not chosen**
+- Let `/start` try again by itself: more load on a database that does not answer.
+- Offer links to «Mein Tag» or «Ausnahmen» there: the app does not know which one is hers.
+- Read the role while the invitations are still open: she could land on the fallback although the invitation gives her a role a moment later.
+
+**Access and data.** No right, policy, command, table or audit changes. The target still never comes from the request. New log code `NO_ANSWER` for the two existing events, with the read and the waiting time; no name, no address.
+
+**Limits**
+- The password check itself, the session check before `/`, and the menu and access check of the next page still have no limit (AUT-401, READ-HONEST-REST).
+- A second invitation of somebody who already has a page is accepted at her next sign-in. Before real persons this needs a repeat (`po`, 2026-12-17).
+- Somebody with nothing assigned who opens `/` herself still gets «Ausnahmen», also when an invitation is open.
+
+**Cost.** No extra read. **Way back.** Revert the commit; no migration, no stored data. **AI label:** no model; a fixed rule.
+
+### ADR-268 — PAUSE-MOVE: no visit is moved into a pause, and a longer stay gets a new end in one act (PROPOSED, `eng` 2026-12-17, branch `feature/pause-move`; contract `docs/agents/briefs/PAUSE-MOVE.md`, approved by `po` 2026-12-17 08:39; gates `cra`, `uxa`)
+
+**Problem.** A case is paused, for example for a hospital stay. A later visit could be moved into the pause and stayed planned, so a nurse could travel to a client who is not at home (CGR-386). The opposite also happened: a suspended visit moved out of the pause stayed suspended although the answer was «ok». A longer stay could only be entered as «Fortsetzen» and «Pausieren», which records a return that did not happen (AUT-403). The form never said why it refused (CGR-385). Red first: #2747.
+
+**Decision** (migration 0236).
+
+| A move to | Result |
+|---|---|
+| today up to the expected end, that day included | refused |
+| any day from today, when no end is recorded | refused |
+| any day from today, when the recorded end has passed and nobody has resumed the case | refused. PROPOSED until `cra` confirms it (H-08, O-5) |
+| a day after the expected end, or a case that runs again | moved, and the suspension ends |
+| a day before today, or a closed case | as before; a suspension stays |
+
+1. **One place.** `private.case_pause_on` answers for a case and a day. Only `reschedule_visit` changes the date of a visit, so it asks there; «Heute machen» goes through it. The refusal carries the end and whether it has passed, and leaves one audit row.
+2. **Ending the suspension is the one point that loosens something.** Without it, «ok» was not true: the nurse could not start the visit, and Operations got no alert if nobody was responsible. The plan log says so (`suspended` true, then false).
+3. **A new end is its own act,** `extend_pause`, for the people who may pause. It stores `pause_extended` with both dates, the person and the time. Planned visits from today to the new end are suspended, later ones stay planned. Only a later end is accepted.
+4. **A pause without an end takes no end afterwards.** It already covers every day; an end would shorten it, and shortening is out of scope.
+5. **One lock per case, taken first.** Pausing and a new end take it alone, moves share it. So either the move sees the pause, or the pause sees the moved visit.
+6. **The form names the reason:** paused (with the end, or that it has passed and the two ways on), closed, or not ready after reopening.
+
+**Not chosen**
+- Lock the case row before the visit, as in the first trial: `close_case` and the completion of an assessment lock the visit first and the case after it. The move would have added a new deadlock.
+- Move the visit and suspend it at once: it looks saved and would not take place.
+- Resume or suspend something by itself when the end passes: a client who did come home must not be left alone.
+
+**Access and data.** No policy changes. New right: `extend_pause` for `authenticated`, checked inside like `pause_case`; a person whose access ended is refused (LEAVE1-3). `previous_end` is readable like `expected_end`. The three internal functions are callable by no app role.
+
+**Limits**
+- Closing a case at the same moment as pausing or extending it can still end in a deadlock, as before for pausing; PostgreSQL then ends one of the two and nothing is half stored. OPEN.
+- Changing only the time of a visit inside the pause counts as a move and is refused too.
+- The nurse's card does not say that a case is still paused after the end has passed (PAUSE-ASK).
+
+**What it removes.** A trip for nothing, and two acts for a longer stay. **Cost.** One short read and one lock per move. **Way back.** The previous whole functions from git and drop the four new ones, in one migration; entries of the new kind stay as history. **AI label:** no model; a fixed rule.
+
+### ADR-269 — PAUSE-MOVE-F1: no visit of a closed case is moved to today or later (PROPOSED, `eng` 2026-12-17, branch `feature/pause-move-f1`; contract `docs/agents/briefs/PAUSE-MOVE-F1.md`, approved by `po` 2026-12-17 13:39; gates `cra`, `uxa`)
+
+**Problem.** Closing a case cancels its planned visits from today on. A past visit that nobody completed stays open, and it could still be moved to today or later, also after a death (CGR-391). It then counted as a normal planned visit. A reopened case that is not ready refuses a new visit, but accepted a moved one. Red first: #2771.
+
+**Decision** (migration 0237).
+
+| A move to today or later | Result |
+|---|---|
+| on a closed case | refused, `case_closed` |
+| on a reopened case that is not ready | refused, `case_not_ready`. PROPOSED until `cra` confirms it |
+| on an active or paused case | as in ADR-268 |
+
+1. **Same place as the pause.** `private.case_pause_on` answers for these two states too; `reschedule_visit` refuses and leaves one audit row. A move to yesterday and cancelling are unchanged.
+2. **`close_case` takes the lock of ADR-268 first.** The refusal alone is not enough: the closing does not see a move that is not stored yet, and the move does not see the closing. Both orders left a planned visit on a closed case. With the lock, one waits for the other.
+3. **Every call to resume names its condition** (CGR-390): «Ist die Person zurück, …». «Heute machen» no longer asks for a later day, because that form has no day field (UXR-468).
+
+**Not chosen**
+- A trigger on every change of a visit: it would also stop the late record of care given before the closing.
+- A check of the case when a visit is started. It would cost one read by key. But after this package a closed case has no planned visit from today on, and a visit of yesterday must still be recordable. OPEN until `cra` confirms it.
+
+**Access and data.** No policy, grant or table changes. `close_case` checks the right before the lock and again behind it.
+
+**Limits**
+- The answer on a page that was opened before the closing is covered by unit and database tests, not by an e2e case: closing a shared seed case would leave it «not ready» for later specs.
+- After a reopening, a past open visit waits until the missing entries are added. Cancelling it works at once.
+
+**What it removes.** A trip to a client whose case is closed. The lock also lets closing and pausing wait for each other, so the deadlock named in ADR-268 did not occur in either order. **Cost.** One lock per closing. **Way back.** The previous whole functions from git, in one migration. **AI label:** no model; a fixed rule.

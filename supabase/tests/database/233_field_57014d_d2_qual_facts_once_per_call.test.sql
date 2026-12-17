@@ -79,8 +79,8 @@ select is(current_setting('track_functions'), 'all', 'the db job sets track_func
 -- (1) Catalogue -------------------------------------------------------------------------------------------------------------
 select has_function('private', 'member_qual_rows', array['uuid[]'], 'D2: private.member_qual_rows(uuid[]) exists');
 select has_function('private', 'order_member_step_on',
-                    array['uuid', 'uuid', 'uuid', 'member_qualification_evidence[]', 'text'],
-                    'D2: private.order_member_step_on(order, team, user, evidence rows, matrix version) exists');
+                    array['uuid', 'uuid', 'uuid', 'member_qualification_evidence[]', 'text', 'member_contract_events[]'],
+                    'D2: private.order_member_step_on(order, team, user, evidence rows, matrix version, contract rows) exists');
 select ok(coalesce((select bool_and(not has_function_privilege(r, p.oid, 'execute'))
                     from pg_proc p join pg_namespace n on n.oid = p.pronamespace,
                          unnest(array['anon', 'authenticated', 'service_role']) r

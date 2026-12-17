@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import NotLoaded from "@/components/feedback/NotLoaded";
 import { formatDayLabel } from "@/features/field/rules";
 import { PAGE_LABEL } from "@/lib/auth/nav";
 import { acknowledgeWorkingTimeNotice, confirmWorkingDay, exportWorkingMonth } from "@/features/work/commands";
-import { myContractEndText, type MyContractEnd } from "@/features/contract-end/rules";
+import { MY_CONTRACT_END_NOT_LOADED, myContractEndText, type MyContractEnd } from "@/features/contract-end/rules";
 import type { DayVersion } from "@/features/work/queries";
 import {
-  CORRECTED_MARK, KIND_LABEL, NOTICE_DRAFT_HINT, NOTICE_HEADINGS, NOTICE_LEAD, NOTICE_PARAGRAPHS, NOTICE_TITLE, OUTSIDE_KINDS, REASON_CODES, REASON_LABEL,
-  VISIT_TIME_HINT, VISIT_TIME_LINK, buildPayload, monthOf, nextDate, openQuestions, proposalSegments, unexportedText,
+  CORRECTED_MARK, DAY_NOT_LOADED, KIND_LABEL, NOTICE_DRAFT_HINT, NOTICE_HEADINGS, NOTICE_LEAD, NOTICE_PARAGRAPHS, NOTICE_TITLE, OUTSIDE_KINDS, REASON_CODES, REASON_LABEL, UNEXPORTED_NOT_LOADED,
+  PROPOSAL_NOT_LOADED_CONFIRMED, VISIT_TIME_HINT, VISIT_TIME_LINK, buildPayload, dayFormMissing, monthOf, nextDate, openQuestions, proposalSegments, unexportedText,
   visitCorrectionHref, visitSegmentChanged, zurichInstant, zurichTime,
   type DayDraft, type OutsideKind, type ProposalRow, type ReasonCode, type VisitKind,
 } from "@/features/work/rules";
@@ -20,13 +21,17 @@ type Props = {
   today: string;
   previousDay: string;
   nextDay: string | null;
-  acknowledged: boolean;
-  proposal: ProposalRow[];
-  versions: DayVersion[];
+  /** EMPTY-FORM-GUARD (ADR-264): null in these three = that read failed, never «not yet», «no visits», «not confirmed». */
+  acknowledged: boolean | null;
+  proposal: ProposalRow[] | null;
+  versions: DayVersion[] | null;
   /** WORK1-C3 (d): her own number of confirmed days not yet exported (null when not available). */
   unexported: number | null;
   /** ADM2-14 (a): her recorded contract end within the next 14 days (null otherwise). */
   contractEnd?: MyContractEnd | null;
+  /** TEAM-DEGRADE 1 (ADR-265): that read failed. Each says so in one line, without a reload: it could take away a day she is typing. */
+  unexportedFailed?: boolean;
+  contractEndFailed?: boolean;
 };
 
 const primary = "min-h-11 rounded-lg bg-emerald-800 px-4 text-sm font-bold text-white disabled:opacity-60";
@@ -161,14 +166,15 @@ function Question<T extends Row>({ legend, value, onChange, empty, withKind }: {
   );
 }
 
-function DayForm({ day, proposal, versions }: Pick<Props, "day" | "proposal" | "versions">) {
+/** Offered only when `dayFormMissing` is empty: `proposal` is null only for a day with a confirmed version, which the form starts from. */
+function DayForm({ day, proposal, versions }: Pick<Props, "day" | "proposal"> & { versions: DayVersion[] }) {
   const router = useRouter();
   const latest = versions[0];
-  const [d, setD] = useState(() => draftFrom(proposal, latest));
+  const [d, setD] = useState(() => draftFrom(proposal ?? [], latest));
   const [correcting, setCorrecting] = useState(!latest);
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const marks = proposal.filter((p) => p.kind === "report_signed");
+  const marks = (proposal ?? []).filter((p) => p.kind === "report_signed");
   const open = openQuestions(d);
   const set = (patch: Partial<typeof d>) => setD((x) => ({ ...x, ...patch }));
   // A changed clock time is read on the day, or on the next day when it lies before the day's start (night shift).
@@ -185,7 +191,7 @@ function DayForm({ day, proposal, versions }: Pick<Props, "day" | "proposal" | "
     <div className="grid gap-4">
       <section aria-label="Vorschlag aus deinen Einsätzen" className="grid gap-2 rounded-2xl border border-stone-300 bg-white p-4">
         <h2 className="font-bold">{latest && !correcting ? `Bestätigt (Fassung ${latest.version})` : "Vorschlag aus deinen Einsätzen"}</h2>
-        {d.segments.length === 0 && <p className="text-sm text-stone-700">Keine Einsatzzeiten an diesem Tag.</p>}
+        {proposal && d.segments.length === 0 && <p className="text-sm text-stone-700">Keine Einsatzzeiten an diesem Tag.</p>}
         <ol className="grid gap-2">
           {d.segments.map((s, i) => (
             <li key={i} className="grid grid-cols-[1fr_auto_auto] items-center gap-2 text-sm" aria-label={`Abschnitt ${i + 1}: ${KIND_LABEL[s.kind]}`}>
@@ -208,6 +214,10 @@ function DayForm({ day, proposal, versions }: Pick<Props, "day" | "proposal" | "
             </li>
           ))}
         </ol>
+        {!proposal && (
+          // No reload while she corrects: if the second read failed too, it could take the form with her entries away.
+          <NotLoaded testId="work-proposal-unavailable" lines={[PROPOSAL_NOT_LOADED_CONFIRMED]} reload={!correcting} />
+        )}
         {marks.map((m) => (
           <p key={m.seq} className="text-xs text-stone-700">
             {KIND_LABEL.report_signed} um {hhmm(m.starts_at)}. Später geschriebene Berichtszeit als «Administration» eintragen.
@@ -280,7 +290,7 @@ function DayForm({ day, proposal, versions }: Pick<Props, "day" | "proposal" | "
   );
 }
 
-function Export({ day, unexported }: { day: string; unexported: number | null }) {
+function Export({ day, unexported, failed = false }: { day: string; unexported: number | null; failed?: boolean }) {
   const [month, setMonth] = useState(monthOf(day));
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
@@ -288,6 +298,7 @@ function Export({ day, unexported }: { day: string; unexported: number | null })
     <section aria-label="Monat exportieren" className="grid gap-2 rounded-2xl border border-stone-300 bg-white p-4">
       <h2 className="font-bold">Monat exportieren</h2>
       <p className="text-sm text-stone-700">Nur bestätigte Tage. Die Datei enthält keine Klient:innen, Einsätze oder Notizen.</p>
+      {failed && <NotLoaded testId="unexported-unavailable" reload={false} lines={[UNEXPORTED_NOT_LOADED]} />}
       {unexportedText(unexported) && (
         // WORK1-C3 (d): her own count, with a prompt to export (nothing is exported on her behalf).
         <p data-testid="unexported-days" className={unexported ? "text-sm font-semibold text-amber-900" : "text-sm text-stone-700"}>
@@ -320,20 +331,26 @@ function Export({ day, unexported }: { day: string; unexported: number | null })
 }
 
 export default function WorkClient(props: Props) {
+  const missing = dayFormMissing(props.proposal, props.versions);
   return (
     <div className="min-h-screen bg-stone-100 text-emerald-950">
       <Header {...props} />
       <main className="mx-auto grid max-w-xl gap-4 px-4 py-4">
+        {props.contractEndFailed && <NotLoaded testId="contract-end-unavailable" reload={false} lines={[MY_CONTRACT_END_NOT_LOADED]} />}
         {props.contractEnd && (
           // ADM2-14 (a): the date her access ends; the count and the export prompt stay in "Monat exportieren".
           <p role="status" data-testid="contract-end-notice" className="rounded-2xl border-2 border-amber-500 bg-amber-50 p-4 text-sm font-semibold text-amber-950">
             {myContractEndText(props.contractEnd)}
           </p>
         )}
-        {props.acknowledged ? (
+        {props.acknowledged === null ? (
+          <NotLoaded testId="work-day-unavailable" lines={[DAY_NOT_LOADED]} />
+        ) : props.acknowledged ? (
           <>
-            <DayForm day={props.day} proposal={props.proposal} versions={props.versions} />
-            <Export day={props.day} unexported={props.unexported} />
+            {props.versions && missing.length === 0
+              ? <DayForm day={props.day} proposal={props.proposal} versions={props.versions} />
+              : <NotLoaded testId="work-day-unavailable" lines={missing} />}
+            <Export day={props.day} unexported={props.unexported} failed={props.unexportedFailed} />
           </>
         ) : (
           <Notice />

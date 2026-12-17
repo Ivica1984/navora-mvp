@@ -2,13 +2,15 @@
 
 /** Routes reachable without a session. Everything else requires sign-in. */
 // SIG2 (ADR-076): the service worker script (no data) and the sender's entry point (bearer secret, no session).
-// Q1 (a), ADR-220: /api/version (commit and migration number only, no data).
+// Q1 (a), ADR-220: /api/version (commit, migration number, report draft mode and process start time only, no data).
 const PUBLIC_PATHS: ReadonlySet<string> = new Set(["/login", "/sw.js", "/api/push/dispatch", "/api/version"]);
 
 export const LOGIN_PATH = "/login";
 export const HOME_PATH = "/operations";
 /** The nurse's day view (F1). */
 export const FIELD_PATH = "/field";
+/** SIGN-IN-WAIT: signed in, but her start page is not known. Needs a session like every route that is not public. */
+export const START_PATH = "/start";
 
 /**
  * Landing page after sign-in, derived from the user's organisation roles

@@ -11,6 +11,7 @@ import {
   type Decision, type ObjectionReason, type TeamProposal,
 } from "@/features/admission/rules";
 import { QUALIFICATION_LABEL } from "@/features/team/rules";
+import { SIDE_LIST_NAME } from "@/features/team/side-lists";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 
 const field = "min-h-11 rounded-lg border border-stone-300 bg-white px-2";
@@ -20,8 +21,8 @@ const secondary = "min-h-11 rounded-lg border border-stone-400 bg-white px-3 tex
 export default function AdmissionSection({ views }: { views: TeamAdmissionView[] }) {
   if (views.length === 0) return null;
   return (
-    <section aria-label="Aufnahme ins Team" className="mt-6 grid gap-3">
-      <h2 className="text-lg font-bold">Aufnahme ins Team</h2>
+    <section aria-label={SIDE_LIST_NAME.admissions} className="mt-6 grid gap-3">
+      <h2 className="text-lg font-bold">{SIDE_LIST_NAME.admissions}</h2>
       {views.map((v) => <TeamAdmission key={v.teamId} view={v} showTeam={views.length > 1} />)}
     </section>
   );

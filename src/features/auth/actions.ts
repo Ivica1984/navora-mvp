@@ -1,10 +1,10 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { LOGIN_PATH } from "@/lib/auth/paths";
-import { resolveHomePath } from "@/lib/auth/home";
+import { LOGIN_PATH, START_PATH } from "@/lib/auth/paths";
+import { resolveStartPath } from "@/lib/auth/home";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { SIGN_IN_FAILED, signInSchema, type SignInState } from "./schema";
+import { SIGN_IN_FAILED, signInSchema, type SignInState, type StartState } from "./schema";
 import { errorFields, logEvent } from "@/lib/log";
 
 export async function signIn(
@@ -29,14 +29,17 @@ export async function signIn(
     return { error: SIGN_IN_FAILED };
   }
 
-  // ADM1: open invitations for this (confirmed) e-mail become memberships on sign-in.
-  // Never blocks the sign-in; the database matches the e-mail itself.
-  const accepted = await supabase.rpc("accept_my_invitations");
-  if (accepted.error) logEvent("warn", "auth.accept_invitations_failed", errorFields(accepted.error));
-
   // Destination comes from the user's roles in the database, never from the
   // request: no user-controlled redirect target (no open redirect).
-  redirect(await resolveHomePath(supabase));
+  // SIGN-IN-WAIT: with a time limit, and never a guessed page.
+  redirect(await resolveStartPath(supabase));
+}
+
+/** «Erneut laden» on /start: both steps again. Without a session the database refuses and the next page asks for one. */
+export async function loadStartAgain(previous: StartState): Promise<StartState> {
+  const path = await resolveStartPath(await createSupabaseServerClient());
+  if (path === START_PATH) return { failed: previous.failed + 1 };
+  redirect(path);
 }
 
 export async function signOut(): Promise<void> {

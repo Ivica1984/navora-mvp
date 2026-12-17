@@ -132,7 +132,8 @@
         "and q.starts_at < o.ends_at and q.ends_at > o.starts_at",
         "between o.starts_at - interval '32 hours' and o.ends_at + interval '6 hours'",
         "private.qual_evidence_state_of(ev, o.organization_id, p_user_id, 'grade', o.ends_at)",
-        "private.member_activity_ok_on(ev, p_version"
+        "private.member_activity_ok_on(ev, p_version",
+        "private.member_contract_rows(array[p_user_id])"
       ],
       "note": [
         "FIELD-57014d D2 (b): the body of order_member_step (AUT-385, one body); guards moved here from the wrapper."
@@ -196,7 +197,9 @@
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "begin_command",
-        "member_take_window"
+        "member_take_window",
+        "private.lock_case_pause(",
+        "private.case_pause_on("
       ]
     },
     {
@@ -238,7 +241,8 @@
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''",
-        "begin_command"
+        "begin_command",
+        "private.lock_member_commitments("
       ]
     },
     {
@@ -340,7 +344,8 @@
         "begin_command('end_member_access'",
         "private.audit_command(",
         "LEAVE1-C3",
-        "WORK1-C3"
+        "WORK1-C3",
+        "private.lock_member_commitments("
       ]
     },
     {
@@ -856,7 +861,8 @@
         "clock as materialized (select private.now() as now_)",
         "mine as materialized (",
         "facts as materialized (",
-        "private.order_member_step_on(p.id, f.team_id, (select auth.uid())"
+        "private.order_member_step_on(p.id, f.team_id, (select auth.uid())",
+        "private.member_contract_rows("
       ]
     },
     {
@@ -871,7 +877,7 @@
         "t.acknowledged_at is not null",
         "t.released_at is null",
         "q.id <> o.id",
-        "private.order_member_step_on(p_order_id, p_team_id, m.user_id, p_ev, p_version) = 4"
+        "private.order_member_step_on(p_order_id, p_team_id, m.user_id, p_ev, p_version, p_contracts) = 4"
       ]
     },
     {
@@ -1106,6 +1112,16 @@
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''"
+      ]
+    },
+    {
+      "name": "public.my_assessments_to_confirm",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "access_ended",
+        "LEAVE1-3",
+        "r.assessor_id = (select auth.uid())"
       ]
     },
     {
@@ -1432,6 +1448,7 @@
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "x.order_take_id is null",
+        "order by x.visit_date, x.time_start, x.id",
         "for update",
         "'released'"
       ]
@@ -1957,7 +1974,8 @@
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "access_ended",
-        "LEAVE1-3"
+        "LEAVE1-3",
+        "v.responsible_user_id = (select auth.uid())"
       ]
     },
     {
@@ -1995,6 +2013,167 @@
         "SET search_path TO ''",
         "x.team_id is distinct from p_team",
         "(x.responsible_user_id = p_user or x.covered_by = p_user)"
+      ]
+    },
+    {
+      "name": "private.order_in_contract",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.adm2_in_contract"
+      ]
+    },
+    {
+      "name": "private.contract_end_takes",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.take_visit_under_way"
+      ]
+    },
+    {
+      "name": "private.recheck_contract_end_members",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.recheck_member_takes"
+      ]
+    },
+    {
+      "name": "public.set_member_contract_end",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "begin_command",
+        "access_ended",
+        "private.leave1_org_for",
+        "has_planned_visits",
+        "confirm_shifts",
+        "audit_command",
+        "change_log",
+        "private.lock_member_commitments("
+      ]
+    },
+    {
+      "name": "private.member_contract_rows",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''"
+      ]
+    },
+    {
+      "name": "private.lock_member_commitments",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "order by p.starts_at, p.id",
+        "order by v.visit_date, v.time_start, v.id",
+        "order_take_member:"
+      ]
+    },
+    {
+      "name": "public.remove_team_member",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "begin_command('remove_team_member'",
+        "private.is_org_admin(org)",
+        "has_visit_in_progress",
+        "has_unsigned_reports",
+        "private.release_member_visits",
+        "private.lock_member_commitments("
+      ]
+    },
+    {
+      "name": "public.close_case",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "begin_command('close_case'",
+        "private.case_for_team_or_ops(",
+        "private.lock_case_pause(",
+        "order by v.visit_date, v.time_start, v.id",
+        "order_take_member:"
+      ]
+    },
+    {
+      "name": "private.handover_rule",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "STABLE",
+        "private.visit_performer(",
+        "public.team_memberships"
+      ]
+    },
+    {
+      "name": "private.handover_entries",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "STABLE",
+        "public.organization_memberships",
+        "public.team_memberships",
+        "private.access_ended(",
+        "private.handover_rule("
+      ]
+    },
+    {
+      "name": "private.record_handover_shown",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.user_in_team(",
+        "private.handover_rule(",
+        "private.handover_entries("
+      ]
+    },
+    {
+      "name": "public.pause_case",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "begin_command('pause_case'",
+        "private.case_for_team_or_ops(",
+        "private.lock_case_pause("
+      ]
+    },
+    {
+      "name": "private.lock_case_pause",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "pg_advisory_xact_lock_shared(",
+        "case_pause:"
+      ]
+    },
+    {
+      "name": "private.case_pause_end",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "STABLE",
+        "pause_extended"
+      ]
+    },
+    {
+      "name": "private.case_pause_on",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "STABLE",
+        "private.case_pause_end(",
+        "private.case_readiness("
+      ]
+    },
+    {
+      "name": "public.extend_pause",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "begin_command('extend_pause'",
+        "private.case_for_team_or_ops(",
+        "private.lock_case_pause("
       ]
     }
   ]

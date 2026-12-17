@@ -2,8 +2,8 @@
 -- ship the whole file in a new migration (node scripts/fn-source.mjs migration private.order_member_step_on). No text patch.
 -- FIELD-57014d D2 (b): the body of order_member_step (AUT-385, one body); guards moved here from the wrapper.
 
--- private.order_member_step_on(p_order_id uuid, p_team_id uuid, p_user_id uuid, p_ev member_qualification_evidence[], p_version text)
-CREATE OR REPLACE FUNCTION private.order_member_step_on(p_order_id uuid, p_team_id uuid, p_user_id uuid, p_ev member_qualification_evidence[], p_version text)
+-- private.order_member_step_on(p_order_id uuid, p_team_id uuid, p_user_id uuid, p_ev member_qualification_evidence[], p_version text, p_contracts member_contract_events[])
+CREATE OR REPLACE FUNCTION private.order_member_step_on(p_order_id uuid, p_team_id uuid, p_user_id uuid, p_ev member_qualification_evidence[], p_version text, p_contracts member_contract_events[] DEFAULT NULL::member_contract_events[])
  RETURNS integer
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
@@ -14,6 +14,8 @@ declare
   g    record;
   kind text;
   ev   public.member_qualification_evidence[];
+  d1   date;
+  d2   date;
 begin
   -- FIELD-57014d D2 (b): THE eligibility rule (BK-b2, CGR-204 (a), ADR-196; AUT-385: one body). The member's
   -- qualification facts come from the reader, read once per call: p_ev (all her evidence rows, private.member_qual_rows)
@@ -33,6 +35,17 @@ begin
   if not private.member_activity_ok_on(ev, p_version, o.organization_id, p_user_id, kind, o.grade, o.activity_tags,
                                        o.required_tags, o.ends_at) then
     return 2;
+  end if;
+
+  -- CONTRACT-END-COVER (AUT-389, ADM2-11): every visit block starts on a day of her recorded contract; the same answer
+  -- as private.order_in_contract (pgTAP 240 I). The current contracts come from the reader, read once per member and call
+  -- (p_contracts, private.member_contract_rows; null = read here).
+  d1 := private.at_zurich(o.starts_at)::date;
+  d2 := coalesce(private.at_zurich(o.pause_ends_at)::date, d1);
+  if exists (select 1 from unnest(coalesce(p_contracts, private.member_contract_rows(array[p_user_id]))) c
+             where c.user_id = p_user_id and c.organization_id = o.organization_id
+               and (d1 < c.start_date or d2 > c.end_date)) then
+    return 3;
   end if;
 
   -- Availability for the whole slot [start, end): her absences in any team, her open visits, and (BK-c1, AUT-130,
@@ -81,5 +94,5 @@ begin
 end;
 $function$;
 
-revoke all on function private.order_member_step_on(p_order_id uuid, p_team_id uuid, p_user_id uuid, p_ev member_qualification_evidence[], p_version text) from public, anon, authenticated, service_role;
-comment on function private.order_member_step_on(p_order_id uuid, p_team_id uuid, p_user_id uuid, p_ev member_qualification_evidence[], p_version text) is 'FIELD-57014d D2 (b): THE eligibility rule (BK-b2 / CGR-204 (a) / ADR-196, 0133, BK-c1 0135): how far one member gets for one order (0 not active, 1 level, 2 activity, 3 availability for the whole slot incl. a live take of another overlapping order (AUT-130, CGR-224), 4 eligible), on qualification facts read once per reader call (null = read here). private.order_member_step is its wrapper. Private.';
+revoke all on function private.order_member_step_on(p_order_id uuid, p_team_id uuid, p_user_id uuid, p_ev member_qualification_evidence[], p_version text, p_contracts member_contract_events[]) from public, anon, authenticated, service_role;
+comment on function private.order_member_step_on(p_order_id uuid, p_team_id uuid, p_user_id uuid, p_ev member_qualification_evidence[], p_version text, p_contracts member_contract_events[]) is 'FIELD-57014d D2 (b): THE eligibility rule (BK-b2 / CGR-204 (a) / ADR-196, 0133, BK-c1 0135): how far one member gets for one order (0 not active, 1 level, 2 activity, 3 availability for the whole slot incl. a live take of another overlapping order (AUT-130, CGR-224) and the recorded contract (CONTRACT-END-COVER), 4 eligible), on qualification facts read once per reader call (null = read here). private.order_member_step is its wrapper. Private.';

@@ -10,6 +10,7 @@ import { fieldStateKey, runFieldStep, type FieldStepKind, type StepInterruption 
 import InterruptedAlert from "./interrupted-alert";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
+import { UnsentForm, useUnsent } from "@/lib/ui/unsent-text";
 
 /** AUT-256 / FIELD-ERR-F2: submit without a form action, so a throw or refusal never resets the typed text. */
 const onSubmitForm = (handle: (form: FormData) => void) => (event: React.FormEvent<HTMLFormElement>) => {
@@ -37,7 +38,13 @@ export default function QualitySection({
   onHoldClosed?: () => void;
 }) {
   const router = useRouter();
-  const [mode, setMode] = useState<"idle" | "event" | "hold">("idle");
+  // FIELD-TEXT-KEEP: a form she had open when the error page came opens again, where its act is still offered.
+  const unsent = useUnsent();
+  const [mode, setMode] = useState<"idle" | "event" | "hold">(() => {
+    if (types.length > 0 && unsent.held("quality-event")) return "event";
+    const held = items.some((i) => i.kind === "hold" && i.status === "open");
+    return !held && unsent.held("quality-hold") ? "hold" : "idle";
+  });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const events = items.filter((i) => i.kind === "event");
@@ -112,16 +119,18 @@ export default function QualitySection({
             </button>
           </div>
         ) : (
-          <form method="post"
+          <UnsentForm method="post"
+            place="quality-event"
+            field="Notiz zum Ereignis"
             onSubmit={onSubmitForm((form) =>
               void run("quality_event", () =>
-                recordQualityEvent({
+                unsent.send("quality-event", () => recordQualityEvent({
                   visitId,
                   typeCode: String(form.get("type") ?? ""),
                   severity: String(form.get("severity") ?? ""),
                   note: String(form.get("note") ?? ""),
                   idempotencyKey: crypto.randomUUID(),
-                }),
+                })),
               ),
             )}
             className="grid gap-2"
@@ -147,15 +156,17 @@ export default function QualitySection({
               <textarea name="note" maxLength={2000} rows={2} className="rounded-lg border border-stone-300 bg-white p-2" />
             </label>
             <FormButtons pending={pending} blocked={guard.blocked} describedBy={guard.describedBy} label="Ereignis speichern" onCancel={() => setMode("idle")} />
-          </form>
+          </UnsentForm>
         ))}
 
       {showHold && (
-        <form method="post"
+        <UnsentForm method="post"
+          place="quality-hold"
+          field="Begründung für die Abrechnungssperre"
           aria-label="Abrechnungssperre setzen"
           ref={scrollNear}
           onSubmit={onSubmitForm((form) =>
-            void run("quality_hold", () => setQualityHold({ visitId, reason: String(form.get("reason") ?? ""), idempotencyKey: crypto.randomUUID() })),
+            void run("quality_hold", () => unsent.send("quality-hold", () => setQualityHold({ visitId, reason: String(form.get("reason") ?? ""), idempotencyKey: crypto.randomUUID() }))),
           )}
           className="grid gap-2"
         >
@@ -166,7 +177,7 @@ export default function QualitySection({
           </label>
           <FormButtons pending={pending} blocked={guard.blocked} describedBy={guard.describedBy} label="Sperre setzen" onCancel={closeHold} />
           <p className="text-xs text-secondary">{HOLD_MEANING} Aufheben: Coach oder Admin, mit Begründung.</p>
-        </form>
+        </UnsentForm>
       )}
     </section>
   );
@@ -193,7 +204,9 @@ function EventRow({
   describedBy?: string;
 }) {
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
-  const [closing, setClosing] = useState(false);
+  const unsent = useUnsent();
+  const place = `quality-close:${event.id}`;
+  const [closing, setClosing] = useState(() => event.status !== "closed" && unsent.held(place) !== null);
   return (
     <div data-testid="quality-event" className={`rounded-lg p-2 ${isSerious(event.severity) ? "bg-rose-50" : "bg-stone-50"}`}>
       <p>
@@ -221,10 +234,12 @@ function EventRow({
         </div>
       )}
       {closing && (
-        <form method="post"
+        <UnsentForm method="post"
+          place={place}
+          field="Abschlussnotiz"
           onSubmit={onSubmitForm((form) =>
             onRun("quality_status", () =>
-              setQualityEventStatus({ eventId: event.id, status: "closed", note: String(form.get("note") ?? ""), idempotencyKey: crypto.randomUUID() }),
+              unsent.send(place, () => setQualityEventStatus({ eventId: event.id, status: "closed", note: String(form.get("note") ?? ""), idempotencyKey: crypto.randomUUID() })),
             ),
           )}
           className="mt-1 grid gap-1"
@@ -234,7 +249,7 @@ function EventRow({
             <textarea name="note" required minLength={3} maxLength={1000} rows={2} className="rounded-lg border border-stone-300 bg-white p-2" />
           </label>
           <FormButtons pending={pending} blocked={blocked} describedBy={describedBy} label="Ereignis abschliessen" onCancel={() => setClosing(false)} />
-        </form>
+        </UnsentForm>
       )}
     </div>
   );

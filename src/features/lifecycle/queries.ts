@@ -8,12 +8,12 @@ export type CaseLifecycle = Database["public"]["Functions"]["team_case_lifecycle
 export type VisitStatusNote = Database["public"]["Functions"]["field_visit_status_notes"]["Returns"][number];
 
 /** C1: lifecycle of the caller's teams' cases, including paused and closed ones (migration 0024). */
-export async function getCaseLifecycle(): Promise<CaseLifecycle[]> {
+export async function getCaseLifecycle(): Promise<CaseLifecycle[] | null> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.rpc("team_case_lifecycle");
   if (error) {
     logEvent("error", "lifecycle.load_failed", errorFields(error));
-    throw new Error("Fallstatus konnte nicht geladen werden.");
+    return null; // TEAM-DEGRADE 2: every case card of /team and its list of closed cases say so
   }
   return data ?? [];
 }

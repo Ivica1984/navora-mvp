@@ -3,14 +3,14 @@
 
 -- private.take_visit_places(p_from date, p_to date)
 CREATE OR REPLACE FUNCTION private.take_visit_places(p_from date, p_to date)
- RETURNS TABLE(visit_id uuid, postcode text, city text)
+ RETURNS TABLE(visit_id uuid, postcode text, city text, end_reason text)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
   -- FIELD-57014c-C4 (BK-E1B): postcode and city of the order behind each take visit of the caller in [p_from, p_to],
   -- read once per call; the LEAVE1-3 check runs once (initplan), not once per visit. No row for anyone else.
-  select v.id, q.postcode, q.city
+  select v.id, q.postcode, q.city, v.system_end_reason  -- CONTRACT-END-COVER: the stored end reason, to its named member only
   from public.care_visits v
   join public.order_takes k on k.id = v.order_take_id
   join public.partner_requests q on q.id = k.order_id

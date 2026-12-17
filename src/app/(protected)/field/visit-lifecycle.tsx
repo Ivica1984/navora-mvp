@@ -17,6 +17,7 @@ import InterruptionFollowupForm from "@/components/lifecycle/InterruptionFollowu
 import { fieldStateKey, runFieldStep, type FieldStepKind, type StepInterruption } from "@/features/field/action-failure";
 import InterruptedAlert from "./interrupted-alert";
 import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
+import { UnsentForm, heldText, useUnsent } from "@/lib/ui/unsent-text";
 
 /**
  * C1 on the /field card: cancel before start, record a no-show after arrival, and its outcome.
@@ -31,7 +32,14 @@ export default function VisitLifecycle({ visitId, status, notes, afterToday = fa
   cancelRequested?: boolean; onCancelClosed?: () => void;
 }) {
   const router = useRouter();
-  const [mode, setMode] = useState<"idle" | "cancel" | "no_show" | "outcome" | "interrupt">("idle");
+  // FIELD-TEXT-KEEP: a form she had open when the error page came opens again, only where its act is still offered.
+  const unsent = useUnsent();
+  const [mode, setMode] = useState<"idle" | "cancel" | "no_show" | "outcome" | "interrupt">(() => {
+    if ((status === "planned" || status === "on_the_way") && unsent.held("cancel")) return "cancel";
+    if (status === "on_the_way" && !afterToday && unsent.held("no-show")) return "no_show";
+    if (status === "no_show" && !notes.some((n) => n.kind === "no_show_outcome") && unsent.held("no-show-outcome")) return "outcome";
+    return canEndNotCompleted(status) && !afterToday && unsent.held("interrupt") ? "interrupt" : "idle";
+  });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const cancelled = notes.find((n) => n.kind === "cancelled");
@@ -144,11 +152,12 @@ export default function VisitLifecycle({ visitId, status, notes, afterToday = fa
         <div role="group" aria-label="Einsatz absagen" ref={scrollNear} className="grid gap-2">
         <p data-testid="more-consequence" className="font-semibold">{CANCEL_CONSEQUENCE}</p>
         <ReasonForm
+          place="cancel" field="Notiz zur Absage"
           title="Grund der Absage" reasons={CANCEL_REASONS} pending={pending} submitLabel="Absage speichern" onCancel={closeCancel}
           onSubmit={(code, note) => {
             const problem = reasonError(code, note, CANCEL_REASONS);
             if (problem) return setError(problem);
-            void run("cancel", () => cancelVisit({ visitId, reasonCode: code, note, idempotencyKey: crypto.randomUUID() }));
+            void run("cancel", () => unsent.send("cancel", () => cancelVisit({ visitId, reasonCode: code, note, idempotencyKey: crypto.randomUUID() })));
           }}
         />
         </div>
@@ -157,25 +166,28 @@ export default function VisitLifecycle({ visitId, status, notes, afterToday = fa
         <div role="form" aria-label="Einsatz nicht abgeschlossen beenden" className="grid gap-2">
           <p className="text-xs text-amber-900">{INTERRUPT_NOTICE}</p>
           <ReasonForm
+            place="interrupt" field="Notiz zum nicht abgeschlossenen Einsatz"
             title="Warum endet der Einsatz?" reasons={INTERRUPT_REASONS} pending={pending} submitLabel="Nicht abgeschlossen speichern"
             onCancel={() => setMode("idle")}
             onSubmit={(code, note) => {
               const problem = reasonError(code, note, INTERRUPT_REASONS);
               if (problem) return setError(problem);
-              void run("end_not_completed", () => endVisitNotCompleted({ visitId, reasonCode: code, note, idempotencyKey: crypto.randomUUID() }));
+              void run("end_not_completed", () => unsent.send("interrupt", () => endVisitNotCompleted({ visitId, reasonCode: code, note, idempotencyKey: crypto.randomUUID() })));
             }}
           />
         </div>
       )}
       {mode === "no_show" && (
-        <form method="post"
+        <UnsentForm method="post"
+          place="no-show"
+          field="Was ist passiert?"
           onSubmit={(e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
             // DOOR1-5: "an der Tür: ja/nein" is required (the database refuses a no-show without it).
             const door = String(f.get("at_door") ?? "");
             if (door !== "yes" && door !== "no") return setError("Bitte angeben, ob du an der Tür warst.");
-            void run("no_show", () => recordNoShow({ visitId, atDoor: door === "yes", note: String(f.get("note") ?? ""), idempotencyKey: crypto.randomUUID() }));
+            void run("no_show", () => unsent.send("no-show", () => recordNoShow({ visitId, atDoor: door === "yes", note: String(f.get("note") ?? ""), idempotencyKey: crypto.randomUUID() })));
           }}
           className="grid gap-2"
         >
@@ -194,7 +206,7 @@ export default function VisitLifecycle({ visitId, status, notes, afterToday = fa
           </label>
           <p className="text-xs text-rose-900">{NO_SHOW_NOTICE}</p>
           <Buttons pending={pending} label="Nichtantreffen melden" onCancel={() => setMode("idle")} />
-        </form>
+        </UnsentForm>
       )}
       {mode === "outcome" && (
         <OutcomeForm
@@ -202,7 +214,7 @@ export default function VisitLifecycle({ visitId, status, notes, afterToday = fa
           onSubmit={(code, note, basis) => {
             const problem = outcomeError(code, note, basis);
             if (problem) return setError(problem);
-            void run("no_show_outcome", () => recordNoShowOutcome({ visitId, outcome: code, note, basis, idempotencyKey: crypto.randomUUID() }));
+            void run("no_show_outcome", () => unsent.send("no-show-outcome", () => recordNoShowOutcome({ visitId, outcome: code, note, basis, idempotencyKey: crypto.randomUUID() })));
           }}
         />
       )}
@@ -219,11 +231,14 @@ function scrollNear(el: HTMLElement | null) {
 function OutcomeForm({ pending, onSubmit, onCancel }: {
   pending: boolean; onSubmit: (code: string, note: string, basis: string | null) => void; onCancel: () => void;
 }) {
-  const [code, setCode] = useState("");
+  const unsent = useUnsent();
+  const [code, setCode] = useState(() => heldText(unsent.held("no-show-outcome"), "code") ?? "");
   const needsBasis = outcomeNeedsBasis(code);
   return (
     // AUT-256 / FIELD-ERR-F2: no form action, so a throw or refusal never resets the typed note.
-    <form method="post"
+    <UnsentForm method="post"
+      place="no-show-outcome"
+      field="Notiz zum Ergebnis"
       onSubmit={(e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
@@ -253,17 +268,21 @@ function OutcomeForm({ pending, onSubmit, onCancel }: {
         <textarea name="note" maxLength={1000} rows={2} className="rounded-lg border border-stone-300 bg-white p-2" />
       </label>
       <Buttons pending={pending} label="Ergebnis speichern" onCancel={onCancel} />
-    </form>
+    </UnsentForm>
   );
 }
 
-function ReasonForm({ title, reasons, pending, submitLabel, onSubmit, onCancel, noteRequired = false }: {
+function ReasonForm({ place, field, title, reasons, pending, submitLabel, onSubmit, onCancel, noteRequired = false }: {
+  /** FIELD-TEXT-KEEP: which form of the visit this is, and the name of its text. */
+  place: string; field: string;
   title: string; reasons: readonly string[]; pending: boolean; submitLabel: string; noteRequired?: boolean;
   onSubmit: (code: string, note: string) => void; onCancel: () => void;
 }) {
   return (
     // AUT-256 / FIELD-ERR-F2: no form action, so a throw or refusal never resets the chosen reason and the typed note.
-    <form method="post"
+    <UnsentForm method="post"
+      place={place}
+      field={field}
       onSubmit={(e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
@@ -283,7 +302,7 @@ function ReasonForm({ title, reasons, pending, submitLabel, onSubmit, onCancel, 
         <textarea name="note" maxLength={1000} rows={2} className="rounded-lg border border-stone-300 bg-white p-2" />
       </label>
       <Buttons pending={pending} label={submitLabel} onCancel={onCancel} />
-    </form>
+    </UnsentForm>
   );
 }
 

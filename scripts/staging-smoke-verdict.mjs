@@ -46,10 +46,15 @@
 // `host-not-ready`: no click path ran, job failure, never green, never full, and it counts as no R6 window. It
 // outranks every other state, because no evidence about any path exists. Without the input (older callers, the
 // existing unit cases) the table is unchanged.
+// SMK-RESTART-NAME (approved by `po` 2026-12-16 on #2623): the result line also says whether the app instance was
+// replaced while the paths ran (start time of the process on /api/version: STARTED_BEFORE, STARTED_AFTER, and
+// STARTED_END after a rerun). It only names: `verdict()` does not know these values, so no state, rerun, full or exit
+// code can depend on them. An unreadable value is said as such, never as «no restart».
 import { appendFileSync, readFileSync } from "node:fs";
 
 export const LAST_RUN = "test-results/staging-smoke/.last-run.json";
 const SHA = /^[0-9a-f]{7,40}$/;
+const STARTED = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 
 /** Number of tests Playwright would rerun with --last-failed, or null when the file is missing or malformed. */
 export function countFailed(json) {
@@ -64,6 +69,25 @@ export function countFailed(json) {
 /** A proven deploy change: both commits read from /api/version, well-formed, and different. */
 export function deployChanged(before, after) {
   return SHA.test(before ?? "") && SHA.test(after ?? "") && before !== after;
+}
+
+/**
+ * SMK-RESTART-NAME: one sentence about the app instance, for the result line only.
+ * @param {{ startBefore?: string, startAfter?: string, startEnd?: string, rerun?: boolean, before?: string, after?: string }} input
+ *   startEnd is read only after a rerun; before/after are the commits Render served.
+ * @returns {string}
+ */
+export function instanceNote({ startBefore = "", startAfter = "", startEnd = "", rerun = false, before = "", after = "" }) {
+  const readings = [["vor den Pfaden", startBefore], ["nach den Pfaden", startAfter]];
+  if (rerun) readings.push(["nach der Wiederholung", startEnd]);
+  const starts = [...new Set(readings.map(([, v]) => v).filter((v) => STARTED.test(v)))];
+  const unread = readings.filter(([, v]) => !STARTED.test(v)).map(([when]) => when);
+  const gap = unread.length ? `Startzeit der App-Instanz nicht lesbar (${unread.join(", ")}): ein Neustart ist nicht ausgeschlossen` : "";
+  if (starts.length > 1) {
+    const deploy = deployChanged(before, after) ? "mit Deploy in dieser Zeit" : SHA.test(before) && before === after ? "ohne Deploy" : "Deploy unbekannt";
+    return `App-Instanz während der Pfade gewechselt (${deploy}; Start ${starts.join(" → ")})${gap ? `. ${gap}` : ""}`;
+  }
+  return gap || `App-Instanz während der Pfade nicht gewechselt (Start ${starts[0]})`;
 }
 
 const ran = (outcome) => outcome === "success" || outcome === "failure" || outcome === "cancelled";
@@ -242,8 +266,15 @@ function main(args) {
   const full = v.full ? "yes" : "no";
   const rerunPaths = list(e.RERUN_PATHS ?? "");
   const rerunLine = `rerun=${v.rerun ? (rerunPaths.length ? rerunPaths.join(", ") : "unknown paths") : "none"}`;
+  // SMK-RESTART-NAME: only when paths ran; read after the decision, so it cannot change it.
+  const note = v.state !== "host-not-ready" && ran(e.PATHS_OUTCOME ?? "")
+    ? instanceNote({
+        startBefore: e.STARTED_BEFORE, startAfter: e.STARTED_AFTER, startEnd: e.STARTED_END, rerun: ran(e.RERUN_OUTCOME ?? ""),
+        before: e.SERVED_BEFORE, after: e.SERVED_AFTER,
+      })
+    : "";
   const level = !v.green ? "error" : v.rerun || !v.full ? "warning" : "notice";
-  console.log(`::${level} title=staging-smoke verdict::${v.message} (full=${full}; ${rerunLine})`);
+  console.log(`::${level} title=staging-smoke verdict::${v.message} (full=${full}; ${rerunLine})${note ? ` ${note}.` : ""}`);
   if (e.GITHUB_OUTPUT) {
     try {
       appendFileSync(e.GITHUB_OUTPUT, `state=${v.state}\nfull=${full}\n`);
@@ -253,7 +284,7 @@ function main(args) {
   }
   if (e.GITHUB_STEP_SUMMARY) {
     try {
-      appendFileSync(e.GITHUB_STEP_SUMMARY, `### staging-smoke verdict\n\n${v.message}\n\nstate=${v.state}\nfull=${full}\n${rerunLine}\n`);
+      appendFileSync(e.GITHUB_STEP_SUMMARY, `### staging-smoke verdict\n\n${v.message}\n\nstate=${v.state}\nfull=${full}\n${rerunLine}\n${note ? `\n${note}.\n` : ""}`);
     } catch {
       // the summary is a convenience; the log line above carries the verdict
     }

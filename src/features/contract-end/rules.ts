@@ -57,12 +57,58 @@ export function contractEndLine(c: Contract | undefined, today: string): string 
     : `Vertragsende ${dayLabel(c.endDate)} · Zugang endet am ${dayLabel(dayAfter(c.endDate))} ohne weiteren Schritt.`;
 }
 
-/** The success notice after recording the end date (her released visits per team). */
-export function contractEndNotice(released: Record<string, number> | null | undefined, accessEndsOn: string | null): string {
+// CONTRACT-END-COVER (migration 0232): the shifts she took that start after the end date. Date and time only.
+export type AffectedShift = {
+  take_id: string;
+  starts_at: string;
+  ends_at: string;
+  pause_starts_at: string | null;
+  pause_ends_at: string | null;
+};
+
+export function readAffectedShifts(raw: unknown): AffectedShift[] {
+  if (!Array.isArray(raw)) return [];
+  const str = (v: unknown) => (typeof v === "string" ? v : null);
+  return raw.filter(isObj)
+    .filter((x) => typeof x.take_id === "string" && typeof x.starts_at === "string" && typeof x.ends_at === "string")
+    .map((x) => ({
+      take_id: x.take_id as string, starts_at: x.starts_at as string, ends_at: x.ends_at as string,
+      pause_starts_at: str(x.pause_starts_at), pause_ends_at: str(x.pause_ends_at),
+    }));
+}
+
+/** "18:00" of an instant, in Zurich. */
+function zurichTime(iso: string): string {
+  return new Intl.DateTimeFormat("de-CH", { timeZone: "Europe/Zurich", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .format(new Date(iso));
+}
+
+/** "19.11.2026, 22:00–07:00" or, for a split shift, "…, 07:00–11:30 und 16:00–20:00". */
+export function shiftLabel(s: AffectedShift): string {
+  const span = (a: string, b: string) => `${zurichTime(a)}–${zurichTime(b)}`;
+  const times = s.pause_starts_at && s.pause_ends_at
+    ? `${span(s.starts_at, s.pause_starts_at)} und ${span(s.pause_ends_at, s.ends_at)}`
+    : span(s.starts_at, s.ends_at);
+  return `${dayLabel(zurichDay(s.starts_at))}, ${times}`;
+}
+
+/** The consequence sentence of the confirming step. */
+export function confirmShiftsSentence(n: number, changed: boolean): string {
+  const head = changed ? "Die Liste hat sich geändert. " : "";
+  return `${head}Sie hat ${n === 1 ? "eine Schicht" : `${n} Schichten`} nach diesem Tag übernommen. Beim Speichern ${n === 1 ? "wird sie abgegeben" : "werden alle abgegeben"}, und das Angebot geht sofort wieder an alle passenden Teams. Das lässt sich nicht zurücknehmen.`;
+}
+
+/** The success notice after recording the end date (her released shifts and her released visits per team). */
+export function contractEndNotice(
+  released: Record<string, number> | null | undefined, accessEndsOn: string | null, releasedShifts: AffectedShift[] = [],
+): string {
   const n = Object.values(released ?? {}).reduce((a, b) => a + (Number.isInteger(b) ? b : 0), 0);
   const when = accessEndsOn ? ` Ihr Zugang endet am ${dayLabel(accessEndsOn)}.` : "";
-  if (n === 0) return `Vertragsende gespeichert.${when}`;
-  return `Vertragsende gespeichert.${when} ${n === 1 ? "1 geplanter Einsatz nach dem Vertragsende ist" : `${n} geplante Einsätze nach dem Vertragsende sind`} jetzt offen im Team.`;
+  const s = releasedShifts.length;
+  const shifts = s === 0 ? ""
+    : ` ${s === 1 ? "1 übernommene Schicht ist" : `${s} übernommene Schichten sind`} abgegeben und wieder ausgeschrieben: ${releasedShifts.map(shiftLabel).join("; ")}.`;
+  if (n === 0) return `Vertragsende gespeichert.${when}${shifts}`;
+  return `Vertragsende gespeichert.${when}${shifts} ${n === 1 ? "1 geplanter Einsatz nach dem Vertragsende ist" : `${n} geplante Einsätze nach dem Vertragsende sind`} jetzt offen im Team.`;
 }
 
 // ADM2-12 / ADM2-15 (a): the handover list ---------------------------------------------------------------------------------
@@ -147,6 +193,11 @@ export function successorLine(i: SuccessorItem): string {
 }
 
 // ADM2-14 (a): her own notice ----------------------------------------------------------------------------------------------------
+/** TEAM-DEGRADE 1 (ADR-265; `eng` wording, gates `uxa` and `cra`): the contracts or her own contract end could not be read. */
+export const CONTRACTS_NOT_LOADED = "Vertragsenden konnten nicht geladen werden. Ein Zugang kann beendet sein, ohne dass es hier steht.";
+export const CONTRACT_END_NOT_LOADED = "Das Vertragsende konnte nicht geladen werden.";
+export const MY_CONTRACT_END_NOT_LOADED = "Ob dein Vertrag bald endet, konnte nicht geladen werden.";
+
 export type MyContractEnd = { end_date: string; access_ends_on: string };
 
 export function readMyContractEnd(raw: unknown): MyContractEnd | null {

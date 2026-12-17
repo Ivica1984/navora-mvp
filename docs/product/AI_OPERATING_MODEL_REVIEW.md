@@ -1338,6 +1338,64 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Proposed (AUT-387, low):** the same yes/no fact at `accept_cover`, shown to the covering nurse, no refusal. AI1-F1 placed (STR-69 (a)); AUT-344 entry conditions unmet.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**Map v8 and act counts (`aia` 2026-12-15 02:25, review 180):**
+- **Read:** planning and cover agents (night proposal, absence proposal) IMPLEMENTED on `recovery/main`, not accepted; no team-level correction or confirmation figure read yet. No control change.
+- **Proposed (AUT-388, low):** handgrip counts of the planning and cover paths in the `e2e` job on the synthetic seed.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**The hard rule and the contract end (`aia` 2026-12-15 08:21, review 181):**
+- **Read (IMPLEMENTED):** Engine 1 eligibility (`order_member_step_on`) does not compare the shift date with the recorded contract end; a shift stays «gedeckt» past it (AUT-389, high, #2626; reproduced locally on synthetic data).
+- **Control consequence:** Engine 2 may rank only what Engine 1 lets through, so this gap must be closed before any ranking of shift candidates is evaluated; otherwise it would rank people who will have left.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**Takes that exist before the contract rule (`aia` 2026-12-15 14:20, review 182):**
+- **Read:** the brief CONTRACT-END-COVER (PLANNED) closes AUT-389 for contract ends recorded after delivery. Takes past an end recorded earlier need one re-check at delivery (AUT-390, low; local trial on synthetic data).
+- **Control consequence:** when an Engine 1 rule is tightened, the delivery re-checks the existing takes once. Otherwise the stored takes and the rule disagree, and a ranking evaluation on synthetic data would start from a wrong state.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**Taking back an adopted plan (`aia` 2026-12-15 20:20, review 183):**
+- **Read:** a home can adopt a whole month in one action but must remove it shift by shift. A fixed rule can take it back from the stored run record (AUT-391, medium, PROPOSED; local trial on synthetic data).
+- **Control consequence:** whatever adopts many lines at once must also be reversible at once, without touching what a person decided since. A take-back counts in the correction rate of that proposer, per home or team, never per person.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**What an act releases must be named (`aia` 2026-12-16 02:25, review 184):**
+- **Read:** an absence releases the carer's taken shifts and offers them to all suitable teams, but the command answers «0 released» and a withdrawal does not bring them back (AUT-392, medium, PROPOSED; local run on synthetic data).
+- **Control consequence:** when a fixed rule releases or re-offers work because of a person's act, the answer to that act names it. A silent release cannot be corrected, and it also falls out of any later measure of the rule.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**A fact already recorded is not asked again (`aia` 2026-12-16 08:21, review 185):**
+- **Read:** a colleague who joins a second team of the same organisation gets a second contract entry. It replaces the first one and can release her shifts (CGR-366). Joining on the team's decision without a contract entry removes the cause (AUT-393, medium, PROPOSED; local run on synthetic data).
+- **Control consequence:** before a confirmation step is added to an act, check whether the act needs to write that fact at all. A fact the system already holds is neither asked again nor overwritten as a side effect.
+- **Engine 1:** the contract end is now part of the eligibility rule on `recovery/main` (AUT-389, AUT-390 closed). This one precondition for evaluating Engine 2 is met; the others stay open (AUT-344, AUT-345, AUT-352).
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**The system, not the person, recognises a repeat (`aia` 2026-12-16 14:23, review 186):**
+- **Read:** FIELD-TEXT-KEEP brings a report draft back after the error page with her decisions, the source per line and the origin label; signing waits as before. A second save after a lost answer is stored twice in 5 of 9 acts, the input record of the draft among them (AUT-395, medium, PROPOSED; local run on synthetic data).
+- **Control consequence:** every act that stores a person's decision or input carries one key per content. A repeat is recognised, a changed content gets a new key, and the database looks for the key after it holds the lock. Otherwise an input record or a rate can count one act twice.
+- **Correction rate:** not affected today, because the stop rule counts only the latest decision per line. `visit_report_inputs` is not a base for any rate until AUT-395 is closed.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**A failed read is never shown as a fact (`aia` 2026-12-16 20:22, review 187):**
+- **Read:** after one failed read, several pages show the normal empty state. On two of them the person can save it as a record (AUT-397, high, #2712, PROPOSED; local run on synthetic data). The look-back after an AI stop is affected too: the list says «Keine offenen Werte eures Teams auf der Liste.» (AUT-399, read in the code).
+- **Control consequence:** a human control counts only if its list says when it could not be loaded. This covers open suggestions, look-back lines and confirmations. A form whose current content could not be read is not offered.
+- **Later agents:** an input that could not be read is marked as missing, never passed on as «none». Otherwise a draft could state that there was no visit.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**The rule also holds before the first page (`aia` 2026-12-17 02:24, review 188):**
+- **Read:** #2729 (open) makes the look-back after an AI stop say when it could not be loaded, and a unit test guards the read functions in `*queries.ts`. The start page and the menu are not covered: after a failed read a nurse can land on «Ausnahmen» or lose the way to «Dein Team» (AUT-400, medium, PROPOSED; local run on synthetic data).
+- **Control consequence:** open suggestions and look-back lines are reached through the menu. If it could not be read, the page says so. Access stays closed as today.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**An expected date is not a confirmed fact (`aia` 2026-12-17 08:23, review 189):**
+- **Read:** when the expected end of a pause has passed, the next visits are live although nobody confirmed that the client is back (AUT-403, medium, PROPOSED; local run on synthetic data).
+- **Control consequence:** a rule or a later agent that plans, drafts or ranks keeps «expected» and «confirmed» apart. An expected date may lead to a question to a named person. It never changes a case status by itself, and a draft never states it as having happened.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**A question hangs on the fact, not on a record that may be missing (`aia` 2026-12-17 14:24, review 190):**
+- **Read:** after a pause of four weeks or more, no visit exists for the day of return. A question planned «before the first visit» would never come (AUT-404, medium, PROPOSED; local run on synthetic data).
+- **Control consequence:** monitoring by a rule or a later agent starts from the date or the state itself. If the expected record is missing, that is a reason to ask, not silence. An act that changes a plan answers with what comes next.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1519,3 +1577,14 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-14 02:17 | `aia` | §12: block «Gate on one rule body»: `aia-gate: #2558 85191e3b clear` (AUT-385, AUT-383 met on the stable head, close at merge); C4 read without control change, `p_open` containment left with CGR-358. No agent added or removed |
 | 2026-12-14 14:17 | `aia` | §12: block «One rule body merged»: D2 merged (`ccbc0386`), 234 green on the merge commit, 237 green at `67d517c4`; AUT-385, AUT-383 closed. No agent added or removed |
 | 2026-12-14 20:17 | `aia` | §12: block «One reading of «busy» for proposal and confirmation»: #2604 read without control change; AUT-387 proposed; AI1-F1 placement noted. No agent added or removed |
+| 2026-12-15 02:25 | `aia` | §12: block «Map v8 and act counts»: bottleneck map v8 without control change; AUT-388 proposed. No agent added or removed |
+| 2026-12-15 08:21 | `aia` | §12: block «The hard rule and the contract end»: AUT-389 proposed as a precondition for evaluating Engine 2 ranking. No agent added or removed |
+| 2026-12-15 14:20 | `aia` | §12: added the control «a tightened Engine 1 rule re-checks existing takes once at delivery» (AUT-390). No agent added or removed |
+| 2026-12-15 20:20 | `aia` | §12: added the control «what adopts many lines at once must be reversible at once» and the take-back in the correction rate (AUT-391). No agent added or removed |
+| 2026-12-16 02:25 | `aia` | §12: added the control «what an act releases must be named in its answer» (AUT-392). No agent added or removed |
+| 2026-12-16 08:21 | `aia` | §12: added the control «a fact already recorded is not asked again» (AUT-393); contract end now in Engine 1 (AUT-389, AUT-390 closed). No agent added or removed |
+| 2026-12-16 14:23 | `aia` | §12: added the control «the system, not the person, recognises a repeat» (AUT-395). No agent added or removed |
+| 2026-12-16 20:22 | `aia` | §12: added the control «a failed read is never shown as a fact» (AUT-397, AUT-399). No agent added or removed |
+| 2026-12-17 02:24 | `aia` | §12: the control «a failed read is never shown as a fact» also covers the way to a control, start page and menu (AUT-400). No agent added or removed |
+| 2026-12-17 08:23 | `aia` | §12: added the control «an expected date is not a confirmed fact» (AUT-403). No agent added or removed |
+| 2026-12-17 14:24 | `aia` | §12: added the control «a question hangs on the fact, not on a record that may be missing» (AUT-404). No agent added or removed |

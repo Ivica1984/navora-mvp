@@ -31,18 +31,23 @@ export async function getMyPushState(): Promise<MyPushState> {
 
 export type TeamPushRow = { team_id: string; team_name: string; user_id: string; member_name: string; active: boolean };
 
-/** SIG2-2: per member of the caller's teams, active / not active. */
-export async function getTeamPushStatus(): Promise<TeamPushRow[]> {
+/** SIG2-2: per member of the caller's teams, active / not active. null = could not be read (ADR-265). */
+export async function getTeamPushStatus(): Promise<TeamPushRow[] | null> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.rpc("team_push_status");
   if (error) {
     logEvent("error", "push.team_status_failed", errorFields(error));
-    return [];
+    return null;
   }
   return (data ?? []) as TeamPushRow[];
 }
 
-export type AdminPush = { enabled: boolean; vendors: Array<Vendor & { dpf_swiss_status: string | null }>; hours: WatchedPeriod[] };
+/** EMPTY-FORM-GUARD (ADR-264): each part is null when its read failed, never «off», «no vendor» or «no hours». */
+export type AdminPush = {
+  enabled: boolean | null;
+  vendors: Array<Vendor & { dpf_swiss_status: string | null }> | null;
+  hours: WatchedPeriod[] | null;
+};
 
 /** SIG2-3/SIG2-6: the channel, the vendors as recorded, the watched hours. Read under RLS (members of the organisation). */
 export async function getAdminPush(organizationId: string): Promise<AdminPush> {
@@ -57,9 +62,9 @@ export async function getAdminPush(organizationId: string): Promise<AdminPush> {
     if (r.error) logEvent("error", `push.admin_${name}_failed`, errorFields(r.error));
   }
   return {
-    enabled: Boolean(settings.data?.enabled),
-    vendors: (vendors.data ?? []) as AdminPush["vendors"],
-    hours: ((hours.data ?? []) as WatchedPeriod[]).map((h) => ({ weekday: h.weekday, starts: h.starts.slice(0, 5), ends: h.ends.slice(0, 5) })),
+    enabled: settings.error ? null : Boolean(settings.data?.enabled),
+    vendors: vendors.error ? null : (vendors.data ?? []) as NonNullable<AdminPush["vendors"]>,
+    hours: hours.error ? null : ((hours.data ?? []) as WatchedPeriod[]).map((h) => ({ weekday: h.weekday, starts: h.starts.slice(0, 5), ends: h.ends.slice(0, 5) })),
   };
 }
 

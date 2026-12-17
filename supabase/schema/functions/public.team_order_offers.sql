@@ -23,7 +23,10 @@ AS $function$
   facts as materialized (
     select private.member_qual_rows(array(select tm.user_id from public.team_memberships tm
                                           where tm.team_id in (select me.team_id from me))) as ev,
-           private.qual_matrix_version() as ver
+           private.qual_matrix_version() as ver,
+           -- CONTRACT-END-COVER: the current contract of every member of her teams, read once per call as well.
+           private.member_contract_rows(array(select tm.user_id from public.team_memberships tm
+                                              where tm.team_id in (select me.team_id from me))) as ct
   ),
   last_release as materialized (
     select distinct on (x.order_id) x.order_id, x.team_id, x.member_id, x.taken_by, x.taken_at, x.acknowledged_at,
@@ -51,13 +54,16 @@ AS $function$
          p.required_tags, f.distance_km, f.limit_km,
          case when k.id is null then 'open' else 'taken_by_us' end, k.member_id,
          k.taken_by, k.taken_at, k.acknowledged_at, private.order_latest_cover_at(p.id),
-         private.order_member_step_on(p.id, f.team_id, (select auth.uid()), (select x.ev from facts x),
-                                      (select x.ver from facts x)) = 4,
+         -- CONTRACT-END-COVER (`po` 2026-12-15 23:39): whether she could take it is checked for an open offer only. On a
+         -- shift her team holds the answer is null, «not checked», never «no»; no screen reads it there.
+         case when k.id is null
+              then private.order_member_step_on(p.id, f.team_id, (select auth.uid()), (select x.ev from facts x),
+                                                (select x.ver from facts x), (select x.ct from facts x)) = 4 end,
          case when k.id is null and r.team_id = f.team_id then r.kind end,
          case when k.id is null and r.team_id = f.team_id then r.member_id end,
          -- BK-c3: reasons explain an open offer only; a taken row carries none.
          case when k.id is null then private.order_offer_reasons_on(p.id, f.team_id, (select x.ev from facts x),
-                                                             (select x.ver from facts x))
+                                                             (select x.ver from facts x), (select x.ct from facts x))
               else '{}'::text[] end
   from mine f
   join public.partner_requests p on p.id = f.order_id

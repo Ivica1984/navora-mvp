@@ -49,22 +49,22 @@ export type TakeInvoiceState = { state: string; refusal_reason: string | null; a
 // The generated types gain these readers with the db-types-sync commit; the rows are typed here from migration 0156.
 type Rpc = (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
 
-export async function getMyTeamInvoiceDrafts(): Promise<TeamInvoiceRow[]> {
+export async function getMyTeamInvoiceDrafts(): Promise<TeamInvoiceRow[] | null> {
   const { supabase } = await requireUser();
   const { data, error } = await (supabase.rpc as unknown as Rpc)("my_team_invoice_drafts");
   if (error) {
     logEvent("error", "bk_f.team_invoice_drafts_failed", errorFields(error));
-    throw new Error("Rechnungsentwürfe konnten nicht geladen werden.");
+    return null; // TEAM-DEGRADE 2: the section on /team says so
   }
   return (data ?? []) as TeamInvoiceRow[];
 }
 
-export async function getMyTeamPrices(): Promise<TeamPriceRow[]> {
+export async function getMyTeamPrices(): Promise<TeamPriceRow[] | null> {
   const { supabase } = await requireUser();
   const { data, error } = await (supabase.rpc as unknown as Rpc)("my_team_prices");
   if (error) {
     logEvent("error", "bk_f.team_prices_failed", errorFields(error));
-    throw new Error("Stundenpreise konnten nicht geladen werden.");
+    return null; // TEAM-DEGRADE 2: the section on /team says so
   }
   return (data ?? []) as TeamPriceRow[];
 }

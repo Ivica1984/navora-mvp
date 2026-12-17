@@ -4,10 +4,14 @@ import { useEffect, useRef, type RefObject } from "react";
 import { RELOAD_PAGE_LABEL } from "@/features/field/action-failure";
 import { committedAdvance, committedDelay, committedShown, committedText, type FieldCommitted } from "@/features/field/committed-guard";
 import { focusInView } from "@/lib/ui/focus-target";
+import { usePageRead, useReloadPage } from "@/lib/ui/page-read";
 
 /**
  * FIELD-57014a-F1: runs the card guard's timers. Only while the card still shows the stored state of the tap; once the
  * key differs, no timer runs and nothing is shown. `refresh` is called at most once per committed step.
+ *
+ * GUARD-NO-PILEUP: where the page knows its running reads (`PageReadProvider`), the reload is asked from the page, which
+ * starts it only when no read is running and the card still shows the old state. Phases and texts keep their times.
  */
 export function useCommittedGuard(
   committed: FieldCommitted | null,
@@ -16,21 +20,32 @@ export function useCommittedGuard(
   refresh: () => void,
 ): FieldCommitted | null {
   const shown = committedShown(committed, currentKey);
+  const page = usePageRead();
   const refreshRef = useRef(refresh);
+  const shownRef = useRef(shown);
   useEffect(() => {
     refreshRef.current = refresh;
+    shownRef.current = shown;
   });
+  // A card that left the page asks for nothing any more.
+  useEffect(() => () => {
+    shownRef.current = null;
+  }, []);
   useEffect(() => {
     if (!shown) return;
     const delay = committedDelay(shown);
     if (delay === null) return;
+    const since = page?.started() ?? 0;
     const timer = setTimeout(() => {
       const step = committedAdvance(shown);
-      if (step.refresh) refreshRef.current();
+      if (step.refresh) {
+        if (page) page.request({ since, wanted: () => shownRef.current !== null, reload: () => refreshRef.current() });
+        else refreshRef.current();
+      }
       setCommitted(step.next);
     }, delay);
     return () => clearTimeout(timer);
-  }, [shown, setCommitted]);
+  }, [shown, setCommitted, page]);
   return shown;
 }
 
@@ -82,6 +97,7 @@ export default function CommittedLine({
   /** F1-FOCUS: keep an empty `role="status"` region mounted before the act (test id `<testId>-region`). */
   mountedRegion?: boolean;
 }) {
+  const reloadPage = useReloadPage();
   const line = committed ? (
     <div
       role={mountedRegion ? undefined : "status"}
@@ -95,7 +111,7 @@ export default function CommittedLine({
         <button
           type="button"
           data-testid={`${testId}-reload`}
-          onClick={() => window.location.reload()}
+          onClick={reloadPage}
           className="min-h-11 rounded-lg border border-stone-400 bg-white font-semibold"
         >
           {RELOAD_PAGE_LABEL}

@@ -14,6 +14,7 @@ import { recordPushTap } from "@/features/push/queries";
 import { getMyAssessmentsToConfirm } from "@/features/assessment/queries";
 import { carriedVisitIds, withCarriedRows } from "@/features/field/carried";
 import { getTakeInvoiceStates } from "@/features/invoices/queries";
+import { requireUser } from "@/lib/auth/session";
 import FieldClient from "./field-client";
 import { HydrationGate } from "@/components/layout/hydration-gate";
 
@@ -24,6 +25,9 @@ export default async function FieldPage({ searchParams }: PageProps<"/field">) {
   // UX1-20 from /field (ci 48045319881): the one instant this render counts running visit minutes to; the client's
   // hydration pass uses the same instant, so its text matches the server HTML (display only).
   const renderedAt = instantNow();
+
+  // FIELD-TEXT-KEEP: whose page this is, so text typed here never comes back for another person (memoised, no extra call).
+  const { user } = await requireUser();
 
   const today = todayInZurich();
   const { datum, von, zeit, verschoben, offen, hinweise, ueberschneidung } = await searchParams;
@@ -90,6 +94,7 @@ export default async function FieldPage({ searchParams }: PageProps<"/field">) {
     <HydrationGate notReadyLine>
     <FieldClient
       day={day}
+      person={user.id}
       renderedAt={renderedAt}
       isToday={day === today}
       today={today}

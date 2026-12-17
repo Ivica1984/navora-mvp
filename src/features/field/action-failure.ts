@@ -107,12 +107,13 @@ export type FieldStepKind =
   | "observe" | "correct_time" | "move_today"
   | "cancel" | "no_show" | "no_show_outcome" | "end_not_completed"
   | "quality_event" | "quality_status" | "quality_hold"
-  | "accept_cover" | "withdraw_cover" | "take";
+  | "accept_cover" | "withdraw_cover" | "take"
+  | "safety_alert";
 
 export const FIELD_STEP_KINDS: readonly FieldStepKind[] = [
   "depart", "start", "pause", "resume", "complete", "observe", "correct_time", "move_today", "cancel", "no_show",
   "no_show_outcome", "end_not_completed", "quality_event", "quality_status", "quality_hold", "accept_cover",
-  "withdraw_cover", "take",
+  "withdraw_cover", "take", "safety_alert",
 ];
 
 const STEP_UNCONFIRMED: Record<FieldStepKind, string> = {
@@ -134,6 +135,7 @@ const STEP_UNCONFIRMED: Record<FieldStepKind, string> = {
   accept_cover: "der Einsatz übernommen",
   withdraw_cover: "die Übernahme zurückgegeben",
   take: "der Einsatz übernommen",
+  safety_alert: "der Wert gespeichert",
 };
 
 /** Where the stored state of the step is shown on the page (what counts, CGR-297 (1)). */
@@ -156,6 +158,7 @@ const STEP_AUTHORITY: Record<FieldStepKind, { counts: string; reloaded: string }
   accept_cover: { counts: "die Liste", reloaded: "Die Liste" },
   withdraw_cover: { counts: "die Liste", reloaded: "Die Liste" },
   take: { counts: "die Liste", reloaded: "Die Liste" },
+  safety_alert: { counts: "der Wert oben", reloaded: "Der Wert oben" },
 };
 
 /**
@@ -172,26 +175,10 @@ export function stepReloadedText(kind: FieldStepKind): string {
   return `Die Verbindung war unterbrochen. ${STEP_AUTHORITY[kind].reloaded} ist neu geladen.`;
 }
 
-/**
- * PO amendment 09:39, decision 2: `complete` answered ok, the report draft call after it threw. «Einsatz beendet» is
- * allowed (stored and answered); whether the draft exists is not; the «Bericht anlegen» step stays on the card.
- */
-export const COMPLETE_DRAFT_INTERRUPTED_TEXT =
-  "Einsatz beendet. Ob der Bericht automatisch angelegt wurde, ist nicht bestätigt. Massgeblich ist der Bericht unten.";
-
-/** The draft case once the report below holds a newer stored state than at the failure. */
-export const COMPLETE_DRAFT_RELOADED_TEXT = "Einsatz beendet. Die Verbindung war unterbrochen. Der Bericht unten ist neu geladen.";
-
 /** A step that threw, and the stored state its section showed then. */
 export type StepInterruption = {
   kind: FieldStepKind;
   key: string;
-  /** Replaces the default «nicht bestätigt» text (the draft case after `complete`). */
-  text?: string;
-  /** Replaces the default reloaded text. */
-  reloadedText?: string;
-  /** Which stored state the key is taken from: the section's own (default) or the visit's report. */
-  scope?: "section" | "report";
 };
 
 /** The stored facts a section shows, as one comparable key (order-sensitive, JSON). */
@@ -201,8 +188,8 @@ export function fieldStateKey(...parts: unknown[]): string {
 
 /** Which text a section shows for an interruption, given its current stored state. */
 export function stepInterruptionMessage(interruption: StepInterruption, currentKey: string): { text: string; reloaded: boolean } {
-  if (interruption.key !== currentKey) return { text: interruption.reloadedText ?? stepReloadedText(interruption.kind), reloaded: true };
-  return { text: interruption.text ?? stepInterruptedText(interruption.kind), reloaded: false };
+  if (interruption.key !== currentKey) return { text: stepReloadedText(interruption.kind), reloaded: true };
+  return { text: stepInterruptedText(interruption.kind), reloaded: false };
 }
 
 /** The state setters of a section; injected so the same rule is tested without React. */
@@ -215,8 +202,30 @@ export type FieldStepHooks = {
    * F1-GUARD (PO decision 2026-12-09 19:39): the committed-write guard of the site (`useWriteGuard`). The render marker
    * is taken before the call and the guard is told of an ok answer; refusals and interruptions never reach it.
    */
-  guard?: { tap: () => number | null; committed: (tap: number | null, act?: string) => void; blocked?: boolean };
+  guard?: { tap: () => number | null; committed: (tap: number | null, act?: string) => void; blocked?: boolean; track?: TrackRead; read?: StartRead };
+  /** GUARD-NO-PILEUP: `track` of a site without a write guard (the visit card, the corrected time). */
+  track?: TrackRead;
+  /** FIELD-NO-NET: `read` of a site without a write guard. */
+  read?: StartRead;
 };
+
+/** GUARD-NO-PILEUP: starts a command so that the page knows the read its answer carries is running. */
+export type TrackRead = <R>(call: () => Promise<R>) => Promise<R>;
+
+/** FIELD-NO-NET: starts a read of the page, on /field only once Yunelora answers (`reach.ts`). */
+export type StartRead = (start: () => void) => void;
+
+/**
+ * The reload after a failure, as before; the page also knows that this read is running (GUARD-NO-PILEUP). FIELD-NO-NET:
+ * where the page can ask first whether Yunelora answers, it does, so a lost connection never takes the page away.
+ */
+export function refreshAfterFailure(hooks: Pick<FieldStepHooks, "refresh" | "guard" | "track" | "read">): void {
+  const read = hooks.read ?? hooks.guard?.read;
+  if (read) return read(() => hooks.refresh());
+  const track = hooks.track ?? hooks.guard?.track;
+  if (track) void track(async () => hooks.refresh());
+  else hooks.refresh();
+}
 
 export type FieldStepOutcome<R> =
   | { kind: "done"; result: R }
@@ -247,13 +256,14 @@ export async function runFieldStep<R extends FieldActionResult>(
   const tap = hooks.guard ? hooks.guard.tap() : null;
   let caught: { interrupted: true } | { interrupted: false; result: R };
   try {
-    caught = await catchInterruption(call);
+    const track = hooks.track ?? hooks.guard?.track;
+    caught = await catchInterruption(track ? () => track(call) : call);
   } finally {
     hooks.setPending(false);
   }
   if (caught.interrupted) {
     hooks.setInterrupted({ kind, key: stateKey });
-    hooks.refresh();
+    refreshAfterFailure(hooks);
     return { kind: "interrupted" };
   }
   const result = caught.result;
@@ -263,7 +273,7 @@ export async function runFieldStep<R extends FieldActionResult>(
   }
   const error = result?.error ?? options.refusedFallback ?? STEP_REFUSED_FALLBACK;
   hooks.setError(error);
-  if (options.refreshOnRefusal) hooks.refresh();
+  if (options.refreshOnRefusal) refreshAfterFailure(hooks);
   return { kind: "refused", result, error };
 }
 
@@ -286,4 +296,44 @@ export function heldAfterOutcome(held: HeldIntentKey, outcome: { kind: "done" | 
 
 export function correctionIntent(eventId: number | string, correctedAt: string, reason: string): string {
   return JSON.stringify([String(eventId), correctedAt, reason.trim()]);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// FIELD-NO-NET (CGR-375): the page now stays open when it cannot read itself again, so after a step without an answer it
+// can show the state from before the step. Words after `uxa` (2026-12-16 20:24 on #2694); `uxa` and `cra` decide.
+
+/**
+ * `now`: the page is read again as usual (the texts above). `old`: the question whether Yunelora answers failed, and no
+ * read has succeeded since. `read`: a read has succeeded after that.
+ */
+export type InterruptionPhase = "now" | "old" | "read";
+
+const CHECK_FIRST = "Bitte zuerst prüfen, dann erst nochmals versuchen.";
+
+function afterNoAnswer(phase: "old" | "read", unreachable: string, unconfirmed: string, where: { counts: string; reloaded: string }, changed: boolean) {
+  const claim = `Ob ${unconfirmed} wurde, ist nicht bestätigt.`;
+  if (phase === "old") return `${unreachable} ${claim} ${where.reloaded} zeigt noch den Stand von vorher. Bitte zuerst neu laden, dann erst nochmals versuchen.`;
+  return changed
+    ? `Die Seite ist neu geladen. ${where.reloaded} hat sich geändert. ${CHECK_FIRST}`
+    : `Die Seite ist neu geladen, ${where.counts} ist unverändert. ${claim} ${CHECK_FIRST}`;
+}
+
+/** The message of a step for all three phases. `reload`: the message offers the reload. */
+export function stepInterruptionView(interruption: StepInterruption, currentKey: string, phase: InterruptionPhase, unreachable: string): { text: string; reloaded: boolean; reload: boolean } {
+  if (phase === "now") {
+    const shown = stepInterruptionMessage(interruption, currentKey);
+    return { ...shown, reload: !shown.reloaded };
+  }
+  const changed = interruption.key !== currentKey;
+  return { text: afterNoAnswer(phase, unreachable, STEP_UNCONFIRMED[interruption.kind], STEP_AUTHORITY[interruption.kind], changed), reloaded: phase === "read", reload: phase === "old" };
+}
+
+/** The same for the report. */
+export function reportInterruptionView(kind: ReportActionKind, failedKey: string, currentKey: string, phase: InterruptionPhase, unreachable: string): { text: string; reloaded: boolean; reload: boolean } {
+  if (phase === "now") {
+    const shown = interruptionMessage(kind, failedKey, currentKey);
+    return { ...shown, reload: !shown.reloaded };
+  }
+  const where = { counts: "der Status oben", reloaded: "Der Status oben" };
+  return { text: afterNoAnswer(phase, unreachable, UNCONFIRMED[kind], where, failedKey !== currentKey), reloaded: phase === "read", reload: phase === "old" };
 }

@@ -651,7 +651,12 @@ select ok(exists (select 1 from step_cmp where i = 8 and order_id = pg_temp.fo(2
 create function pg_temp.rows_tof(uid uuid, old boolean) returns text[] language plpgsql as $$
 begin
   perform pg_temp.act_as(uid);
-  if old then return array(select row(x.*)::text from d2_old.team_order_offers() x); end if;
+  -- CONTRACT-END-COVER (`po` 2026-12-15 23:39): on a shift her team holds, caller_free is «not checked» (null). Only this one
+  -- value is taken out of the frozen side; every other value and every open or released row stay compared.
+  if old then
+    return array(select (case when x.offer_state = 'taken_by_us' then jsonb_populate_record(x, '{"caller_free": null}') else x end)::text
+                 from d2_old.team_order_offers() x);
+  end if;
   return array(select row(x.*)::text from public.team_order_offers() x);
 end $$;
 create function pg_temp.rows_ttc(uid uuid, old boolean) returns text[] language plpgsql as $$

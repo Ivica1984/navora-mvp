@@ -13,7 +13,8 @@ import { proposalLines } from "@/features/absence/after-absence";
 const root = join(__dirname, "..", "..");
 const spec = readFileSync(join(root, "tests/staging-smoke/founder-click-paths.spec.ts"), "utf8");
 const titles = [...spec.matchAll(/^test\("([^"]+)"/gm)].map((m) => m[1]);
-const body = spec.slice(spec.indexOf('test("path 26:'));
+const start = spec.indexOf('test("path 26:');
+const body = spec.slice(start, spec.indexOf("\n});\n", start)); // path 26 only: the home paths follow it (SMK-ORDER)
 
 describe("path 26 names and slot", () => {
   it("are the run's own and differ from paths 23, 24 and 25", () => {
@@ -51,11 +52,15 @@ describe("path 26 names and slot", () => {
 });
 
 describe("path 26 in the spec file", () => {
-  it("is the last test of the serial file, after path 25", () => {
-    expect(titles.at(-1)).toMatch(/^path 26: /);
+  it("comes right after path 25 and before the home month path 18 (SMK-ORDER)", () => {
+    const at = titles.findIndex((t) => t.startsWith("path 26: "));
+    expect(titles[at - 1]).toMatch(/^path 25: /);
+    expect(titles[at + 1]).toMatch(/^path 18: /);
   });
   it("refuses outside its day window with the named precondition, never a skip", () => {
-    expect(body).toContain("if (slots === null) throw new Error(PATH26_WINDOW_REFUSAL);");
+    // SMK-P24-BUSY: before her /field day is read, and again on the slot chosen from it.
+    expect(body).toContain("if (durchgangSlots() === null) throw new Error(PATH26_WINDOW_REFUSAL);");
+    expect(body).toContain("if (assessment === null) throw new Error(PATH26_WINDOW_REFUSAL);");
     expect(PATH26_WINDOW_REFUSAL).toContain("Vorbedingung fehlt: zu nahe an Mitternacht");
     expect(body).not.toMatch(/test\.skip|test\.fixme/);
   });

@@ -38,6 +38,14 @@ export async function pauseCase(input: unknown): Promise<CommandResult> {
     p_expected_end: p.data.expectedEnd as string, p_idempotency_key: p.data.idempotencyKey }));
 }
 
+/** PAUSE-MOVE (AUT-403, migration 0236): a later expected end in one act; nothing is recorded as resumed. */
+export async function extendPause(input: unknown): Promise<CommandResult> {
+  const p = z.object({ caseId: z.uuid(), expectedEnd: z.iso.date(), idempotencyKey: key }).safeParse(input);
+  if (!p.success) return { ok: false, error: LIFECYCLE_MESSAGES.end_required };
+  const { supabase } = await requireUser();
+  return interpret("extend_pause", await supabase.rpc("extend_pause", { p_case_id: p.data.caseId, p_expected_end: p.data.expectedEnd, p_idempotency_key: p.data.idempotencyKey }));
+}
+
 export async function resumeCase(input: unknown): Promise<CommandResult> {
   const p = z.object({ caseId: z.uuid(), idempotencyKey: key }).safeParse(input);
   if (!p.success) return { ok: false, error: LIFECYCLE_MESSAGES.invalid };

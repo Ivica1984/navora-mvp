@@ -247,14 +247,18 @@ reset role;
 select pg_temp.as_owner();
 select is((select count(*)::int from rows_new where k = 'm1'), 43,
           'M1 reads her team''s 43 offers (F, 41 copies, G: 30 taken by her, 13 open)');
+-- Changed expectation (CONTRACT-END-COVER, `po` 2026-12-15 23:39): the taken orders read «true» here before. Whether she could
+-- take a shift her team already holds is read by no screen and was 94 % of the checks of this list, so it is no longer worked
+-- out: null, «not checked», never «no».
 select is((select jsonb_agg(jsonb_build_array(r ->> 'order_id', r ->> 'offer_state', r ->> 'caller_free') order by pos)
            from rows_new where k = 'm1'),
           (select jsonb_agg(jsonb_build_array(p.id::text,
                                               case when p.id in (select pg_temp.fo(t.i) from took t) then 'taken_by_us' else 'open' end,
-                                              case when p.id in (pg_temp.fo(41), pg_temp.fo(100)) then 'false' else 'true' end)
+                                              case when p.id in (select pg_temp.fo(t.i) from took t) then null
+                                                   when p.id in (pg_temp.fo(41), pg_temp.fo(100)) then 'false' else 'true' end)
                             order by p.starts_at, p.id)
            from public.partner_requests p where p.client_account_id = pg_temp.ca()),
-          'R2: rows, order, offer state and caller_free as before (her taken orders: still free; G and H: not free)');
+          'R2: rows, order and offer state as before; caller_free: her 30 taken orders «not checked» (null), of the open ones G and H not free, the other 11 free');
 
 -- 4. Guards kept (also in the generated pgTAP 157) ----------------------------------------------------------------
 select ok((select p.prosecdef and p.proconfig = array['search_path=""'] and not has_function_privilege('authenticated', p.oid, 'execute')

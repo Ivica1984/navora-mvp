@@ -26,7 +26,7 @@ begin
       and x.visit_date >= lower_date
       and private.visit_interval(x) && tstzrange(p_from, p_until, '[)')
       and (not coalesce(p_rn_only, false) or coalesce(x.planned_minutes_b, 0) > 0 or x.is_needs_assessment)
-    order by x.visit_date, x.time_start
+    order by x.visit_date, x.time_start, x.id  -- the id last: visits without a time lock in one order too (CGR-367)
     for update
   loop
     update public.care_visits set responsible_user_id = null where id = v.id;

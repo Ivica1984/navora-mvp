@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  CONTRACT_END_MESSAGES, accessStartsText, caseRefLabel, caseReference, continuityAnchorId, contractEndLine, contractEndNotice, currentContracts, dayAfter,
-  dayLabel, leaverHeadline, myContractEndText, readHandover, readMyContractEnd, readSuccessorItems, successorLine,
+  CONTRACT_END_MESSAGES, accessStartsText, confirmShiftsSentence, caseRefLabel, caseReference, continuityAnchorId, contractEndLine, contractEndNotice, currentContracts, dayAfter,
+  dayLabel, leaverHeadline, readAffectedShifts, shiftLabel, myContractEndText, readHandover, readMyContractEnd, readSuccessorItems, successorLine,
   successorTitle, withContractEnds, zurichDay,
 } from "@/features/contract-end/rules";
 import { parseAccessState } from "@/features/auth/access-state";
@@ -55,6 +55,33 @@ describe("administrator texts (ADM2-11, ADM2-13)", () => {
       .toBe("Vertragsende gespeichert. Ihr Zugang endet am 01.12.2026. 3 geplante Einsätze nach dem Vertragsende sind jetzt offen im Team.");
     expect(contractEndNotice({}, "2026-12-01")).toBe("Vertragsende gespeichert. Ihr Zugang endet am 01.12.2026.");
     expect(contractEndNotice({ t1: 1 }, null)).toContain("1 geplanter Einsatz nach dem Vertragsende ist jetzt offen im Team.");
+  });
+
+  // CONTRACT-END-COVER (migration 0232): the shifts she took after the end date.
+  const night = { take_id: "t1", starts_at: "2026-11-19T21:00:00+00:00", ends_at: "2026-11-20T06:00:00+00:00", pause_starts_at: null, pause_ends_at: null };
+  const split = { take_id: "t2", starts_at: "2026-07-01T05:00:00+00:00", ends_at: "2026-07-01T18:00:00+00:00",
+                  pause_starts_at: "2026-07-01T09:30:00+00:00", pause_ends_at: "2026-07-01T14:00:00+00:00" };
+
+  it("names a shift by its Zurich day and time, a split shift by both blocks", () => {
+    expect(shiftLabel(night)).toBe("19.11.2026, 22:00–07:00");
+    expect(shiftLabel(split)).toBe("01.07.2026, 07:00–11:30 und 16:00–20:00");
+  });
+
+  it("reads only well-formed shifts and only date and time", () => {
+    expect(readAffectedShifts([{ ...night, client: "Testheim" }, { take_id: "x" }, null])).toEqual([night]);
+    expect(readAffectedShifts(undefined)).toEqual([]);
+  });
+
+  it("says what confirming does, and when the list has changed", () => {
+    expect(confirmShiftsSentence(1, false)).toBe("Sie hat eine Schicht nach diesem Tag übernommen. Beim Speichern wird sie abgegeben, und das Angebot geht sofort wieder an alle passenden Teams. Das lässt sich nicht zurücknehmen.");
+    expect(confirmShiftsSentence(3, true)).toMatch(/^Die Liste hat sich geändert\. Sie hat 3 Schichten nach diesem Tag übernommen\. Beim Speichern werden alle abgegeben,/);
+  });
+
+  it("the notice names the released shifts beside the released visits", () => {
+    expect(contractEndNotice({}, "2026-11-18", [night]))
+      .toBe("Vertragsende gespeichert. Ihr Zugang endet am 18.11.2026. 1 übernommene Schicht ist abgegeben und wieder ausgeschrieben: 19.11.2026, 22:00–07:00.");
+    expect(contractEndNotice({ t1: 1 }, "2026-11-18", [night, night]))
+      .toMatch(/2 übernommene Schichten sind abgegeben .* 1 geplanter Einsatz nach dem Vertragsende ist jetzt offen im Team\.$/);
   });
 
   it("every database result has a message; the take and plan codes are worded", () => {

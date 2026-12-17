@@ -57,6 +57,9 @@ export function unexportedText(n: number | null): string | null {
     : `${n} bestätigte Tage sind noch nicht exportiert. Exportiere ihre Monate und gib die Dateien deiner Arbeitgeberin.`;
 }
 
+/** TEAM-DEGRADE 1 (ADR-265; `eng` wording, gate `uxa`): her count could not be read; not shown when it is missing after her access end. */
+export const UNEXPORTED_NOT_LOADED = "Wie viele bestätigte Tage noch nicht exportiert sind, konnte nicht geladen werden.";
+
 export const VISIT_KINDS = ["travel", "care", "visit_pause"] as const;
 export const OUTSIDE_KINDS = ["team_meeting", "training", "administration", "on_call", "call_out_travel", "other"] as const;
 export const REASON_CODES = ["segment_missing", "time_wrong", "break_missing", "other"] as const;
@@ -335,4 +338,23 @@ export function buildCsv(e: MonthExport): string {
 /** "2026-10" from a YYYY-MM-DD date. */
 export function monthOf(date: string): string {
   return date.slice(0, 7);
+}
+
+/** EMPTY-FORM-GUARD (#2712): the words of `uxa`; the line on a confirmed day is a proposal of `eng` until `uxa` has given it. */
+export const DAY_NOT_LOADED = "Dein Arbeitstag konnte nicht geladen werden.";
+export const PROPOSAL_NOT_LOADED =
+  "Deine Einsatzzeiten für diesen Tag konnten nicht geladen werden. Du kannst den Tag bestätigen, sobald sie geladen sind.";
+export const VERSIONS_NOT_LOADED = "Ob du diesen Tag schon bestätigt hast, konnte nicht geladen werden.";
+export const PROPOSAL_NOT_LOADED_CONFIRMED =
+  "Der Vorschlag aus deinen Einsätzen konnte nicht geladen werden. Du siehst den Tag, wie du ihn bestätigt hast.";
+
+/**
+ * The reads without which the day form is not offered (null = failed). Empty result: the form may be shown. A confirmed day
+ * starts from her own version, so it stays even without the proposal (`po` 2026-12-16, point 2).
+ */
+export function dayFormMissing(proposal: readonly unknown[] | null, versions: readonly unknown[] | null): string[] {
+  const missing: string[] = [];
+  if (proposal === null && !versions?.length) missing.push(PROPOSAL_NOT_LOADED);
+  if (versions === null) missing.push(VERSIONS_NOT_LOADED);
+  return missing;
 }

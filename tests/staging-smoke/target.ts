@@ -4,7 +4,7 @@
 // not a verification (FE-071 (4)). Passwords come only from the environment (GitHub repository secrets); they are
 // never written to a file, a log line, an artifact or a comment.
 
-import { ASSESSMENT_MINUTES, CARE_MINUTES, LAST_SLOT_END_MINUTE, durchgangSlots, hhmm, zurichDay, zurichMinuteOfDay, type DurchgangSlots } from "../e2e/support/durchgang-time";
+import { ASSESSMENT_MINUTES, CARE_MINUTES, LAST_SLOT_END_MINUTE, durchgangSlots, hhmm, zurichDay, zurichMinuteOfDay, type DurchgangSlots, type Slot } from "../e2e/support/durchgang-time";
 import { TAKE_HEADING } from "@/features/field/heading";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { OFFER_TAKEN_LINE } from "@/lib/ui/stale-view-text";
@@ -432,6 +432,21 @@ export function path23BusyFromFieldCards(cards: readonly FieldCardFacts[]): Busy
   }));
 }
 
+/**
+ * SMK-P23-FINISHED (R6 window 36, staging-smoke 49738717140): what the day proposal counts as busy for her today. It
+ * counts every visit of hers that is not cancelled, finished ones included (`private.plan3_lines`), by its planned times.
+ * An earlier run's finished care visit 12:10-12:40 therefore blocked this run's care visit at the same time: it was
+ * correctly proposed to the care assistant. Only the care visit needs this; `plan_visit` allows the assessment there.
+ */
+export function path23CareBusyFromFieldCards(cards: readonly FieldCardFacts[]): BusyMinutes[] {
+  return [
+    ...path23BusyFromFieldCards(cards),
+    ...nurseBusyFromFieldCards(cards
+      .filter((c) => (FIELD_FINAL_STATUS as readonly string[]).includes(c.status.trim()) && c.status.trim() !== "Abgesagt")
+      .map((c) => ({ ...c, status: "" }))),
+  ];
+}
+
 /** The gap between assessment end and care-visit start in `durchgangSlots` (the care assistant's slot, DELEGATED_MINUTES). */
 const DELEGATED_GAP_MINUTES = 15;
 
@@ -439,31 +454,56 @@ const DELEGATED_GAP_MINUTES = 15;
 export const PATH23_SPAN_MINUTES = ASSESSMENT_MINUTES + DELEGATED_GAP_MINUTES + CARE_MINUTES;
 
 /**
- * SMK-P23 (b): the slots of path 23, as `durchgangSlots(nowMs)` (same window, same refusal as `null`), moved to the first
- * five-minute start at which the whole span assessment → care visit meets none of her `busy` intervals of today. Throws
- * when no such span ends by 23:40 (a named refusal, never a skip). Same durations and gap, so `path23DelegatedSlot`
- * and every correction stay as they were.
+ * The first five-minute start from `from` (HH:MM) at which `span` minutes meet none of her `busy` intervals of today.
+ * Throws, naming the path, when the span would no longer end by 23:40: a named refusal, never a skip.
  */
-export function path23Slots(nowMs: number, busy: readonly BusyMinutes[]): DurchgangSlots | null {
-  const base = durchgangSlots(nowMs);
-  if (base === null) return null;
-  const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
-  let a = min(base.assessment.from);
+function firstFreeStart(path: number, from: string, span: number, busy: readonly BusyMinutes[]): number {
+  let a = Number(from.slice(0, 2)) * 60 + Number(from.slice(3, 5));
   for (let moved = true; moved; ) {
     moved = false;
     for (const [x, y] of busy) {
-      if (x < a + PATH23_SPAN_MINUTES && y > a) {
+      if (x < a + span && y > a) {
         a = Math.ceil(y / 5) * 5;
         moved = true;
       }
     }
   }
-  if (a + PATH23_SPAN_MINUTES > LAST_SLOT_END_MINUTE) {
-    throw new Error(`staging-smoke path 23: Vorbedingung fehlt: kein freies Zeitfenster von ${PATH23_SPAN_MINUTES} Minuten mehr heute vor ${hhmm(LAST_SLOT_END_MINUTE)} (Übernahmen und Einsätze der Pflegekraft belegen den Tag)`);
+  if (a + span > LAST_SLOT_END_MINUTE) {
+    throw new Error(`staging-smoke path ${path}: Vorbedingung fehlt: kein freies Zeitfenster von ${span} Minuten mehr heute vor ${hhmm(LAST_SLOT_END_MINUTE)} (Übernahmen und Einsätze der Pflegekraft belegen den Tag)`);
   }
+  return a;
+}
+
+/**
+ * SMK-P23 (b): the slots of path 23, as `durchgangSlots(nowMs)` (same window, same refusal as `null`), moved to the first
+ * five-minute start at which the whole span assessment → care visit meets none of her `busy` intervals of today. Throws
+ * when no such span ends by 23:40 (a named refusal, never a skip). Same durations and gap, so `path23DelegatedSlot`
+ * and every correction stay as they were. `careBusy` (SMK-P23-FINISHED) only keeps the care visit free: an interval that
+ * ends at b frees the care visit once the span starts at b minus the care visit's offset in the span.
+ */
+export function path23Slots(nowMs: number, busy: readonly BusyMinutes[], careBusy: readonly BusyMinutes[] = []): DurchgangSlots | null {
+  const base = durchgangSlots(nowMs);
+  if (base === null) return null;
+  const a = firstFreeStart(23, base.assessment.from, PATH23_SPAN_MINUTES, [
+    ...busy,
+    ...careBusy.map(([x, y]): BusyMinutes => [x, y - (PATH23_SPAN_MINUTES - CARE_MINUTES)]),
+  ]);
   const aTo = a + ASSESSMENT_MINUTES;
   const cFrom = aTo + DELEGATED_GAP_MINUTES;
   return { assessment: { from: hhmm(a), to: hhmm(aTo) }, care: { from: hhmm(cFrom), to: hhmm(cFrom + CARE_MINUTES) } };
+}
+
+/**
+ * SMK-P24-BUSY: the needs-assessment slot of paths 24 to 26, as `durchgangSlots(nowMs).assessment` (same window, same
+ * refusal as `null`, same 45 minutes), moved behind her `busy` intervals of today. Staging-smoke 49481438697 planned
+ * 08:40–09:25 over her live path-3 take 08:50–09:00, which `plan_visit` refuses correctly (CGR-289 (c)). Only the
+ * assessment is today; the care visit of these paths lies on a later day, so path 23's 90-minute span is not needed.
+ */
+export function assessmentSlot(path: number, nowMs: number, busy: readonly BusyMinutes[]): Slot | null {
+  const base = durchgangSlots(nowMs);
+  if (base === null) return null;
+  const a = firstFreeStart(path, base.assessment.from, ASSESSMENT_MINUTES, busy);
+  return { from: hhmm(a), to: hhmm(a + ASSESSMENT_MINUTES) };
 }
 
 /** True when [fromMs, toMs) meets a busy interval of `day` (Zurich); the clock-change hour is read widest. */
@@ -862,6 +902,56 @@ export function path23Names(runNumber: number, attempt: number, nowMs: number): 
 }
 
 /**
+ * SMK-P23-LEFTOVER (`po` 2026-12-17 11:39, brief docs/agents/briefs/SMK-P23-LEFTOVER.md): a path 23 that stops leaves its
+ * case open, and its planned visit then takes the nurse's time in the next run (window 64). Which cases of the /team page
+ * path 23 closes before it plans anything: only cases that carry exactly the name `path23Names` gives and whose key (run,
+ * attempt, minute) lies before this run's own key. Any other name, a later key and a key that cannot be read stay untouched.
+ * First those with an open visit today, newest first (their times can still collide), at most PATH23_LEFTOVER_TODAY_MAX;
+ * then older ones, oldest first, at most PATH23_LEFTOVER_OLDER_MAX, so the pile goes down without a much longer window.
+ */
+export const PATH23_LEFTOVER_TODAY_MAX = 5;
+export const PATH23_LEFTOVER_OLDER_MAX = 3;
+/** No further case is closed once the clean-up has used this much time. */
+export const PATH23_LEFTOVER_BUDGET_MS = 90_000;
+/**
+ * SMK-P3-REOPEN (`po` 2026-12-17 16:14): the clean-up is a step of its own before path 23 and no longer uses up the path's
+ * 10 minutes (70 s in window 71, 96 s in window 70). Path 23 keeps exactly PATH23_LIMIT_MS for its own steps. The clean-up
+ * starts no closing after its budget; what it takes beyond PATH23_LEFTOVER_LIMIT_MS is paid by the path, as before.
+ */
+export const PATH23_LIMIT_MS = 600_000;
+export const PATH23_LEFTOVER_LIMIT_MS = 120_000;
+export const path23Timeout = (cleanUpMs: number) => PATH23_LIMIT_MS + Math.min(Math.max(cleanUpMs, 0), PATH23_LEFTOVER_LIMIT_MS);
+
+/** One case card of /team: its accessible name and the first line of each planned visit («Donnerstag, 17. Dezember 2026 13:15–13:45 · Geplant»). */
+export type TeamCaseCard = { name: string; visits: readonly string[] };
+export type Path23Leftover = { client: string; run: number; today: boolean };
+
+/** The key `path23Names` wrote into a client's name; null for every other name. */
+function path23Key(cardName: string): { client: string; key: [number, number, number] } | null {
+  const m = /^Fall (Test Teamablauf([a-j]+))$/.exec(cardName);
+  if (!m) return null;
+  const digits = m[2].replace(/[a-j]/g, (c) => String(c.charCodeAt(0) - 97));
+  const parts = /^([1-9]\d*)([1-9])(\d{4})$/.exec(digits); // run, attempt, Zurich minute of the day
+  if (!parts || Number(parts[3]) >= 24 * 60) return null;
+  return { client: m[1], key: [Number(parts[1]), Number(parts[2]), Number(parts[3])] };
+}
+
+export function path23Leftovers(cards: readonly TeamCaseCard[], own: { last: string }, todayLabel: string): { close: Path23Leftover[]; found: number; foundToday: number } {
+  const mine = path23Key(`Fall Test ${own.last}`)?.key;
+  if (!mine) return { close: [], found: 0, foundToday: 0 }; // no readable key of its own (not in a workflow run): nothing is closed
+  const compare = (a: readonly number[], b: readonly number[]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+  const found = cards.flatMap((card) => {
+    const read = path23Key(card.name);
+    if (!read || compare(read.key, mine) >= 0) return [];
+    const today = card.visits.some((line) => line.trim().startsWith(todayLabel) && !FIELD_FINAL_STATUS.some((status) => line.includes(`· ${status}`)));
+    return [{ client: read.client, key: read.key, today }];
+  }).sort((a, b) => compare(a.key, b.key));
+  const withToday = found.filter((c) => c.today);
+  const close = [...withToday.reverse().slice(0, PATH23_LEFTOVER_TODAY_MAX), ...found.filter((c) => !c.today).slice(0, PATH23_LEFTOVER_OLDER_MAX)];
+  return { close: close.map(({ client, key, today }) => ({ client, run: key[0], today })), found: found.length, foundToday: withToday.length };
+}
+
+/**
  * TEAM-1 (ADR-113, as BD-2 `durchgangSlots`): path 23 plans its two visits today and in the future and sets their
  * times back by up to 120 minutes (F3, Q-BD-1 (A)), so it runs only between 02:20 and about 22:00 Zurich. Outside that
  * window it refuses with this message (never a skip, never a false red that reads like a product break).
@@ -1064,14 +1154,43 @@ export type GuardPort = {
    * answer of the product, never a lost write: it fails the step at once and is named in the message.
    */
   refusal?(): Promise<string | null>;
+  /** SMK-P3-REOPEN: whether the page shows its error page (`route-error`) now. Read only for the message of a red step. */
+  routeError?(): Promise<boolean>;
 };
 export type GuardOutcome = { kind: "stored"; ms: number; lineSeen: boolean } | { kind: "reloaded"; ms: number };
+
+/**
+ * SMK-P3-REOPEN (brief docs/agents/briefs/SMK-P3-REOPEN.md; windows 69 and 71). One look at the page gets its own limit.
+ * The smoke sets no action timeout, so reading the text of an element that is gone waits without end, and the bound of
+ * `awaitGuardedStored` was never reached: in window 71 (50072476177) path 23 stood still for 4:49 min, until its 10 minutes
+ * were used up. A look without an answer counts as «not shown», so the same bound (GUARD_WAIT_MS) now ends the step.
+ */
+export const GUARD_LOOK_MS = 5_000;
+
+/** The answer of one look, or `unanswered` after GUARD_LOOK_MS. A real timer, also when the port's clock is a fake. */
+async function look<T>(read: Promise<T>, unanswered: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<T>((done) => { timer = setTimeout(() => done(unanswered), GUARD_LOOK_MS); });
+  return Promise.race([read, limit]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * SMK-P3-REOPEN: one look at a time correction. The time line is closed again when /field was rendered anew (an error page
+ * that loaded again by itself, window 69), and a closed line hides its rows. So it is opened, never closed, and the next
+ * look reads the row. No write: a correction that was not stored stays red, and it is never entered a second time.
+ */
+export type CorrectionPort = { lineVisible(): Promise<boolean>; canOpen(): Promise<boolean>; open(): Promise<void>; saved(): Promise<boolean> };
+export async function correctionShown(port: CorrectionPort): Promise<boolean> {
+  if (await port.lineVisible()) return port.saved();
+  if (await port.canOpen()) await port.open();
+  return false;
+}
 
 export async function awaitGuardedStored(site: string, port: GuardPort): Promise<GuardOutcome> {
   const start = port.now();
   let lineSeen = false;
   for (;;) {
-    const phase = await port.phase();
+    const phase = await look<GuardPhase>(port.phase(), "none");
     const ms = port.now() - start;
     if (phase !== "none") lineSeen = true;
     if (phase === "stale") {
@@ -1079,19 +1198,20 @@ export async function awaitGuardedStored(site: string, port: GuardPort): Promise
       return { kind: "reloaded", ms };
     }
     if (phase === "none" && port.refusal) {
-      const text = (await port.refusal())?.trim();
+      const text = (await look(port.refusal(), null))?.trim();
       if (text) throw new Error(`STG-SMK-GUARD: ${site}: Ablehnung sichtbar nach ${ms} ms: «${text}»`);
     }
-    if (phase === "none" && (await port.stored())) {
+    if (phase === "none" && (await look(port.stored(), false))) {
       if (ms > GUARD_STEP_MS && !lineSeen) {
         throw new Error(`STG-SMK-GUARD: ${site}: gespeicherter Zustand erst nach ${ms} ms und ohne Hinweiszeile (Produktfehler: späte Anzeige ohne F1-GUARD-Zeile)`);
       }
       return { kind: "stored", ms, lineSeen };
     }
     if (ms >= GUARD_WAIT_MS) {
-      throw new Error(phase === "none"
+      const errorPage = port.routeError && (await look(port.routeError(), false)) ? "; die Seite zeigt ihre Fehlerseite (route-error)" : "";
+      throw new Error((phase === "none"
         ? `STG-SMK-GUARD: ${site}: ${lineSeen ? "Hinweiszeile verschwand, gespeicherter Zustand" : "weder gespeicherter Zustand noch Hinweiszeile"} nach ${ms} ms nicht sichtbar`
-        : `STG-SMK-GUARD: ${site}: Hinweiszeile nach ${ms} ms noch in Phase ${phase}, nicht «Seite neu laden»`);
+        : `STG-SMK-GUARD: ${site}: Hinweiszeile nach ${ms} ms noch in Phase ${phase}, nicht «Seite neu laden»`) + errorPage);
     }
     await port.sleep(GUARD_POLL_MS);
   }

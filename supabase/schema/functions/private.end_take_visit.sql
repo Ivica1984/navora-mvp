@@ -25,6 +25,10 @@ begin
   why := case
     when k.release_reason = 'withdrawn' then 'order_withdrawn'  -- HD-2 slice 5: the client took the order back
     when k.release_reason = 'step_0' then 'take_released_left_team'
+    -- CONTRACT-END-COVER: the shift lies outside her recorded contract (read only by herself, private.take_visit_places).
+    when k.release_reason = 'step_3'
+         and not private.order_in_contract(o.organization_id, k.member_id, o.starts_at, o.pause_ends_at)
+      then 'take_released_contract'
     when k.release_reason = 'step_3' and exists (
            select 1 from public.member_absences x
            where x.user_id = k.member_id and x.withdrawn_at is null

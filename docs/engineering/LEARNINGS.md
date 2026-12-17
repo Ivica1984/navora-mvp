@@ -27,6 +27,145 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-17 / PAUSE-MOVE-F1, Probe #2771] Gelernte Lektion: Eine Verweigerung allein schliesst ein Rennen nicht
+- **Was war das Fehlerbild?** Im lokalen Versuch verweigerte `reschedule_visit` den Einsatz eines geschlossenen Falls, und pgTAP war grün. In zwei echten Sitzungen blieben trotzdem 2 von 5 Fällen rot: Der geschlossene Fall behielt einen geplanten Einsatz von heute.
+- **Was war die technische Ursache?** `close_case` und `reschedule_visit` lasen beide den gespeicherten Stand. Keiner wartete auf die noch offene Änderung des anderen.
+- **Die verbindliche Lösungsregel ab jetzt:** Hängt eine neue Regel vom Zustand einer anderen Zeile ab, prüft `eng` auch den Befehl, der diesen Zustand ändert, in zwei Sitzungen und in beiden Reihenfolgen.
+- **Abgesichert durch:** `scripts/db-concurrency/pause-move-f1.sh` (Job `db`).
+
+### [2026-12-17 / PAUSE-MOVE-F1, Probe #2771] Gelernte Lektion (Arbeitsweise): Eine Vermutung über bestehendes Verhalten zuerst ausführen
+- **Was war das Fehlerbild?** Ich nahm an, ein Einsatz von gestern lasse sich nicht mehr starten. Der erste Lauf zeigte das Gegenteil.
+- **Was war die technische Ursache?** `private.visit_day_refusal` verweigert nur Einsätze nach heute. Ich hatte die Funktion nicht gelesen, sondern aus dem Namen `not_today` geschlossen.
+- **Die verbindliche Lösungsregel ab jetzt:** Bevor eine Aussage über bestehendes Verhalten in einen Bericht kommt, läuft sie als Kontrollfall.
+- **Abgesichert durch:** pgTAP 246, C4.
+
+### [2026-12-17 / `db` 154235701993, pgTAP 244, PAUSE-MOVE #2759] Gelernte Lektion: Ein neues Feld gehört nur in die Zeilen, die es brauchen
+- **Was war das Fehlerbild?** 9 von 102 Fällen in pgTAP 244 rot: Die Übergabe lieferte für ältere Pausen-Einträge nicht mehr dieselbe Antwort wie vorher.
+- **Was war die technische Ursache?** `private.handover_entries` schrieb `previous_end` in jeden Fallstatus-Eintrag, auch leer. Gebraucht wird es nur bei `pause_extended`. Der volle lokale pgTAP-Lauf war beim Push noch nicht fertig.
+- **Die verbindliche Lösungsregel ab jetzt:** Ein neues Feld in einer bestehenden Antwort nur dort ausgeben, wo es einen Wert hat. Vor dem Push alle pgTAP-Dateien laufen lassen, die eine geänderte Funktion nennen.
+- **Abgesichert durch:** `supabase/tests/database/244_field_since_fast.test.sql` (unverändert); pgTAP 245, X23.
+
+### [2026-12-17 / `ci` 49993269366, `ui-screenshots` 154101770526, `/operations`] Gelernte Lektion: Wer eine Fehlerklasse auf einer Seite behebt, sucht sie auf allen Seiten
+- **Was war das Fehlerbild?** React-Fehler 418 auf `/operations` bei 1440 px, auf einem Stand, der nur Dokumente änderte.
+- **Was war die technische Ursache?** «seit N min» (`formatAge`) liest im Browser die Uhr noch einmal. Wechselt dazwischen die Minute, unterscheiden sich die Texte. Lokal mit 300 ms Abstand nachgestellt; dass es in diesem Lauf so war, ist ein Schluss. TEAM-HOURS-HYDRATE hatte dieselbe Klasse behoben, aber nur auf `/team`.
+- **Die verbindliche Lösungsregel ab jetzt:** Nach einer Korrektur die Funktion im ganzen `src` suchen und jede übrige Stelle im PR nennen: behoben oder offen.
+- **Abgesichert durch:** `tests/unit/ops-age-hydrate.test.ts` und `formatAge` ohne eigene Uhr (OPS-AGE-HYDRATE, #2752, noch nicht gemergt). OPEN: «Antwort in N min» auf `/team`.
+
+### [2026-12-17 / R6-Fenster 59, `staging-smoke` 49986181657, #2623] Gelernte Lektion (Arbeitsweise): Ob eine Minute sauber war, sagt die Regel des Smokes, nicht eine eigene Abfrage
+- **Was war das Fehlerbild?** Ich meldete die Minute 07:32 CET als sauber und schrieb, die Host-Prüfung habe den Stillstand nicht gesehen. Die Prüfung desselben Laufs hatte sie als schlecht gezählt.
+- **Was war die technische Ursache?** Meine Abfrage las nur Status und Laufzeit der Minuten-Jobs. Die Regel (SMK-HOST-LAG) verlangt auch einen Start innerhalb von 2 s; die Jobs starteten 3.9 s zu spät. Das Protokoll des Prüf-Jobs hatte ich nicht gelesen.
+- **Die verbindliche Lösungsregel ab jetzt:** Vor einer Aussage über den Host zuerst den Job «host minutes during the click paths» lesen. Eine eigene Abfrage über `cron.job_run_details` enthält immer auch die Startverzögerung.
+- **Abgesichert durch:** OPEN (Arbeitsregel ohne Test).
+
+### [2026-12-17 / TEAM-DEGRADE 2 #2740, `e2e` 154023589624] Gelernte Lektion: Ein Testfall, der gemeinsame Beispieldaten ändert, stellt sie auch nach einem Abbruch zurück
+- **Was war das Fehlerbild?** 14 rote Fälle. Einer davon (P3) pausierte Testfall 08 und brach vor dem Fortsetzen ab; zwölf weitere Fälle wurden danach rot, zehn davon in anderen Dateien.
+- **Was war die technische Ursache?** `getByRole("button", { name: "Fortsetzen" })` traf auf der Fallkarte auch «Serie fortsetzen», also kein Klick. Das Zurückstellen stand nur am Ende des Falls. Dass die zwölf Fälle daran hingen, ist aus dem Log geschlossen; mit der Korrektur waren sie grün.
+- **Die verbindliche Lösungsregel ab jetzt:** Ein Fall, der den Zustand eines gemeinsamen Falls ändert, stellt ihn zusätzlich in `afterAll` zurück. Knöpfe auf der Fallkarte werden in ihrem Abschnitt gesucht, nicht auf der ganzen Karte.
+- **Abgesichert durch:** `resume()` und `afterAll` in `tests/e2e/team-degrade-2.spec.ts`; für andere Dateien OPEN.
+
+### [2026-12-17 / TEAM-DEGRADE 2 #2740, `e2e` 154023589624] Gelernte Lektion: Wer ändert, was nach einem Fehler erscheint, sucht zuerst alle Tests, die diesen Fehler erzeugen
+- **Was war das Fehlerbild?** `read-retry-page.spec.ts` erwartete für `team_case_assessments` weiter die Fehlerseite und wurde rot.
+- **Was war die technische Ursache?** Ich hatte nach `revoke` und `lock table` gesucht. Diese Datei erzeugt den Fehler anders: sie schliesst die Verbindung und nennt nur den Namen der Funktion.
+- **Die verbindliche Lösungsregel ab jetzt:** Vor dem Push in `tests/` nach dem Namen jeder geänderten Datenbankfunktion und Tabelle suchen, nicht nach der Art, wie der Fehler erzeugt wird.
+- **Abgesichert durch:** `tests/e2e/read-retry-page.spec.ts` (Fälle `team_cases` und `team_case_assessments`); die Suche selbst ist eine Arbeitsregel ohne Test.
+
+### [2026-12-17 / TEAM-DEGRADE 2 #2740, Arbeitsweise `eng`] Gelernte Lektion: Vor dem Warten auf CI prüfen, ob der Commit auf GitHub steht
+- **Was war das Fehlerbild?** Rund 20 Minuten Warten auf einen Commit, der nur lokal bestand. Ausserdem fehlten die Lektionen dieses Pakets im PR; sie werden hier nachgetragen.
+- **Was war die technische Ursache?** Unit-Tests, Lint, Commit und Push standen in einem Befehl mit Zeitgrenze. Die Grenze brach ihn vor dem Commit ab, und die Warteschritte waren schon eingereiht. Die Pflicht zur Lektion steht in `CLAUDE.md` auf `recovery/main` und oben in dieser Datei; ich hatte beide nach dem Wechsel auf den Branch nicht gelesen.
+- **Die verbindliche Lösungsregel ab jetzt:** Lange Prüfungen laufen in einem eigenen Befehl. Gewartet wird erst, wenn `git ls-remote` den Commit zeigt.
+- **Abgesichert durch:** OPEN (Arbeitsregel ohne Test).
+
+### [2026-12-17 / SMK-P3-WINDOW-F1, `app` 153929277889, PR #2732] Gelernte Lektion: Ein Test mit tausenden Aufrufen zeigt teure Hilfsfunktionen zuerst auf langsamen Runnern
+- **Was war das Fehlerbild?** `stg-smk-p3-window.test.ts`, Fall «every start the window allows …», brach in vier `app`-Jobs an der Grenze von 5 s ab (5.4 bis 6.3 s). In anderen Jobs lief er in 2.4 bis 2.9 s durch. `recovery/main` war rot.
+- **Was war die technische Ursache?** `zurichDay` und `zurichWall` (`tests/e2e/support/durchgang-time.ts`) bauten bei jedem Aufruf einen neuen `Intl`-Formatter. Der Test ruft sie für jede Startminute mehrfach auf. Beim Bau von #2724 fiel die Dauer niemandem auf.
+- **Die verbindliche Lösungsregel ab jetzt:** Einen `Intl`-Formatter in einer oft aufgerufenen Funktion einmal auf Modulebene bauen. Bei einem neuen Test über viele Werte die Dauer lesen; braucht er einen grossen Teil der Grenze, die Ursache beheben und nicht die Grenze erhöhen.
+- **Abgesichert durch:** `tests/unit/bd2-durchgang-time.test.ts`, «no call builds a formatter»: zählt die Formatter und misst keine Zeit. Mit den alten Hilfsfunktionen rot (lokal). Andere Hilfsfunktionen: OPEN.
+
+### [2026-12-17 / SMK-P3-WINDOW-F1, Arbeitsweise `eng`] Gelernte Lektion: Commit und Push hängen am Ergebnis der Prüfung
+- **Was war das Fehlerbild?** Der Commit `9ef102c8` wurde gepusht, obwohl `agents-check` davor mit Fehler geendet hatte. Ausserdem fehlte in PR #2732 die Lektion zum Fix; sie wird hier nachgetragen.
+- **Was war die technische Ursache?** Prüfung und Push standen mit `;` statt `&&` in einem Befehl, also lief der Push trotz Fehler. Inhaltlich: eine Zeile mit Herkunft `po` in `IMPLEMENTATION_STATUS.md` braucht eine eigene Brief-Datei oder einen Platz in `NEXT_CAPABILITY.md`. Die Lektion fehlte, weil der Lauf mit einer älteren Fassung von `CLAUDE.md` begann und diese Datei nicht gelesen wurde.
+- **Die verbindliche Lösungsregel ab jetzt:** Prüfung, Commit und Push mit `&&` verbinden. Nach dem Wechsel auf `recovery/main` zuerst `CLAUDE.md` und diese Datei aus dem Arbeitsverzeichnis lesen. Ein Folgepaket ohne eigenen Brief bekommt keine eigene Statuszeile.
+- **Abgesichert durch:** die Statuszeile durch `scripts/agents-check.mjs` (CI-Job `app`); die Reihenfolge der Befehle: OPEN.
+
+### [2026-12-16 / FIELD-DRAFT-MISSING, `staging-smoke` 49801354420, Probe #2700] Gelernte Lektion: Was zu einem Schritt gehört, löst der Server aus, nicht ein zweiter Aufruf aus dem Browser
+- **Was war das Fehlerbild?** Ein Einsatz war abgeschlossen, der Berichtsentwurf fehlte. Im Protokoll stand kein Aufruf dafür.
+- **Was war die technische Ursache?** Der Browser forderte den Entwurf nach dem Abschluss mit einem zweiten Aufruf an. Geht dieser Aufruf oder schon die erste Antwort verloren, entsteht kein Entwurf. Warum er auf staging ausblieb, ist UNKNOWN.
+- **Die verbindliche Lösungsregel ab jetzt:** Folgt ein Schritt immer auf einen anderen, führt ihn dieselbe Server-Anfrage aus. Der erste Schritt ist gespeichert, bevor der zweite beginnt, und ein Fehler im zweiten ändert ihn nicht. Vor einer Wiederholung im Browser zuerst fragen, ob der Aufruf überhaupt nötig ist.
+- **Abgesichert durch:** `tests/e2e/field-draft-missing.spec.ts`, `tests/unit/field-draft-missing.test.ts`.
+
+### [2026-12-16 / CI-RED-1216, `ci` 49771304467 (`e2e`, `ux1.spec.ts:386`)] Gelernte Lektion: Ein Fehler ohne Code braucht den HTTP-Status an der Stelle, an der er noch bekannt ist
+- **Was war das Fehlerbild?** `/field` öffnete einmal mit der Fehlerseite. Im Log stand `cover.load_failed` ohne Code; welcher Dienst geantwortet hatte, blieb UNKNOWN.
+- **Was war die technische Ursache?** Antwortet ein Gateway ohne Datenbank-Code, gibt die Supabase-Bibliothek im Fehlerobjekt nur den Text weiter. Der Text darf nicht ins Log, und der Status steht nicht im Fehlerobjekt.
+- **Die verbindliche Lösungsregel ab jetzt:** Status und Funktionsname werden dort geloggt, wo die Antwort ankommt (`answer-log.ts`), nicht auf jeder Seite einzeln. Die Ursache des ersten Ausfalls gilt weiter als UNKNOWN.
+- **Abgesichert durch:** `tests/unit/ci-red-1216.test.ts`.
+
+### [2026-12-16 / `staging-smoke` 49780184339 auf `3353eb8e`] Gelernte Lektion (Arbeitsweise): Bei rotem Smoke ohne gestarteten Pfad zuerst den Render-Deploy lesen
+- **Was war das Fehlerbild?** Smoke und `staging-version` waren nach einem reinen Dokumenten-Merge rot, ohne dass ein Pfad lief.
+- **Was war die technische Ursache?** Render baute den Commit, sah aber seinen Port nicht (`update_failed`) und behielt die alte Version. Warum, ist UNKNOWN.
+- **Die verbindliche Lösungsregel ab jetzt:** Zuerst den Status des Deploys lesen. Ein solcher Lauf ist kein R6-Fenster. Ein erneuter Start desselben Commits ist nur in den Grenzen von `po` erlaubt (#2623, 2026-12-16 13:41).
+- **Abgesichert durch:** OPEN (Arbeitsregel, kein Test).
+
+### [2026-12-16 / FIELD-TEXT-KEEP #2690, Review der zweiten `eng`-Sitzung (7768681609)] Gelernte Lektion: Wer ein Formular wiederherstellt, stellt auch seinen Wiederholungsschlüssel wieder her
+- **Was war das Fehlerbild?** Nach verlorener Antwort und Fehlerseite kam die Zeitkorrektur mit Text zurück. Erneutes Speichern legte eine zweite, gleiche Korrektur an (nachgestellt gegen einen Supabase-Ersatz: 2 statt 1).
+- **Was war die technische Ursache?** Der Schlüssel lag in einem `useRef` der Zeile und verschwand mit der Seite. Das Paket stellte nur die sichtbaren Felder wieder her.
+- **Die verbindliche Lösungsregel ab jetzt:** Wer Formularzustand über eine neue Seite rettet, listet zuerst allen Zustand der Komponente auf, auch Refs, und entscheidet für jeden, ob er mitkommt.
+- **Abgesichert durch:** `tests/e2e/field-text-keep.spec.ts` («stored once»), `tests/unit/field-text-keep.test.ts`.
+
+### [2026-12-16 / FIELD-SINCE-FAST #2699] Gelernte Lektion: Eine Umformung der Abfrage ist erst schneller, wenn sie gemessen ist
+- **Was war das Fehlerbild?** Die erste Fassung las die ausgeschiedenen Kolleginnen «einmal pro Person», war lokal aber kaum schneller als vorher.
+- **Was war die technische Ursache?** PostgreSQL zog die Teilabfrage wieder in die Hauptabfrage hinein und prüfte das Ende des Zugangs erneut je Einsatz.
+- **Die verbindliche Lösungsregel ab jetzt:** Soll eine Prüfung nur einmal laufen, steht die Liste in `with … as materialized`. Vorher und nachher wird mit 3 und 500 Zeilen gemessen, nicht am SQL-Text beurteilt. Ein Vergleich mit einer eingefrorenen Kopie gilt erst, wenn absichtliche Fehler ihn rot machen.
+- **Abgesichert durch:** `supabase/tests/database/244_field_since_fast.test.sql` (Teil 7 prüft `materialized`; Teile 2 bis 6 den Vergleich). Die Zeit selbst: OPEN, kein Test.
+
+### [2026-12-16 / FIELD-TEXT-KEEP #2690, UXR-442 (#2687), rot zuerst: Job 153336552699 (`e2e`)] Gelernte Lektion: Wer ändert, wann eine Fehlerseite erscheint, prüft, was sie wegräumt
+- **Was war das Fehlerbild?** Eine Pflegekraft tippte «Pause» und schrieb eine Beobachtung. Scheiterte danach der Lesevorgang, kam die Karte mit leerem Feld zurück, ohne ein Wort.
+- **Was war die technische Ursache?** Die Fehlerseite der Route ersetzt den ganzen Seitenbaum und damit jeden ungespeicherten Formularinhalt. GUARD-NO-PILEUP (#2684) liess sie in einem Fall mehr erscheinen; `eng` hatte das als «wie bei jeder Fehlerseite heute» beschrieben, was für diesen Fall nicht stimmte.
+- **Die verbindliche Lösungsregel ab jetzt:** Ein neues Freitextfeld auf `/field` steht in `UnsentForm`. Ändert ein Paket, wann eine Fehlerseite oder ein Neuladen eintritt, nennt der Bericht für jeden neuen Fall, was mit getipptem Text geschieht, gemessen und nicht angenommen.
+- **Abgesichert durch:** `tests/unit/field-text-keep.test.ts` (Katalog der Freitextfelder), `tests/e2e/field-text-keep.spec.ts`. Für `/team` und andere Seiten: OPEN.
+
+### [2026-12-16 / Arbeitsweise, Lauf 11:09, #2690] Gelernte Lektion (Arbeitsweise): Sechste Wiederholung: `CLAUDE.md` und LEARNINGS aus dem Repository lesen, nicht aus dem Sitzungskontext
+- **Was war das Fehlerbild?** Der Code von #2690 war gepusht und `ci` grün, aber ohne Lektion. Der Nachtrag kostet einen zweiten vollen `ci`-Lauf.
+- **Was war die technische Ursache?** Der Sitzungskontext enthielt eine alte Fassung von `CLAUDE.md` ohne den Verweis auf diese Datei. `eng` las nach dem Pull weder `CLAUDE.md` noch LEARNINGS aus dem Repository.
+- **Die verbindliche Lösungsregel ab jetzt:** Der erste Lesebefehl nach dem Pull liest `CLAUDE.md` und diese Datei von der Platte, vor dem Anspruch auf ein Paket.
+- **Abgesichert durch:** OPEN (Arbeitsregel, kein Test).
+
+### [2026-12-15 / R6-Fenster 18 bis 27, `R6_CAUSES_2026-12-15.md` §E] Gelernte Lektion: Vor «es liegt am Host» die Minuten ohne eigene Last vergleichen
+- **Was war das Fehlerbild?** In §D hielt ich einen Auslöser ausserhalb unserer App für wahrscheinlich. Der Vergleich in §E spricht dagegen.
+- **Was war die technische Ursache?** Ich hatte nur Minuten mit Klickpfaden untersucht. Ohne Klickpfade startete in 342 Minuten kein `pg_cron`-Job mehr als 2 s zu spät, mit Klickpfaden in 24 von 314.
+- **Die verbindliche Lösungsregel ab jetzt:** Eine Aussage über die Ursache einer Störung nennt immer dieselbe Messung für Zeiten ohne eigene Last. Fehlt dieser Vergleich, bleibt die Ursache UNKNOWN.
+- **Abgesichert durch:** OPEN (Arbeitsregel, kein Test).
+
+### [2026-12-15 / FIELD-ASSESS-COUNT #2645, Job 152630050270 (`db`)] Gelernte Lektion: Auch eine Zähl-Abfrage gibt nach Zugangsende keine Zeile zurück
+- **Was war das Fehlerbild?** pgTAP 074 Fall 25 rot: `my_assessments_to_confirm=1`. Die neue Funktion gab einer Person mit beendetem Zugang eine Zeile mit «0» zurück.
+- **Was war die technische Ursache?** LEAVE1-3 stand nur im Filter der gezählten Zeilen; ein `count(*)` ohne `having` liefert trotzdem eine Zeile. Lokal liefen nur die Testdateien, die den Namen oder das Thema nennen, nicht die Katalogtests, die jede neue Funktion prüfen.
+- **Die verbindliche Lösungsregel ab jetzt:** Eine neue Funktion, die Zeilen zurückgibt, gibt ohne Treffer und nach Zugangsende null Zeilen zurück. Vor dem Push einer neuen Funktion laufen lokal auch die Katalogtests 067, 074, 157 und 241.
+- **Abgesichert durch:** pgTAP 074 Fall 25; pgTAP 242.
+
+### [2026-12-15 / READ-RETRY #2637, `ci` 49538475110 Job 152521201399 (`db`)] Gelernte Lektion: Eine Suche über Funktionsnamen sieht in CI auch die Schemas von Supabase
+- **Was war das Fehlerbild?** pgTAP 241 war lokal grün und in `db` rot (Fall 5): Als erreichte Funktion mit dynamischem SQL erschien `storage.search`.
+- **Was war die technische Ursache?** Die Prüfung verglich nur den Namen. Ein Kommentar in `private.derived_exceptions_of` enthält «search (»; die lokale PostgreSQL-Datenbank hat kein `storage.search`.
+- **Die verbindliche Lösungsregel ab jetzt:** Eine Katalogprüfung über Namen beachtet das Schema: Funktionen ausserhalb des Suchpfads zählen nur mit vorangestelltem Schema. Vor dem Push wird eine solche Prüfung lokal auch mit einer gleichnamigen Funktion in `storage` geprüft.
+- **Abgesichert durch:** pgTAP 241, Probe `read_retry_other_schema`.
+
+### [2026-12-15 / READ-RETRY, `staging-smoke` 49516078505 Job 152478307949 (Pfad 3)] Gelernte Lektion: `supabase.rpc()` wird bei Verbindungsverlust nie wiederholt, auch nicht als reine Leseabfrage
+- **Was war das Fehlerbild?** `/team` zeigte die Fehlerseite; im App-Log standen Fehler ohne Code, im Supabase-Log fehlten die Aufrufe.
+- **Was war die technische Ursache?** `postgrest-js` wiederholt nur GET; `rpc()` sendet POST. Eine verlorene Verbindung genügte.
+- **Die verbindliche Lösungsregel ab jetzt:** Eine neue reine Leseabfrage per `rpc()` kommt auf die Liste `src/lib/supabase/repeatable-reads.ts` und in pgTAP 241. `stable` allein genügt nicht als Beweis; eine Funktion, die schreibt, kommt nie auf die Liste.
+- **Abgesichert durch:** `tests/unit/read-retry*.test.ts`, pgTAP 241, `tests/e2e/read-retry-page.spec.ts`. Dass eine neue Leseabfrage auf der Liste fehlt, meldet kein Test: OPEN.
+
+### [2026-12-15 / SMK-P24-BUSY, `staging-smoke` 49481438697 Job 152333624273 (Pfad 24)] Gelernte Lektion: Eine Korrektur an einem Smoke-Pfad gilt auch für seine Geschwister
+- **Was war das Fehlerbild?** Pfad 24 plante die Abklärung 08:40–09:25 in die laufende Übernahme der Pflegekraft (08:50–09:00, aus Pfad 3 desselben Laufs). `plan_visit` lehnte korrekt ab; der Smoke meldete nur «weder gespeicherter Zustand noch Hinweiszeile».
+- **Was war die technische Ursache?** SMK-P23 (b) hatte genau diesen Fehler am 2026-12-11 nur in Pfad 23 behoben. Die Pfade 24 bis 26 riefen weiter `durchgangSlots()` ohne Blick auf ihre belegten Zeiten auf und gaben die Ablehnung des Formulars nicht an `guardedStored` weiter.
+- **Die verbindliche Lösungsregel ab jetzt:** Wer einen Fehler in einem Smoke-Pfad behebt, sucht im selben Paket alle Pfade mit demselben Aufruf (`grep`) und behebt sie mit oder nennt sie im PR als offen. Ein Speichern über ein Formular gibt `guardedStored` immer dessen `command-error` mit.
+- **Abgesichert durch:** `tests/unit/smk-p24-busy.test.ts` (Pfade 24 bis 26); für künftige Pfade OPEN.
+
+### [2026-12-15 / VISIT-STEP-RECHECK #2625, `ci` 49487161204 Job 152344734663 (`e2e`)] Gelernte Lektion: Ein einmal roter `e2e`-Fall gehört mit dem gespeicherten Zustand festgehalten
+- **Was war das Fehlerbild?** `ux1.spec.ts:576` (Abwesenheit speichern) zeigte nach 5 s noch «Wird gespeichert …»; der zweite Versuch war grün (350 von 350).
+- **Was war die technische Ursache?** UNKNOWN. Nach Codelesung von `cra` erreicht das Speichern einer Abwesenheit den neuen Zweig des Pakets nicht (CGR-362).
+- **Die verbindliche Lösungsregel ab jetzt:** Wird derselbe Fall wieder rot, wird vor einem Re-run klassifiziert und zusätzlich festgehalten, ob die Abwesenheit gespeichert wurde.
+- **Arbeitsweise (Punkt 8):** Diese Lektion fehlte auf dem Paketbranch, und die Bereitmeldung hatte keine Zeile «Lektionen:» (Regel 2 und 6, zum zweiten Mal nach #2579). Die Bereitmeldung nannte zudem `db` als zweimal gelaufen; der zweite Job war eine Kopie des ersten. Ab jetzt gilt ein Job nur als weiterer Lauf, wenn Start- und Endzeit verschieden sind.
+- **Abgesichert durch:** OPEN.
+
 ### [2026-12-14 / FIELD-57014c-C4 Staging-Bericht #2563, `staging-smoke` 49221237793 Job 151423328259] Gelernte Lektion: «0 × `57014`» nur aus dem Smoke-Joblog ist keine Aussage über den Server
 - **Was war das Fehlerbild?** Mein C4-Staging-Bericht (#2563, 07:09-Lauf) meldete «0 × `57014` im ganzen Joblog» und las Pfad 23 ✘ als Fehler «auf der Seite», weil `field_visits` die Zeile in einer eigenen, späteren Abfrage lieferte. Der 09:09-Lauf fand im Render-App-Log von `navora-staging` einen `57014`-Burst 06:32:04–06:32:15 UTC über 7 Reader des `/field`-Ladens der Assistenz (u. a. `field_visits`); `field_since_last` warf, die Fehlerseite wurde gerendert, keine Karte. Dieselbe falsche Aussage («keine Timeouts») ging per Push an den Founder.
 - **Was war die technische Ursache?** Der Smoke-Joblog zeigt nur, was der Browser sieht; Server-Fehler einer Server-Komponente erscheinen dort nicht als `57014`. Eine spätere Einzelabfrage beweist nur die Daten, nicht die Antwortzeit unter Last im Smoke-Fenster.
@@ -381,6 +520,7 @@ Muster:
 - **Was war die technische Ursache?** `.github/workflows/ci-repeat.yml` wird von `scripts/ci-repeat.mjs` aus `ci.yml` erzeugt (B0-2). Eine Änderung nur an `ci.yml` macht die erzeugte Datei veraltet.
 - **Die verbindliche Lösungsregel ab jetzt:** Nach jeder Änderung an `ci.yml` läuft `node scripts/ci-repeat.mjs --write`, und beide Dateien kommen in denselben Commit. Vor dem Push läuft `npm test`.
 - **Abgesichert durch:** `tests/unit/b0-2-ci-repeat.test.ts` (fängt es schon heute).
+- **Nachtrag 2026-12-17 (Probe #2771, `app` 154374080921):** nicht angewendet. Auch ein Schritt, der nur auf einem Probe-Branch steht, braucht die neu erzeugte Datei im selben Commit.
 
 ### [2026-11-20 / PR #1581, CI 44707414690] Gelernte Lektion: Browsertests teilen eine Datenbank: nur eigene Datensätze zählen
 - **Was war das Fehlerbild?** `e2e` auf `630d5ba` rot (Job 136190356902). `tests/e2e/durchgang-ambulant.spec.ts:407` (BD-2) erwartete «exactly the two visits of the run» und fand 3.
@@ -491,3 +631,70 @@ Muster:
 - **Was war die technische Ursache?** Eine neue Pflegeplan-Leistung erscheint auf der Fallkarte zweimal: in der Pflegeplanzeile und in der Zeile der automatischen Planung («C · Synthetisch: Körperpflege …»). Der Locator ohne `exact` traf beide. Kein Produktfehler.
 - **Die verbindliche Lösungsregel ab jetzt:** Ein e2e-Locator auf einen selbst angelegten Text auf `/team` nutzt `{ exact: true }` oder eine `data-testid` des Abschnitts, nie die blosse Teilzeichenkette auf der ganzen Fallkarte.
 - **Abgesichert durch:** `tests/e2e/field-57014a-f1-guard-ux-offers.spec.ts` (Schlussprüfung mit `exact: true`).
+
+### [2026-12-15 / pgTAP 240 lokal, CONTRACT-END-COVER] Gelernte Lektion: Eine Schleife, deren eigener Schreibzugriff dieselbe Prüfung wieder auslöst, bearbeitet Zeilen mehrfach
+- **Was war das Fehlerbild?** Ein Befehl löste eine Person aus drei Schichten. Die drei Aufträge standen danach in Angebotsrunde 2, 3 und 4 statt je in Runde 2; das Audit-Protokoll hatte sechs statt drei Einträge.
+- **Was war die technische Ursache?** `recheck_member_takes` liest die Übernahmen einmal und geht sie durch. Das Lösen der ersten sagt ihren Einsatz ab, und der Trigger auf `care_visits` ruft dieselbe Funktion verschachtelt auf. Der innere Aufruf löst die übrigen, danach löst sie die äussere Schleife noch einmal. Die bisherigen Tests lösten nur eine Übernahme je Befehl.
+- **Die verbindliche Lösungsregel ab jetzt:** Eine Schleife, deren Schreibzugriff über einen Trigger wieder dieselbe Funktion auslösen kann, prüft jede Zeile vor der Bearbeitung neu. Ein Test für «löst X aus» enthält immer einen Fall mit mehreren Zeilen und zählt die Folgen (Runden, Audit-Einträge).
+- **Abgesichert durch:** pgTAP 240, Abschnitt C3 (rot ohne die Prüfung, grün mit ihr).
+
+### [2026-12-16 / TAP-LOCK-ORDER #2666, `cra`-Gate, CGR-367 (b)] Gelernte Lektion: Eine gemeinsame Sperrreihenfolge gilt erst, wenn sie mit allen anderen Befehlen verglichen ist, die mehrere Zeilen sperren
+- **Was war das Fehlerbild?** Das Paket behob 22 Kreuzungen, bei denen die Datenbank einen von zwei Befehlen abbrach. `cra` fand danach eine neue: Wird die Qualifikation einer Person herabgestuft, während ihr Zugang oder ihr Vertrag endet, geht die Herabstufung verloren.
+- **Was war die technische Ursache?** Der neue Helfer `lock_member_commitments` sperrt die Einsätze nach `id`. `release_visits_between` sperrt dieselben Einsätze nach Datum und Uhrzeit, der Minutenlauf die Aufträge nach Startzeit. Bei zwei Zeilen in umgekehrter Reihenfolge warten beide Befehle aufeinander. ADR-256 nannte `set_member_qualification` als «nicht abgedeckt, nur gelesen»; dass die Änderung dort eine neue Kreuzung erzeugt, wurde nicht geprüft.
+- **Die verbindliche Lösungsregel ab jetzt:** (1) Wer eine Sperre über mehrere Zeilen einführt, listet zuerst alle Funktionen auf, die dieselbe Tabelle mit `for update` sperren, und übernimmt deren Sortierung. (2) Jeder Befehl auf dieser Liste bekommt einen Zwei-Sitzungs-Fall mit mindestens zwei Zeilen in umgekehrter Reihenfolge. (3) Eine «bekannte Grenze» wird vorher und nachher ausgeführt, nicht nur gelesen.
+- **Abgesichert durch:** die Fälle «lapse2», «downgrade» und «list» in `scripts/db-concurrency/tap-lock-order.sh` (TAP-LOCK-ORDER-F1, rot mit 0233, grün mit 0234).
+
+### [2026-12-16 / #2666, `ci` 49707642130, Job 153120324686 (`db`)] Gelernte Lektion: Vor «Paket prüfbereit» jeden roten Job des PR ansehen, auch auf älteren Ständen
+- **Was war das Fehlerbild?** pgTAP 235 Test 11 war auf einem früheren Stand rot und auf dem gemeldeten Stand grün, bei gleichen Migrationen und Funktionen. Die Bereitmeldung erwähnte den roten Lauf nicht.
+- **Was war die technische Ursache?** Der Test vergleicht, wie oft eine Leseabfrage eine Zugangsprüfung aufruft, an einem kleinen und einem grossen Tag. Die Zahl hängt auch vom Plan der Datenbank ab. Lokal nachgestellt: Ändern sich die Tabellenstatistiken zwischen den zwei Messungen, verschiebt sie sich um eins. Dass genau dies im CI-Lauf geschah, ist ein Schluss und nicht belegt.
+- **Die verbindliche Lösungsregel ab jetzt:** (1) Vor der Bereitmeldung alle fehlgeschlagenen Jobs des Branches auflisten und jeden erklären. (2) Ein Test, der Funktionsaufrufe zählt, hält die Tabellenstatistiken zwischen den zu vergleichenden Messungen fest.
+- **Abgesichert durch:** noch nichts (OPEN, Vorschlag an `po` auf #2666).
+
+### [2026-12-16 / TAP-LOCK-ORDER, lokal] Gelernte Lektion: `psql … | head -1` bricht ein Prüfskript mit `pipefail` manchmal ab
+- **Was war das Fehlerbild?** `tap-lock-order.sh` endete in einzelnen Läufen mit Exit 141, ohne einen fehlgeschlagenen Fall.
+- **Was war die technische Ursache?** `psql` ohne `-q` gibt nach der Zeile noch `INSERT 0 1` aus. `head -1` hat die Leitung dann oft schon geschlossen, und `pipefail` macht daraus einen Abbruch.
+- **Die verbindliche Lösungsregel ab jetzt:** In `scripts/db-concurrency` liest `psql -q -At` genau die gewünschte Zeile; kein `| head` hinter `psql`.
+- **Abgesichert durch:** `q()` in `scripts/db-concurrency/tap-lock-order.sh` (je drei Läufe mit gleichem Ergebnis).
+
+### [2026-12-16 / TAP-LOCK-ORDER-F1 #2673, `ci`-Job 153196223276 (`db`)] Gelernte Lektion: Wer eine gespeicherte Reihenfolge braucht, schreibt die Zeilen in einer Anweisung
+- **Was war das Fehlerbild?** `tap-lock-order.sh` brach im Fall «closes» ab: «no case with the stored order». Auf dem Stand davor war derselbe Fall mit gleichem Code grün.
+- **Was war die technische Ursache?** Die Testvorbereitung schrieb zwei Zeilen über zwei Verbindungen. PostgreSQL schickt jede neue Verbindung reihum zur nächsten Seite mit freiem Platz. Gibt es genau zwei solche Seiten, landen die Zeilen entweder immer richtig oder immer falsch herum, und zwanzig Wiederholungen ändern nichts. Lokal an einer Hilfstabelle nachgestellt (0 von 20 richtig). Dass es im CI-Lauf genau so war, ist ein Schluss.
+- **Die verbindliche Lösungsregel ab jetzt:** Braucht ein Test eine bestimmte Speicherreihenfolge, schreibt er alle Zeilen in einer einzigen Anweisung mit `order by` und prüft danach `ctid`.
+- **Abgesichert durch:** `stored_case()` und `two_visits()` in `scripts/db-concurrency/tap-lock-order.sh`.
+
+### [2026-12-16 / SMK-P23-FINISHED #2682, `staging-smoke` 49738717140, Pfad 23] Gelernte Lektion: Ein Testtermin muss nach der Regel frei sein, die ihn später vergibt
+- **Was war das Fehlerbild?** Pfad 23 rot bei «the care visit is proposed to her», obwohl der Host ruhig war und jeder Aufruf 200 antwortete.
+- **Was war die technische Ursache?** Der Test wählte die Zeit nach der Regel fürs Einteilen von Hand, die beendete Einsätze nicht zählt. Der Tagesvorschlag (`private.plan3_lines`) zählt jeden nicht abgesagten Einsatz. Ein früherer Lauf desselben Tages hatte zur gleichen Zeit einen Einsatz beendet, also ging der Vorschlag richtig an eine andere Person.
+- **Die verbindliche Lösungsregel ab jetzt:** Prüft ein Smoke-Schritt das Ergebnis einer Planungsfunktion, wählt er seine Zeit nach genau deren Regel. Bei Rot zuerst lesen, was gespeichert wurde, bevor der Host als Ursache genannt wird.
+- **Abgesichert durch:** `tests/unit/smk-p23.test.ts` «SMK-P23-FINISHED» (im PR #2682; vier der fünf Fälle vor der Änderung rot).
+
+### [2026-12-16 / #2683, `agents-check` lokal] Gelernte Lektion: Eine Prüfung, deren Ergebnis niemand abwartet, schützt nicht
+- **Was war das Fehlerbild?** Der erste Push auf #2683 (`e080f339`) enthielt zwei Statuszeilen mit sieben statt neun Zellen und eine gelieferte Zeile ohne PR-Nummer.
+- **Was war die technische Ursache?** `agents-check` meldete den Fehler, aber Prüfung, Commit und Push standen im selben Befehl ohne Bedingung. Die Regel mit den neun Zellen stand schon hier (2026-12-02); ich hatte diese Datei in diesem Lauf nicht zuerst gelesen.
+- **Die verbindliche Lösungsregel ab jetzt:** Commit und Push hängen mit `&&` an der Prüfung. Diese Datei wird vor der ersten Änderung gelesen.
+- **Abgesichert durch:** `agents-check` im `ci`-Job `app`; das Lesen ist eine Arbeitsregel ohne Test.
+
+### [2026-12-17 / `staging-smoke` 50003665939, Pfad 24, TEAM-WIDTH-390 #2756] Gelernte Lektion: Ein langes Wort neben einem festen Element braucht `wrap-anywhere`, und ein grüner Lauf kann den nächsten rot machen
+- **Was war das Fehlerbild?** `/field` war bei 390 px um 7 px zu breit. Eine Stunde vorher war derselbe Schritt auf demselben App-Stand grün.
+- **Was war die technische Ursache?** Der Name «Test Abwesenheitsvorschlagbaeibafgh» ist ein einziges Wort. Er schob den Status «Abgesagt» über den Rand. Die Karte stammte aus dem grünen Lauf davor: Pfad 26 lässt seinen abgesagten Einsatz zwei Tage im Voraus stehen, und Pfad 24 prüft denselben Tag.
+- **Die verbindliche Lösungsregel ab jetzt:** (1) Freier Text (Name, Adresse, Titel) neben einem Element mit fester Breite bekommt `min-w-0 wrap-anywhere`. `break-words` genügt in einem Raster nicht, weil es die Mindestbreite des Wortes nicht senkt; hier gemessen: weiterhin 7 px zu breit. (2) Ist ein Pfad ohne App-Änderung rot, zuerst lesen, welche Zeilen der letzte grüne Lauf auf derselben Seite hinterlassen hat.
+- **Ergänzung nach dem `uxa`-Gate (UXR-465):** `min-w-0 wrap-anywhere` allein verschiebt den Fehler. Das feste Element daneben braucht zugleich eine Höchstbreite, sonst zerbricht ein breites Element («pausiert · Ferien / Abwesenheit der Klient:in») die Uhrzeit und kurze Namen. Vor der Bereitmeldung jeden Wert messen, den das feste Element annehmen kann, nicht nur den aus dem Fehlerbild.
+- **Abgesichert durch:** `tests/e2e/team-width-390.spec.ts` für `/field`. Für andere Seiten kein automatischer Test (OPEN).
+
+### [2026-12-17 / `e2e` 154294491123, Probe #2763] Gelernte Lektion: Die Vorgabe einer Testzeile kommt aus dem heutigen Schema, nicht aus dem Anzeigetext
+- **Was war das Fehlerbild?** Zwei von acht neuen Fällen waren rot, aber nicht wegen des Layouts: Das Einfügen der Testanfrage brach ab.
+- **Was war die technische Ursache?** Die Anzeige kennt den Text «Dringlichkeit fehlt», und die Spalte `urgency` darf seit Migration 0129 leer sein. Daraus schloss ich, dass eine Zuweisung ohne Dringlichkeit möglich ist. Die Prüfregel `partner_requests_order_shape` in derselben Migration verbietet genau das. `session_replication_role = replica` schaltet Trigger ab, aber keine Prüfregeln.
+- **Die verbindliche Lösungsregel ab jetzt:** Vor einer direkt geschriebenen Testzeile die Prüfregeln der Tabelle in den Migrationen lesen. Ein roter Probelauf gilt erst als Nachweis, wenn jede rote Zeile aus der erwarteten Prüfung kommt und nicht aus der Vorbereitung.
+- **Abgesichert durch:** die Prüfregel selbst, die den Fall abbricht. Das Lesen ist eine Arbeitsregel ohne Test (OPEN).
+
+### [2026-12-17 / `e2e` 154337551084, TEAM-WIDTH-390-F1 #2768] Gelernte Lektion: «Die Seite scrollt seitlich» sagt nicht, welches Element zu breit ist
+- **Was war das Fehlerbild?** Nach der Korrektur lag jede Karte richtig, aber `/team` war bei 320 px weiterhin 30 px zu breit.
+- **Was war die technische Ursache?** Die Knöpfe «Verschieben» und «Entfernen» neben einem geplanten Einsatz mit «Bedarfsabklärung». Sie machten das ganze Raster der Seite breiter. Schon der rote Fall der Probe #2763 hatte diese Ursache; ich hatte ihn nur dem Titel der Anfrage zugeschrieben.
+- **Die verbindliche Lösungsregel ab jetzt:** Eine Breitenprüfung nennt die Elemente, die über den Rand ragen (`stickingOut` in `tests/e2e/support/text-fit.ts`). Ein roter Probefall gilt erst als Nachweis, wenn das zu breite Element benannt ist.
+- **Abgesichert durch:** `tests/e2e/team-width-390-f1.spec.ts` für `/team` und `/intake` (im PR #2768). Für andere Seiten kein automatischer Test (OPEN).
+
+### [2026-12-17 / `staging-smoke` 50072476177, Pfad 23, SMK-P3-REOPEN] Gelernte Lektion: Eine Zeitgrenze gilt nur, wenn jede einzelne Abfrage darin selbst begrenzt ist
+- **Was war das Fehlerbild?** Pfad 23 stand 4:49 Minuten still und wurde nach 10 Minuten abgebrochen. Die Meldung nannte nur die Zeitgrenze.
+- **Was war die technische Ursache?** Die Zeitkorrektur war gespeichert. Danach scheiterte `/field` zweimal (`57014`), und die Fehlerseite blieb stehen. Die Prüfung fragte eine Zeile nach ihrem Text, die es nicht mehr gab. Ohne `actionTimeout` wartet Playwright darauf ohne Ende, und die eigene Grenze von 30 s wurde nie erreicht.
+- **Die verbindliche Lösungsregel ab jetzt:** In einer Warteschleife hat jeder Blick auf die Seite eine eigene Grenze. Keine Antwort zählt als «nicht sichtbar», nie als Erfolg. Vor der Diagnose die Datenbank- und API-Protokolle derselben Minuten lesen: Die Meldung der Prüfung nennt nicht die Ursache.
+- **Abgesichert durch:** `tests/unit/smk-p3-reopen.test.ts` (rot auf #2777).

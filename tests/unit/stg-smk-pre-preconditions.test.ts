@@ -35,10 +35,17 @@ describe("the precondition table matches the click paths", () => {
       expect(titles.filter((t) => t.startsWith(`${p}:`)), p).toHaveLength(1);
     }
   });
-  it("the paths with a precondition are the last tests of the serial file (leaving them out leaves no later path unrun)", () => {
-    const pre = PRECONDITIONS.flatMap((x) => x.paths);
-    const tail = titles.slice(-pre.length).map((t) => t.split(":")[0]);
-    expect(tail).toEqual(pre);
+  it("the station paths are the last tests; the TEAM-1 paths stand together before path 18, and leaving any of them out keeps every other path in the run (SMK-ORDER)", () => {
+    const [station, team] = PRECONDITIONS.map((x) => [...x.paths]);
+    const labels = titles.map((t) => t.split(":")[0]);
+    expect(labels.slice(-station.length)).toEqual(station);
+    const at = labels.indexOf(team[0]);
+    expect(labels.slice(at, at + team.length + 1)).toEqual([...team, "path 18"]);
+    for (const p of PRECONDITIONS) {
+      const env = Object.fromEntries(Object.keys(all).filter((k) => !p.secrets.includes(k)).map((k) => [k, "synthetic-not-a-password"]));
+      const re = new RegExp(grepInvert(missingPreconditions(env)));
+      expect(titles.filter((t) => !re.test(t)).map((t) => t.split(":")[0]), p.id).toEqual(labels.filter((l) => !p.paths.includes(l)));
+    }
   });
 });
 
@@ -64,7 +71,7 @@ describe("missingPreconditions and the grep pattern", () => {
   it("the pattern leaves out exactly paths 19–21 and 23–26 of the real titles (not path 1, 2 or 3)", () => {
     const re = new RegExp(grepInvert(missingPreconditions({})));
     const left = titles.filter((t) => re.test(t)).map((t) => t.split(":")[0]);
-    expect(left).toEqual(["path 19", "path 20", "path 21", "path 23", "path 24", "path 25", "path 26"]);
+    expect(left).toEqual(["path 23", "path 24", "path 25", "path 26", "path 19", "path 20", "path 21"]);
     expect(titles.filter((t) => !re.test(t))).toHaveLength(titles.length - 7);
   });
   it("TEAM-1, TEAM-2, TEAM-AUTOPLAN-1, TEAM-AUTOPLAN-3: only the Operations secret missing → only paths 23–26 are left out, paths 19–21 run", () => {

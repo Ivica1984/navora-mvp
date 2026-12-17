@@ -12,8 +12,9 @@ import ConfirmStep from "@/app/(protected)/admin/confirm-step";
 import { ErrorText } from "./error-text";
 import { WRITE_ACT } from "@/features/field/write-acts";
 import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
+import { markSavedAct } from "@/lib/ui/saved-act";
 import { reviewCarePlan } from "@/features/assessment/commands";
-import { REVIEW_CONFIRM_ACTION, reviewConfirmSentence, reviewLabel, type AssessmentRecord } from "@/features/assessment/rules";
+import { REVIEW_CONFIRM_ACTION, assessmentPlace, reviewConfirmSentence, reviewLabel, type AssessmentRecord } from "@/features/assessment/rules";
 
 export default function PlanReviewButton({ caseId, current }: { caseId: string; current: AssessmentRecord }) {
   const [asking, setAsking] = useState(false);
@@ -34,6 +35,7 @@ export default function PlanReviewButton({ caseId, current }: { caseId: string; 
       return;
     }
     guard.committed(tap, WRITE_ACT.planReview);
+    markSavedAct(assessmentPlace(caseId), WRITE_ACT.planReview, tap);
     setAsking(false);
   }
 

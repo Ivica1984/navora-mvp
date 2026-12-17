@@ -28,6 +28,7 @@ export const STEP_ACT: Readonly<Record<FieldStepKind, string>> = {
   accept_cover: "Übernahme",
   withdraw_cover: "Rückgabe",
   take: "Übernahme",
+  safety_alert: "Sicherheitshinweis", // not shown: `SafetyAlertForm` names the category label on screen
 };
 
 /** /field visit report. */
@@ -56,6 +57,7 @@ export const WRITE_ACT = {
   plannedVisitMove: "Verschiebung",
   plannedVisitRemove: "Entfernung",
   casePause: "Pausierung",
+  casePauseEnd: "Neues Ende",
   caseResume: "Fortsetzung",
   caseClose: "Abschluss",
   caseReopen: "Wiedereröffnung",
