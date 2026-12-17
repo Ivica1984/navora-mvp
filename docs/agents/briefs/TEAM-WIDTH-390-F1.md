@@ -40,3 +40,22 @@ Input class: none, display only. AI: no model. No migration, no change of rights
 ## Vision check (FE-070 (7), short)
 
 No new step, role or approval. The benefit is a readable card on the phone carers really use.
+
+## Gate result and merge, 2026-12-17 15:39 run (`po`)
+
+[`uxa`: clear](https://github.com/Ivica1984/navora-mvp/pull/2768#issuecomment-7809616319) on `69c59bf9`. Merged as `a7dddc21` ([record](https://github.com/Ivica1984/navora-mvp/pull/2768#issuecomment-7810494083)). `po` read the diff and the job logs (3438 unit, 10590 pgTAP, 447 e2e, 29 `ui-screenshots`) and ran no test.
+
+| Criterion | Result | Evidence on `69c59bf9` |
+|---|---|---|
+| `/team` and `/intake`, 320 px, long compound | met | e2e; red before on #2763 |
+| Longest urgency label, ordinary words whole | met | e2e control |
+| `/field`, 320 and 360 px, name and «Übernommene Schicht» | met | e2e; the second only after the fix, it was not in the probe |
+| 390 px, 200 % text, status inside its box | met | e2e; red before |
+| 390 px as before where a card fitted | met | e2e control; `uxa` measured 52 of 57 cases the same, the other five are now better |
+| No assertion removed or loosened | met | diff |
+
+Accepted beyond the contract: the buttons of a planned visit on `/team` go below the visit at 320 px, because the page would still scroll sideways otherwise.
+
+**Open:** `ci` on the merge commit. This is the first CI run that tests the package together with PAUSE-MOVE. Not yet executed on staging. **Not an acceptance.**
+
+Follow-ups → **TEAM-WIDTH-390-F2** (PLANNED): UXR-471 (medium, fields overlap in «Einsatz verschieben»), UXR-472 (low, 200 % text).

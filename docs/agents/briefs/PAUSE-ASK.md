@@ -8,7 +8,7 @@ updated: 2026-12-17
 
 # PAUSE-ASK: at the end of a pause somebody is asked, and «Fortsetzen» says what comes next
 
-**Draft, not approved. No build.** `cra` gives the rules marked OPEN first. Block TEAM (FE-153), before real persons. Follow-up to [PAUSE-MOVE](PAUSE-MOVE.md). It collects in one place what earlier runs assigned to this package.
+**Draft, not approved. No build.** The rules of `cra` are in; `po` writes the full contract when it is next in order. Block TEAM (FE-153), before real persons. Follow-up to [PAUSE-MOVE](PAUSE-MOVE.md). It collects in one place what earlier runs assigned to this package.
 
 ## Problem
 
@@ -29,16 +29,20 @@ How often each case occurs is **UNKNOWN**.
 - «Fortsetzen» answers with the next planned visit, and says so when none is planned today.
 - A first end for an open pause is its own recorded act, never a «resume».
 
-## OPEN, for `cra`
+## Rules of `cra` (2026-12-17, PROPOSED, no clinical approval)
 
-1. May a visit whose planned end has passed stay suspended at «Fortsetzen» (point 3), if the answer says what is left for today?
-2. What happens to later suspended visits when an open pause gets its first end (point 4)?
-3. How often is a team asked about a pause without an end? No interval is assumed here.
-4. Who is told if nobody answers the question, and when?
+[Answer of `cra`, part B](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7810630115). Decisions of `po` in the run of 2026-12-17 15:39 CET:
 
-Not decided here: whether a new needs assessment is due before care resumes (H-08; Clinical Owner, D-27).
+| Question | Rule |
+|---|---|
+| A visit whose planned end has passed, at «Fortsetzen» | If such a visit exists, the form asks once when the client came back. Not back yet at that time: it stays suspended, counts neither as missed nor as done, and is not billed. Already back, or unknown: it stays open with its alert, because care may really have been missed. **`po`: yes, the form asks this, and only in this case** |
+| First end for an open pause | Visits up to and including the end stay suspended; later ones that this pause suspended count again. The form says before saving how many, and from which day. Own act, never a «resume». **Not before the question at the end exists** |
+| Pause without an end | No interval is built in. Whoever pauses enters an expected end **or** the day on which the team wants to ask again. «Not known yet» also asks for such a day. **`po`: yes** |
+| Nobody answers | First the whole team, on the day of the expected end. If it stays open, it is a visible exception for those who already receive the team's unanswered exceptions, at the latest before the first visit planned after the end. No new role. Silence never resumes a case |
 
-## Criteria so far (the rest follows the rules of `cra`)
+**UNKNOWN, Clinical Owner (D-27), before real persons:** the exact time after which the question goes beyond the team; whether missed care must be made up for; whether a new needs assessment is due before care resumes (H-08).
+
+## Criteria so far (the full contract follows)
 
 - [ ] End reached, no visit after it: the team gets the question once. Red today.
 - [ ] Resumed with no visit today: the answer says so and names the next one.
