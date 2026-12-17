@@ -4,6 +4,30 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-17 20:45 CET · `uxa`: gate on FIELD-DEGRADE-1a #2789 `67a2de61` (clear, simulation); UXR-479 to UXR-482
+
+**Trigger:** gate start by `po` (20:39, FE-089 (2)). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2789 67a2de61 clear`](https://github.com/Ivica1984/navora-mvp/pull/2789#issuecomment-7818555716), «Simulation, synthetic data» only. The package is PLANNED until #2789 is merged.
+
+**Answers to the review questions**
+- **The words in place of the section:** right. They say what is missing, what that means and what she can do, before the start button.
+- **The line at an older entry:** true. A shorter one is «Von früher, vielleicht neu für dich» (UXR-481; `cra` confirms).
+- **One «Erneut laden» per card:** acceptable for this step. One tap brings the list back on all cards; the draft of part 1b (#2791) has one button.
+- **Key figure (question from `cra`):** «Anzeige nicht gemeldet: n» is clearer than «Nicht bekannt: n». Follow-up.
+- **AUT-406, form at 390 px (PROPOSED):** do not leave the section open. It closes as today and says under its title «1 Eintrag war vorher nicht zu sehen. Zum Lesen antippen.» Only her tap counts as shown, which also meets CGR-399. `cra` decides rule and words, `po` the place.
+
+**Measured** (the real `/field` page component of the head, Chromium at 320 and 390 px, made-up data, stand-in commands, no database): list failed, failed again, loaded again, no connection, start in each state, an entry added after loading. The start reported «not loaded» or exactly the ids on the page. An open section reported a new entry as shown while it was above the screen. Button 44 px high; no sideways scroll at normal text size. Read in the job logs of run 50127414231: 457 e2e passed, with the four cases of `field-degrade-look-back.spec.ts`, and 29 `ui-screenshots` passed.
+
+**Only read in the code:** the request route and part 1b. **Not checked:** the `ui-screenshots` images (download host blocked here), staging, a real phone, a screen reader.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-479 | `/field`, after «Einsatz starten» (carer, phone) | medium | Only the number in the title tells her that something came in that she has not seen (AUT-406). The same happens if the list had failed and comes back with the start. | Local run at 390 px: title «(2)» becomes «(3)», section closed; `since-last-section.tsx`, `open={beforeStart}` | what needs attention now (§1) | The line under the title as proposed above. e2e at 390 px: an entry is added after loading, she starts; the line is in view, no second row until she taps. | none (medium) |
+| UXR-480 | `/field`, closed section «Seit deinem letzten Einsatz» (carer) | medium | Nothing shows that it opens: no arrow, while «Zeiten ansehen und korrigieren» on the same card has one. Older than this package, but now only opening it counts as shown after the start. | Local run; `since-last-section.tsx`, `summary` with `flex` hides the browser's arrow | workflow clarity; consistency | The same arrow. Test: visible when closed and when open. | none (medium) |
+| UXR-481 | `/field`, older entry (carer) | low | «Von früher, noch nicht als gezeigt vermerkt» sounds like a record, not like a hint for her. At 320 px it takes two lines. | Local run; `rules.ts`, `MISSED_ENTRY_TEXT` | plain language (§4) | «Von früher, vielleicht neu für dich»; `cra` confirms. Unit test on the text. | none (low) |
+| UXR-482 | `/field`, «Erneut laden» in place of the section (carer, keyboard) | low | If it fails again, nothing shows that it was tried. If it works, the focus falls to the top of the page (as in UXR-455). | Local run: same text after the second failure; focus on `body` after success | workflow clarity; focus (§6) | In the box of part 1b: say that it failed again, with the time; after success move the focus to what appeared. e2e for both. | none (low) |
+
+**Still open:** UXR-472, seen again at 200 % text, the same with and without the notice. **Design system:** unchanged. Synthetic data only; no AI model in the product change.
+
 ## 2026-12-17 18:45 CET · `uxa`: gate on OVERLAP-READ #2783 `9424d451` (clear, simulation); UXR-475 to UXR-478
 
 **Trigger:** gate start by `po` (18:39, FE-089/FE-091, FE-097). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2783 9424d451 clear`](https://github.com/Ivica1984/navora-mvp/pull/2783#issuecomment-7815087851), «Simulation, synthetic data» only. The package is PLANNED until #2783 is merged.
