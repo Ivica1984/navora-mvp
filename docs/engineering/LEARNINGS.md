@@ -27,6 +27,24 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-17 / TEAM-DEGRADE 2 #2740, `e2e` 154023589624] Gelernte Lektion: Ein Testfall, der gemeinsame Beispieldaten ändert, stellt sie auch nach einem Abbruch zurück
+- **Was war das Fehlerbild?** 14 rote Fälle. Einer davon (P3) pausierte Testfall 08 und brach vor dem Fortsetzen ab; zwölf weitere Fälle wurden danach rot, zehn davon in anderen Dateien.
+- **Was war die technische Ursache?** `getByRole("button", { name: "Fortsetzen" })` traf auf der Fallkarte auch «Serie fortsetzen», also kein Klick. Das Zurückstellen stand nur am Ende des Falls. Dass die zwölf Fälle daran hingen, ist aus dem Log geschlossen; mit der Korrektur waren sie grün.
+- **Die verbindliche Lösungsregel ab jetzt:** Ein Fall, der den Zustand eines gemeinsamen Falls ändert, stellt ihn zusätzlich in `afterAll` zurück. Knöpfe auf der Fallkarte werden in ihrem Abschnitt gesucht, nicht auf der ganzen Karte.
+- **Abgesichert durch:** `resume()` und `afterAll` in `tests/e2e/team-degrade-2.spec.ts`; für andere Dateien OPEN.
+
+### [2026-12-17 / TEAM-DEGRADE 2 #2740, `e2e` 154023589624] Gelernte Lektion: Wer ändert, was nach einem Fehler erscheint, sucht zuerst alle Tests, die diesen Fehler erzeugen
+- **Was war das Fehlerbild?** `read-retry-page.spec.ts` erwartete für `team_case_assessments` weiter die Fehlerseite und wurde rot.
+- **Was war die technische Ursache?** Ich hatte nach `revoke` und `lock table` gesucht. Diese Datei erzeugt den Fehler anders: sie schliesst die Verbindung und nennt nur den Namen der Funktion.
+- **Die verbindliche Lösungsregel ab jetzt:** Vor dem Push in `tests/` nach dem Namen jeder geänderten Datenbankfunktion und Tabelle suchen, nicht nach der Art, wie der Fehler erzeugt wird.
+- **Abgesichert durch:** `tests/e2e/read-retry-page.spec.ts` (Fälle `team_cases` und `team_case_assessments`); die Suche selbst ist eine Arbeitsregel ohne Test.
+
+### [2026-12-17 / TEAM-DEGRADE 2 #2740, Arbeitsweise `eng`] Gelernte Lektion: Vor dem Warten auf CI prüfen, ob der Commit auf GitHub steht
+- **Was war das Fehlerbild?** Rund 20 Minuten Warten auf einen Commit, der nur lokal bestand. Ausserdem fehlten die Lektionen dieses Pakets im PR; sie werden hier nachgetragen.
+- **Was war die technische Ursache?** Unit-Tests, Lint, Commit und Push standen in einem Befehl mit Zeitgrenze. Die Grenze brach ihn vor dem Commit ab, und die Warteschritte waren schon eingereiht. Die Pflicht zur Lektion steht in `CLAUDE.md` auf `recovery/main` und oben in dieser Datei; ich hatte beide nach dem Wechsel auf den Branch nicht gelesen.
+- **Die verbindliche Lösungsregel ab jetzt:** Lange Prüfungen laufen in einem eigenen Befehl. Gewartet wird erst, wenn `git ls-remote` den Commit zeigt.
+- **Abgesichert durch:** OPEN (Arbeitsregel ohne Test).
+
 ### [2026-12-17 / SMK-P3-WINDOW-F1, `app` 153929277889, PR #2732] Gelernte Lektion: Ein Test mit tausenden Aufrufen zeigt teure Hilfsfunktionen zuerst auf langsamen Runnern
 - **Was war das Fehlerbild?** `stg-smk-p3-window.test.ts`, Fall «every start the window allows …», brach in vier `app`-Jobs an der Grenze von 5 s ab (5.4 bis 6.3 s). In anderen Jobs lief er in 2.4 bis 2.9 s durch. `recovery/main` war rot.
 - **Was war die technische Ursache?** `zurichDay` und `zurichWall` (`tests/e2e/support/durchgang-time.ts`) bauten bei jedem Aufruf einen neuen `Intl`-Formatter. Der Test ruft sie für jede Startminute mehrfach auf. Beim Bau von #2724 fiel die Dauer niemandem auf.
