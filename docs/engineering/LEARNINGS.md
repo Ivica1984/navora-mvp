@@ -27,6 +27,18 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-17 / FIELD-DEGRADE-1b #2791] Gelernte Lektion: Wer eine Liste durch einen Hinweis ersetzt, nimmt auch die Formulare in ihr weg
+- **Was war das Fehlerbild?** Im ersten Entwurf verschwand der Abschnitt der Übernahmen, wenn er nicht geladen werden konnte. Ein begonnener Grund für die Rückgabe wäre ohne ein Wort gelöscht worden. Vor dem ersten Push beim Lesen gefunden, nicht durch einen roten Test.
+- **Was war die technische Ursache?** `release` in `src/features/field/unsent-text.ts` löscht den Text, wenn ein Formular schliesst, während die Seite stehen bleibt. Nur bei der Fehlerseite bleibt er erhalten. Ich hatte zuerst im ADR das Gegenteil geschrieben, ohne die Funktion gelesen zu haben.
+- **Die verbindliche Lösungsregel ab jetzt:** Wird ein Abschnitt bei «nicht geladen» ausgeblendet, zählt `eng` zuerst seine Formulare auf. Ein begonnenes Formular bleibt mit dem zuletzt geladenen Stand stehen und lässt sich nicht senden.
+- **Abgesichert durch:** `tests/e2e/field-degrade.spec.ts` (Rückgabe einer Übernahme, im PR #2791). OPEN: das Formular «Entscheid» unter der Hinweisliste und die Notiz zu einem Sicherheitshinweis, wenn dessen Zeilen fehlen. Beide nur im Code gelesen.
+
+### [2026-12-17 / Arbeitsweise, Lauf 20:09, #2791] Gelernte Lektion (Arbeitsweise): Wieder `CLAUDE.md` und LEARNINGS nicht aus dem Repository gelesen
+- **Was war das Fehlerbild?** `Paket prüfbereit:` für #2791 ging ohne die Zeile «Lektionen:» hinaus. Die einschlägige Lektion FIELD-TEXT-KEEP vom 16.12. hatte ich nicht gelesen. Bemerkt erst, als die Sitzung `CLAUDE.md` neu lud.
+- **Was war die technische Ursache?** Dieselbe wie bei den früheren Wiederholungen: Die `CLAUDE.md` im Sitzungskontext war die alte Fassung ohne den LEARNINGS-Absatz, und die Lauf-Anweisung nennt die Datei nicht.
+- **Die verbindliche Lösungsregel ab jetzt:** Unverändert: nach `git pull` zuerst `CLAUDE.md` und die einschlägigen Lektionen aus dem Arbeitsverzeichnis lesen.
+- **Abgesichert durch:** OPEN. Die Regel allein wirkt nicht. Vorschlag an `po`, noch einmal: `LEARNINGS.md` in die Leseliste der Lauf-Anweisung aufnehmen.
+
 ### [2026-12-17 / PAUSE-MOVE-F1, Probe #2771] Gelernte Lektion: Eine Verweigerung allein schliesst ein Rennen nicht
 - **Was war das Fehlerbild?** Im lokalen Versuch verweigerte `reschedule_visit` den Einsatz eines geschlossenen Falls, und pgTAP war grün. In zwei echten Sitzungen blieben trotzdem 2 von 5 Fällen rot: Der geschlossene Fall behielt einen geplanten Einsatz von heute.
 - **Was war die technische Ursache?** `close_case` und `reschedule_visit` lasen beide den gespeicherten Stand. Keiner wartete auf die noch offene Änderung des anderen.
