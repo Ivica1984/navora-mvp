@@ -8,7 +8,7 @@ import { zurichDay } from "./support/durchgang-time";
 //
 // The failure is forced by taking the read right from `authenticated` (pattern of team-degrade-1.spec.ts). Local Supabase
 // only; every right is given back in `finally` and again in afterAll (one worker, serial run). Synthetic seed accounts only.
-// The one record this file stores is an assessment of Testfall 08 (case P3), entered through the page.
+// It stores two assessments of Testfall 08 (cases P3 and P4b), entered through the page.
 const PASSWORD = "navora-local-only";
 const NURSE = "pflege.test@navora.test"; // registered nurse, Testteam Nord
 const NURSE_ID = "00000000-0000-4000-a000-000000000902";
@@ -208,6 +208,32 @@ test.describe("TEAM-DEGRADE 2: /team", () => {
     });
   });
 
+  test("P4b: without the instruments, the named nurse can still confirm a record", async ({ page }) => {
+    const section = card08(page).getByRole("region", { name: "Bedarfsabklärung" });
+    await page.context().clearCookies();
+    await signIn(page, "assist.test@navora.test"); // care assistant of the same team: her record waits for the named nurse
+    await page.goto("/team");
+    await section.getByRole("button", { name: "Bedarfsabklärung erfassen" }).click();
+    const form = section.getByRole("form", { name: "Bedarfsabklärung erfassen" });
+    await form.getByLabel("Datum der Abklärung").fill(zurichDay());
+    await form.getByLabel("Instrument").selectOption(INSTRUMENT_ID);
+    await form.getByLabel("Abklärende Pflegefachperson").selectOption(NURSE_ID);
+    await form.getByLabel("Referenz der vollständigen Abklärung").fill("E2E-DEGRADE-2B");
+    await form.getByRole("button", { name: "Bedarfsabklärung speichern" }).click();
+    const current = section.getByTestId("assessment-current");
+    await expect(current).toContainText("Referenz: E2E-DEGRADE-2B");
+    await page.context().clearCookies();
+
+    await signIn(page, NURSE);
+    await whileFailing(["instruments"], async () => {
+      await page.goto("/team");
+      await expect(section.getByTestId("instruments-unavailable")).toBeVisible();
+      await expect(current.getByTestId("assessment-state")).toHaveText("Status: nicht bestätigt");
+      await current.getByRole("button", { name: "Als abklärende Pflegefachperson bestätigen" }).click();
+      await expect(current.getByTestId("assessment-state")).toHaveText("Status: bestätigt");
+    });
+  });
+
   test("P5: the case status fails: every card says unknown, no act on it, the closed cases say so, planning stays open", async ({ page }) => {
     await whileFailing(["lifecycle"], async () => {
       await page.goto("/team");
@@ -290,16 +316,18 @@ test.describe("TEAM-DEGRADE 2: /team", () => {
     });
   });
 
-  test("control: without the cases the error page stands, as before", async ({ page }) => {
-    const right = "execute on function public.team_cases() ";
-    try {
-      psql(`revoke ${right} from authenticated`);
-      await page.goto("/team");
-      await expect(page.getByTestId("route-error")).toBeVisible();
-    } finally {
-      psql(`grant ${right} to authenticated`);
-    }
-  });
+  for (const name of ["team_cases", "team_offers", "team_plan_status"]) {
+    test(`control: when ${name} fails, the error page stands, as before`, async ({ page }) => {
+      const right = `execute on function public.${name}()`;
+      try {
+        psql(`revoke ${right} from authenticated`);
+        await page.goto("/team");
+        await expect(page.getByTestId("route-error")).toBeVisible();
+      } finally {
+        psql(`grant ${right} to authenticated`);
+      }
+    });
+  }
 });
 
 test("TEAM-DEGRADE 2, O1: on /operations the estimate and the continuity fail in their own panel", async ({ page }) => {
