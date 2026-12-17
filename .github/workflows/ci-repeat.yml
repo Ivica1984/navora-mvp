@@ -205,6 +205,10 @@ jobs:
           scripts/ci-step.sh concurrency-home-plan scripts/db-concurrency/home-plan-assign.sh
       # B0-3 part 2 (#603, ADR-170): one committed scheduler run between pgTAP 079's two WORK1-5 catalogues, in two real
       # sessions. Red at READ COMMITTED (079 before #761) and green at REPEATABLE READ (079 now), or this step fails.
+      # PROBE ONLY (PAUSE-MOVE-F1, CGR-391), not for merge: runs although pgTAP 246 is red on purpose.
+      - name: PAUSE-MOVE-F1 probe (two real sessions)
+        if: (success() || failure()) && steps.detect.outputs.present == 'true'
+        run: DB_URL="postgresql://postgres:postgres@127.0.0.1:54322/postgres" scripts/db-concurrency/pause-move-f1-red.sh
       - name: pgTAP 079 snapshot race reproduced (B0-3)
         if: steps.detect.outputs.present == 'true'
         run: scripts/ci-step.sh b0-3-079-snapshot scripts/db-flaky/b0-3-079-snapshot.sh
