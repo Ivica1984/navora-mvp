@@ -7,6 +7,7 @@ import { convertPartnerRequest, linkReturningReferral, recordPartnerRequest, upd
 import { linkEffect, linkableLabel } from "@/features/returning/rules";
 import type { IntakeCase, LinkableCase, OpenPartnerRequest } from "@/features/intake/queries";
 import NotLoaded from "@/components/feedback/NotLoaded";
+import CardHead, { CARD_BADGE_CLASS } from "@/components/layout/CardHead";
 import { readAlertCategories } from "@/features/door/commands";
 import type { AlertCategory } from "@/features/door/queries";
 import SafetyAlertForm from "@/components/door/SafetyAlertForm";
@@ -269,19 +270,16 @@ function RequestCard({ request, linkable }: { request: OpenPartnerRequest; linka
 
   return (
     <article aria-label={`Anfrage ${request.request_title}`} className="rounded-2xl bg-white p-4 shadow-sm">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h3 className="font-bold">{request.request_title}</h3>
-          <p className="text-sm text-secondary">
-            {request.partner_name}
-            {request.partner_type ? ` · ${request.partner_type}` : ""} · {request.region}
-            {request.city ? `, ${request.city}` : ""}
-          </p>
-        </div>
-        <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${urgencyBadgeClass(request.urgency)}`}>
-          {urgencyBadgeText(request.urgency)}
-        </span>
-      </div>
+      <CardHead gapClass="gap-x-2" badge={
+        <span className={`${CARD_BADGE_CLASS} rounded-full ${urgencyBadgeClass(request.urgency)}`}>{urgencyBadgeText(request.urgency)}</span>
+      }>
+        <h3 className="font-bold">{request.request_title}</h3>
+        <p className="text-sm text-secondary">
+          {request.partner_name}
+          {request.partner_type ? ` · ${request.partner_type}` : ""} · {request.region}
+          {request.city ? `, ${request.city}` : ""}
+        </p>
+      </CardHead>
       <p data-testid="urgency-source" className="mt-1 text-sm text-secondary">
         {urgencyWithSource(request.urgency, request.urgency_source)}
       </p>

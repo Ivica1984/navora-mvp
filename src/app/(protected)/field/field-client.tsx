@@ -84,6 +84,7 @@ import { groupSinceLast, type SinceLast } from "@/features/handover/rules";
 import type { SinceLastRowDb } from "@/features/field/queries";
 import QualitySection from "./quality-section";
 import VisitLifecycle from "./visit-lifecycle";
+import CardHead, { CARD_BADGE_CLASS } from "@/components/layout/CardHead";
 import InterruptionFollowupForm from "@/components/lifecycle/InterruptionFollowupForm";
 import HintsUnavailableNotice from "@/components/visits/HintsUnavailableNotice";
 import type { VisitStatusNote } from "@/features/lifecycle/queries";
@@ -600,29 +601,28 @@ function VisitCard({
       aria-label={cardAccessibleName(time, visit.from_take ? TAKE_HEADING : visit.client_name ?? "Klient:in", sameSlot)}
       className="scroll-mt-4 rounded-2xl bg-white p-4 shadow-sm"
     >
-      <div className="flex items-start justify-between gap-3">
-        {/* TEAM-WIDTH-390: a long name without a hyphen is one word; it wraps here instead of pushing the status out.
-            UXR-465: a wide status («pausiert · Ferien / Abwesenheit der Klient:in») wraps too, so that the time and an ordinary
-            name stay whole; the time breaks only at its spaces. */}
-        <div className="wrap-anywhere">
-          <p className="wrap-normal text-lg font-bold tabular-nums">{time}</p>
-          <h2 ref={headingRef} tabIndex={-1} className={`text-base font-semibold ${FOCUS_TARGET_CLASS}`}>{heading}</h2>
-          {blocksLine && (
-            <p data-testid="take-blocks" className="mt-1 text-sm text-stone-800">
-              {blocksLine}
-            </p>
-          )}
-          {sameSlot && (
-            // VIS2-3 (ADR-121): tells two cards of one client at one time apart; a fact, `info`, nothing refused.
-            <p data-testid="same-slot-line" data-tone="info" className="mt-1 text-sm text-stone-700">
-              {sameSlotInfo(sameSlot, visit.responsible_me ? "du" : visit.responsible_set ? "Teammitglied" : "noch niemand")}
-            </p>
-          )}
-        </div>
-        <span data-testid="visit-status" className={`max-w-[55%] shrink-0 rounded-2xl px-3 py-1 text-xs font-bold ${visit.suspended ? "bg-amber-100 text-amber-900" : STATUS_CLASS[visit.status ?? ""] ?? "bg-stone-200 text-stone-800"}`}>
+      {/* TEAM-WIDTH-390, UXR-465, UXR-466: the time stays on one line, and a name breaks inside a word only when it is wider
+          than the card. A wide status («pausiert · Ferien / Abwesenheit der Klient:in») takes two lines from 375 px on, and
+          its own line on a narrower card or with enlarged text. */}
+      <CardHead badge={
+        <span data-testid="visit-status" className={`${CARD_BADGE_CLASS} rounded-2xl @min-[19rem]:max-w-[55%] ${visit.suspended ? "bg-amber-100 text-amber-900" : STATUS_CLASS[visit.status ?? ""] ?? "bg-stone-200 text-stone-800"}`}>
           {takeEnded ? TAKE_ENDED_STATUS : visit.suspended ? `pausiert${visit.pause_reason ? ` · ${LIFECYCLE_REASON_LABEL[visit.pause_reason] ?? ""}` : ""}` : getVisitStatusLabel(visit.status)}
         </span>
-      </div>
+      }>
+        <p className="whitespace-nowrap text-lg font-bold tabular-nums">{time}</p>
+        <h2 ref={headingRef} tabIndex={-1} className={`text-base font-semibold ${FOCUS_TARGET_CLASS}`}>{heading}</h2>
+        {blocksLine && (
+          <p data-testid="take-blocks" className="mt-1 text-sm text-stone-800">
+            {blocksLine}
+          </p>
+        )}
+        {sameSlot && (
+          // VIS2-3 (ADR-121): tells two cards of one client at one time apart; a fact, `info`, nothing refused.
+          <p data-testid="same-slot-line" data-tone="info" className="mt-1 text-sm text-stone-700">
+            {sameSlotInfo(sameSlot, visit.responsible_me ? "du" : visit.responsible_set ? "Teammitglied" : "noch niemand")}
+          </p>
+        )}
+      </CardHead>
       {takeEnded && (
         <p data-testid="take-ended" className="mt-2 text-sm text-stone-800">
           {takeEnded}

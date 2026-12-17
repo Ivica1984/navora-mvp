@@ -1,11 +1,13 @@
 import { execFileSync } from "node:child_process";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { past, shownLines, sideScroll } from "./support/text-fit";
 
 // TEAM-WIDTH-390-F1 (`po` 2026-12-17 12:30, #2623 comment 7804475275; `uxa` UXR-466 and UXR-467 on #2756).
-// Red probe, no fix. Four places where a text still does not fit its card:
+// Red on the probe #2763 without the fix. Places where a text did not fit its card:
 //   1. the request title beside the urgency on /team and on /intake: one long German word at 320 px;
 //   2. a visit card on /field at 320 and 360 px: an ordinary surname breaks inside the word beside the widest status;
 //   3. a visit card on /field with text at 200 %: a status of one long word is wider than its own box.
+// The heading «Übernommene Schicht» beside «Nicht mehr deine Schicht» needs a real take: bk-e1b-take-card.spec.ts.
 //
 // Fixture: local Supabase only (port 54322), own rows in Testorganisation A (removed afterwards) and Testfall C1 of
 // Testorganisation C (gets its own name back). Synthetic data only. No fixed rule and no AI: layout only.
@@ -69,37 +71,6 @@ async function open(page: Page, email: string, path: string, width: number) {
   await page.goto(path);
 }
 
-const sideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-
-/** The lines an element's text really takes on the screen, for example ["Anna", "Muster"]. */
-const shownLines = (target: Locator) => target.evaluate((element) => {
-  const lines: string[] = [];
-  let top: number | null = null;
-  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    for (let i = 0; i < (node.textContent ?? "").length; i++) {
-      const range = document.createRange();
-      range.setStart(node, i);
-      range.setEnd(node, i + 1);
-      const rect = range.getClientRects()[0];
-      if (!rect) continue;
-      if (top === null || Math.abs(rect.top - top) > 4) {
-        lines.push("");
-        top = rect.top;
-      }
-      lines[lines.length - 1] += node.textContent![i];
-    }
-  }
-  return lines.map((line) => line.trim()).filter(Boolean);
-});
-
-/** How far the right edge of `inner` lies past the right edge of `outer`, in px (0 or less: inside). */
-async function past(inner: Locator, outer: Locator): Promise<number> {
-  const [a, b] = [await inner.boundingBox(), await outer.boundingBox()];
-  if (!a || !b) throw new Error("TEAM-WIDTH-390-F1: an element has no box");
-  return Math.round(a.x + a.width - (b.x + b.width));
-}
-
 const LONG_WORD = "Langzeitpflegeunterstützung";
 const ORDINARY = "Grundpflege nach Spitalaustritt";
 
@@ -119,6 +90,7 @@ test.describe("TEAM-WIDTH-390-F1: texts stay inside their card on a narrow phone
       await open(page, email, view, 320);
       const card = page.getByRole("article", { name: `Anfrage ${LONG_WORD}`, exact: true });
       await expect(card.getByRole("heading", { name: LONG_WORD })).toBeVisible();
+      expect(await shownLines(card.getByRole("heading", { name: LONG_WORD })), "the word is whole").toEqual([LONG_WORD]);
       expect(await past(card.getByText(label, { exact: true }).first(), card), "the urgency stays inside the card").toBeLessThanOrEqual(0);
       expect(await sideScroll(page), "no sideways scroll").toBeLessThanOrEqual(0);
     });
@@ -148,8 +120,22 @@ test.describe("TEAM-WIDTH-390-F1: texts stay inside their card on a narrow phone
       await expect(card.getByTestId("visit-status")).toHaveText("pausiert · Ferien / Abwesenheit der Klient:in");
       expect((await shownLines(card.getByRole("heading", { name: "Anna Schwarzenberger" }))).join(" ")).toBe("Anna Schwarzenberger");
       expect(await past(card.getByTestId("visit-status"), card), "the status stays inside the card").toBeLessThanOrEqual(0);
+      expect(await shownLines(card.getByText("14:00 – 14:30", { exact: true })), "the time is on one line").toEqual(["14:00 – 14:30"]);
+      expect(await sideScroll(page), "no sideways scroll").toBeLessThanOrEqual(0);
     });
   }
+
+  // Control, green before and after: at 390 px a card that fits looks as before, the status beside the time.
+  test("/field at 390 px, control: «Anna Muster» and «Geplant» stay side by side", async ({ page }) => {
+    rename("Anna", "Muster");
+    seedVisit("planned");
+    await open(page, "teamc.test@navora.test", `/field?datum=${day()}`, 390);
+    const card = page.getByRole("article", { name: /14:00 – 14:30/ });
+    const [time, badge] = [await card.getByText("14:00 – 14:30", { exact: true }).boundingBox(), await card.getByTestId("visit-status").boundingBox()];
+    expect(await shownLines(card.getByRole("heading", { name: "Anna Muster" }))).toEqual(["Anna Muster"]);
+    expect(Math.abs(badge!.y - time!.y), "the status starts at the height of the time").toBeLessThanOrEqual(4);
+    expect(badge!.x, "the status is right of the time").toBeGreaterThan(time!.x + 100);
+  });
 
   for (const [status, label] of [["completed", "Abgeschlossen"], ["interrupted", "Nicht abgeschlossen"]] as const) {
     test(`/field at 390 px with text at 200 %: «${label}» stays inside its box (UXR-467)`, async ({ page }) => {

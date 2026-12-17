@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { zurichDay } from "./support/durchgang-time";
+import { shownLines } from "./support/text-fit";
 import { TAKE_HEADING } from "@/features/field/heading";
 import { TAKE_STREET_NOT_SENT } from "@/features/field/place";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
@@ -93,6 +94,13 @@ test("BK-e1b at 390 px: a self-named night take is one «Übernommene Schicht» 
   await expect(ended).toHaveCount(1);
   await expect(ended.getByRole("heading", { level: 2 })).toHaveText(TAKE_HEADING);
   await expect(ended.getByTestId("visit-status")).toHaveText(TAKE_ENDED_STATUS);
+  // TEAM-WIDTH-390-F1 (UXR-466): on a narrower phone the heading breaks only at its space beside the longer status.
+  for (const width of [320, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect((await shownLines(ended.getByRole("heading", { level: 2 }))).join(" "), `heading at ${width} px`).toBe(TAKE_HEADING);
+    await noSidewaysScroll(page);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect(ended.getByTestId("take-ended")).toHaveText(
     "Die Übernahme gilt nicht mehr: du hast für diese Zeit eine Abwesenheit erfasst. Das Angebot geht wieder an alle passenden Teams.",
   );
