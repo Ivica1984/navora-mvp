@@ -56,8 +56,11 @@ export function formatWeeklyHours(hours: number | null | undefined): string {
   return `${Number.isInteger(hours) ? hours : hours.toFixed(1)} h/Woche`;
 }
 
-/** Remaining response time for an offer; null deadline = not configured (Q8). */
-export function formatResponseDue(dueIso: string | null | undefined, now = Date.now()): string {
+/**
+ * Remaining response time for an offer; null deadline = not configured (Q8). TEAM-DUE-HYDRATE: the caller passes the
+ * time, so the server and the browser show the same text until hydration.
+ */
+export function formatResponseDue(dueIso: string | null | undefined, now: number): string {
   if (!dueIso) return "Antwortfrist nicht festgelegt";
   const minutes = Math.round((Date.parse(dueIso) - now) / 60_000);
   if (minutes <= 0) return "Antwortfrist abgelaufen";

@@ -40,6 +40,20 @@ Input class: none, display only. AI: no model. No migration, no change of rights
 
 The same fault in «Antwort in N min» on the offer card of `/team` becomes **TEAM-DUE-HYDRATE**: one line, one test that is red before, no gate, no migration ([decision](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7800407990)). Dates that can differ only at midnight stay out.
 
+## After the merge, 2026-12-17 10:39 run (`po`)
+
+Merged as `2c2a8915`. `po` ran no test; it read the job logs of `ci` [50017758768](https://github.com/Ivica1984/navora-mvp/actions/runs/50017758768) on the merge commit.
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Red before, same first text in two different minutes | met | `app` green, 3425 unit tests; four of the seven new cases were red on the base (stated by `eng`) |
+| The age still moves on | met | diff: after the first render the browser uses its own clock |
+| Words, order, priority, count unchanged | met | diff; `e2e` green, 434 |
+| Other texts that read the clock are named | met | [report of `eng`](https://github.com/Ivica1984/navora-mvp/pull/2752#issuecomment-7800374291): the offer card of `/team` is TEAM-DUE-HYDRATE (#2757); dates that differ only at midnight stay open |
+| No assertion removed or loosened | met | diff |
+
+`db` 10590 and `ui-screenshots` 29 are green as well; `staging`: no migration, database up to date. **Open:** nobody opened «Ausnahmen» on staging, and no smoke path does. The acceptance follows with the one TEAM hand-over (FE-166), with `ci-repeat` 10/10.
+
 ## Gate
 
 None: no word, rule or order changes. `po` reads the diff. If a word or the order has to change, `uxa` and `cra` are needed first.
