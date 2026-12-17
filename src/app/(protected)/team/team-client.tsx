@@ -1,6 +1,7 @@
 "use client";
 
 import NotLoaded from "@/components/feedback/NotLoaded";
+import CardHead, { CARD_BADGE_CLASS } from "@/components/layout/CardHead";
 import PartNotLoaded from "@/components/feedback/PartNotLoaded";
 import { markSavedAct, useSavedAct } from "@/lib/ui/saved-act";
 import { CONTINUITY_NOT_LOADED, GP_NOTICES_NOT_LOADED, PLAN_BASIS_NOT_LOADED, casePartLines, type CasePart } from "@/features/team/section-reads";
@@ -260,7 +261,7 @@ export default function TeamClient({
           <section aria-label="Abgelehnt" className="mt-4 grid gap-2">
             <h2 className="text-sm font-bold uppercase tracking-wide text-secondary">Von deinem Team abgelehnt</h2>
             {declined.map((o) => (
-              <p key={`${o.matching_request_id}-${o.team_id}`} className="rounded-xl bg-white/60 p-3 text-sm">
+              <p key={`${o.matching_request_id}-${o.team_id}`} className="min-w-0 wrap-anywhere rounded-xl bg-white/60 p-3 text-sm">
                 {o.request_title} · {o.region}
               </p>
             ))}
@@ -379,7 +380,7 @@ function OfferDone({ title, done }: { title: string; done: { decision: "accept" 
   const stale = useElapsed(done.at, STALE_AFTER_WRITE_SECONDS);
   return (
     <article aria-label={`Anfrage ${title}`} data-testid="offer-done" className="grid gap-2 rounded-2xl bg-white p-4 shadow-sm">
-      <h2 className="font-bold">{title}</h2>
+      <h2 className="wrap-anywhere font-bold">{title}</h2>
       <p role="status" data-testid="offer-done-line" className="text-sm font-semibold text-emerald-900">
         {done.decision === "accept" ? OFFER_TAKEN_LINE : OFFER_DECLINED_LINE}
       </p>
@@ -439,17 +440,14 @@ function OfferCard({ offer }: { offer: TeamOffer }) {
 
   return (
     <article aria-label={`Anfrage ${offer.request_title}`} className="rounded-2xl bg-white p-4 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="font-bold">{offer.request_title}</h2>
-          <p className="text-sm text-secondary">
-            {offer.region} · für {offer.team_name} · seit {hoursSince(offer.created_at, instantOrClock(now))} h offen
-          </p>
-        </div>
-        <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${urgencyBadgeClass(offer.urgency)}`}>
-          {offer.urgency}
-        </span>
-      </div>
+      <CardHead badge={
+        <span className={`${CARD_BADGE_CLASS} rounded-full ${urgencyBadgeClass(offer.urgency)}`}>{offer.urgency}</span>
+      }>
+        <h2 className="font-bold">{offer.request_title}</h2>
+        <p className="text-sm text-secondary">
+          {offer.region} · für {offer.team_name} · seit {hoursSince(offer.created_at, instantOrClock(now))} h offen
+        </p>
+      </CardHead>
       {/* IPA1-7: the level is never shown without who set it. */}
       <p data-testid="urgency-source" className="mt-1 text-sm text-secondary">
         {urgencyWithSource(offer.urgency, offer.urgency_source)}
@@ -1279,9 +1277,10 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
   }
 
   return (
-    <div className="rounded-lg bg-stone-50 p-2 text-sm">
-      <div className="flex items-start justify-between gap-2">
-        <div>
+    <div className="@container rounded-lg bg-stone-50 p-2 text-sm">
+      {/* TEAM-WIDTH-390-F1: at 320 px the two buttons go below the visit instead of widening the whole page. */}
+      <div className="flex flex-wrap items-start justify-between gap-x-2">
+        <div className="w-min min-w-0 grow wrap-break-word">
           <p>
             <span className="font-semibold">{formatDayLabel(visit.date)}</span>{" "}
             <span className="tabular-nums">
@@ -1312,7 +1311,7 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
           <Flags flags={visit.flags} />
         </div>
         {isPlanned && mode === "view" && (
-          <div className="flex shrink-0 gap-1">
+          <div className="flex max-w-full shrink-0 flex-wrap gap-x-1">
             <button type="button" onClick={() => { setSlot(visitSlot); setAfter(null); setMemberAfter(null); setMode("move"); }} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 px-2 font-semibold underline underline-offset-4 disabled:opacity-60">
               Verschieben
             </button>
