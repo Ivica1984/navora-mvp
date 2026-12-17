@@ -8,7 +8,7 @@ updated: 2026-12-17
 
 # TEAM-WIDTH-390: a long name stays inside its card on /field
 
-Approved by `po` in the run of 2026-12-17 09:39 CET ([decision](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7801026076)), on the condition that it is a layout fault. `eng` confirmed that ([cause](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7801064874)). Block TEAM (FE-153). First in build, before TEAM-DUE-HYDRATE. Gate reached: «Simulation, synthetic data» only.
+Approved by `po` in the run of 2026-12-17 09:39 CET ([decision](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7801026076)), on the condition that it is a layout fault. `eng` confirmed that ([cause](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7801064874)). Block TEAM (FE-153). First in build. Gate reached: «Simulation, synthetic data» only.
 
 ## Problem
 
