@@ -85,3 +85,29 @@ After `Paket prüfbereit:` on a stable green head (FE-089 (2)), one window:
 ## Vision check (FE-070 (7), short)
 
 No new step, role or approval. She does not have to notice, explain and correct a day the app got wrong.
+
+## Merge, 2026-12-16 23:39 run (`po`)
+
+Merged as `0cf0e546` (head `d840901b`, [record](https://github.com/Ivica1984/navora-mvp/pull/2722#issuecomment-7788365638)). Both gates `clear` for the simulation, no merge condition: [`uxa`](https://github.com/Ivica1984/navora-mvp/pull/2722#issuecomment-7788201011), [`cra`](https://github.com/Ivica1984/navora-mvp/pull/2722#issuecomment-7788188386). `po` read the source diff and the CI logs (3359 unit, 10590 pgTAP, 394 e2e passed, 2 skipped) and ran no test. No migration. **Not an acceptance.**
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Five red cases of the probe, and the control | met | e2e A1, A2, A3, B1, B2, control |
+| Confirmed day without its proposal; correction stores her values | met; the heading above her times is wrong, as before (UXR-454) | e2e A4; `uxa` |
+| Vendor list, channel off and on | met | e2e B3, B4 |
+| Stored content after «Erneut laden», on both pages | met | e2e A1, A2, A3, B1 |
+| Two reads fail together | met | e2e A5, B5 |
+| What could be read stays usable | met | e2e A1, B2; unit test for the switch when the hours fail |
+| Really empty day and week as today | met | control; `push.spec.ts` unchanged |
+| No unknown cause named, button 44 px | met | e2e; `uxa` measured 390 px |
+| Failure still logged, without name or time | met | unit test |
+| No assertion removed or loosened | met | no existing test file changed |
+
+**After the merge:** `ci` [49925169576](https://github.com/Ivica1984/navora-mvp/actions/runs/49925169576) on `0cf0e546` is green in all five jobs (3359 unit, 10590 pgTAP, 391 e2e passed, 5 skipped; all eleven cases of this package ran). The `staging` job found the database up to date; the app is live on staging since 23:52 CET.
+
+**Gap in this contract:** the contract end on `/admin` is a third form with the same fault, found by `eng` and `po` after the gates had opened. It is in [`TEAM-DEGRADE-1.md`](TEAM-DEGRADE-1.md).
+
+**Follow-ups:**
+
+- **CHANNEL-OFF-HONEST**, before real persons and before the channel is first switched on: CGR-380 (after switching off, `/team` and `/settings` can still say «aktiv»; `po` read `team_push_status` and `my_push_state` in 0064 and confirms that neither checks the channel) and CGR-382 (say before the tap that it ends for all members). Needs a migration, gate `cra` and `uxa`.
+- **EMPTY-FORM-GUARD-F1**, before real persons: UXR-454 (heading and line while she corrects) and CGR-381 (the stored setting still applies; «whole week» instead of one day). Words of `uxa` are in the gate comment; `cra` confirms. UXR-455 (keyboard focus, low) goes with UXR-453 into FIELD-NO-NET-F1.
