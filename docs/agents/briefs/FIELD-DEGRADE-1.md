@@ -8,7 +8,7 @@ updated: 2026-12-17
 
 # FIELD-DEGRADE-1: a side list that could not be read no longer takes her day away
 
-Approved by `po` in the run of 2026-12-17 15:39 CET. Block TEAM (FE-153). **Build starts after [PAUSE-MOVE-F1](PAUSE-MOVE-F1.md) is merged** ([order](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7809550060)). Input: [contract input of `eng`](../../engineering/probes/FIELD-DEGRADE_CONTRACT_INPUT.md), red probe [#2621](https://github.com/Ivica1984/navora-mvp/pull/2621), [cause of window 70](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7809050517), [rules of `cra`](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7810630115) (PROPOSED, simulation, no clinical approval). Gate reached: «Simulation, synthetic data» only.
+Approved by `po` in the run of 2026-12-17 15:39 CET. Block TEAM (FE-153). **Build starts after [OVERLAP-READ](OVERLAP-READ.md) is merged** (changed 2026-12-17 17:07; before: after PAUSE-MOVE-F1, merged as `84260575`) ([order](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7809550060)). Input: [contract input of `eng`](../../engineering/probes/FIELD-DEGRADE_CONTRACT_INPUT.md), red probe [#2621](https://github.com/Ivica1984/navora-mvp/pull/2621), [cause of window 70](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7809050517), [rules of `cra`](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7810630115) (PROPOSED, simulation, no clinical approval). Gate reached: «Simulation, synthetic data» only.
 
 ## Problem
 
