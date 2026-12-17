@@ -480,7 +480,7 @@ function OfferCard({ offer }: { offer: TeamOffer }) {
             : "keine besondere"}
         </dd>
         <dt className="text-secondary">Antwortfrist</dt>
-        <dd data-testid="response-due">{formatResponseDue(offer.response_due_at)}</dd>
+        <dd data-testid="response-due">{formatResponseDue(offer.response_due_at, instantOrClock(now))}</dd>
       </dl>
       <ul className="mt-2 grid gap-0.5 text-xs" aria-label="Prüfkriterien">
         <li>✓ Aktives Team · ✓ Region · ✓ Qualifikation</li>
