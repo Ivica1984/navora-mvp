@@ -71,6 +71,10 @@ async function navSettled(page: Page, what: string) {
     state: async () => ((await routeError.isVisible()) ? "route-error" : !boundary || (await hydrated.count()) > 0 ? "hydrated" : "loading"),
   });
   if (outcome.state === "pending") console.log(`[smoke-nav] ${step}: nach ${outcome.ms} ms weder hydriert noch route-error; die Prüfungen des Schritts entscheiden`);
+  // FIELD-DEGRADE-1a: a list that could not be loaded no longer takes the page away, so the step goes on. It is named here;
+  // its `57014` stays in the log of the app and still counts against R6. Log only.
+  const missing = await page.getByTestId("since-last-missing").count();
+  if (missing > 0) console.log(`[smoke-not-loaded] ${step}: «Seit deinem letzten Einsatz» nicht geladen (${missing} Karten)`);
 }
 
 async function gotoChecked(page: Page, url: string) {
