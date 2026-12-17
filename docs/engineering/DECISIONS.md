@@ -5744,3 +5744,33 @@ After her own tap on a reload or a link, a line above the tab bar offers «Hier 
 - Why the staging database stalls is UNKNOWN.
 
 **What it removes.** Seconds of waiting after «Einsatz speichern», and a visit lost when she puts the phone away in them. **Cost.** None in the database: the same reads. **Way back.** Revert the commit. **AI label:** no model; a fixed rule.
+
+### ADR-271 — FIELD-DEGRADE-1a: the record of «Seit deinem letzten Einsatz» holds what was on her screen, and what she missed comes back (PROPOSED, `eng` 2026-12-17, branch `feature/field-degrade-1a`; contract `docs/agents/briefs/FIELD-DEGRADE-1.md`, approved by `po` 2026-12-17 15:39, amended 18:39; gates `cra`, `uxa`)
+
+**Problem.** If the look-back could not be read, the error page replaced her whole day. And `handover_shown` claimed that she was shown everything the database listed at the start, whatever was on the screen (CGR-395). What a colleague wrote during her visit was in no later look-back (CGR-397). Red first: #2621.
+
+**Decision** (migration 0238)
+
+1. **The page reports, the database decides.** `start_visit` takes the state of the section and the ids she saw. Recorded is only what the database lists for her itself **and** the page names. «Seen» means: on the page while the section was open.
+2. **Three states.** `loaded`; `not_loaded` and `unknown` have no entries and an empty count, not 0. A missing or wrong report never refuses a start. Rows from before 0238 have no state and keep their meaning.
+3. **Opened after the start:** a second row with its own time, sent by an ordinary request, not a server action, so it never holds back her next step (ADR-270). It never counts as «before the start». If the request is lost, the entries come back: the safe side.
+4. **What was never recorded as shown comes back** (rule of `cra`, PROPOSED, no clinical approval): not her own entries, nothing from before her first recorded look-back, marked on the card.
+5. **The period is bounded without a number.** Each start stores whether anything listed was missing on her screen. If not, the next look-back checks one period further back; if so, the period stays open. Without this the read would grow with every visit again (FIELD-SINCE-FAST, ADR-260).
+6. **After a failed read the start reads no entries.** The slow read that failed on the page is not repeated inside her tap.
+7. **One function with two optional arguments** instead of two functions of one name. The old call works. If the app is live before the migration, the start is sent again without the report, with the same key.
+
+**Not chosen**
+- The load time of the page: a note that is stored late would still be recorded as shown.
+- Moving the start of the period back in `handover_rule`: the card would name a wrong date, and entries she has seen would return.
+- A server action for the opened section: one action at a time, so it could stand before «Einsatz abschliessen».
+
+**Access and data.** No policy or table grant changes. `record_look_back_opened` works only on her own start and only while she belongs to the team. Ids only, no content.
+
+**Limits**
+- Somebody who forges her own request can claim that she saw an entry she may read. Nobody gets access to anything.
+- «On the page» is not «read». The key figure says so, as before.
+- What was written before 0238 during one of her visits does not come back.
+- An entry stored only after the start of her next visit, with a time from before her last one, would be missed. That needs a write that stays open for a whole visit.
+- The page still waits for a slow read; it only no longer fails with it. Every `57014` stays in the log and counts against R6.
+
+**What it removes.** A lost day view, and the phone call about what is planned. **Cost.** One index and one lookup by key per card; not measured on staging yet. **Way back.** A migration with the previous whole functions. **AI label:** no model; a fixed rule.

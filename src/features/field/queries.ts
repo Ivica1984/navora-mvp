@@ -3,6 +3,7 @@ import "server-only";
 import { requireUser } from "@/lib/auth/session";
 import { errorFields, logEvent } from "@/lib/log";
 import type { Database } from "@/lib/supabase/database.types";
+import { loaded, unavailable, type AuxList } from "@/features/team/aux-list";
 import type { FieldReport } from "./report";
 import type { FieldNote, FieldVisit } from "./types";
 import { teamsWithoutQualification } from "./qualification";
@@ -91,15 +92,19 @@ export type SinceLastRowDb = Database["public"]["Functions"]["field_since_last"]
 /**
  * HAND1: everything recorded about each visit's client since the caller was last there.
  * Team-scoped and ordered in the database: public.field_since_last() (migration 0033, pgTAP 033).
+ * FIELD-DEGRADE-1a (ADR-271): a failed read no longer takes her day away. The card says that the list is missing, and the
+ * start records «not loaded», never «nothing new».
  */
-export async function getSinceLast(day: string): Promise<SinceLastRowDb[]> {
+export async function getSinceLast(day: string): Promise<AuxList<SinceLastRowDb>> {
   const { supabase } = await requireUser();
-  const { data, error } = await supabase.rpc("field_since_last", { p_date: day });
-  if (error) {
+  try {
+    const { data, error } = await supabase.rpc("field_since_last", { p_date: day });
+    if (!error) return loaded(data);
     logEvent("error", "field.since_last_load_failed", errorFields(error));
-    throw new Error("«Seit deinem letzten Einsatz» konnte nicht geladen werden.");
+  } catch (e) {
+    logEvent("error", "field.since_last_load_failed", errorFields(e));
   }
-  return data ?? [];
+  return unavailable();
 }
 
 export type DoorNote = Database["public"]["Functions"]["field_door_notes"]["Returns"][number];

@@ -192,7 +192,9 @@ set local role authenticated;
 create temp table shown_before as select count(*)::int as n from pg_temp.card() x where x ->> 'kind' is not null;
 do $$ begin
   perform public.depart_visit('c3000000-0000-4000-8000-0000000000c0', 'c3000000-0000-4000-8000-000000000e10');
-  perform public.start_visit('c3000000-0000-4000-8000-0000000000c0', 'c3000000-0000-4000-8000-000000000e11');
+  -- FIELD-DEGRADE-1a (0238): the page reports the entries on her screen with the start.
+  perform public.start_visit('c3000000-0000-4000-8000-0000000000c0', 'c3000000-0000-4000-8000-000000000e11', 'loaded',
+    (select coalesce(array_agg(x ->> 'entry_id'), '{}') from pg_temp.card() x where x ->> 'kind' is not null));
 end $$;
 reset role;
 select is((select count(*)::int from public.handover_shown where visit_id = 'c3000000-0000-4000-8000-0000000000c0'), 1,
