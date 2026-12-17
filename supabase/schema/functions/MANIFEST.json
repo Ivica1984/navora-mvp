@@ -2175,6 +2175,25 @@
         "private.case_for_team_or_ops(",
         "private.lock_case_pause("
       ]
+    },
+    {
+      "name": "public.start_visit",
+      "required": [
+        "SET search_path TO ''",
+        "private.transition_visit('start_visit'"
+      ]
+    },
+    {
+      "name": "public.pilot_kpis",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "STABLE",
+        "private.access_ended(",
+        "private.is_coordinator(",
+        "private.is_team_member(",
+        "coalesce(tp.people, 0) < 3"
+      ]
     }
   ]
 }
