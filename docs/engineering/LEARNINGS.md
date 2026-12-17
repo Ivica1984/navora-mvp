@@ -27,6 +27,18 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-17 / SMK-P3-WINDOW-F1, `app` 153929277889, PR #2732] Gelernte Lektion: Ein Test mit tausenden Aufrufen zeigt teure Hilfsfunktionen zuerst auf langsamen Runnern
+- **Was war das Fehlerbild?** `stg-smk-p3-window.test.ts`, Fall «every start the window allows …», brach in vier `app`-Jobs an der Grenze von 5 s ab (5.4 bis 6.3 s). In anderen Jobs lief er in 2.4 bis 2.9 s durch. `recovery/main` war rot.
+- **Was war die technische Ursache?** `zurichDay` und `zurichWall` (`tests/e2e/support/durchgang-time.ts`) bauten bei jedem Aufruf einen neuen `Intl`-Formatter. Der Test ruft sie für jede Startminute mehrfach auf. Beim Bau von #2724 fiel die Dauer niemandem auf.
+- **Die verbindliche Lösungsregel ab jetzt:** Einen `Intl`-Formatter in einer oft aufgerufenen Funktion einmal auf Modulebene bauen. Bei einem neuen Test über viele Werte die Dauer lesen; braucht er einen grossen Teil der Grenze, die Ursache beheben und nicht die Grenze erhöhen.
+- **Abgesichert durch:** `tests/unit/bd2-durchgang-time.test.ts`, «no call builds a formatter»: zählt die Formatter und misst keine Zeit. Mit den alten Hilfsfunktionen rot (lokal). Andere Hilfsfunktionen: OPEN.
+
+### [2026-12-17 / SMK-P3-WINDOW-F1, Arbeitsweise `eng`] Gelernte Lektion: Commit und Push hängen am Ergebnis der Prüfung
+- **Was war das Fehlerbild?** Der Commit `9ef102c8` wurde gepusht, obwohl `agents-check` davor mit Fehler geendet hatte. Ausserdem fehlte in PR #2732 die Lektion zum Fix; sie wird hier nachgetragen.
+- **Was war die technische Ursache?** Prüfung und Push standen mit `;` statt `&&` in einem Befehl, also lief der Push trotz Fehler. Inhaltlich: eine Zeile mit Herkunft `po` in `IMPLEMENTATION_STATUS.md` braucht eine eigene Brief-Datei oder einen Platz in `NEXT_CAPABILITY.md`. Die Lektion fehlte, weil der Lauf mit einer älteren Fassung von `CLAUDE.md` begann und diese Datei nicht gelesen wurde.
+- **Die verbindliche Lösungsregel ab jetzt:** Prüfung, Commit und Push mit `&&` verbinden. Nach dem Wechsel auf `recovery/main` zuerst `CLAUDE.md` und diese Datei aus dem Arbeitsverzeichnis lesen. Ein Folgepaket ohne eigenen Brief bekommt keine eigene Statuszeile.
+- **Abgesichert durch:** die Statuszeile durch `scripts/agents-check.mjs` (CI-Job `app`); die Reihenfolge der Befehle: OPEN.
+
 ### [2026-12-16 / FIELD-DRAFT-MISSING, `staging-smoke` 49801354420, Probe #2700] Gelernte Lektion: Was zu einem Schritt gehört, löst der Server aus, nicht ein zweiter Aufruf aus dem Browser
 - **Was war das Fehlerbild?** Ein Einsatz war abgeschlossen, der Berichtsentwurf fehlte. Im Protokoll stand kein Aufruf dafür.
 - **Was war die technische Ursache?** Der Browser forderte den Entwurf nach dem Abschluss mit einem zweiten Aufruf an. Geht dieser Aufruf oder schon die erste Antwort verloren, entsteht kein Entwurf. Warum er auf staging ausblieb, ist UNKNOWN.
