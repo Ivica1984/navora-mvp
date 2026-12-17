@@ -27,6 +27,12 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-17 / `ci` 49993269366, `ui-screenshots` 154101770526, `/operations`] Gelernte Lektion: Wer eine Fehlerklasse auf einer Seite behebt, sucht sie auf allen Seiten
+- **Was war das Fehlerbild?** React-Fehler 418 auf `/operations` bei 1440 px, auf einem Stand, der nur Dokumente änderte.
+- **Was war die technische Ursache?** «seit N min» (`formatAge`) liest im Browser die Uhr noch einmal. Wechselt dazwischen die Minute, unterscheiden sich die Texte. Lokal mit 300 ms Abstand nachgestellt; dass es in diesem Lauf so war, ist ein Schluss. TEAM-HOURS-HYDRATE hatte dieselbe Klasse behoben, aber nur auf `/team`.
+- **Die verbindliche Lösungsregel ab jetzt:** Nach einer Korrektur die Funktion im ganzen `src` suchen und jede übrige Stelle im PR nennen: behoben oder offen.
+- **Abgesichert durch:** OPEN, Vorschlag OPS-AGE-HYDRATE an `po` (#2623).
+
 ### [2026-12-17 / TEAM-DEGRADE 2 #2740, `e2e` 154023589624] Gelernte Lektion: Ein Testfall, der gemeinsame Beispieldaten ändert, stellt sie auch nach einem Abbruch zurück
 - **Was war das Fehlerbild?** 14 rote Fälle. Einer davon (P3) pausierte Testfall 08 und brach vor dem Fortsetzen ab; zwölf weitere Fälle wurden danach rot, zehn davon in anderen Dateien.
 - **Was war die technische Ursache?** `getByRole("button", { name: "Fortsetzen" })` traf auf der Fallkarte auch «Serie fortsetzen», also kein Klick. Das Zurückstellen stand nur am Ende des Falls. Dass die zwölf Fälle daran hingen, ist aus dem Log geschlossen; mit der Korrektur waren sie grün.
