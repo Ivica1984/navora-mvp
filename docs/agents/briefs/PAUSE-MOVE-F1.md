@@ -56,3 +56,12 @@ Input class: visit/schedule fact and the state of the case. No clinical threshol
 ## Vision check (FE-070 (7), short)
 
 Nobody travels to a client whose case is closed. No approval and no role is added.
+
+## Gate result, 2026-12-17 15:39 run (`po`)
+
+Head `ba0f2413` of #2772, all check runs green ([50078743835](https://github.com/Ivica1984/navora-mvp/actions/runs/50078743835)). [`cra`: clear](https://github.com/Ivica1984/navora-mvp/pull/2772#issuecomment-7810617249), [`uxa`: clear](https://github.com/Ivica1984/navora-mvp/pull/2772#issuecomment-7810629561). **Not merged in this run:** one Engineering PR per run, and #2768 came first.
+
+- **Scope:** the lock in `close_case` is accepted. It belongs to the criterion «at the same moment».
+- **Starting a visit does not check the case:** decided (`eng`, `cra`, `po` agree). A nurse must be able to record care she gave before the closing.
+
+Follow-ups, not merge conditions → **PAUSE-MOVE-F2** (PLANNED, before real persons): CGR-392 (words after a death), CGR-393 (a case reopened, not ready and then paused still accepts a move), CGR-394 (the card does not say that the case is closed), UXR-473 (refused forms lose the entries), UXR-474 (the team is told to add entries, but has no form for them).
