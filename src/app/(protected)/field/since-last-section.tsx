@@ -1,12 +1,9 @@
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useTransition } from "react";
+import { useEffect, useRef } from "react";
 import {
   ENTRY_TITLE, MISSED_ENTRY_TEXT, SINCE_LAST_MISSING_HINT, SINCE_LAST_MISSING_TEXT, emptyText, entryAuthorLabel, entryLines,
   entryQualificationMissing, ruleText, sourceText, type SinceLast,
 } from "@/features/handover/rules";
 import { reportLookBackOpened, reportsOpening, seenKey } from "@/features/handover/look-back-opened";
-import { VISIT_ALERTS_RELOAD_LABEL } from "@/features/team/aux-list";
-import { usePageRead } from "@/lib/ui/page-read";
 import { QUALIFICATION_NOT_RECORDED_TEXT } from "@/features/field/authorship";
 
 function formatDateTime(iso: string) {
@@ -15,28 +12,16 @@ function formatDateTime(iso: string) {
   }).format(new Date(iso));
 }
 
-/** FIELD-DEGRADE-1a: stands where the section stands. Starting stays possible; the start then records «not loaded». */
+/**
+ * FIELD-DEGRADE-1a: stands where the section stands. Starting stays possible; the start then records «not loaded».
+ * FIELD-DEGRADE-1b: the one «Erneut laden» is in the box above her visits, so ten cards do not offer ten equal buttons.
+ */
 function SinceLastMissing() {
-  const router = useRouter();
-  const page = usePageRead(); // FIELD-NO-NET: on /field only once Yunelora answers
-  const [pending, startTransition] = useTransition();
   return (
     <section aria-label="Seit deinem letzten Einsatz" data-testid="since-last-missing" data-tone="warning"
-      className="mt-3 grid justify-items-start gap-2 rounded-xl border border-amber-600 bg-amber-50 p-3 text-sm text-amber-900">
-      <div role="status">
-        <p className="font-semibold">{SINCE_LAST_MISSING_TEXT}</p>
-        <p>{SINCE_LAST_MISSING_HINT}</p>
-      </div>
-      <button type="button" aria-disabled={pending || undefined} aria-busy={pending || undefined}
-        onClick={() => {
-          if (pending) return;
-          const reload = () => startTransition(() => router.refresh()); // FIELD-57014a user-reload: the person asks for it, no write
-          if (page) page.read(reload);
-          else reload();
-        }}
-        className="inline-flex min-h-11 items-center rounded-lg border border-amber-700 bg-white px-3 font-semibold text-amber-900 aria-disabled:opacity-60">
-        {VISIT_ALERTS_RELOAD_LABEL}
-      </button>
+      className="mt-3 rounded-xl border border-amber-600 bg-amber-50 p-3 text-sm text-amber-900">
+      <p className="font-semibold">{SINCE_LAST_MISSING_TEXT}</p>
+      <p>{SINCE_LAST_MISSING_HINT}</p>
     </section>
   );
 }

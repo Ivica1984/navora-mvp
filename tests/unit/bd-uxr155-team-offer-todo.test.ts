@@ -60,11 +60,11 @@ describe("UXR-155: the /field row and the /team section use the same words", () 
     expect(FIELD).not.toMatch(/request_title|TeamOffer\b/);
   });
 
-  it("the count reads the same database path as /team (public.team_offers), and a failure hides only the link", () => {
+  it("the count reads the same database path as /team (public.team_offers), and a failure is null, which the box on /field names", () => {
     const fn = FIELD_QUERIES.slice(FIELD_QUERIES.indexOf("export async function getOpenTeamOfferCount"));
     expect(fn).toContain('supabase.rpc("team_offers")');
     expect(fn).toContain("openTeamOfferCount(");
     expect(fn).toMatch(/if \(error\) \{\s*logEvent\("error", "field\.team_offers_load_failed"/);
-    expect(fn.slice(0, fn.indexOf("\n}\n"))).toContain("return 0;");
+    expect(fn.slice(0, fn.indexOf("\n}\n"))).toContain("return null;"); // FIELD-DEGRADE-1b: before, 0 without a word
   });
 });

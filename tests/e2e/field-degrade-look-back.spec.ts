@@ -100,7 +100,9 @@ test.describe("FIELD-DEGRADE-1a: «Seit deinem letzten Einsatz» and its record 
       await expect(page.getByText(/Nichts Neues|Noch nichts erfasst\./)).toHaveCount(0);
       const [line, button] = [await missing.boundingBox(), await start(card).boundingBox()];
       expect(line!.y + line!.height, "the line stands before the start button").toBeLessThanOrEqual(button!.y);
-      const again = missing.getByRole("button", { name: "Erneut laden" });
+      // FIELD-DEGRADE-1b: one button for everything that is missing, in the box above her visits.
+      await expect(missing.getByRole("button")).toHaveCount(0);
+      const again = page.getByTestId("field-not-loaded").getByRole("button", { name: "Erneut laden" });
       expect((await again.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), "no sideways scroll").toBeLessThanOrEqual(0);
       await start(card).click();
@@ -111,7 +113,7 @@ test.describe("FIELD-DEGRADE-1a: «Seit deinem letzten Einsatz» and its record 
     }
 
     // «Erneut laden» brings the section back, closed, because the visit runs. Only opening it counts as shown.
-    await card.getByTestId("since-last-missing").getByRole("button", { name: "Erneut laden" }).click();
+    await page.getByTestId("field-not-loaded").getByRole("button", { name: "Erneut laden" }).click();
     const section = card.getByTestId("since-last");
     await expect(section).toBeVisible();
     await expect(section).not.toHaveAttribute("open", "");

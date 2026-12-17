@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { useRenderMarker } from "@/lib/ui/write-guard";
+import { useRenderMarker, type WriteGuard } from "@/lib/ui/write-guard";
 
 // TEAM-DEGRADE 2 (ADR-266, «a save stays visible»): the saved line of F1-GUARD ends when the next render of the page lands,
 // because the stored act is then on screen. When the read of exactly that part failed in this render, it is not. This store
@@ -15,6 +15,17 @@ const listeners = new Set<() => void>();
 export function markSavedAct(place: string, act: string, marker: number | null): void {
   saved.set(place, { act, marker });
   for (const listener of listeners) listener();
+}
+
+/** FIELD-DEGRADE-1b: the guard of a write site that also keeps the name of the saved act for `place`. */
+export function rememberingGuard<G extends WriteGuard>(guard: G, place: string): G {
+  return {
+    ...guard,
+    committed: (tap: number | null, act?: string) => {
+      guard.committed(tap, act);
+      if (act) markSavedAct(place, act, tap);
+    },
+  };
 }
 
 const subscribe = (listener: () => void) => {

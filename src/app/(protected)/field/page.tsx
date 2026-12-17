@@ -13,6 +13,7 @@ import { getMySignals } from "@/features/signals/queries";
 import { recordPushTap } from "@/features/push/queries";
 import { getMyAssessmentsToConfirm } from "@/features/assessment/queries";
 import { carriedVisitIds, withCarriedRows } from "@/features/field/carried";
+import { visitsWithoutAlerts, type FieldMissing } from "@/features/field/not-loaded";
 import { getTakeInvoiceStates } from "@/features/invoices/queries";
 import { requireUser } from "@/lib/auth/session";
 import FieldClient from "./field-client";
@@ -38,7 +39,7 @@ export default async function FieldPage({ searchParams }: PageProps<"/field">) {
   // SIG2-8: opened from the push message: record the tap (never display on the device).
   if (von === "push") await recordPushTap();
   const day = parseDayParam(datum, today);
-  const [visits, notes, reports, quality, qualityTypes, statusNotes, countersign, returned, cover, sinceLast, visitAlerts, absence, signals, doorNotes, safetyAlerts, alertHistory, teamOpenReports, unqualifiedTeams, assessmentsToConfirm, openTeamOffers] = await Promise.all([
+  const [visits, notes, reports, quality, qualityTypes, statusNotes, countersign, returned, cover, sinceLast, visitAlerts, absence, signals, doorNotes, safetyAlerts, alertHistory, teamOpenReports, unqualifiedTeams, assessments, teamOffers] = await Promise.all([
     getFieldVisits(day),
     getFieldNotes(day),
     getFieldReports(day),
@@ -95,6 +96,27 @@ export default async function FieldPage({ searchParams }: PageProps<"/field">) {
     .filter((v) => v.case_id && (carried.has(v.visit_id) ? prev?.[4].unavailable === true : sinceLast.unavailable))
     .map((v) => v.visit_id);
 
+  // FIELD-DEGRADE-1b (ADR-272): what could not be read. Her day stays and the one box above her visits names all of it.
+  const alertsMissing = visitsWithoutAlerts(visits, safetyAlerts);
+  const missing: Record<FieldMissing, boolean> = {
+    safetyAlerts: alertsMissing.length > 0,
+    visitAlerts: visitAlerts.unavailable,
+    sinceLast: sinceLastMissing.length > 0,
+    returned: returned.unavailable,
+    countersign: countersign.unavailable,
+    assessments: assessments === null,
+    teamOffers: teamOffers === null,
+    openVisits: absence.open === null,
+    cover: cover === null,
+    teamOpenReports: teamOpenReports.unavailable,
+    absences: absence.absences === null,
+    colleagues: absence.colleagues === null,
+    qualityTypes: qualityTypes === null,
+  };
+  const notLoaded = (Object.keys(missing) as FieldMissing[]).filter((m) => missing[m]);
+  const assessmentsToConfirm = assessments ?? undefined;
+  const openTeamOffers = teamOffers ?? undefined;
+
   return (
     <HydrationGate notReadyLine>
     <FieldClient
@@ -111,20 +133,21 @@ export default async function FieldPage({ searchParams }: PageProps<"/field">) {
       quality={withCarriedRows(quality, prev?.[2] ?? [], carried, byVisit)}
       qualityTypes={qualityTypes}
       statusNotes={withCarriedRows(statusNotes, prev?.[3] ?? [], carried, byVisit)}
-      countersign={countersign}
-      returned={returned}
+      countersign={countersign.rows}
+      returned={returned.rows}
       cover={cover}
       sinceLast={withCarriedRows(sinceLast.rows, prev?.[4].rows ?? [], carried, byVisit)}
       sinceLastMissing={sinceLastMissing}
       openFollowups={visitAlerts.rows.filter((a) => a.exception_type === "visit_interrupted")}
       // PERF1 (CGR-272): the hint list failed; the day view and its commands stay, one notice line replaces the list.
-      visitAlertsUnavailable={visitAlerts.unavailable}
+      notLoaded={notLoaded}
       absence={{ today, ...absence }}
       signals={signals}
       doorNotes={withCarriedRows(doorNotes, prev?.[5] ?? [], carried, byVisit)}
       safetyAlerts={safetyAlerts}
+      alertsMissing={alertsMissing}
       alertHistory={withCarriedRows(alertHistory, prev?.[6] ?? [], carriedCases, (r) => r.case_id)}
-      teamOpenReports={teamOpenReports}
+      teamOpenReports={teamOpenReports.rows}
       focusAt={parseFocusInstant(zeit)}
       moved={moved}
       movedOverlap={movedOverlap}

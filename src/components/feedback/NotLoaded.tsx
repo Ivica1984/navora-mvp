@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
+import { usePageRead } from "@/lib/ui/page-read";
 
 /** One line of the notice: what is missing, and where useful a second, lighter sentence that says what that means. */
 export type NoticeLine = { text: string; hint?: string };
@@ -14,14 +15,17 @@ export const NOT_LOADED_RELOAD_LABEL = "Erneut laden";
 // sits outside it (UXR-276). While it reads, the button stays focusable (aria-disabled, not disabled), so a second failure
 // does not throw the keyboard focus away.
 // TEAM-DEGRADE 1 (ADR-265): also for a list that could not be read, so it never looks like «nothing to do».
-export default function NotLoaded({ lines, testId, reload = true, onReload }: {
+export default function NotLoaded({ lines, testId, reload = true, onReload, onTap }: {
   lines: readonly (string | NoticeLine)[]; testId: string;
   /** false: say it, but offer no reload (she is typing in a form on this page that a reload could take away). */
   reload?: boolean;
   /** Reads only what is missing instead of the whole page, where a page read could take away typed text (/intake). */
   onReload?: () => Promise<void>;
+  /** UXR-482: she asked to read again (only /field uses it). */
+  onTap?: () => void;
 }) {
   const router = useRouter();
+  const page = usePageRead(); // FIELD-NO-NET: on /field only once Yunelora answers; null on every other page
   const [pending, startTransition] = useTransition();
   if (lines.length === 0) return null;
   return (
@@ -38,7 +42,10 @@ export default function NotLoaded({ lines, testId, reload = true, onReload }: {
         <button type="button" aria-disabled={pending || undefined} aria-busy={pending || undefined}
           onClick={() => {
             if (pending) return;
-            startTransition(onReload ?? (() => router.refresh())); // FIELD-57014a user-reload: the person asks for it, no write
+            onTap?.();
+            const reload = () => startTransition(onReload ?? (() => router.refresh())); // FIELD-57014a user-reload: the person asks for it, no write
+            if (page) page.read(reload);
+            else reload();
           }}
           className="inline-flex min-h-11 items-center rounded-lg border border-amber-700 bg-white px-3 font-semibold text-amber-900 aria-disabled:opacity-60">
           {NOT_LOADED_RELOAD_LABEL}

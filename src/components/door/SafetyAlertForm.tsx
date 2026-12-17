@@ -9,6 +9,7 @@ import {
   alertValueTone,
 } from "@/features/door/rules";
 import { fieldStateKey, settleFieldAction, type StepInterruption } from "@/features/field/action-failure";
+import { ALERT_VALUE_NOT_LOADED } from "@/features/field/not-loaded";
 import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 import { UnsentForm, useUnsent } from "@/lib/ui/unsent-text";
 
@@ -71,7 +72,7 @@ export type AccessHistoryEntry = AlertValueView & { from_intake: boolean | null 
  * the intake note appears only in the history, as its earliest entry. Display only (DOOR1-8).
  */
 export function AccessRow({
-  caseId, category, current, intakeNote, intakeOn, history,
+  caseId, category, current, intakeNote, intakeOn, history, notLoaded = false,
 }: {
   caseId: string;
   category: AlertCategoryView | null;
@@ -79,6 +80,8 @@ export function AccessRow({
   intakeNote: string | null;
   intakeOn: string | null;
   history: AccessHistoryEntry[];
+  /** CGR-363: the recorded value could not be read, so «nicht erfasst» would be a claim nobody can make. */
+  notLoaded?: boolean;
 }) {
   const line = accessLine({ intakeNote, intakeOn, current });
   const tone = line.kind === "value" ? alertValueTone(current?.value) : "none";
@@ -89,7 +92,7 @@ export function AccessRow({
         <span className="text-sm font-semibold">Zugang</span>
         {line.kind !== "intake" && (
           <span data-testid="alert-value" data-tone={tone} className={`rounded-full px-3 py-0.5 text-xs font-bold ${TONE_CLASS[tone]}`}>
-            {line.kind === "value" ? line.value : line.text}
+            {line.kind === "value" ? line.value : notLoaded ? ALERT_VALUE_NOT_LOADED : line.text}
           </span>
         )}
       </div>

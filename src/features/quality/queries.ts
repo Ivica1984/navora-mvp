@@ -19,13 +19,13 @@ export async function getFieldQuality(day: string): Promise<FieldQuality[]> {
   return data ?? [];
 }
 
-/** Clinically approved event types (D-16). Empty until the clinical list is approved. */
-export async function getQualityEventTypes(): Promise<QualityEventType[]> {
+/** Clinically approved event types (D-16). Empty until the clinical list is approved; null when it could not be read. */
+export async function getQualityEventTypes(): Promise<QualityEventType[] | null> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.from("quality_event_types").select("code, label").eq("active", true).order("label");
   if (error) {
     logEvent("error", "quality.types_load_failed", errorFields(error));
-    return [];
+    return null; // FIELD-DEGRADE-1b: never «not approved yet»
   }
   return data ?? [];
 }

@@ -40,9 +40,9 @@ describe("FIELD-ASSESS-COUNT", () => {
   it.each([
     ["a database timeout", { code: "57014", message: "canceling statement" }, { code: "57014" }],
     ["a lost connection", { code: "", message: "fetch failed" }, {}],
-  ])("%s: no line, the page stays, one log line with a fixed code", async (_name, error, fields) => {
+  ])("%s: null, which the box on /field names, and one log line with a fixed code", async (_name, error, fields) => {
     rpc.mockResolvedValue({ data: null, error });
-    expect(await getMyAssessmentsToConfirm()).toEqual({ count: 0, firstId: null });
+    expect(await getMyAssessmentsToConfirm()).toBeNull(); // FIELD-DEGRADE-1b: before, «nothing waits»
     expect(logEvent.mock.calls).toEqual([["error", "assessment.to_confirm_load_failed", fields]]);
   });
 

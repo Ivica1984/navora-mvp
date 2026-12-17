@@ -87,7 +87,9 @@ import QualitySection from "./quality-section";
 import VisitLifecycle from "./visit-lifecycle";
 import CardHead, { CARD_BADGE_CLASS } from "@/components/layout/CardHead";
 import InterruptionFollowupForm from "@/components/lifecycle/InterruptionFollowupForm";
-import HintsUnavailableNotice from "@/components/visits/HintsUnavailableNotice";
+import FieldNotLoaded from "./field-not-loaded";
+import PartNotLoaded from "@/components/feedback/PartNotLoaded";
+import { SAFETY_ALERTS_HINT, SAFETY_ALERTS_NOT_LOADED, type FieldMissing } from "@/features/field/not-loaded";
 import type { VisitStatusNote } from "@/features/lifecycle/queries";
 import type { FieldQuality, QualityEventType } from "@/features/quality/queries";
 import type { TeamVisitAlert } from "@/features/team/queries";
@@ -124,12 +126,14 @@ type Props = {
   notes: FieldNote[];
   reports: FieldReport[];
   quality: FieldQuality[];
-  qualityTypes: QualityEventType[];
+  /** null: the list could not be read (FIELD-DEGRADE-1b). */
+  qualityTypes: QualityEventType[] | null;
   statusNotes: VisitStatusNote[];
   countersign: CountersignItem[];
   /** F6R-5: her reports a registered nurse returned, any date, until she signs again. */
   returned?: ReturnedItem[];
-  cover: { offers: CoverOffer[]; mine: MyCover[] };
+  /** null: it could not be read (FIELD-DEGRADE-1b). */
+  cover: { offers: CoverOffer[]; mine: MyCover[] } | null;
   sinceLast: SinceLastRowDb[];
   /** FIELD-DEGRADE-1a: the visits whose look-back could not be read. */
   sinceLastMissing?: string[];
@@ -141,10 +145,12 @@ type Props = {
   alertHistory?: SafetyAlertHistoryEntry[];
   /** CSR1 / CGR-25: visits of her teams ended as not completed that still wait for a follow-up decision. */
   openFollowups?: TeamVisitAlert[];
-  /** PERF1 (CGR-272): team_visit_alerts could not be loaded; show the notice line instead of the list. */
-  visitAlertsUnavailable?: boolean;
+  /** PERF1 (CGR-272), FIELD-DEGRADE-1b: what could not be read; one box names all of it, never an empty list. */
+  notLoaded?: FieldMissing[];
+  /** CGR-363: the visits whose safety alerts are missing. */
+  alertsMissing?: string[];
   /** ABS1: absences of her teams, "Offen im Team", and the members she can record an absence for. */
-  absence?: { today: string; absences: TeamAbsence[]; open: OpenVisit[]; colleagues: TeamColleague[] };
+  absence?: { today: string; absences: TeamAbsence[] | null; open: OpenVisit[] | null; colleagues: TeamColleague[] | null };
   /** SIG1: her open P1 safety signals at the top, refreshed without a reload, or that they could not be read (S-1). */
   signals: SignalLoad;
   /** LEAVE1-12 (1): registered nurses only: team members with open reports (counts by kind, access-end date). */
@@ -184,7 +190,7 @@ const STATUS_CLASS: Record<string, string> = {
   interrupted: "bg-amber-100 text-amber-900",
 };
 
-export default function FieldClient({ day, person, renderedAt, isToday, today: todayProp, previousDay, nextDay, visits, notes, reports, quality, qualityTypes, statusNotes, countersign, returned = [], cover, sinceLast, sinceLastMissing = [], openFollowups = [], visitAlertsUnavailable = false, absence, signals, doorNotes = [], safetyAlerts = [], alertHistory = [], teamOpenReports = [], focusAt = null, moved = null, movedOverlap = null, unqualifiedTeams = [], assessmentsToConfirm = { count: 0, firstId: null }, openTeamOffers = 0, invoiceStates = {} }: Props) {
+export default function FieldClient({ day, person, renderedAt, isToday, today: todayProp, previousDay, nextDay, visits, notes, reports, quality, qualityTypes, statusNotes, countersign, returned = [], cover, sinceLast, sinceLastMissing = [], openFollowups = [], notLoaded = [], alertsMissing = [], absence, signals, doorNotes = [], safetyAlerts = [], alertHistory = [], teamOpenReports = [], focusAt = null, moved = null, movedOverlap = null, unqualifiedTeams = [], assessmentsToConfirm = { count: 0, firstId: null }, openTeamOffers = 0, invoiceStates = {} }: Props) {
   const summary = summarizeDay(visits);
   const ordered = orderFieldVisits(visits);
   // VIS2-3: cards of the same client whose times overlap get a distinguishing line and accessible name.
@@ -267,7 +273,8 @@ export default function FieldClient({ day, person, renderedAt, isToday, today: t
         {/* VIS1-3d / VIS1-3e: when the moved visit is not among her cards of this day, the notice stands above the list. */}
         {moved && !visits.some((v) => v.visit_id === movedId) && <MovedNoticeBlock moved={moved} overlapText={movedOverlapText} />}
         {/* PERF1 (CGR-272): above the visit cards, on every render while the hint list fails. */}
-        {visitAlertsUnavailable && <HintsUnavailableNotice />}
+        {/* FIELD-DEGRADE-1b: several missing lists are one box with one button; the hint list alone looks as before. */}
+        <FieldNotLoaded missing={notLoaded} />
         {(openFollowups.length > 0 || returned.length > 0 || countersign.length > 0 || assessmentsToConfirm.count > 0 || openTeamOffers > 0) && (
           // UX1-6 (ADR-104): the open decisions and reports sit below her visits; one line at the top keeps them in sight.
           // UX1-27 (CGR-80, ADR-106): inside the first viewport, above the next visit; the follow-up link carries the
@@ -342,6 +349,7 @@ export default function FieldClient({ day, person, renderedAt, isToday, today: t
                   sinceLastMissing={sinceLastMissing.includes(visit.visit_id)}
                   door={doorNotes.find((d) => d.visit_id === visit.visit_id)}
                   alerts={safetyAlerts.filter((a) => a.visit_id === visit.visit_id)}
+                  alertsMissing={alertsMissing.includes(visit.visit_id)}
                   history={alertHistory.filter((h) => h.case_id === visit.case_id)}
                   focusAt={focusAt}
                   sameSlot={sameSlot.get(visit.visit_id)}
@@ -414,7 +422,7 @@ export default function FieldClient({ day, person, renderedAt, isToday, today: t
         )}
         {absence && <OpenVisitsSection open={absence.open} today={absence.today} unqualifiedTeams={unqualifiedTeams} />}
 
-        <CoverSection offers={cover.offers} mine={cover.mine} />
+        <CoverSection cover={cover} />
         {teamOpenReports.length > 0 && (
           // LEAVE1-12 (1): open reports of team members, visible before (and after) an access end. Counts only.
           <section aria-label="Offene Berichte im Team" data-testid="team-open-reports" className="mb-4 rounded-2xl border-l-4 border-stone-500 bg-white p-3 text-sm">
@@ -482,6 +490,7 @@ function VisitCard({
   sinceLastMissing = false,
   door,
   alerts,
+  alertsMissing = false,
   history,
   focusAt = null,
   sameSlot,
@@ -504,13 +513,15 @@ function VisitCard({
   notes: FieldNote[];
   report: FieldReport | null;
   quality: FieldQuality[];
-  qualityTypes: QualityEventType[];
+  qualityTypes: QualityEventType[] | null;
   statusNotes: VisitStatusNote[];
   sinceLast: SinceLast | undefined;
   /** FIELD-DEGRADE-1a: the list could not be read; she keeps the card and may start. */
   sinceLastMissing?: boolean;
   door: DoorNote | undefined;
   alerts: SafetyAlert[];
+  /** CGR-363: no alert row at all for a visit of a case: not loaded, never «nicht erfasst». */
+  alertsMissing?: boolean;
   history: SafetyAlertHistoryEntry[];
 }) {
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
@@ -681,7 +692,9 @@ function VisitCard({
           the access arrangement and the intake note are one "Zugang" line. */}
       {visit.case_id && (
         <section aria-label="Sicherheitshinweise" data-testid="safety-alerts" className="mt-3 grid gap-2">
+          {alertsMissing && <PartNotLoaded testId="safety-alerts-missing" text={SAFETY_ALERTS_NOT_LOADED} hint={SAFETY_ALERTS_HINT} />}
           <AccessRow
+            notLoaded={alertsMissing}
             caseId={visit.case_id}
             category={(() => {
               const a = alerts.find((x) => x.category_code === ACCESS_CATEGORY);

@@ -64,27 +64,27 @@ export async function getFieldReports(day: string): Promise<FieldReport[]> {
 export type CountersignItem = Database["public"]["Functions"]["field_countersign_queue"]["Returns"][number];
 
 /** F7: reports of the caller's teams waiting for her countersignature, any date (registered nurses only). */
-export async function getCountersignQueue(): Promise<CountersignItem[]> {
+export async function getCountersignQueue(): Promise<AuxList<CountersignItem>> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.rpc("field_countersign_queue");
   if (error) {
     logEvent("error", "field.countersign_queue_failed", errorFields(error));
-    throw new Error("Gegenzeichnungen konnten nicht geladen werden.");
+    return unavailable(); // FIELD-DEGRADE-1b: the box on /field names it
   }
-  return data ?? [];
+  return loaded(data);
 }
 
 export type ReturnedItem = Database["public"]["Functions"]["field_returned_reports"]["Returns"][number];
 
 /** F6R-5: the caller's reports returned to her by a registered nurse, any date, until she signs again. */
-export async function getReturnedReports(): Promise<ReturnedItem[]> {
+export async function getReturnedReports(): Promise<AuxList<ReturnedItem>> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.rpc("field_returned_reports");
   if (error) {
     logEvent("error", "field.returned_reports_failed", errorFields(error));
-    throw new Error("Zurückgegebene Berichte konnten nicht geladen werden.");
+    return unavailable(); // FIELD-DEGRADE-1b: the box on /field names it
   }
-  return data ?? [];
+  return loaded(data);
 }
 
 export type SinceLastRowDb = Database["public"]["Functions"]["field_since_last"]["Returns"][number];
@@ -170,14 +170,14 @@ export type TeamOpenReport = Database["public"]["Functions"]["team_open_reports"
  * LEAVE1-12 (1) (migration 0075): for a registered nurse, the members of her teams with open reports in that team,
  * counts by kind and the date an access ended. No content, no reason. Empty for everyone else.
  */
-export async function getTeamOpenReports(): Promise<TeamOpenReport[]> {
+export async function getTeamOpenReports(): Promise<AuxList<TeamOpenReport>> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.rpc("team_open_reports");
   if (error) {
     logEvent("error", "field.team_open_reports_failed", errorFields(error));
-    throw new Error("Offene Berichte im Team konnten nicht geladen werden.");
+    return unavailable(); // FIELD-DEGRADE-1b: the box on /field names it
   }
-  return data ?? [];
+  return loaded(data);
 }
 
 /**
@@ -201,15 +201,15 @@ export async function getOwnQualificationGaps(): Promise<string[]> {
 /**
  * BD / UXR-155 (ADR-179): how many referrals wait for a decision of her teams, counted as /team lists them (open, not
  * declined). Same read path as /team: public.team_offers() (migration 0086, team-scoped, no client name; pgTAP 013, 017, 086).
- * Only the number leaves the server. The cue is a pointer, not the place of decision: a failed read hides the link and
- * leaves her day intact (the offers stay on /team).
+ * Only the number leaves the server. The cue is a pointer, not the place of decision. A failed read leaves her day intact;
+ * since FIELD-DEGRADE-1b it is null, and the box on /field names it.
  */
-export async function getOpenTeamOfferCount(): Promise<number> {
+export async function getOpenTeamOfferCount(): Promise<number | null> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.rpc("team_offers");
   if (error) {
     logEvent("error", "field.team_offers_load_failed", errorFields(error));
-    return 0;
+    return null;
   }
   return openTeamOfferCount(data ?? []);
 }
