@@ -654,3 +654,9 @@ Muster:
 - **Was war die technische Ursache?** `agents-check` meldete den Fehler, aber Prüfung, Commit und Push standen im selben Befehl ohne Bedingung. Die Regel mit den neun Zellen stand schon hier (2026-12-02); ich hatte diese Datei in diesem Lauf nicht zuerst gelesen.
 - **Die verbindliche Lösungsregel ab jetzt:** Commit und Push hängen mit `&&` an der Prüfung. Diese Datei wird vor der ersten Änderung gelesen.
 - **Abgesichert durch:** `agents-check` im `ci`-Job `app`; das Lesen ist eine Arbeitsregel ohne Test.
+
+### [2026-12-17 / `staging-smoke` 50003665939, Pfad 24, TEAM-WIDTH-390 #2756] Gelernte Lektion: Ein langes Wort neben einem festen Element braucht `wrap-anywhere`, und ein grüner Lauf kann den nächsten rot machen
+- **Was war das Fehlerbild?** `/field` war bei 390 px um 7 px zu breit. Eine Stunde vorher war derselbe Schritt auf demselben App-Stand grün.
+- **Was war die technische Ursache?** Der Name «Test Abwesenheitsvorschlagbaeibafgh» ist ein einziges Wort. Er schob den Status «Abgesagt» über den Rand. Die Karte stammte aus dem grünen Lauf davor: Pfad 26 lässt seinen abgesagten Einsatz zwei Tage im Voraus stehen, und Pfad 24 prüft denselben Tag.
+- **Die verbindliche Lösungsregel ab jetzt:** (1) Freier Text (Name, Adresse, Titel) neben einem Element mit fester Breite bekommt `min-w-0 wrap-anywhere`. `break-words` genügt in einem Raster nicht, weil es die Mindestbreite des Wortes nicht senkt; hier gemessen: weiterhin 7 px zu breit. (2) Ist ein Pfad ohne App-Änderung rot, zuerst lesen, welche Zeilen der letzte grüne Lauf auf derselben Seite hinterlassen hat.
+- **Abgesichert durch:** `tests/e2e/team-width-390.spec.ts` für `/field`. Für andere Seiten kein automatischer Test (OPEN).
