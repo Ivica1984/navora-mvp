@@ -53,7 +53,7 @@ async function signIn(page: Page) {
 
 test.describe("FIELD-DEGRADE: /field when one list cannot be read (390 px)", () => {
   test.afterAll(() => {
-    for (const name of [...PAGE_LEVEL_LISTS, ...STAY_FAIL_HARD]) restoreList(name);
+    for (const name of [...PAGE_LEVEL_LISTS, "field_since_last", ...STAY_FAIL_HARD]) restoreList(name);
   });
 
   for (const name of PAGE_LEVEL_LISTS) {
@@ -71,6 +71,25 @@ test.describe("FIELD-DEGRADE: /field when one list cannot be read (390 px)", () 
       }
     });
   }
+
+  // FIELD-DEGRADE-1 (brief approved 2026-12-17): the fault of staging windows 66, 70 and 73. The new words are not decided
+  // (gate `uxa`, `cra`); asserted is only that her visits stay and that nothing says «nothing new».
+  test("field_since_last fails: her visits stay, and nothing reads like «nothing new»", async ({ page }) => {
+    await signIn(page);
+    const cards = page.locator("article");
+    const before = await cards.count();
+    expect(before).toBeGreaterThan(0);
+    breakList("field_since_last");
+    try {
+      await page.reload();
+      await expect(page.getByRole("navigation", { name: "Tag wechseln" }).or(page.getByTestId("route-error"))).toBeVisible();
+      await expect(page.getByTestId("route-error")).toHaveCount(0);
+      await expect(cards).toHaveCount(before);
+      await expect(page.getByText(/Nichts Neues|Noch nichts erfasst\./)).toHaveCount(0);
+    } finally {
+      restoreList("field_since_last");
+    }
+  });
 
   for (const name of STAY_FAIL_HARD) {
     test(`${name} fails: the page still refuses to show a day (unchanged)`, async ({ page }) => {
