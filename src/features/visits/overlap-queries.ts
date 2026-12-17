@@ -33,15 +33,13 @@ export const overlapCheckSchema = z
 
 export type OverlapCheck = z.infer<typeof overlapCheckSchema>;
 
-/** `ok: false` = the read failed; `fact: null` = no answer (not hers to read, or an end that is not after the start). */
-export type OverlapAnswer<T> = { ok: true; fact: T } | { ok: false };
-
-export async function readOverlap(supabase: Client, d: OverlapCheck): Promise<OverlapAnswer<OverlapFact | MemberBusyFact>> {
-  if (d.end <= d.start) return { ok: true, fact: null };
+/** `null` = no answer (not hers to read, or an end that is not after the start). A read that fails throws. */
+export async function readOverlap(supabase: Client, d: OverlapCheck): Promise<OverlapFact | MemberBusyFact> {
+  if (d.end <= d.start) return null;
   return d.check === "client" ? readClientOverlap(supabase, d) : readMemberOverlap(supabase, d);
 }
 
-async function readClientOverlap(supabase: Client, d: OverlapCheck): Promise<OverlapAnswer<OverlapFact>> {
+async function readClientOverlap(supabase: Client, d: OverlapCheck): Promise<OverlapFact> {
   const { data, error } = await supabase.rpc("client_visit_overlap", {
     // Generated RPC types mark every argument as required; null = not given (the database derives the case).
     p_case_id: d.caseId as string,
@@ -50,11 +48,8 @@ async function readClientOverlap(supabase: Client, d: OverlapCheck): Promise<Ove
     p_time_start: d.start,
     p_time_end: d.end,
   });
-  if (error) {
-    logEvent("warn", "query.failed", { op: "client_visit_overlap", ...errorFields(error) });
-    return { ok: false };
-  }
-  return { ok: true, fact: parseOverlapFact(data) };
+  if (error) throw error;
+  return parseOverlapFact(data);
 }
 
 // PLAN3-16 (ADR-161, migration 0118): the member-overlap read behind the "Verantwortlich" line of the /team planning
@@ -63,7 +58,7 @@ async function readClientOverlap(supabase: Client, d: OverlapCheck): Promise<Ove
 async function readMemberOverlap(
   supabase: Client,
   d: Extract<OverlapCheck, { check: "member" }>,
-): Promise<OverlapAnswer<MemberBusyFact>> {
+): Promise<MemberBusyFact> {
   const { data, error } = await supabase.rpc("member_slot_overlap", {
     // Generated RPC types mark every argument as required; null = not given (the database derives the team).
     p_case_id: d.caseId as string,
@@ -73,12 +68,9 @@ async function readMemberOverlap(
     p_time_start: d.start,
     p_time_end: d.end,
   });
-  if (error) {
-    logEvent("warn", "query.failed", { op: "member_slot_overlap", ...errorFields(error) });
-    return { ok: false };
-  }
+  if (error) throw error;
   const overlap = parseMemberOverlap(data);
-  if (overlap !== true) return { ok: true, fact: overlap };
+  if (overlap !== true) return overlap;
   // HD-3s-F2-F1-F1 (UXR-302, migration 0192): is the busy answer her live take window (the save will be refused)?
   // A failed read keeps the information sentence; the server still refuses the save (fail closed there, not here).
   const take = await supabase.rpc("member_slot_take_window", {
@@ -91,7 +83,7 @@ async function readMemberOverlap(
   });
   if (take.error) {
     logEvent("warn", "query.failed", { op: "member_slot_take_window", ...errorFields(take.error) });
-    return { ok: true, fact: overlap };
+    return overlap;
   }
-  return { ok: true, fact: combineMemberBusy(overlap, take.data) };
+  return combineMemberBusy(overlap, take.data);
 }

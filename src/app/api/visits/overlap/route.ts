@@ -21,11 +21,9 @@ export async function POST(request: Request) {
     if (authError || !auth.user) {
       return Response.json({ error: "unauthenticated" }, { status: 401, headers: NO_STORE });
     }
-    const answer = await readOverlap(supabase, parsed.data);
-    if (!answer.ok) return Response.json({ error: "unavailable" }, { status: 500, headers: NO_STORE });
-    return Response.json({ fact: answer.fact }, { headers: NO_STORE });
+    return Response.json({ fact: await readOverlap(supabase, parsed.data) }, { headers: NO_STORE });
   } catch (e) {
-    logEvent("warn", "query.failed", { op: "visit_overlap", ...errorFields(e) });
+    logEvent("warn", "query.failed", { op: parsed.data.check === "client" ? "client_visit_overlap" : "member_slot_overlap", ...errorFields(e) });
     return Response.json({ error: "unavailable" }, { status: 500, headers: NO_STORE });
   }
 }
