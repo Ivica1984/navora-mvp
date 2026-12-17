@@ -2,8 +2,8 @@
 id: SMK-P3-WINDOW
 title: Path 3 of the staging smoke runs only when it can find a free slot
 author: eng
-status: in-progress
-updated: 2026-12-16
+status: approved
+updated: 2026-12-17
 ---
 
 # SMK-P3-WINDOW: path 3 runs only when it can find a free slot
@@ -43,3 +43,18 @@ An evening smoke from 21:11 no longer proves path 3, also on an evening without 
 ## Out of scope
 
 R6 stays red for its own reasons. The path's own refusal outside 00:30–23:20 stays as it is.
+
+## Merge, 2026-12-17 00:39 run (`po`)
+
+Merged as `54c936bf` (head `e228bfba`, [record](https://github.com/Ivica1984/navora-mvp/pull/2724#issuecomment-7789769006)). No gate. `po` read the diff and the CI logs and ran no test. **Not an acceptance.**
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Yesterday's night: red with the old window, green with the new one | green in CI; the red run is local, by the account of `eng` | `stg-smk-p3-window.test.ts`, 12 cases, job `app` 153854871830 |
+| Outside the window: path 3 named, never full evidence, later paths run | met in the unit test; not yet seen on staging | same file, case «start 22:08» |
+| A full evening inside the window stays an error | met | same file, case «at the latest start» |
+| No path, step, time limit or R6 criterion removed | met | diff: one value in the window table |
+
+**After the merge:** `ci` [49936259310](https://github.com/Ivica1984/navora-mvp/actions/runs/49936259310) on `54c936bf` is green in all five jobs (3363 unit, 10590 pgTAP, 394 e2e passed, 2 skipped). The `staging` job found the database up to date.
+
+**Open:** the first smoke that starts after 21:10 CET shows whether path 3 is left out by name and the paths after it run.
