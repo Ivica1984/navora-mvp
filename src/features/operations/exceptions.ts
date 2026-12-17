@@ -21,8 +21,12 @@ export const PRIORITY_LABEL: Record<string, string> = {
   P3: "Administration",
 };
 
-/** "seit 3 h", "seit 2 T", "in 5 h" (an uncovered visit lies in the future). */
-export function formatAge(sinceIso: string, now = Date.now()): string {
+/**
+ * "seit 3 h", "seit 2 T", "in 5 h" (an uncovered visit lies in the future). OPS-AGE-HYDRATE: `now` has no default, so a
+ * render cannot read the device clock by accident; a client component passes the server's render instant until hydration
+ * (`src/lib/ui/use-render-instant.ts`).
+ */
+export function formatAge(sinceIso: string, now: number): string {
   const minutes = Math.round((now - Date.parse(sinceIso)) / 60_000);
   const future = minutes < 0;
   const m = Math.abs(minutes);

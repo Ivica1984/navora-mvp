@@ -7,6 +7,7 @@ import { handleException } from "@/features/operations/commands";
 import { CLOSES_WITH_CAUSE, CLOSES_WITH_FOLLOWUP, PRIORITY_LABEL, alertFlagLabels, canClose, countByPriority, formatAge, handlerLabel, parseComments } from "@/features/operations/exceptions";
 import type { OperationsException } from "@/features/operations/types";
 import InterruptionFollowupForm from "@/components/lifecycle/InterruptionFollowupForm";
+import { instantOrClock, useRenderInstant } from "@/lib/ui/use-render-instant";
 
 const PRIORITY_CLASS: Record<string, string> = {
   P1: "border-rose-600 bg-rose-50",
@@ -18,8 +19,10 @@ const PRIORITY_CLASS: Record<string, string> = {
  * OPS1: one list of open exceptions, derived from state and sorted by urgency.
  * Operations takes over, comments and closes (with a reason); it never assigns or edits cases here.
  * Safety exceptions (P1 or escalating to P1) have no close: they end when their cause is resolved (CSR1 / CGR-06).
+ * OPS-AGE-HYDRATE: `renderedAt` is the instant the server rendered at; the ages use it until hydration, then the clock.
  */
-export default function ExceptionCenter({ exceptions }: { exceptions: OperationsException[] }) {
+export default function ExceptionCenter({ exceptions, renderedAt }: { exceptions: OperationsException[]; renderedAt?: number }) {
+  const now = useRenderInstant(renderedAt);
   const counts = countByPriority(exceptions);
   return (
     <section aria-label="Ausnahmen" className="grid gap-3 rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
@@ -38,7 +41,7 @@ export default function ExceptionCenter({ exceptions }: { exceptions: Operations
         <ol className="grid gap-2" aria-label="Offene Ausnahmen">
           {exceptions.map((e) => (
             <li key={e.exception_key}>
-              <ExceptionCard exception={e} />
+              <ExceptionCard exception={e} now={now} />
             </li>
           ))}
         </ol>
@@ -47,7 +50,7 @@ export default function ExceptionCenter({ exceptions }: { exceptions: Operations
   );
 }
 
-function ExceptionCard({ exception: e }: { exception: OperationsException }) {
+function ExceptionCard({ exception: e, now }: { exception: OperationsException; now: number | undefined }) {
   const router = useRouter();
   const [mode, setMode] = useState<"idle" | "comment" | "close">("idle");
   const [pending, setPending] = useState(false);
@@ -78,7 +81,7 @@ function ExceptionCard({ exception: e }: { exception: OperationsException }) {
           <span className="mr-2 rounded bg-white px-1.5 py-0.5 text-xs">{e.priority} · {PRIORITY_LABEL[e.priority] ?? ""}</span>
           {e.label}
         </p>
-        <p className="text-xs text-stone-600">{formatAge(e.since)}</p>
+        <p className="text-xs text-stone-600">{formatAge(e.since, instantOrClock(now))}</p>
       </div>
       <p>
         {[e.case_label, e.region, e.team_name].filter(Boolean).join(" · ") || "ohne Fallbezug"}

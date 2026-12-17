@@ -351,7 +351,7 @@ function VisitAlerts({ alerts, openSignals }: { alerts: TeamVisitAlert[]; openSi
                 // CSR1 / CGR-32: computed from the absence (fixed label, no reason); the visit keeps its responsible member.
                 <p key={label} data-testid="visit-alert-flag" className="font-semibold text-rose-900">{label}</p>
               ))}
-              <p className="text-xs text-stone-600">{formatAge(a.since, now)} · {a.team_name} · {visitAlertHandling(a.taken)}</p>
+              <p className="text-xs text-stone-600">{formatAge(a.since, instantOrClock(now))} · {a.team_name} · {visitAlertHandling(a.taken)}</p>
               {a.exception_type === "visit_interrupted" && (
                 // CSR1 / CGR-25: ends only with this decision (PROVISIONAL, D-31).
                 <div className="mt-2"><InterruptionFollowupForm visitId={a.visit_id} /></div>
