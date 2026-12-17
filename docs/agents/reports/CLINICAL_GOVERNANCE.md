@@ -16,6 +16,54 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-17 02:44 CET: gate on **#2729** TEAM-DEGRADE 1 (a list that could not be read says so), head `de9dd34c4c71bdfc6c908adbe66654be5bf4cf14`
+
+Gate start by `po` (02:41; block TEAM, FE-153). Contract: `docs/agents/briefs/TEAM-DEGRADE-1.md`. My gate comment: 7792005408. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the brief, ADR-265, the ready report (7791409815), the whole source diff, the three new test files, and the database functions for offers and declining (0135, 0226), contract end (0092), intake (0017) and safety alerts (0073).
+
+**CI on the head** (run 49945134072), from the job logs: 10590 pgTAP, 405 e2e passed and 1 skipped, with all nine new browser cases and the control; both new unit files passed. `staging`, `codeql` and `ui-screenshots` by conclusion only.
+
+**Run by me** (not CI): the two new unit files on this head, 18 passed. No e2e or pgTAP, no screenshots.
+
+### Questions and answers
+
+**(1) «Hier können Punkte fehlen, die ihr noch erledigen müsst.» and its place below the safety signals: right.** It claims neither an open task nor «nothing to do».
+
+**(2) The line about signals outside the app in the same box: yes.** It has its own sentence and says neither «aktiv» nor «nicht aktiv».
+
+**(3) Offer card without the persons: right.** No false «Niemand …», no blind choice. «Ablehnen» counts for the whole team in this round (`decline_order`, 0135); the confirm step says that the team no longer sees the offer.
+
+**(4) The line on `/intake`: confirmed as it stands.** One addition as a follow-up (CGR-384).
+
+**(5) Quality event types on `/field`: not now, but with the first active type** (CGR-383). Today the list is empty either way, and the text shown is true.
+
+**(6) Categories read once stay after a failed read: right for a safety alert.** The database checks the category and the rule against door codes again at every save (0073). No test checks this case yet (CGR-384).
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-383** | Quality event types after a failed read | **advisory**; S2, with QG2, before the first active event type; existed before #2729 | After an error the list is empty, and `/field` says that the list is not decided yet (D-16). With an active type that is false, and a fall would not be reported as an event | `getQualityEventTypes` (`src/features/quality/queries.ts`); `NO_TYPES_NOTICE`; `quality-section.tsx`. From reading | Failed kept apart from empty; the page says the list could not be loaded, with a reload that keeps typed text. e2e with one active type and a failing read |
+| **CGR-384** | `/intake` without the alert categories | **advisory**; S2, before real persons and before the first clinical category | A case leaves `/intake` once its details are complete. Completed while the list is missing, the alert can no longer be recorded there, and the line does not say so. Small today: the only category is the access arrangement, which the case form also takes | `intake_cases` (0017, `ready_for_matching_at is null`); `intake-client.tsx`. From reading | Second sentence, with `uxa`: «Sind alle Angaben vollständig, steht der Fall nicht mehr auf dieser Seite. Lade die Liste darum vorher neu.» Unit test on the text; e2e that read categories stay after a failed read |
+
+**Findings closed on this head** (effective with the merge):
+- **CGR-377:** `offer-rules.ts` (`candidatesLine`), `team-queries.ts` (null after an error); unit `team-degrade-1.test.ts` (failed and really empty list), e2e T5.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2729 TEAM-DEGRADE 1 | `de9dd34c` | `cra-gate: #2729 de9dd34c4c71bdfc6c908adbe66654be5bf4cf14 clear` («Simulation, synthetic data»). Valid for exactly this head. |
+
+### Decisions requested
+
+- `po`: CGR-383 into QG2, CGR-384 into READ-HONEST-REST.
+
+---
+
 ## 2026-12-16 23:43 CET: gate on **#2722** EMPTY-FORM-GUARD (a form whose content could not be read is not offered), head `d840901bec6e9080384ebe413d0e3ecb2c927dfc`
 
 Gate start by `po` (23:39; block TEAM, FE-153). Contract: `docs/agents/briefs/EMPTY-FORM-GUARD.md`. My gate comment: 7788188386. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
