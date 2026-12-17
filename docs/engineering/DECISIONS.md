@@ -5774,3 +5774,29 @@ After her own tap on a reload or a link, a line above the tab bar offers «Hier 
 - The page still waits for a slow read; it only no longer fails with it. Every `57014` stays in the log and counts against R6.
 
 **What it removes.** A lost day view, and the phone call about what is planned. **Cost.** One index and one lookup by key per card; not measured on staging yet. **Way back.** A migration with the previous whole functions. **AI label:** no model; a fixed rule.
+
+### ADR-272 — FIELD-DEGRADE-1b: one box names every list of /field that could not be read (PROPOSED, `eng` 2026-12-17, branch `feature/field-degrade-1b`; contract `docs/agents/briefs/FIELD-DEGRADE-1.md`; gates `cra`, `uxa`)
+
+**Problem.** If one of six side lists could not be read, the error page replaced her whole day. Three more failed without a word. A visit without any safety-alert row said «nicht erfasst», although a value may be on file (CGR-363). Red first: #2621.
+
+**Decision** (no migration)
+
+1. **A failed read is said.** Each of the nine reads answers «not read» (null, or `unavailable`), never 0 or an empty list. The guard `read-honest-guard` pins it; three entries of READ-HONEST-REST are closed.
+2. **One box, one «Erneut laden».** It stands above her visits and names everything that is missing, safety first. The cards say it in their place without a button of their own. If only the hint list fails, its notice of PERF1 looks as before.
+3. **Absences are three reads.** Each can fail alone. If the team members are missing, the box says whom to tell when she cannot work. An open dialog keeps the members read last, because the database decides about every save.
+4. **A saved act stays visible.** If only the read after it fails, its list says «Übernahme gespeichert.». A step without an answer is never called «neu geladen» or «unverändert» while its list is missing.
+5. **CGR-363: no row means not loaded.** The database gives one row per category, also when nothing is recorded. Exception: visits before 24 October 2026, when the first category began (0073).
+
+**Unchanged.** Visits, reports, her own memberships and the read of the safety alerts still lead to the error page.
+
+**Not chosen**
+- One notice per list: up to nine equal buttons (UXR-457).
+- A count of failures per team as in PERF1: it needs a migration. The log line per failure stays.
+
+**Limits**
+- The page still waits for a slow read; it only no longer fails with it.
+- If every safety category were withdrawn one day, each visit would say «nicht geladen». That needs a migration and must change this rule.
+- A reason she has begun to type for giving a cover back stays on the page, but cannot be sent until the covers are read again.
+- A follow-up decision she has begun to type is deleted when the hint list fails at a reload. This is older than the package (PERF1) and is reported to `po`.
+
+**What it removes.** Reloading a whole page, and the call to ask what is planned. **Cost.** No additional read. **Way back.** Revert the commit. **AI label:** no model; a fixed rule.

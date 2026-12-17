@@ -15,7 +15,14 @@ import { fieldStateKey, runFieldStep, type StepInterruption } from "@/features/f
 import InterruptedAlert from "./interrupted-alert";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 import { WRITE_ACT } from "@/features/field/write-acts";
+import { SavedActLine } from "@/components/feedback/PartNotLoaded";
+import { markSavedAct, rememberingGuard, useSavedAct } from "@/lib/ui/saved-act";
+import { useLastLoaded } from "@/lib/ui/use-last-loaded";
 import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
+
+// FIELD-DEGRADE-1b: where the name of a saved act stands while the list that would show it could not be read.
+const ABSENCE_PLACE = "field-absence";
+const OPEN_VISITS_PLACE = "field-open-visits";
 
 function useAbsenceRun() {
   const router = useRouter();
@@ -43,7 +50,10 @@ function useAbsenceRun() {
     }
     if (!result.ok) setError(result.error ?? null);
     if (!result.ok) guard.read(() => router.refresh()); // FIELD-57014a reload-after-failure: no action render came back
-    else guard.committed(tap, act);
+    else {
+      guard.committed(tap, act);
+      markSavedAct(ABSENCE_PLACE, act, tap);
+    }
     return result;
   }
   return { pending, error, run, guard };
@@ -61,8 +71,11 @@ function useAbsenceRun() {
  * nothing), so the outcome (refusal or the CGR-32 notice) is always shown in the open dialog. UX1-29 (UXR-19): the
  * dialog is named by its visible heading, the words of the control that opened it. UX1-33 (UXR-25): focus follows
  * the result ("Schliessen" after the CGR-32 notice, "Speichern" after a refusal).
+ * FIELD-DEGRADE-1b: `members` null means that they could not be read. What was read last stays offered, so an open dialog
+ * keeps her entries (the database decides about every save); without any, the box on the page says whom to tell instead.
  */
-export function AbsenceControl({ today, colleagues }: { today: string; colleagues: TeamColleague[] }) {
+export function AbsenceControl({ today, colleagues: members }: { today: string; colleagues: TeamColleague[] | null }) {
+  const colleagues = useLastLoaded(members) ?? [];
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   // TEAM-AUTOPLAN-3 R6: state 1 (released, at once) and state 2 (the proposal, its own command) of the result.
@@ -221,12 +234,15 @@ export function AbsenceControl({ today, colleagues }: { today: string; colleague
 /**
  * ABS1: the team's current and future absences; the absent member and the colleague who recorded it may withdraw or
  * shorten it. UX1-6 (ADR-104): below her visits of the day, unchanged in content.
+ * FIELD-DEGRADE-1b: `all` null means that it could not be read; only what answers her last tap stays here.
  */
-export function AbsenceList({ today, absences }: { today: string; absences: TeamAbsence[] }) {
+export function AbsenceList({ today, absences: all }: { today: string; absences: TeamAbsence[] | null }) {
+  const absences = all ?? [];
+  const saved = useSavedAct(ABSENCE_PLACE, all === null);
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const { pending, error, run, guard } = useAbsenceRun();
   const mine = absences.filter((a) => a.is_me);
-  if (absences.length === 0 && !guard.shown) return null;
+  if (absences.length === 0 && !guard.shown && !saved && !(all === null && error)) return null;
 
   return (
     <section aria-label="Abwesenheit" data-testid="absence-list" className="mb-4 grid gap-2 rounded-2xl border-l-4 border-sky-700 bg-sky-50 p-3 text-sm">
@@ -236,6 +252,7 @@ export function AbsenceList({ today, absences }: { today: string; absences: Team
         </p>
       )}
       <WriteCommittedLine guard={guard} />
+      <SavedActLine act={saved} />
       {error && <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>}
       <ul aria-label="Abwesend im Team" className="grid gap-1">
         {absences.map((a) => (
@@ -269,8 +286,12 @@ export function AbsenceList({ today, absences }: { today: string; absences: Team
  * ABS1 "Offen im Team": every planned visit of the team with nobody responsible (absence, removal, qualification
  * change, a plan without deputy, planned by hand). One tap to take, first wins. "kennt die Klientin" is a label,
  * not an assignment. A care assistant is not offered category B or needs-assessment visits.
+ * FIELD-DEGRADE-1b: `stored` null means that it could not be read; only what answers her last tap stays here, no count.
  */
-export function OpenVisitsSection({ open: all, today, unqualifiedTeams = [] }: { open: OpenVisit[]; today: string; unqualifiedTeams?: string[] }) {
+export function OpenVisitsSection({ open: stored, today, unqualifiedTeams = [] }: { open: OpenVisit[] | null; today: string; unqualifiedTeams?: string[] }) {
+  const all = stored ?? [];
+  const missing = stored === null;
+  const saved = useSavedAct(OPEN_VISITS_PLACE, missing);
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const router = useRouter();
   const [pending, setPending] = useState<string | null>(null);
@@ -295,7 +316,7 @@ export function OpenVisitsSection({ open: all, today, unqualifiedTeams = [] }: {
     );
   }
   // FIELD-ERR-F2: the section stays while it shows an interruption, even when the reloaded list is empty.
-  if (open.length === 0 && !interrupted && !guard.shown) return null;
+  if (open.length === 0 && !interrupted && !guard.shown && !saved && !(missing && error)) return null;
   const openKey = fieldStateKey(all.map((o) => o.visit_id));
   // UX1-6a: while collapsed, the earliest visit of today she may take stays one tap away in the header.
   const first = expanded ? null : earliestTakeableToday(open, today);
@@ -308,7 +329,7 @@ export function OpenVisitsSection({ open: all, today, unqualifiedTeams = [] }: {
       "take",
       openKey,
       () => takeOpenVisit({ visitId, idempotencyKey: crypto.randomUUID(), memberOverlapShown: shown }),
-      { setPending: (on) => setPending(on ? visitId : null), setError, setInterrupted, refresh: () => router.refresh(), guard },
+      { setPending: (on) => setPending(on ? visitId : null), setError, setInterrupted, refresh: () => router.refresh(), guard: rememberingGuard(guard, OPEN_VISITS_PLACE) },
       { refreshOnRefusal: true },
     );
     if (outcome.kind === "done") {
@@ -320,13 +341,14 @@ export function OpenVisitsSection({ open: all, today, unqualifiedTeams = [] }: {
   return (
     <section aria-label="Offen im Team" data-testid="open-in-team" className="mb-4 grid gap-2 rounded-2xl border-l-4 border-orange-600 bg-orange-50 p-3 text-sm">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-bold text-orange-950">Offen im Team ({open.length})</h2>
-        <button type="button" aria-expanded={expanded} aria-controls="offen-im-team-liste" data-testid="open-in-team-toggle"
+        <h2 className="font-bold text-orange-950">Offen im Team{missing ? "" : ` (${open.length})`}</h2>
+        {!missing && <button type="button" aria-expanded={expanded} aria-controls="offen-im-team-liste" data-testid="open-in-team-toggle"
           onClick={() => setExpanded((x) => !x)} className="min-h-11 rounded-lg border border-orange-700 bg-white px-3 font-semibold text-orange-950">
           {expanded ? "Weniger anzeigen" : "Alle anzeigen"}
-        </button>
+        </button>}
       </div>
-      <InterruptedAlert interruption={interrupted} currentKey={openKey} />
+      <SavedActLine act={saved} />
+      <InterruptedAlert interruption={interrupted} currentKey={openKey} notLoaded={missing} />
       <WriteCommittedLine guard={guard} />
       {error && <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>}
       {takenOverlap && (
@@ -345,7 +367,7 @@ export function OpenVisitsSection({ open: all, today, unqualifiedTeams = [] }: {
           </button>
         </div>
       )}
-      {expanded && (
+      {expanded && !missing && (
       <ul id="offen-im-team-liste" className="grid gap-2" aria-label="Offene Einsätze">
         {open.map((o) => {
           const known = knownByLabel(o.known_by);

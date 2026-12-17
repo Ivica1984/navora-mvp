@@ -9,6 +9,8 @@ import { HOLD_CONSEQUENCE } from "@/features/field/rules";
 import { fieldStateKey, runFieldStep, type FieldStepKind, type StepInterruption } from "@/features/field/action-failure";
 import InterruptedAlert from "./interrupted-alert";
 import { useHydrated } from "@/lib/ui/use-hydrated";
+import { QUALITY_TYPES_INSTEAD, QUALITY_TYPES_NOT_LOADED } from "@/features/field/not-loaded";
+import { useLastLoaded } from "@/lib/ui/use-last-loaded";
 import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 import { UnsentForm, useUnsent } from "@/lib/ui/unsent-text";
 
@@ -26,22 +28,24 @@ const onSubmitForm = (handle: (form: FormData) => void) => (event: React.FormEve
 export default function QualitySection({
   visitId,
   items,
-  types,
+  types: typesRead,
   holdRequested = false,
   onHoldClosed,
 }: {
   visitId: string;
   items: FieldQuality[];
-  types: QualityEventType[];
+  /** null: the list could not be read (FIELD-DEGRADE-1b); an open form keeps the one read last. */
+  types: QualityEventType[] | null;
   /** UX1-8 (ADR-104): "Abrechnungssperre setzen" was chosen in the card's "Mehr" menu (second tap). */
   holdRequested?: boolean;
   onHoldClosed?: () => void;
 }) {
   const router = useRouter();
+  const types = useLastLoaded(typesRead);
   // FIELD-TEXT-KEEP: a form she had open when the error page came opens again, where its act is still offered.
   const unsent = useUnsent();
   const [mode, setMode] = useState<"idle" | "event" | "hold">(() => {
-    if (types.length > 0 && unsent.held("quality-event")) return "event";
+    if (types && types.length > 0 && unsent.held("quality-event")) return "event";
     const held = items.some((i) => i.kind === "hold" && i.status === "open");
     return !held && unsent.held("quality-hold") ? "hold" : "idle";
   });
@@ -111,9 +115,11 @@ export default function QualitySection({
       )}
 
       {mode === "event" &&
-        (types.length === 0 ? (
+        (types === null || types.length === 0 ? (
           <div className="grid gap-2">
-            <p data-testid="no-types" className="rounded-lg bg-amber-50 p-2 text-amber-900">{NO_TYPES_NOTICE}</p>
+            {types === null
+              ? <p data-testid="types-not-loaded" data-tone="warning" className="rounded-lg bg-amber-50 p-2 text-amber-900">{QUALITY_TYPES_NOT_LOADED} {QUALITY_TYPES_INSTEAD}</p>
+              : <p data-testid="no-types" className="rounded-lg bg-amber-50 p-2 text-amber-900">{NO_TYPES_NOTICE}</p>}
             <button type="button" onClick={() => setMode("idle")} className="min-h-11 rounded-lg border border-stone-300 font-semibold">
               Schliessen
             </button>

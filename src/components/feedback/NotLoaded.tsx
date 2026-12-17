@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
+import { usePageRead } from "@/lib/ui/page-read";
 
 /** One line of the notice: what is missing, and where useful a second, lighter sentence that says what that means. */
 export type NoticeLine = { text: string; hint?: string };
@@ -22,6 +23,7 @@ export default function NotLoaded({ lines, testId, reload = true, onReload }: {
   onReload?: () => Promise<void>;
 }) {
   const router = useRouter();
+  const page = usePageRead(); // FIELD-NO-NET: on /field only once Yunelora answers; null on every other page
   const [pending, startTransition] = useTransition();
   if (lines.length === 0) return null;
   return (
@@ -38,7 +40,9 @@ export default function NotLoaded({ lines, testId, reload = true, onReload }: {
         <button type="button" aria-disabled={pending || undefined} aria-busy={pending || undefined}
           onClick={() => {
             if (pending) return;
-            startTransition(onReload ?? (() => router.refresh())); // FIELD-57014a user-reload: the person asks for it, no write
+            const reload = () => startTransition(onReload ?? (() => router.refresh())); // FIELD-57014a user-reload: the person asks for it, no write
+            if (page) page.read(reload);
+            else reload();
           }}
           className="inline-flex min-h-11 items-center rounded-lg border border-amber-700 bg-white px-3 font-semibold text-amber-900 aria-disabled:opacity-60">
           {NOT_LOADED_RELOAD_LABEL}

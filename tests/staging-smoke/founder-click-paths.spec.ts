@@ -75,6 +75,9 @@ async function navSettled(page: Page, what: string) {
   // its `57014` stays in the log of the app and still counts against R6. Log only.
   const missing = await page.getByTestId("since-last-missing").count();
   if (missing > 0) console.log(`[smoke-not-loaded] ${step}: «Seit deinem letzten Einsatz» nicht geladen (${missing} Karten)`);
+  // FIELD-DEGRADE-1b: the box on /field names every other list. Fixed words only, no name and no id.
+  const box = page.getByTestId("field-not-loaded").getByRole("status");
+  if ((await box.count()) > 0) console.log(`[smoke-not-loaded] ${step}: ${(await box.innerText()).replace(/\s+/g, " ")}`);
 }
 
 async function gotoChecked(page: Page, url: string) {
