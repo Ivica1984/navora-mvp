@@ -68,7 +68,7 @@ import AutoPlan, { type ScheduledItem } from "./auto-plan";
 import AssessmentSection from "./assessment-section";
 import PlanAssessmentBasis from "./plan-assessment-basis";
 import PlanReviewButton from "./plan-review-button";
-import { RECORD_ANCHOR_PREFIX, currentRecord, reviewOffered, type CaseAssessments, type Instrument } from "@/features/assessment/rules";
+import { RECORD_ANCHOR_PREFIX, currentRecord, formatDate, reviewOffered, type CaseAssessments, type Instrument } from "@/features/assessment/rules";
 import type { PlanStatus } from "@/features/planning/queries";
 import type { CaseLifecycle } from "@/features/lifecycle/queries";
 import { RESPONSIBLE_ABSENT_NOTE } from "@/features/lifecycle/rules";
@@ -652,7 +652,7 @@ function CaseCard({ teamCase, continuity, lifecycle, planStatus, gpNotice, asses
       </p>
       <p className="mt-1 text-xs text-secondary">
         Verordnung: {order ? MEDICAL_ORDER_LABEL[order] ?? order : "nicht erfasst"}
-        {teamCase.medical_order_valid_until ? ` (gültig bis ${teamCase.medical_order_valid_until})` : ""}
+        {teamCase.medical_order_valid_until ? ` (gültig bis ${formatDate(teamCase.medical_order_valid_until)})` : ""}
         {" · "}
         {teamCase.needs_assessment_done ? "Bedarfsabklärung erfolgt" : "Bedarfsabklärung ausstehend"}
       </p>

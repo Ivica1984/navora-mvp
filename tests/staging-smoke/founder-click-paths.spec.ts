@@ -2403,7 +2403,7 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   await pause.getByLabel("Voraussichtliches Ende (optional)").fill(tomorrow);
   await tapWriteAndSettle(page, pause.getByRole("button", { name: "Pausieren" }), "pause case");
   await guardedStored(page, "path 25 pause case", async () => (await paused.count()) === 1, lifecycle.getByTestId("command-error"));
-  await expect(paused, "path 25: the case is paused until tomorrow").toContainText(tomorrow);
+  await expect(paused, "path 25: the case is paused until tomorrow").toContainText(deDate(tomorrow));
 
   const planned = teamCase.getByRole("list", { name: "Geplante Einsätze" }).getByRole("listitem").filter({ hasText: `${slot.from}–${slot.to}` });
   await clickAndSettle(page, planned.getByRole("button", { name: "Verschieben" }));
@@ -2419,8 +2419,8 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   const extend = lifecycle.getByRole("form", { name: "Neues Ende der Pause" });
   await extend.getByLabel("Neues voraussichtliches Ende").fill(planDay);
   await tapWriteAndSettle(page, extend.getByRole("button", { name: "Ende speichern" }), "new end of the pause");
-  await guardedStored(page, "path 25 new end", async () => ((await paused.textContent()) ?? "").includes(planDay), lifecycle.getByTestId("command-error"));
-  await expect(paused, "path 25: the pause has the new end").toContainText(planDay);
+  await guardedStored(page, "path 25 new end", async () => ((await paused.textContent()) ?? "").includes(deDate(planDay)), lifecycle.getByTestId("command-error"));
+  await expect(paused, "path 25: the pause has the new end").toContainText(deDate(planDay));
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await tapWriteAndSettle(page, lifecycle.getByRole("button", { name: "Fortsetzen" }), "resume case");
   await guardedStored(page, "path 25 resume case", async () => (await paused.count()) === 0, lifecycle.getByTestId("command-error"));

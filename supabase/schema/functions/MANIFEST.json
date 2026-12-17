@@ -2091,6 +2091,7 @@
         "SET search_path TO ''",
         "begin_command('close_case'",
         "private.case_for_team_or_ops(",
+        "private.lock_case_pause(",
         "order by v.visit_date, v.time_start, v.id",
         "order_take_member:"
       ]
@@ -2161,7 +2162,8 @@
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "STABLE",
-        "private.case_pause_end("
+        "private.case_pause_end(",
+        "private.case_readiness("
       ]
     },
     {

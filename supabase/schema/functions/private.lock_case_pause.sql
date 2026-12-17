@@ -9,7 +9,7 @@ CREATE OR REPLACE FUNCTION private.lock_case_pause(p_case uuid, p_write boolean)
  SET search_path TO ''
 AS $function$
 begin
-  -- PAUSE-MOVE (CGR-386, ADR-268): pausing a case or giving the pause a new end (p_write) never runs at the same time as a
+  -- PAUSE-MOVE (CGR-386, ADR-268): pausing or closing a case, or giving the pause a new end (p_write), never runs at the same time as a
   -- move of one of its visits (shared, so moves do not wait for each other). Every caller takes it before any row or person
   -- lock and has checked the right before the call, so it can not be part of a lock cycle. It only locks.
   if p_write then
@@ -21,4 +21,4 @@ end;
 $function$;
 
 revoke all on function private.lock_case_pause(p_case uuid, p_write boolean) from public, anon, authenticated, service_role;
-comment on function private.lock_case_pause(p_case uuid, p_write boolean) is 'PAUSE-MOVE (ADR-268), internal: one lock per case, exclusive for pause_case and extend_pause, shared for reschedule_visit. Always the first lock of its command. Locks only.';
+comment on function private.lock_case_pause(p_case uuid, p_write boolean) is 'PAUSE-MOVE (ADR-268), internal: one lock per case, exclusive for pause_case, extend_pause and close_case (PAUSE-MOVE-F1), shared for reschedule_visit. Always the first lock of its command. Locks only.';

@@ -11,7 +11,7 @@ import { errorFields, logEvent } from "@/lib/log";
 import { parseOverlapFact, type OverlapFact } from "@/features/visits/overlap-rules";
 import { parseMemberOverlap, type MemberOverlapFact } from "@/features/visits/member-overlap-rules";
 import { DECLINE_REASONS } from "./rules";
-import { caseNotPlannableText, casePausedMoveText } from "@/features/lifecycle/pause-text";
+import { CASE_MOVE_REFUSED, caseNotPlannableText, casePausedMoveText } from "@/features/lifecycle/pause-text";
 import { isTakeWindowError, parseTakeWindow, TAKE_WINDOW_REASON, takeWindowText } from "@/features/team/take-window";
 
 const decisionSchema = z.object({
@@ -132,7 +132,8 @@ export type PlanResult =
   | { ok: true; flags: string[]; released: boolean; overlap: OverlapFact; memberOverlap: MemberOverlapFact }
   | { ok: false; error: string };
 
-function planResult(op: string, data: unknown, error: { code?: string; message?: string } | null): PlanResult {
+/** `toToday`: the answer goes to «Heute machen», a form without a day field (UXR-468). */
+function planResult(op: string, data: unknown, error: { code?: string; message?: string } | null, toToday = false): PlanResult {
   if (error) {
     logEvent("warn", "command.failed", { op, ...errorFields(error) });
     // QUAL1-10 (0121): the backstop refused the member for this visit (hand assignment, move).
@@ -158,7 +159,10 @@ function planResult(op: string, data: unknown, error: { code?: string; message?:
       return { ok: false, error: takeWindowText(parseTakeWindow(res.take), op === "plan_visit" ? "plan" : "move") };
     }
     // PAUSE-MOVE (CGR-386): the day lies inside the pause of the case.
-    if (res.reason === "case_paused") return { ok: false, error: casePausedMoveText(res.expected_end, res.end_passed) };
+    if (res.reason === "case_paused") return { ok: false, error: casePausedMoveText(res.expected_end, res.end_passed, toToday) };
+    // PAUSE-MOVE-F1 (CGR-391): the case is closed, or reopened and not ready.
+    const moveRefused = CASE_MOVE_REFUSED[res.reason ?? ""];
+    if (moveRefused) return { ok: false, error: moveRefused };
     if (op === "reschedule_visit" && res.reason === "responsible_absent") return { ok: false, error: MOVE_RESPONSIBLE_ABSENT };
     return { ok: false, error: PLAN_REASONS[res.reason ?? ""] ?? "Nicht gespeichert." };
   }
@@ -245,7 +249,7 @@ export async function moveVisitToToday(input: unknown): Promise<MoveToTodayResul
     logEvent("info", "command.refused", { op: "move_visit_to_today", code: "day_changed" });
     return { ok: false, dayChanged: true, today: String(res.today ?? ""), visitDate: String(res.visit_date ?? "") };
   }
-  return planResult("reschedule_visit", data, error);
+  return planResult("reschedule_visit", data, error, true);
 }
 
 export async function removePlannedVisit(input: unknown): Promise<PlanResult> {
