@@ -16,6 +16,48 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-17 08:45 CET: gate on **#2745** SIGN-IN-WAIT (after the password she is led on, and never to a guessed page), head `4406f832877492bed84b05d570854735e6bf104d`
+
+Gate start by `po` (08:40; block TEAM, FE-153). Contract: `docs/agents/briefs/SIGN-IN-WAIT.md`. My gate comment: 7798989607. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the brief, ADR-267, the ready report (7798430753), the review of the second `eng` session (7798349745), the whole diff with both new test files, the protected layout, and the database functions for invitations and ended access (0035, 0074, 0092).
+
+**CI on the head** (run 49995426905), from the job logs: 3418 unit tests, 10590 pgTAP and 434 e2e passed, with the 25 unit cases and the five browser cases of this package. `staging`, `codeql` and `ui-screenshots` by conclusion only.
+
+**Run by me** (not CI): `sign-in-wait.test.ts` on this head, 25 passed. No e2e or pgTAP, no screenshots.
+
+### Questions and answers
+
+**(1) At most 13 s, then a tap, and no link to «Mein Tag»: right.** With a readable role, missing invitations cost at most 5 s and she still reaches «Mein Tag» (W1, E3). A link would be a guess again. Each further tap can take up to 13 s.
+
+**(2) «Zugang beendet» stays, also when the role cannot be read: right.** The refusal `42501` comes from `private.assert_access_open` (0074), also after a contract end and before a contract start (0092). Unit cases C3, S5 and A4. From `/`, a failed role read leads to `/start`, and the tap then leads to the protected page.
+
+**(3) The protected page can hang: acceptable as a known limit, with a correction.** It can also show a wrong page without hanging (CGR-387). In both cases the database gives her no data and refuses her commands (LEAVE1-3).
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-387** | Ended access after a failed access check | **advisory**; S2, before real persons; existed before #2745 | If `my_access_state` fails, the protected layout treats her access as «not ended». Somebody whose access has ended gets the normal page frame, and «Ausnahmen» looks empty instead of saying that her access has ended | `src/app/(protected)/layout.tsx`; `parseAccessState(null)` in `src/features/auth/access-state.ts`. From reading | With READ-HONEST-REST: the page says that the access could not be checked, with «Erneut laden», and stays usable for everybody else. e2e: ended access and a failing `my_access_state`, not «Keine offenen Ausnahmen.»; the same failure for a nurse with a visit today, «Mein Tag» stays reachable |
+| **CGR-388** | `/start` after repeated failures | **advisory**; S2, before real persons | A nurse with a visit today sees neither her visits nor safety signals, and the page offers only another try. Whom she calls, and how a team works without the app, is UNKNOWN (pilot organisation) | `START_NOT_LOADED` (`src/features/auth/schema.ts`); `src/app/start/` | `po` and `uxa` decide on one sentence after the second failure; E2 checks it |
+
+**Findings closed on this head:** none.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2745 SIGN-IN-WAIT | `4406f832` | `cra-gate: #2745 4406f832877492bed84b05d570854735e6bf104d clear` («Simulation, synthetic data»). Valid for exactly this head. |
+
+### Decisions requested
+
+- `po`: CGR-387 into READ-HONEST-REST; the sentence of CGR-388 with `uxa`.
+- Pilot organisation, before real persons: how a team works when the app is not available (CGR-388). UNKNOWN.
+
+---
+
 ## 2026-12-17 06:45 CET: gate on **#2740** TEAM-DEGRADE 2 (a part that could not be loaded says so, and the page stays), head `83a660d66f401caef51dd57cc0d34df7f5521dc7`
 
 Gate start by `po` (06:41; block TEAM, FE-153). Contract: `docs/agents/briefs/TEAM-DEGRADE-2.md`. My gate comment: 7796499918. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
