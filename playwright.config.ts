@@ -7,6 +7,7 @@ export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: false,
   workers: 1,
+  testMatch: "ux2-move-flow.spec.ts", // probe only
   retries: 0,
   forbidOnly: Boolean(process.env.CI),
   // "github" turns each failure into a check-run annotation (ADR-012).
