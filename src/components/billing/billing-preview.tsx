@@ -7,7 +7,7 @@ import { REFERENCE_NOT_VALIDATED, formatChf, notBillableText, parseNotBillable }
 import type { BillingPreviewRow } from "@/features/billing/queries";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 import NotLoaded from "@/components/feedback/NotLoaded";
-import { ESTIMATE_NOT_LOADED } from "@/features/team/section-reads";
+import { ESTIMATE_NOT_LOADED, FACTS_NOT_OFFERED } from "@/features/team/section-reads";
 
 /**
  * J5: monthly billing preview per team. An ESTIMATE from billable facts — never an invoice.
@@ -39,14 +39,14 @@ export default function BillingPreview({ rows, month }: { rows: BillingPreviewRo
             Schätzung – keine Rechnung. Nur abgeschlossene, unterschriebene Einsätze ohne Abrechnungssperre zählen.
           </p>
         </div>
-        <button type="button" onClick={generate} disabled={pending || !hydrated}
+        {rows !== null && <button type="button" onClick={generate} disabled={pending || !hydrated}
           className="min-h-11 rounded-lg border-2 border-emerald-800 bg-white px-3 font-semibold disabled:opacity-60">
           {pending ? "Wird erfasst …" : "Abrechnungsfakten erzeugen"}
-        </button>
+        </button>}
       </div>
       {message && <p role="status" className="text-sm">{message}</p>}
       {rows === null ? (
-        <NotLoaded testId="estimate-unavailable" lines={[ESTIMATE_NOT_LOADED]} />
+        <NotLoaded testId="estimate-unavailable" lines={[{ text: ESTIMATE_NOT_LOADED, hint: FACTS_NOT_OFFERED }]} />
       ) : rows.length === 0 ? (
         <p className="text-sm text-secondary">Keine Teams.</p>
       ) : (

@@ -153,7 +153,10 @@ export const REFERENCE_HINT =
 export const CONFIRM_TODO_LABEL = "Zu bestätigen: Bedarfsabklärung";
 export const confirmTodoLabel = (count: number) => `${CONFIRM_TODO_LABEL} (${count})`;
 /** The anchor of one record on /team (the jump target of ASM1-C1). */
-export const recordAnchor = (recordId: string) => `bedarfsabklaerung-${recordId}`;
+export const RECORD_ANCHOR_PREFIX = "bedarfsabklaerung-";
+/** TEAM-DEGRADE 2: the key under which /team keeps the name of a saved act on the assessments of one case. */
+export const assessmentPlace = (caseId: string) => `assessments:${caseId}`;
+export const recordAnchor = (recordId: string) => `${RECORD_ANCHOR_PREFIX}${recordId}`;
 
 /**
  * ASM1-C1: the records that name her and wait for her confirmation: assessor_is_me, "nicht bestätigt", not superseded

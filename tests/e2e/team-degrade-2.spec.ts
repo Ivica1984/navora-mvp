@@ -107,6 +107,7 @@ test.describe("TEAM-DEGRADE 2: /team", () => {
       await expect(section.getByTestId("estimate-unavailable")).toContainText("Die Schätzung für diesen Monat konnte nicht geladen werden.");
       await expect(section.getByText("Keine Teams.")).toHaveCount(0);
       await expect(section.getByTestId("insurer-chf")).toHaveCount(0);
+      await expect(section.getByRole("button", { name: "Abrechnungsfakten erzeugen" })).toHaveCount(0); // she could not see its result
       await expect(caseBox(page)).toHaveCount(0);
     });
     await reloads(page.getByTestId("estimate-unavailable"));
@@ -220,6 +221,72 @@ test.describe("TEAM-DEGRADE 2: /team", () => {
     });
     await reloads(caseBox(page));
     await expect(card08(page).getByTestId("continuity")).toBeVisible();
+  });
+
+  test("P7: she pauses the case and only the read after it fails: the saved line stays, no card looks active, planning is refused", async ({ page }) => {
+    await page.goto("/team");
+    const status = card08(page).getByTestId("case-lifecycle");
+    const visits = card08(page).getByRole("list", { name: "Geplante Einsätze" }).getByRole("listitem");
+    await status.getByRole("button", { name: "Pausieren" }).click();
+    const pause = status.getByRole("form", { name: "Fall pausieren" });
+    await pause.locator("select[name=code]").selectOption("hospital_stay");
+    await whileFailing(["lifecycle"], async () => {
+      await pause.getByRole("button", { name: "Pausieren" }).click();
+      await expect(status.getByTestId("case-status-unavailable")).toContainText("Fallstatus unbekannt");
+      await expect(status.getByTestId("saved-act")).toHaveText("Pausierung gespeichert.");
+      await expect(status.getByRole("button")).toHaveCount(0);
+
+      const before = await visits.count();
+      await card08(page).getByRole("button", { name: "Einsatz planen" }).click();
+      const plan = card08(page).getByRole("form", { name: "Einsatz planen" });
+      await plan.getByLabel("Datum").fill(zurichDay(Date.now(), 12));
+      await plan.getByLabel("Von").fill("04:30");
+      await plan.getByLabel("Bis").fill("05:00");
+      await plan.getByLabel("A", { exact: true }).fill("30");
+      await plan.getByRole("button", { name: "Einsatz speichern" }).click();
+      await expect(plan.getByTestId("command-error")).toBeVisible(); // the database refuses (0024)
+      await expect(visits).toHaveCount(before);
+      await plan.getByRole("button", { name: "Abbrechen" }).click();
+    });
+    await reloads(caseBox(page));
+    await expect(status.getByTestId("case-paused")).toBeVisible();
+    await expect(status.getByTestId("saved-act")).toHaveCount(0);
+    await status.getByRole("button", { name: "Fortsetzen" }).click();
+    await expect(status.getByRole("button", { name: "Pausieren" })).toBeVisible();
+  });
+
+  for (const read of Object.keys(READS) as Read[]) {
+    test(`P8: only «${read}» fails: the page stands and names one missing part`, async ({ page }) => {
+      await whileFailing([read], async () => {
+        await page.goto("/team");
+        await pageStands(page);
+        await expect(main(page).getByRole("button", { name: "Erneut laden" })).toHaveCount(1);
+      });
+    });
+  }
+
+  test("P9: all eight fail, with the link of /field to one record: one box for the cases, in view, no sideways scroll", async ({ page }) => {
+    await whileFailing(Object.keys(READS) as Read[], async () => {
+      await page.goto("/team#bedarfsabklaerung-00000000-0000-4000-a000-000000000000");
+      await pageStands(page);
+      await expect(caseBox(page)).toHaveCount(1);
+      await expect(caseBox(page)).toBeInViewport();
+      const button = caseBox(page).getByRole("button", { name: "Erneut laden" });
+      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect(main(page).getByRole("button", { name: "Erneut laden" })).toHaveCount(3); // the cases, the invoices, the estimate
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    });
+  });
+
+  test("control: without the cases the error page stands, as before", async ({ page }) => {
+    const right = "execute on function public.team_cases() ";
+    try {
+      psql(`revoke ${right} from authenticated`);
+      await page.goto("/team");
+      await expect(page.getByTestId("route-error")).toBeVisible();
+    } finally {
+      psql(`grant ${right} to authenticated`);
+    }
   });
 });
 

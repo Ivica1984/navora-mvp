@@ -2,6 +2,7 @@
 
 import NotLoaded from "@/components/feedback/NotLoaded";
 import PartNotLoaded from "@/components/feedback/PartNotLoaded";
+import { markSavedAct, useSavedAct } from "@/lib/ui/saved-act";
 import { CONTINUITY_NOT_LOADED, GP_NOTICES_NOT_LOADED, PLAN_BASIS_NOT_LOADED, casePartLines, type CasePart } from "@/features/team/section-reads";
 import { SIDE_LIST_NAME, teamNoticeLines, type SideList } from "@/features/team/side-lists";
 import AdmissionSection from "./admission-section";
@@ -24,7 +25,7 @@ import { memberOverlapAfterSave, memberOverlapNote } from "@/features/visits/mem
 import type { OutsideWatchedVisit, SignalRow } from "@/features/signals/rules";
 import type { SignalLoad } from "@/features/signals/banner-state";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ShiftOffersSection from "./shift-offers-section";
 import InvoiceDraftsSection from "./invoice-drafts-section";
 import type { TeamInvoiceRow, TeamPriceRow } from "@/features/invoices/queries";
@@ -67,7 +68,7 @@ import AutoPlan, { type ScheduledItem } from "./auto-plan";
 import AssessmentSection from "./assessment-section";
 import PlanAssessmentBasis from "./plan-assessment-basis";
 import PlanReviewButton from "./plan-review-button";
-import { currentRecord, reviewOffered, type CaseAssessments, type Instrument } from "@/features/assessment/rules";
+import { RECORD_ANCHOR_PREFIX, currentRecord, reviewOffered, type CaseAssessments, type Instrument } from "@/features/assessment/rules";
 import type { PlanStatus } from "@/features/planning/queries";
 import type { CaseLifecycle } from "@/features/lifecycle/queries";
 import { RESPONSIBLE_ABSENT_NOTE } from "@/features/lifecycle/rules";
@@ -92,6 +93,8 @@ import { OFFER_DECLINED_LINE, OFFER_TAKEN_LINE, STALE_AFTER_WRITE_SECONDS, WRITE
 function hoursSince(iso: string, now: number) {
   return Math.max(0, Math.floor((now - Date.parse(iso)) / 3_600_000));
 }
+
+const CASE_PARTS_ID = "case-parts";
 
 export default function TeamClient({
   offers,
@@ -179,6 +182,11 @@ export default function TeamClient({
     ...(assessments === null ? ["assessments" as const] : []),
     ...(instruments === null ? ["instruments" as const] : []),
   ];
+  // The link of /field to one record (ASM1-C1): without the records its case is not known, so it lands on the box that says so.
+  const assessmentsFailed = assessments === null;
+  useEffect(() => {
+    if (assessmentsFailed && window.location.hash.startsWith(`#${RECORD_ANCHOR_PREFIX}`)) document.getElementById(CASE_PARTS_ID)?.scrollIntoView();
+  }, [assessmentsFailed]);
   const open = offers.filter((o) => !o.my_team_declined);
   const declined = offers.filter((o) => o.my_team_declined);
   // UX1-22: the cards the banner shows now (polled), so a pointer line never points at a card that is gone.
@@ -261,7 +269,11 @@ export default function TeamClient({
 
         <section aria-label="Unsere Klientinnen und Klienten" className="mt-6 grid gap-3">
           <h2 className="text-lg font-bold">Unsere Klientinnen und Klienten</h2>
-          <NotLoaded testId="case-parts-unavailable" lines={casePartLines(missingParts)} />
+          {cases.length > 0 && (
+            <div id={CASE_PARTS_ID} className={missingParts.length > 0 ? "scroll-mt-4" : "hidden"}>
+              <NotLoaded testId="case-parts-unavailable" lines={casePartLines(missingParts)} />
+            </div>
+          )}
           {cases.length === 0 && (
             <p className="rounded-2xl border border-dashed border-emerald-900/20 bg-white/70 p-6 text-center">
               Dein Team betreut noch keine Fälle.
@@ -627,6 +639,7 @@ function CaseCard({ teamCase, continuity, lifecycle, planStatus, gpNotice, asses
   const plan = arr<PlanItem>(teamCase.care_plan, "category");
   const members = arr<Member>(teamCase.members, "user_id");
   const needs = teamCase.care_needs ?? [];
+  const gpSaved = useSavedAct(`gp:${teamCase.case_id}`, missing.includes("gpNotices"));
   const order = teamCase.medical_order_status as keyof typeof MEDICAL_ORDER_LABEL | null;
 
   return (
@@ -667,7 +680,7 @@ function CaseCard({ teamCase, continuity, lifecycle, planStatus, gpNotice, asses
         <p data-testid="gp-informed" className="mt-1 text-xs font-semibold text-emerald-900">{gpInformedText(gpNotice)}</p>
       )}
 
-      {missing.includes("gpNotices") && <PartNotLoaded testId="gp-unavailable" text={GP_NOTICES_NOT_LOADED} />}
+      {missing.includes("gpNotices") && <PartNotLoaded testId="gp-unavailable" text={GP_NOTICES_NOT_LOADED} saved={gpSaved} />}
 
       <CaseLifecycleControls item={lifecycle} unavailable={missing.includes("lifecycle")} />
 
@@ -778,6 +791,7 @@ function GpInformedTask({ caseId }: { caseId: string }) {
       return;
     }
     guard.committed(tap, WRITE_ACT.gpInformed);
+    markSavedAct(`gp:${caseId}`, WRITE_ACT.gpInformed, tap);
     setOpen(false);
   }
 
@@ -828,6 +842,7 @@ function Continuity({ teamCase, members, continuity, unavailable }: { teamCase: 
   const [error, setError] = useState<string | null>(null);
   // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
   const guard = useWriteGuard();
+  const savedAct = useSavedAct(`continuity:${teamCase.case_id}`, unavailable);
   const hasPrimary = !!teamCase.primary_nurse_id;
   const field = "min-h-11 rounded-lg border border-stone-300 bg-white px-2";
 
@@ -850,6 +865,7 @@ function Continuity({ teamCase, members, continuity, unavailable }: { teamCase: 
       return;
     }
     guard.committed(tap, WRITE_ACT.continuity);
+    markSavedAct(`continuity:${teamCase.case_id}`, WRITE_ACT.continuity, tap);
     setEditing(false);
   }
 
@@ -875,7 +891,7 @@ function Continuity({ teamCase, members, continuity, unavailable }: { teamCase: 
         </p>
       )}
       {continuity && <p className="text-xs text-secondary" data-testid="continuity">Diesen Monat: {formatContinuity(continuity)}</p>}
-      {unavailable && <PartNotLoaded testId="continuity-unavailable" text={CONTINUITY_NOT_LOADED} />}
+      {unavailable && <PartNotLoaded testId="continuity-unavailable" text={CONTINUITY_NOT_LOADED} saved={savedAct} />}
       {error && <ErrorText message={error} />}
       <WriteCommittedLine guard={guard} />
       {!editing ? (

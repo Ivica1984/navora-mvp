@@ -108,6 +108,10 @@ describe("/team, case cards", () => {
     for (const gone of ["Korrigieren (ersetzen)", ">Bedarfsabklärung erfassen<", W.ASSESSMENTS_NOT_LOADED]) expect(html).not.toContain(gone);
   });
 
+  it("without a case there is no box for the cases", async () => {
+    expect(await team({ cases: [], lifecycle: null, continuity: null })).not.toContain("case-parts-unavailable");
+  });
+
   it("a case whose status row is missing in a working read looks as today", async () => {
     expect(await team({ lifecycle: [] })).not.toContain(W.CASE_STATUS_NOT_LOADED);
   });
@@ -140,7 +144,9 @@ describe("amounts", () => {
     const { default: ContinuityPanel } = await import("@/app/(protected)/operations/continuity-panel");
     const estimate = renderToStaticMarkup(createElement(BillingPreview, { rows: null, month: "2026-12-01" }));
     expect(estimate).toContain(W.ESTIMATE_NOT_LOADED);
-    for (const gone of ["Keine Teams.", "CHF"]) expect(estimate).not.toContain(gone);
+    expect(estimate).toContain(W.FACTS_NOT_OFFERED);
+    expect(renderToStaticMarkup(createElement(BillingPreview, { rows: [], month: "2026-12-01" }))).toContain("Abrechnungsfakten erzeugen");
+    for (const gone of ["Keine Teams.", "CHF", "Abrechnungsfakten erzeugen"]) expect(estimate).not.toContain(gone);
     const panel = renderToStaticMarkup(createElement(ContinuityPanel, { rows: null }));
     expect(panel).toContain(W.CONTINUITY_NOT_LOADED);
     expect(panel).not.toContain("Keine laufenden Fälle.");

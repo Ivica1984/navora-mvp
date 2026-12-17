@@ -5,6 +5,8 @@
 import type { NoticeLine } from "@/components/feedback/NotLoaded";
 
 export const ESTIMATE_NOT_LOADED = "Die Schätzung für diesen Monat konnte nicht geladen werden.";
+/** Why «Abrechnungsfakten erzeugen» is not offered (contract: she could not see its result). */
+export const FACTS_NOT_OFFERED = "Abrechnungsfakten lassen sich erst erzeugen, wenn sie wieder da ist.";
 export const INVOICE_DRAFTS_NOT_LOADED = "Die Rechnungsentwürfe konnten nicht geladen werden.";
 export const PRICES_NOT_LOADED = "Die Stundenpreise konnten nicht geladen werden.";
 

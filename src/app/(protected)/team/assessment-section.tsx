@@ -15,6 +15,7 @@ import {
   formatDate,
   instrumentLabel,
   prefillInstrumentId,
+  assessmentPlace,
   recordAnchor,
   REFERENCE_HINT,
   supersedeFirstLine,
@@ -33,6 +34,7 @@ import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 import PartNotLoaded from "@/components/feedback/PartNotLoaded";
 import { useLastLoaded } from "@/lib/ui/use-last-loaded";
+import { markSavedAct, useSavedAct } from "@/lib/ui/saved-act";
 import { ASSESSMENTS_NOT_LOADED, FORM_KEPT, INSTRUMENTS_NOT_LOADED } from "@/features/team/section-reads";
 
 type Member = { user_id: string; qualification: string | null; me: boolean; name?: string | null };
@@ -84,22 +86,32 @@ export default function AssessmentSection({
   const view = unavailable ? (voiding !== null ? lastView : null) : loadedView;
   const noRecording = unavailable || loadedInstruments === null;
   const records = view?.records ?? [];
+  const savedAct = useSavedAct(assessmentPlace(caseId), unavailable);
   // ASM1-C6 (3): each voided record as the void only (the reader returns no field of it).
   const voided = view?.voided_records ?? [];
   const current = currentRecord(view);
   const nurses = members.filter((m) => m.qualification === "registered_nurse");
   const historyRef = useRef<HTMLDetailsElement>(null);
+  const failedBefore = useRef(false);
 
   // ASM1-C1: the "Zu bestätigen" link on /field jumps to a record; when that record sits in the closed history, open it.
   useEffect(() => {
     const target = typeof window === "undefined" ? "" : window.location.hash.slice(1);
     const el = historyRef.current;
+    if (unavailable) {
+      failedBefore.current = true;
+      return;
+    }
+    // TEAM-DEGRADE 2: the link found no record while the read failed; go there once it is read.
+    if (target && failedBefore.current && records.some((r) => r.current && recordAnchor(r.id) === target)) document.getElementById(target)?.scrollIntoView();
+    failedBefore.current = false;
     if (!target || !el) return;
     if (el.querySelector(`[id="${CSS.escape(target)}"]`)) {
       el.open = true;
       document.getElementById(target)?.scrollIntoView();
     }
-  }, [records.length]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per new number of records or after a failed read, not per render
+  }, [records.length, unavailable]);
 
   async function submit(form: FormData) {
     if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
@@ -128,7 +140,9 @@ export default function AssessmentSection({
       setError(result.error);
       return;
     }
-    guard.committed(tap, mode?.kind === "supersede" ? WRITE_ACT.assessmentReplace : WRITE_ACT.assessment);
+    const act = mode?.kind === "supersede" ? WRITE_ACT.assessmentReplace : WRITE_ACT.assessment;
+    guard.committed(tap, act);
+    markSavedAct(assessmentPlace(caseId), act, tap);
     setMode(null);
   }
 
@@ -144,6 +158,7 @@ export default function AssessmentSection({
       return;
     }
     guard.committed(tap, WRITE_ACT.assessmentConfirm);
+    markSavedAct(assessmentPlace(caseId), WRITE_ACT.assessmentConfirm, tap);
   }
 
   const prefill = mode?.kind === "supersede" ? mode.record : null;
@@ -230,7 +245,8 @@ export default function AssessmentSection({
             </button>
           )}
         </div>
-        {voiding === r.id && <AssessmentVoidForm recordId={r.id} onClose={() => setVoiding(null)} guard={guard} held={unavailable} />}
+        {voiding === r.id && <AssessmentVoidForm recordId={r.id} onClose={() => setVoiding(null)} guard={guard} held={unavailable}
+          onSaved={(tap) => markSavedAct(assessmentPlace(caseId), WRITE_ACT.assessmentVoid, tap)} />}
       </li>
     );
   }
@@ -239,7 +255,7 @@ export default function AssessmentSection({
     <section aria-label="Bedarfsabklärung" data-ref="ASM1" className="mt-3 rounded-xl bg-stone-50 p-2 text-sm">
       <h4 className="text-xs font-bold uppercase tracking-wide text-secondary">Bedarfsabklärung</h4>
       {/* UX2-30 (6) (uxa UXR-63): with no current record, the one fact she needs comes first, before the closed history; ASM1-C6 (3): voided records count as history. */}
-      {unavailable && <PartNotLoaded testId="assessments-unavailable" text={ASSESSMENTS_NOT_LOADED} hint={(mode !== null || voiding !== null) && FORM_KEPT} />}
+      {unavailable && <PartNotLoaded testId="assessments-unavailable" text={ASSESSMENTS_NOT_LOADED} saved={savedAct} hint={(mode !== null || voiding !== null) && FORM_KEPT} />}
       {!unavailable && current === null && (records.length > 0 || voided.length > 0) && <p className="text-xs text-secondary">Keine aktuelle Bedarfsabklärung.</p>}
       {records.length === 0 && voided.length === 0 ? !unavailable && (
         <p className="italic text-secondary">Noch keine Bedarfsabklärung erfasst.</p>

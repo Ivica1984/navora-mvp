@@ -9,7 +9,10 @@ import { WRITE_ACT } from "@/features/field/write-acts";
 import { WriteCommittedLine, useWriteGuard } from "@/lib/ui/write-guard";
 import PartNotLoaded from "@/components/feedback/PartNotLoaded";
 import { useLastLoaded } from "@/lib/ui/use-last-loaded";
+import { markSavedAct, useSavedAct } from "@/lib/ui/saved-act";
 import { CASE_STATUS_NOT_LOADED, CLOSED_CASES_NOT_LOADED, FORM_KEPT } from "@/features/team/section-reads";
+
+const CLOSED_PLACE = "closed-cases";
 
 /** C1 on the /team case card: pause, resume, close (with reasons). Closed cases are listed separately for reopening. */
 /** `operations`: Operations closes (and, in the closed list, reopens); pausing stays with the team. */
@@ -17,6 +20,7 @@ import { CASE_STATUS_NOT_LOADED, CLOSED_CASES_NOT_LOADED, FORM_KEPT } from "@/fe
 export default function CaseLifecycleControls({ item: loaded, operations = false, unavailable = false }: { item: CaseLifecycle | null; operations?: boolean; unavailable?: boolean }) {
   const last = useLastLoaded(loaded);
   const item = unavailable ? last : loaded;
+  const saved = useSavedAct(`status:${item?.case_id}`, unavailable);
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const [mode, setMode] = useState<"idle" | "pause" | "close">("idle");
   const [pending, setPending] = useState(false);
@@ -33,6 +37,8 @@ export default function CaseLifecycleControls({ item: loaded, operations = false
     setPending(false);
     if (!result.ok) return setError(result.error ?? "Konnte nicht gespeichert werden.");
     guard.committed(tap, act);
+    if (item) markSavedAct(`status:${item.case_id}`, act, tap);
+    if (act === WRITE_ACT.caseClose) markSavedAct(CLOSED_PLACE, act, tap); // its card leaves the page
     setMode("idle");
   }
 
@@ -40,7 +46,7 @@ export default function CaseLifecycleControls({ item: loaded, operations = false
   if (!item && !unavailable) return null;
   return (
     <section aria-label="Fallstatus" data-testid="case-lifecycle" className="mt-3 grid gap-2 text-sm">
-      {unavailable && <PartNotLoaded testId="case-status-unavailable" text={CASE_STATUS_NOT_LOADED} hint={mode !== "idle" && FORM_KEPT} />}
+      {unavailable && <PartNotLoaded testId="case-status-unavailable" text={CASE_STATUS_NOT_LOADED} saved={saved} hint={mode !== "idle" && FORM_KEPT} />}
       {!unavailable && item?.lifecycle === "paused" && (
         <p className="rounded-lg bg-amber-50 p-2 font-semibold text-amber-900" data-testid="case-paused">
           Pausiert: {REASON_LABEL[item.last_reason ?? ""] ?? item.last_reason}
@@ -113,11 +119,12 @@ export default function CaseLifecycleControls({ item: loaded, operations = false
 /** TEAM-DEGRADE 2: null = could not be read; the list says so, and only an entry with an open form stays. */
 export function ClosedCases({ items }: { items: CaseLifecycle[] | null }) {
   const shown = useLastLoaded(items) ?? [];
+  const saved = useSavedAct(CLOSED_PLACE, items === null);
   if (items !== null && shown.length === 0) return null;
   return (
     <section aria-label="Abgeschlossene Fälle" className="mt-6 grid gap-2">
       <h2 className="text-sm font-bold uppercase tracking-wide text-secondary">Abgeschlossene Fälle</h2>
-      {items === null && <PartNotLoaded testId="closed-cases-unavailable" text={CLOSED_CASES_NOT_LOADED} />}
+      {items === null && <PartNotLoaded testId="closed-cases-unavailable" text={CLOSED_CASES_NOT_LOADED} saved={saved} />}
       <ul className="grid gap-2">
         {shown.map((c) => <ClosedCase key={c.case_id} item={c} unavailable={items === null} />)}
       </ul>
@@ -150,6 +157,8 @@ function ClosedCase({ item, unavailable }: { item: CaseLifecycle; unavailable: b
           setPending(false);
           if (!result.ok) return setError(result.error);
           guard.committed(tap, WRITE_ACT.caseReopen);
+          markSavedAct(CLOSED_PLACE, WRITE_ACT.caseReopen, tap);
+          setOpen(false); // stored: nothing left to keep if the next read fails
         }} className="mt-1 grid gap-2">
           <label className="grid gap-1 text-xs font-semibold">
             Begründung

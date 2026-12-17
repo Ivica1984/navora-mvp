@@ -5588,7 +5588,7 @@ After her own tap on a reload or a link, a line above the tab bar offers «Hier 
 
 **Cost.** No extra read. **Way back.** Revert the commit; no migration, no stored data. **AI label:** no model; a fixed rule.
 
-### ADR-266 — TEAM-DEGRADE 2: a part that could not be read fails in its own place (PROPOSED, `eng` 2026-12-17, branch `feature/team-degrade-2`; contract `docs/agents/briefs/TEAM-DEGRADE-2.md`, start by `po` on #2623, 2026-12-17 04:08 CET; gates `uxa`, `cra`)
+### ADR-266 — TEAM-DEGRADE 2: a part that could not be read fails in its own place (PROPOSED, `eng` 2026-12-17, branch `feature/team-degrade-2`; contract `docs/agents/briefs/TEAM-DEGRADE-2.md`, approved by `po` 2026-12-17 03:39; gates `uxa`, `cra`)
 
 **Problem.** Eight side reads of `/team` replaced the whole page with the error page when one of them failed. A price that did not load could hide overdue visits and open offers (probe #2739). `/operations` lost the page in the same way through two of these reads.
 
@@ -5605,7 +5605,10 @@ After her own tap on a reload or a link, a line above the tab bar offers «Hier 
 
 3. **Amounts:** the estimate, the drafts and the prices fail in their own section. No figure, no «Keine Teams.», no «Noch kein Rechnungsentwurf». A draft can still be sent without the prices, because it carries its own (0156).
 4. **A form is open and a later read of its part fails:** the form and her entries stay, one line says so, and it cannot be sent until the read works again. The last value that was read is kept for this only (`useLastLoaded`). Without an open form it is never shown.
-5. **`/operations`:** the estimate and the continuity say so in their panel, each with its own button.
+5. **A save stays visible:** if her act was saved and only the read after it fails, the part says «<Akt> gespeichert.» above its line, until it is read again (`src/lib/ui/saved-act.ts`, memory of the tab, name of the act only). The line of F1-GUARD ends with the next page state, so it alone was not enough.
+6. **Without the estimate, «Abrechnungsfakten erzeugen» is not offered,** and the line says why.
+7. **The link from `/field` to one record** lands on the box that names the missing assessments, and on the record once it is read.
+8. **`/operations`:** the estimate and the continuity say so in their panel, each with its own button.
 
 **Not chosen**
 - Show the last known status or assessment with a note: a paused case could look active.
@@ -5615,7 +5618,6 @@ After her own tap on a reload or a link, a line above the tab bar offers «Hier 
 **Access and data.** No right, policy, command, table or audit changes.
 
 **Limits**
-- If her act was saved and the read of its part fails in the answer, the part says that it could not be loaded, but not that the act was saved.
 - «Erneut laden» reads the page. If a main read fails then, the error page appears and typed text is lost, as before.
 - The guard of ADR-265 did not see an empty answer that contains `null`. Now it does. It found one more silent place: the line «Zu bestätigen: Bedarfsabklärung» on `/field` (in the list for READ-HONEST-REST).
 

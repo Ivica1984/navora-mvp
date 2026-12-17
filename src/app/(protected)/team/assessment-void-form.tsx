@@ -15,8 +15,8 @@ import { WRITE_ACT } from "@/features/field/write-acts";
 import type { WriteGuard } from "@/lib/ui/write-guard";
 
 /** F1-GUARD: `guard` is the assessment section's; the form closes after an ok answer, the section shows the saved line. */
-export default function AssessmentVoidForm({ recordId, onClose, guard, held = false }: {
-  recordId: string; onClose: () => void; guard?: WriteGuard;
+export default function AssessmentVoidForm({ recordId, onClose, guard, held = false, onSaved }: {
+  recordId: string; onClose: () => void; guard?: WriteGuard; onSaved?: (tap: number | null) => void;
   /** TEAM-DEGRADE 2: the records could not be read again; her entries stay and nothing is sent until they can. */
   held?: boolean;
 }) {
@@ -46,6 +46,7 @@ export default function AssessmentVoidForm({ recordId, onClose, guard, held = fa
       return;
     }
     guard?.committed(tap, WRITE_ACT.assessmentVoid);
+    onSaved?.(tap);
     onClose();
   }
 
