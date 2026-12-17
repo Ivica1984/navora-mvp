@@ -10,7 +10,7 @@ import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift as openShiftUntimed, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRows, path1Mode, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, awaitGuardedStored, awaitOfferTaken, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, path23CareBusyFromFieldCards, path23Slots, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine } from "./target";
+import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRows, path1Mode, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, PATH23_LIMIT_MS, path23Timeout, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, GUARD_LOOK_MS, awaitGuardedStored, awaitOfferTaken, correctionShown, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, path23CareBusyFromFieldCards, path23Slots, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
 // `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
@@ -237,6 +237,7 @@ async function guardedStored(page: Page, site: string, stored: () => Promise<boo
     refusal: refusal
       ? async () => ((await refusal.count()) > 0 ? (await refusal.first().textContent().catch(() => null)) : null)
       : undefined,
+    routeError: async () => page.getByTestId("route-error").isVisible(),
   });
   if (outcome.kind === "reloaded") {
     console.log(`[smoke-action] ${test.info().title.slice(0, 7)} ${site}: guard reload («Seite neu laden») nach ${outcome.ms} ms`);
@@ -254,6 +255,18 @@ async function guardedStored(page: Page, site: string, stored: () => Promise<boo
 async function openTimeline(card: Locator, timeline: Locator) {
   if (!(await timeline.isVisible())) await card.getByText("Zeiten ansehen und korrigieren").click();
   await expect(timeline, "time line open").toBeVisible();
+}
+
+/** SMK-P3-REOPEN: whether the row shows the stored correction; a time line that closed meanwhile is opened again, no write. */
+function correctionStored(card: Locator, timeline: Locator, row: Locator) {
+  const summary = card.getByText("Zeiten ansehen und korrigieren");
+  return () => correctionShown({
+    lineVisible: () => timeline.isVisible(),
+    canOpen: () => summary.isVisible(),
+    open: () => summary.click({ timeout: GUARD_LOOK_MS }),
+    saved: async () => (await row.getByLabel("Richtige Uhrzeit").count()) === 0
+      && (await row.innerText({ timeout: GUARD_LOOK_MS })).includes("korrigiert"),
+  });
 }
 
 /**
@@ -578,7 +591,7 @@ test("path 3: nurse signs a worked shift → invoice draft → team sends it →
     await clickAndSettle(page, row.getByRole("button", { name: "Korrektur speichern" }));
     // SMK-P23 (a): the row guard (`correction-committed`) is read; on its stale line «Seite neu laden» is pressed once.
     const saved = await guardedStored(page, `path 3 correction ${event}`,
-      async () => (await row.getByLabel("Richtige Uhrzeit").count()) === 0 && (await row.innerText()).includes("korrigiert"),
+      correctionStored(card, timeline, row),
       row.getByTestId("command-error"));
     // SMK-P23-REOPEN (1)+(2): re-open after a reload, then a non-vacuous saved-check.
     await correctionSaved(card, timeline, row, saved, `path 3 correction ${event}`);
@@ -1733,7 +1746,7 @@ async function path23Visit(page: Page, slot: { from: string; to: string }, clien
     // SMK-P23 (i) (eng 08:31): a write tap counts only its own write request, never a poll; then the row guard.
     await tapWriteAndSettle(page, row.getByRole("button", { name: "Korrektur speichern" }), `${label} correction ${event}`);
     const saved = await guardedStored(page, `path ${path} ${label} correction ${event}`,
-      async () => (await row.getByLabel("Richtige Uhrzeit").count()) === 0 && (await row.innerText()).includes("korrigiert"),
+      correctionStored(card, timeline, row),
       row.getByTestId("command-error"));
     // SMK-P23-REOPEN (1)+(2): re-open after a reload, then a non-vacuous saved-check.
     await correctionSaved(card, timeline, row, saved, `path ${path} ${label}: ${event}`);
@@ -1802,10 +1815,13 @@ async function closePath23Leftovers(page: Page, own: { last: string }) {
 }
 
 test("path 23: referral → case → the Basel team takes it → assessment → care plan → day proposal → care visit → report → billable facts, then the case is closed (390 px)", async ({ page }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(PATH23_LIMIT_MS);
   if (durchgangSlots() === null) throw new Error(PATH23_WINDOW_REFUSAL);
   const names = path23Names(Number(process.env.GITHUB_RUN_NUMBER ?? 0), Number(process.env.GITHUB_RUN_ATTEMPT ?? 1), Date.now());
+  // SMK-P3-REOPEN: the clean-up has its own time; the path keeps its 10 minutes for its own steps.
+  const cleanUp = Date.now();
   await closePath23Leftovers(page, names);
+  test.setTimeout(path23Timeout(Date.now() - cleanUp));
   // SMK-P23 (b): the slots come after the Basel nurse's live takes and open visits of today, read as herself on /field
   // (path 3 of the same run leaves a live take; plan_visit refuses a visit inside it, CGR-289 (c)).
   // SMK-P23-FINISHED: the same read also gives what the day proposal counts as busy (her finished visits too).

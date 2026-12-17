@@ -692,3 +692,9 @@ Muster:
 - **Was war die technische Ursache?** Die Knöpfe «Verschieben» und «Entfernen» neben einem geplanten Einsatz mit «Bedarfsabklärung». Sie machten das ganze Raster der Seite breiter. Schon der rote Fall der Probe #2763 hatte diese Ursache; ich hatte ihn nur dem Titel der Anfrage zugeschrieben.
 - **Die verbindliche Lösungsregel ab jetzt:** Eine Breitenprüfung nennt die Elemente, die über den Rand ragen (`stickingOut` in `tests/e2e/support/text-fit.ts`). Ein roter Probefall gilt erst als Nachweis, wenn das zu breite Element benannt ist.
 - **Abgesichert durch:** `tests/e2e/team-width-390-f1.spec.ts` für `/team` und `/intake` (im PR #2768). Für andere Seiten kein automatischer Test (OPEN).
+
+### [2026-12-17 / `staging-smoke` 50072476177, Pfad 23, SMK-P3-REOPEN] Gelernte Lektion: Eine Zeitgrenze gilt nur, wenn jede einzelne Abfrage darin selbst begrenzt ist
+- **Was war das Fehlerbild?** Pfad 23 stand 4:49 Minuten still und wurde nach 10 Minuten abgebrochen. Die Meldung nannte nur die Zeitgrenze.
+- **Was war die technische Ursache?** Die Zeitkorrektur war gespeichert. Danach scheiterte `/field` zweimal (`57014`), und die Fehlerseite blieb stehen. Die Prüfung fragte eine Zeile nach ihrem Text, die es nicht mehr gab. Ohne `actionTimeout` wartet Playwright darauf ohne Ende, und die eigene Grenze von 30 s wurde nie erreicht.
+- **Die verbindliche Lösungsregel ab jetzt:** In einer Warteschleife hat jeder Blick auf die Seite eine eigene Grenze. Keine Antwort zählt als «nicht sichtbar», nie als Erfolg. Vor der Diagnose die Datenbank- und API-Protokolle derselben Minuten lesen: Die Meldung der Prüfung nennt nicht die Ursache.
+- **Abgesichert durch:** `tests/unit/smk-p3-reopen.test.ts` (rot auf #2777).

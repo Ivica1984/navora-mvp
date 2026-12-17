@@ -911,8 +911,16 @@ export function path23Names(runNumber: number, attempt: number, nowMs: number): 
  */
 export const PATH23_LEFTOVER_TODAY_MAX = 5;
 export const PATH23_LEFTOVER_OLDER_MAX = 3;
-/** No further case is closed once this much of path 23's own time is used (its time limit stays as it was). */
+/** No further case is closed once the clean-up has used this much time. */
 export const PATH23_LEFTOVER_BUDGET_MS = 90_000;
+/**
+ * SMK-P3-REOPEN (`po` 2026-12-17 16:14): the clean-up is a step of its own before path 23 and no longer uses up the path's
+ * 10 minutes (70 s in window 71, 96 s in window 70). Path 23 keeps exactly PATH23_LIMIT_MS for its own steps. The clean-up
+ * starts no closing after its budget; what it takes beyond PATH23_LEFTOVER_LIMIT_MS is paid by the path, as before.
+ */
+export const PATH23_LIMIT_MS = 600_000;
+export const PATH23_LEFTOVER_LIMIT_MS = 120_000;
+export const path23Timeout = (cleanUpMs: number) => PATH23_LIMIT_MS + Math.min(Math.max(cleanUpMs, 0), PATH23_LEFTOVER_LIMIT_MS);
 
 /** One case card of /team: its accessible name and the first line of each planned visit («Donnerstag, 17. Dezember 2026 13:15–13:45 · Geplant»). */
 export type TeamCaseCard = { name: string; visits: readonly string[] };
@@ -1146,14 +1154,43 @@ export type GuardPort = {
    * answer of the product, never a lost write: it fails the step at once and is named in the message.
    */
   refusal?(): Promise<string | null>;
+  /** SMK-P3-REOPEN: whether the page shows its error page (`route-error`) now. Read only for the message of a red step. */
+  routeError?(): Promise<boolean>;
 };
 export type GuardOutcome = { kind: "stored"; ms: number; lineSeen: boolean } | { kind: "reloaded"; ms: number };
+
+/**
+ * SMK-P3-REOPEN (brief docs/agents/briefs/SMK-P3-REOPEN.md; windows 69 and 71). One look at the page gets its own limit.
+ * The smoke sets no action timeout, so reading the text of an element that is gone waits without end, and the bound of
+ * `awaitGuardedStored` was never reached: in window 71 (50072476177) path 23 stood still for 4:49 min, until its 10 minutes
+ * were used up. A look without an answer counts as «not shown», so the same bound (GUARD_WAIT_MS) now ends the step.
+ */
+export const GUARD_LOOK_MS = 5_000;
+
+/** The answer of one look, or `unanswered` after GUARD_LOOK_MS. A real timer, also when the port's clock is a fake. */
+async function look<T>(read: Promise<T>, unanswered: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<T>((done) => { timer = setTimeout(() => done(unanswered), GUARD_LOOK_MS); });
+  return Promise.race([read, limit]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * SMK-P3-REOPEN: one look at a time correction. The time line is closed again when /field was rendered anew (an error page
+ * that loaded again by itself, window 69), and a closed line hides its rows. So it is opened, never closed, and the next
+ * look reads the row. No write: a correction that was not stored stays red, and it is never entered a second time.
+ */
+export type CorrectionPort = { lineVisible(): Promise<boolean>; canOpen(): Promise<boolean>; open(): Promise<void>; saved(): Promise<boolean> };
+export async function correctionShown(port: CorrectionPort): Promise<boolean> {
+  if (await port.lineVisible()) return port.saved();
+  if (await port.canOpen()) await port.open();
+  return false;
+}
 
 export async function awaitGuardedStored(site: string, port: GuardPort): Promise<GuardOutcome> {
   const start = port.now();
   let lineSeen = false;
   for (;;) {
-    const phase = await port.phase();
+    const phase = await look<GuardPhase>(port.phase(), "none");
     const ms = port.now() - start;
     if (phase !== "none") lineSeen = true;
     if (phase === "stale") {
@@ -1161,19 +1198,20 @@ export async function awaitGuardedStored(site: string, port: GuardPort): Promise
       return { kind: "reloaded", ms };
     }
     if (phase === "none" && port.refusal) {
-      const text = (await port.refusal())?.trim();
+      const text = (await look(port.refusal(), null))?.trim();
       if (text) throw new Error(`STG-SMK-GUARD: ${site}: Ablehnung sichtbar nach ${ms} ms: «${text}»`);
     }
-    if (phase === "none" && (await port.stored())) {
+    if (phase === "none" && (await look(port.stored(), false))) {
       if (ms > GUARD_STEP_MS && !lineSeen) {
         throw new Error(`STG-SMK-GUARD: ${site}: gespeicherter Zustand erst nach ${ms} ms und ohne Hinweiszeile (Produktfehler: späte Anzeige ohne F1-GUARD-Zeile)`);
       }
       return { kind: "stored", ms, lineSeen };
     }
     if (ms >= GUARD_WAIT_MS) {
-      throw new Error(phase === "none"
+      const errorPage = port.routeError && (await look(port.routeError(), false)) ? "; die Seite zeigt ihre Fehlerseite (route-error)" : "";
+      throw new Error((phase === "none"
         ? `STG-SMK-GUARD: ${site}: ${lineSeen ? "Hinweiszeile verschwand, gespeicherter Zustand" : "weder gespeicherter Zustand noch Hinweiszeile"} nach ${ms} ms nicht sichtbar`
-        : `STG-SMK-GUARD: ${site}: Hinweiszeile nach ${ms} ms noch in Phase ${phase}, nicht «Seite neu laden»`);
+        : `STG-SMK-GUARD: ${site}: Hinweiszeile nach ${ms} ms noch in Phase ${phase}, nicht «Seite neu laden»`) + errorPage);
     }
     await port.sleep(GUARD_POLL_MS);
   }
