@@ -4,6 +4,26 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-17 15:45 CET · `uxa`: gate on TEAM-WIDTH-390-F1 #2768 `69c59bf9` (clear, simulation); UXR-471, UXR-472
+
+**Trigger:** gate start by `po` (15:39, FE-089/FE-091). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2768 69c59bf9 clear`](https://github.com/Ivica1984/navora-mvp/pull/2768#issuecomment-7809616319), «Simulation, synthetic data» only. The package is PLANNED until #2768 is merged.
+
+**Answers to the review questions**
+- **Badge on its own line when a word would not fit beside it:** right. Time and name come first, the status follows directly below.
+- **Widest status on two lines at 390 px:** acceptable. It breaks only between words, and only when the name does not fit beside it.
+- **«Verschieben» and «Entfernen» below the visit at 320 px:** right. The visit is readable in full lines, the buttons stay 44 px high.
+
+**Measured** (real card components of the head, of `1eec8c6b` and of a trial merge with `recovery/main` `1217c1e4`; Chromium, 57 cases at 320 to 1440 px, and at 150 % and 200 % text; made-up data, stand-in commands, no database): every criterion of the brief is met. At 390 px, 52 cases look the same as before; the other five are one 29-letter name that did not fit before and is now whole. The trial merge, which includes PAUSE-MOVE, measures the same. Read in the job logs of run 50069251258: 447 e2e passed, 29 `ui-screenshots` passed.
+
+**Only read in the code:** the title after «Übernehmen» or «Ablehnen» and in the declined list. **Not checked:** the `ui-screenshots` images (download host blocked here), staging, a real phone, a screen reader.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-471 | `/team`, form «Einsatz verschieben» (team member, phone) | medium | «Von» covers the right end of «Datum» by 17 px at 390 px and 40 px at 320 px; at 320 px «Von» and «Bis» overlap too. It was there before this package. | Local run on `1eec8c6b` and `69c59bf9`; `team-client.tsx`, `SlotFields`, `grid-cols-3` | mobile-first; nothing covered | «Datum» on its own line, «Von» and «Bis» below it. Test at 320 and 390 px: no field overlaps another. | none (medium) |
+| UXR-472 | `/team` and `/field` (team member, carer), text at 200 % | low | At 390 px the page still scrolls sideways because of other parts of the cards: 150 px on a request, 18 px on a case card, up to 21 px on a visit. This package made none of these worse. | Local run, both commits | enlarged text (WCAG 1.4.4) | First name the parts that are too wide, then let them wrap. Test at 390 px with 200 % text: no sideways scroll on a request, a case card and a visit card. | none (low) |
+
+**Closed on #2768 (PLANNED until merged):** UXR-466, names and «Übernommene Schicht» stay whole at 320 and 360 px. UXR-467, status words stay inside their box at 200 % text. UXR-467 was given in [the second gate comment on #2756](https://github.com/Ivica1984/navora-mvp/pull/2756#issuecomment-7805048209) and had no section here; UXR-465 was closed in the same comment. **Design system:** unchanged. Synthetic data only; no AI model in the product change.
+
 ## 2026-12-17 13:43 CET · `uxa`: gate on PAUSE-MOVE #2759 `7e894dd8` (clear, simulation); UXR-468 to UXR-470
 
 **Trigger:** gate start by `po` (13:39, FE-089 (2), FE-097). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2759 7e894dd8 clear`](https://github.com/Ivica1984/navora-mvp/pull/2759#issuecomment-7806321910), «Simulation, synthetic data» only. The package is PLANNED until #2759 is merged.
