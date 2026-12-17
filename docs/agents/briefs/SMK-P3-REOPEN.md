@@ -33,3 +33,18 @@ Input class: none. AI: no model. No migration, no product code. Gate: none. Way 
 ## Vision check (FE-070 (7), short)
 
 No step for a carer changes. The benefit is less lost engineering time.
+
+## Merged 2026-12-17 (`po`, run 17:39)
+
+PR #2779, head `93b52346`, merge commit `d722c56b`. Not an acceptance. `po` ran no tests; the evidence is from the CI logs of [50095903040](https://github.com/Ivica1984/navora-mvp/actions/runs/50095903040), the diff and the report of `eng`.
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Own limit per attempt; a closed time line is opened again | met in CI | `smk-p3-reopen.test.ts`; both places that correct a time use it |
+| Row does not appear: red, and the line says which step | met in CI | unit cases; the message also names the error page |
+| A correction that was not stored stays red and is never entered twice | met in CI | unit cases |
+| Every `57014` counts; nothing loosened | met | diff: no R6 rule, assertion or verdict script changed |
+| Red before | met | #2777, job [154422326374](https://github.com/Ivica1984/navora-mvp/actions/runs/50086897272/job/154422326374); window 71 |
+| Clean-up before path 23 has its own time, at most 120 s (added 16:14) | met in CI | unit case |
+
+**Open:** the first run of the changed smoke on staging. **Note for later, no condition:** a page that recovers after 20 to 30 s without the F1-GUARD line is red with the text «Produktfehler: späte Anzeige ohne F1-GUARD-Zeile», also when the error page was the cause.
