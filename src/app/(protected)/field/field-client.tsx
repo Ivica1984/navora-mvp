@@ -601,8 +601,11 @@ function VisitCard({
       className="scroll-mt-4 rounded-2xl bg-white p-4 shadow-sm"
     >
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-lg font-bold tabular-nums">{time}</p>
+        {/* TEAM-WIDTH-390: a long name without a hyphen is one word; it wraps here instead of pushing the status out.
+            UXR-465: a wide status («pausiert · Ferien / Abwesenheit der Klient:in») wraps too, so that the time and an ordinary
+            name stay whole; the time breaks only at its spaces. */}
+        <div className="wrap-anywhere">
+          <p className="wrap-normal text-lg font-bold tabular-nums">{time}</p>
           <h2 ref={headingRef} tabIndex={-1} className={`text-base font-semibold ${FOCUS_TARGET_CLASS}`}>{heading}</h2>
           {blocksLine && (
             <p data-testid="take-blocks" className="mt-1 text-sm text-stone-800">
@@ -616,7 +619,7 @@ function VisitCard({
             </p>
           )}
         </div>
-        <span data-testid="visit-status" className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${visit.suspended ? "bg-amber-100 text-amber-900" : STATUS_CLASS[visit.status ?? ""] ?? "bg-stone-200 text-stone-800"}`}>
+        <span data-testid="visit-status" className={`max-w-[55%] shrink-0 rounded-2xl px-3 py-1 text-xs font-bold ${visit.suspended ? "bg-amber-100 text-amber-900" : STATUS_CLASS[visit.status ?? ""] ?? "bg-stone-200 text-stone-800"}`}>
           {takeEnded ? TAKE_ENDED_STATUS : visit.suspended ? `pausiert${visit.pause_reason ? ` · ${LIFECYCLE_REASON_LABEL[visit.pause_reason] ?? ""}` : ""}` : getVisitStatusLabel(visit.status)}
         </span>
       </div>
@@ -1164,7 +1167,7 @@ function Row({ label, value, muted = false, testId }: { label: string; value: st
   return (
     <div className="grid grid-cols-[7.5rem_1fr] gap-2">
       <dt className="text-secondary">{label}</dt>
-      <dd data-testid={testId} className={muted ? "text-secondary italic" : ""}>{value}</dd>
+      <dd data-testid={testId} className={`min-w-0 wrap-anywhere ${muted ? "text-secondary italic" : ""}`}>{value}</dd>
     </div>
   );
 }
