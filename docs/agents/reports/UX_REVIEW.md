@@ -4,6 +4,38 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-17 06:45 CET · `uxa`: gate on TEAM-DEGRADE 2 #2740 `83a660d6` (clear, simulation); UXR-459 to UXR-461
+
+**Trigger:** gate start by `po` (06:39, FE-089 (2), FE-097). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2740 83a660d6 clear`](https://github.com/Ivica1984/navora-mvp/pull/2740#issuecomment-7796506280), «Simulation, synthetic data» only. The package is PLANNED until #2740 is merged.
+
+**Answers to the review questions**
+- **One box, lines without a button:** clear at 390 px, also with all five parts missing.
+- **Why «Abrechnungsfakten erzeugen» is missing:** clear; better words in UXR-461.
+- **Open form:** the words are right, but they stand too far from the save button (UXR-459).
+- **Saved and not saved on one card:** clear enough for the simulation; weaker when both stand in the same part (UXR-460).
+
+**Measured** (local bundle of `83a660d6`, Chromium; real client components without the app shell, made-up data, commands replaced by stand-ins, no database):
+
+| Case | Result |
+|---|---|
+| `/team`, five case parts fail, 390 px | one box, 158 px high, one button of 44 px; a line on each of three cards |
+| `/team`, all eight reads fail, 390 px | three buttons: cases, invoices, estimate; no sideways scroll at 390 and 1440 px |
+| 320 px | 13 px too wide with and without a failed read, so not caused by this package; in the real app UNKNOWN |
+| Assessment form open, a record confirmed, the next read fails | «Bestätigung gespeichert.», the missing part and «Deine Eingaben bleiben stehen …» together; text kept; save button held, about 870 px below the line |
+| Then «Erneut laden» works | text still there, save button usable, saved lines gone |
+| Price saved, prices fail | «Stundenpreis gespeichert.» stays; the draft can still be sent |
+| Keyboard | second failure: focus stays on the button; working reload: focus falls to the top of the page (UXR-455) |
+
+**Not checked:** a real failed read (cases in `team-degrade-2.spec.ts`; CI job `e2e` 154059891735: 429 passed), `/operations` in the browser (code only), the `ui-screenshots` artifact 17081559263 (its host is blocked here), staging, a real screen reader.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-459 | `/team`, open form on a case card (team member) | medium | When the read of its part fails, the save button is held but does not say why. The reason stands at the top of the form, more than a screen above; the button has no `aria-describedby`; «Erneut laden» is higher still, above all cards. | Local run; `assessment-section.tsx` submit button, `PartNotLoaded` | §2 a held-back control says why | The reason also directly above the button, linked with `aria-describedby`, with the way: «Speichern geht wieder, sobald die Angaben geladen sind. «Erneut laden» steht über den Fällen.» Test: the button's description contains this text. | none (medium) |
+| UXR-460 | `/team`, assessment section (team member) | low | «Bestätigung gespeichert.» can stand directly above an open form, and nothing says that this form is not saved. | Local run; `section-reads.ts` `FORM_KEPT` | §1 a failed read is never shown as a fact | «Dieses Formular ist noch nicht gespeichert. Deine Eingaben bleiben stehen.» Test: confirm a record with the form open and the next read failing; both lines are there. | none (low) |
+| UXR-461 | `/team`, `/operations`, estimate | low | «wenn sie wieder da ist» does not name what has to come back. | `section-reads.ts` `FACTS_NOT_OFFERED` | plain words | «Abrechnungsfakten lassen sich erst erzeugen, wenn die Schätzung geladen ist.» | none (low) |
+
+**Closed:** none. **Design system:** unchanged. Synthetic data only; no AI model in the product change.
+
 ## 2026-12-17 02:45 CET · `uxa`: gate on TEAM-DEGRADE 1 #2729 `de9dd34c` (clear, simulation); UXR-456 to UXR-458
 
 **Trigger:** gate start by `po` (02:45, FE-089 (2)). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2729 de9dd34c4c71bdfc6c908adbe66654be5bf4cf14 clear`](https://github.com/Ivica1984/navora-mvp/pull/2729#issuecomment-7792013691), «Simulation, synthetic data» only. The package is PLANNED until #2729 is merged.
