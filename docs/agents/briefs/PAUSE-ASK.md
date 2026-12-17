@@ -48,6 +48,8 @@ How often each case occurs is **UNKNOWN**.
 - [ ] Resumed with no visit today: the answer says so and names the next one.
 - [ ] No «resume» in the record unless somebody said that the client is back.
 
+- [ ] Pauses without an end that are already open at delivery: the team gets the question once, at delivery (proposal of `aia`, review 191; `cra` confirms with the full contract).
+
 ## Rules, AI, integration
 
 Input class: dates and the state of the case, recorded by a person. AI: no model; a fixed rule is enough. Gates later: `cra` and `uxa`.

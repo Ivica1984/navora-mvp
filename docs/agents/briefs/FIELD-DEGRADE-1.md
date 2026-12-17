@@ -108,6 +108,21 @@ If the rule makes 1a too large for one review, `eng` says so before building on 
 
 `cra` (the record, the key figure, the words on the card) and `uxa` (the box, the line on the card, 390 px). `lca`: no gate; no new personal data.
 
+## PO amendment 2026-12-17 20:39
+
+**Part 1a is merged** (evidence below). Part 1b ([#2791](https://github.com/Ivica1984/navora-mvp/pull/2791)) goes on with its scope unchanged. One small addition, because the box is being built there now:
+
+- [ ] UXR-482: «Erneut laden» fails again → the box says so, with the time. It works → the focus moves to what appeared. e2e for both.
+
+If 1b is already reported ready when `eng` reads this, UXR-482 goes into LOOK-BACK-UNSEEN. It does not hold 1b back.
+
+**New follow-up LOOK-BACK-UNSEEN (PLANNED, contract by `po` first; before real persons).** News that came in after the page was loaded must not be closed away without a word at «Einsatz starten» (AUT-406 of `aia`). `po` follows the form of [`uxa`](https://github.com/Ivica1984/navora-mvp/pull/2789#issuecomment-7818555716):
+
+- The section closes as today. Under its title stands how many entries were not to be seen before, and that she can tap to read them. No confirmation; the start is never held back.
+- Only her own tap counts as shown, otherwise the entry comes back at her next visit (CGR-399). `po` does **not** follow the first proposal to leave the section open: an open section would record entries as shown that she never read.
+- In the same package: the arrow at the closed section (UXR-480), the shorter line «Von früher, vielleicht neu für dich» (UXR-481), the number of starts with missing entries beside the key figure (CGR-398), «Anzeige nicht gemeldet: n» instead of «Nicht bekannt: n».
+- `cra` confirms the two new sentences at the gate. Gates: `cra`, `uxa`.
+
 ## Out of scope
 
 - **FIELD-DEGRADE-2 (PLANNED, before real persons):** door notes, notes, status notes, quality events and the history of the safety alerts. `cra` allows each to degrade visibly, under the [conditions in part A, point 4](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7810630115). Until then they stay as today.
@@ -127,3 +142,22 @@ If this is more than one reviewable PR: «Seit deinem letzten Einsatz» with its
 ## Vision check (FE-070 (7), short)
 
 She works alone at the client's home. Her day must not depend on the slowest side list. No step, role or approval is added.
+
+## Merged: part 1a, 2026-12-17 (`po`, run 20:39)
+
+PR #2789, head `67a2de61`, merge commit `e2f44950`, migration 0238. Not an acceptance. `po` ran no tests; the evidence is from the CI logs of [50127414231](https://github.com/Ivica1984/navora-mvp/actions/runs/50127414231), the diff and the gates ([`cra` clear](https://github.com/Ivica1984/navora-mvp/pull/2789#issuecomment-7818517356), [`uxa` clear](https://github.com/Ivica1984/navora-mvp/pull/2789#issuecomment-7818555716)).
+
+| Criterion of part 1a | Result | Evidence |
+|---|---|---|
+| The look-back fails: her visits are there, the card says so before the start, she can start | met in CI | `field-degrade-look-back.spec.ts`, case 1; red before: #2621 |
+| Visits and safety alerts still lead to the error page | met in CI | the same file, two controls |
+| «not loaded» and «unknown»: no entries, count empty, not «shown» in the key figure | met in CI | pgTAP 247, parts 1 and 3 |
+| CGR-395: what came after loading, or was stored late, is not in the record | met in CI | pgTAP 247, part 2; e2e case 2 |
+| CGR-397: what was never recorded as shown comes back; two failed look-backs in a row; once shown it does not return | met in CI | pgTAP 247, parts 5 and 6 |
+| Controls: own note, nothing from before the first look-back, another nurse | met in CI | pgTAP 247, parts 5 and 8 |
+| Opened after the start: a second row, the first unchanged | met in CI | pgTAP 247, part 6 |
+| An invented id or a wrong state gives no access and never stops a start | met in CI | pgTAP 247, parts 4 and 7 |
+
+**Not tested:** a failed read on staging (proven in CI only, as agreed); a real phone; a screen reader; the cost of the extra lookup on staging. A person whose access has ended is checked in the code, not by a test of its own.
+
+**Known limit, accepted by `cra` for the simulation:** an entry that is stored only after the start of her next visit, with a time from before the end of her last one, does not come back (ADR-271).
