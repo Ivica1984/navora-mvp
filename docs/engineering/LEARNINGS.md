@@ -27,6 +27,12 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-17 / QUEUE-READ #2801, `e2e` 154684587858] Gelernte Lektion: Wer den Weg einer Anfrage ändert, liest jeden Test, der diesen Weg anhält
+- **Was war das Fehlerbild?** `ux2-move-flow.spec.ts` rot: Die Antwort auf «Heute machen» stand schon da, obwohl der Test sie zurückhalten wollte.
+- **Was war die technische Ursache?** Der Test hält alle POST mit `next-action` auf `/field` an, ohne die Funktion zu nennen. Die Frage ist keine Server Action mehr. Meine Suche hatte die Zeile gezeigt; ich hatte sie nicht gelesen.
+- **Die verbindliche Lösungsregel ab jetzt:** Vor dem Push jede Fundstelle von `next-action` in `tests/` auf der betroffenen Seite öffnen und aufschreiben, welche Anfrage sie meint. Nur das Anhalten ändern, nie die Erwartung.
+- **Abgesichert durch:** `tests/e2e/ux2-move-flow.spec.ts`; die Suche selbst: OPEN (Arbeitsregel ohne Test).
+
 ### [2026-12-17 / QUEUE-READ #2801] Gelernte Lektion: Wer eine Warteschlange entfernt, ersetzt die Reihenfolge, die sie nebenbei garantierte
 - **Was war das Fehlerbild?** Beim Planen gefunden, kein roter Test: Ohne die Warteschlange der Server Actions kann eine alte Signal-Antwort nach der Übernahme ankommen und das Signal wieder als offen zeigen. Umgekehrt kann ein langsames Neuladen der Seite ein gerade gelesenes neues Signal bis zu 30 s lang verdecken. Den zweiten Fall nannte mein eigener Vertragsbeitrag nicht.
 - **Was war die technische Ursache?** Next.js sendet Server Actions nacheinander. Die Reihenfolge der Antworten war deshalb immer richtig, ohne dass sie irgendwo stand.
