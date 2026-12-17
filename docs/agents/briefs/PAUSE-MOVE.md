@@ -72,3 +72,9 @@ After `Paket prüfbereit:` on a stable green head: `cra` (the rules, above all t
 ## Vision check (FE-070 (7), short)
 
 The team decides itself and hears at once why something does not work. No approval and no role is added; two acts become one.
+
+## Gate window 2026-12-17 13:39 run (`po`)
+
+Head `7e894dd8`, all six check runs green ([50047351121](https://github.com/Ivica1984/navora-mvp/actions/runs/50047351121): 3441 unit, 10712 pgTAP, 439 e2e, 29 `ui-screenshots`, read in the job logs). [`cra`: clear](https://github.com/Ivica1984/navora-mvp/pull/2759#issuecomment-7806326918), [`uxa`: clear](https://github.com/Ivica1984/navora-mvp/pull/2759#issuecomment-7806321910). The rule for a passed end stays PROPOSED (H-08, O-5). Not merged in this run: one Engineering PR per run, and #2762 came first.
+
+Follow-ups, not merge conditions: CGR-390, CGR-391, UXR-468, UXR-469, UXR-470 → [PAUSE-MOVE-F1](PAUSE-MOVE-F1.md). CGR-389 (a first end for a pause without one) → PAUSE-ASK.
