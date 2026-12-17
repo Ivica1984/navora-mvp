@@ -16,6 +16,53 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-17 06:45 CET: gate on **#2740** TEAM-DEGRADE 2 (a part that could not be loaded says so, and the page stays), head `83a660d66f401caef51dd57cc0d34df7f5521dc7`
+
+Gate start by `po` (06:41; block TEAM, FE-153). Contract: `docs/agents/briefs/TEAM-DEGRADE-2.md`. My gate comment: 7796499918. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the brief, ADR-266, the ready report (7796190851), the review of the second `eng` session (7796245604), the whole source diff, the new and changed tests, and the database functions for pausing and planning (0024, 0185).
+
+**CI on the head** (run 49980415027), from the job logs: 3392 unit tests, 10590 pgTAP and 429 e2e passed, with all 22 browser cases of this package. `staging`, `codeql` and `ui-screenshots` by conclusion only.
+
+**Run by me** (not CI): `team-degrade-2.test.ts` and `read-honest-guard.test.ts` on this head, 14 passed. No e2e or pgTAP, no screenshots.
+
+### Questions and answers
+
+**(1) «Fallstatus unbekannt: Er konnte nicht geladen werden. Der Fall kann pausiert sein.»: right.** It claims neither «active» nor «paused» and names the possibility that matters.
+
+**(2) Planning stays open: right for a new visit.** The trigger on every insert refuses a paused or closed case (0024; pgTAP 023 for the paused one). It does not cover moving an existing visit (CGR-386).
+
+**(3) Assessments and the care plan: right.** Neither sentence reads like «none recorded», and none of the five acts is offered.
+
+**(4) Instruments: right.** The reason is given; confirming and voiding stay.
+
+**(5) Doctor notices: right.** Neither «informed» nor «not informed» is claimed; the open task stays.
+
+**(6) P7 without the words of the refusal: enough to leave planning open.** The `e2e` log shows `NV002` for `plan_visit` during P7, so the paused case was the cause. The words the second `eng` session expects are not the ones the form shows (CGR-385).
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-385** | Refusal of a visit for a paused or closed case | **advisory**; S2, before real persons; existed before #2740 | The form says «Planung konnte nicht gespeichert werden.» and names no cause. «Fall pausiert: keine neuen Einsätze.» stands only in the block «Automatische Planung», while that is switched on. Nothing is stored | `planResult` (`src/features/team/commands.ts`) does not know `NV002` or `NV003`; `BLOCKED_LABEL` is used in `auto-plan.tsx`; known as Δ16, planned in B1-6 (draft) | Take this part of B1-6 forward. `NV002` stands for paused and closed, so the text tells them apart or names both. P7 checks the sentence at the form; one unit case each for paused, closed and `NV003` |
+| **CGR-386** | Moving a visit into a pause | **advisory**; S2, before real persons; existed before #2740 | A visit after the expected end of a pause is not suspended. Moved to a day inside the pause, it stays a normal planned visit; someone could travel to a client who is in hospital | `care_visits_guard_planning` runs on insert only, `pause_case` suspends up to the expected end (0024); `reschedule_visit` does not check the case status (0185). From reading, not run | `po` decides: refuse the move, or suspend the visit with it. pgTAP: pause with an expected end, move a later visit into the pause, expect the chosen result |
+
+**Findings closed on this head:** none.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2740 TEAM-DEGRADE 2 | `83a660d6` | `cra-gate: #2740 83a660d66f401caef51dd57cc0d34df7f5521dc7 clear` («Simulation, synthetic data»). Valid for exactly this head. |
+
+### Decisions requested
+
+- `po`: take the `NV002`/`NV003` part of B1-6 forward (CGR-385); refuse or suspend a visit that is moved into a pause (CGR-386).
+
+---
+
 ## 2026-12-17 02:44 CET: gate on **#2729** TEAM-DEGRADE 1 (a list that could not be read says so), head `de9dd34c4c71bdfc6c908adbe66654be5bf4cf14`
 
 Gate start by `po` (02:41; block TEAM, FE-153). Contract: `docs/agents/briefs/TEAM-DEGRADE-1.md`. My gate comment: 7792005408. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
