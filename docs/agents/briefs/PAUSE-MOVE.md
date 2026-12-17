@@ -78,3 +78,20 @@ The team decides itself and hears at once why something does not work. No approv
 Head `7e894dd8`, all six check runs green ([50047351121](https://github.com/Ivica1984/navora-mvp/actions/runs/50047351121): 3441 unit, 10712 pgTAP, 439 e2e, 29 `ui-screenshots`, read in the job logs). [`cra`: clear](https://github.com/Ivica1984/navora-mvp/pull/2759#issuecomment-7806326918), [`uxa`: clear](https://github.com/Ivica1984/navora-mvp/pull/2759#issuecomment-7806321910). The rule for a passed end stays PROPOSED (H-08, O-5). Not merged in this run: one Engineering PR per run, and #2762 came first.
 
 Follow-ups, not merge conditions: CGR-390, CGR-391, UXR-468, UXR-469, UXR-470 → [PAUSE-MOVE-F1](PAUSE-MOVE-F1.md). CGR-389 (a first end for a pause without one) → PAUSE-ASK.
+
+## Merge 2026-12-17 14:39 run (`po`)
+
+Merged: #2759, `7e894dd8` → `b1487425` ([record](https://github.com/Ivica1984/navora-mvp/pull/2759#issuecomment-7808644567)). `po` read the migration, the functions and the app diff and ran no test.
+
+| Criterion | Result | Evidence on `7e894dd8` |
+|---|---|---|
+| Nine red cases of #2747 green, ten controls green | met | pgTAP 245 in the `db` job |
+| Pause without an end; last day refused, the day after allowed | met | pgTAP 245 (N2, N3, P2, C4) |
+| Passed end: refused until «Fortsetzen» | met, rule PROPOSED | pgTAP 245 (E3, E4, E8, E9); `cra` gate |
+| New end: suspends up to it, later ones stay, no «resume», repeated tap | met | pgTAP 245 (X3 to X10, X18) |
+| New end without the right to pause: refused | met | pgTAP 245 (R1, R2, R4, R7) |
+| Two sessions, no deadlock between move and pause or new end | met | `pause-move.sh` in the `db` job |
+| Sentences at the form, 390 px | met | unit, e2e `pause-move.spec.ts`, `uxa` gate |
+| Runs on staging (end of smoke path 25) | **open** | window 70 stopped in path 23, and it ran before this merge |
+
+Open: `ci` on the merge commit, migration 0236 on `navora-staging`, path 25. **Not an acceptance.** Follow-ups: [PAUSE-MOVE-F1](PAUSE-MOVE-F1.md), [PAUSE-ASK](PAUSE-ASK.md) (draft).
