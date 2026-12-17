@@ -101,7 +101,7 @@ Both gates are `clear` on `de9dd34c`, without a merge condition: [`cra`](https:/
 |---|---|---|
 | CGR-384: `/intake` does not say that a completed case leaves the page while the alert list is missing | READ-HONEST-REST | before real persons and before the first clinical category |
 | UXR-456: on `/admin`, the row does not say that an access may already have ended (`cra` confirms the words) | READ-HONEST-REST | before real persons |
-| AUT-400, AUT-401: start page, menu and sign-in after a failed read | READ-HONEST-REST; the waiting time at the sign-in goes into SIGN-IN-WAIT | before real persons |
+| AUT-400, AUT-401: start page, menu and sign-in after a failed read | the start page goes into SIGN-IN-WAIT, the rest into READ-HONEST-REST | before real persons |
 | The four new places of the guard (`/admin` admissions; three on `/heim`) | READ-HONEST-REST | before real persons |
 | UXR-457 (one button for several open shifts), UXR-458 (words on `/work`) | READ-HONEST-REST | with that package |
 | CGR-383: quality event types, failed or empty | QG2 | before the first active event type |
