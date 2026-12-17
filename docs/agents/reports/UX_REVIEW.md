@@ -4,6 +4,37 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-17 11:44 CET · `uxa`: gate on TEAM-WIDTH-390 #2756 `cce52567` (blocked); UXR-465, UXR-466
+
+**Trigger:** gate start by `po` (11:41, FE-089, FE-091, FE-097). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2756 cce52567 blocked`](https://github.com/Ivica1984/navora-mvp/pull/2756#issuecomment-7803349877), «Simulation, synthetic data» only. The package is PLANNED until #2756 is merged.
+
+**Why blocked:** the long names are solved, but on a paused visit the card now breaks the time and an ordinary short name into pieces at 390 px (UXR-465). That breaks the criterion «A name that fits looks as before» of the brief.
+
+**Answers to the review questions**
+- **Break without a hyphen:** readable enough; the name stays complete, and an added hyphen would look like part of the name.
+- **«Nicht abgeschlossen»:** good at 390 px, acceptable at 320 px (UXR-466). The open visit beside «Übernehmen» is good at both.
+
+**Measured** (local bundles of `cce52567` and of `62d58060` before the fix, Chromium; real `/field` client component with the app shell, made-up data, commands replaced by stand-ins, no database):
+
+| Case | Before | `cce52567` |
+|---|---|---|
+| 390 px, «Anna Schwarzenbergeroberholzer», «Nicht abgeschlossen» | 13 px too wide | fits, name on three lines |
+| 390 px, name of the smoke, «Abgesagt» | 7 px too wide | fits |
+| 390 px, long street name | 54 px too wide | fits |
+| 390 px, «Anna Muster», «pausiert · Ferien / Abwesenheit der Klient:in» | 14:00 / – / 14:30, Anna / Muster | 14:0 / 0 – / 14:3 / 0, Ann / a / Must / er |
+| 320 px, the same paused visit | page 51 px too wide | one character per line; card head 548 px high |
+| 320 px, «Anna Schwarzenberger», «Nicht abgeschlossen» | 1 px too wide, status cut off | fits, surname broken: «Schwarzenb / erger» |
+| 1440 px, all cases | no sideways scroll | the same |
+
+**Not checked:** the `ui-screenshots` artifact 17103056163 (its host is blocked here), staging, a real phone, enlarged system text.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-465 | `/field`, visit card of a paused case (carer) | high | The status with its reason is 274 px wide and never wraps; the left column can now shrink below one word, so time and name break inside the word. | Local run; `field-client.tsx` 605 and 620 at `cce52567`; reason `client_absence` in `REASON_LABEL` | visual hierarchy: time and name first | The status wraps inside a maximum width (tried: `max-w-[60%]`). Test at 390 px, paused, `client_absence`, «Anna Muster»: time on one line, name not broken inside a word, status inside the card, no sideways scroll. | none; held by the gate on #2756 |
+| UXR-466 | `/field`, visit card below about 360 px (carer) | low | Beside a long status an ordinary surname breaks inside the word. | Local run, 320 px | mobile-first | Below about 360 px the status stands on its own line under the time. Test at 320 px: «Anna Schwarzenberger» with «Nicht abgeschlossen» stays whole. | none (low) |
+
+**Closed:** none. **Design system:** unchanged. Synthetic data only; no AI model in the product change.
+
 ## 2026-12-17 06:45 CET · `uxa`: gate on TEAM-DEGRADE 2 #2740 `83a660d6` (clear, simulation); UXR-459 to UXR-461
 
 **Trigger:** gate start by `po` (06:39, FE-089 (2), FE-097). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2740 83a660d6 clear`](https://github.com/Ivica1984/navora-mvp/pull/2740#issuecomment-7796506280), «Simulation, synthetic data» only. The package is PLANNED until #2740 is merged.
