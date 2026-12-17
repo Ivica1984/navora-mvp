@@ -2124,6 +2124,15 @@
         "private.handover_rule(",
         "private.handover_entries("
       ]
+    },
+    {
+      "name": "public.pause_case",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "begin_command('pause_case'",
+        "private.case_for_team_or_ops("
+      ]
     }
   ]
 }
