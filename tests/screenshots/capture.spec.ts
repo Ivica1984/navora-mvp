@@ -132,6 +132,16 @@ for (const viewport of VIEWPORTS) {
     reportContrast("public", viewport.name, findings);
   });
 
+  // SIGN-IN-WAIT: the page for somebody whose start page could not be loaded. It reads nothing, so it opens as it is.
+  test(`start page not loaded at ${viewport.name}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await signIn(page, PEOPLE[0].email);
+    const findings = await capture(page, "/start", fileName("signed-in", "/start", viewport.name), errors);
+    reportContrast("signed-in", viewport.name, findings);
+  });
+
   for (const person of PEOPLE) {
     test(`${person.role}: every route she may open at ${viewport.name}`, async ({ page }) => {
       test.setTimeout(120_000);
