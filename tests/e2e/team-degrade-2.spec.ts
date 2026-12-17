@@ -76,6 +76,13 @@ async function onEveryCard(page: Page, testId: string, text: string) {
   await expect(lines.getByRole("button")).toHaveCount(0); // the cards carry the line only
 }
 
+/** Testfall 08 runs again; later specs plan visits on it. The card has «Serie fortsetzen» too, so: in its status part. */
+async function resume(page: Page) {
+  const status = card08(page).getByTestId("case-lifecycle");
+  await status.getByRole("button", { name: "Fortsetzen" }).click();
+  await expect(status.getByRole("button", { name: "Pausieren" })).toBeVisible();
+}
+
 async function reloads(box: Locator) {
   const button = box.getByRole("button", { name: "Erneut laden" });
   await expect(button).toHaveCount(1);
@@ -84,8 +91,15 @@ async function reloads(box: Locator) {
   await expect(box).toHaveCount(0);
 }
 
-test.afterAll(() => {
+test.afterAll(async ({ browser }) => {
   for (const read of Object.keys(READS) as Read[]) restore(read);
+  // A case that failed half-way must not leave Testfall 08 paused for the specs after this one.
+  if (psql("select lifecycle from public.cases where id = '00000000-0000-4000-a000-000000000208'") !== "paused") return;
+  const page = await browser.newPage();
+  await signIn(page, NURSE);
+  await page.goto("/team");
+  await resume(page);
+  await page.close();
 });
 
 test.describe("TEAM-DEGRADE 2: /team", () => {
@@ -176,8 +190,7 @@ test.describe("TEAM-DEGRADE 2: /team", () => {
     await expect(form.getByLabel("Referenz der vollständigen Abklärung")).toHaveValue("E2E-DEGRADE-2");
     await save.click();
     await expect(section.getByTestId("assessment-current")).toContainText("Referenz: E2E-DEGRADE-2");
-    await card08(page).getByRole("button", { name: "Fortsetzen" }).click();
-    await expect(card08(page).getByRole("button", { name: "Pausieren" })).toBeVisible();
+    await resume(page);
   });
 
   test("P4: only the instruments fail: the records stay, recording and replacing are unavailable with the reason", async ({ page }) => {
@@ -251,8 +264,7 @@ test.describe("TEAM-DEGRADE 2: /team", () => {
     await reloads(caseBox(page));
     await expect(status.getByTestId("case-paused")).toBeVisible();
     await expect(status.getByTestId("saved-act")).toHaveCount(0);
-    await status.getByRole("button", { name: "Fortsetzen" }).click();
-    await expect(status.getByRole("button", { name: "Pausieren" })).toBeVisible();
+    await resume(page);
   });
 
   for (const read of Object.keys(READS) as Read[]) {
