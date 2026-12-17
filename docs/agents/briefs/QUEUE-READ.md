@@ -33,7 +33,7 @@ Everybody who saves something while the page is open, first of all the nurse at 
 
 - [ ] e2e, red before: the signal read is held back for 10 s, she saves on `/field` (a visit step and a report), and the save leaves within 3 s. The same for one save on `/team`.
 - [ ] e2e, red before: the question of «Heute machen» is held back, and «Auf heute verschieben» leaves within 3 s.
-- [ ] The evaluation and the hand-over to the sender still happen at every poll, every 30 s, and never twice at once from one page. The existing signal tests stay green and unchanged.
+- [ ] Every poll, every 30 s, still asks for the evaluation and hands new deliveries to the sender, never twice at once from one page. The limit of one evaluation in 15 s per organisation stays as it is (corrected 2026-12-17 20:39 on the [finding of `aia`](https://github.com/Ivica1984/navora-mvp/issues/2623); before: «happen at every poll», which is not true today). The existing signal tests stay green and unchanged.
 - [ ] A failed or late read behaves as today: the banner never says that there is nothing when it could not read; «Status unbekannt» stays.
 - [ ] She takes a signal while a poll is running: the late answer does not show the signal as still open.
 - [ ] «Heute machen»: no answer is never shown as «no other visit». Saving stays possible as today.
@@ -61,3 +61,7 @@ Every open page evaluates the signals of the whole organisation every 30 s, besi
 ## Vision check (FE-070 (7), short)
 
 What she taps goes first. No step, role or approval is added.
+
+## PO amendment 2026-12-17 20:39
+
+**The question above is answered; the net stays at this rate.** `aia` measured in a local run on synthetic data (6 minutes; [review 191](../reports/AUTOMATION_REVIEW.md)): ten open pages in one organisation send 20 requests a minute and cause 3 evaluations, beside 1 of the job. `private.evaluate_signals` skips a request if the organisation was evaluated in the last 15 s; `po` read that limit in the code. Fewer polls would save little and make P1 alerts later. What grows with every open page are the reads themselves; their cost on `navora-staging` is **UNKNOWN**. Evaluating at the moment of a write (AUT-371) stays a proposal.
