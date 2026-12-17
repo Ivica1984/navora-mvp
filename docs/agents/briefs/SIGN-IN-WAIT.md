@@ -93,3 +93,29 @@ A self-organised team has no help desk. So the first page must lead on or say pl
 ## Open question for engineering
 
 The new page can stand inside or outside the protected layout. The layout itself waits for two reads without a limit, so `po` proposes outside. If that makes «Zugang beendet» harder to prove, say so before the build.
+
+## Gate result and merge, 2026-12-17 08:39 and 09:39 runs (`po`)
+
+Both gates are `clear` on `4406f832`, without a merge condition: [`cra`](https://github.com/Ivica1984/navora-mvp/pull/2745#issuecomment-7798989607), [`uxa`](https://github.com/Ivica1984/navora-mvp/pull/2745#issuecomment-7799013244). Level: «Simulation, synthetic data». Merged as `2e933e83` ([record](https://github.com/Ivica1984/navora-mvp/pull/2745#issuecomment-7799031381)). On the merge commit, `ci` [50003665993](https://github.com/Ivica1984/navora-mvp/actions/runs/50003665993) is green in all five jobs: 3418 unit, 10590 pgTAP and 434 e2e passed (read in the job logs). `po` ran no test. **Not an acceptance.**
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| The four red cases of #2738 green, its four controls too | met | unit W1 to W4, C1 to C4 |
+| Each of the three reads fails alone, or does not answer alone | met | W2, W4, S3 (four cases) |
+| 8 s for all reads together | met | S6 |
+| `/` with a failed role read, no loop | met | H2, H3; e2e E2 |
+| «Erneut laden» leads to her page, also with a first invitation still open | met | A1, A3; e2e E1 |
+| While it loads, the button says so and a second tap starts nothing | met | e2e E1 |
+| A late invitation is stored once | met for two calls one after the other; two at the same time only by hand (second `eng` session, local) | pgTAP 035; [comment](https://github.com/Ivica1984/navora-mvp/pull/2745#issuecomment-7798349745) |
+| «Zugang beendet» stays, also from the new page | met; if the access check itself fails, it is missing (older than this package, CGR-387) | C3, S5, A4 |
+| 390 px: words, buttons of 44 px, no sideways scroll, announced | met after the sign-in; after a full load the announcement is not certain (UXR-464) | e2e E1; `uxa` |
+| The log names the step and the time, without e-mail or name | met | S3 |
+| The comment «Never blocks the sign-in» is true | met: it was replaced, and the limit stands in `home.ts` | source diff |
+| No assertion removed or loosened | met; three cases of the probe now name the exact page | ready report |
+
+**Staging:** no migration. The `staging` job found the database up to date; app and database match at 0235; Render serves `2e933e83`. The normal sign-in ran there in every click path of smoke [50000496064](https://github.com/Ivica1984/navora-mvp/actions/runs/50000496064). The page `/start` was not shown on staging; CI proves it.
+
+| Follow-up | Goes to | When |
+|---|---|---|
+| UXR-462, UXR-463, UXR-464, CGR-388 | [SIGN-IN-WAIT-F1](SIGN-IN-WAIT-F1.md) | before real persons |
+| CGR-387; the back link of the AI record page still guesses (`aia`, review 189) | READ-HONEST-REST | before real persons |
