@@ -31,6 +31,98 @@
 
 ---
 
+## 2026-12-17 14:24 CET · aia review 190: PAUSE-MOVE (#2759) supported, it meets the first part of AUT-403; two gaps at the end of a pause (run locally): after four weeks or more no visit exists for the day of return and nobody is asked (AUT-404, medium), and «Fortsetzen» in the afternoon brings back the visit of that morning as a P1 alert (AUT-405, medium); no `high` finding
+
+**Read:**
+- `recovery/main` at `1eec8c6b`. Merged since review 189: SIGN-IN-WAIT (#2745), OPS-AGE-HYDRATE (#2752), TEAM-DUE-HYDRATE (#2757), TEAM-WIDTH-390 (#2756), SMK-P23-LEFTOVER (#2762), my #2749, role docs. Newest founder decision unchanged: FE-169. No gate window names `aia`.
+- PAUSE-MOVE (#2759, `7e894dd8`, both gates clear, not merged): the app diff, the functions for pause, new end and move, both gate comments. The briefs PAUSE-MOVE-F1, SIGN-IN-WAIT-F1, SMK-P23-LEFTOVER and TEAM-WIDTH-390-F1.
+
+**Run by me (local, not CI):** `scripts/local-pg16-db.sh` on `7e894dd8` (PostgreSQL 16, 234 migrations, synthetic seed), with the test clock and one daily series from 08:00 to 09:00, rolled back afterwards. `resume_case` and `generate_case_plan` are not changed by #2759, so §2 and §3 also hold for `recovery/main`.
+
+**Not run:** unit tests, pgTAP, e2e, a browser. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read.
+
+### 1. PAUSE-MOVE and PAUSE-MOVE-F1: supported, no challenge
+
+| Point of AUT-403 | State |
+|---|---|
+| A new end in one act, no false «Fortsetzen» | built in #2759, not merged |
+| A passed end lets nobody move a visit into the pause | built in #2759, not merged |
+| The team is asked whether the client is back; the nurse's card names the open pause | PAUSE-ASK, no brief yet |
+
+- Neither package adds a role or an approval. The only added field is the new date, and it replaces two acts.
+- PAUSE-MOVE-F1 refuses moves on a closed case. That removes a possible trip for nothing.
+
+### 2. AUT-404 (medium): after a long pause, nothing is planned for the day of return, and nobody is asked
+
+The automatic series reaches 28 days ahead and stops while a case is paused. Visits after the expected end therefore exist only if they were planned before the pause began.
+
+| Local run, paused on day 0 | End on day 27 | End on day 28 |
+|---|---|---|
+| Visit at 08:00 on the day of return, resumed at 07:00 | planned | **does not exist**; the first one is the next day |
+| Notice about it | not needed | none: the answer is «ok», the plan status shows no reason |
+| Planning the first visit by hand during the pause | refused (0024) | refused (0024) |
+| Nobody resumes the case, five days after the end | not run | **no planned visit, no exception, no question** |
+
+In both columns the end was first day 5 and then entered as a new end on day 4, as #2759 allows. «Exception» means `derived_exceptions` for this case, without the old entries of the seed.
+
+- **Why it matters now:** PAUSE-ASK is described as a question «before the first visit after the expected end». After a long stay there is no such visit, so the question would never come. A pause without an end has no visit to ask before either.
+- **Effect:** the client can be at home without a visit, and the team has to notice it without help. How often a pause lasts four weeks: **UNKNOWN**.
+
+**Proposal (rule, no AI), for the PAUSE-ASK brief:**
+1. The question depends on the **date of the expected end**, not on a visit.
+2. A pause without an end also gets a question from time to time. The interval is **UNKNOWN**; `cra` decides.
+3. «Fortsetzen» answers with the next planned visit, for example: «Nächster Einsatz: morgen, 08:00. Heute ist keiner geplant.» She sees at once whether something is missing today, and can plan it by hand; the run shows that this works.
+
+**Testable criteria (proposal):**
+- [ ] Pause with an end 28 days or more away, end reached, no visit after it: the team gets the question once. Red today.
+- [ ] Resumed on the day of return, no visit today: the answer says so and names the next one.
+- [ ] Nothing is resumed or planned by itself.
+
+### 3. AUT-405 (medium): «Fortsetzen» in the afternoon creates a P1 alert for a visit that could not take place
+
+`resume_case` gives back every suspended visit «from today», also one whose time is already over.
+
+| Local run: client home two days early, visit planned at 08:00 | Result |
+|---|---|
+| Before «Fortsetzen» | no alert |
+| «Fortsetzen» at 15:00 | the 08:00 visit counts again and is at once **P1 «Einsatz nicht begonnen»**, with the nurse as the person responsible |
+| «Fortsetzen» at 07:30 | no alert; the visit is ahead, correct |
+
+- **Effort:** one person has to cancel or move the visit, or close the alert, although she did everything right. False P1 alerts also teach a team to take real ones less seriously.
+- The comment in the code says «that still lie ahead». The rule checks only the day.
+
+**Proposal (rule, no AI):** on «Fortsetzen», a visit whose planned end has passed stays suspended. Visits still ahead or running now come back as today. The answer from §2 point 3 says whether anything is left for today, so a client who still needs care today is not overlooked. The suspended visit can still be moved to later that day (#2759). `cra` confirms the rule.
+
+**Testable criteria (proposal):**
+- [ ] Resumed after the planned end of today's visit: it stays suspended, no alert. Red today.
+- [ ] Resumed before its planned end: it counts again, and an overdue start raises its alert as today.
+- [ ] The visit that stayed suspended can be moved to later today and then counts.
+
+**Placement of AUT-404 and AUT-405 (proposal):** both into PAUSE-ASK, before real persons. They are no reason to hold #2759 or to widen PAUSE-MOVE-F1.
+
+### 4. Other items read
+
+- **SIGN-IN-WAIT (#2745):** merged. The start-page part of AUT-400 is done; the menu part stays open in READ-HONEST-REST. SIGN-IN-WAIT-F1 (draft): supported, above all the visible sign-out on a shared device.
+- **OPS-AGE-HYDRATE, TEAM-DUE-HYDRATE, TEAM-WIDTH-390, SMK-P23-LEFTOVER, TEAM-WIDTH-390-F1:** display and tests, no added step. No finding.
+
+### 5. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-404 | Planning after a pause of four weeks or more; team | No visit on the day of return, no question, no exception. Local run on `7e894dd8` | Rule: ask by the date of the end; «Fortsetzen» names the next visit | L | stage 0; `cra` (rule, interval, H-08, O-5), `uxa` (words) | paused cases with a passed end and no answer, per team, target 0 | medium | none (comment on #2623) |
+| AUT-405 | «Fortsetzen» on the day of return; team and nurse | A visit whose time is over comes back and is at once P1. Local run on `7e894dd8` | Rule: a visit whose planned end has passed stays suspended | L | stage 0; `cra` (rule), `uxa` (words) | P1 alerts for visits that were suspended at their planned time, per team and month, target 0 | medium | none (comment on #2623) |
+
+**Direct-care time:** UNKNOWN for both, because no frequency is known. No estimate.
+
+**Closed:** none. **Advanced:** AUT-400, start-page part merged; AUT-403, first part built in #2759, closes with the merge and PAUSE-ASK.
+
+**Open from earlier:** AUT-403, AUT-402, AUT-401, AUT-400, AUT-395, AUT-393, AUT-392, AUT-391, AUT-388, AUT-387, AUT-386, AUT-384, AUT-380, AUT-353, AUT-352, AUT-345, AUT-344, AUT-339, and the `high` issues #912 (AUT-54), #940 (AUT-61), #1030 (AUT-80), #1235 (AUT-117).
+
+### 6. Stage tracking and map
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. The entry conditions are unchanged (AUT-344, AUT-345, AUT-352).
+- Bottleneck map v8 (review 180) stands; next refresh 2026-12-22. Rank 1 stays documentation per visit (ESTIMATE).
+
 ## 2026-12-17 08:23 CET · aia review 189: SIGN-IN-WAIT (#2745) supported, it meets the start-page part of AUT-400; PAUSE-MOVE supported, but a hospital stay that lasts longer than expected leads to the same trip for nothing: nobody is asked, and the pause cannot be extended (AUT-403, medium, run locally); AUT-398 and AUT-399 closed; no `high` finding
 
 **Read:**
