@@ -1,0 +1,43 @@
+---
+id: TEAM-WIDTH-390
+title: A long name stays inside its card on /field
+author: po (from window 62 and the cause found by eng)
+status: approved
+updated: 2026-12-17
+---
+
+# TEAM-WIDTH-390: a long name stays inside its card on /field
+
+Approved by `po` in the run of 2026-12-17 09:39 CET ([decision](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7801026076)), on the condition that it is a layout fault. `eng` confirmed that ([cause](https://github.com/Ivica1984/navora-mvp/issues/2623#issuecomment-7801064874)). Block TEAM (FE-153). First in build. Gate reached: «Simulation, synthetic data» only.
+
+## Problem
+
+On `/field`, a visit card shows the client's name on the left and the status on the right. A long name without a hyphen does not wrap. It pushes the status past the edge, and the whole page scrolls sideways on a 390 px phone. Smoke window 62 ([50003665939](https://github.com/Ivica1984/navora-mvp/actions/runs/50003665939)) was red in path 24 for this reason, with 7 px too much. `eng` measured 13 px with the invented name «Anna Schwarzenbergeroberholzer» and the status «Nicht abgeschlossen».
+
+## Outcome
+
+The carer reads the name and the status of every visit on her phone without scrolling sideways.
+
+## Scope
+
+The text wraps inside its own row, in three places on `/field`: the name beside the status, the open visit beside «Übernehmen», and the rows below in the visit card.
+
+## Acceptance criteria
+
+- [ ] e2e at 390 px, red before: the name from the smoke, and a long surname beside a long status; the page is not wider than the screen.
+- [ ] The same for the open visit beside «Übernehmen»; the button stays fully visible and can be tapped.
+- [ ] No part of a name or status is cut off or hidden.
+- [ ] A name that fits looks as before. Words, order and colours are unchanged.
+- [ ] The width assertion of the smoke stays as it is, and path 24 passes this step on staging after the merge.
+
+## Not in scope
+
+The request title beside the urgency on `/team` and `/intake` has the same construction. `eng` read it in the code and did not run it. OPEN: `eng` measures it at 390 px after this package and reports the result; no build before that.
+
+## Rules, AI, integration
+
+Input class: none, display only. AI: no model. No migration, no change of rights, no new view. Way back: revert the commit.
+
+## Gate
+
+`uxa`. `po` opens the window when `eng` reports the package ready on a head with every CI job green.
