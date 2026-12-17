@@ -57,6 +57,9 @@ export function unexportedText(n: number | null): string | null {
     : `${n} bestätigte Tage sind noch nicht exportiert. Exportiere ihre Monate und gib die Dateien deiner Arbeitgeberin.`;
 }
 
+/** TEAM-DEGRADE 1 (ADR-265; `eng` wording, gate `uxa`): her count could not be read; not shown when it is missing after her access end. */
+export const UNEXPORTED_NOT_LOADED = "Wie viele bestätigte Tage noch nicht exportiert sind, konnte nicht geladen werden.";
+
 export const VISIT_KINDS = ["travel", "care", "visit_pause"] as const;
 export const OUTSIDE_KINDS = ["team_meeting", "training", "administration", "on_call", "call_out_travel", "other"] as const;
 export const REASON_CODES = ["segment_missing", "time_wrong", "break_missing", "other"] as const;

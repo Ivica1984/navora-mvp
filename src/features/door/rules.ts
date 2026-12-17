@@ -18,6 +18,10 @@ export const ALERT_SOURCE_LABEL: Record<AlertSource, string> = {
   team: "Team",
 };
 
+/** TEAM-DEGRADE 1 (ADR-265): /intake without the list of categories. `eng` wording; `cra` gives the final words. */
+export const ALERT_CATEGORIES_NOT_LOADED =
+  "Sicherheitshinweise können zurzeit nicht erfasst werden, weil die Liste dafür nicht geladen werden konnte.";
+
 export const ALERT_NOTE_MAX = 300;
 export const NOT_RECORDED = "nicht erfasst";
 export const CODE_REFUSED = "Bitte keinen Code erfassen";

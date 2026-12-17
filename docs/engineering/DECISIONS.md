@@ -5559,3 +5559,31 @@ After her own tap on a reload or a link, a line above the tab bar offers «Hier 
 - Two administrators who save the week one after the other: unchanged (out of scope).
 
 **Cost.** None: no extra read. **Way back.** Revert the commit; no migration, no stored data. **AI label:** no model; a fixed rule.
+
+### ADR-265 — TEAM-DEGRADE 1: a list that could not be read says so (PROPOSED, `eng` 2026-12-17, branch `feature/team-degrade-1`; contract `docs/agents/briefs/TEAM-DEGRADE-1.md`, approved by `po` 2026-12-16 23:39; gates `uxa`, `cra`)
+
+**Problem.** After a failed read, `/team`, `/admin`, `/work` and `/intake` looked as if there were nothing to do. One sentence was false: «Niemand in eurem Team kann diese Schicht zurzeit übernehmen.» On `/admin` a recorded contract end could be replaced by mistake (probe #2727, eight of eight cases red).
+
+**Decision.**
+1. **Failed is not empty.** The reads return `null` after an error. Where «none» is a normal answer, they return `{ value, failed }` (`src/lib/read-fact.ts`). The team admissions return the teams that could be read and `incomplete`.
+2. **One box on `/team`** names every missing list, with one «Erneut laden» (UXR-450). The sentence about signals outside the app is a further line in it. `/admin` uses the same box for the leavers and the contracts.
+3. **Open shift:** the card says that the persons could not be loaded. No choice and no take; «Ablehnen» stays. When the persons arrive after the reload, she is preselected as on a first load.
+4. **Contract end on `/admin`:** no control on any row without the contracts. The notice of a save that just worked stays visible.
+5. **`/intake`:** «Erneut laden» reads only the categories, through a server action, not the page. So typed text cannot be lost, also when another read fails at that moment. Categories that were read once stay if a later read fails.
+6. **`/work`:** one line each, without a reload button, because a page read could take away a day she is typing.
+7. **Guard:** `tests/unit/read-honest-guard.test.ts` reads the syntax of every `*queries.ts`. Every place that returns an empty value or null after an error, or goes on, stands in a list with its number and reason. A new place makes the test red.
+
+**Not chosen**
+- A box per list: up to four boxes between the safety signals and the open requests.
+- The error page: it would take away what could be read.
+- A reload of the whole page on `/intake`: another failed read would replace the page and the typed text.
+
+**Access and data.** No right, policy, command, table or audit changes. The new action runs the same read as the page, as the signed-in person.
+
+**Limits**
+- The guard does not see reads outside `*queries.ts`, and it cannot tell whether a page really names a null. Those reasons were checked by hand.
+- On `/team` and `/admin`, «Erneut laden» reads the page. If a main read fails then, the error page appears and typed text is lost, as with the existing reload on `/team`.
+- If her team does not use admissions and that read fails, the box still names the list: the app cannot know.
+- Open, in the list for READ-HONEST-REST: the places named in the contract, and four more that the guard showed (admissions on `/admin`; refused rows, stored proposal and order preview on `/heim`).
+
+**Cost.** No extra read. **Way back.** Revert the commit; no migration, no stored data. **AI label:** no model; a fixed rule.

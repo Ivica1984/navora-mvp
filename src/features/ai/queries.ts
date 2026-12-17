@@ -182,7 +182,7 @@ export type TeamLookbackStopRow = Fn["team_lookback_stops"]["Returns"][number];
 
 /**
  * PLAN3-11 (ADR-149): the stops with at least one open look-back line of the caller's own teams (`team_lookback_stops`,
- * migration 0111). Null when the read failed: `/team` then shows no entry rather than a wrong "0 offen".
+ * migration 0111). Null when the read failed: `/team` and the look-back page then say so (ADR-265).
  */
 export async function getTeamLookbackStops(): Promise<TeamLookbackStopRow[] | null> {
   const { supabase } = await requireUser();

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getStopLookback, getTeamLookbackStops } from "@/features/ai/queries";
-import { LOOKBACK_EXPLANATION, NOT_OPEN_TEXT, fieldLabel, formatDate, linesOfTeams, lookbackCountsText, supersededText } from "@/features/ai/labels";
+import { LOOKBACK_EXPLANATION, LOOKBACK_NOT_LOADED, NOT_OPEN_TEXT, fieldLabel, formatDate, linesOfTeams, lookbackCountsText, supersededText } from "@/features/ai/labels";
+import NotLoaded from "@/components/feedback/NotLoaded";
 import { HydrationGate } from "@/components/layout/hydration-gate";
 
 // PLAN3-11 (ADR-149): the look-back lines of one stop, as the team sees them where it plans. Same reader and line layout
@@ -33,11 +34,16 @@ export default async function TeamLookbackPage({ params }: { params: Promise<{ s
           <p className="text-sm text-secondary" data-testid="lookback-explanation">
             {LOOKBACK_EXPLANATION}
           </p>
-          <p className="mt-1 text-sm font-semibold" data-testid="lookback-open-count">
-            {lookbackCountsText(open, notOpen)}
-          </p>
+          {stops !== null && (
+            <p className="mt-1 text-sm font-semibold" data-testid="lookback-open-count">
+              {lookbackCountsText(open, notOpen)}
+            </p>
+          )}
         </header>
-        {lines.length === 0 ? (
+        {/* TEAM-DEGRADE 1 (ADR-265): her teams on this stop could not be read: no count and never «Keine offenen Werte …». */}
+        {stops === null ? (
+          <NotLoaded testId="lookback-unavailable" lines={[LOOKBACK_NOT_LOADED]} />
+        ) : lines.length === 0 ? (
           <p data-testid="lookback-empty" className="rounded-lg border border-dashed border-stone-300 p-4 text-center text-secondary">
             Keine offenen Werte eures Teams auf der Liste.
           </p>

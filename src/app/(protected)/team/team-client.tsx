@@ -1,5 +1,7 @@
 "use client";
 
+import NotLoaded from "@/components/feedback/NotLoaded";
+import { SIDE_LIST_NAME, teamNoticeLines, type SideList } from "@/features/team/side-lists";
 import AdmissionSection from "./admission-section";
 import { ErrorText } from "./error-text";
 import { SuccessorItems, TeamHandover } from "./contract-end-section";
@@ -112,6 +114,7 @@ export default function TeamClient({
   instruments = [],
   openSuggestions = null,
   lookbackStops = [],
+  missingLists = [],
   shiftOffers = [],
   invoiceDrafts = [],
   teamPrices = [],
@@ -133,8 +136,8 @@ export default function TeamClient({
   runState?: TeamRunState[] | null;
   /** ORD0-3: "Hausärztin/Hausarzt informiert" records of the team's cases. */
   gpNotices?: GpNotice[];
-  /** SIG2-2: per member, whether delivery outside the app is active. */
-  pushStatus?: TeamPushRow[];
+  /** SIG2-2: per member, whether delivery outside the app is active (null: could not be loaded). */
+  pushStatus?: TeamPushRow[] | null;
   /** SIG2-C1 (2): planned visits of the team's next 7 days outside the watched hours (null: could not be loaded). */
   outsideWatched?: OutsideWatchedVisit[] | null;
   /** ADM2-10: the team's admission proposals (empty when team admission is off). */
@@ -152,6 +155,8 @@ export default function TeamClient({
   openSuggestions?: number | null;
   /** PLAN3-11 (ADR-149): stops with open look-back lines of the caller's own teams. */
   lookbackStops?: TeamLookbackStop[];
+  /** TEAM-DEGRADE 1 (UXR-450): the side lists that could not be loaded; one notice names them all. */
+  missingLists?: readonly SideList[];
   /** BK-c2 (ADR-200): the shift-order offers of the caller's teams (`team_order_offers()`). */
   shiftOffers?: TeamShiftOffer[] | null;
   /** BK-f (0156): invoice drafts of the caller's teams (drafts, sent, void after sending, newest refusal). */
@@ -205,10 +210,12 @@ export default function TeamClient({
                       after={run.line && <SignalRunLineView line={run.line} onRetry={() => void run.retry()} retrying={run.retrying} />} />
         {/* PERF1 (CGR-272): where the list would be, on every render while it fails. */}
         {visitAlertsUnavailable ? <HintsUnavailableNotice /> : <VisitAlerts alerts={visitAlerts} openSignals={splitSignals(liveSignals).open} />}
+        {/* UXR-450: one box, below the safety signals and the overdue visits, where the first of these lists stands. */}
+        <NotLoaded testId="side-lists-unavailable" lines={teamNoticeLines(missingLists, pushStatus === null)} />
         <TeamLookback stops={lookbackStops} />
         <SuccessorItems items={successorItems} />
         <TeamHandover leavers={leavers} openReports={leaverReports} />
-        <OutsideDeliveryStatus rows={pushStatus} />
+        <OutsideDeliveryStatus rows={pushStatus ?? []} />
         <OutsideWatchedVisits rows={outsideWatched} />
 
         {/* BK-c2 (ADR-200; template §3): the named person's card first, then by shift start. */}
@@ -1384,7 +1391,7 @@ function TeamLookback({ stops }: { stops: TeamLookbackStop[] }) {
   return (
     <section aria-labelledby="team-lookback-title" className="grid gap-2 rounded-xl border border-stone-200 bg-white p-3">
       <h2 id="team-lookback-title" className="text-base font-bold">
-        Rückblick nach einem Stopp
+        {SIDE_LIST_NAME.lookback}
       </h2>
       <ul className="grid gap-2">
         {entries.map(({ s, e }) => (

@@ -155,6 +155,9 @@ export const RECORD_ACTION_DONE = {
   corrected: "Geändert und bestätigt. Der Wert ist nicht mehr auf der Liste.",
 } as const;
 
+/** TEAM-DEGRADE 1 (ADR-265): /team/rueckblick after a failed read (`eng` wording; gate `uxa`). */
+export const LOOKBACK_NOT_LOADED = "Die Werte eures Teams konnten nicht geladen werden.";
+
 /**
  * AIG1-C2 (c): the look-back page names only actions the product offers: a value leaves the list through the record
  * page's "Erneut bestätigen" or "Ändern", by a member of the visit's team.

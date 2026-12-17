@@ -6,9 +6,11 @@ import { useId, useState } from "react";
 import { convertPartnerRequest, linkReturningReferral, recordPartnerRequest, updateCaseIntake } from "@/features/intake/commands";
 import { linkEffect, linkableLabel } from "@/features/returning/rules";
 import type { IntakeCase, LinkableCase, OpenPartnerRequest } from "@/features/intake/queries";
+import NotLoaded from "@/components/feedback/NotLoaded";
+import { readAlertCategories } from "@/features/door/commands";
 import type { AlertCategory } from "@/features/door/queries";
 import SafetyAlertForm from "@/components/door/SafetyAlertForm";
-import { ACCESS_HELP_TEXT } from "@/features/door/rules";
+import { ACCESS_HELP_TEXT, ALERT_CATEGORIES_NOT_LOADED } from "@/features/door/rules";
 import {
   CANTONS,
   INSURANCE_TYPES,
@@ -31,13 +33,16 @@ import { formatDayLabel, todayInZurich } from "@/features/field/rules";
 
 const field = "min-h-11 w-full min-w-0 rounded-lg border border-stone-300 bg-white px-3";
 
+// One value for every render: a new array each time would look like a new read.
+const NO_CATEGORIES: AlertCategory[] = [];
+
 export default function IntakeClient({
   organizationId,
   regions = [],
   requests,
   cases,
   linkable,
-  alertCategories = [],
+  alertCategories = NO_CATEGORIES,
 }: {
   organizationId: string;
   /** B1.1-1 (ADR-186): the organisation's region list; the region is chosen, never typed. */
@@ -45,22 +50,37 @@ export default function IntakeClient({
   requests: OpenPartnerRequest[];
   cases: IntakeCase[];
   linkable: Record<string, LinkableCase[]>;
-  /** DOOR1-4 (migration 0073): the active safety-alert categories (labels only). */
-  alertCategories?: AlertCategory[];
+  /** DOOR1-4 (migration 0073): the active safety-alert categories (labels only); null: could not be loaded. */
+  alertCategories?: AlertCategory[] | null;
 }) {
+  // TEAM-DEGRADE 1 (ADR-265): the last categories that were read stay when a later read fails, so an open note is not
+  // taken away. «Erneut laden» reads only the categories, never the page: nothing she has typed can be lost by it.
+  const [categories, setCategories] = useState(alertCategories);
+  const [shown, setShown] = useState(alertCategories);
+  if (alertCategories !== shown) {
+    setShown(alertCategories);
+    if (alertCategories !== null) setCategories(alertCategories);
+  }
   return (
     <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <NewRequestForm organizationId={organizationId} regions={regions} />
       <div className="grid content-start gap-6">
       <section aria-label="Fälle in Aufnahme" className="grid content-start gap-3">
         <h2 className="text-lg font-bold">Fälle in Aufnahme ({cases.length})</h2>
+        {categories === null && (
+          <NotLoaded testId="alert-categories-unavailable" lines={[ALERT_CATEGORIES_NOT_LOADED]}
+            onReload={async () => {
+              const read = await readAlertCategories().catch(() => null); // no answer: the line stays
+              if (read !== null) setCategories(read);
+            }} />
+        )}
         {cases.length === 0 && (
           <p className="rounded-xl border border-dashed border-emerald-900/20 bg-white/70 p-4 text-sm">Keine unvollständigen Fälle.</p>
         )}
         <ul className="grid gap-3">
           {cases.map((c) => (
             <li key={c.case_id}>
-              <IntakeCaseCard intakeCase={c} alertCategories={alertCategories} />
+              <IntakeCaseCard intakeCase={c} alertCategories={categories ?? []} />
             </li>
           ))}
         </ul>

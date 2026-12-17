@@ -11,8 +11,9 @@ import { useState, useTransition } from "react";
 import { prepareMemberAccessEnd } from "@/features/admin/commands";
 import { unexportedDaysText, unexportedEndPrompt } from "@/features/admin/rules";
 import { setMemberContractEnd } from "@/features/contract-end/commands";
-import { confirmShiftsSentence, contractEndLine, contractEndNotice, dayLabel, shiftLabel, type AffectedShift, type Contract, type Leaver } from "@/features/contract-end/rules";
+import { confirmShiftsSentence, CONTRACT_END_NOT_LOADED, contractEndLine, contractEndNotice, dayLabel, shiftLabel, type AffectedShift, type Contract, type Leaver } from "@/features/contract-end/rules";
 import type { LeaverOpenReport } from "@/features/contract-end/queries";
+import { SIDE_LIST_NAME } from "@/features/team/side-lists";
 import { LeaverEntry } from "../team/contract-end-section";
 import { CONTRACT_END_REMOVE_CONSEQUENCE } from "@/features/admin/confirm-texts";
 import ConfirmStep from "./confirm-step";
@@ -22,8 +23,11 @@ const button = "min-h-10 rounded-lg bg-emerald-800 px-3 text-sm font-bold text-w
 const secondary = "min-h-10 rounded-lg border border-stone-400 bg-white px-3 text-sm font-semibold";
 
 
-export function ContractEndControl({ userId, contract, today, enabled }: {
-  userId: string; contract: Contract | undefined; today: string; enabled: boolean;
+export function ContractEndControl({ userId, contract, unavailable = false, today, enabled: allowed }: {
+  userId: string; contract: Contract | undefined;
+  /** TEAM-DEGRADE 1 (ADR-265): the contracts could not be read. No control then: a recorded date could be replaced by mistake. */
+  unavailable?: boolean;
+  today: string; enabled: boolean;
 }) {
   // UX2-23 (ADR-124): "Vertragsende entfernen" asks once ("confirm-remove"); "Abbrechen" changes nothing.
   const [mode, setMode] = useState<"idle" | "edit" | "confirm-remove" | "confirm-shifts">("idle");
@@ -32,7 +36,8 @@ export function ContractEndControl({ userId, contract, today, enabled }: {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const line = contractEndLine(contract, today);
+  const enabled = allowed && !unavailable;
+  const line = unavailable ? CONTRACT_END_NOT_LOADED : contractEndLine(contract, today);
   const save = (endDate: string | null, confirmed?: AffectedShift[]) => start(async () => {
     setError(null);
     setNotice(null);
@@ -87,7 +92,7 @@ export function ContractEndControl({ userId, contract, today, enabled }: {
           />
         </div>
       )}
-      {mode === "edit" && (
+      {!unavailable && mode === "edit" && (
         <form method="post" aria-label="Vertragsende erfassen" className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
           e.preventDefault();
           save(String(new FormData(e.currentTarget).get("end") ?? ""));
@@ -113,8 +118,8 @@ export function ContractEndControl({ userId, contract, today, enabled }: {
 export function AdminHandover({ leavers, openReports }: { leavers: Leaver[]; openReports: Record<string, LeaverOpenReport[]> }) {
   if (leavers.length === 0) return null;
   return (
-    <section aria-label="Austritte in den nächsten 14 Tagen" className="grid gap-3 rounded-2xl border border-stone-200 bg-white p-5">
-      <h3 className="text-lg font-bold">Austritte in den nächsten 14 Tagen</h3>
+    <section aria-label={SIDE_LIST_NAME.leavers} className="grid gap-3 rounded-2xl border border-stone-200 bg-white p-5">
+      <h3 className="text-lg font-bold">{SIDE_LIST_NAME.leavers}</h3>
       <ul className="grid gap-3">
         {leavers.map((l) => (
           <LeaverEntry key={l.user_id} leaver={l} reports={openReports[l.user_id]}>

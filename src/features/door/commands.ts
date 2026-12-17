@@ -8,6 +8,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import type { CommandResult } from "@/lib/commands/result";
 import { errorFields, logEvent } from "@/lib/log";
+import { getActiveAlertCategories, type AlertCategory } from "./queries";
 import { ALERT_NOTE_MAX, ALERT_SOURCES, ALERT_VALUES, CODE_REFUSED, alertValueError } from "./rules";
 
 const schema = z.object({
@@ -19,6 +20,14 @@ const schema = z.object({
   refusesCodes: z.boolean(),
   idempotencyKey: z.uuid(),
 });
+
+/**
+ * TEAM-DEGRADE 1 (ADR-265): «Erneut laden» on /intake reads the categories alone, as the signed-in person and with the same
+ * read as the page (labels only). Writes nothing and renders no page. null = could not be read.
+ */
+export async function readAlertCategories(): Promise<AlertCategory[] | null> {
+  return getActiveAlertCategories();
+}
 
 export async function recordSafetyAlertValue(input: unknown): Promise<CommandResult> {
   const p = schema.safeParse(input);

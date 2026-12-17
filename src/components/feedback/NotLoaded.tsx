@@ -3,6 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 
+/** One line of the notice: what is missing, and where useful a second, lighter sentence that says what that means. */
+export type NoticeLine = { text: string; hint?: string };
+
 /** The one label for reading a page again (same words as VISIT_ALERTS_RELOAD_LABEL; a unit test keeps them equal). */
 export const NOT_LOADED_RELOAD_LABEL = "Erneut laden";
 
@@ -10,10 +13,13 @@ export const NOT_LOADED_RELOAD_LABEL = "Erneut laden";
 // content could not be read. One line per failed read, one button for all of them. The text is the live region, the button
 // sits outside it (UXR-276). While it reads, the button stays focusable (aria-disabled, not disabled), so a second failure
 // does not throw the keyboard focus away.
-export default function NotLoaded({ lines, testId, reload = true }: {
-  lines: readonly string[]; testId: string;
+// TEAM-DEGRADE 1 (ADR-265): also for a list that could not be read, so it never looks like «nothing to do».
+export default function NotLoaded({ lines, testId, reload = true, onReload }: {
+  lines: readonly (string | NoticeLine)[]; testId: string;
   /** false: say it, but offer no reload (she is typing in a form on this page that a reload could take away). */
   reload?: boolean;
+  /** Reads only what is missing instead of the whole page, where a page read could take away typed text (/intake). */
+  onReload?: () => Promise<void>;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -21,11 +27,19 @@ export default function NotLoaded({ lines, testId, reload = true }: {
   return (
     <div data-testid={testId} data-tone="warning" className="grid justify-items-start gap-2 rounded-xl border border-amber-600 bg-amber-50 p-3 text-sm text-amber-900">
       <div role="status" className="grid gap-1">
-        {lines.map((line) => <p key={line} className="font-semibold">{line}</p>)}
+        {lines.map((l) => (typeof l === "string" ? { text: l } : l) as NoticeLine).map((line) => (
+          <div key={line.text}>
+            <p className="font-semibold">{line.text}</p>
+            {line.hint && <p>{line.hint}</p>}
+          </div>
+        ))}
       </div>
       {reload && (
         <button type="button" aria-disabled={pending || undefined} aria-busy={pending || undefined}
-          onClick={() => { if (!pending) startTransition(() => router.refresh()); }}
+          onClick={() => {
+            if (pending) return;
+            startTransition(onReload ?? (() => router.refresh())); // FIELD-57014a user-reload: the person asks for it, no write
+          }}
           className="inline-flex min-h-11 items-center rounded-lg border border-amber-700 bg-white px-3 font-semibold text-amber-900 aria-disabled:opacity-60">
           {NOT_LOADED_RELOAD_LABEL}
         </button>

@@ -18,7 +18,7 @@ export default async function WorkPage({ searchParams }: PageProps<"/work">) {
     ? await Promise.all([getMyWorkingDay(day), getMyWorkingDayVersions(day)])
     : [[], []];
   // WORK1-C3 (d): her own count of confirmed days not yet exported (only after the information text).
-  const unexported = notice?.acknowledged ? await getMyUnexportedDays() : null;
+  const unexported = notice?.acknowledged ? await getMyUnexportedDays() : { value: null, failed: false };
   // ADM2-14 (a): from 14 days before her recorded contract end, the date her access ends (export reminder).
   const contractEnd = await getMyContractEnd();
   return (
@@ -31,8 +31,10 @@ export default async function WorkPage({ searchParams }: PageProps<"/work">) {
       acknowledged={notice === null ? null : notice.acknowledged}
       proposal={proposal}
       versions={versions}
-      unexported={unexported}
-      contractEnd={contractEnd}
+      unexported={unexported.value}
+      unexportedFailed={unexported.failed}
+      contractEnd={contractEnd.value}
+      contractEndFailed={contractEnd.failed}
     />
   );
 }

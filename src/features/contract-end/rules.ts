@@ -193,6 +193,11 @@ export function successorLine(i: SuccessorItem): string {
 }
 
 // ADM2-14 (a): her own notice ----------------------------------------------------------------------------------------------------
+/** TEAM-DEGRADE 1 (ADR-265; `eng` wording, gates `uxa` and `cra`): the contracts or her own contract end could not be read. */
+export const CONTRACTS_NOT_LOADED = "Vertragsenden konnten nicht geladen werden. Ein Zugang kann beendet sein, ohne dass es hier steht.";
+export const CONTRACT_END_NOT_LOADED = "Das Vertragsende konnte nicht geladen werden.";
+export const MY_CONTRACT_END_NOT_LOADED = "Ob dein Vertrag bald endet, konnte nicht geladen werden.";
+
 export type MyContractEnd = { end_date: string; access_ends_on: string };
 
 export function readMyContractEnd(raw: unknown): MyContractEnd | null {

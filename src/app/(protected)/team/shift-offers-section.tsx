@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { TeamShiftOffer } from "@/features/orders/team-queries";
+import NotLoaded from "@/components/feedback/NotLoaded";
 import { PAGE_LABEL } from "@/lib/auth/nav";
 import {
   ACK_FINAL_LINE,
@@ -111,7 +112,11 @@ function ShiftOfferCard({ offer, onNotice, guard }: { offer: TeamShiftOffer; onN
   const { row, view } = offer;
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [chosen, setChosen] = useState<string | null>(view.kind === "offer" ? view.preselected : null);
+  const [picked, setPicked] = useState<string | null>(null);
+  // Until she picks, the preselected person counts, also when the persons arrive only after «Erneut laden» (ADR-265). A
+  // person she picked who is no longer listed is never replaced by another one: she picks again.
+  const chosen = view.kind !== "offer" ? null
+    : picked === null ? view.preselected : view.candidates.some((c) => c.userId === picked) ? picked : null;
   const [step, setStep] = useState<"cannot" | "decline" | null>(null);
 
   async function run(op: ShiftOfferOp, call: () => Promise<OfferCommandResult>) {
@@ -218,17 +223,18 @@ function ShiftOfferCard({ offer, onNotice, guard }: { offer: TeamShiftOffer; onN
       {facts}
       {view.reasonLine && <p data-testid="shift-offer-reasons" className="text-sm text-secondary">{view.reasonLine}</p>}
       <p data-testid="shift-offer-broadcast">{view.broadcast}</p>
-      <fieldset className="grid gap-1" aria-describedby={view.callerNotFree ? `${groupId}-self` : undefined}>
+      {view.candidatesLine && <NotLoaded testId="shift-offer-candidates-failed" lines={[view.candidatesLine]} />}
+      {!view.candidatesLine && <fieldset className="grid gap-1" aria-describedby={view.callerNotFree ? `${groupId}-self` : undefined}>
         <legend className="font-semibold">Wählt, wer geht</legend>
         {view.callerNotFree && <p id={`${groupId}-self`} data-testid="shift-offer-self-not-free" className="text-sm">{view.callerNotFree}</p>}
         {view.nobodyLine && <p data-testid="shift-offer-nobody" className="text-sm">{view.nobodyLine}</p>}
         {view.candidates.map((c) => (
           <label key={c.userId} className="flex min-h-11 items-center gap-2">
-            <input type="radio" name={groupId} value={c.userId} checked={chosen === c.userId} onChange={() => setChosen(c.userId)} />
+            <input type="radio" name={groupId} value={c.userId} checked={chosen === c.userId} onChange={() => setPicked(c.userId)} />
             {c.label}
           </label>
         ))}
-      </fieldset>
+      </fieldset>}
       <WriteCommittedLine guard={guard} />
       {error && <p role="alert" data-testid="shift-offer-error" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm font-semibold text-rose-800">{error}</p>}
       {step === "decline" ? (

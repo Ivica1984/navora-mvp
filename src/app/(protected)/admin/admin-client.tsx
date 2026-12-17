@@ -24,7 +24,9 @@ import type { AdminPush } from "@/features/push/queries";
 import OutsideDelivery from "./outside-section";
 import AdmissionAdmin from "./admission-section";
 import { AdminHandover, ContractEndControl } from "./contract-end-section";
-import type { Contract, Leaver } from "@/features/contract-end/rules";
+import { CONTRACTS_NOT_LOADED, type Contract, type Leaver } from "@/features/contract-end/rules";
+import NotLoaded from "@/components/feedback/NotLoaded";
+import { sideListLines } from "@/features/team/side-lists";
 import type { LeaverOpenReport } from "@/features/contract-end/queries";
 import { membersWithoutQualification, type AdminAdmissions } from "@/features/admission/rules";
 import EvaluatorHealthNotice from "@/components/signals/EvaluatorHealth";
@@ -67,10 +69,10 @@ const text = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
 export default function AdminClient({ data, push = null, evaluator = [], outsideWatched = [], admissions = null, contracts = {}, leavers = [], leaverReports = {}, today = "" }: {
   data: AdminData | null; push?: AdminPush | null; evaluator?: EvaluatorOrgState[] | null;
-  /** ADM2-11: the current contract per member (end date). */
-  contracts?: Record<string, Contract>;
-  /** ADM2-12: leavers of the next 14 days. */
-  leavers?: Leaver[];
+  /** ADM2-11: the current contract per member (end date); null: could not be loaded. */
+  contracts?: Record<string, Contract> | null;
+  /** ADM2-12: leavers of the next 14 days; null: could not be loaded. */
+  leavers?: Leaver[] | null;
   /** ADM2-12 with RLS4-C2: the open reports of those leavers only (no other member's list is loaded). */
   leaverReports?: Record<string, LeaverOpenReport[]>;
   /** The Zurich calendar day (YYYY-MM-DD). */
@@ -93,7 +95,9 @@ export default function AdminClient({ data, push = null, evaluator = [], outside
           </p>
         ) : (
           <>
-            <AdminHandover leavers={leavers} openReports={leaverReports} />
+            {/* TEAM-DEGRADE 1 (ADR-265): one box with one button, where the leavers stand. */}
+            <NotLoaded testId="admin-lists-unavailable" lines={[...(leavers === null ? sideListLines(["leavers"]) : []), ...(contracts === null ? [CONTRACTS_NOT_LOADED] : [])]} />
+            <AdminHandover leavers={leavers ?? []} openReports={leaverReports} />
             <Members data={data} contracts={contracts} today={today} admissionOn={admissions?.enabled === true} />
             {admissions && <AdmissionAdmin organizationId={data.organizationId} admissions={admissions} missing={membersWithoutQualification(data.members)} />}
             <Invitations data={data} />
@@ -123,7 +127,7 @@ type TeamEntry = { team_id: string; team: string; qualification: string | null }
 const teamsOf = (m: AdminMember): TeamEntry[] => (Array.isArray(m.teams) ? (m.teams as TeamEntry[]) : []);
 
 // Members -------------------------------------------------------------------------------------------------------
-type ContractProps = { contracts: Record<string, Contract>; today: string; admissionOn: boolean };
+type ContractProps = { contracts: Record<string, Contract> | null; today: string; admissionOn: boolean };
 
 function Members({ data, ...contract }: { data: AdminData } & ContractProps) {
   return (
@@ -157,7 +161,7 @@ function MemberRow({ member, data, contracts, today, admissionOn }: { member: Ad
       </ul>
       {released && <p role="status" data-testid="released-visits" className="text-sm font-semibold text-amber-900">{released}</p>}
       <MemberAccess member={member} data={data} />
-      <ContractEndControl userId={member.user_id} contract={contracts[member.user_id]} today={today}
+      <ContractEndControl userId={member.user_id} contract={contracts?.[member.user_id]} unavailable={contracts === null} today={today}
         enabled={admissionOn && !data.access[member.user_id]?.ended} />
       {mode === "idle" && (
         <div className="flex flex-wrap gap-2">
