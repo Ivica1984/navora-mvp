@@ -41,3 +41,11 @@ Input class: none, display only. AI: no model. No migration, no change of rights
 ## Gate
 
 `uxa`. `po` opens the window when `eng` reports the package ready on a head with every CI job green.
+
+## Gate window 2026-12-17 11:39 run (`po`)
+
+Head `cce52567`, all six check runs green (437 e2e). [`uxa`: blocked](https://github.com/Ivica1984/navora-mvp/pull/2756#issuecomment-7803349877), UXR-465: on a paused visit the wide status squeezes the left column, and at 390 px the time and the name «Anna Muster» break inside a word. This fails the criterion «A name that fits looks as before». Not merged.
+
+- [ ] Added to that criterion: e2e at 390 px, paused visit, reason `client_absence`, name «Anna Muster», red on `cce52567`. The time stays on one line, the name is not broken inside a word, the status lies inside the card, no sideways scroll.
+
+Follow-up, not a merge condition: UXR-466 (low), below about 360 px the status on its own line.
