@@ -50,6 +50,9 @@
 // replaced while the paths ran (start time of the process on /api/version: STARTED_BEFORE, STARTED_AFTER, and
 // STARTED_END after a rerun). It only names: `verdict()` does not know these values, so no state, rerun, full or exit
 // code can depend on them. An unreadable value is said as such, never as «no restart».
+// SMK-MORNING: after a merge, HOURS_OPEN=no means the waits for `ci`, Render and the host lasted until 13:00, so the
+// paths were not started: own state `not-run-hours`, job failure, never green, never full. Any other value changes
+// nothing: if the step that writes it did not run, the paths did not run either and the verdict is `red` as before.
 import { appendFileSync, readFileSync } from "node:fs";
 
 export const LAST_RUN = "test-results/staging-smoke/.last-run.json";
@@ -165,11 +168,11 @@ const list = (v) => (Array.isArray(v) ? v : String(v ?? "").split(",")).map((x) 
 /**
  * @param {{ paths: string, rerun?: string, before?: string, after?: string, failed?: number | string | null,
  *           missing?: string | string[], skipped?: string | string[], outside?: string | string[],
- *           selected?: string | string[], hostReady?: string | null, hostBad?: string | string[]}} input
+ *           selected?: string | string[], hostReady?: string | null, hostBad?: string | string[], hoursOpen?: string}} input
  *   missing: secret names of an unmet precondition; skipped: the path labels that therefore did not run;
  *   selected: STG-SMK-SELECT, the path labels of a manual selection (empty = every path).
  * @returns {{ green: boolean, rerun: boolean, full: boolean,
- *             state: "green" | "green-selected" | "red" | "precondition-missing" | "not-run-window" | "host-not-ready",
+ *             state: "green" | "green-selected" | "red" | "precondition-missing" | "not-run-window" | "host-not-ready" | "not-run-hours",
  *             message: string }}
  */
 export function verdict(input) {
@@ -181,6 +184,15 @@ export function verdict(input) {
       full: false,
       state: "host-not-ready",
       message: `Host nicht bereit (pg_cron auf navora-staging): keine Klickpfade gelaufen, kein R6-Fenster, kein Liefernachweis${bad.length ? `; schlechte Minuten UTC: ${bad.join(", ")}` : ""}. Not a product or test finding; the next smoke in a quiet window decides.`,
+    };
+  }
+  if (input?.hoursOpen === "no") {
+    return {
+      green: false,
+      rerun: false,
+      full: false,
+      state: "not-run-hours",
+      message: "Nicht gelaufen (Uhrzeit): Als die Klickpfade hätten starten können, war es nicht mehr zwischen 06:00 und 13:00 (Europe/Zurich). Kein Klickpfad ist gelaufen; kein Liefernachweis, kein R6-Fenster. Not a product or test finding; the next morning run covers it.",
     };
   }
   const v = decideState(input);
@@ -262,6 +274,7 @@ function main(args) {
     // SMK-HOST-READY: absent env = no host input (table unchanged); present but empty = output missing = not ready.
     hostReady: e.HOST_READY,
     hostBad: e.HOST_BAD ?? "",
+    hoursOpen: e.HOURS_OPEN ?? "",
   });
   const full = v.full ? "yes" : "no";
   const rerunPaths = list(e.RERUN_PATHS ?? "");

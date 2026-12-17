@@ -32,15 +32,16 @@ const run = (
 });
 
 describe("SMK-WINDOW (iii): daily duty decides «already done today»", () => {
-  it("hours are 02:20–18:00 Zurich", () => {
-    expect([DAY_FROM_MINUTE, DAY_TO_MINUTE]).toEqual([140, 1080]);
-    expect(decideDaily({ nowMs: at("02:19"), head, runs: [] }).action).toBe("outside-hours");
-    expect(decideDaily({ nowMs: at("18:01"), head, runs: [] }).action).toBe("outside-hours");
-    expect(decideDaily({ nowMs: at("02:20"), head, runs: [] }).action).toBe("push");
-    expect(decideDaily({ nowMs: at("18:00"), head, runs: [] }).action).toBe("push");
+  // SMK-MORNING (trial, `po` 2026-12-17 23:39): the duty keeps to the hours of a start after a merge (before: 02:20–18:00).
+  it("hours are 06:00–12:59 Zurich (SMK-MORNING)", () => {
+    expect([DAY_FROM_MINUTE, DAY_TO_MINUTE]).toEqual([360, 779]);
+    expect(decideDaily({ nowMs: at("05:59"), head, runs: [] }).action).toBe("outside-hours");
+    expect(decideDaily({ nowMs: at("13:00"), head, runs: [] }).action).toBe("outside-hours");
+    expect(decideDaily({ nowMs: at("06:00"), head, runs: [] }).action).toBe("push");
+    expect(decideDaily({ nowMs: at("12:59"), head, runs: [] }).action).toBe("push");
   });
   it("no run today on the head → push the dated branch", () => {
-    const d = decideDaily({ nowMs: at("05:10"), head, runs: [] });
+    const d = decideDaily({ nowMs: at("06:10"), head, runs: [] });
     expect(d).toMatchObject({ action: "push", day: "2026-12-11", branch: "staging-smoke/daily-2026-12-11" });
     expect(dailyBranch("2026-12-11")).toBe("staging-smoke/daily-2026-12-11");
   });
@@ -73,7 +74,7 @@ describe("SMK-WINDOW (iii): daily duty decides «already done today»", () => {
   });
   it("a run on the head still in progress today → running (wait, no second push)", () => {
     const runs = [run(10, head, "2026-12-11T05:04:00+01:00", "in_progress", null)];
-    expect(decideDaily({ nowMs: at("05:10"), head, runs })).toMatchObject({ action: "running", runId: 10 });
+    expect(decideDaily({ nowMs: at("06:10"), head, runs })).toMatchObject({ action: "running", runId: 10 });
   });
   it("fail closed: unreadable head, runs or jobs → unknown, never push", () => {
     expect(decideDaily({ nowMs: at("09:00"), head: "", runs: [] }).action).toBe("unknown");
@@ -82,8 +83,8 @@ describe("SMK-WINDOW (iii): daily duty decides «already done today»", () => {
     expect(decideDaily({ nowMs: at("09:00"), head, runs }).action).toBe("unknown");
   });
   it("summer time: the day and hours follow Europe/Zurich (UTC+2)", () => {
-    expect(decideDaily({ nowMs: Date.parse("2026-07-01T00:25:00Z"), head, runs: [] }).action).toBe("push"); // 02:25 Zurich
-    expect(decideDaily({ nowMs: Date.parse("2026-07-01T00:15:00Z"), head, runs: [] }).action).toBe("outside-hours");
+    expect(decideDaily({ nowMs: Date.parse("2026-07-01T04:05:00Z"), head, runs: [] }).action).toBe("push"); // 06:05 Zurich
+    expect(decideDaily({ nowMs: Date.parse("2026-07-01T03:55:00Z"), head, runs: [] }).action).toBe("outside-hours"); // 05:55
   });
 });
 
