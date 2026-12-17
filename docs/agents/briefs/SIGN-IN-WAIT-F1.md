@@ -8,7 +8,7 @@ updated: 2026-12-17
 
 # SIGN-IN-WAIT-F1: the page after the sign-in shows that a sign-out is running, and names another way
 
-Approved by `po` in the run of 2026-12-17 16:39 CET (draft of 09:39). Follow-up to [SIGN-IN-WAIT](SIGN-IN-WAIT.md) (#2745, `2e933e83`), from [`uxa`](https://github.com/Ivica1984/navora-mvp/pull/2745#issuecomment-7799013244) and [`cra`](https://github.com/Ivica1984/navora-mvp/pull/2745#issuecomment-7798989607). Block TEAM (FE-153), before real persons. **Build starts after [QUEUE-READ](QUEUE-READ.md) is merged** (changed 2026-12-17 18:39; before: after FIELD-DEGRADE-1). Gate reached: «Simulation, synthetic data» only.
+Approved by `po` in the run of 2026-12-17 16:39 CET (draft of 09:39). Follow-up to [SIGN-IN-WAIT](SIGN-IN-WAIT.md) (#2745, `2e933e83`), from [`uxa`](https://github.com/Ivica1984/navora-mvp/pull/2745#issuecomment-7799013244) and [`cra`](https://github.com/Ivica1984/navora-mvp/pull/2745#issuecomment-7798989607). Block TEAM (FE-153), before real persons. **Build starts after [SMK-MORNING](SMK-MORNING.md)** (changed 2026-12-17 23:39; before: after QUEUE-READ). Gate reached: «Simulation, synthetic data» only.
 
 ## Problem
 
@@ -24,7 +24,7 @@ Everybody who signs in, first of all the nurse on a shared device. She always kn
 ## Acceptance criteria
 
 - [ ] e2e, red before: the role read hangs, she taps «Erneut laden», then «Abmelden». The button says at once «Abmeldung läuft …», and `/login` opens within 2 s.
-- [ ] If the sign-out itself fails, the page says that she is still signed in. It never looks like signed out.
+- [ ] ~~If the sign-out itself fails, the page says that she is still signed in. It never looks like signed out.~~ Replaced 2026-12-17 23:39, see the amendment below.
 - [ ] After a sign-out, the late answer of the first request does not bring her back into the app or show any of her data.
 - [ ] After about 3 s of waiting, one line outside the alert says how long it can take. It is gone afterwards.
 - [ ] After a full load of `/start`, the heading has the focus.
@@ -55,3 +55,19 @@ Can the sign-out leave while the other request still runs? `eng` found on window
 ## Vision check (FE-070 (7), short)
 
 A shared tablet is normal in a team and on a ward. She puts it down without doubt and without calling anybody. No step, role or approval is added.
+
+## PO amendment 2026-12-17 23:39
+
+On the [contract input of `eng`](../../engineering/probes/SIGN-IN-WAIT-F1_CONTRACT_INPUT.md). **The way is agreed:** «Abmelden» on `/start` becomes an ordinary form, the server waits about 1.5 s for Supabase (technical value), and the 2 s stay.
+
+**The old criterion was wrong.** It wanted the page to say «still signed in» after every failure. In most failures this device is in fact signed out. `po` read that in the source of the installed library (`@supabase/auth-js` 2.118.0): on an error other than 401, 403 or 404 it still removes the session from this device and then returns the error. The new criteria:
+
+- [ ] After «Abmelden» this device is signed out, also if Supabase answers with an error or not at all.
+- [ ] If the end of her session on the server was not confirmed, `/login` says so in one line, and the app log names it without an id.
+- [ ] If the app itself does not answer, the page says that she is still signed in. It never looks like signed out.
+- [ ] A late answer that carries a renewed session cookie does not sign her in again. Own test.
+- [ ] A form of another site cannot sign her out. Own test.
+
+**Added to the gates:** `uxa` decides the words of the line on `/login`. `cra` answers the question of `eng`: is that line enough for the simulation, or must the app try again later to end the session on the server?
+
+**«Abmelden» ends her session on all her devices: it stays so in this package.** That is today's behaviour. It protects her if a device is lost, but signing out on the ward tablet also signs her out on her own phone, where typed text can be lost (CGR-404). Changing it is a decision about access security, not a detail of this package. Named **SIGN-OUT-SCOPE**: OPEN, before real persons, with `cra`, `uxa` and `lca`.
