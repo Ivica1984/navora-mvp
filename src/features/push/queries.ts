@@ -31,13 +31,13 @@ export async function getMyPushState(): Promise<MyPushState> {
 
 export type TeamPushRow = { team_id: string; team_name: string; user_id: string; member_name: string; active: boolean };
 
-/** SIG2-2: per member of the caller's teams, active / not active. */
-export async function getTeamPushStatus(): Promise<TeamPushRow[]> {
+/** SIG2-2: per member of the caller's teams, active / not active. null = could not be read (ADR-265). */
+export async function getTeamPushStatus(): Promise<TeamPushRow[] | null> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.rpc("team_push_status");
   if (error) {
     logEvent("error", "push.team_status_failed", errorFields(error));
-    return [];
+    return null;
   }
   return (data ?? []) as TeamPushRow[];
 }

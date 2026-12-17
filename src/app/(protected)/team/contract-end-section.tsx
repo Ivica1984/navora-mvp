@@ -10,6 +10,7 @@ import {
   CASE_ROLE_LABEL, VISIT_ROLE_LABEL, caseRefLabel, continuityAnchorId, dayLabel, leaverHeadline, successorLine, successorTitle,
   type Leaver, type SuccessorItem,
 } from "@/features/contract-end/rules";
+import { SIDE_LIST_NAME } from "@/features/team/side-lists";
 import type { MouseEvent, ReactNode } from "react";
 import type { LeaverOpenReport } from "@/features/contract-end/queries";
 
@@ -27,8 +28,8 @@ function openCase(e: MouseEvent<HTMLAnchorElement>, caseId: string) {
 export function SuccessorItems({ items }: { items: SuccessorItem[] }) {
   if (items.length === 0) return null;
   return (
-    <section aria-label="Offene Verantwortung nach Austritt" className="grid gap-2 rounded-2xl border-2 border-amber-500 bg-amber-50 p-4">
-      <h2 className="font-bold">Offene Verantwortung nach Austritt</h2>
+    <section aria-label={SIDE_LIST_NAME.successors} className="grid gap-2 rounded-2xl border-2 border-amber-500 bg-amber-50 p-4">
+      <h2 className="font-bold">{SIDE_LIST_NAME.successors}</h2>
       <ul className="grid gap-2">
         {items.map((i) => (
           <li key={`${i.case_id}:${i.role}`} data-testid="successor-item" className="grid gap-1 rounded-xl border border-amber-300 bg-white p-3">
@@ -53,8 +54,8 @@ export function SuccessorItems({ items }: { items: SuccessorItem[] }) {
 export function TeamHandover({ leavers, openReports }: { leavers: Leaver[]; openReports: Record<string, LeaverOpenReport[]> }) {
   if (leavers.length === 0) return null;
   return (
-    <section aria-label="Austritte in den nächsten 14 Tagen" className="grid gap-2 rounded-2xl border border-stone-300 bg-white p-4">
-      <h2 className="font-bold">Austritte in den nächsten 14 Tagen</h2>
+    <section aria-label={SIDE_LIST_NAME.leavers} className="grid gap-2 rounded-2xl border border-stone-300 bg-white p-4">
+      <h2 className="font-bold">{SIDE_LIST_NAME.leavers}</h2>
       <ul className="grid gap-3">
         {leavers.map((l) => <LeaverEntry key={l.user_id} leaver={l} reports={openReports[l.user_id]} />)}
       </ul>

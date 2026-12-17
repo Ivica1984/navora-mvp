@@ -6,6 +6,7 @@ import "server-only";
 
 import { requireUser } from "@/lib/auth/session";
 import { errorFields, logEvent } from "@/lib/log";
+import { FACT_FAILED, type ReadFact } from "@/lib/read-fact";
 import type { ConfirmedEntry, ProposalRow } from "./rules";
 
 export type NoticeState = { textVersion: string; acknowledged: boolean };
@@ -64,13 +65,13 @@ export async function getMyWorkingDayVersions(day: string): Promise<DayVersion[]
   }));
 }
 
-/** WORK1-C3 (d), migration 0083: her own number of confirmed days not yet exported (null after her access end). */
-export async function getMyUnexportedDays(): Promise<number | null> {
+/** WORK1-C3 (d), migration 0083: her own number of confirmed days not yet exported (value null after her access end). */
+export async function getMyUnexportedDays(): Promise<ReadFact<number>> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.rpc("my_unexported_working_days");
   if (error) {
     logEvent("error", "work.unexported_failed", errorFields(error));
-    return null;
+    return FACT_FAILED;
   }
-  return typeof data === "number" ? data : null;
+  return { value: typeof data === "number" ? data : null, failed: false };
 }

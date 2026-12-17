@@ -24,13 +24,14 @@ export default async function AdminPage() {
   // ADM2-1/-6/-9: team admission switch, "Vertrag erfassen" and every admission of the organisation.
   const admissions = data ? await getAdminAdmissions(data.organizationId) : null;
   // ADM2-11 / ADM2-12: the recorded contract per member and the leavers of the next 14 days.
-  const contracts = data ? await getAdminContracts(data.organizationId) : {};
+  const contracts = data ? await getAdminContracts(data.organizationId) : {}; // null = could not be read (ADR-265)
   const leavers = data ? await getContractEndHandover() : [];
   // ADM2-12 with RLS4-C2: the open reports of these leavers only (no other member's list is loaded with the page).
-  const leaverReports = data ? await getLeaverOpenReports(leavers) : {};
+  const leaverReports = data ? await getLeaverOpenReports(leavers ?? []) : {};
   const today = todayInZurich();
-  // ADM2-13: an access her contract end ended shows as ended ("Vertragsende") and can be restored.
-  const shown = data ? { ...data, access: withContractEnds(data.access, contracts, data.lastAccessEventAt, today) } : null;
+  // ADM2-13: an access her contract end ended shows as ended ("Vertragsende") and can be restored. Without the contracts this cannot be
+  // known: the page then says so, and the database still refuses her.
+  const shown = data ? { ...data, access: withContractEnds(data.access, contracts ?? {}, data.lastAccessEventAt, today) } : null;
   return (
     <AdminClient data={shown} push={push} evaluator={evaluator} outsideWatched={outsideWatched} admissions={admissions}
       contracts={contracts} leavers={leavers} leaverReports={leaverReports} today={today} />

@@ -14,6 +14,7 @@ import { getAssessmentInstruments, getTeamCaseAssessments } from "@/features/ass
 import { getOpenSuggestionCount, getTeamLookbackStops, toTeamLookbackStops } from "@/features/ai/queries";
 import { getTeamShiftOffers } from "@/features/orders/team-queries";
 import { getMyTeamInvoiceDrafts, getMyTeamPrices } from "@/features/invoices/queries";
+import type { SideList } from "@/features/team/side-lists";
 import TeamClient from "./team-client";
 import { HydrationGate } from "@/components/layout/hydration-gate";
 import { instantNow } from "@/features/field/time";
@@ -60,17 +61,24 @@ export default async function TeamPage() {
   // BK-c2 (ADR-200): the shift-order offers of the caller's teams.
   // BK-f (0156): the invoice drafts of the caller's teams, built from signed take reports.
   const [leaverReports, openSuggestions, lookbackStops, shiftOffers, invoiceDrafts, teamPrices] = await Promise.all([
-    getLeaverOpenReports(leavers),
+    getLeaverOpenReports(leavers ?? []),
     getOpenSuggestionCount(cases.map((c) => c.team_id)),
     getTeamLookbackStops(),
     getTeamShiftOffers(),
     getMyTeamInvoiceDrafts(),
     getMyTeamPrices(),
   ]);
+  // TEAM-DEGRADE 1 (UXR-450, ADR-265): a side list that could not be read is named in one notice, never left out silently.
+  const missingLists: SideList[] = [
+    ...(lookbackStops === null ? ["lookback" as const] : []),
+    ...(successorItems === null ? ["successors" as const] : []),
+    ...(leavers === null ? ["leavers" as const] : []),
+    ...(admissions.incomplete ? ["admissions" as const] : []),
+  ];
   // TEAM-HYDRATE H1–H3: nothing on the page is tappable before hydration; the «nicht bereit» line after 8 s.
   return (
     <HydrationGate notReadyLine>
-      <TeamClient offers={offers} cases={cases} continuity={continuity} billing={billing} month={month} lifecycle={lifecycle} planStatus={planStatus} visitAlerts={visitAlerts.rows} visitAlertsUnavailable={visitAlerts.unavailable} signals={signals} runState={runState} gpNotices={gpNotices} pushStatus={pushStatus} outsideWatched={outsideWatched} admissions={admissions} leavers={leavers} leaverReports={leaverReports} successorItems={successorItems} assessments={assessments} instruments={instruments} openSuggestions={openSuggestions} lookbackStops={toTeamLookbackStops(lookbackStops)} shiftOffers={shiftOffers} invoiceDrafts={invoiceDrafts} teamPrices={teamPrices} renderedAt={renderedAt} />
+      <TeamClient offers={offers} cases={cases} continuity={continuity} billing={billing} month={month} lifecycle={lifecycle} planStatus={planStatus} visitAlerts={visitAlerts.rows} visitAlertsUnavailable={visitAlerts.unavailable} signals={signals} runState={runState} gpNotices={gpNotices} pushStatus={pushStatus} outsideWatched={outsideWatched} admissions={admissions.views} missingLists={missingLists} leavers={leavers ?? []} leaverReports={leaverReports} successorItems={successorItems ?? []} assessments={assessments} instruments={instruments} openSuggestions={openSuggestions} lookbackStops={toTeamLookbackStops(lookbackStops)} shiftOffers={shiftOffers} invoiceDrafts={invoiceDrafts} teamPrices={teamPrices} renderedAt={renderedAt} />
     </HydrationGate>
   );
 }
