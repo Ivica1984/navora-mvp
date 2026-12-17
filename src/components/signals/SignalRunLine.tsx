@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { SIGNALS_RETRY_LABEL } from "@/features/signals/banner-state";
-import { pollSignalRunState } from "@/features/signals/commands";
+import { loadCounts, oneRead, readCounts, readSignalRunState, type Shown } from "@/features/signals/signal-reads";
 import { SIGNAL_POLL_MS } from "@/features/signals/rules";
 import { RUN_STATE_RETRY_NAME, teamRunLine, type TeamRunLine, type TeamRunState } from "@/features/signals/run-health";
 
@@ -10,44 +10,49 @@ import { RUN_STATE_RETRY_NAME, teamRunLine, type TeamRunLine, type TeamRunState 
 // AFTER the open P1 cards (SignalBanner `after`), never above or between them; the S-1 read-failure line stays first.
 // Polled with the banner (30 s). A failed read is «Status unbekannt» with «Erneut laden», never silence (AUT-188).
 
-/** The team's run state, read on the server first and then polled; `null` = the last read failed. */
-export function useSignalRunState(initial: TeamRunState[] | null) {
-  const [rows, setRows] = useState<TeamRunState[] | null>(initial);
+/**
+ * The team's run state, read on the server first and then polled; `null` = the last read failed. `renderedAt`: when the
+ * server began this page, undefined if unknown. QUEUE-READ (ADR-273): an ordinary request; which answer counts is said in signal-reads.ts.
+ */
+export function useSignalRunState(initial: TeamRunState[] | null, renderedAt: number | undefined) {
+  const loadReadAt = renderedAt ?? null;
+  const [held, setHeld] = useState<{ rows: TeamRunState[] | null; shown: Shown }>(() => ({
+    rows: initial,
+    shown: { readAt: loadReadAt, loadedAt: performance.now() },
+  }));
   const [retrying, setRetrying] = useState(false);
-  const inFlight = useRef(false);
-  const alive = useRef(true);
+  const [stateRead] = useState(() => oneRead(readSignalRunState, (answer, askedAt) => setHeld((h) => {
+    if (!readCounts(h.shown, askedAt, answer)) return h;
+    if (!answer.ok) return { ...h, rows: null };
+    return { rows: answer.rows, shown: { ...h.shown, readAt: answer.readAt } };
+  })));
 
   const [seen, setSeen] = useState(initial);
   if (initial !== seen) {
     setSeen(initial);
-    setRows(initial);
+    setHeld((h) => {
+      if (!loadCounts(h.shown, loadReadAt)) return h;
+      if (initial === null) return { ...h, rows: null };
+      return { rows: initial, shown: { readAt: loadReadAt, loadedAt: performance.now() } };
+    });
   }
 
-  const read = useCallback(async () => {
-    inFlight.current = true;
-    const r = await pollSignalRunState().catch(() => ({ ok: false as const }));
-    inFlight.current = false;
-    if (!alive.current) return;
-    setRows(r.ok ? r.rows : null);
-  }, []);
-
   useEffect(() => {
-    alive.current = true;
-    const id = setInterval(() => { if (!inFlight.current) void read(); }, SIGNAL_POLL_MS);
+    const id = setInterval(() => { if (!stateRead.isOpen()) void stateRead.read(); }, SIGNAL_POLL_MS);
     return () => {
-      alive.current = false;
+      stateRead.drop();
       clearInterval(id);
     };
-  }, [read]);
+  }, [stateRead]);
 
   const retry = useCallback(async () => {
-    if (inFlight.current) return;
+    if (stateRead.isOpen()) return;
     setRetrying(true);
-    await read();
+    await stateRead.read();
     setRetrying(false);
-  }, [read]);
+  }, [stateRead]);
 
-  return { line: teamRunLine(rows), retry, retrying };
+  return { line: teamRunLine(held.rows), retry, retrying };
 }
 
 /** A6: amber `attention` with ⚠ and the word, role=status (announced once on change); «läuft nicht» keeps role=alert. */

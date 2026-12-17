@@ -2,6 +2,8 @@ import { expect, test, type Locator, type Page, type Request, type Response } fr
 import { LostWriteTapError, isNotArgumentlessAction, tapWrite } from "../e2e/support/write-tap";
 import { ASSESSMENT_MINUTES, CARE_MINUTES, CORRECTION_BACK, durchgangSlots, minutesBack, zurichDay, zurichWall } from "../e2e/support/durchgang-time";
 import { OVERLAP_READ_PATH } from "@/features/visits/overlap-read";
+import { MOVE_LEAVES_PATH } from "@/features/visits/move-leaves-read";
+import { SIGNALS_READ_PATH, SIGNAL_RUN_STATE_PATH } from "@/features/signals/signal-reads";
 import { TEAM_OFFERS_HEADING } from "@/features/field/todo";
 import { formatDayLabel } from "@/features/field/rules";
 import { REFERENCE_NOT_VALIDATED } from "@/features/billing/rules";
@@ -158,7 +160,7 @@ async function tapWriteAndSettle(page: Page, target: Locator, label: string) {
   const started = Date.now();
   let req: Request;
   try {
-    // F3-R1: a 30-second poll (server action without arguments) is never taken for the write.
+    // F3-R1: the reads every 30 s are never taken for the write (QUESTION_PATHS; before QUEUE-READ: no arguments).
     req = await tapWrite<Request>(page, target, label, { withinMs: ACTION_START_GRACE_MS, isWrite: (r) => isActionPost(r) && isNotArgumentlessAction(r) });
   } catch (e) {
     if (!(e instanceof LostWriteTapError)) throw e;
@@ -292,13 +294,13 @@ async function correctionSaved(card: Locator, timeline: Locator, row: Locator, o
 
 const escapeRegExp =(t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/**
- * A POST to the app: a server action (header `next-action`) or the native form POST before hydration. OVERLAP-READ: the
- * overlap check of a form is a POST too, but it stores nothing, so it is never taken for the write of a tap.
- */
+/** OVERLAP-READ, QUEUE-READ: what a page asks by itself. A POST too, but never the write of a tap. */
+const QUESTION_PATHS: readonly string[] = [OVERLAP_READ_PATH, MOVE_LEAVES_PATH, SIGNALS_READ_PATH, SIGNAL_RUN_STATE_PATH];
+
+/** A POST to the app that can be the write of a tap: a server action (header `next-action`) or the native form POST before hydration. */
 function isActionPost(r: { method(): string; url(): string }): boolean {
   const url = new URL(r.url());
-  return r.method() === "POST" && url.origin === new URL(stagingTarget(process.env)).origin && url.pathname !== OVERLAP_READ_PATH;
+  return r.method() === "POST" && url.origin === new URL(stagingTarget(process.env)).origin && !QUESTION_PATHS.includes(url.pathname);
 }
 
 async function finishAction(answered: Promise<Response>, started: number, label: string) {

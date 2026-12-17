@@ -7,7 +7,7 @@ import { diffDbReads, snapshotDbReads, type DbReadsDelta } from "./support/db-re
 // 20–24 more RPCs at once on the staging database (`57014`, smoke paths 23 and 24).
 //
 // What is counted: GET requests of the same page with `RSC: 1` that are not prefetches, i.e. client re-renders. The
-// action itself is a POST with `next-action`; the signal banner and run line also poll by server action (no revalidation),
+// action itself is a POST with `next-action`; a server action may also bring no render (no revalidation),
 // so the check is that at least one action answer carried the page render (`x-action-revalidated`), not a count.
 //
 // Synthetic local-only accounts from supabase/seed.sql. Own fixture: Testfall 08, a visit 73 days ahead at 15:05–15:20

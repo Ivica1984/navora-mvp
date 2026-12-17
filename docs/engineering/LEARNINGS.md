@@ -27,6 +27,12 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-17 / QUEUE-READ #2801] Gelernte Lektion: Wer eine Warteschlange entfernt, ersetzt die Reihenfolge, die sie nebenbei garantierte
+- **Was war das Fehlerbild?** Beim Planen gefunden, kein roter Test: Ohne die Warteschlange der Server Actions kann eine alte Signal-Antwort nach der Übernahme ankommen und das Signal wieder als offen zeigen. Umgekehrt kann ein langsames Neuladen der Seite ein gerade gelesenes neues Signal bis zu 30 s lang verdecken. Den zweiten Fall nannte mein eigener Vertragsbeitrag nicht.
+- **Was war die technische Ursache?** Next.js sendet Server Actions nacheinander. Die Reihenfolge der Antworten war deshalb immer richtig, ohne dass sie irgendwo stand.
+- **Die verbindliche Lösungsregel ab jetzt:** Wird eine Anfrage aus der Warteschlange genommen, zählt `eng` zuerst alle Wege auf, die denselben Stand bringen (Abfrage, Speichern, Neuladen), und legt für jedes Paar fest, welche Antwort gilt. Ein Uhrenvergleich darf höchstens eine Antwort kosten, nie alle folgenden.
+- **Abgesichert durch:** `tests/unit/queue-read.test.ts` («which answer counts when a read and a page load cross»), `tests/e2e/queue-read.spec.ts`.
+
 ### [2026-12-17 / FIELD-DEGRADE-1b #2791] Gelernte Lektion: Wer eine Liste durch einen Hinweis ersetzt, nimmt auch die Formulare in ihr weg
 - **Was war das Fehlerbild?** Im ersten Entwurf verschwand der Abschnitt der Übernahmen, wenn er nicht geladen werden konnte. Ein begonnener Grund für die Rückgabe wäre ohne ein Wort gelöscht worden. Vor dem ersten Push beim Lesen gefunden, nicht durch einen roten Test.
 - **Was war die technische Ursache?** `release` in `src/features/field/unsent-text.ts` löscht den Text, wenn ein Formular schliesst, während die Seite stehen bleibt. Nur bei der Fehlerseite bleibt er erhalten. Ich hatte zuerst im ADR das Gegenteil geschrieben, ohne die Funktion gelesen zu haben.

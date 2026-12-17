@@ -192,7 +192,7 @@ export default function TeamClient({
   const declined = offers.filter((o) => o.my_team_declined);
   // UX1-22: the cards the banner shows now (polled), so a pointer line never points at a card that is gone.
   const [liveSignals, setLiveSignals] = useState<SignalRow[]>(signals.rows);
-  const run = useSignalRunState(runState);
+  const run = useSignalRunState(runState, renderedAt);
 
   return (
     // F1-GUARD: the render marker for the committed-write guard of every write site on the page.

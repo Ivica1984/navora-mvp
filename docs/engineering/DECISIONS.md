@@ -5802,3 +5802,34 @@ After her own tap on a reload or a link, a line above the tab bar offers «Hier 
 - A follow-up decision she has begun to type is deleted when the hint list fails at a reload. This is older than the package (PERF1) and is reported to `po`.
 
 **What it removes.** Reloading a whole page, and the call to ask what is planned. **Cost.** No additional read. **Way back.** Revert the commit. **AI label:** no model; a fixed rule.
+
+### ADR-273 — QUEUE-READ: what she taps does not wait behind the signal read or the question of «Heute machen» (PROPOSED, `eng` 2026-12-17, branch `feature/queue-read`; contract `docs/agents/briefs/QUEUE-READ.md`; gate `cra`)
+
+**Problem.** The same fault as in ADR-270, in three more places. `/field`, `/team` and `/operations` read the safety signals every 30 s, `/team` also the line about the signal run, and «Heute machen» asks one thing when it opens. All three were server actions, and Next.js sends one at a time. A slow read held back the save behind it. Red first: #2795.
+
+**Decision** (no migration)
+
+1. **Three ordinary requests with her own session:** `POST /api/signals/mine`, `/api/signals/run-state`, `/api/visits/move-leaves`. The same database functions decide who gets what. JSON only, because `my_signals` also writes: no form of another website can send it.
+2. **The signal read stays a safety path.** It evaluates as before and hands new deliveries to the sender as the first step after the database has answered. The server does not stop when the page drops the read or goes away.
+3. **The page keeps the order the queue kept by accident.**
+   - It has at most one open read. «Ich übernehme» drops a running one and asks again.
+   - Every save and every reload also brings the signals. If a read and a page load were under way together, the one the server began later counts. So a signal she has taken does not come back as open, and a new signal is not taken away by a slow page load.
+   - The server stamps when it began to read. The stamps are compared only for such a pair. With a wrong clock one answer is lost, and the next read, at most 30 s later, always counts.
+4. **«Heute machen»** asks nothing while the move runs, and drops a running question. A late answer could already speak of the day after the move. If the move is refused, the form asks again.
+5. **No answer is never «nothing there».** A failed read is HTTP 500. The banner says «konnten nicht aktualisiert werden», the run line «Status unbekannt», and the form shows no sentence.
+
+**Unchanged.** The 30 s, the limit of one evaluation in 15 s per organisation, rights, rules and sentences. A read still running after 30 s counts as failed, and no second one is started.
+
+**One difference.** If her session was ended on the server while the page is open, the read used to send her to the sign-in page. Now the banner says it is not current, and her next tap leads to the sign-in.
+
+**Not chosen**
+- GET: the id of the visit would stand in the address, and `my_signals` writes.
+- Asking again after every page load: one more evaluation and read per save, on a database that is already slow.
+- Only «the last to arrive counts»: a slow page load could then hide a new signal for up to 30 s.
+
+**Limits**
+- «Erneut laden» does nothing while a read is still running, as before.
+- The proposal after an absence and the read on `/admin` are still server actions (named in the brief).
+- Why the staging database stalls is UNKNOWN.
+
+**What it removes.** Waiting after a tap. **Cost.** None in the database: the same reads at the same rate, and one more after «Ich übernehme» only if one was running. **Way back.** Revert the commit. **AI label:** no model; a fixed rule.

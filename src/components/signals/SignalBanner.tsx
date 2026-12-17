@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { pollSignals, takeSignal } from "@/features/signals/commands";
+import { useEffect, useState, type ReactNode } from "react";
+import { takeSignal } from "@/features/signals/commands";
+import { loadCounts, oneRead, readCounts, readMySignals, type Shown } from "@/features/signals/signal-reads";
 import {
   SIGNAL_POLL_MS,
   reasonText,
@@ -42,46 +43,46 @@ import { useHydrated } from "@/lib/ui/use-hydrated";
 // SIG-RUN-ISOLATE-F1 (F2): when one organisation's evaluation failed in a successful read, the line says the signals are
 // not completely checked (`partial`, first, as the S-1 line) and that organisation's cards keep their place and colour
 // with a «nicht aktuell» mark. State rows never become cards (banner-state.ts splits them off).
+// QUEUE-READ (ADR-273): the read is an ordinary request, so nothing she taps waits for it. Which answer counts when a read
+// and a page load cross is said in signal-reads.ts. After «Ich übernehme» a running read is dropped and asked again.
 export default function SignalBanner({ initial, onRows, after = null }: { initial: SignalLoad; onRows?: (rows: SignalRow[]) => void; after?: ReactNode }) {
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
-  const [state, setState] = useState<BannerState>(() => initialBannerState(initial, Date.now()));
+  const [held, setHeld] = useState<{ banner: BannerState; shown: Shown }>(() => ({
+    banner: initialBannerState(initial, Date.now()),
+    shown: { readAt: initial.readAt ?? null, loadedAt: performance.now() },
+  }));
+  const state = held.banner;
+  const [signalRead] = useState(() => oneRead(readMySignals, (r, askedAt) => setHeld((h) => {
+    if (!readCounts(h.shown, askedAt, r)) return h;
+    if (!r.ok) return { ...h, banner: onReadFailed(h.banner) };
+    return { banner: onReadOk(r.rows, Date.now()), shown: { ...h.shown, readAt: r.readAt } };
+  })));
   const [pending, setPending] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const inFlight = useRef(false);
-  const alive = useRef(true);
   const rows = state.rows;
 
   // A server refresh (router.refresh after a command) brings a new read (derived during render, not in an effect).
   const [seen, setSeen] = useState(initial);
   if (initial !== seen) {
     setSeen(initial);
-    setState((s) => onServerLoad(s, initial, Date.now()));
+    setHeld((h) => {
+      if (!loadCounts(h.shown, initial.readAt ?? null)) return h;
+      const banner = onServerLoad(h.banner, initial, Date.now());
+      return initial.unavailable ? { ...h, banner } : { banner, shown: { readAt: initial.readAt ?? null, loadedAt: performance.now() } };
+    });
   }
 
-  const read = useCallback(async () => {
-    inFlight.current = true;
-    const r = await pollSignals().catch(() => ({ ok: false as const }));
-    inFlight.current = false;
-    if (!alive.current) return;
-    setState((s) => (r.ok ? onReadOk(r.rows, Date.now()) : onReadFailed(s)));
-  }, []);
-
   useEffect(() => {
-    alive.current = true;
-    const tick = () => {
-      if (inFlight.current) {
-        setState((s) => onReadFailed(s));
-        return;
-      }
-      void read();
-    };
-    const id = setInterval(tick, SIGNAL_POLL_MS);
+    const id = setInterval(() => {
+      if (signalRead.isOpen()) setHeld((h) => ({ ...h, banner: onReadFailed(h.banner) }));
+      else void signalRead.read();
+    }, SIGNAL_POLL_MS);
     return () => {
-      alive.current = false;
+      signalRead.drop();
       clearInterval(id);
     };
-  }, [read]);
+  }, [signalRead]);
 
   useEffect(() => {
     onRows?.(rows);
@@ -96,13 +97,13 @@ export default function SignalBanner({ initial, onRows, after = null }: { initia
       setError(r.error);
       return;
     }
-    await read();
+    await signalRead.read();
   }
 
   async function retry() {
-    if (inFlight.current) return;
+    if (signalRead.isOpen()) return;
     setRetrying(true);
-    await read();
+    await signalRead.read();
     setRetrying(false);
   }
 

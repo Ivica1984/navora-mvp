@@ -18,9 +18,9 @@ import type { SignalRow } from "./rules";
 
 /**
  * One server read of `public.my_signals`. `unavailable` rows are always empty, never a partial list. `notCurrentOrgs`:
- * the organisations whose evaluation failed in this read (their rows are marked `not_current`).
+ * the organisations whose evaluation failed in this read (their rows are marked `not_current`). `readAt`: when the server began this read (its clock, epoch ms; QUEUE-READ).
  */
-export type SignalLoad = { rows: SignalRow[]; unavailable: boolean; notCurrentOrgs: string[] };
+export type SignalLoad = { rows: SignalRow[]; unavailable: boolean; notCurrentOrgs: string[]; readAt?: number };
 
 export type BannerStatus = "ok" | "unavailable" | "stale";
 
