@@ -1416,6 +1416,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** any rule that a later agent or check relies on (which input a step needs, which field a draft may fill) is kept as versioned data next to the code that uses it and checked by a test for completeness, never only in prose. A missing entry fails closed.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0 (0 model call reservations on `navora-staging`, read by `eng` 2026-12-18).
 
+**One wording per state, one store per text (`aia` 2026-12-18 20:18, review 195):**
+- **Read:** briefs SIGNED-OUT-SAID and FIELD-DEGRADE-1-F1 (approved 2026-12-18 19:39, FE-170). AUT-411 (low, PROPOSED): `/login` names the unsent text with the existing `unsentLostText`, and an outage of the sign-in service reuses the no-connection words. AUT-412 (low, PROPOSED): the keep helper builds on `useLastLoaded`; one e2e where a sign-in again and a failed list meet.
+- **Control consequence:** where a later agent draft or a proposal must be shown as «not sent» or «not confirmed», it uses the one existing text and the one existing store for that state; a new state is added only when the person can do something different in it. AUT-409 is placed as a fix in SIGNED-OUT-SAID; `aia` gate (A2) checks the shared session rule and «a retryable error never grants access».
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1612,3 +1617,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-18 02:20 | `aia` | §12: added the control «a sign-out ends what the person meant to end» (AUT-408). No agent added or removed |
 | 2026-12-18 08:19 | `aia` | §12: added the control «"not answered" is not "signed out", also at the first gate» (AUT-409). No agent added or removed |
 | 2026-12-18 14:25 | `aia` | §12: added the control «a list a rule depends on lives as data, not in a report» (AUT-410). No agent added or removed |
+| 2026-12-18 20:18 | `aia` | §12: added the control «one wording per state, one store per text» (AUT-411, AUT-412). No agent added or removed |

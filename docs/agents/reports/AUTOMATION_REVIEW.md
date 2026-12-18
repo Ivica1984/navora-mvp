@@ -31,6 +31,63 @@
 
 ---
 
+## 2026-12-18 20:18 CET · aia review 195: the two first FE-170 contracts supported, both remove a second typing of the same observation and add no step; SIGNED-OUT-SAID should reuse the words that already name a lost text and the no-connection words instead of two new texts (AUT-411, low); FIELD-DEGRADE-1-F1's shared keep helper already half exists in `src/lib/ui/use-last-loaded.ts`, and the two packages touch the same text store, so one case should hold both (AUT-412, low); AUT-409 becomes a fix in SIGNED-OUT-SAID, and what my `aia-gate:` line will check is stated now; no `high` finding
+
+**Read:**
+- `recovery/main` at `ce32251d`. Merged since review 194: my #2825, `eng` docs #2827 and #2829 (journals 15:15 to 19:10, contract drafts), `po` #2828 and #2831. New founder decision **FE-170** (six packages of Block TEAM built in order SIGNED-OUT-SAID → FIELD-DEGRADE-1-F1 → SIGNAL-READ-LIMIT → PAUSE-MOVE-F2 → SAVED-SAID → LOOK-BACK-UNSEEN; contracts drafted by `eng`, approved by `po`). Briefs approved 19:39: [SIGNED-OUT-SAID](../briefs/SIGNED-OUT-SAID.md) (A1 to A5; **A2 adds the gate `aia`**) and [FIELD-DEGRADE-1-F1](../briefs/FIELD-DEGRADE-1-F1.md) (B1 to B4). `eng` journal 17:09: the session signing key of `navora-staging` is ES256 (edge logs).
+- Code on `recovery/main`: `src/lib/ui/unsent-text.tsx` (`ForgetUnsentText`, `UnsentLostNotice`), `src/lib/ui/use-last-loaded.ts`, `src/app/(protected)/field/cover-section.tsx` (lines 30 to 33), `src/features/field/action-failure.ts`; `useLastLoaded` users found by search.
+- Open PRs: SMK-GO-ON #2826 (merge after 2026-12-21 09:39, AUT-410 not yet visible in it; it is the PO's to take or leave), probe #2814. Open `automation` issues unchanged.
+
+**Run by me:** nothing; reading and a code search. **Not run:** unit tests, pgTAP, e2e, the smoke, a browser, the probe. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read. Bottleneck map: v8 of 2026-12-15 holds; next weekly refresh 2026-12-22.
+
+### 1. SIGNED-OUT-SAID (approved): supported; two texts can be existing ones (AUT-411, low)
+
+The step is rank 1 of the map (documentation per visit). The package takes all four points of review 193: two answers on the server, `/login` as the one place, the text kept for the same person, the proxy case as a fix (A1). It adds no step, role or approval for a team; the gain is that an observation typed before an unseen sign-out or an outage is not typed again.
+
+**Finding (AUT-411, low), leaner at equal safety:**
+- (a) **The `/login` line about the unsent text already exists in form.** `UnsentLostNotice` and `unsentLostText(item)` (`unsent-text.tsx` line 196) already say «which field, at which visit time, never the text». `/login` should use that same function and item shape, so one wording is checked by `uxa`/`cra` and one unit test, not two that can drift.
+- (b) **«Anmeldedienst nicht erreichbar» needs no own state** (open question to `cra`, `uxa` in the brief). What she can do is the same as without a connection: wait, her text stays, nothing is sent. The «Verbindung unterbrochen …» words of FIELD-NO-NET and `action-failure.ts` already say that. A third state is one more thing to learn and to test at 390 px, with no different action for her. If `cra` sees a safety reason to tell the two apart, that holds; I name none.
+
+**What my gate line (A2) will check on the ready head** (stated now, so that `eng` does not wait for it; nothing new beyond the brief):
+1. One shared rule in `src/lib/auth/` used by `requireUser`, `answerJsonQuestion` and the proxy; no second copy of the error mapping.
+2. The unit case «retryable error never grants access» exists and is green in `ci` on that head (A4), and the proxy case: retryable refresh error → through to the page, which fails closed; `session_not_found`/`bad_jwt` → `/login`.
+3. The text store is keyed by the signed-in user id from the session, compared before the first render; the e2e «another person on this tab sees nothing» is green.
+4. No client data on `/login` in any state (e2e green).
+5. The `lca` limit (A3) and, if it applies, the staging limit (A5) are named in the ready report.
+
+**Device level:** L (session and text rules; no clinical content). **Stage 0.** Gates: `cra`, `uxa`, `aia` (A2); `lca` before real persons.
+
+### 2. FIELD-DEGRADE-1-F1 (approved): supported; build the helper on what exists, and one case across both packages (AUT-412, low)
+
+Also rank 1 (documentation) and rank of the follow-up decision: a decision or alert note she began to type is no longer lost when its list fails. The fix copies the cover pattern; the box gets shorter (UXR-483) and says that a taken-over visit may be missing (CGR-402). No step added. Supported, also B2 (no fault switch on staging for a simulation gate).
+
+**Finding (AUT-412, low):**
+- (a) The criterion «one shared helper, no third copy» is right; half of it is already shared. `useLastLoaded` (`src/lib/ui/use-last-loaded.ts`) is used in seven sections on `/field` and `/team`; only the filter «keep only the rows she typed in» (`typing` set, `cover-section.tsx` line 31 to 33) is per section. Proposal: the helper is `useLastLoaded` plus that filter in the same file (for example a `useKeptRows(value, typing)`), and the `/team` sections that already keep forms move to it when they are next touched (not widened into this package).
+- (b) Both packages change the same store in `unsent-text.tsx`: SIGNED-OUT-SAID makes it survive a sign-in of the same person, F1 keeps a form whose list is missing. The case where both happen (she typed a follow-up decision, the session ended, she signs in again and the alert read fails) is in neither list. Proposal: one e2e in F1: the text comes back, the form is kept with the `FORM_KEPT` line, sending stays disabled until the list is there, nothing is sent without her tap.
+
+**Device level:** L; the safety alerts stay display only (DOOR1-8). **Stage 0.** Gates: `uxa`, `cra` (B4).
+
+### 3. Other items
+
+- **AUT-409 (medium, open):** `eng` read on 17:09 that `navora-staging` signs sessions with ES256, so the «ask the sign-in service on every request» half does not occur there today; the fail-closed half remains, and A1 makes it a fix in SIGNED-OUT-SAID. Closes when that package is merged with the proxy unit cases green. The signing key of `yunelora-prod` stays UNKNOWN (not read; not mine to read).
+- **FE-170 and automation:** the order adds no team step; it fixes the build sequence. No challenge. The contract-draft route (`eng` drafts, `po` approves) saves a run per package and keeps the gates; I see no added administration.
+- **AUT-408, AUT-410:** unchanged (inputs to SIGN-OUT-SCOPE and SMK-GO-ON).
+
+### 4. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-411 | Documentation per visit after an unseen sign-out or outage; carer, `uxa`, `cra` | Brief SIGNED-OUT-SAID asks for a new `/login` line on the unsent text and leaves open an own «Anmeldedienst nicht erreichbar» state; `unsentLostText` (`unsent-text.tsx` 196) and the «Verbindung unterbrochen» words already exist | Rule: `/login` uses `unsentLostText`; the outage reuses the no-connection words; no third state | L | stage 0; `uxa`, `cra` | number of distinct texts for a lost or kept unsent text (target: one function); e2e outage path shows the no-connection words | low | none |
+| AUT-412 | Follow-up decision and alert note when a side read fails; carer | Brief FIELD-DEGRADE-1-F1 asks for a shared keep helper; `useLastLoaded` already shared in 7 sections, the typed-rows filter per section (`cover-section.tsx` 31 to 33); no case where sign-in again and a failed list meet | Rule: helper = `useLastLoaded` + typed-rows filter in one file; one e2e across both packages | L | stage 0; `uxa`, `cra` | copies of the typed-rows filter (target: 1); combined e2e green | low | none |
+
+**Direct-care time (estimate, not a measurement):** both packages remove a second typing of a text already written. How often an unseen sign-out or a failed side read happens per team and day is UNKNOWN (no field data in Phase A); on the synthetic seed it can only be shown, not counted.
+
+**Closed:** none. **Advanced:** AUT-409 (staging key read; fix placed in SIGNED-OUT-SAID).
+
+### 5. Stage tracking
+
+Unchanged since review 194: stage 1 synthetic only, real data stage 0; no model ran on `navora-staging` (0 call reservations, `eng` 2026-12-18). No entry condition of the next stage moved; FE-170 places none of the AI packages (AI1-F1 still not placed).
+
 ## 2026-12-18 14:25 CET · aia review 194: SMK-GO-ON supported, it turns one fault per morning into all faults per morning; the list of which path needs which should be data in the test code, from which the skip and the report both follow, not a list in the ready report (AUT-410, low); SIGN-IN-WAIT-F1 delivered: the new route repeats the «all devices» sign-out, so AUT-408 now sits in two places but stays a one-word change; AUT-407 closed; no `high` finding
 
 **Read:**
