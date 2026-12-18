@@ -5834,9 +5834,35 @@ After her own tap on a reload or a link, a line above the tab bar offers «Hier 
 
 **What it removes.** Waiting after a tap. **Cost.** None in the database: the same reads at the same rate, and one more after «Ich übernehme» only if one was running. **Way back.** Revert the commit. **AI label:** no model; a fixed rule.
 
+### ADR-274 — SMK-MORNING: after a merge the staging click paths start only between 06:00 and 13:00 Zurich (PROPOSED, `eng` 2026-12-18, branch `feature/smk-morning`; contract `docs/agents/briefs/SMK-MORNING.md`; no gate)
+
+**Problem.** All 18 long stalls of the staging database between 12 and 17 December began while our own click paths ran; 17 of them in runs started outside 06:00–13:00 ([measurement](R6_STALL_ONSET_2026-12-17.md)). A hint, not a proof. `po` approved a trial of three days.
+
+**Decision** (test instrument, no migration, no product code)
+
+1. **One rule, one place.** `scripts/staging-smoke-hours.mjs`: a merge (a push to `recovery/main`) may start the paths from 06:00 up to 12:59 Europe/Zurich. A `staging-smoke/**` push and a manual start are never held back.
+2. **Two looks at the clock.** The scope job decides at the start of the run (`hours=open|closed`). The click-path job asks again right before the paths, because the waits for `ci`, Render and the host can last more than an hour. 13:00 at that moment means: no path starts.
+3. **Outside the hours the run says so and is never green.** A merge that needs the paths gets the job «click paths not started (outside 06:00 to 13:00 Zurich)», which fails with the words «Nicht gelaufen (Uhrzeit)»: no path ran, no R6 window, no proof of delivery. If the second look stops the paths, the verdict has its own state `not-run-hours` (failure, full=no). A docs-only merge stays a quiet skip as before.
+4. **No comment per merge.** The PO merges about every hour at night; a comment on every PR would bury real findings. Instead, the first run after 13:00 (or later that night) asks whether the last morning had a run whose paths began in the hours. If not, it opens one issue for that day (label `agents`; the title is the key, so never two).
+5. **The next morning covers everything.** The first merge after 06:00 diffs against the last green run (STG-SMOKE-1), so its run clicks everything merged since. If no merge comes, the daily `eng` duty (`scripts/staging-smoke-daily.mjs`, SMK-WINDOW (iii)) pushes `staging-smoke/daily-<day>`; its hours move from 02:20–18:00 to 06:00–12:59, so the duty does not undo the trial. `node scripts/staging-smoke-hours.mjs morning` tells an `eng` run whether the last morning had a run. No scheduled task is created.
+
+**Unchanged.** Every path, assertion, time limit, day window and rule of R6; host readiness, verdict table, the one rerun, `ci`, its `staging` job and `ci-repeat`.
+
+**Not chosen**
+- A `schedule:` trigger: GitHub runs it only on the default branch `main`, which agents do not touch.
+- Waiting in the job until 06:00: a runner held for up to 17 hours, and the concurrency group would block every start by hand.
+- Job success with a warning outside the hours (as `not-run-window`): the brief says never green.
+
+**Limits**
+- A rerun after a proven deploy change may still begin after 13:00; it repeats paths of a run that started inside the hours.
+- A merge in the afternoon gets its staging evidence the next morning.
+- Whether the rule removes the stalls is what the trial measures; why the database stands still is UNKNOWN.
+
+**Way back.** Revert the commit. **AI label:** no model; a fixed rule.
+
 ### ADR-275 — SIGN-IN-WAIT-F1: «Abmelden» on /start leaves at once and always signs this device out (PROPOSED, `eng` 2026-12-18, branch `feature/sign-in-wait-f1`; contract `docs/agents/briefs/SIGN-IN-WAIT-F1.md`, approved by `po` 2026-12-17 16:39, amended 23:39; gates `uxa`, `cra`)
 
-Number: ADR-274 is taken by SMK-MORNING (#2809, not yet merged).
+Number: ADR-274 is SMK-MORNING (#2809, merged `df518333`).
 
 **Problem.** «Abmelden» on `/start` was a server action. Next.js sends one at a time, so it waited behind «Erneut laden» (up to 13 s, UXR-462) and said nothing. It also waited for Supabase without a limit. After repeated failures the page offered only another try (CGR-388), said nothing about the wait (UXR-463), and a screen reader could stay silent after a full load (UXR-464).
 

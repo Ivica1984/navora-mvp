@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { PRECONDITIONS, TIME_WINDOWS, grepInvert, missingPreconditions, outputLines, outsideWindows } from "../../scripts/staging-smoke-preconditions.mjs";
 import { SIGN_IN, pathNumbers, select } from "../../scripts/staging-smoke-select.mjs";
 import { rerunLabels } from "../../scripts/staging-smoke-verdict.mjs";
+import { path27SignOutScopeLine } from "../staging-smoke/target";
 
 // SMK-ORDER (`po` 2026-12-15 17:39 on #2623; brief docs/agents/briefs/SMK-ORDER.md): the care paths 23 to 26 run before
 // the home month path 18. Only the order changes. The paths run in series, so the order decides which path still gets a
@@ -102,5 +103,16 @@ describe("SIGN-IN-WAIT-F1 path 27: the global sign-out of `pflegeNord` disturbs 
     const own = body(SIGN_OUT);
     expect(own.match(/signIn(As)?\(page, [^)]*\)/g)).toEqual(['signIn(page, "pflegeNord")']);
     expect(own).not.toMatch(/submitAndWait|clickAndSettle|guardedStored|\.fill\(/);
+  });
+
+  it("condition 1 of `po` (2026-12-18 09:39): the log says in one sentence that every session of the account ended on all devices", () => {
+    const line = path27SignOutScopeLine("pflegeNord");
+    expect(line).toBe("[smoke-action] path 27: this run ended every session of pflege.test@navora.test on all devices; whoever was signed in with this account on staging is signed out and signs in again.");
+    expect(line.match(/[.;]\s/g) ?? []).toHaveLength(1); // one sentence: one «;», ends with «.»
+    const own = body(SIGN_OUT);
+    const ok = own.indexOf("toBe(200)");
+    const said = own.indexOf('console.log(path27SignOutScopeLine("pflegeNord"))');
+    expect(ok).toBeGreaterThan(0);
+    expect(said, "logged once the route has accepted «Abmelden»").toBeGreaterThan(ok);
   });
 });
