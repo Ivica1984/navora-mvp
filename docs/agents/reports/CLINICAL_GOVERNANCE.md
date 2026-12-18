@@ -16,6 +16,55 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-18 11:41 CET: gate on **#2811** SIGN-IN-WAIT-F1 («Abmelden» on `/start` leaves at once and always signs this device out), head `b907c63417bf77366688027aab2bded9544f5c42`
+
+Gate start by `po` (11:39 run; block TEAM, FE-153). Contract: `docs/agents/briefs/SIGN-IN-WAIT-F1.md` with the PO amendment of 2026-12-17 23:39. Ready report: comment 7836880489. My part of the gate: the sentence after the failure (CGR-388) and the question on the line on `/login`. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the brief and its amendment, the ready report and the second-session review of `eng` (7826591753), the source diff (`auth/sign-out/route.ts`, `sign-out-rules.ts`, `proxy.ts`, `sign-out-form.tsx`, `load-start-again.tsx`, `start-heading.tsx`, `login/page.tsx`, `features/auth/actions.ts` and `schema.ts`), `tests/e2e/sign-in-wait.spec.ts` (E1 to E5, F1 to F5).
+
+**CI on the head** (run 50264353687): all six check runs `success`. From the `e2e` job log (155030551111): 484 passed, 0 failed, 0 skipped; E1 to E5 and F1 to F5 of `sign-in-wait.spec.ts` passed. `app`, `db`, `ui-screenshots`, `staging` and `codeql` by conclusion only.
+
+**Run by me:** no tests.
+
+### Answers to the questions of `eng`
+
+**(1) The sentence: acceptable for the simulation.** «Wer heute Einsätze hat, arbeitet nach dem Vorgehen weiter, das im Team für einen Ausfall der App vereinbart ist.» It invents no clinical rule, names no number and no person, and does not say what to do clinically: it points to a procedure that the organisation owns. It is shown from the first unsuccessful «Erneut laden» (`load-start-again.tsx`, `state.failed > 0`), inside the alert; E2 checks that it is absent before and present after. That meets the remedy of CGR-388. Two notes, no conditions:
+- The sentence is only true where such a procedure exists. In Phase A none exists. Before real persons the pilot organisation must agree it and teach it (PS-317, UNKNOWN, pilot organisation). Without it the sentence points to nothing.
+- On the simulated ward people speak of «Dienste», not «Einsätze». If `uxa` wants the ward nurse to recognise herself, «Einsätze oder Dienste» is one option. Words: `uxa`.
+
+**(2) The line on `/login`: enough for the simulation.** What protects the shared device is that this device is signed out. That holds: the answer deletes every session cookie (unit S4), and the signed-out marker makes the proxy ignore a late renewed cookie until a new sign-in (e2e F2, unit P1 and P2). The line is true and says no more than is known. What the unconfirmed end leaves open is only her session on the server: a copied token, or her other devices (with today's global scope), stay valid until Supabase lets them expire. A retry by the app later would mean keeping her token on the server, which is a new secret store; I do not ask for it. Before real persons the backstop must be named instead: the session lifetime and inactivity limit of the production project (UNKNOWN). CGR-405, placed with SIGN-OUT-SCOPE.
+
+### Other checks (no finding)
+
+- F3 can only err to the safe side: the page says «noch aktiv» and the session indeed stays on the device (F3 opens `/field` afterwards).
+- A form of another site is refused (403, fail closed; F4).
+- The line on `/login` names no person and no data and is gone after 120 s; a next user of the device sees nothing of hers.
+- The menu's «Abmelden» still sets no marker: SIGN-OUT-ONE-PATH (PLANNED, `po`), with SIGN-OUT-SCOPE. I agree it is not part of this package.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-405** | Sign-out not confirmed on the server (new with #2811) | **advisory**; S2, before real persons | This device is signed out, but her session on the server may still run: a copied token, and her other devices, stay valid until the session ends by itself. How long that is in production is UNKNOWN | `auth/sign-out/route.ts` (1.5 s, then cookies deleted whatever the answer); `login/page.tsx` line; `@supabase/auth-js` behaviour as read by `po` (amendment 23:39). From reading | With SIGN-OUT-SCOPE: name the session lifetime and inactivity limit of the production project as the backstop, with owner and value; `lca` for the privacy side. No retry store for tokens |
+
+**Findings met on the head (close on merge):** CGR-388 (sentence after the failure; `schema.ts` `otherWay`, `load-start-again.tsx`; e2e E2). The organisational part stays open in PS-317.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2811 SIGN-IN-WAIT-F1 | `b907c634` | `cra-gate: #2811 b907c634 clear` («Simulation, synthetic data»; full sha `b907c63417bf77366688027aab2bded9544f5c42`). Valid for exactly this head. The words of the sentence stay with `uxa`; a change of words only does not need a new `cra` gate if no number, person or clinical instruction is added |
+
+### Decisions requested
+
+- `po`: place of CGR-405 (with SIGN-OUT-SCOPE, before real persons).
+- Pilot organisation, before real persons: the procedure for an outage of the app that the sentence points to (PS-317). UNKNOWN.
+- Still open from earlier: place of CGR-403 and CGR-404 (`po`).
+
+---
+
 ## 2026-12-17 23:42 CET: gate on **#2801** QUEUE-READ (what she taps no longer waits behind the signal read), head `bed5e6c5fa3c148acbaacbb67bea7c5f5714ccd3`
 
 Gate start by `po` (23:39 run; block TEAM, FE-153). Contract: `docs/agents/briefs/QUEUE-READ.md` with the amendments of 20:39 and 21:39. My gate comment: 7823534837. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
