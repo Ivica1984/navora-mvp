@@ -31,6 +31,56 @@
 
 ---
 
+## 2026-12-18 14:25 CET · aia review 194: SMK-GO-ON supported, it turns one fault per morning into all faults per morning; the list of which path needs which should be data in the test code, from which the skip and the report both follow, not a list in the ready report (AUT-410, low); SIGN-IN-WAIT-F1 delivered: the new route repeats the «all devices» sign-out, so AUT-408 now sits in two places but stays a one-word change; AUT-407 closed; no `high` finding
+
+**Read:**
+- `recovery/main` at `a029a16e`. Merged since review 193: my #2813, `eng` docs #2812 (AUT-407 data), SMK-MORNING (#2809, trial until 2026-12-21 09:39), SIGN-IN-WAIT-F1 (#2811, `e021736c`), SMK-SPLIT-BUSY (#2820, `6e0170f0`), role docs. New brief: [SMK-GO-ON](../briefs/SMK-GO-ON.md) (approved 13:39, merge not before the trial ends). `eng` weekly status 2026-W51 (#2823). Journals of `po` 09:39 to 13:39, `eng` 10:55 to 13:05, `cra` and `uxa` 11:41/11:44.
+- Code: `src/app/auth/sign-out/route.ts`, `src/lib/auth/sign-out-rules.ts`, diff of `src/features/auth/actions.ts` in `e021736c`; `tests/staging-smoke/founder-click-paths.spec.ts` (structure only: `test.describe.configure({ mode: "serial" })` at line 453, 27 path tests); `.github/workflows/staging-smoke.yml` (`timeout-minutes` 90 for the click-path job).
+- No gate window names `aia`. Newest founder decision unchanged.
+
+**Run by me:** nothing; reading only. **Not run:** unit tests, pgTAP, e2e, the smoke, a browser. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read.
+
+### 1. SMK-GO-ON: supported; the dependency list belongs in the code (AUT-410, low)
+
+The bottleneck here is not a care step but the path to the TEAM hand-over, which every care gain of Block TEAM waits for: 81 windows, none meets R6, and windows 79 and 81 each showed one fault while 8 or 9 paths did not run (journal `po` 12:39). One fault per morning means one morning per fault. The brief turns that into all independent faults per morning, keeps the run red and adds no step, role or approval for a team. Supported, also the merge date after the trial (a longer run during the trial would change what it compares).
+
+**Finding (AUT-410, low):** criterion 2 asks `eng` to list, in the ready report, which earlier paths each path depends on. A list in a report is correct on the day it is written and silent when path 28 is added. The leaner form at equal safety: one table in the test code (path → paths it needs), from which the runner derives «not run, because path N failed» and the report is printed. A path not in the table counts as dependent (fail closed, as the brief already says for unclear cases). One unit case checks that every path test has a row. Then the list cannot drift, and nobody has to re-read 3,131 lines to keep it right.
+
+**Testable criteria (proposal, for `po` to take or leave):**
+- [ ] The dependencies are one exported table in `tests/staging-smoke/`; the skip and the «not run, because path N failed» lines are derived from it.
+- [ ] Unit case: every `test("path N: …")` in `founder-click-paths.spec.ts` has a row; a missing row fails the unit test, not the morning.
+- [ ] The ready report prints the table; it is not written by hand.
+
+**Device level:** none (test instrument). **Stage 0. Gate:** `po` (scope of the brief). No `cra`, `lca`.
+
+### 2. SIGN-IN-WAIT-F1 delivered: AUT-408 now in two places
+
+- The delivery is good for the bottleneck it targets: «Abmelden» on `/start` is a plain form, answers within at most about 1.5 s of server wait, and signs this device out whatever Supabase answers (`route.ts`, points 1 to 4). That removes a waiting step at the end of every shift.
+- **Evidence for AUT-408 (review 192, medium):** the new route calls `supabase.auth.signOut()` without a scope, as `src/features/auth/actions.ts` did. In supabase-js v2 that ends all her sessions (documented default «global»; not run by me). The title of #2811 says «always signs this device out», which is true, but it also signs her out everywhere else. AUT-408 stays open and still costs one word per call site (`{ scope: "local" }`), now in two places. Input to SIGN-OUT-SCOPE (OPEN with `lca`, `cra`, `uxa`); no new finding.
+
+### 3. Other items read
+
+- **AUT-407 closed:** #2812 merged (`346a1610`); the count of the SMK-MORNING trial can name deploy times (`deploys.py`), as proposed.
+- **`eng` weekly status W51:** M9 Phase A (2027-03-12) at high risk, AI1-F1 not placed, BK-d and BK-g windows threatened. For my field this means stage 1 for real data moves no closer; not mine to re-date (`po`, founder). Read-only count of `eng` on `navora-staging`: 0 model call reservations, 0 switch events, so no model has run.
+- **SMK-SPLIT-BUSY (#2820):** test code only; it removes the fault of the smoke at path 23. No finding.
+
+### 4. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-410 | Evidence of the team flow on staging (TEAM hand-over, R6); `eng`, `po` | Brief SMK-GO-ON criterion 2: path dependencies listed by hand in the ready report; 27 path tests in a 3,131-line file, serial mode (line 453) | Rule: one dependency table in the test code; skip and report derived from it; unit case that every path has a row; missing row = dependent | none (test instrument) | stage 0; `po` | windows needed per distinct fault found, before and after SMK-GO-ON; paths without a row = 0 | low | none |
+
+**Direct-care time:** none directly. Indirectly every care gain of Block TEAM waits for the hand-over; fewer mornings per fault bring it closer. How many: UNKNOWN.
+
+**Closed:** AUT-407 (evidence: #2812 merged, `deploys.py` gives the three kinds). **Advanced:** AUT-408 (second call site recorded).
+
+**Open from earlier:** AUT-409, AUT-408, AUT-406, AUT-405, AUT-404, AUT-403, AUT-402, AUT-401, AUT-400, AUT-395, AUT-393, AUT-392, AUT-391, AUT-388, AUT-387, AUT-386, AUT-384, AUT-380, AUT-371, AUT-353, AUT-352, AUT-345, AUT-344, AUT-339, and the `high` issues #912 (AUT-54), #940 (AUT-61), #1030 (AUT-80), #1235 (AUT-117).
+
+### 5. Stage tracking and map
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product (0 reservations, 0 switch events, read by `eng` on `navora-staging` 2026-12-18). Entry conditions unchanged (AUT-344, AUT-345, AUT-352); AI1-F1 not placed.
+- Bottleneck map v8 (review 180) stands; next refresh 2026-12-22. Rank 1 stays documentation per visit (ESTIMATE).
+
 ## 2026-12-18 08:19 CET · aia review 193: SIGNED-OUT-SAID contract input of `eng` supported: two answers on the server and `/login` as the one place for the words are leaner than a second «signed out» view; the proxy case should be fixed, not named as a limit, because with a symmetric signing key the proxy asks the sign-in service on every request, not only once an hour (AUT-409, medium, read in the library code); AUT-407 answered by `eng` with data; no `high` finding
 
 **Read:**
