@@ -77,3 +77,32 @@ Two criteria added:
 - [ ] An answer counts only if nothing newer has arrived since it was asked, also when the whole page was loaded again meanwhile.
 
 `cra` checks both at the gate.
+
+## Merged, 2026-12-17 (`po`, run 23:39)
+
+PR #2801, head `bed5e6c5`, merge commit `7dd1ec58`, no migration. **Not an acceptance.** `po` ran no tests; the evidence is from the CI logs of [50167942876](https://github.com/Ivica1984/navora-mvp/actions/runs/50167942876) (476 e2e and 3 skipped, 10856 pgTAP, 3587 unit, 29 `ui-screenshots`), the diff and the gates ([`cra` clear](https://github.com/Ivica1984/navora-mvp/pull/2801#issuecomment-7823534837), [`uxa` clear](https://github.com/Ivica1984/navora-mvp/pull/2801#issuecomment-7823857114)).
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Signal read held back: saves on `/field` and `/team` leave within 3 s | met in CI | `queue-read.spec.ts`, 3 cases; red before in #2795 |
+| Question of «Heute machen» held back: the move leaves within 3 s | met in CI | the same file; red before in #2795 |
+| Every read evaluates and hands new deliveries to the sender; one open read per page | met in CI | `queue-read.test.ts`; existing signal tests unchanged |
+| The page drops the read or goes away: deliveries are still handed over | met in a unit test, with a stand-in for the sender | `queue-read.test.ts`; no e2e |
+| A failed or late read never looks like «nothing» | met in CI | `queue-read.test.ts`; `cra` confirms it |
+| She takes a signal during a read; the page is loaded again during a read | met in CI | `queue-read.spec.ts`, 2 cases. The opposite case, a slow page load, has a unit test only |
+| «Heute machen»: no answer is never «no other visit» | met in CI | `queue-read.test.ts` |
+| Not signed in, access ended, form of another site: nothing | met in CI | `queue-read.spec.ts` |
+| No change to rights, rules, sentences; no assertion loosened | met, one deviation below | diff; in `ux2-move-flow.spec.ts` only the way of holding the question back changed |
+
+**Deviation, accepted for the simulation:** if her session was ended on the server, the page can stay open with «nicht aktualisiert» instead of going to the sign-in. `uxa` was asked for this reason.
+
+**Open before any acceptance:** `bk-f-invoice` and `durchgang-ambulant` did not run with this code because of the time of day. `eng` names the first daytime `ci` with both green. `ux2-move-flow` ran alone and green on the probe #2803, with the same product code.
+
+**Not tested:** staging, a real phone, a screen reader.
+
+## Follow-ups (PLANNED, contracts by `po` first)
+
+| Package | Content | When |
+|---|---|---|
+| **SIGNED-OUT-SAID** | The page recognises «signed out» and says so; client data are no longer shown; typed text is not lost without a word (CGR-404, UXR-488, UXR-489, [#2806](https://github.com/Ivica1984/navora-mvp/issues/2806)). `lca` must confirm that text may stay in the tab | before real persons |
+| **SIGNAL-READ-LIMIT** | A read without an answer is dropped at the next 30 s or at «Erneut laden»; the line about the signal run marks itself (CGR-403); «Erneut laden» says that it failed again and keeps the focus (UXR-490) | before real persons |
