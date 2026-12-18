@@ -112,7 +112,7 @@ describe("SIGN-IN-WAIT-F1: the rules", () => {
     expect(START_NOT_LOADED.otherWay).not.toMatch(/\d/);
   });
 
-  it("R4: the sign-out route is no public page, and the limits are as agreed", async () => {
+  it("R4: the sign-out route is not in PUBLIC_PATHS (the proxy lets it through before its session check; it can only delete cookies), and the limits are as agreed", async () => {
     const { isPublicPath } = await import("@/lib/auth/paths");
     const rules = await import("@/lib/auth/sign-out-rules");
     expect(isPublicPath(rules.SIGN_OUT_PATH)).toBe(false);

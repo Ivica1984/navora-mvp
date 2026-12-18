@@ -14,6 +14,9 @@ const titles = [...spec.matchAll(/^test\("([^"]+)"/gm)].map((m) => m[1]);
 const label = (t: string) => t.split(":")[0];
 const CARE = [23, 24, 25, 26];
 const HOME_AFTER = [18, 22, 19, 20, 21];
+/** SIGN-IN-WAIT-F1 path 27: «Abmelden» ends the session of `pflegeNord` on all devices; it stands after 22, before 19–21. */
+const SIGN_OUT = 27;
+const AFTER = [18, 22, SIGN_OUT, 19, 20, 21];
 const names = (ns: number[]) => ns.map((n) => `path ${n}`);
 /** The source of one path's test, from its title to its own closing line (without the comments before the next path). */
 const body = (n: number) => {
@@ -25,12 +28,12 @@ const body = (n: number) => {
 };
 
 describe("SMK-ORDER: the order of the serial file", () => {
-  it("is the sign-in check, 1–17 as before, the care paths 23–26, then 18, 22 and the station paths 19–21", () => {
+  it("is the sign-in check, 1–17 as before, the care paths 23–26, then 18, 22, the sign-out path 27 and the station paths 19–21", () => {
     expect(titles.map(label)).toEqual([
       SIGN_IN,
       ...names([1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17]),
       ...names(CARE),
-      ...names(HOME_AFTER),
+      ...names(AFTER),
     ]);
   });
   it("keeps the paths that need the station secrets last (STG-SMK-PRE)", () => {
@@ -43,9 +46,9 @@ describe("SMK-ORDER: a left-out path is removed from the run, so the paths after
   const left = (pattern: string) => titles.filter((t) => !new RegExp(pattern).test(t)).map(label);
   it("care paths left out by missing secrets or at night: 18, 22 and 19–21 stay", () => {
     const missing = missingPreconditions(Object.fromEntries(PRECONDITIONS[0].secrets.map((s) => [s, "synthetic-not-a-password"])));
-    expect(left(grepInvert(missing)).slice(-5)).toEqual(names(HOME_AFTER));
+    expect(left(grepInvert(missing)).slice(-6)).toEqual(names(AFTER));
     const night = outsideWindows(Date.parse("2026-12-05T22:30:00+01:00"));
-    expect(left(grepInvert([], night)).slice(-6)).toEqual(names([17, ...HOME_AFTER]));
+    expect(left(grepInvert([], night)).slice(-7)).toEqual(names([17, ...AFTER]));
   });
 });
 
@@ -63,7 +66,7 @@ describe("SMK-ORDER: windows, selection and verdict name the same paths as befor
   });
   it("a selection of moved and unmoved paths hits exactly these tests", () => {
     const known = pathNumbers(spec);
-    expect([...known].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]);
+    expect([...known].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]);
     const r = select("18, 23, 26", known);
     expect(r).toMatchObject({ ok: true, selected: names([18, 23, 26]) });
     if (!r.ok) return;
@@ -73,7 +76,7 @@ describe("SMK-ORDER: windows, selection and verdict name the same paths as befor
     const report = { suites: [{ specs: titles.map((title, i) => ({ id: `t${i}`, title })) }] };
     const from = titles.findIndex((t) => t.startsWith("path 24:"));
     const lastRun = { failedTests: titles.slice(from).map((_, i) => `t${from + i}`) };
-    expect(rerunLabels(report, lastRun)).toEqual(names([24, 25, 26, ...HOME_AFTER]));
+    expect(rerunLabels(report, lastRun)).toEqual(names([24, 25, 26, ...AFTER]));
   });
 });
 
@@ -88,5 +91,16 @@ describe("SMK-ORDER: the paths that changed places share no account that writes 
     expect(CARE.filter((n) => /signIn\(page, "kunde"\)/.test(body(n)))).toEqual([23]);
     expect(body(23).match(/signIn\(page, "kunde"\)/g)).toHaveLength(1);
     expect(body(23)).toMatch(/signIn\(page, "kunde"\);\n\s*await gotoChecked\(page, "\/intake"\);\n\s*await expect\([^\n]*toHaveCount\(0\);/);
+  });
+});
+
+describe("SIGN-IN-WAIT-F1 path 27: the global sign-out of `pflegeNord` disturbs no later path", () => {
+  it("no path after path 27 signs in as `pflegeNord`; path 27 signs in as nobody else and writes nothing", () => {
+    const at = titles.findIndex((t) => t.startsWith(`path ${SIGN_OUT}:`));
+    expect(at).toBeGreaterThan(0);
+    for (const t of titles.slice(at + 1)) expect(body(Number(label(t).slice(5))), label(t)).not.toMatch(/pflegeNord/);
+    const own = body(SIGN_OUT);
+    expect(own.match(/signIn(As)?\(page, [^)]*\)/g)).toEqual(['signIn(page, "pflegeNord")']);
+    expect(own).not.toMatch(/submitAndWait|clickAndSettle|guardedStored|\.fill\(/);
   });
 });

@@ -2933,6 +2933,42 @@ test("path 22: the home lead reads the overview, opens a station, a shift and th
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
+// SIGN-IN-WAIT-F1 path 27 (brief docs/agents/briefs/SIGN-IN-WAIT-F1.md, ADR-275): «Abmelden» on /start is an ordinary
+// POST to /auth/sign-out of our own site. This path proves on Render what CI cannot: the Origin check of the route
+// accepts the browser's own request behind Render's proxy (a 403 would leave her signed in, and the page would say so).
+// Reads only; it writes no care, plan or billing data. Account `pflegeNord` (proposal of `eng` on #2811, answer of `po`
+// pending): «Abmelden» ends her session on all devices (SIGN-OUT-SCOPE, OPEN). It runs after the last path that signs
+// in as `pflegeNord` and before the station paths, which stay last (STG-SMK-PRE); tests/unit/smk-order.test.ts holds
+// both. A red path 27 leaves at most the station paths to the rerun. The next run signs in afresh. No day window. The Supabase answer is not asserted: if the staging database stalls, the route gives up after 1.5 s and
+// /login names it; that is the agreed behaviour, logged as `[smoke-action]`, never a silent pass of the sign-out itself.
+test("path 27: the nurse opens /start and taps «Abmelden»: the app accepts it, /login opens, and her day no longer opens (390 px)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, "pflegeNord");
+  await gotoChecked(page, "/start");
+  const notice = page.getByTestId("start-not-loaded");
+  // UXR-464: the heading takes the focus after a full load; it also tells that the page's script has loaded, so the
+  // tap below goes through the page's own request (the path that never waits behind «Erneut laden»).
+  await expect(notice.getByRole("heading", { level: 1, name: "Die Anmeldung hat funktioniert." }), "path 27: heading focused").toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  const answered = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/auth/sign-out", { timeout: ACTION_BUDGET_MS });
+  const button = notice.getByRole("button", { name: "Abmelden", exact: true });
+  const tapped = Date.now();
+  await button.click(); // waits for its own answer above (R6), not for a text
+  const answer = await answered;
+  console.log(`[smoke-action] path 27: /auth/sign-out answered ${answer.status()} after ${Date.now() - tapped} ms (run at ${zurichWallNow()} Zurich)`);
+  expect(answer.status(), "path 27: the route accepts the request of our own site behind Render's proxy").toBe(200);
+  await waitForURLChecked(page, (url) => url.pathname === "/login");
+  await expect(page.getByRole("button", { name: "Anmelden" })).toBeVisible();
+  const unconfirmed = await page.getByTestId("sign-out-unconfirmed").count();
+  console.log(`[smoke-action] path 27: end of the session on the server ${unconfirmed > 0 ? "NOT confirmed (line shown on /login)" : "confirmed"}`);
+
+  // This device is signed out: her day leads back to the sign-in.
+  await gotoChecked(page, "/field");
+  expect(new URL(page.url()).pathname, "path 27: /field after «Abmelden» leads to /login").toBe("/login");
+});
+
 // HEIM-ACL paths 19–21 (founder decision FE-148, brief docs/agents/briefs/HEIM-ACL.md criterion 10): one path per new
 // role, with the three station accounts the founder made by hand on staging (FE-067) and their own passwords.
 //   19 station lead of Rhein 2: own login → only Rhein 2 → a forged command (assign form's station set to Rhein 1 in
