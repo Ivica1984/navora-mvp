@@ -387,7 +387,7 @@ export function busyFromOrderLines(lines: readonly string[], day: string): BusyM
  * busy. That covers her visits and takes as a superset (an ended take or an assigned card only moves the slot later).
  * Not covered: her absences and visits she covers for another team (not on these cards); no smoke path leaves either.
  */
-export type FieldCardFacts = { name: string; status: string; responsible: string };
+export type FieldCardFacts = { name: string; status: string; responsible: string; blocks?: string };
 
 /** `getVisitStatusLabel` of completed, cancelled, no_show, interrupted: statuses order_member_step does not count. */
 export const FIELD_FINAL_STATUS = ["Abgeschlossen", "Abgesagt", "Nicht angetroffen", "Nicht abgeschlossen"] as const;
@@ -438,6 +438,44 @@ export function path23BusyFromFieldCards(cards: readonly FieldCardFacts[]): Busy
     if (c.status.trim() === TAKE_ENDED_STATUS) return [];
     return [{ name: c.name, status: "", responsible: "du" }]; // listed only to its named member: hers, live
   }));
+}
+
+/** «Teil <i> von 2 · Geteilter Dienst <HH:MM – HH:MM> und <HH:MM – HH:MM>» (`takeBlocksLine`, data-testid take-blocks). */
+const TAKE_BLOCKS_LEAD = /^Teil [12] von 2 · Geteilter Dienst /;
+const TAKE_BLOCK_PAIR = /(\d{2}):(\d{2})\s*–\s*(\d{2}):(\d{2})/g;
+
+/**
+ * SMK-SPLIT-BUSY (brief docs/agents/briefs/SMK-SPLIT-BUSY.md; PO 2026-12-18 11:39 on #2809): the first morning window
+ * of the SMK-MORNING trial (staging-smoke 50259222362) was red on path 23 although the product answered correctly.
+ * `plan_visit` refused an assessment 11:30–12:15 because the Basel nurse had a split take 07:00–11:30 and 16:00–20:00:
+ * the product counts the pause between the blocks as busy (`src/features/team/take-window.ts`, HD-3s), the smoke read
+ * only each block's own card. For every live take card («Übernommene Schicht», not TAKE_ENDED_STATUS) that carries the
+ * block line, the span from the start of the first block to the end of the last block is busy. A block line that does
+ * not read as two blocks fails closed (no slot is chosen). A last end at or before the first start (a night take) is
+ * read widest: both sides of the day. A card without the line adds nothing. Superset: an extra interval only moves a
+ * slot later.
+ */
+export function splitTakeBusyFromFieldCards(cards: readonly FieldCardFacts[]): BusyMinutes[] {
+  const out: BusyMinutes[] = [];
+  for (const c of cards) {
+    const line = (c.blocks ?? "").trim();
+    if (!line || !FIELD_TAKE_CARD.test(c.name) || c.status.trim() === TAKE_ENDED_STATUS) continue;
+    const pairs = TAKE_BLOCKS_LEAD.test(line) ? [...line.matchAll(TAKE_BLOCK_PAIR)] : [];
+    if (pairs.length !== 2) throw new Error(`staging-smoke: cannot read the blocks of her split take «${line}» on «${c.name}»; no slot is chosen`);
+    const first = Number(pairs[0][1]) * 60 + Number(pairs[0][2]);
+    const last = Number(pairs[1][3]) * 60 + Number(pairs[1][4]);
+    if (last > first) out.push([first, last]);
+    else out.push([0, last], [first, 24 * 60]);
+  }
+  return out.filter(([a, b]) => b > a);
+}
+
+/**
+ * SMK-SPLIT-BUSY: busy for paths 23 to 26 = `path23BusyFromFieldCards` plus the whole span of each live split take
+ * (`splitTakeBusyFromFieldCards`). Path 1 keeps `path23BusyFromFieldCards` (outside this brief).
+ */
+export function teamFlowBusyFromFieldCards(cards: readonly FieldCardFacts[]): BusyMinutes[] {
+  return [...path23BusyFromFieldCards(cards), ...splitTakeBusyFromFieldCards(cards)];
 }
 
 /**

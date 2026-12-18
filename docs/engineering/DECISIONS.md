@@ -5889,3 +5889,18 @@ Number: ADR-274 is SMK-MORNING (#2809, merged `df518333`).
 **Staging (STAGING 3a), added 2026-12-18 05:30.** Path 27 of `staging-smoke`: `pflegeNord` signs in, opens `/start`, taps «Abmelden»; the route must answer 200 (proof that the Origin check accepts our own request behind Render's proxy, which CI cannot show), `/login` opens and `/field` leads back to `/login`. Whether Supabase confirmed is logged, not asserted (on a stalled database the agreed answer is the line on `/login`). It stands after path 22 and before the station paths 19–21: after the last path that signs in as `pflegeNord` (the global end of her sessions disturbs no later path) and as late as possible, so a red path 27 leaves only the station paths to the rerun. The account is a proposal of `eng`; `po` decides (#2811).
 
 **What it removes.** A wait of up to 13 s on a shared device, and the doubt whether she is signed out. **Cost.** One cookie. **Way back.** Revert the commit; the marker cookie then has no effect. **AI label:** no model; a fixed rule.
+
+### ADR-276 — SMK-SPLIT-BUSY: the staging smoke counts the pause of a split take as busy (paths 23 to 26) (PROPOSED, `eng` 2026-12-18, branch `feature/smk-split-busy`; contract `docs/agents/briefs/SMK-SPLIT-BUSY.md`, approved by `po` 2026-12-18 11:39; no gate)
+
+**Problem.** `staging-smoke` [50259222362](https://github.com/Ivica1984/navora-mvp/actions/runs/50259222362), the first morning window of the SMK-MORNING trial, was red on path 23 although the product answered correctly: `plan_visit` refused an assessment 11:30–12:15 because the Basel nurse held a split take 07:00–11:30 and 16:00–20:00, and the product counts the pause between the blocks as busy (`src/features/team/take-window.ts`, HD-3s). The smoke read each block's `/field` card on its own, so the pause looked free. Paths 24 to 26 choose their assessment the same way.
+
+**Decision** (test code only, no product code, no migration)
+1. `nurseBusyOn` also reads the block line of each card (`data-testid="take-blocks"`, `takeBlocksLine`: «Teil i von 2 · Geteilter Dienst HH:MM – HH:MM und HH:MM – HH:MM»; empty on every other card).
+2. `splitTakeBusyFromFieldCards` (in `tests/staging-smoke/target.ts`): for every live take card (not «Nicht mehr deine Schicht») with that line, the span from the first block's start to the last block's end is busy; a last end at or before the first start (a night take) is read widest, both sides of the day. A line that does not read as two blocks fails closed: the path stops with the line named, no slot is chosen.
+3. `teamFlowBusyFromFieldCards` = `path23BusyFromFieldCards` + those spans; paths 23, 24, 25 and 26 use it. A superset: a slot can only move later; when nothing fits by 23:40 the path names its existing window refusal.
+
+**Unchanged.** Every path, assertion, time limit, the R6 rules, the SMK-MORNING hours, `ci`, its `staging` job and `ci-repeat`. Path 1 keeps `path23BusyFromFieldCards` (outside the brief; it orders a shift for a later day, see the journal of 2026-12-18 for a follow-up proposal).
+
+**Tests.** `tests/unit/smk-split-busy.test.ts`: red on `e021736c` (18 of 22 cases red, the 4 controls green), green on the branch; it replays the refused slot of 50259222362 (now 11:20 → old 11:30–12:15 in the pause, new 20:00–20:45), cases (1)–(3) of the brief, a night take, a half line (fail closed), a take that no longer holds, a monotonicity sweep (no slot earlier for 5 days × 7 start times × paths 23–26) and the wiring of the spec. `tests/unit/smk-p24-busy.test.ts`: the wiring check now names `teamFlowBusyFromFieldCards` (the same read, a superset).
+
+**Way back.** Revert the commit. **AI label:** no model; a fixed rule in test code.

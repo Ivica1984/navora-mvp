@@ -76,7 +76,8 @@ describe("SMK-P24-BUSY: wiring of paths 24 to 26 in the spec", () => {
   for (const path of [24, 25, 26]) {
     it(`path ${path} reads her /field day before it chooses the slot`, () => {
       const src = pathSource(path);
-      const read = src.indexOf(`nurseBusyOn(page, zurichDay(), "path ${path}", path23BusyFromFieldCards)`);
+      // SMK-SPLIT-BUSY: the same read, now with the span of a live split take (a superset of path23BusyFromFieldCards).
+      const read = src.indexOf(`nurseBusyOn(page, zurichDay(), "path ${path}", teamFlowBusyFromFieldCards)`);
       const choose = src.indexOf(`assessmentSlot(${path}, Date.now(), busy)`);
       expect(read, "her busy times are read, signed takes included").toBeGreaterThanOrEqual(0);
       expect(choose, "the slot is chosen from them").toBeGreaterThan(read);
