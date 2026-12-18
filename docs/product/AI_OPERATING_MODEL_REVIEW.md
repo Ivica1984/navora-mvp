@@ -1401,6 +1401,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** a rule, or a later agent that summarises the handover, works from what was recorded as shown. It names what is new to her and does not hide it by itself. «On the screen» is not «read», and no figure about it is kept per person.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**A sign-out ends what the person meant to end (`aia` 2026-12-18 02:20, review 192):**
+- **Read:** «Abmelden» calls `supabase.auth.signOut()` without a scope, so it ends all her sessions. On a shared ward tablet that also signs her out on her own phone, where typed text can be lost (AUT-408, medium, PROPOSED; input to SIGN-OUT-SCOPE, OPEN with `lca`, `cra`, `uxa`).
+- **Control consequence:** an act that ends access does what its words say and no more. Ending every session is its own, named act. Any later assistant that keeps a draft on a device is bound to the same session rule and never keeps it past a sign-out without `lca`.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1594,3 +1599,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-17 08:23 | `aia` | §12: added the control «an expected date is not a confirmed fact» (AUT-403). No agent added or removed |
 | 2026-12-17 14:24 | `aia` | §12: added the control «a question hangs on the fact, not on a record that may be missing» (AUT-404). No agent added or removed |
 | 2026-12-17 20:29 | `aia` | §12: added the control «what was not on her screen is not put away» (AUT-406). No agent added or removed |
+| 2026-12-18 02:20 | `aia` | §12: added the control «a sign-out ends what the person meant to end» (AUT-408). No agent added or removed |

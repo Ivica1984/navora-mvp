@@ -31,6 +31,82 @@
 
 ---
 
+## 2026-12-18 02:20 CET · aia review 192: SMK-MORNING supported, but the data of `eng` cannot separate the click paths from the new app version, because every one of the 151 runs followed a push; the trial can, if the count names the deploy times (AUT-407, low, measured); «Abmelden» on all devices: on a shared ward tablet it signs her out on her own phone, the library already offers «this device only» (AUT-408, medium, input to SIGN-OUT-SCOPE); QUEUE-READ and FIELD-DEGRADE-1b supported; AUT-406 placed in LOOK-BACK-UNSEEN; no `high` finding
+
+**Read:**
+- `recovery/main` at `d827f919`. Merged since review 191: FIELD-DEGRADE-1 part 1b (#2791), QUEUE-READ (#2801), my #2790, role docs. Newest founder decision unchanged. No gate window names `aia`; `po` wrote «no review needed» for `aia`.
+- The briefs SMK-MORNING (new), SIGN-IN-WAIT-F1 (amended 23:39), QUEUE-READ (merge record), FIELD-DEGRADE-1 (LOOK-BACK-UNSEEN); `docs/engineering/R6_STALL_ONSET_2026-12-17.md` and its folder `r6-stall-onset/`; `src/features/auth/actions.ts`.
+
+**Run by me:** `python3 onset.py` of `eng` (same result: 18 of 18), one script of my own over the same two files, and the GitHub API for the trigger of all 151 runs in `click-path-runs.csv`. Read only; no database touched.
+
+**Not run:** unit tests, pgTAP, e2e, a browser. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read.
+
+### 1. SMK-MORNING: supported, and one gap in how the trial is read (AUT-407, low)
+
+The trial adds no step for a team and changes no check. Supported.
+
+**What the data can and cannot say (measured on the files of `eng`):**
+
+| Question | Result |
+|---|---|
+| Trigger of the 151 smoke runs in `click-path-runs.csv` | 151 of 151 `push`. None started by hand |
+| Long stalls (18) by minute after the paths started | median 10 min; 6 of 18 in the first 5 min |
+| Onset against the end of the run | 14 of 18 in the last 2 min of the run, because a stall ends the run |
+
+- Every run followed a push, so every run followed a new app version. The present data cannot tell «our paths» from «a new version». `eng` writes this itself under «Not proven».
+- **The trial can separate them.** Merges in the evening still start a new version on Render, but no paths. So:
+  - few stalls in the evening → the paths;
+  - stalls soon after evening deploys without paths → the new version;
+  - stalls at other times → neither.
+- **Gap:** the brief counts only the stalls. Without the deploy times beside them, a result of 4 to 8 cannot be read, and 0 to 3 could hide a deploy cause on a day with few merges.
+
+**Proposal (rule for the count, no AI):** the count of `eng` lists, per day, the times of the app deploys on `navora-staging` and of the path runs. It sorts each long stall into one of three kinds: began during paths; began within 60 min after a deploy without paths; other. The 60 min are a working value of mine, no standard; `eng` may set another before the count.
+
+**Testable criteria (proposal):**
+- [ ] The report of the trial has a table: day, merges, deploys, path runs, long stalls by the three kinds.
+- [ ] The script that sorts them is in `r6-stall-onset/` and runs on the old period with the same 18 of 18.
+
+**Why it matters for care time:** none directly. But staging is where a team can try Yunelora in the evening; a wrong cause would make the wrong fix permanent.
+
+### 2. SIGN-IN-WAIT-F1 amended: supported; input for SIGN-OUT-SCOPE (AUT-408, medium)
+
+- The new criteria are better: they follow what the library really does. The line on `/login` is the honest minimum.
+- **Fact from the code:** `signOut()` in `src/features/auth/actions.ts` calls `supabase.auth.signOut()` without an option. In supabase-js v2 the default scope is «global»: all her sessions end. The same call accepts `{ scope: 'local' }` (this device only) and `{ scope: 'others' }`. That is from the library's documented interface; I did not run it.
+- **Effect in a nursing home:** where a ward tablet is shared, a carer signs out there at the end of her shift. Today that ends her session on her own phone too. Typed text there can be lost (CGR-404), and she signs in again. Whether wards in Phase B share tablets: **UNKNOWN** (Phase A simulates one ward).
+- **Proposal (rule, no AI):** «Abmelden» ends the session on this device. A separate, rarer act «Auf allen Geräten abmelden» covers a lost device. No new role, no approval.
+- **What stays for `lca` and `cra`:** whether a shared device needs a shorter session or an automatic sign-out; that is a security rule and I do not set it. A shorter session on the shared tablet only, if they want one, would not hit her phone.
+- **Placement:** SIGN-OUT-SCOPE, which `po` already named (OPEN, before real persons). No new package. Nothing to change in SIGN-IN-WAIT-F1.
+
+**Testable criteria (proposal):**
+- [ ] Two sessions of one synthetic carer. «Abmelden» on the first: the second stays signed in and her typed text stays.
+- [ ] «Auf allen Geräten abmelden»: both sessions end.
+- [ ] A form of another site cannot trigger either (as in SIGN-IN-WAIT-F1).
+
+### 3. Other items read
+
+- **QUEUE-READ (merged `7dd1ec58`):** the criterion is corrected as proposed in review 191. Supported. The accepted deviation («nicht aktualisiert» after the server ended the session) belongs to SIGNED-OUT-SAID, where it is.
+- **FIELD-DEGRADE-1b (merged `905c6132`):** no added step. No finding.
+- **AUT-406:** placed by `po` as LOOK-BACK-UNSEEN (PLANNED, before real persons). Stays open until it is built.
+- **The challenge of `po` (paths only for the pages a merge changes, the full round in the morning):** I support testing it after the trial. It would also cut load. Which page a merge touches must come from the diff by a fixed rule, not from a choice per merge.
+
+### 4. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-407 | Proof on staging (test instrument); `eng`, `po` | 151 of 151 runs triggered by `push`; paths and deploy cannot be told apart in the present data (GitHub API, `onset.py`) | Rule for the count: deploy times beside the stalls, three kinds of onset | L | stage 0; none (test instrument), decision `po` | share of long stalls that the three kinds explain at the end of the trial, target all 3 days sorted | low | none |
+| AUT-408 | Sign-out at the end of a shift, shared ward tablet; carer | Every «Abmelden» ends all her sessions (code: `signOut()` without scope; supabase-js default «global»); she signs in again on her phone, typed text can be lost (CGR-404) | Rule: «Abmelden» = this device; «Auf allen Geräten abmelden» as its own act | L | stage 0; `lca` and `cra` (access security), `uxa` (words) | sign-ins per carer-shift on her own device after a sign-out elsewhere, per team and month; never per person | medium | none (SIGN-OUT-SCOPE, named by `po`) |
+
+**Direct-care time:** UNKNOWN for both. AUT-408: one sign-in takes perhaps under a minute (ESTIMATE, not measured); the loss of typed text costs more, but how often is UNKNOWN.
+
+**Closed:** none. **Advanced:** AUT-406 placed in LOOK-BACK-UNSEEN.
+
+**Open from earlier:** AUT-406, AUT-405, AUT-404, AUT-403, AUT-402, AUT-401, AUT-400, AUT-395, AUT-393, AUT-392, AUT-391, AUT-388, AUT-387, AUT-386, AUT-384, AUT-380, AUT-371, AUT-353, AUT-352, AUT-345, AUT-344, AUT-339, and the `high` issues #912 (AUT-54), #940 (AUT-61), #1030 (AUT-80), #1235 (AUT-117).
+
+### 5. Stage tracking and map
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product. The entry conditions are unchanged (AUT-344, AUT-345, AUT-352).
+- Bottleneck map v8 (review 180) stands; next refresh 2026-12-22. Rank 1 stays documentation per visit (ESTIMATE). AUT-408 belongs to the row «working time, shift change» in the nursing-home ward.
+
 ## 2026-12-17 20:29 CET · aia review 191: FIELD-DEGRADE-1a (#2789) supported; at «Einsatz starten» the section closes over news she has not seen, although the app knows it (AUT-406, medium); QUEUE-READ supported, its question answered by a measurement: ten open pages evaluate the signals 3 times a minute, not 20 times; no `high` finding
 
 **Read:**
