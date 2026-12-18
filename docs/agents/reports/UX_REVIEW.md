@@ -4,6 +4,27 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-18 11:44 CET · `uxa`: gate on SIGN-IN-WAIT-F1 #2811 `b907c634` (clear, simulation); UXR-491 to UXR-493
+
+**Trigger:** gate start by `po` (2026-12-18 11:39, FE-091 point 2). This run did only this gate. **Gate line:** [`uxa-gate: #2811 b907c634 clear`](https://github.com/Ivica1984/navora-mvp/pull/2811#issuecomment-7838024914), «Simulation, synthetic data» only. The package is PLANNED until #2811 is merged.
+
+**Answers to the review questions**
+- **The five texts:** I decide the four of `uxa` as written: «Abmeldung läuft …», the 6 s sentence, the `/login` line and «Das kann bis zu 15 Sekunden dauern.». The sentence `otherWay` is `cra`'s to decide.
+- **«After the second failure»:** = after the first failed «Erneut laden». Yes.
+- **The `/login` line at 390 px:** noticeable enough. It is in the first view, between the intro and «E-Mail» (249 to 335 px).
+
+**Measured** (the built app of the head, Chromium at 390 and 320 px, made-up data, a stand-in for Supabase): the heading of `/start` has the focus. The 3 s line came after 3.3 s. During a hanging reload, «Abmelden» showed «Abmeldung läuft …» at once and `/login` opened after 0.12 s; `/field` then led to `/login`. When Supabase answered with an error, the `/login` line was there. No sideways scroll at 390 or 320 px.
+
+**Not checked:** the 6 s state where the app itself does not answer (e2e F3 covers it), the `ui-screenshots` images, staging, a real phone, a screen reader. CI: the jobs of run 50264353687 are green by their conclusion; I did not read their logs.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-491 | `/login` after a sign-out (everybody, shared device) | low | The line «konnte nicht bestätigt werden» stays for 2 min. It also stays after a later sign-out that was confirmed, and the next person on the device sees it. It is wrong only in the safe direction. | Local run at 390 px: unconfirmed, sign in, confirmed, and the line is still there; `auth/sign-out/route.ts` (the cookie is only set), `actions.ts` `signIn` (it deletes only `yl-signed-out`) | plain language, true statements (§4) | A confirmed sign-out and a successful sign-in delete `yl-sign-out-unconfirmed`. e2e: unconfirmed, then confirmed within 2 min, and the line is gone. | none (low) |
+| UXR-492 | `/login`, line after a sign-out that was not confirmed (everybody) | low, before real persons | «Sitzung» and «Server» do not say what this means for her other devices, or whether she must do anything. | `schema.ts` `SIGN_OUT_UNCONFIRMED_LINE` | what action to take next (§1); plain language (§4) | With SIGN-OUT-SCOPE: the words say whether she must act. Whether she must act is UNKNOWN; `cra` and `lca` answer. | none (low) |
+| UXR-493 | `/start`, «Abmelden» without an answer after 6 s (everybody) | low | The sentence names no next step. | `schema.ts` `signOutNoAnswer`; `sign-out-form.tsx` | what action to take next (§1) | Add «Bitte nochmals auf «Abmelden» tippen.» (without «du», like the rest of `/start`). Component test for the text. | none (low) |
+
+**Closed on #2811 (PLANNED until merged):** UXR-462, UXR-463, UXR-464. **Design system:** unchanged. Synthetic data only; no AI model in the product change.
+
 ## 2026-12-17 23:58 CET · `uxa`: gate on QUEUE-READ #2801 `bed5e6c5` (clear, simulation); UXR-488 to UXR-490
 
 **Trigger:** gate start by `po` (2026-12-17 23:39, FE-089 (2)). Only this gate was done in this run. **Gate line:** [`uxa-gate: #2801 bed5e6c5 clear`](https://github.com/Ivica1984/navora-mvp/pull/2801#issuecomment-7823857114), «Simulation, synthetic data» only. The package is PLANNED until #2801 is merged.
