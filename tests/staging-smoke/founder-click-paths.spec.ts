@@ -12,7 +12,7 @@ import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift as openShiftUntimed, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRows, path1Mode, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, PATH23_LIMIT_MS, path23Timeout, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, GUARD_LOOK_MS, awaitGuardedStored, awaitOfferTaken, correctionShown, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, path23CareBusyFromFieldCards, path23Slots, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine, path27SignOutScopeLine } from "./target";
+import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRows, path1Mode, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, PATH23_LIMIT_MS, path23Timeout, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, GUARD_LOOK_MS, awaitGuardedStored, awaitOfferTaken, correctionShown, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, teamFlowBusyFromFieldCards, path23CareBusyFromFieldCards, path23Slots, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine, path27SignOutScopeLine } from "./target";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
 // `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
@@ -408,6 +408,8 @@ async function nurseBusyOn(page: Page, day: string, path = "path 3", busyOf: (ca
     name: a.getAttribute("aria-label") ?? "",
     status: a.querySelector('[data-testid="visit-status"]')?.textContent ?? "",
     responsible: Array.from(a.querySelectorAll("dt")).find((dt) => dt.textContent === "Verantwortlich")?.nextElementSibling?.textContent ?? "",
+    // SMK-SPLIT-BUSY: the block line of a split take («Teil 1 von 2 · Geteilter Dienst …»), empty on every other card.
+    blocks: a.querySelector('[data-testid="take-blocks"]')?.textContent ?? "",
   })));
   const busy = busyOf(cards);
   console.log(`[smoke-action] ${path}: ${cards.length} /field cards of ${day}, ${busy.length} busy for her`);
@@ -1837,7 +1839,7 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   let careBusy: BusyMinutes[] = [];
   const busy = await nurseBusyOn(page, zurichDay(), "path 23", (cards) => {
     careBusy = path23CareBusyFromFieldCards(cards);
-    return path23BusyFromFieldCards(cards);
+    return teamFlowBusyFromFieldCards(cards); // SMK-SPLIT-BUSY: the pause of a live split take is busy too
   });
   const slots = path23Slots(Date.now(), busy, careBusy);
   if (slots === null) throw new Error(PATH23_WINDOW_REFUSAL);
@@ -2145,7 +2147,7 @@ test("path 24: the care assistant's absence releases her visit into «Offen im T
   test.setTimeout(600_000);
   if (durchgangSlots() === null) throw new Error(PATH24_WINDOW_REFUSAL);
   // SMK-P24-BUSY: the slot comes after the Basel nurse's live takes and open visits of today, as in path 23.
-  const busy = await nurseBusyOn(page, zurichDay(), "path 24", path23BusyFromFieldCards);
+  const busy = await nurseBusyOn(page, zurichDay(), "path 24", teamFlowBusyFromFieldCards);
   const assessment = assessmentSlot(24, Date.now(), busy);
   if (assessment === null) throw new Error(PATH24_WINDOW_REFUSAL);
   console.log(`[smoke-action] path 24: assessment ${assessment.from}–${assessment.to}`);
@@ -2310,7 +2312,7 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   test.setTimeout(600_000);
   if (durchgangSlots() === null) throw new Error(PATH25_WINDOW_REFUSAL);
   // SMK-P24-BUSY: the slot comes after the Basel nurse's live takes and open visits of today, as in path 23.
-  const busy = await nurseBusyOn(page, zurichDay(), "path 25", path23BusyFromFieldCards);
+  const busy = await nurseBusyOn(page, zurichDay(), "path 25", teamFlowBusyFromFieldCards);
   const assessment = assessmentSlot(25, Date.now(), busy);
   if (assessment === null) throw new Error(PATH25_WINDOW_REFUSAL);
   console.log(`[smoke-action] path 25: assessment ${assessment.from}–${assessment.to}`);
@@ -2507,7 +2509,7 @@ test("path 26: the care assistant's absence releases her visit, the dialog names
   test.setTimeout(600_000);
   if (durchgangSlots() === null) throw new Error(PATH26_WINDOW_REFUSAL);
   // SMK-P24-BUSY: the slot comes after the Basel nurse's live takes and open visits of today, as in path 23.
-  const busy = await nurseBusyOn(page, zurichDay(), "path 26", path23BusyFromFieldCards);
+  const busy = await nurseBusyOn(page, zurichDay(), "path 26", teamFlowBusyFromFieldCards);
   const assessment = assessmentSlot(26, Date.now(), busy);
   if (assessment === null) throw new Error(PATH26_WINDOW_REFUSAL);
   console.log(`[smoke-action] path 26: assessment ${assessment.from}–${assessment.to}`);
