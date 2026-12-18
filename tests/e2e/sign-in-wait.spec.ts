@@ -14,6 +14,8 @@ const APP = `http://127.0.0.1:${PORT}`;
 /** The role read of the start page. The menu asks the same table with her user id, so its address differs. */
 const ROLE = "/rest/v1/organization_memberships?select=role";
 const INVITATIONS = "/rest/v1/rpc/accept_my_invitations";
+/** SIGN-IN-WAIT-F1: the end of her session on the server. */
+const LOGOUT = "/auth/v1/logout?scope=global";
 
 let pass: Server;
 let app: ChildProcess;
@@ -109,9 +111,12 @@ test("E2: the role read fails: not «Ausnahmen»; a second failure is said; `/` 
   await signIn(page);
   await page.waitForURL(/\/start$/, { timeout: 20_000 });
   await expect(page.getByText("Auch dieses Mal konnte sie nicht geladen werden.")).toHaveCount(0);
+  await expect(page.getByTestId("start-other-way")).toHaveCount(0); // SIGN-IN-WAIT-F1: not after the first failure
 
   await reload(page).click();
   await expect(page.getByText("Auch dieses Mal konnte sie nicht geladen werden.")).toBeVisible({ timeout: 20_000 });
+  // SIGN-IN-WAIT-F1 (CGR-388): after the second failure one sentence names another way than trying again.
+  await expect(notice(page).getByRole("alert").getByTestId("start-other-way")).toBeVisible();
   await expect(reload(page)).toBeFocused();
   await expect(page).toHaveURL(/\/start$/);
 
@@ -151,4 +156,122 @@ test("E4: «Erneut laden» and «Abmelden» work before the script of the page h
 test("E5: without a session /start leads to the sign-in", async ({ page }) => {
   await page.goto(`${APP}/start`);
   await expect(page).toHaveURL(/\/login$/);
+});
+
+// SIGN-IN-WAIT-F1 (ADR-275): «Abmelden» on /start is an ordinary form to /auth/sign-out, not a server action.
+const heading = (page: Page) => notice(page).getByRole("heading", { level: 1, name: "Die Anmeldung hat funktioniert." });
+const signOutButton = (page: Page) => notice(page).getByRole("button", { name: "Abmelden", exact: true });
+const SIGNED_OUT_UNCONFIRMED = "Auf diesem Gerät bist du abgemeldet. Ob deine Sitzung auch auf dem Server beendet wurde, konnte nicht bestätigt werden.";
+
+/** Signed in with everything answering, then /start opened by a full load. Its heading has the focus once the script ran. */
+async function onStart(page: Page) {
+  await signIn(page);
+  await page.waitForURL(/\/field$/, { timeout: 20_000 });
+  await page.goto(`${APP}/start`);
+  await expect(heading(page)).toBeFocused(); // UXR-464; also tells that the page's script has loaded
+}
+
+test("F1: «Erneut laden» waits, she taps «Abmelden»: it says so at once and /login opens within 2 s", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await onStart(page);
+  setFault(ROLE, "hang");
+  await reload(page).click();
+  await expect(page.getByRole("button", { name: "Wird geladen …", exact: true })).toBeVisible();
+
+  // 0.7 s on the way, so the words of the button can be seen before /login opens; it counts against the 2 s.
+  await page.route(`${APP}/auth/sign-out`, async (route) => {
+    await new Promise((done) => setTimeout(done, 700));
+    await route.continue();
+  });
+  const tapped = Date.now();
+  await signOutButton(page).click();
+  await expect(notice(page).getByRole("button", { name: "Abmeldung läuft …", exact: true })).toBeVisible({ timeout: 500 });
+  await page.waitForURL(/\/login$/, { timeout: 2_000 });
+  expect(Date.now() - tapped).toBeLessThan(2_000);
+  await expect(page.getByTestId("sign-out-unconfirmed")).toHaveCount(0); // Supabase confirmed
+
+  // The late answer of «Erneut laden» does not bring her back, and no page of hers opens.
+  setFault(null);
+  await page.waitForTimeout(9_000); // the role read has given up by now (8 s)
+  await expect(page).toHaveURL(/\/login$/);
+  await page.goto(`${APP}/field`);
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test("F2: Supabase does not answer: this device is signed out, /login says that the end on the server is not confirmed", async ({ page, context }) => {
+  test.setTimeout(60_000);
+  await onStart(page);
+  const session = (await context.cookies()).filter((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
+  expect(session.length).toBeGreaterThan(0);
+
+  setFault(LOGOUT, "hang");
+  await signOutButton(page).click();
+  await page.waitForURL(/\/login$/, { timeout: 5_000 });
+  await expect(page.getByTestId("sign-out-unconfirmed")).toHaveText(SIGNED_OUT_UNCONFIRMED);
+  expect(hits).toBe(1);
+  expect((await context.cookies()).filter((c) => session.some((s) => s.name === c.name))).toEqual([]);
+
+  // A late answer that carries a session cookie (her session on the server still runs): it does not sign her in again.
+  setFault(null);
+  await context.addCookies(session);
+  await page.goto(`${APP}/field`);
+  await expect(page).toHaveURL(/\/login$/);
+  await page.goto(`${APP}/`);
+  await expect(page).toHaveURL(/\/login$/);
+
+  // Only a sign-in ends that: afterwards her day opens as usual.
+  await signIn(page);
+  await page.waitForURL(/\/field$/, { timeout: 20_000 });
+});
+
+test("F3: the app does not answer: the page says that she is still signed in, never that she is signed out", async ({ page }) => {
+  test.setTimeout(60_000);
+  await onStart(page);
+  await page.route(`${APP}/auth/sign-out`, () => undefined); // never answered
+  await signOutButton(page).click();
+  await expect(notice(page).getByRole("button", { name: "Abmeldung läuft …", exact: true })).toBeVisible();
+  await expect(notice(page).getByRole("alert").filter({ hasText: "Auf diesem Gerät ist die Anmeldung noch aktiv." })).toBeVisible({ timeout: 10_000 });
+  await expect(page).toHaveURL(/\/start$/);
+  await expect(signOutButton(page)).not.toHaveAttribute("aria-disabled");
+  await page.unroute(`${APP}/auth/sign-out`);
+  await page.goto(`${APP}/field`);
+  await expect(page).toHaveURL(/\/field$/); // what the page said is true
+});
+
+test("F4: a form of another site cannot sign her out", async ({ page }) => {
+  test.setTimeout(60_000);
+  // Another port of the same host: the same site, so the browser even sends her cookies along.
+  const other = createServer((_req, res) =>
+    res.writeHead(200, { "content-type": "text/html" }).end(`<form method="post" action="${APP}/auth/sign-out"><button>Los</button></form>`)
+  );
+  await new Promise<void>((done) => other.listen(0, "127.0.0.1", done));
+  try {
+    await signIn(page);
+    await page.waitForURL(/\/field$/, { timeout: 20_000 });
+    await page.goto(`http://127.0.0.1:${(other.address() as AddressInfo).port}/`);
+    const [answer] = await Promise.all([page.waitForResponse(`${APP}/auth/sign-out`), page.getByRole("button", { name: "Los" }).click()]);
+    expect(answer.status()).toBe(403);
+    await page.goto(`${APP}/field`);
+    await expect(page).toHaveURL(/\/field$/);
+  } finally {
+    other.closeAllConnections();
+    await new Promise((done) => other.close(done));
+  }
+});
+
+test("F5: after about 3 s of waiting one line outside the alert says how long it can take; it is gone afterwards", async ({ page }) => {
+  test.setTimeout(60_000);
+  await onStart(page);
+  const slow = page.getByTestId("start-slow");
+  setFault(ROLE, "hang");
+  await reload(page).click();
+  await page.waitForTimeout(1_500);
+  await expect(slow).toHaveText("");
+  await expect(slow).toHaveText("Das kann bis zu 15 Sekunden dauern.", { timeout: 3_000 });
+  await expect(slow).toHaveAttribute("role", "status");
+  await expect(notice(page).getByRole("alert").getByText("Das kann bis zu 15 Sekunden dauern.")).toHaveCount(0);
+  await expect(reload(page)).toBeVisible({ timeout: 20_000 });
+  await expect(slow).toHaveText("");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
