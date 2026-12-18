@@ -42,6 +42,14 @@ export const SMOKE_EMAILS: Readonly<Record<Role, string>> = Object.freeze({
   pflegeNord: "pflege.test@navora.test",
 });
 
+/**
+ * SIGN-IN-WAIT-F1 path 27, condition 1 of `po` (2026-12-18 09:39 on #2811): the log says in plain words that «Abmelden»
+ * ended every session of the account on all devices (SIGN-OUT-SCOPE, OPEN). One sentence; the address is synthetic.
+ */
+export function path27SignOutScopeLine(role: Role = "pflegeNord"): string {
+  return `[smoke-action] path 27: this run ended every session of ${SMOKE_EMAILS[role]} on all devices; whoever was signed in with this account on staging is signed out and signs in again.`;
+}
+
 const PASSWORD_VARS: Readonly<Record<Role, string>> = Object.freeze({
   kunde: "STAGING_SMOKE_PW_KUNDEBS",
   pflegeBs: "STAGING_SMOKE_PW_PFLEGEBS",

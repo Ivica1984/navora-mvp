@@ -1,4 +1,7 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { SIGN_OUT_UNCONFIRMED_LINE } from "@/features/auth/schema";
+import { SIGN_OUT_UNCONFIRMED_COOKIE } from "@/lib/auth/sign-out-rules";
 import { getOptionalUser } from "@/lib/auth/session";
 import { getHomePath } from "@/lib/auth/home";
 import { PRODUCT_NAME } from "@/lib/brand";
@@ -12,6 +15,9 @@ export default async function LoginPage() {
   if (await getOptionalUser()) {
     redirect(await getHomePath());
   }
+  // SIGN-IN-WAIT-F1 (ADR-275): set by /auth/sign-out for two minutes, only when Supabase did not confirm the end of her
+  // session on the server. This device is signed out in any case.
+  const unconfirmed = (await cookies()).get(SIGN_OUT_UNCONFIRMED_COOKIE)?.value === "1";
 
   return (
     <main className="min-h-screen bg-[#f4f7f4] text-[#153328]">
@@ -22,6 +28,12 @@ export default async function LoginPage() {
           <p className="text-secondary mb-6 leading-relaxed">
             Melde dich mit deinem Yunelora-Zugang an. Neue Zugänge werden durch einen Admin eingerichtet.
           </p>
+
+          {unconfirmed && (
+            <p role="status" data-testid="sign-out-unconfirmed" className="mb-6 rounded-xl border border-amber-600 bg-amber-50 p-3 text-sm text-amber-900">
+              {SIGN_OUT_UNCONFIRMED_LINE}
+            </p>
+          )}
 
           <LoginForm />
         </div>

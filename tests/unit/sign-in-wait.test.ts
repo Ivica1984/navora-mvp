@@ -15,6 +15,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({
     getAll: () => [...jar].map(([name, value]) => ({ name, value })),
     set: (name: string, value: string) => void jar.set(name, value),
+    delete: (name: string) => void jar.delete(name), // SIGN-IN-WAIT-F1: the sign-in removes the signed-out marker
   }),
 }));
 class Redirected extends Error {

@@ -58,9 +58,9 @@ describe("billableVisitCount (step 9 read from the team's billing preview)", () 
 describe("path 23 in the spec file", () => {
   const spec = readFileSync(join(__dirname, "..", "staging-smoke", "founder-click-paths.spec.ts"), "utf8");
   const titles = [...spec.matchAll(/^test\("([^"]+)"/gm)].map((m) => m[1]);
-  it("is followed by paths 24, 25 and 26 (same precondition), then by the home paths, which a missing secret does not leave out (SMK-ORDER)", () => {
+  it("is followed by paths 24, 25 and 26 (same precondition), then by the home paths, which a missing secret does not leave out (SMK-ORDER), with the sign-out path 27 before the station paths (SIGN-IN-WAIT-F1)", () => {
     const at = titles.findIndex((t) => t.startsWith("path 23: "));
-    expect(titles.slice(at).map((t) => t.split(":")[0])).toEqual(["path 23", "path 24", "path 25", "path 26", "path 18", "path 22", "path 19", "path 20", "path 21"]);
+    expect(titles.slice(at).map((t) => t.split(":")[0])).toEqual(["path 23", "path 24", "path 25", "path 26", "path 18", "path 22", "path 27", "path 19", "path 20", "path 21"]);
   });
   it("refuses outside its day window with the named precondition, never a skip", () => {
     expect(spec).toContain("if (slots === null) throw new Error(PATH23_WINDOW_REFUSAL);");

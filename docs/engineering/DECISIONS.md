@@ -5859,3 +5859,33 @@ After her own tap on a reload or a link, a line above the tab bar offers «Hier 
 - Whether the rule removes the stalls is what the trial measures; why the database stands still is UNKNOWN.
 
 **Way back.** Revert the commit. **AI label:** no model; a fixed rule.
+
+### ADR-275 — SIGN-IN-WAIT-F1: «Abmelden» on /start leaves at once and always signs this device out (PROPOSED, `eng` 2026-12-18, branch `feature/sign-in-wait-f1`; contract `docs/agents/briefs/SIGN-IN-WAIT-F1.md`, approved by `po` 2026-12-17 16:39, amended 23:39; gates `uxa`, `cra`)
+
+Number: ADR-274 is SMK-MORNING (#2809, merged `df518333`).
+
+**Problem.** «Abmelden» on `/start` was a server action. Next.js sends one at a time, so it waited behind «Erneut laden» (up to 13 s, UXR-462) and said nothing. It also waited for Supabase without a limit. After repeated failures the page offered only another try (CGR-388), said nothing about the wait (UXR-463), and a screen reader could stay silent after a full load (UXR-464).
+
+**Decision** (no migration, no change of rights or roles)
+
+1. **An ordinary route `POST /auth/sign-out`**, not a server action. Without the page's script the browser sends the form itself and follows a 303 to `/login`. With it, the page sends the same request with its own `fetch` and a header, gets JSON, and opens `/login` itself. The button says «Abmeldung läuft …» at once.
+2. **Only our own site.** The host of `Origin` must be the host the request was sent to (`x-forwarded-host`, else `host`); without `Origin`, `Sec-Fetch-Site` must be `same-origin`. Anything else is 403 and touches nothing. Another port of the same host is refused, although the browser sends the cookies there (same site).
+3. **This device is always signed out.** The server gives Supabase 1.5 s (technical value). Whatever the answer, the response deletes every session cookie of `@supabase/ssr` that came with the request and sets the marker `yl-signed-out` (HttpOnly, 400 days, like the session cookies). Nothing the library writes reaches the response, so a session it renewed on the way cannot come back.
+4. **Not confirmed is said.** If Supabase answers with an error or not at all, the log line `auth.sign_out_unconfirmed` names the code and the duration (no id), and `/login` shows one line for two minutes (cookie for the path `/login` only, set by the server, so no link can show it).
+5. **A late cookie signs nobody in.** While the marker is there, the proxy ignores every session cookie: a page gets no session, a protected address leads to `/login` and deletes the stale cookies. Only a successful sign-in removes the marker. On the sign-out route the proxy does not renew the session at all.
+6. **The app does not answer.** After 6 s the page says that she is still signed in on this device; nothing was deleted, so that is true. The button can be used again.
+7. **`/start` itself:** the heading takes the focus after a load; after about 3 s of waiting a `status` line outside the alert says «Das kann bis zu 15 Sekunden dauern.» (5 s + 8 s and a margin, held by a unit test) and is empty again afterwards; from the second time the page could not be loaded (the first is the one that led her there) the alert names another way. Words: PROPOSED, `uxa` and `cra` decide.
+
+**Unchanged.** «Abmelden» ends her session on all her devices (library default; SIGN-OUT-SCOPE, OPEN). «Abmelden» in the menu of the app stays the server action it was; it is not part of this package. Sign-in, `/login` without the marker, `/start` without a failure.
+
+**Not chosen**
+- Keeping the server action and dropping the queue: not possible in Next.js 16 without leaving the action model.
+- `scope: "local"`: changes what «Abmelden» means (SIGN-OUT-SCOPE).
+- A query parameter for the line on `/login`: anybody could send a link that shows it.
+- Trusting the order of `Set-Cookie` answers: two answers can cross on the way; the marker does not depend on order.
+
+**Limits.** A device that lost the marker cookie (cleared by hand) and still holds a stale session cookie from a late answer is signed in again only if her session on the server still runs, which is the unconfirmed case. The menu's «Abmelden» does not set the marker (follow-up proposal: one sign-out for the whole app). A real screen reader check is OPEN (no agent can do it).
+
+**Staging (STAGING 3a), added 2026-12-18 05:30.** Path 27 of `staging-smoke`: `pflegeNord` signs in, opens `/start`, taps «Abmelden»; the route must answer 200 (proof that the Origin check accepts our own request behind Render's proxy, which CI cannot show), `/login` opens and `/field` leads back to `/login`. Whether Supabase confirmed is logged, not asserted (on a stalled database the agreed answer is the line on `/login`). It stands after path 22 and before the station paths 19–21: after the last path that signs in as `pflegeNord` (the global end of her sessions disturbs no later path) and as late as possible, so a red path 27 leaves only the station paths to the rerun. The account is a proposal of `eng`; `po` decides (#2811).
+
+**What it removes.** A wait of up to 13 s on a shared device, and the doubt whether she is signed out. **Cost.** One cookie. **Way back.** Revert the commit; the marker cookie then has no effect. **AI label:** no model; a fixed rule.
