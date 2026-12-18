@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // SMK-WINDOW (iii), option A (contract approved by `po` 2026-12-11 04:39 on #2468): a standing `eng` duty. An `eng` run
-// between 02:20 and 18:00 Zurich that finds no full smoke yet today for the newest `recovery/main` head pushes
+// between 06:00 and 13:00 Zurich that finds no full smoke yet today for the newest `recovery/main` head pushes
 // `staging-smoke/daily-<YYYY-MM-DD>` to that head (GitHub runs `schedule:` only on the default branch `main`, which is
 // not touched). This script decides «already done today» with a fixed table (fail closed: anything unreadable → no
 // push, the run reports it):
-//   outside-hours ⇐ now is before 02:20 or after 18:00 Zurich
+//   outside-hours ⇐ now is before 06:00 or from 13:00 on, Zurich
 //   done          ⇐ a staging-smoke run on the head, created today (Zurich), has its job «staging smoke full
 //                   evidence» green (full=yes: every path ran and is green); a run from before SMK-WINDOW has no such
 //                   job and counts with its click-path job green (then a window gap failed the job)
@@ -14,30 +14,14 @@
 // daily branch only moves forward (recovery/main grows by merge commits); never force-pushed.
 //   node scripts/staging-smoke-daily.mjs [<head sha>]   → env GITHUB_REPOSITORY or `gh` default; prints JSON
 import { execFileSync } from "node:child_process";
+import { HOURS_FROM_MINUTE, HOURS_TO_MINUTE, zurichDayMinute } from "./staging-smoke-hours.mjs";
 import { clickedFull } from "./staging-smoke-scope.mjs";
 
-export const DAY_FROM_MINUTE = 2 * 60 + 20; // 02:20 Zurich, the earliest window start of the click paths (path 23)
-export const DAY_TO_MINUTE = 18 * 60; // 18:00 Zurich, so a full run of about 50 min ends inside every path window
+// SMK-MORNING: the same hours as a start after a merge (before: 02:20 to 18:00). 12:59 is the last minute.
+export const DAY_FROM_MINUTE = HOURS_FROM_MINUTE;
+export const DAY_TO_MINUTE = HOURS_TO_MINUTE - 1;
 
-const zurich = (ms) => {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Zurich",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date(ms));
-  const get = (t) => parts.find((p) => p.type === t)?.value ?? "";
-  return { day: `${get("year")}-${get("month")}-${get("day")}`, minute: Number(get("hour")) * 60 + Number(get("minute")) };
-};
-
-/** The Zurich calendar day (YYYY-MM-DD) and minute of day of a moment. */
-export function zurichDayMinute(ms) {
-  if (!Number.isFinite(ms)) throw new Error("staging-smoke-daily: no valid time");
-  return zurich(ms);
-}
+export { zurichDayMinute };
 
 export const dailyBranch = (day) => `staging-smoke/daily-${day}`;
 
@@ -56,7 +40,7 @@ export function decideDaily({ nowMs, head, runs }) {
   const day = now.day;
   if (!SHA.test(head ?? "")) return { action: "unknown", day, why: "head of recovery/main unreadable (no push)" };
   if (now.minute < DAY_FROM_MINUTE || now.minute > DAY_TO_MINUTE) {
-    return { action: "outside-hours", day, why: "outside 02:20–18:00 Zurich: the duty runs only inside these hours" };
+    return { action: "outside-hours", day, why: "outside 06:00–13:00 Zurich: the duty runs only inside these hours" };
   }
   if (!Array.isArray(runs)) return { action: "unknown", day, why: "staging-smoke runs unreadable (no push)" };
   // push runs only (recovery/main or staging-smoke/**): a manual selection (workflow_dispatch) is never a full smoke

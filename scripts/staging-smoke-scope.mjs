@@ -11,8 +11,11 @@
 // the click paths: the code merge was never smoked automatically. With the base «last green smoke» a skipped or
 // cancelled code merge is carried into the next run. No green base found, or anything unreadable → run.
 // SMK-WINDOW: a run with full=no (paths left out by their day window) is never a base (clickedFull below).
-//   node scripts/staging-smoke-scope.mjs <event> <ref> <sha>   → prints run=true|false (for $GITHUB_OUTPUT)
+// SMK-MORNING: a merge that needs the click paths gets run=false, hours=closed outside 06:00–13:00 Zurich
+// (scripts/staging-smoke-hours.mjs). That is no docs-only skip: the job `outside-hours` then says so and is not green.
+//   node scripts/staging-smoke-scope.mjs <event> <ref> <sha>   → prints run=true|false, hours=open|closed (for $GITHUB_OUTPUT)
 import { execFileSync } from "node:child_process";
+import { mayStart } from "./staging-smoke-hours.mjs";
 
 /** Documentation only: under docs/, or a Markdown file anywhere. Code, tests, workflows, migrations are never docs. */
 export function isDocsOnly(files) {
@@ -24,6 +27,13 @@ export function decide(event, ref, files) {
   if (event !== "push" || ref !== "refs/heads/recovery/main") return { run: true, why: "not a merge into recovery/main" };
   if (isDocsOnly(files)) return { run: false, why: `docs-only since the last green smoke (${files.length} file(s)): no click paths` };
   return { run: true, why: "since the last green smoke, code, tests, workflows or migrations changed (or the base is unknown)" };
+}
+
+/** SMK-MORNING: the decision above plus the hours. `hours` is «closed» only when paths are needed but may not start now. */
+export function decideAt(event, ref, files, nowMs) {
+  const d = decide(event, ref, files);
+  if (!d.run || mayStart(event, ref, nowMs)) return { ...d, hours: "open" };
+  return { run: false, hours: "closed", why: `${d.why}; outside 06:00–13:00 Zurich: the next morning run covers it` };
 }
 
 /** The job of a staging-smoke run that clicks the paths (the scope and notify jobs never count). */
@@ -114,9 +124,9 @@ function main([event, ref, sha]) {
       files = []; // unreadable → run
     }
   }
-  const d = decide(event, ref, files);
+  const d = decideAt(event, ref, files, Date.now());
   console.error(`staging-smoke scope: run=${d.run} (${d.why})${baseWhy ? `; ${baseWhy}` : ""}`);
-  process.stdout.write(`run=${d.run}\n`);
+  process.stdout.write(`run=${d.run}\nhours=${d.hours}\n`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main(process.argv.slice(2));

@@ -163,6 +163,7 @@ jobs:
       actions: read       # list earlier staging-smoke runs and their jobs (the base «last green smoke»)
     outputs:
       run: ${{ steps.scope.outputs.run }}
+      hours: ${{ steps.scope.outputs.hours }}   # SMK-MORNING: open | closed
     steps:
       - uses: actions/checkout@v5
         with:
@@ -179,7 +180,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90   # after a merge: up to 50 min for `ci`, up to 20 min for Render, then the click paths
     outputs:
-      verdict: ${{ steps.verdict.outputs.state }}            # green | green-selected | red | precondition-missing | not-run-window | host-not-ready
+      verdict: ${{ steps.verdict.outputs.state }}            # green | green-selected | red | precondition-missing | not-run-window | host-not-ready | not-run-hours
       full: ${{ steps.verdict.outputs.full }}                 # SMK-WINDOW (ii): yes only when every path ran and is green
       precondition_missing: ${{ steps.pre.outputs.missing }} # secret NAMES only
       precondition_paths: ${{ steps.pre.outputs.paths }}
@@ -258,13 +259,17 @@ jobs:
         run: node scripts/staging-smoke-select.mjs >> "$GITHUB_OUTPUT"
       # SMK-HOST-READY: the paths run only when `host-ready` saw 3 clean pg_cron minutes; otherwise they are skipped and
       # the verdict below is `host-not-ready`. The start and end times feed the log-only minute count in `host-after`.
+      # SMK-MORNING: the waits above can end after 13:00, so the hours are read again right before the paths.
+      - name: May the click paths start now (06:00 to 13:00 Zurich after a merge; by hand always)
+        id: hours
+        run: node scripts/staging-smoke-hours.mjs check >> "$GITHUB_OUTPUT"
       - name: Click paths start time (UTC)
         id: t0
-        if: needs.host-ready.outputs.ready == 'yes'
+        if: needs.host-ready.outputs.ready == 'yes' && steps.hours.outputs.open == 'yes'
         run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
       - name: Click paths on navora-staging
         id: paths
-        if: needs.host-ready.outputs.ready == 'yes'
+        if: needs.host-ready.outputs.ready == 'yes' && steps.hours.outputs.open == 'yes'
         continue-on-error: true
         env:
           GREP: ${{ steps.select.outputs.grep }}
@@ -352,6 +357,7 @@ jobs:
           SELECTED_PATHS: ${{ steps.select.outputs.selected }}
           HOST_READY: ${{ needs.host-ready.outputs.ready }}   # SMK-HOST-READY: anything but «yes» is host-not-ready
           HOST_BAD: ${{ needs.host-ready.outputs.bad }}
+          HOURS_OPEN: ${{ steps.hours.outputs.open }}         # SMK-MORNING: «no» is not-run-hours
         run: node scripts/staging-smoke-verdict.mjs
 
   # SMK-WINDOW (ii): the one place delivery and acceptance evidence is read from. This job succeeds only when the
@@ -403,6 +409,8 @@ jobs:
           # SMK-HOST-READY: «Host nicht bereit» is no product or test finding and no R6 window.
           if [ "$VERDICT" = "host-not-ready" ]; then
             class="Host nicht bereit (pg_cron on navora-staging; not a regression): no click path ran, no R6 window, kein Liefernachweis. Bad minutes UTC: ${HOST_BAD:-unknown}."
+          elif [ "$VERDICT" = "not-run-hours" ]; then
+            class="Nicht gelaufen (Uhrzeit; not a regression): the waits lasted until after 13:00 Zurich; no click path ran, no R6 window, kein Liefernachweis. The next morning run covers it."
           elif [ "$VERDICT" = "precondition-missing" ]; then
             class="Vorbedingung fehlt (not a regression): every path that ran is green; ${PRE_PATHS} not run, missing secrets ${PRE_MISSING} (founder step). Not green and not a verification of those paths."
           elif [ -n "$PRE_MISSING" ]; then
@@ -422,3 +430,23 @@ jobs:
           else
             gh api "repos/$REPO/issues" -f title="staging-smoke red on ${SHA:0:7}" -f body="$body" -f 'labels[]=agents' --jq '.html_url'
           fi
+
+  # SMK-MORNING (trial of three days): a merge needs the click paths, but it is not between 06:00 and 13:00 Zurich. No path
+  # starts, and this job says so and fails, so the run is never green. It writes no comment per merge; only a morning
+  # without any run gets one issue. It holds no secret. Its name must not start with «staging smoke».
+  outside-hours:
+    name: click paths not started (outside 06:00 to 13:00 Zurich)
+    needs: [scope]
+    if: needs.scope.outputs.hours == 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read       # did the last morning have a run?
+      issues: write       # one issue when it had none
+    steps:
+      - uses: actions/checkout@v5
+      - name: Not run (hours)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/staging-smoke-hours.mjs closed
