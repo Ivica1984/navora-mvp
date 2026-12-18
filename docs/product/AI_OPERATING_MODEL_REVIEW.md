@@ -1411,6 +1411,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** every gate (proxy, page, JSON question) uses one rule that tells a real end of the session from a service that did not answer, and fails closed in both. Any later assistant that holds a draft keeps it through an outage under the same rule and drops it on a change of person.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**A list a rule depends on lives as data, not in a report (`aia` 2026-12-18 14:25, review 194):**
+- **Read:** brief SMK-GO-ON asks for the path dependencies of the staging smoke as a list in the ready report (AUT-410, low, PROPOSED: one table in the test code, from which the skip and the report follow; a missing row counts as dependent).
+- **Control consequence:** any rule that a later agent or check relies on (which input a step needs, which field a draft may fill) is kept as versioned data next to the code that uses it and checked by a test for completeness, never only in prose. A missing entry fails closed.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0 (0 model call reservations on `navora-staging`, read by `eng` 2026-12-18).
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1606,3 +1611,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-17 20:29 | `aia` | §12: added the control «what was not on her screen is not put away» (AUT-406). No agent added or removed |
 | 2026-12-18 02:20 | `aia` | §12: added the control «a sign-out ends what the person meant to end» (AUT-408). No agent added or removed |
 | 2026-12-18 08:19 | `aia` | §12: added the control «"not answered" is not "signed out", also at the first gate» (AUT-409). No agent added or removed |
+| 2026-12-18 14:25 | `aia` | §12: added the control «a list a rule depends on lives as data, not in a report» (AUT-410). No agent added or removed |
