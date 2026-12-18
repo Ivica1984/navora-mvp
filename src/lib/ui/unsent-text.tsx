@@ -12,7 +12,7 @@ import {
 } from "react";
 import { formatShortDate } from "@/features/field/rules";
 import {
-  UNSENT_DISMISS_LABEL, UNSENT_UNSURE_TEXT, UNSENT_WAITING_LINK, unsentBackText, unsentLostText, unsentText, unsentWaitingText,
+  ownerChange, UNSENT_DISMISS_LABEL, UNSENT_UNSURE_TEXT, UNSENT_WAITING_LINK, unsentBackText, unsentLostText, unsentText, unsentWaitingText,
   type LostText, type UnsentAt, type UnsentValues, type WaitingText,
 } from "@/features/field/unsent-text";
 
@@ -234,8 +234,16 @@ export function UnsentWaitingNotice() {
 /**
  * In the protected layout: it goes when she signs out (or her access ends), and its `person` changes when another person
  * signs in. Both delete everything that was typed.
+ * SIGNED-OUT-SAID (ADR-278): `person` null means «not known right now» (the sign-in service did not answer). That deletes
+ * nothing; only a different person, once known again, or the end of this component does.
  */
-export function ForgetUnsentText({ person }: { person: string }) {
-  useEffect(() => () => unsentText.clear(), [person]);
+export function ForgetUnsentText({ person }: { person: string | null }) {
+  const known = useRef<string | null>(null);
+  useEffect(() => {
+    const change = ownerChange(known.current, person);
+    if (change.clear) unsentText.clear();
+    known.current = change.known;
+  }, [person]);
+  useEffect(() => () => unsentText.clear(), []);
   return null;
 }

@@ -1,4 +1,5 @@
 import { lookBackOpenedSchema } from "@/features/visits/command-schemas";
+import { refuseWithoutSession } from "@/lib/http/json-question";
 import { errorFields, logEvent } from "@/lib/log";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -16,10 +17,8 @@ export async function POST(request: Request) {
   }
   try {
     const supabase = await createSupabaseServerClient();
-    const { data: auth, error: authError } = await supabase.auth.getUser();
-    if (authError || !auth.user) {
-      return Response.json({ error: "unauthenticated" }, { status: 401, headers: NO_STORE });
-    }
+    const refused = await refuseWithoutSession(supabase, "record_look_back_opened");
+    if (refused) return refused;
     const { data, error } = await supabase.rpc("record_look_back_opened", { p_visit_id: parsed.data.visitId, p_entries_seen: parsed.data.seen });
     if (error) throw error;
     return Response.json({ result: data }, { headers: NO_STORE });

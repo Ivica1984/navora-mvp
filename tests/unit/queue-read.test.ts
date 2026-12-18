@@ -191,10 +191,12 @@ describe("what the page takes as an answer", () => {
     ["an empty answer", () => Response.json(null)],
     ["a page instead of an answer", () => new Response("<html>", { status: 200 })],
     ["no connection", () => Promise.reject(new TypeError("Failed to fetch"))],
-  ])("%s is a failed read, never «no signal»", async (_, make) => {
+  ])("%s is a failed read, never «no signal»", async (name, make) => {
     answerWith(make);
-    expect(await readMySignals(signal)).toEqual({ ok: false });
-    expect(await readSignalRunState(signal)).toEqual({ ok: false });
+    // SIGNED-OUT-SAID (ADR-278): a 401 is still a failed read, and now also says that her session has ended.
+    const failed = name === "signed out" ? { ok: false, signedOut: true } : { ok: false };
+    expect(await readMySignals(signal)).toEqual(failed);
+    expect(await readSignalRunState(signal)).toEqual(failed);
     expect(await readMoveLeaves(VISIT, signal)).toBeNull();
   });
 });

@@ -8,18 +8,22 @@
 // The stamps come from the server's clock and are compared only for such a pair. If that clock is ever wrong, one answer
 // is lost, and the next read always counts.
 
-import { askJson } from "@/lib/http/ask-json";
+import { askJson, isSignedOut } from "@/lib/http/ask-json";
 import type { TeamRunState } from "./run-health";
 import type { SignalRow } from "./rules";
 
 export const SIGNALS_READ_PATH = "/api/signals/mine";
 export const SIGNAL_RUN_STATE_PATH = "/api/signals/run-state";
 
-/** `readAt`: when the server began to read (its clock, epoch ms). */
-export type ReadAnswer<T> = { ok: true; rows: T[]; readAt: number } | { ok: false };
+/**
+ * `readAt`: when the server began to read (its clock, epoch ms). `signedOut` (SIGNED-OUT-SAID, ADR-278): her session has
+ * ended; without it, `ok: false` is only «no answer this time» (no connection, a failed read, the sign-in service down).
+ */
+export type ReadAnswer<T> = { ok: true; rows: T[]; readAt: number } | { ok: false; signedOut?: true };
 
 async function readRows<T>(path: string, signal: AbortSignal): Promise<ReadAnswer<T>> {
   const answer = await askJson(path, {}, signal);
+  if (isSignedOut(answer)) return { ok: false, signedOut: true };
   if (!answer || !Array.isArray(answer.rows) || typeof answer.readAt !== "number") return { ok: false };
   return { ok: true, rows: answer.rows as T[], readAt: answer.readAt };
 }

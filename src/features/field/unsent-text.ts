@@ -242,6 +242,15 @@ export function createUnsentText(later: (run: () => void) => void = queueMicrota
   };
 }
 
+/**
+ * SIGNED-OUT-SAID (ADR-278): who the text belongs to, as the protected layout says it. `person` null: not known right now
+ * (the sign-in service did not answer); that changes nothing. Another person, once known, deletes everything.
+ */
+export function ownerChange(known: string | null, person: string | null): { clear: boolean; known: string | null } {
+  if (person === null) return { clear: false, known };
+  return { clear: known !== null && known !== person, known: person };
+}
+
 export type UnsentTextStore = ReturnType<typeof createUnsentText>;
 
 /** The one of this tab. Written only by handlers and effects in the browser, never during a server render. */

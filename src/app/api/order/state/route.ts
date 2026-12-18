@@ -1,5 +1,6 @@
 import { clientCoverLines } from "@/features/orders/offer-rules";
 import { parseOrderStateId } from "@/features/orders/rules";
+import { refuseWithoutSession } from "@/lib/http/json-question";
 import { errorFields, logEvent } from "@/lib/log";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -20,10 +21,8 @@ export async function GET(request: Request) {
     return Response.json({ error: "invalid_id" }, { status: 400, headers: NO_STORE });
   }
   const supabase = await createSupabaseServerClient();
-  const { data: auth, error: authError } = await supabase.auth.getUser();
-  if (authError || !auth.user) {
-    return Response.json({ error: "unauthenticated" }, { status: 401, headers: NO_STORE });
-  }
+  const refused = await refuseWithoutSession(supabase, "client_orders");
+  if (refused) return refused;
   let rows;
   try {
     const { data, error } = await supabase.rpc("client_orders").select(COLUMNS).eq("id", id).limit(2);

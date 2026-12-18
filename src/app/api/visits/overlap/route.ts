@@ -1,4 +1,5 @@
 import { overlapCheckSchema, readOverlap } from "@/features/visits/overlap-queries";
+import { refuseWithoutSession } from "@/lib/http/json-question";
 import { errorFields, logEvent } from "@/lib/log";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -17,10 +18,8 @@ export async function POST(request: Request) {
   }
   try {
     const supabase = await createSupabaseServerClient();
-    const { data: auth, error: authError } = await supabase.auth.getUser();
-    if (authError || !auth.user) {
-      return Response.json({ error: "unauthenticated" }, { status: 401, headers: NO_STORE });
-    }
+    const refused = await refuseWithoutSession(supabase, "visit_overlap");
+    if (refused) return refused;
     return Response.json({ fact: await readOverlap(supabase, parsed.data) }, { headers: NO_STORE });
   } catch (e) {
     logEvent("warn", "query.failed", { op: parsed.data.check === "client" ? "client_visit_overlap" : "member_slot_overlap", ...errorFields(e) });

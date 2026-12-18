@@ -1,4 +1,5 @@
 import { parseOrderDayWindow } from "@/features/orders/rules";
+import { refuseWithoutSession } from "@/lib/http/json-question";
 import { errorFields, logEvent } from "@/lib/log";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -16,10 +17,8 @@ export async function GET(request: Request) {
     return Response.json({ error: "invalid_window" }, { status: 400, headers: NO_STORE });
   }
   const supabase = await createSupabaseServerClient();
-  const { data: auth, error: authError } = await supabase.auth.getUser();
-  if (authError || !auth.user) {
-    return Response.json({ error: "unauthenticated" }, { status: 401, headers: NO_STORE });
-  }
+  const refused = await refuseWithoutSession(supabase, "client_order_days");
+  if (refused) return refused;
   const { data, error } = await supabase.rpc("client_order_days", { p_from: window.from, p_to: window.to });
   if (error) {
     if (error.code === "22023") return Response.json({ error: "invalid_window" }, { status: 400, headers: NO_STORE });

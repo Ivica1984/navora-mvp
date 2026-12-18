@@ -5904,3 +5904,27 @@ Number: ADR-274 is SMK-MORNING (#2809, merged `df518333`).
 **Tests.** `tests/unit/smk-split-busy.test.ts`: red on `e021736c` (18 of 22 cases red, the 4 controls green), green on the branch; it replays the refused slot of 50259222362 (now 11:20 → old 11:30–12:15 in the pause, new 20:00–20:45), cases (1)–(3) of the brief, a night take, a half line (fail closed), a take that no longer holds, a monotonicity sweep (no slot earlier for 5 days × 7 start times × paths 23–26) and the wiring of the spec. `tests/unit/smk-p24-busy.test.ts`: the wiring check now names `teamFlowBusyFromFieldCards` (the same read, a superset).
 
 **Way back.** Revert the commit. **AI label:** no model; a fixed rule in test code.
+
+### ADR-278 — SIGNED-OUT-SAID: one rule for «her session has ended» vs «the sign-in service did not answer» (PROPOSED, `eng` 2026-12-18, branch `feature/signed-out-said`; contract `docs/agents/briefs/SIGNED-OUT-SAID.md`, approved by `po` 2026-12-18 19:39 with A1 to A5; gates `cra`, `uxa`, `aia`)
+
+Number: ADR-277 is SMK-GO-ON (#2826, not merged).
+
+**Problem.** `requireUser`, every JSON question and the proxy treated an error of the sign-in service like an ended session: `/login`, HTTP 401. A short outage of the sign-in service sent her to `/login`; the protected layout closed and `ForgetUnsentText` deleted what she typed. The page's own question (`askJson`) gave the same `null` for 401, for the way to `/login` and for no connection, so a page could not say «abgemeldet» either (red probe #2814, R1 to R5; AUT-409 for the proxy).
+
+**Decision, part 1 (server rule; this commit)**
+1. `src/lib/auth/session-rule.ts`: `sessionState(found, error)` → `signed_in`, `signed_out` or `unavailable`. `unavailable` only for an error the library marks as a failed request (`AuthRetryableFetchError`: no connection, 5xx) or any auth error with status ≥ 500; every other error is `signed_out` (the safer refusal for what stays on screen). Pure, no Next import, so the proxy uses it too.
+2. `requireUser`: `signed_out` → `/login` as before; `unavailable` → `SignInUnavailableError` (logged `auth.unavailable`, status only). Fail closed: nothing is read or returned.
+3. JSON questions: `refuseWithoutSession` in `src/lib/http/json-question.ts`, used by `answerJsonQuestion` and by the four routes that asked `getUser()` themselves (`/api/order/days`, `/api/order/state`, `/api/visits/overlap`, `/api/visits/look-back`): 401 only for `signed_out`, 500 `unavailable` otherwise; nothing is read.
+4. Proxy (AUT-409): `getClaims()` that ends `unavailable` lets the request go on; the page's own `requireUser` (or the question's `refuseWithoutSession`) refuses it by the same rule. Only `signed_out` goes to `/login`. No cookie is deleted.
+5. Protected layout: on `SignInUnavailableError` it renders the shell with no menu item (`NO_ACCESS`) and reads nothing; `ForgetUnsentText` stays at the same place of the tree with `person = null` («not known right now»), which deletes nothing. The page throws the same error to its own error page (`/field`: FIELD-TEXT-KEEP and «Erneut laden» as for FIELD-NO-NET).
+6. `askJson` returns `SIGNED_OUT` for a 401 or the proxy's way to `/login` (`opaqueredirect`), `null` for everything else. `readMySignals`/`readSignalRunState` pass it on as `{ ok: false, signedOut: true }`; `readMoveLeaves` treats it as no answer.
+
+**Planned, part 2 (next runs, same branch):** the pages act on `signedOut` (to `/login` within 60 s, no client data left); `/login` says «abgemeldet» and names field and visit time of unsent text (never the text); the text store keyed by person survives the way to `/login` for the same person in the same tab and is deleted on any other person and on her own sign-out (A3 conservative default); e2e at 390/1440 px; staging-smoke path.
+
+**Why it grants nothing.** `unavailable` changes only which refusal she gets. Every page, query and command calls `requireUser` (ADR-017) or `refuseWithoutSession`; the database refuses every read without a valid token (RLS). Finding for `aia` (no change here): `loadStartAgain` on `/start` reads without `requireUser`; with a symmetric signing key and the sign-in service down, the proxy now lets it run with a token that is valid but may be revoked, as it already does today with an asymmetric key (ES256 on staging), where `getClaims` checks the signature locally and never asks about revocation. The read stays under RLS.
+
+**Measured limit.** With an expired access token and no answer from the sign-in service, `@supabase/auth-js` 2.118.0 retries the renewal for up to about 25 s before it answers (`AUTO_REFRESH_TICK_DURATION_MS`); the proxy waited as long before this package too, it then went to `/login`. Not changed here.
+
+**Tests.** `tests/unit/signed-out-said.test.ts` (the probe cases R1 to R5 and G1 to G3, green; the shared rule; A4 «a retryable error never grants access»: no read; the owner rule of `ForgetUnsentText`). `tests/unit/signed-out-said-proxy.test.ts` (real proxy and library against an HTTP stand-in, HS256 token: no connection, 503, 504 on the check and 504 on the renewal → not `/login`, session kept; `session_not_found`, `bad_jwt`, refused renewal, no cookie → `/login`); 4 of its cases red on `recovery/main` `ce32251d`, green here. `tests/unit/queue-read.test.ts`: the 401 row now expects `{ ok: false, signedOut: true }` (still a failed read).
+
+**Way back.** Revert the commits. **AI label:** no model; a fixed rule.

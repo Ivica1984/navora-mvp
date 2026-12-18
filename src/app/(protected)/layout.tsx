@@ -1,9 +1,10 @@
-import { requireUser } from "@/lib/auth/session";
+import { SignInUnavailableError, requireUser } from "@/lib/auth/session";
 import { signOut } from "@/features/auth/actions";
 import { ACCESS_ENDED_MESSAGE, parseAccessState } from "@/features/auth/access-state";
 import { accessStartsText } from "@/features/contract-end/rules";
 import { errorFields, logEvent } from "@/lib/log";
 import { getNavAccess } from "@/lib/auth/nav-access";
+import { NO_ACCESS } from "@/lib/auth/nav";
 import { NavAccessProvider } from "@/components/layout/nav-access";
 import { AppShell } from "@/components/layout/AppShell";
 import { ForgetUnsentText } from "@/lib/ui/unsent-text";
@@ -15,7 +16,24 @@ export default async function ProtectedLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { user, supabase } = await requireUser();
+  const session = await requireUser().catch((e: unknown) => {
+    if (e instanceof SignInUnavailableError) return null;
+    throw e; // the way to /login (her session has ended) and every other error stay as they were
+  });
+
+  // SIGNED-OUT-SAID (ADR-278): the sign-in service did not answer. Not «signed out»: nothing is read and the menu has no
+  // item (NO_ACCESS), but the shell stays in the same place of the tree, so `ForgetUnsentText` is not re-mounted and
+  // keeps what she typed. The page below throws the same error to its own error page (/field: her text stays, and
+  // «Erneut laden» works once the service answers again).
+  if (!session) {
+    return (
+      <NavAccessProvider access={NO_ACCESS}>
+        <ForgetUnsentText person={null} />
+        <AppShell>{children}</AppShell>
+      </NavAccessProvider>
+    );
+  }
+  const { user, supabase } = session;
 
   // LEAVE1-6 (ADR-088): a person whose access ended sees one notice on every route, with no client data, names or
   // counts. The database already returns her nothing and refuses every command (LEAVE1-3); this only replaces the page.
