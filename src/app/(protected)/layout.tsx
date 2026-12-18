@@ -7,7 +7,7 @@ import { getNavAccess } from "@/lib/auth/nav-access";
 import { NO_ACCESS } from "@/lib/auth/nav";
 import { NavAccessProvider } from "@/components/layout/nav-access";
 import { AppShell } from "@/components/layout/AppShell";
-import { ForgetUnsentText } from "@/lib/ui/unsent-text";
+import { ForgetUnsentText, ForgetUnsentTextNow } from "@/lib/ui/unsent-text";
 
 // Second guard after the proxy: no protected route renders without a valid
 // session. Queries and commands check again themselves (ADR-017).
@@ -43,6 +43,8 @@ export default async function ProtectedLayout({
   if (state.ended) {
     return (
       <main className="grid min-h-screen place-items-center bg-stone-50 p-4">
+        {/* SIGNED-OUT-SAID (A3): her access has ended, so nothing she typed is kept in this tab. */}
+        <ForgetUnsentTextNow />
         <section
           aria-label="Zugang beendet"
           data-testid="access-ended"
@@ -66,7 +68,7 @@ export default async function ProtectedLayout({
   const access = await getNavAccess();
   return (
     <NavAccessProvider access={access}>
-      {/* FIELD-TEXT-KEEP: unsent text in the memory of this tab goes with her sign-out, or when another person signs in. */}
+      {/* FIELD-TEXT-KEEP, SIGNED-OUT-SAID: unsent text in this tab goes with her own sign-out, or when another person signs in. */}
       <ForgetUnsentText person={user.id} />
       <AppShell>{children}</AppShell>
     </NavAccessProvider>

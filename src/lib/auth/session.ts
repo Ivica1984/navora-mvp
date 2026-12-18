@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { errorFields, logEvent } from "@/lib/log";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { LOGIN_PATH } from "./paths";
+import { SIGNED_OUT_LOGIN_PATH } from "./paths";
 import { sessionState } from "./session-rule";
 
 /**
@@ -40,7 +40,8 @@ export const requireUser = cache(async function requireUser() {
     throw new SignInUnavailableError();
   }
   if (state !== "signed_in" || !data.user) {
-    redirect(LOGIN_PATH);
+    // The proxy already sent every request without a session to /login, so this one had a session that has ended.
+    redirect(SIGNED_OUT_LOGIN_PATH);
   }
 
   return { user: data.user, supabase };

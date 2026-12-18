@@ -18,8 +18,10 @@ export type SessionState = "signed_in" | "signed_out" | "unavailable";
 /** Did the sign-in service fail to answer (as opposed to answering «no session»)? */
 export function isSignInUnavailable(error: unknown): boolean {
   if (isAuthRetryableFetchError(error)) return true;
+  if (!isAuthError(error) || typeof error.status !== "number") return false;
   // The library makes every 5xx a retryable error today; a 5xx it passes on in another class is still no answer.
-  return isAuthError(error) && typeof error.status === "number" && error.status >= 500;
+  // 429 (review F2, 2026-12-18 21:13): the service is too busy to answer; that says nothing about her session.
+  return error.status >= 500 || error.status === 429;
 }
 
 /** What the answer of `getUser()` or `getClaims()` means. `found`: the answer named a user or claims. */

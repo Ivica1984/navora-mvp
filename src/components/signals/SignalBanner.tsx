@@ -29,6 +29,7 @@ import {
   type SignalLoad,
 } from "@/features/signals/banner-state";
 import { useHydrated } from "@/lib/ui/use-hydrated";
+import { useLeaveSignedOut } from "@/lib/ui/leave-signed-out";
 
 // SIG1-3 / SIG1-4: P1 safety signals of the signed-in person at the top of /field, /team and OPS1, refreshed every
 // 30 s without a reload. "Ich übernehme" records who takes it; the signal stays open until its cause ends (CR-041).
@@ -52,11 +53,16 @@ export default function SignalBanner({ initial, onRows, after = null }: { initia
     shown: { readAt: initial.readAt ?? null, loadedAt: performance.now() },
   }));
   const state = held.banner;
-  const [signalRead] = useState(() => oneRead(readMySignals, (r, askedAt) => setHeld((h) => {
+  // SIGNED-OUT-SAID (ADR-278): her session has ended → /login says so, within one poll (30 s) of the end.
+  const leaveSignedOut = useLeaveSignedOut();
+  const [signalRead] = useState(() => oneRead(readMySignals, (r, askedAt) => {
+    if (!r.ok && r.signedOut) leaveSignedOut();
+    setHeld((h) => {
     if (!readCounts(h.shown, askedAt, r)) return h;
     if (!r.ok) return { ...h, banner: onReadFailed(h.banner) };
     return { banner: onReadOk(r.rows, Date.now()), shown: { ...h.shown, readAt: r.readAt } };
-  })));
+    });
+  }));
   const [pending, setPending] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState<string | null>(null);

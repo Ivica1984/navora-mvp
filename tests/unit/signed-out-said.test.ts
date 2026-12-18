@@ -101,9 +101,9 @@ describe("R3, R4: a protected page does not send her to /login when only the sig
 });
 
 describe("G2 (green): fail closed, a real end of the session still leads to /login and shows nothing", () => {
-  it.each(Object.entries(ended))("%s: /login", async (_, make) => {
+  it.each(Object.entries(ended))("%s: /login, marked so that it says she is signed out (part 2)", async (_, make) => {
     authError = make();
-    expect(await whereRequireUserGoes()).toBe("redirect /login");
+    expect(await whereRequireUserGoes()).toBe("redirect /login?abgemeldet=1");
   });
   it("signed in: the page", async () => {
     expect(await whereRequireUserGoes()).toBe("page");
@@ -167,9 +167,12 @@ describe("the shared rule (session-rule.ts)", () => {
     expect(sessionState(false, make())).toBe("signed_out");
     expect(sessionState(true, make())).toBe("signed_out");
   });
+  it("429 of the sign-in service is no answer about her session: unavailable (review F2), never a way in", () => {
+    expect(sessionState(false, new AuthApiError("too many requests", 429, "over_request_rate_limit"))).toBe("unavailable");
+    expect(sessionState(true, new AuthApiError("too many requests", 429, "over_request_rate_limit"))).toBe("unavailable");
+  });
   it("an error the library does not mark as a failed request is signed out (the safer refusal)", () => {
     expect(sessionState(false, new Error("unknown"))).toBe("signed_out");
-    expect(sessionState(false, new AuthApiError("too many requests", 429, "over_request_rate_limit"))).toBe("signed_out");
     expect(sessionState(false, new AuthApiError("unexpected", 500, "unexpected_failure"))).toBe("unavailable");
   });
 });

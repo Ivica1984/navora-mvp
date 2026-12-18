@@ -109,14 +109,18 @@ describe("AUT-409: the sign-in service does not answer → the request goes on t
 });
 
 describe("her session has ended → /login, as before (fail closed)", () => {
-  it("no session cookie at all", async () => {
-    expect(toLogin(await proxied("/field"))).toBe(true);
+  it("no session cookie at all: /login without the signed-out mark (she never had a session here)", async () => {
+    const response = await proxied("/field");
+    expect(toLogin(response)).toBe(true);
+    expect(new URL(response.headers.get("location") ?? "").search).toBe("");
     expect(asked).toEqual([]);
   });
 
-  it("session_not_found: the session was ended on the server", async () => {
+  it("session_not_found: the session was ended on the server; /login is marked so that it says so (part 2)", async () => {
     replies["/auth/v1/user"] = json(403, { code: "session_not_found", message: "synthetic" });
-    expect(toLogin(await proxied("/field", `${AUTH}=${sessionCookie()}`))).toBe(true);
+    const response = await proxied("/field", `${AUTH}=${sessionCookie()}`);
+    expect(toLogin(response)).toBe(true);
+    expect(new URL(response.headers.get("location") ?? "").search).toBe("?abgemeldet=1");
   });
 
   it("bad_jwt: the token is not valid", async () => {

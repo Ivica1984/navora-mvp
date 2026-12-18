@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isPublicPath, LOGIN_PATH } from "@/lib/auth/paths";
+import { isPublicPath, LOGIN_PATH, SIGNED_OUT_MARK } from "@/lib/auth/paths";
 import { sessionState } from "@/lib/auth/session-rule";
 import { SIGN_OUT_PATH, SIGNED_OUT_COOKIE, isAuthCookie } from "@/lib/auth/sign-out-rules";
 import { errorFields, logEvent } from "@/lib/log";
@@ -53,6 +53,8 @@ export async function updateSession(
     return redirect;
   }
 
+  // SIGNED-OUT-SAID: a request that carried a session cookie had a session; if it has ended, /login says so.
+  const hadSession = request.cookies.getAll().some(({ name }) => isAuthCookie(name));
   let response = next();
   const { url, key } = getSupabaseEnv();
 
@@ -91,7 +93,7 @@ export async function updateSession(
   if (state === "signed_out" && !isPublicPath(pathname)) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = LOGIN_PATH;
-    loginUrl.search = "";
+    loginUrl.search = hadSession ? `?${SIGNED_OUT_MARK}=1` : "";
 
     const redirect = NextResponse.redirect(loginUrl);
     for (const cookie of response.cookies.getAll()) {
