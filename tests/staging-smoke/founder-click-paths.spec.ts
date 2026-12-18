@@ -13,6 +13,7 @@ import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageTe
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift as openShiftUntimed, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
 import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRows, path1Mode, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, PATH23_LIMIT_MS, path23Timeout, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, GUARD_LOOK_MS, awaitGuardedStored, awaitOfferTaken, correctionShown, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, teamFlowBusyFromFieldCards, path23CareBusyFromFieldCards, path23Slots, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine, path27SignOutScopeLine } from "./target";
+import { appendLedger, gate, pathLabel } from "./go-on";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
 // `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
@@ -450,7 +451,24 @@ async function reReadOwnTake(page: Page, when: string, path: string) {
   await expect(card.getByTestId("shift-offer-line")).toHaveText(/^Ihr habt diese Schicht übernommen\. Es geht: \S/);
 }
 
-test.describe.configure({ mode: "serial" });
+// SMK-GO-ON (brief docs/agents/briefs/SMK-GO-ON.md): no serial mode any more. The paths still run one after the other
+// in file order (one worker, fullyParallel false); a red path no longer stops the others. Before each path `gate`
+// (go-on.ts) reads which earlier paths of this invocation failed or did not run; a path that needs one of them (its
+// entry in PATH_NEEDS) fails at once with «not run, because path N failed», so it is not green and stays in the
+// --last-failed set. The ledger lives in a file, because Playwright starts a new worker after each failed test.
+test.describe.configure({ mode: "default" });
+
+test.beforeEach(async ({}, info) => {
+  const notRun = gate(info.title);
+  if (notRun) {
+    console.log(`[smoke-go-on] ${notRun}`);
+    throw new Error(notRun);
+  }
+});
+
+test.afterEach(async ({}, info) => {
+  appendLedger({ label: pathLabel(info.title), event: "end", status: info.status ?? "unknown" });
+});
 
 test("staging is up and each demo account can sign in", async ({ page }) => {
   // Wakes a sleeping Render instance (navigationTimeout 90 s in the config).
