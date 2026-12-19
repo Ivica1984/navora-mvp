@@ -1421,6 +1421,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** where a later agent draft or a proposal must be shown as «not sent» or «not confirmed», it uses the one existing text and the one existing store for that state; a new state is added only when the person can do something different in it. AUT-409 is placed as a fix in SIGNED-OUT-SAID; `aia` gate (A2) checks the shared session rule and «a retryable error never grants access».
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**A refusal names what is missing, and whoever reopens can finish (`aia` 2026-12-19 02:19, review 196):**
+- **Read:** contract drafts SIGNAL-READ-LIMIT, PAUSE-MOVE-F2 and SAVED-SAID (`eng`, #2834). AUT-413 (medium, PROPOSED): a team may reopen its own case but cannot add the six entries that block it, and no Operations list shows such a case; the refusal should name the missing entries, and a team form for them should be queued with `lca`/`cra` deciding which entries stay with intake. AUT-414 (low, PROPOSED): the window of the new client-overlap read matches the cards it marks, or its limit is tested.
+- **Control consequence:** a refusal that a person must resolve names the missing input from the rule that refused (never a second copy), and the role that can resolve it is the one that acts, or a list shows the open item; any later agent proposal that is refused follows the same rule. Silence is never a statement: where a line marks some items, the items outside its window are named as a limit.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1618,3 +1623,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-18 08:19 | `aia` | §12: added the control «"not answered" is not "signed out", also at the first gate» (AUT-409). No agent added or removed |
 | 2026-12-18 14:25 | `aia` | §12: added the control «a list a rule depends on lives as data, not in a report» (AUT-410). No agent added or removed |
 | 2026-12-18 20:18 | `aia` | §12: added the control «one wording per state, one store per text» (AUT-411, AUT-412). No agent added or removed |
+| 2026-12-19 02:19 | `aia` | §12: added the control «a refusal names what is missing, and whoever reopens can finish» (AUT-413, AUT-414). No agent added or removed |

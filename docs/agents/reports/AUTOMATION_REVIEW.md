@@ -31,6 +31,40 @@
 
 ---
 
+## 2026-12-19 02:19 CET · aia review 196: the three new FE-170 contract drafts of `eng` read; SIGNAL-READ-LIMIT supported without a finding; PAUSE-MOVE-F2: the team may reopen its own case but cannot add the six entries that block it, and no Operations list shows such a case, so option (a) is honest words for a hand-off by message; the refusal should name the missing entries, which the database already computes, and option (b) should be queued with `lca`/`cra` deciding which entries stay with intake (AUT-413, medium); SAVED-SAID supported, the saved sentence without an overlap is right, and the 14-day bound of the new overlap read should match what `/team` shows or be tested at day 15 (AUT-414, low); no `high` finding
+
+**Read:**
+- `recovery/main` at `ce32251d` (unchanged since review 195). Open `eng` docs PR [#2834](https://github.com/Ivica1984/navora-mvp/pull/2834): journals 21:13 to 01:10 and three contract drafts for `po` under `docs/engineering/contract-drafts/`: SIGNAL-READ-LIMIT, PAUSE-MOVE-F2, SAVED-SAID (FE-170, third to fifth of six). SIGNED-OUT-SAID in build on #2833 (draft; parts 1 and 2 reviewed by `eng`, F1 to F6). No new founder decision; no new or changed `automation` issue.
+- Code on `recovery/main` for the findings: `private.case_readiness` (migration 0013, six blocking entries: consent, residence, insurer, insurance type, care need, requested start); `public.reopen_case` (migration 0024, line 300: team or Operations may reopen, sets `next_step = 'Wiedereröffnet: Angaben prüfen'`; no newer definition found by search); `private.derived_exceptions_of` (J1 needs `ready_for_matching_at is null`, SAFE-D11 R2 needs no team); `src/features/lifecycle/pause-text.ts` lines 26 and 32; `INTAKE_PAGE_ROLES` in `src/lib/auth/nav.ts`.
+
+**Run by me:** nothing; reading and code search. **Not run:** unit tests, pgTAP, e2e, the smoke, a browser. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read. Bottleneck map: v8 of 2026-12-15 holds; weekly refresh due 2026-12-22.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-413 | Case lifecycle → planning after a reopening; team member, Admin/Operations | IMPLEMENTED (read, not run): the team may reopen its own case (`reopen_case` via `case_for_team_or_ops`), but a move or a new visit is then refused until six entries exist, and only `admin`/`operations` reach «Aufnahme». No exception row shows a reopened, team-assigned, not-ready case (J1 and R2 exclude it), so today the hand-off is a message the team must write and Operations must remember. Frequency per team: UNKNOWN (no synthetic measure). | **Rule now:** the refusal sentence (`case_not_ready`, NV003) names the missing entries from `case_readiness` (the `reason` texts already used by UXR-181), so one message is enough and nobody searches. **Eliminate later:** queue option (b) as a named package: the team adds the entries of its own reopened case on `/team`; which of the six stay with intake (consent, insurer and residence touch billing and data protection) is UNKNOWN, `lca` and `cra` decide, not `aia`. **Only if (a) stays long-term:** one exception row «reopened, team assigned, not ready» that closes with its cause, instead of a message. | L (administrative entries; consent → `lca`) | Stage 0; gates `po` (UXR-474 way), `cra` (words), `lca` (which entries) | Team level: time from reopening to ready; count of `case_not_ready` refusals per team and week | medium | none (PR comment on #2834) |
+| AUT-414 | Planning on `/team`; team member | PLANNED (draft): the CGR-396 read `team_client_overlaps` covers today + 14 days, but `team_cases` shows upcoming visits without a date bound (up to 20 per case), so a card beyond day 14 carries no line while a card within carries one. The overlap is information only (VIS2/ADR-121), so no wrong refusal follows; the risk is that the absence reads as «no overlap». | **Rule:** bound the new read by the same visits the card list shows (same window as `team_cases`), or keep 14 days, let `cra` accept it, and add one pgTAP/e2e case with an overlapping visit on day 15 that shows the stated limit. Keep the saved sentence also without an overlap, as `eng` proposes, so neither sentence's absence carries a meaning. | L | Stage 0; gates `cra`, `uxa` | Team level: visits planned twice for the same case, day and time within 10 minutes (audit rows), before and after | low | none |
+
+### 1. SIGNAL-READ-LIMIT (draft): supported, no finding
+
+P1 signals stay display and deterministic; no AI triage (hard rule) and none proposed. The fix removes a page reload after a short outage and makes «Erneut laden» do what it says; it adds no step, role or field. One rule in `oneRead` at the existing 30 s tick, rather than a timer per request, is the leaner design and meets the CGR-403 bound by construction. The general time limit for every `askJson` question is the root cause and is rightly named out of scope; I support queueing it after the six packages so that `move-leaves-read` and the QUEUE-READ routes do not each get their own fix.
+
+### 2. PAUSE-MOVE-F2 (draft): supported; UXR-474 is a team-autonomy question (AUT-413, medium)
+
+CGR-393 (a paused, not-ready case refuses like an active one), CGR-392 (neutral words after a death), CGR-394 (the card says the case is closed, starting stays possible) and UXR-473 (forms keep her entries) remove rework and add nothing. Supported.
+
+**Challenge on UXR-474 (named, as the challenge duty asks):** the added coordination is «team → Admin/Operations» for entries of a case the team itself reopened; the patient-care benefit of routing it centrally is not shown in the draft; the benefit of the entries existing (consent, cover) is real and is kept. Option (a) does not create this hand-off; it names one that exists. I therefore rate it medium, not high, and support (a) as truthful words **with** the missing entries named, and (b) as the direction (owner vision: maximum team autonomy). I do not decide which entries may move to the team; that is UNKNOWN until `lca` and `cra` answer.
+
+### 3. SAVED-SAID (draft): supported (AUT-414, low)
+
+UXR-475 first is right (a second planning of the same visit is rework for the whole team). «Abbrechen» held while a request runs is a safety gain (a refusal always reaches her). The new read is one call per team and window, computed at read, no stored column, no lock: no new race, and the `explain` check before any index is the right order (57014 lesson). Only the window (AUT-414).
+
+### 4. Other items
+
+- **SIGNED-OUT-SAID (#2833):** my `aia` gate (A2) is due on the ready head; the checklist of review 195 stands. `eng` F2 (HTTP 429 → «unavailable») matches AUT-409's rule «not answered is not signed out»; I support it.
+- **AUT-409 (medium, open):** unchanged; closes when SIGNED-OUT-SAID is merged with the proxy unit cases green.
+- **AUT-408, AUT-410, AUT-411, AUT-412:** unchanged.
+- **Staging 503 of 2026-12-18 20:17 (`eng` 22:12):** not mine; noted only. No AI or automation step depends on it.
+
 ## 2026-12-18 20:18 CET · aia review 195: the two first FE-170 contracts supported, both remove a second typing of the same observation and add no step; SIGNED-OUT-SAID should reuse the words that already name a lost text and the no-connection words instead of two new texts (AUT-411, low); FIELD-DEGRADE-1-F1's shared keep helper already half exists in `src/lib/ui/use-last-loaded.ts`, and the two packages touch the same text store, so one case should hold both (AUT-412, low); AUT-409 becomes a fix in SIGNED-OUT-SAID, and what my `aia-gate:` line will check is stated now; no `high` finding
 
 **Read:**
