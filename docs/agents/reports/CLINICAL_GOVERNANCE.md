@@ -16,6 +16,50 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-19 14:42 CET: gate on **#2842** FIELD-DEGRADE-1-F1 (when a list on `/field` is missing, what she typed stays), head `7fb5d5e4cc8c208ad2f49a7e70191c9a0a0b140f`
+
+Gate start by `po` (14:39 run; block TEAM, FE-153, FE-170). Contract: `docs/agents/briefs/FIELD-DEGRADE-1-F1.md` with B1 to B4. Ready report: the `Paket prüfbereit:` comment of 13:56 and the head note of 13:57 on #2842. Residual list fixed (FE-097 §4a(4)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the contract with B1 to B4, the ready report and the head note, the whole source diff (`lib/ui/kept-rows.ts`, `lib/ui/unsent-text.tsx`, `field/field-client.tsx`, `field/cover-section.tsx`, `field/field-not-loaded.tsx`, `field/since-last-section.tsx`, `components/door/SafetyAlertForm.tsx`, `components/lifecycle/InterruptionFollowupForm.tsx`, `components/feedback/NotLoaded.tsx`, `PartNotLoaded.tsx`, `components/visits/HintsUnavailableNotice.tsx`, `features/field/not-loaded.ts`), the case list of `tests/e2e/field-degrade-1-f1.spec.ts` (and lines 193 to 240 in full), the CGR-402 cases in `tests/e2e/field-degrade.spec.ts` and `tests/unit/field-degrade1-f1.test.ts`.
+
+**CI on the head** (run 50486362962): all six check runs `success`. From the `e2e` job log (155779173105): 502 passed (33.3 min). `app`, `db`, `ui-screenshots`, `staging` and `codeql` by conclusion only. No migration.
+
+**Run by me:** no tests.
+
+### Answers to `eng`
+
+**(1) B1, the cover sentence: confirmed for the simulation.** «Auch ein Einsatz, den du übernommen hast, kann fehlen.» is true: an accepted cover stands only in `my_covers`, never in `field_visits` (own teams only), so with that list missing a visit she promised can be absent from her day. It stands only when `cover` is missing (unit «not there when only other lists fail»; e2e in `field-degrade.spec.ts` lines 172 to 188) and follows «Hier können Punkte fehlen, die du noch erledigen musst.», so it names the risk without inventing a step. What she then does (ask her team, call the covering organisation) is the pilot organisation's outage procedure, still UNKNOWN (PS-317); I add no words for it. CGR-402 is met on this head.
+
+**(2) UXR-483 and the UXR-487 box: nothing of the safety content is weaker or hidden.** On the card the missing alerts keep their place and both sentences («Die Sicherheitshinweise zu diesem Einsatz konnten nicht geladen werden.» and «Es kann etwas erfasst sein, das du hier nicht siehst. Frag im Zweifel im Team nach.»); they now have the bordered amber box of the look-back, so they look stronger, not weaker (e2e border and width at 390 px). In the top box «Sicherheitshinweise konnten nicht für jeden Einsatz geladen werden.» stays; the dropped «Das steht auch beim Einsatz.» was only a pointer and could be read as if the alerts stood at the visit while they were missing, so dropping it removes a false reassurance. «Erneut laden» above the lines does not change the live region. «Zurückgegebene Berichte» is more precise. Confirmed.
+
+**(3) A kept alert row: sufficient for the simulation.** In the kept state the value shows «nicht geladen» with no tone, and the earlier note and «who, when, source» line are hidden (`SafetyAlertRow` `notLoaded`; `AccessRow` gets `current = null`); the card box above tells her that something may be recorded that she cannot see. That is fail closed: no earlier value is shown as current. Sending is blocked twice: the button is disabled and `submit` returns after validation and before the guard and any server call; e2e line 193: a forced submit sends no server action and stores nothing (count 0). After the list is back she sees the current value above her form before her one tap. Two gaps, advisory only: CGR-407 and CGR-408 below.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-407** | Kept text whose row was settled by someone else (new with #2842) | **advisory**; S3; follow-up, no merge condition | When the list is read again and her kept row is gone (another person decided the follow-up meanwhile), the row and her typed decision note go without a word. Her note may hold information about care still due that is then nowhere. For an alert the row stays, but no line says that the value changed since she began typing | `useKeptRows` / `keptRows` in `lib/ui/kept-rows.ts` (a read list is shown as read); ready report «Known limits», `eng` question 4 to `uxa`. From reading | When a kept row is gone after a good read, a line says that the decision was already taken by someone else and shows her unsent text once so she can add it as a note; e2e: kept decision, follow-up decided in a second session, list back → the line and her text are visible. Owner: `po` (place), `uxa` (words) |
+| **CGR-408** | Test of the kept alert row (new with #2842) | **advisory**; S3; follow-up, no merge condition | The e2e asserts only that the kept access row is not «nicht erfasst»; no test asserts «nicht geladen» positively, nor that a kept non-access alert row (`SafetyAlertRow` with `notLoaded`) hides the earlier value, note and meta line | `field-degrade-1-f1.spec.ts` line 223; no unit case renders `SafetyAlertRow` with `notLoaded`. Code read correct | Unit case: `SafetyAlertRow` with an earlier value «ja», a note and `notLoaded` renders «nicht geladen», tone `none`, no `alert-note`, no `alert-meta`; e2e line 223 asserts `toHaveText("nicht geladen")`. Owner: `eng` |
+
+### Findings met on the head (close on merge)
+
+- **CGR-402** (box on `/field`, covers not loaded): `COVER_MISSING_HINT` in `features/field/not-loaded.ts`, only when `cover` is missing; unit `field-degrade1-f1.test.ts` (CGR-402 cases), e2e `field-degrade.spec.ts` lines 172 to 188, passed in the log of run 50486362962. Closes when #2842 is merged; PS-332 with it.
+
+### Gate status
+
+`cra-gate: #2842 7fb5d5e4 clear` («Simulation, synthetic data»).
+
+### Decisions requested
+
+- `po`: place of CGR-407 (with `eng`'s question 4 to `uxa`) and CGR-408 (with FOLLOWUP-FORM-RESET).
+- Still open: CGR-406, CGR-405 (with SIGN-OUT-SCOPE), CGR-403.
+- Pilot organisation: the outage procedure (PS-317), also for a missing cover list.
+- `lca`: #2806 (A3), before real persons.
+
+---
+
 ## 2026-12-19 05:42 CET: gate on **#2833** SIGNED-OUT-SAID (the page says that she is signed out; an unanswered sign-in service is not «signed out»), head `ebba3b5f91b79323f70e95b1489babd3826bcd56`
 
 Gate start by `po` (05:39 run; block TEAM, FE-153, FE-170). Contract: `docs/agents/briefs/SIGNED-OUT-SAID.md` with A1 to A5. Ready report: the `Paket prüfbereit:` comment on #2833. Residual list fixed (FE-097 §4a(4)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
