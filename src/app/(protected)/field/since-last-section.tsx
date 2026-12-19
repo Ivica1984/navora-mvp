@@ -5,6 +5,7 @@ import {
 } from "@/features/handover/rules";
 import { reportLookBackOpened, reportsOpening, seenKey } from "@/features/handover/look-back-opened";
 import { QUALIFICATION_NOT_RECORDED_TEXT } from "@/features/field/authorship";
+import { PartNotLoadedBox } from "@/components/feedback/PartNotLoaded";
 
 function formatDateTime(iso: string) {
   return new Intl.DateTimeFormat("de-CH", {
@@ -17,13 +18,9 @@ function formatDateTime(iso: string) {
  * FIELD-DEGRADE-1b: the one «Erneut laden» is in the box above her visits, so ten cards do not offer ten equal buttons.
  */
 function SinceLastMissing() {
-  return (
-    <section aria-label="Seit deinem letzten Einsatz" data-testid="since-last-missing" data-tone="warning"
-      className="mt-3 rounded-xl border border-amber-600 bg-amber-50 p-3 text-sm text-amber-900">
-      <p className="font-semibold">{SINCE_LAST_MISSING_TEXT}</p>
-      <p>{SINCE_LAST_MISSING_HINT}</p>
-    </section>
-  );
+  // UXR-487: the same box as the missing safety alerts on the card (PartNotLoadedBox).
+  return <PartNotLoadedBox label="Seit deinem letzten Einsatz" testId="since-last-missing" className="mt-3"
+    text={SINCE_LAST_MISSING_TEXT} hint={SINCE_LAST_MISSING_HINT} />;
 }
 
 // HAND1: everything recorded about this client since the nurse was last here, oldest first, with its source.
