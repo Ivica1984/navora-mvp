@@ -20,7 +20,10 @@ function section(id: string): string {
 }
 
 const LINKS = [
-  { id: "entscheid-offen", constant: "FOLLOWUP_HEADING", label: "followupLabel", count: "openFollowups.length" },
+  // FIELD-DEGRADE-1-F1: while the list cannot be read, the kept rows (her typed decisions) stand under the heading
+  // without a number; read, the heading carries the count of the list, the same as the link.
+  { id: "entscheid-offen", constant: "FOLLOWUP_HEADING", label: "followupLabel", count: "openFollowups.length",
+    h2: "{followups.missing ? FOLLOWUP_HEADING : followupLabel(followups.rows.length)}" },
   { id: "zurueckgegeben", constant: "RETURNED_HEADING", label: "returnedLabel", count: "returned.length" },
   { id: "gegenzeichnung", constant: "COUNTERSIGN_HEADING", label: "countersignLabel", count: "countersign.length" },
 ];
@@ -46,7 +49,8 @@ describe("UX1-27 / UX1-30: each 'Zu erledigen' link carries its section heading'
       expect(link?.[1]).toBe(`{${l.label}(${l.count})}`);
       const s = section(l.id);
       expect(s).toMatch(new RegExp(`^<section aria-label=\\{${l.constant}\\} `));
-      expect(s).toMatch(new RegExp(`<h2 className="[^"]*">\\{${l.label}\\(${l.count.replace(".", "\\.")}\\)\\}</h2>`));
+      if (l.h2) expect(s).toContain(`">${l.h2}</h2>`);
+      else expect(s).toMatch(new RegExp(`<h2 className="[^"]*">\\{${l.label}\\(${l.count.replace(".", "\\.")}\\)\\}</h2>`));
     });
   }
 
