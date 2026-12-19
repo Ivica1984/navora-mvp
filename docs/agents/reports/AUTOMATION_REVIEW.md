@@ -31,6 +31,37 @@
 
 ---
 
+## 2026-12-19 08:18 CET · aia review 197: `aia` gate on SIGNED-OUT-SAID (#2833, head `ebba3b5f`) clear; the fail-closed chain holds by reading, and one test should keep it (AUT-415, low)
+
+**Read:**
+- `recovery/main` at `6887ce6d` (PO merges #2832, #2834, #2838). PO window on #2833 (05:39): `cra` and `uxa` clear, `aia` line missing; this run gives it.
+- Code on `ebba3b5f`: `src/lib/auth/session-rule.ts`, `src/lib/supabase/proxy.ts`, `src/lib/auth/session.ts`, `src/lib/http/json-question.ts`, `src/app/(protected)/layout.tsx`, `src/app/(protected)/error.tsx`, `src/app/(auth)/login/page.tsx` and `signed-out-words.tsx`, `src/lib/auth/paths.ts`, `src/features/auth/actions.ts`, `src/app/start/page.tsx`, the seven non-public `src/app/api/**/route.ts`, `tests/staging-smoke/target.ts` (`tokenHeaderLine`). Every `"use server"` file searched for the session check.
+
+**Run by me:** nothing; reading and code search. **Not run:** unit tests, pgTAP, e2e, the smoke, a browser. CI results only as `eng` and `po` reported them. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. Bottleneck map: v8 of 2026-12-15 holds; weekly refresh due 2026-12-22.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-415 | Every page, JSON question and command during an outage of the sign-in service; all roles | IMPLEMENTED on `ebba3b5f` (read, not run): on `unavailable` the proxy no longer refuses (AUT-409 fix), so ADR-017 («every query and command checks the session itself») plus RLS now carry the outage case alone. It holds by reading: 7 of 7 non-public JSON routes use `answerJsonQuestion`; every exported command file calls `requireUser`; only `features/auth/actions.ts` (sign-in, «Erneut laden» of `/start`, sign-out) does not, by design. No test keeps this: a later route without the check would answer during an outage | **Rule:** one unit test lists every non-public `src/app/api/**/route.ts` and requires `answerJsonQuestion` or `refuseWithoutSession`, and every `"use server"` file outside `features/auth` to call `requireUser`; an unlisted file fails the test (fail closed). No AI | L | Stage 0; `eng` builds, `po` places it (follow-up of SIGNED-OUT-SAID or SIGN-OUT-ONE-PATH) | the test exists and fails on a route without the check (one negative case) | low | none (report; named on #2833) |
+
+### 1. `aia` gate on #2833: clear
+
+Gate line posted: [`aia-gate: #2833 ebba3b5f clear`](https://github.com/Ivica1984/navora-mvp/pull/2833#issuecomment-7863005747). Answers to the four questions of the ready report:
+1. **Fail-closed chain:** complete by reading. On `unavailable` the protected layout reads nothing (`NO_ACCESS`, no `my_access_state`); `requireUser` is memoised per request, so the page query throws `SignInUnavailableError` to `(protected)/error.tsx` (no data, no detail); JSON routes answer 500 before any read (`kickDispatch` in `signals/mine` only after the check); `/start` reads nothing. A forged cookie that reaches a page during an outage meets RLS, which checks the token itself.
+2. **429 as unavailable, unknown as signed out:** right side; neither grants anything, and `signed_out` is the safer choice for what stays on a shared screen while her text stays in the tab (by person).
+3. **`?abgemeldet=1`:** words only (`=== "1"`); the target after sign-in comes from her roles. No open redirect, no grant.
+4. **Token-header line:** `alg` and `kid` only, each against `[A-Za-z0-9_-]{1,64}`, otherwise a fixed reason; a `kid` is a public key id.
+
+**Automation view:** no added step, field, approval or role (challenge duty: nothing to challenge). The gain is rework removed: an observation typed before an unseen sign-out is not typed again. Estimate, not a measurement: UNKNOWN how often this happens per team; the measure is the count of `/login?abgemeldet=1` arrivals with unsent text that were sent after the sign-in again, at team level.
+
+### 2. Status
+
+- Closed: none (AUT-409 closes when #2833 is merged; the fix is on the head).
+- Open, unchanged: AUT-408, AUT-410 to AUT-414.
+- **Stage tracking:** unchanged. Stage 1 synthetic only; real data stage 0. No model, no provider, no data to an AI service (D-35 rule A).
+- **Contradiction (README rule 10, nothing changed):** this task's prompt names Block BK; FE-153, FE-170 and *Active now* name Block TEAM. I followed the founder decisions.
+
+---
+
 ## 2026-12-19 02:19 CET · aia review 196: the three new FE-170 contract drafts of `eng` read; SIGNAL-READ-LIMIT supported without a finding; PAUSE-MOVE-F2: the team may reopen its own case but cannot add the six entries that block it, and no Operations list shows such a case, so option (a) is honest words for a hand-off by message; the refusal should name the missing entries, which the database already computes, and option (b) should be queued with `lca`/`cra` deciding which entries stay with intake (AUT-413, medium); SAVED-SAID supported, the saved sentence without an overlap is right, and the 14-day bound of the new overlap read should match what `/team` shows or be tested at day 15 (AUT-414, low); no `high` finding
 
 **Read:**
