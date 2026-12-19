@@ -50,6 +50,50 @@ export function path27SignOutScopeLine(role: Role = "pflegeNord"): string {
   return `[smoke-action] path 27: this run ended every session of ${SMOKE_EMAILS[role]} on all devices; whoever was signed in with this account on staging is signed out and signs in again.`;
 }
 
+/** The session cookie of @supabase/ssr (`sb-<ref>-auth-token`) and its chunks `.0`, `.1`, …; not the code verifier. */
+const SESSION_COOKIE = /^(sb-[^.]+-auth-token)(?:\.(\d+))?$/;
+/** What may stand in the line for `alg` or `kid`. Anything else is not printed (the line never carries foreign text). */
+const HEADER_WORD = /^[A-Za-z0-9_-]{1,64}$/;
+
+/**
+ * SIGNED-OUT-SAID, staging (brief docs/agents/briefs/SIGNED-OUT-SAID.md «Staging», proposal (2) of #2806; AUT-409):
+ * which key signed her access token, read from the token's header alone. The line names only `alg` and `kid`; never the
+ * cookie, the token, its payload or its signature. With an asymmetric key (ES256 on `navora-staging`, read 2026-12-18)
+ * the proxy checks the token locally; a symmetric one (HS256) would make it ask the sign-in service on every request. The
+ * line also shows a later rotation. It never throws: what it cannot read it says, with a fixed reason and no content.
+ */
+export function tokenHeaderLine(cookies: ReadonlyArray<{ name: string; value: string }>, label: string): string {
+  const lead = `[smoke-action] ${label}: access token header`;
+  const parts = new Map<string, Array<{ index: number; value: string }>>();
+  for (const { name, value } of cookies) {
+    const match = SESSION_COOKIE.exec(name);
+    if (!match) continue;
+    const list = parts.get(match[1]) ?? [];
+    list.push({ index: match[2] === undefined ? -1 : Number(match[2]), value });
+    parts.set(match[1], list);
+  }
+  if (parts.size === 0) return `${lead} not readable (no session cookie)`;
+  if (parts.size > 1) return `${lead} not readable (session cookies of more than one project)`;
+  const [chunks] = [...parts.values()];
+  chunks.sort((a, b) => a.index - b.index);
+  if (chunks.length > 1 && chunks.some((c) => c.index < 0)) return `${lead} not readable (whole and chunked cookie at once)`;
+  try {
+    let raw = chunks.map((c) => c.value).join("");
+    if (raw.startsWith("base64-")) raw = Buffer.from(raw.slice("base64-".length), "base64url").toString("utf8");
+    const session: unknown = JSON.parse(raw);
+    const token = session && typeof session === "object" ? (session as { access_token?: unknown }).access_token : undefined;
+    if (typeof token !== "string" || token.split(".").length !== 3) return `${lead} not readable (no access token)`;
+    const header: unknown = JSON.parse(Buffer.from(token.split(".")[0], "base64url").toString("utf8"));
+    if (!header || typeof header !== "object") return `${lead} not readable (header is not an object)`;
+    const { alg, kid } = header as { alg?: unknown; kid?: unknown };
+    if (typeof alg !== "string" || !HEADER_WORD.test(alg)) return `${lead} not readable (alg missing or unexpected)`;
+    if (kid !== undefined && (typeof kid !== "string" || !HEADER_WORD.test(kid))) return `${lead} not readable (kid unexpected)`;
+    return `${lead}: alg=${alg} kid=${kid ?? "none"}`;
+  } catch {
+    return `${lead} not readable (cookie is not a session)`;
+  }
+}
+
 const PASSWORD_VARS: Readonly<Record<Role, string>> = Object.freeze({
   kunde: "STAGING_SMOKE_PW_KUNDEBS",
   pflegeBs: "STAGING_SMOKE_PW_PFLEGEBS",
