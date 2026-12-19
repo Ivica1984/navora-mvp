@@ -5993,3 +5993,15 @@ Number: ADR-277 is SMK-GO-ON (#2826, not merged).
 **Staging (C2).** A held read cannot be caused on staging; no fault switch, no new smoke path; the existing paths with the banner and `/team` must stay green.
 
 **Way back.** Revert the commits. **AI label:** no model; a fixed technical rule (fail closed: a dropped read is never «no signal»).
+
+### ADR-281 — PAUSE-MOVE-F2: a paused case that is not ready refuses a move after its end; /field reads the closing date of a closed case (PROPOSED, `eng` 2026-12-19, branch `feature/pause-move-f2`; brief `docs/agents/briefs/PAUSE-MOVE-F2.md`, approved by `po` 2026-12-19 08:39)
+
+**Context.** CGR-393: `private.case_pause_on` answered `free` for every day after the expected end of a paused case, also when the case had been reopened and entries were missing; a past open visit could be moved there although a new visit is refused (NV003). CGR-394: `public.field_visits` gave no sign that a case is closed.
+
+**Decision (database part, migration 0239).** (1) `private.case_pause_on`: in the paused branch, for a day after the expected end (today or later), a reopened case with missing entries answers `not_ready`, exactly as the active branch; until the end it still answers `paused`. `reschedule_visit` is unchanged. It only refuses more. (2) `public.field_visits`: one last column `case_closed_on` (Zurich day of the newest `close` event while `cases.lifecycle = 'closed'`, NULL otherwise), read with the caller's own rights (invoker, unchanged); the subquery runs only for a closed case. The row type changes, so the function is dropped and created in one transaction (pg_depend: no dependent object) and the source file re-applies its grants (authenticated, service_role; not anon). Both from their STAB-1 source files; no text patch.
+
+**Tests.** pgTAP 248 (30 cases): red on `3f5609d2` in R1, R2, R3, R4, R6 and C15 (local PG16, 24/30), green with 0239; catalogue cases K1 to K4 keep `security definer`, `stable`, `search_path ''`, the revoke of `case_pause_on` and the grants and invoker rights of `field_visits`. pgTAP 236 (frozen equality of the field readers) compares the current `field_visits` projected on the frozen columns, so every earlier column is still compared row by row, and checks the new column on its own (NULL in its fixture, which closes no case).
+
+**Concurrency.** `reschedule_visit` takes `lock_case_pause` before it reads `case_pause_on`; `pause_case`, `close_case` and the pause end take it as writers. Whether `reopen_case` and the intake writes of the readiness entries take it is checked in the next step of the package with a two-session script; if a readiness write does not, the report names that window instead of adding a lock outside this package (brief, Technical design).
+
+**Way back.** One migration with the previous whole files from git (`field_visits` again with drop + create). **AI label:** no model; fixed rules on synthetic data.
