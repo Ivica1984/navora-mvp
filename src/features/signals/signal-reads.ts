@@ -60,6 +60,8 @@ export function loadCounts(shown: Shown, loadReadAt: number | null): boolean {
  * `read()` and `tick()` resolve with what this read ended as: its answer, `noAnswer` when a tick dropped it, or null when
  * another `read()` or `drop()` took its place. They resolve also when the request never answers, so a caller that waits
  * for its read (the retry button) is never stuck.
+ * Every signal read passes `NO_ANSWER` as `noAnswer`: without it a tick drops a hanging read without reporting it (the
+ * old fault in a new form); it stays optional only for reads that report nothing on a tick.
  */
 export function oneRead<A>(
   ask: (signal: AbortSignal) => Promise<A>,
@@ -106,6 +108,16 @@ export function oneRead<A>(
     },
     drop: () => end(null),
   };
+}
+
+/**
+ * SIGNAL-READ-LIMIT (UXR-490): does a retry («Erneut laden») asked at `askedAt` that ended as `answer` show the line
+ * «Um hh:mm erneut versucht: …»? Only when it failed (not signed out, not replaced: null) and its failure counts on
+ * screen (`readCounts`): a page load that arrived since and is newer already shows the current state, and a line kept
+ * from it would later name an old attempt (review of the 16:09 eng run on #2850, finding 1).
+ */
+export function retryFailedCounts(shown: Shown, askedAt: number, answer: ReadAnswer<unknown> | null): boolean {
+  return answer !== null && !answer.ok && !answer.signedOut && readCounts(shown, askedAt, answer);
 }
 
 /** What a read that got no answer within one interval counts as: a failed read, never «signed out», never «no signal». */

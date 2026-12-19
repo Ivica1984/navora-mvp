@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { takeSignal } from "@/features/signals/commands";
-import { NO_ANSWER, loadCounts, oneRead, readCounts, readMySignals, type Shown } from "@/features/signals/signal-reads";
+import { NO_ANSWER, loadCounts, oneRead, readCounts, retryFailedCounts, readMySignals, type Shown } from "@/features/signals/signal-reads";
 import {
   SIGNAL_POLL_MS,
   reasonText,
@@ -116,14 +116,13 @@ export default function SignalBanner({ initial, onRows, after = null }: { initia
     if (retryOpen.current) return;
     retryOpen.current = true;
     setRetrying(true);
+    const askedAt = performance.now(); // read() asks at once; a page load after this time is newer than the retry
     const answer = await signalRead.read();
     retryOpen.current = false;
     setRetrying(false);
     // null: another read took its place («Ich übernehme», the page went away); that read speaks for itself.
-    if (answer && !answer.ok && !answer.signedOut) {
-      const at = Date.now();
-      setHeld((h) => ({ ...h, retryFailedAt: at }));
-    }
+    const at = Date.now();
+    setHeld((h) => (retryFailedCounts(h.shown, askedAt, answer) ? { ...h, retryFailedAt: at } : h));
   }
 
   const notice = bannerNotice(state);

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SIGNALS_RETRY_LABEL, clockTime } from "@/features/signals/banner-state";
-import { NO_ANSWER, loadCounts, oneRead, readCounts, readSignalRunState, type Shown } from "@/features/signals/signal-reads";
+import { NO_ANSWER, loadCounts, oneRead, readCounts, retryFailedCounts, readSignalRunState, type Shown } from "@/features/signals/signal-reads";
 import { SIGNAL_POLL_MS } from "@/features/signals/rules";
 import { useLeaveSignedOut } from "@/lib/ui/leave-signed-out";
 import { RUN_STATE_RETRY_NAME, runStateRetryFailedText, teamRunLine, type TeamRunLine, type TeamRunState } from "@/features/signals/run-health";
@@ -59,13 +59,12 @@ export function useSignalRunState(initial: TeamRunState[] | null, renderedAt: nu
     if (retryOpen.current) return;
     retryOpen.current = true;
     setRetrying(true);
+    const askedAt = performance.now(); // read() asks at once; a page load after this time is newer than the retry
     const answer = await stateRead.read();
     retryOpen.current = false;
     setRetrying(false);
-    if (answer && !answer.ok && !answer.signedOut) {
-      const at = Date.now();
-      setHeld((h) => ({ ...h, retryFailedAt: at }));
-    }
+    const at = Date.now();
+    setHeld((h) => (retryFailedCounts(h.shown, askedAt, answer) ? { ...h, retryFailedAt: at } : h));
   }, [stateRead]);
 
   const retryFailed = held.retryFailedAt === null ? null : runStateRetryFailedText(clockTime(held.retryFailedAt));

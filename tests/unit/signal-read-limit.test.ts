@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { NO_ANSWER, oneRead, readCounts, type ReadAnswer } from "@/features/signals/signal-reads";
+import { NO_ANSWER, oneRead, readCounts, retryFailedCounts, type ReadAnswer } from "@/features/signals/signal-reads";
 import { clockTime, signalsRetryFailedText } from "@/features/signals/banner-state";
 import { runStateRetryFailedText, teamRunLine, RUN_STATE_UNKNOWN } from "@/features/signals/run-health";
 
@@ -100,6 +100,22 @@ describe("SIGNAL-READ-LIMIT: «Erneut laden» always asks", () => {
   });
 });
 
+describe("SIGNAL-READ-LIMIT: a failed retry shows its line only when its failure counts (review finding 1, #2850)", () => {
+  // On screen: a page load the server began at 100; it arrived when this page's own clock said 50.
+  const shown = { readAt: 100, loadedAt: 50 };
+  it("a retry asked after the page on screen that failed shows the line", () => {
+    for (const answer of [{ ok: false as const }, NO_ANSWER]) expect(retryFailedCounts(shown, 60, answer)).toBe(true);
+  });
+  it("a newer page load arrived while the retry ran: no line, it would later name an old attempt", () => {
+    expect(retryFailedCounts(shown, 40, { ok: false })).toBe(false);
+  });
+  it("no line for a good answer, for signed out (that page says it), or for a retry another read replaced", () => {
+    expect(retryFailedCounts(shown, 60, { ok: true, rows: [], readAt: 200 })).toBe(false);
+    expect(retryFailedCounts(shown, 60, { ok: false, signedOut: true })).toBe(false);
+    expect(retryFailedCounts(shown, 60, null)).toBe(false);
+  });
+});
+
 describe("SIGNAL-READ-LIMIT: the run line and the retry line (CGR-403, UXR-490)", () => {
   it("a failed or dropped read of the run state is «Status unbekannt», never an empty line", () => {
     expect(teamRunLine(null)).toEqual({ kind: "unknown", text: RUN_STATE_UNKNOWN, consequence: null });
@@ -124,6 +140,7 @@ describe("SIGNAL-READ-LIMIT: both places use the one rule (no second timer, no e
     expect(code).toContain("NO_ANSWER));");
     expect(code).not.toMatch(/isOpen\(\)/);
     expect(code).not.toMatch(/setTimeout/);
+    expect(code, "the retry line goes through the one rule").toMatch(/retryFailedCounts\(h\.shown, askedAt, answer\)/);
   });
 
   it.each(places)("%s keeps «Erneut laden» focusable while it reads (aria-disabled, not disabled)", (p) => {
