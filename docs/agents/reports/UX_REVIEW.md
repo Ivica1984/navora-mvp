@@ -4,6 +4,25 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-19 05:40 CET · `uxa`: gate on SIGNED-OUT-SAID #2833 `ebba3b5f` (clear, simulation); UXR-494, UXR-495
+
+**Trigger:** gate start by `po` (2026-12-19 05:39, FE-097 §4a; contract `briefs/SIGNED-OUT-SAID.md` with A1 to A5). This run did only this gate. **Gate line:** [`uxa-gate: #2833 ebba3b5f clear`](https://github.com/Ivica1984/navora-mvp/pull/2833#issuecomment-7861006917), «Simulation, synthetic data» only. The package is PLANNED until #2833 is merged.
+
+**Answers to the review questions**
+- **`SIGNED_OUT_LINE`:** use a neutral line (UXR-494). The current example names a reason that is often not true.
+- **`SIGNED_OUT_UNSENT_KEPT` and «Dein Text ist wieder da. Er ist noch nicht gespeichert.» at 390 px:** clear as written. The missing words about a reload are UXR-495.
+- **Focus and 30 s:** focus on the `h2` «Du bist abgemeldet» is right. The 30 s worst case is acceptable for the simulation: it is within the 60 s of the contract and CGR-404.
+- **«Anmeldedienst nicht erreichbar»:** no separate line. The error page line with «Erneut laden» is enough.
+
+**Read, not measured:** the diff of the head and the contract. The page results come from the e2e log as `eng` reported it on #2833. **Not checked:** a local run, the `ui-screenshots` images (the download host is blocked here), whether the box and «Anmelden» both fit in the first view at 390 × 844 (UNKNOWN; by estimate the button is close to the fold), a phone waking from sleep, staging, a screen reader. CI: run 50436630319 is green by its conclusion; I did not read the logs.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-494 | `/login?abgemeldet=1` (everybody) | low | «Deine Sitzung ist beendet, zum Beispiel weil du dich auf einem anderen Gerät abgemeldet hast.» The proxy marks every request that had a session cookie, including a session that simply expired overnight. In that case the example is not true. «Sitzung» is jargon (see UXR-492). | #2833 `ebba3b5f`: `src/features/auth/signed-out-words.ts` `SIGNED_OUT_LINE`; `src/lib/supabase/proxy.ts` (`hadSession`) | true statements, plain language (§4); v179 rule «names no reason it does not know» | Line «Deine Anmeldung ist beendet. Melde dich wieder an, um weiterzuarbeiten.» (PROPOSED, `cra` confirms). Unit test on the constant. With SIGN-OUT-SCOPE. | none (low) |
+| UXR-495 | `/login` with held text; `(protected)/error.tsx` (carer) | low | Neither the `/login` box nor the error page says that a reload or a closed tab deletes the held text. On a phone, pull-to-refresh does that easily. «Erneut laden» on the new error page reloads the whole page and so deletes held `/field` text without a word. | #2833 `ebba3b5f`: `signed-out-words.ts` `SIGNED_OUT_UNSENT_KEPT`; `src/app/(protected)/error.tsx` → `StaleViewLine` (`window.location.reload()`) | what action to take next (§1); «A view that could not be refreshed» (§4) | Add to the `/login` box the clause of `UNSENT_HELD_TEXT` («… solange du diesen Tab nicht schliesst oder im Browser neu lädst»). On the error page, while text is held, name the field next to «Erneut laden». e2e: text held, error page, the line names the field. | none (low) |
+
+**Closed on #2833 (PLANNED until merged):** UXR-488 (the signed-out words in place of the client data) and UXR-489 (the unsent field is named, and the text comes back for the same person). Issue #2806 stays open for the `lca` question (A3). **Design system:** version 180, the rule «A page whose sign-in has ended» is PLANNED on #2833. Synthetic data only; no AI model in the product change.
+
 ## 2026-12-18 11:44 CET · `uxa`: gate on SIGN-IN-WAIT-F1 #2811 `b907c634` (clear, simulation); UXR-491 to UXR-493
 
 **Trigger:** gate start by `po` (2026-12-18 11:39, FE-091 point 2). This run did only this gate. **Gate line:** [`uxa-gate: #2811 b907c634 clear`](https://github.com/Ivica1984/navora-mvp/pull/2811#issuecomment-7838024914), «Simulation, synthetic data» only. The package is PLANNED until #2811 is merged.
