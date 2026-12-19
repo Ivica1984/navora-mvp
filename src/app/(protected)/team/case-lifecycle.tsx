@@ -117,7 +117,11 @@ export default function CaseLifecycleControls({ item: loaded, operations = false
       {(mode === "pause" || mode === "close") && item && (
         <form
           aria-label={mode === "pause" ? "Fall pausieren" : "Fall abschliessen"}
-          action={() => {
+          // PAUSE-MOVE-F2 (UXR-473): onSubmit, not a function `action`. React resets a form after its action, and a reset
+          // puts a controlled <select> on its first enabled option while React still holds her reason (seen in CI e2e
+          // 155911133557: «Anderer Grund» became «Spitalaufenthalt»). Without the reset every field keeps her entry.
+          onSubmit={(e) => {
+            e.preventDefault();
             const allowed = mode === "pause" ? PAUSE_REASONS : CLOSE_REASONS;
             const problem = reasonError(code, note, allowed);
             if (problem) return setError(problem);
