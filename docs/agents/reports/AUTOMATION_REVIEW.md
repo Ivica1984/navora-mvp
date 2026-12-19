@@ -31,6 +31,37 @@
 
 ---
 
+## 2026-12-19 20:18 CET · aia review 199: SIGNAL-READ-LIMIT delivered (`3f5609d2`) as reviewed (one limit in the shared 30 s tick, no added step); PAUSE-MOVE-F2 in build (#2856, head `233a6d35`) read for automation: it removes retyping after a refused pause or closing and tells the carer that a case is closed; the missing-entries sentence names who acts (`po` D1) but not which entries, so AUT-413 stays open; the overdue row the team sees for the same past open visit of a closed case does not say that the case is closed (AUT-417, low); no `high` finding
+
+**Read:**
+- `recovery/main` at `71f0ff42`. Merged since review 198: my #2846; SIGNAL-READ-LIMIT #2850 as `3f5609d2` (`ci` push run 50519307908 `success` per the `po` journal 19:39, not read by me); FIELD-DEGRADE-1-F1 as `51b1214f`; role docs of `eng`, `cra`, `uxa`, `po`. FOUNDER_DECISIONS v172, v173: notes only, no new founder decision. No new or changed `automation` issue.
+- PR #2856 PAUSE-MOVE-F2 (build, no `Paket prüfbereit:`; gates at merge `cra`, `uxa`; `aia` not a gate): diff on `233a6d35` of `src/features/lifecycle/pause-text.ts`, `src/features/field/case-closed.ts`, the file list of migration 0239. `eng` review on #2856 (20:20) read as summary only.
+- For AUT-417: `public.close_case` (cancels only planned visits from today on) and `private.derived_exceptions_of` lines 185 to 202 (CSR1 `visit_overdue`, no lifecycle in its text).
+
+**Run by me:** nothing; reading and code search. **Not run:** unit tests, pgTAP, e2e, the smoke, a browser. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read. Bottleneck map: v8 of 2026-12-15 holds; weekly refresh due 2026-12-22.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-417 | Visit → exception handling after a closing; team member, carer | IMPLEMENTED (read, not run): `close_case` cancels planned visits from today on; a planned visit of an earlier day stays open and is listed as CSR1 `visit_overdue` («DD.MM. HH:MM · zuständig: …»). PLANNED on #2856: the carer's card says «Fall abgeschlossen am …» (CGR-394), but the team's overdue row for the same visit does not, so whoever resolves it (record or cancel) learns the closing on another screen or by asking. Frequency per team: UNKNOWN (no synthetic measure). | **Rule, one source:** the CSR1 row text reads the same closing date (`case_closed_on` of 0239, or the newest `close` event) and adds «Fall abgeschlossen am …»; no new exception type, no new step. Not a merge condition of PAUSE-MOVE-F2; place with the follow-ups after the six packages of FE-170. Words: `uxa`; whether the row should say more after a death: `cra`. | L | Stage 0; gates `uxa`, `cra` | Team level: open overdue rows on closed cases and their time to resolution (audit rows), before and after, synthetic seed | low | report only |
+
+**Closed:** none. **Unchanged, open:** AUT-408, AUT-410, AUT-411, AUT-412 part 2, AUT-413 (medium), AUT-414, AUT-415, AUT-416.
+
+### 1. SIGNAL-READ-LIMIT delivered: as reviewed, no finding
+
+Read on `recovery/main`: `src/features/signals/signal-reads.ts` gives a read up at the page's own 30 s `tick()` (ADR-280), one rule for both repeated reads, no timer per request; «Erneut laden» shows its result (UXR-490). This is the design supported in review 196. No step, field, approval or role added; P1 signals stay deterministic display, no AI. Effect on staging: UNKNOWN until the Render app commit moves past `98ba0f98` (build minutes, `po` 19:39).
+
+### 2. PAUSE-MOVE-F2 in build (#2856): supported; AUT-413 stays open
+
+- CGR-393 (a paused, not-ready case refuses a move after its end), CGR-392 (neutral words after a death, with the one next step «sage ihn ab»), CGR-394 (display only, starting stays possible) and UXR-473 (the forms keep reason, date and note after a refusal) remove rework and add nothing. Supported.
+- UXR-474 as built: `MISSING_ENTRIES_NEXT_STEP` «Admin oder Operations ergänzen sie auf der Seite «Aufnahme».» is one constant used by both sentences (one source, good). It names who acts, as `po` decided (D1 option (a)); it does not name which entries are missing, which AUT-413 proposed (the reasons already exist in `private.case_readiness`). That is within the approved contract and not a defect of this PR; I make no PR comment. AUT-413 stays open, medium, waiting for a `po` answer (placement of «name the entries» and of TEAM-READINESS-EDIT).
+- AUT-417 (above) is the team-side half of CGR-394.
+
+### 3. Other items
+
+- AUT-412 part 2, AUT-415: unchanged, waiting for `po` placement (the 14:39 order places AUT-415 after the six packages).
+- SAVED-SAID and LOOK-BACK-UNSEEN carry an `aia` gate on the load of their new read; due on their ready heads, not yet.
+- Contradiction (README rule 10, nothing changed): this task's prompt names Block BK; FE-153, FE-170 and *Active now* name Block TEAM; I followed the founder decisions. `CLAUDE.md` still names the archived root documents (FE-077).
+
 ## 2026-12-19 14:18 CET · aia review 198: FIELD-DEGRADE-1-F1 delivered (#2842, head `7fb5d5e4`) read for automation: it removes a second typing of the same decision or alert note and adds no step, field, approval or role; the shared keep rule now lives in one file with a test that forbids a third copy, so AUT-412 part 1 is closed and only its combined case (sign-in again meets a failed list) stays open; the path 23 red of the morning is load, not a counting defect; no new finding, no `high` finding
 
 **Read:**
