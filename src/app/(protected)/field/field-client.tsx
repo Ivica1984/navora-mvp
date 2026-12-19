@@ -89,7 +89,7 @@ import CardHead, { CARD_BADGE_CLASS } from "@/components/layout/CardHead";
 import InterruptionFollowupForm from "@/components/lifecycle/InterruptionFollowupForm";
 import { useKeptRows } from "@/lib/ui/kept-rows";
 import FieldNotLoaded from "./field-not-loaded";
-import PartNotLoaded from "@/components/feedback/PartNotLoaded";
+import { PartNotLoadedBox } from "@/components/feedback/PartNotLoaded";
 import { SAFETY_ALERTS_HINT, SAFETY_ALERTS_NOT_LOADED, type FieldMissing } from "@/features/field/not-loaded";
 import type { VisitStatusNote } from "@/features/lifecycle/queries";
 import type { FieldQuality, QualityEventType } from "@/features/quality/queries";
@@ -701,7 +701,8 @@ function VisitCard({
           the access arrangement and the intake note are one "Zugang" line. */}
       {visit.case_id && (
         <section aria-label="Sicherheitshinweise" data-testid="safety-alerts" className="mt-3 grid gap-2">
-          {alertsMissing && <PartNotLoaded testId="safety-alerts-missing" text={SAFETY_ALERTS_NOT_LOADED} hint={SAFETY_ALERTS_HINT} />}
+          {/* UXR-487: the same box as the missing look-back below; the place stays. */}
+          {alertsMissing && <PartNotLoadedBox testId="safety-alerts-missing" text={SAFETY_ALERTS_NOT_LOADED} hint={SAFETY_ALERTS_HINT} />}
           <AccessRow
             notLoaded={alertsMissing}
             onTyped={(on) => keptAlerts.typed(ACCESS_CATEGORY, on)}

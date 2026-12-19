@@ -184,7 +184,14 @@ test.describe("FIELD-DEGRADE-1-F1: typed text stays when its list cannot be read
     alertsWithoutRows();
     try {
       await stepElsewhere(page, name);
-      await expect(firstOf(page, name).getByTestId("safety-alerts-missing"), "the fixture: the alerts of the visit could not be read").toBeVisible();
+      const alertsBox = firstOf(page, name).getByTestId("safety-alerts-missing");
+      await expect(alertsBox, "the fixture: the alerts of the visit could not be read").toBeVisible();
+      // UXR-487: a box with a border, as the missing look-back has, and it stays inside the 390 px page.
+      await expect(alertsBox).toHaveClass(/\bborder-amber-600\b/);
+      await expect(alertsBox).toHaveClass(/\bbg-amber-50\b/);
+      expect(await alertsBox.evaluate((el) => getComputedStyle(el).borderTopWidth), "a visible border").not.toBe("0px");
+      const box = await alertsBox.boundingBox();
+      expect(box && box.x + box.width, "inside the page width").toBeLessThanOrEqual(page.viewportSize()?.width ?? 390);
       await expect(kept, "her form stays").toHaveCount(1);
       await expect(kept.getByLabel(/Notiz/)).toHaveValue(note);
       await expect(kept.getByLabel("ja", { exact: true })).toBeChecked();

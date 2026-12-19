@@ -163,3 +163,33 @@ it("no word of the notice claims that a list is empty or names a cause nobody kn
   expect(words).not.toMatch(/keine |nichts |nicht erfasst|Verbindung|Datenbank/i);
   expect(W.fieldNoticeLines([])).toEqual([]);
 });
+
+describe("UXR-487 (FIELD-DEGRADE-1-F1, ADR-279 point 12): missing safety alerts and missing look-back share one box", () => {
+  /** The class attribute of the element with this test id, without its outer margin (the place on the card). */
+  const boxClass = (html: string, testId: string) => {
+    const m = html.match(new RegExp(`<(div|section)[^>]*data-testid="${testId}"[^>]*>`));
+    expect(m, testId).not.toBeNull();
+    const cls = (m as RegExpMatchArray)[0].match(/class="([^"]*)"/)?.[1] ?? "";
+    return cls.split(/\s+/).filter((c) => c && !/^m[trblxy]?-/.test(c)).sort().join(" ");
+  };
+
+  it("both have the same look: same tone, border and background classes", async () => {
+    const html = await field({ notLoaded: ["safetyAlerts", "sinceLast"], alertsMissing: ["v1"], safetyAlerts: [], sinceLastMissing: ["v1"] });
+    const alerts = boxClass(html, "safety-alerts-missing");
+    expect(alerts).toBe(boxClass(html, "since-last-missing"));
+    for (const c of ["rounded-xl", "border", "border-amber-600", "bg-amber-50", "text-amber-900"]) expect(alerts.split(" "), c).toContain(c);
+    expect(html).toMatch(/data-testid="safety-alerts-missing" data-tone="warning"/);
+  });
+
+  it("the place stays: the alerts box is inside the safety-alert section, ahead of its rows, and adds no button", async () => {
+    const html = await field({ notLoaded: ["safetyAlerts"], alertsMissing: ["v1"], safetyAlerts: [] });
+    const start = html.indexOf('data-testid="safety-alerts"');
+    const box = html.indexOf('data-testid="safety-alerts-missing"');
+    expect(start).toBeGreaterThan(-1);
+    expect(box).toBeGreaterThan(start);
+    expect(box).toBeLessThan(html.indexOf("</section>", start));
+    expect(count(html, NOT_LOADED_RELOAD_LABEL)).toBe(1);
+    expect(html).toContain(W.SAFETY_ALERTS_NOT_LOADED);
+    expect(html).toContain(W.SAFETY_ALERTS_HINT);
+  });
+});
