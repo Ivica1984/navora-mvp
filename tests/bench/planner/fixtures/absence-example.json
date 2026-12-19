@@ -1,0 +1,7 @@
+{
+  "label": "Beispielwert, keine Statistik",
+  "note": "HD-3b-0-H (FE-141 (3), AUT-262): example absence rates per worked day, by shift class only; never a value per person; a test substitute, no statement about any real person.",
+  "seed": 20261129,
+  "scenarios": 200,
+  "rate_by_shift_class": { "early": 0.04, "late": 0.04, "night": 0.05, "split": 0.04, "none": 0.04 }
+}

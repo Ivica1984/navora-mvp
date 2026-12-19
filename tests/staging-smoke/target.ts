@@ -1,0 +1,1421 @@
+// ADR-205 (founder decision 2026-11-18 ca. 23:00, live to `eng`: «Variante b»): the staging smoke clicks the founder's
+// two paths in the real staging app with the three demo accounts (FE-086b). This module decides where it may run and
+// with which accounts. It never skips: a missing password or a wrong host fails the run, because a skipped smoke is
+// not a verification (FE-071 (4)). Passwords come only from the environment (GitHub repository secrets); they are
+// never written to a file, a log line, an artifact or a comment.
+
+import { ASSESSMENT_MINUTES, CARE_MINUTES, LAST_SLOT_END_MINUTE, durchgangSlots, hhmm, zurichDay, zurichMinuteOfDay, type DurchgangSlots, type Slot } from "../e2e/support/durchgang-time";
+import { TAKE_HEADING } from "@/features/field/heading";
+import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
+import { OFFER_TAKEN_LINE } from "@/lib/ui/stale-view-text";
+
+/** The only host the smoke may open. Changing it is a reviewed code change, not a setting. */
+export const STAGING_HOSTS = Object.freeze(["navora-staging.onrender.com"]);
+
+/** The live Supabase project (never touched by any agent or job). */
+const LIVE_PROJECT = "jwmfxrmougneeceldhsa";
+
+export type Env = Record<string, string | undefined>;
+
+/** The base URL of the staging app, or an error naming why the smoke must not run. */
+export function stagingTarget(env: Env): string {
+  const raw = (env.STAGING_SMOKE_BASE_URL ?? "").trim() || `https://${STAGING_HOSTS[0]}`;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error("staging-smoke: STAGING_SMOKE_BASE_URL is not a URL");
+  }
+  if (raw.includes(LIVE_PROJECT)) throw new Error("staging-smoke: the live project is never a target");
+  if (url.protocol !== "https:") throw new Error("staging-smoke: only https");
+  if (!STAGING_HOSTS.includes(url.hostname)) throw new Error(`staging-smoke: host ${url.hostname} is not a staging host`);
+  if (url.username || url.password) throw new Error("staging-smoke: no credentials in the URL");
+  return url.origin;
+}
+
+export type Role = "kunde" | "pflegeBs" | "pflegeNord";
+
+/** The three demo accounts on staging (FE-086b). E-mail addresses are the synthetic seed's; they are not secret. */
+export const SMOKE_EMAILS: Readonly<Record<Role, string>> = Object.freeze({
+  kunde: "kundebs.test@navora.test",
+  pflegeBs: "pflegebs.test@navora.test",
+  pflegeNord: "pflege.test@navora.test",
+});
+
+/**
+ * SIGN-IN-WAIT-F1 path 27, condition 1 of `po` (2026-12-18 09:39 on #2811): the log says in plain words that «Abmelden»
+ * ended every session of the account on all devices (SIGN-OUT-SCOPE, OPEN). One sentence; the address is synthetic.
+ */
+export function path27SignOutScopeLine(role: Role = "pflegeNord"): string {
+  return `[smoke-action] path 27: this run ended every session of ${SMOKE_EMAILS[role]} on all devices; whoever was signed in with this account on staging is signed out and signs in again.`;
+}
+
+/** The session cookie of @supabase/ssr (`sb-<ref>-auth-token`) and its chunks `.0`, `.1`, …; not the code verifier. */
+const SESSION_COOKIE = /^(sb-[^.]+-auth-token)(?:\.(\d+))?$/;
+/** What may stand in the line for `alg` or `kid`. Anything else is not printed (the line never carries foreign text). */
+const HEADER_WORD = /^[A-Za-z0-9_-]{1,64}$/;
+
+/**
+ * SIGNED-OUT-SAID, staging (brief docs/agents/briefs/SIGNED-OUT-SAID.md «Staging», proposal (2) of #2806; AUT-409):
+ * which key signed her access token, read from the token's header alone. The line names only `alg` and `kid`; never the
+ * cookie, the token, its payload or its signature. With an asymmetric key (ES256 on `navora-staging`, read 2026-12-18)
+ * the proxy checks the token locally; a symmetric one (HS256) would make it ask the sign-in service on every request. The
+ * line also shows a later rotation. It never throws: what it cannot read it says, with a fixed reason and no content.
+ */
+export function tokenHeaderLine(cookies: ReadonlyArray<{ name: string; value: string }>, label: string): string {
+  const lead = `[smoke-action] ${label}: access token header`;
+  const parts = new Map<string, Array<{ index: number; value: string }>>();
+  for (const { name, value } of cookies) {
+    const match = SESSION_COOKIE.exec(name);
+    if (!match) continue;
+    const list = parts.get(match[1]) ?? [];
+    list.push({ index: match[2] === undefined ? -1 : Number(match[2]), value });
+    parts.set(match[1], list);
+  }
+  if (parts.size === 0) return `${lead} not readable (no session cookie)`;
+  if (parts.size > 1) return `${lead} not readable (session cookies of more than one project)`;
+  const [chunks] = [...parts.values()];
+  chunks.sort((a, b) => a.index - b.index);
+  if (chunks.length > 1 && chunks.some((c) => c.index < 0)) return `${lead} not readable (whole and chunked cookie at once)`;
+  try {
+    let raw = chunks.map((c) => c.value).join("");
+    if (raw.startsWith("base64-")) raw = Buffer.from(raw.slice("base64-".length), "base64url").toString("utf8");
+    const session: unknown = JSON.parse(raw);
+    const token = session && typeof session === "object" ? (session as { access_token?: unknown }).access_token : undefined;
+    if (typeof token !== "string" || token.split(".").length !== 3) return `${lead} not readable (no access token)`;
+    const header: unknown = JSON.parse(Buffer.from(token.split(".")[0], "base64url").toString("utf8"));
+    if (!header || typeof header !== "object") return `${lead} not readable (header is not an object)`;
+    const { alg, kid } = header as { alg?: unknown; kid?: unknown };
+    if (typeof alg !== "string" || !HEADER_WORD.test(alg)) return `${lead} not readable (alg missing or unexpected)`;
+    if (kid !== undefined && (typeof kid !== "string" || !HEADER_WORD.test(kid))) return `${lead} not readable (kid unexpected)`;
+    return `${lead}: alg=${alg} kid=${kid ?? "none"}`;
+  } catch {
+    return `${lead} not readable (cookie is not a session)`;
+  }
+}
+
+const PASSWORD_VARS: Readonly<Record<Role, string>> = Object.freeze({
+  kunde: "STAGING_SMOKE_PW_KUNDEBS",
+  pflegeBs: "STAGING_SMOKE_PW_PFLEGEBS",
+  pflegeNord: "STAGING_SMOKE_PW_PFLEGE",
+});
+
+/** E-mail and password per role. Throws, naming only the missing variable names (never a value). */
+export function smokeAccounts(env: Env): Record<Role, { email: string; password: string }> {
+  const missing = (Object.keys(PASSWORD_VARS) as Role[])
+    .filter((r) => !(env[PASSWORD_VARS[r]] ?? "").trim())
+    .map((r) => PASSWORD_VARS[r]);
+  if (missing.length) throw new Error(`staging-smoke: missing secrets ${missing.join(", ")}`);
+  const out = {} as Record<Role, { email: string; password: string }>;
+  for (const r of Object.keys(PASSWORD_VARS) as Role[]) {
+    out[r] = { email: SMOKE_EMAILS[r], password: (env[PASSWORD_VARS[r]] as string).trim() };
+  }
+  return out;
+}
+
+/**
+ * Run-number offsets (from today, Europe/Zurich). Since the #1642 follow-up only path 4 uses `day` (its week of its
+ * own); paths 1 and 2 take the first day free of client orders from 40 and 75 (`freeDayOffset`), because a run-number
+ * window repeats after 30 runs and a re-run keeps the run number.
+ */
+export function smokeDayOffsets(runNumber: number): { day: number; night: number } {
+  const n = Number.isFinite(runNumber) && runNumber > 0 ? Math.floor(runNumber) % 30 : 0;
+  return { day: 40 + n, night: 75 + n };
+}
+
+/**
+ * #1642 (root cause from raw data, staging-smoke 44858240792 attempt 2, job 136718352894): a re-run of a workflow run
+ * keeps GITHUB_RUN_NUMBER, so `smokeDayOffsets` gave attempt 2 the day of attempt 1 (27.01.2027). The demo nurse
+ * already held attempt 1's take 07:00–15:30 of that day, so the database correctly offered the new order to no team
+ * (overlap rule CGR-224) and the client read «Nicht gedeckt», not «Noch nicht gedeckt». So, as path 3 does since
+ * STAB1-F3, the day is read free in the real app: the first offset on whose days (`span` days from it, 2 for a night)
+ * the client has no order at all. Any order counts, taken or not, so the result is a superset-safe choice.
+ *
+ * #1642 follow-up (staging-smoke 44873616277 on 7128de1, job 136753359033): the cyclic window of 30 days of #1644 filled
+ * («every day of offsets 75–104 already holds a client order»), because no smoke order can be withdrawn in the app
+ * (no un-take of a self-named take, UXR-221; no client cancellation) and staging received 20 nights in 24 hours. So the
+ * search is no longer bounded by a window: it walks forward from `from` until the first free day. Repeated runs move
+ * the front of used days forward, they can no longer run out of days. `horizon` is only a sanity stop against a broken
+ * order list (it would throw, never skip); staging is capped earlier by the API row cap (`assertBelowRowCap`).
+ */
+export const SMOKE_HORIZON_DAYS = 3650;
+
+export function freeDayOffset(
+  nowMs: number,
+  from: number,
+  usedDays: ReadonlySet<string>,
+  span = 1,
+  horizon = SMOKE_HORIZON_DAYS,
+): number {
+  if (!Number.isInteger(from) || from < 1 || !Number.isInteger(span) || span < 1) {
+    throw new RangeError("freeDayOffset: from must be a whole day after today and span at least 1");
+  }
+  for (let offset = from; offset <= from + horizon; offset++) {
+    const days = Array.from({ length: span }, (_, k) => zurichDay(nowMs, offset + k));
+    if (days.every((d) => !usedDays.has(d))) return offset;
+  }
+  throw new Error(`staging-smoke: no free day in the ${horizon} days from offset ${from}; the order list looks broken`);
+}
+
+/**
+ * STAB1-F4 (checked in #1642): `client_orders()` is called through PostgREST, which returns at most `max_rows` rows
+ * (1000 in `supabase/config.toml`; 1000 is also the Supabase default, the staging value itself was not read: UNKNOWN).
+ * The function orders by `starts_at` ascending and keeps past orders, so a capped list drops the LATEST orders: the
+ * smoke would read occupied days as free, and even its own new order would be missing from /order. At the cap the
+ * smoke therefore refuses with this message instead of choosing on a truncated list (fail closed, never a skip).
+ */
+export const API_ROW_CAP = 1000;
+
+export function assertBelowRowCap(rows: number, cap = API_ROW_CAP): void {
+  if (!Number.isInteger(rows) || rows < 0) throw new RangeError("assertBelowRowCap: rows must be a count");
+  if (rows >= cap) {
+    throw new Error(
+      `staging-smoke: the client's order list shows ${rows} rows, the API row cap (${cap}); later orders may be hidden, so no day is chosen`,
+    );
+  }
+}
+
+/**
+ * R-SMK-CAP (PO decision 2026-12-10 18:39 on #2449; eng classification 18:25): the smoke client crossed the row cap
+ * (1018 upcoming orders, ~70 new per day). `client_orders()` lists upcoming orders by start ascending, so every fresh
+ * smoke order (always later than the old ones) is cut from /order and its row does not exist. Each /order read of the
+ * smoke therefore reads the shown count from the heading «Ihre Aufträge (N)» first: at the cap the OC4 line must be
+ * visible (the cut is proven, never silent), and a row that may be cut is not looked for in the list.
+ */
+export function orderListShown(heading: string): number {
+  const m = /^Ihre Aufträge \((\d+)\)$/.exec(heading.trim());
+  if (!m) throw new Error(`staging-smoke: R-SMK-CAP: the /order heading «${heading.trim()}» names no count; the list was not read`);
+  return Number(m[1]);
+}
+
+export function orderListAtCap(shown: number, cap = API_ROW_CAP): boolean {
+  if (!Number.isInteger(shown) || shown < 0) throw new RangeError("orderListAtCap: shown must be a count");
+  return shown >= cap;
+}
+
+/**
+ * The failure of a path whose fresh order may be cut from /order at the cap and whose id the smoke does not hold, so it
+ * cannot read the order through GET /api/order/state either: named, never «element(s) not found», never a pass.
+ */
+export function orderRowBeyondCapError(site: string, cap = API_ROW_CAP): Error {
+  return new Error(
+    `staging-smoke: R-SMK-CAP: ${site}: /order is at the API row cap (${cap}) and shows the OC4 line; the fresh order ranks behind the cut, `
+      + "and no order id was read, so its cover state cannot be read through /api/order/state",
+  );
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** R-SMK-CAP-A (PO decision 2026-12-10 19:39 on #2453): the query of GET /api/order/state for one order id. */
+export function orderStateQuery(orderId: string): string {
+  if (!UUID.test(orderId)) throw new Error(`staging-smoke: R-SMK-CAP: «${orderId}» is no order id; /api/order/state is not read`);
+  return new URLSearchParams({ id: orderId }).toString();
+}
+
+export type OrderState = { headline: string; detail: string | null };
+
+/**
+ * R-SMK-CAP-A: the answer of GET /api/order/state, checked. Exactly the two /order cover lines `{ headline, detail }`
+ * (headline a non-empty string, detail a string or null); any other shape (an error body, an extra key, a missing
+ * line) fails the path, never reads as a state.
+ */
+export function parseOrderState(body: unknown): OrderState {
+  const bad = (why: string) => new Error(`staging-smoke: R-SMK-CAP: /api/order/state answered ${why}; no cover state is read`);
+  if (body === null || typeof body !== "object" || Array.isArray(body)) throw bad("no object");
+  const keys = Object.keys(body).sort();
+  if (keys.length !== 2 || keys[0] !== "detail" || keys[1] !== "headline") throw bad(`the keys ${JSON.stringify(keys)}`);
+  const { headline, detail } = body as { headline: unknown; detail: unknown };
+  if (typeof headline !== "string" || headline.trim() === "") throw bad("no headline");
+  if (detail !== null && typeof detail !== "string") throw bad("a detail that is no text");
+  return { headline, detail };
+}
+
+/**
+ * ORDER-CAP OC6 path (C1, PO decision 2026-12-08 02:39 CET on #2300): with OC1/OC2 the staging smoke account still
+ * held 802 upcoming + 198 recent orders = 1000 /order rows (2026-12-08 ~02:05), so reading the whole list to find free
+ * days kept every run at the row cap. The smoke now reads only the days of the window it searches, through
+ * GET /api/order/days (`client_order_days()`, migration 0218: days only, window at most 366 days server-side).
+ * `fromDay`/`toDay` are Zurich days, `toDay` exclusive; the reader throws on any failure (never «no days»).
+ */
+export type OrderDayReader = (fromDay: string, toDay: string) => Promise<Set<string>>;
+
+/** Days read per window while walking forward; with a span of 2 the window stays far below the 366-day bound. */
+export const ORDER_DAYS_CHUNK = 180;
+
+/** The server's window bound (`client_order_days()`, SQLSTATE 22023 beyond it). */
+export const ORDER_DAYS_MAX_WINDOW_DAYS = 366;
+
+/**
+ * Every instant at which the Zurich wall clock shows `minute` on `day`: one, two on the autumn hour that repeats, and
+ * for the spring hour that does not exist the instant PostgreSQL gives it (standard time, one hour after midnight UTC
+ * offset +01). A probe window spans from the earliest to the latest, so it is never narrower than the wall slot.
+ */
+export function zurichInstants(day: string, minute: number): number[] {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isInteger(minute) || minute < 0 || minute > 24 * 60) {
+    throw new RangeError("zurichInstants: day must be YYYY-MM-DD and minute within the day");
+  }
+  const base = Date.parse(`${day}T00:00:00Z`) + minute * 60_000;
+  if (minute === 24 * 60) return zurichInstants(new Date(base).toISOString().slice(0, 10), 0);
+  const hits = [120, 60].map((off) => base - off * 60_000)
+    .filter((ms) => zurichDay(ms) === day && zurichMinuteOfDay(ms) === minute);
+  return hits.length > 0 ? hits : [base - 60 * 60_000];
+}
+
+/** The query of GET /api/order/days for the instants [fromMs, toMs). */
+export function orderDaysQuery(fromMs: number, toMs: number): string {
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs <= fromMs) {
+    throw new RangeError("orderDaysQuery: the window must run forward");
+  }
+  if (toMs - fromMs > ORDER_DAYS_MAX_WINDOW_DAYS * 86_400_000) {
+    throw new RangeError(`orderDaysQuery: the window spans more than ${ORDER_DAYS_MAX_WINDOW_DAYS} days`);
+  }
+  return new URLSearchParams({ von: new Date(fromMs).toISOString(), bis: new Date(toMs).toISOString() }).toString();
+}
+
+/** The instants of the Zurich days [fromDay, toDay) (toDay exclusive), for `orderDaysQuery`. */
+export function zurichDayWindow(fromDay: string, toDay: string): { fromMs: number; toMs: number } {
+  return { fromMs: Math.min(...zurichInstants(fromDay, 0)), toMs: Math.max(...zurichInstants(toDay, 0)) };
+}
+
+/** The days answer of GET /api/order/days, checked: an array of YYYY-MM-DD strings, else it throws (fail closed). */
+export function parseOrderDays(body: unknown): Set<string> {
+  const days = (body as { days?: unknown } | null)?.days;
+  if (!Array.isArray(days) || !days.every((d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d))) {
+    throw new Error("staging-smoke: /api/order/days did not answer a list of days");
+  }
+  assertBelowRowCap(days.length);
+  return new Set(days as string[]);
+}
+
+/**
+ * `freeDayOffset` without the whole order list: walks forward from `from` in windows of `chunk` days, reading only each
+ * window's used days, until the first offset whose `span` days are all free. Same result as `freeDayOffset` on the
+ * full set of used days (unit test); same sanity stop and refusal.
+ */
+export async function freeDayOffsetPaged(
+  nowMs: number,
+  from: number,
+  readDays: OrderDayReader,
+  span = 1,
+  horizon = SMOKE_HORIZON_DAYS,
+  chunk = ORDER_DAYS_CHUNK,
+): Promise<number> {
+  if (!Number.isInteger(from) || from < 1 || !Number.isInteger(span) || span < 1) {
+    throw new RangeError("freeDayOffset: from must be a whole day after today and span at least 1");
+  }
+  if (!Number.isInteger(chunk) || chunk < 1 || chunk + span - 1 > ORDER_DAYS_MAX_WINDOW_DAYS - 1) {
+    throw new RangeError("freeDayOffsetPaged: chunk must keep the window within the server bound");
+  }
+  const last = from + horizon;
+  for (let start = from; start <= last; start += chunk) {
+    const used = await readDays(zurichDay(nowMs, start), zurichDay(nowMs, start + chunk + span - 1));
+    for (let offset = start; offset < start + chunk && offset <= last; offset++) {
+      const days = Array.from({ length: span }, (_, k) => zurichDay(nowMs, offset + k));
+      if (days.every((d) => !used.has(d))) return offset;
+    }
+  }
+  throw new Error(`staging-smoke: no free day in the ${horizon} days from offset ${from}; the order list looks broken`);
+}
+
+/**
+ * Path 3 slot (as `smokePath3Slot`) without the whole order list: the first 10-minute slot from 20 minutes after `nowMs`
+ * on which `isBusy` reads no client order (a probe of `client_order_days()` over the slot's instants). An order ending
+ * exactly at the slot start counts as busy there (superset: the slot only moves later). Same time window and refusals.
+ */
+export async function smokePath3SlotSearch(
+  nowMs: number,
+  isBusy: (fromMs: number, toMs: number) => Promise<boolean>,
+): Promise<{ day: string; from: string; to: string }> {
+  const minute = zurichMinuteOfDay(nowMs);
+  if (minute + 20 + SLOT_MINUTES > LAST_END || minute < 30) {
+    throw new Error("staging-smoke path 3: run it between 00:30 and 23:20 Zurich (the shift and its times stay on one day)");
+  }
+  const day = zurichDay(nowMs);
+  for (let start = minute + 20; start + SLOT_MINUTES <= LAST_END; start += SLOT_MINUTES) {
+    const fromMs = Math.min(...zurichInstants(day, start));
+    const toMs = Math.max(...zurichInstants(day, start + SLOT_MINUTES));
+    if (!(await isBusy(fromMs, toMs))) return { day, from: hhmm(start), to: hhmm(start + SLOT_MINUTES) };
+  }
+  throw new Error("staging-smoke path 3: no free 10-minute slot left today before 23:50 Zurich (earlier smoke orders fill it)");
+}
+
+/** Every calendar day (YYYY-MM-DD) touched by an order span of the client's /order lines (from day to end day). */
+export function orderDaysFromLines(lines: readonly string[]): Set<string> {
+  const out = new Set<string>();
+  for (const line of lines) {
+    const m = ORDER_SPAN.exec(line);
+    if (!m) continue;
+    const fromDay = `${m[3]}-${m[2]}-${m[1]}`;
+    const toDay = `${m[8]}-${m[7]}-${m[6]}`;
+    for (let d = fromDay, n = 0; d <= toDay && n < 400; n++) {
+      out.add(d);
+      const next = new Date(`${d}T00:00:00Z`);
+      next.setUTCDate(next.getUTCDate() + 1);
+      d = next.toISOString().slice(0, 10);
+    }
+  }
+  return out;
+}
+
+/** A busy interval of today in minutes of the Zurich day, [from, to); `to` may be 1440 (midnight). */
+export type BusyMinutes = [number, number];
+
+const SLOT_MINUTES = 10;
+const LAST_END = 23 * 60 + 50;
+
+/**
+ * Path 3 (BK-f) shift of one run: today (Europe/Zurich), 10 minutes long, starting at the first minute from 20 minutes
+ * after `nowMs` at which the slot overlaps no `busy` interval of today. Path 3 must run on today (the nurse works and
+ * signs the shift), so it cannot use a day offset of its own like paths 1 and 2.
+ *
+ * STAB1-F3 (root cause from raw data, staging 2026-11-20; journal 2026-11-20-2210-eng): two push-triggered runs are
+ * serialised by the concurrency group and reach path 3 about 4 minutes apart. The run on f7dfd2d0 ordered 18:20–18:30
+ * like the run on d3b2233d before it; the database correctly offered it to no team (order_exclusions
+ * «no_member_available»: the demo nurse already held the live take of the same slot, order_member_step step 3, overlap
+ * rule CGR-224), so the only «20.11.2026 18:20» card was the earlier, taken one. A merely different start (#1624 head
+ * 21f011ff) still overlaps for runs less than 10 minutes apart; only a slot after every busy interval is free.
+ * `busy` is read in the real app before ordering (the client's own orders of today, `busyFromOrderLines`).
+ * Throws outside 00:30–23:20 Zurich, or when no free slot is left today; a refusal, never a skip.
+ */
+export function smokePath3Slot(nowMs: number, busy: readonly BusyMinutes[]): { day: string; from: string; to: string } {
+  const minute = zurichMinuteOfDay(nowMs);
+  if (minute + 20 + SLOT_MINUTES > LAST_END || minute < 30) {
+    throw new Error("staging-smoke path 3: run it between 00:30 and 23:20 Zurich (the shift and its times stay on one day)");
+  }
+  let start = minute + 20;
+  for (let moved = true; moved; ) {
+    moved = false;
+    for (const [a, b] of busy) {
+      if (a < start + SLOT_MINUTES && b > start) {
+        start = b;
+        moved = true;
+      }
+    }
+  }
+  if (start + SLOT_MINUTES > LAST_END) {
+    throw new Error("staging-smoke path 3: no free 10-minute slot left today before 23:50 Zurich (earlier smoke orders fill it)");
+  }
+  return { day: zurichDay(nowMs), from: hhmm(start), to: hhmm(start + SLOT_MINUTES) };
+}
+
+const ORDER_SPAN = /(\d{2})\.(\d{2})\.(\d{4}) (\d{2}):(\d{2}) – \S+ (\d{2})\.(\d{2})\.(\d{4}) (\d{2}):(\d{2})/;
+
+/**
+ * Busy intervals of `day` (YYYY-MM-DD, Zurich) from the client's order sentences on /order (`client_orders().sentence`
+ * = the order's `request_title`, e.g. «Schichtauftrag · HF · Fr 20.11.2026 18:20 – Fr 20.11.2026 18:30 (…) · 4051 Basel»).
+ * A span from an earlier day starts at 0, one into a later day ends at 1440; lines without a span are ignored. Every
+ * order counts, taken or not: a superset of the nurse's live takes is safe (it only moves the slot later).
+ */
+export function busyFromOrderLines(lines: readonly string[], day: string): BusyMinutes[] {
+  const out: BusyMinutes[] = [];
+  for (const line of lines) {
+    const m = ORDER_SPAN.exec(line);
+    if (!m) continue;
+    const fromDay = `${m[3]}-${m[2]}-${m[1]}`;
+    const toDay = `${m[8]}-${m[7]}-${m[6]}`;
+    if (fromDay > day || toDay < day) continue;
+    const a = fromDay < day ? 0 : Number(m[4]) * 60 + Number(m[5]);
+    const b = toDay > day ? 24 * 60 : Number(m[9]) * 60 + Number(m[10]);
+    if (b > a) out.push([a, b]);
+  }
+  return out;
+}
+
+/**
+ * STG-SMK-RESIDUE (PO decision 2026-12-08 18:39 CET on #2319): staging-smoke 48098140704 and 48109383743 were red on
+ * path 3 because a red path 23 of an earlier run left the Basel nurse's care visit 17:40–18:25 `started`. The database
+ * correctly offered path 3's order to no team: order_member_step step 3 counts her live visits (responsible or
+ * covering; planned, on_the_way, started, paused, by `visit_interval`), her live takes and her absences on the slot.
+ * Path 3 read only the client's orders. It now also reads her own cards on today's /field (`field_visits()`: her team's
+ * visits, take visits only for the named member) and treats every card «Verantwortlich: du» that is not finished as
+ * busy. That covers her visits and takes as a superset (an ended take or an assigned card only moves the slot later).
+ * Not covered: her absences and visits she covers for another team (not on these cards); no smoke path leaves either.
+ */
+export type FieldCardFacts = { name: string; status: string; responsible: string; blocks?: string };
+
+/** `getVisitStatusLabel` of completed, cancelled, no_show, interrupted: statuses order_member_step does not count. */
+export const FIELD_FINAL_STATUS = ["Abgeschlossen", "Abgesagt", "Nicht angetroffen", "Nicht abgeschlossen"] as const;
+
+/** «Einsatz <time>, <client>» (`cardAccessibleName`); <time> is «HH:MM – HH:MM», «ab HH:MM» or «Zeit offen». */
+const FIELD_CARD_TIME = /^Einsatz (?:(\d{2}):(\d{2}) – (\d{2}):(\d{2})|ab (\d{2}):(\d{2})|(Zeit offen)),/;
+
+export function nurseBusyFromFieldCards(cards: readonly FieldCardFacts[]): BusyMinutes[] {
+  const out: BusyMinutes[] = [];
+  for (const c of cards) {
+    if (c.responsible.trim() !== "du") continue;
+    if ((FIELD_FINAL_STATUS as readonly string[]).includes(c.status.trim())) continue;
+    const m = FIELD_CARD_TIME.exec(c.name);
+    if (!m) throw new Error(`staging-smoke path 3: cannot read the time of her /field card «${c.name}»; no slot is chosen`);
+    if (m[7]) {
+      out.push([0, 24 * 60]);
+    } else if (m[5]) {
+      out.push([Number(m[5]) * 60 + Number(m[6]), 24 * 60]);
+    } else {
+      const a = Number(m[1]) * 60 + Number(m[2]);
+      const b = Number(m[3]) * 60 + Number(m[4]);
+      if (b > a) out.push([a, b]);
+      else out.push([0, b], [a, 24 * 60]); // overnight: carried from yesterday or running into tomorrow; both sides
+    }
+  }
+  return out.filter(([a, b]) => b > a);
+}
+
+/**
+ * A take card's accessible name (`cardAccessibleName` with TAKE_HEADING in place of the client): «Einsatz <time>,
+ * Übernommene Schicht», plus «, <i> von <n> zu dieser Zeit» (`sameSlotLine`) when another card has the same time. The
+ * time part has no comma. Without the optional suffix a signed take sharing its slot would be read as a finished visit.
+ */
+const FIELD_TAKE_CARD = new RegExp(`^Einsatz [^,]+, ${TAKE_HEADING}(?:, \\d+ von \\d+ zu dieser Zeit)?$`);
+
+/**
+ * SMK-P23 (b) (eng 2026-12-11 09:25 on #2468; PO 16:39: SMK-P23 feature code may start): path 23 planned its assessment
+ * into the window of the Basel nurse's live path-3 take of the same run (staging-smoke 48692082748: take 03:41–03:51,
+ * assessment 03:45–04:30). `public.plan_visit` refuses that correctly (`member_take_window`, CGR-289 (c)), and the PLAN3
+ * day proposer would not propose the care visit to her either. A path-3 take stays live after its shift is signed, so
+ * its card reads «Abgeschlossen» and `nurseBusyFromFieldCards` (which drops finished visits) does not see it.
+ * Busy for path 23 = her open cards as for path 3, plus every «Übernommene Schicht» card whatever its visit status,
+ * except a take that no longer holds (TAKE_ENDED_STATUS). A superset: an extra interval only moves path 23 later.
+ */
+export function path23BusyFromFieldCards(cards: readonly FieldCardFacts[]): BusyMinutes[] {
+  return nurseBusyFromFieldCards(cards.flatMap((c) => {
+    if (!FIELD_TAKE_CARD.test(c.name)) return [c];
+    if (c.status.trim() === TAKE_ENDED_STATUS) return [];
+    return [{ name: c.name, status: "", responsible: "du" }]; // listed only to its named member: hers, live
+  }));
+}
+
+/** «Teil <i> von 2 · Geteilter Dienst <HH:MM – HH:MM> und <HH:MM – HH:MM>» (`takeBlocksLine`, data-testid take-blocks). */
+const TAKE_BLOCKS_LEAD = /^Teil [12] von 2 · Geteilter Dienst /;
+const TAKE_BLOCK_PAIR = /(\d{2}):(\d{2})\s*–\s*(\d{2}):(\d{2})/g;
+
+/**
+ * SMK-SPLIT-BUSY (brief docs/agents/briefs/SMK-SPLIT-BUSY.md; PO 2026-12-18 11:39 on #2809): the first morning window
+ * of the SMK-MORNING trial (staging-smoke 50259222362) was red on path 23 although the product answered correctly.
+ * `plan_visit` refused an assessment 11:30–12:15 because the Basel nurse had a split take 07:00–11:30 and 16:00–20:00:
+ * the product counts the pause between the blocks as busy (`src/features/team/take-window.ts`, HD-3s), the smoke read
+ * only each block's own card. For every live take card («Übernommene Schicht», not TAKE_ENDED_STATUS) that carries the
+ * block line, the span from the start of the first block to the end of the last block is busy. A block line that does
+ * not read as two blocks fails closed (no slot is chosen). A last end at or before the first start (a night take) is
+ * read widest: both sides of the day. A card without the line adds nothing. Superset: an extra interval only moves a
+ * slot later.
+ */
+export function splitTakeBusyFromFieldCards(cards: readonly FieldCardFacts[]): BusyMinutes[] {
+  const out: BusyMinutes[] = [];
+  for (const c of cards) {
+    const line = (c.blocks ?? "").trim();
+    if (!line || !FIELD_TAKE_CARD.test(c.name) || c.status.trim() === TAKE_ENDED_STATUS) continue;
+    const pairs = TAKE_BLOCKS_LEAD.test(line) ? [...line.matchAll(TAKE_BLOCK_PAIR)] : [];
+    if (pairs.length !== 2) throw new Error(`staging-smoke: cannot read the blocks of her split take «${line}» on «${c.name}»; no slot is chosen`);
+    const first = Number(pairs[0][1]) * 60 + Number(pairs[0][2]);
+    const last = Number(pairs[1][3]) * 60 + Number(pairs[1][4]);
+    if (last > first) out.push([first, last]);
+    else out.push([0, last], [first, 24 * 60]);
+  }
+  return out.filter(([a, b]) => b > a);
+}
+
+/**
+ * SMK-SPLIT-BUSY: busy for paths 23 to 26 = `path23BusyFromFieldCards` plus the whole span of each live split take
+ * (`splitTakeBusyFromFieldCards`). Path 1 keeps `path23BusyFromFieldCards` (outside this brief).
+ */
+export function teamFlowBusyFromFieldCards(cards: readonly FieldCardFacts[]): BusyMinutes[] {
+  return [...path23BusyFromFieldCards(cards), ...splitTakeBusyFromFieldCards(cards)];
+}
+
+/**
+ * SMK-P23-FINISHED (R6 window 36, staging-smoke 49738717140): what the day proposal counts as busy for her today. It
+ * counts every visit of hers that is not cancelled, finished ones included (`private.plan3_lines`), by its planned times.
+ * An earlier run's finished care visit 12:10-12:40 therefore blocked this run's care visit at the same time: it was
+ * correctly proposed to the care assistant. Only the care visit needs this; `plan_visit` allows the assessment there.
+ */
+export function path23CareBusyFromFieldCards(cards: readonly FieldCardFacts[]): BusyMinutes[] {
+  return [
+    ...path23BusyFromFieldCards(cards),
+    ...nurseBusyFromFieldCards(cards
+      .filter((c) => (FIELD_FINAL_STATUS as readonly string[]).includes(c.status.trim()) && c.status.trim() !== "Abgesagt")
+      .map((c) => ({ ...c, status: "" }))),
+  ];
+}
+
+/** The gap between assessment end and care-visit start in `durchgangSlots` (the care assistant's slot, DELEGATED_MINUTES). */
+const DELEGATED_GAP_MINUTES = 15;
+
+/** Minutes the Basel nurse is held by path 23: assessment, the 15-minute care-assistant gap, care visit (superset). */
+export const PATH23_SPAN_MINUTES = ASSESSMENT_MINUTES + DELEGATED_GAP_MINUTES + CARE_MINUTES;
+
+/**
+ * The first five-minute start from `from` (HH:MM) at which `span` minutes meet none of her `busy` intervals of today.
+ * Throws, naming the path, when the span would no longer end by 23:40: a named refusal, never a skip.
+ */
+function firstFreeStart(path: number, from: string, span: number, busy: readonly BusyMinutes[]): number {
+  let a = Number(from.slice(0, 2)) * 60 + Number(from.slice(3, 5));
+  for (let moved = true; moved; ) {
+    moved = false;
+    for (const [x, y] of busy) {
+      if (x < a + span && y > a) {
+        a = Math.ceil(y / 5) * 5;
+        moved = true;
+      }
+    }
+  }
+  if (a + span > LAST_SLOT_END_MINUTE) {
+    throw new Error(`staging-smoke path ${path}: Vorbedingung fehlt: kein freies Zeitfenster von ${span} Minuten mehr heute vor ${hhmm(LAST_SLOT_END_MINUTE)} (Übernahmen und Einsätze der Pflegekraft belegen den Tag)`);
+  }
+  return a;
+}
+
+/**
+ * SMK-P23 (b): the slots of path 23, as `durchgangSlots(nowMs)` (same window, same refusal as `null`), moved to the first
+ * five-minute start at which the whole span assessment → care visit meets none of her `busy` intervals of today. Throws
+ * when no such span ends by 23:40 (a named refusal, never a skip). Same durations and gap, so `path23DelegatedSlot`
+ * and every correction stay as they were. `careBusy` (SMK-P23-FINISHED) only keeps the care visit free: an interval that
+ * ends at b frees the care visit once the span starts at b minus the care visit's offset in the span.
+ */
+export function path23Slots(nowMs: number, busy: readonly BusyMinutes[], careBusy: readonly BusyMinutes[] = []): DurchgangSlots | null {
+  const base = durchgangSlots(nowMs);
+  if (base === null) return null;
+  const a = firstFreeStart(23, base.assessment.from, PATH23_SPAN_MINUTES, [
+    ...busy,
+    ...careBusy.map(([x, y]): BusyMinutes => [x, y - (PATH23_SPAN_MINUTES - CARE_MINUTES)]),
+  ]);
+  const aTo = a + ASSESSMENT_MINUTES;
+  const cFrom = aTo + DELEGATED_GAP_MINUTES;
+  return { assessment: { from: hhmm(a), to: hhmm(aTo) }, care: { from: hhmm(cFrom), to: hhmm(cFrom + CARE_MINUTES) } };
+}
+
+/**
+ * SMK-P24-BUSY: the needs-assessment slot of paths 24 to 26, as `durchgangSlots(nowMs).assessment` (same window, same
+ * refusal as `null`, same 45 minutes), moved behind her `busy` intervals of today. Staging-smoke 49481438697 planned
+ * 08:40–09:25 over her live path-3 take 08:50–09:00, which `plan_visit` refuses correctly (CGR-289 (c)). Only the
+ * assessment is today; the care visit of these paths lies on a later day, so path 23's 90-minute span is not needed.
+ */
+export function assessmentSlot(path: number, nowMs: number, busy: readonly BusyMinutes[]): Slot | null {
+  const base = durchgangSlots(nowMs);
+  if (base === null) return null;
+  const a = firstFreeStart(path, base.assessment.from, ASSESSMENT_MINUTES, busy);
+  return { from: hhmm(a), to: hhmm(a + ASSESSMENT_MINUTES) };
+}
+
+/** True when [fromMs, toMs) meets a busy interval of `day` (Zurich); the clock-change hour is read widest. */
+export function overlapsBusyMinutes(day: string, busy: readonly BusyMinutes[], fromMs: number, toMs: number): boolean {
+  return busy.some(([a, b]) => Math.min(...zurichInstants(day, a)) < toMs && Math.max(...zurichInstants(day, b)) > fromMs);
+}
+
+/**
+ * Path 5 (HD-2): the day of the week whose Rhein 2 Früh cell the home orders externally. `candidates` are the week's
+ * days (YYYY-MM-DD, in screen order) whose cell still shows «Auftrag vorbereiten»; `usedDays` the client's order days
+ * read in /order (`orderDaysFromLines`). Returns null when no candidate fits; the caller then tries the next week.
+ *
+ * staging-smoke 45656894809 and 45669102936 (raw staging rows read 2026-11-25): a /order order of path 1 (07:00–15:30)
+ * is not a gap order, so the home's Früh cell of that day still offers «vorbereiten»; but the Basel nurse holds its take,
+ * so the database correctly offers the path-5 order to no team (CGR-224, `no_member_available`) and the cell reads «K».
+ * Any order of the client on the day excludes it (superset-safe, as `freeDayOffset`).
+ */
+export function path5GapDay(candidates: readonly string[], usedDays: ReadonlySet<string>): string | null {
+  return candidates.find((d) => !usedDays.has(d)) ?? null;
+}
+
+/**
+ * STG-SMK-P5 (staging-smoke 46268765547 on d85b8c2f and 46268848386 on fd956028, path 5 red «no Rhein 2 Früh gap free
+ * of client orders in 26 weeks»): paths 1 and 2 take the first free day from 40 and 75 and so fill used days forward
+ * without a gap; no smoke order can be withdrawn after a take. On 2026-11-29 (read-only aggregate on navora-staging)
+ * every day from today + 120 to today + 330 held a client order (377 orders, first free day today + 344). The fixed
+ * run-number start of path 5 (120 + 7·n) and its 26 weeks lay wholly behind that front. So the search starts at the
+ * first day free of client orders from the run-number offset (`freeDayOffset`, unbounded, superset-safe) and walks its
+ * weeks from there. Returns that day (YYYY-MM-DD, Zurich); the caller takes its week. Test code only: no app change.
+ */
+export function path5StartDay(nowMs: number, from: number, usedDays: ReadonlySet<string>): string {
+  return zurichDay(nowMs, freeDayOffset(nowMs, from, usedDays));
+}
+
+/** ORDER-CAP OC6 path (C1): `path5StartDay` reading only the windows it walks (`freeDayOffsetPaged`). */
+export async function path5StartDayPaged(nowMs: number, from: number, readDays: OrderDayReader): Promise<string> {
+  return zurichDay(nowMs, await freeDayOffsetPaged(nowMs, from, readDays));
+}
+
+/** Path 5 tries at most this many weeks in a row before it fails (never skips): a sanity stop, not a window. */
+export const PATH5_MAX_WEEKS = 26;
+
+/**
+ * FIELD-57014c-C3 (STG-SMK-GROWTH; PO decisions 2026-12-13 00:39 and 01:39 (option A) in brief FIELD-57014c.md, design
+ * note docs/engineering/FIELD-57014c-C3_DESIGN.md). No product path ends a taken smoke order (no client cancellation of
+ * a person, HD.md §3), and the order paths used to take the first whole day free of client orders far ahead, so with r
+ * runs a day their front moved forward r − 1 days a day and «upcoming» never aged out (baseline §1.3 (C): 1 134 upcoming
+ * on the smoke client). From C3 every order path creates **at most one new order per Zurich day** (C3-b) and places it
+ * near (C3-a); every other run re-reads that order and asserts the same states, logged `created` / `re-read` (a re-read
+ * never counts as proof of creation):
+ * - path 1: a 10-minute slot on day +1 (PATH1_DAY_OFFSET), 07:00–22:00, free of the nurse's busy times and of orders;
+ * - path 2: the night 22:00–07:00 of day +1 (PATH2_NIGHT_OFFSET);
+ * - paths 5 and 9: one gap order per GAP_ORDER_CYCLE_DAYS (design note §7: one a day each would starve paths 24/26).
+ * Why path 1 stays on day +1: paths 24 and 26 take the first day of +2.. on which the nurse holds no take at all
+ * (`path24Days`, `path26Days`, a whole-day rule for `member_take_window`). Test code only; no `src/`, no `supabase/`.
+ */
+export const NEAR_WINDOW_DAYS = 7;
+export const PATH1_DAY_OFFSET = 1;
+export const PATH2_NIGHT_OFFSET = 1;
+
+/** Path 1 slots: from 07:00 (after a night take of the evening before) to 22:00 (path 2's night of the same day). */
+export const PATH1_FIRST_MINUTE = 7 * 60;
+export const PATH1_LAST_END = 22 * 60;
+
+/**
+ * C3 path 1 («created»): the first 10-minute slot of day `+dayOffset` (Zurich), from PATH1_FIRST_MINUTE, ending by
+ * PATH1_LAST_END, on which `isBusy` reads nothing (the caller checks the nurse's busy minutes and the client's orders
+ * over the slot's instants, as path 3). A refusal with a named reason when the day is full, never a skip and never
+ * another day.
+ */
+export async function smokeNearSlotSearch(
+  nowMs: number,
+  dayOffset: number,
+  isBusy: (fromMs: number, toMs: number) => Promise<boolean>,
+): Promise<{ day: string; from: string; to: string }> {
+  if (!Number.isInteger(dayOffset) || dayOffset < 1 || dayOffset > NEAR_WINDOW_DAYS) {
+    throw new RangeError(`smokeNearSlotSearch: the day must lie inside the near window +1..+${NEAR_WINDOW_DAYS}`);
+  }
+  const day = zurichDay(nowMs, dayOffset);
+  for (let start = PATH1_FIRST_MINUTE; start + SLOT_MINUTES <= PATH1_LAST_END; start += SLOT_MINUTES) {
+    const fromMs = Math.min(...zurichInstants(day, start));
+    const toMs = Math.max(...zurichInstants(day, start + SLOT_MINUTES));
+    if (!(await isBusy(fromMs, toMs))) return { day, from: hhmm(start), to: hhmm(start + SLOT_MINUTES) };
+  }
+  throw new Error(`staging-smoke path 1: Vorbedingung fehlt: kein freier 10-Minuten-Slot am ${day} zwischen ${hhmm(PATH1_FIRST_MINUTE)} und ${hhmm(PATH1_LAST_END)} (Aufträge und Übernahmen belegen den Tag)`);
+}
+
+/**
+ * C3-b path 1: the instants of the path-1 band of day +1 for GET /api/order/days. `client_order_days()` counts an order
+ * when `starts_at < to and ends_at >= from` (migration …0218), so the band starts one minute after 07:00: the night of the
+ * evening before ends at 07:00 exactly and must not count; path 2's night of the same day starts at 22:00 = `to`.
+ */
+export function path1Band(nowMs: number): { day: string; fromMs: number; toMs: number } {
+  const day = zurichDay(nowMs, PATH1_DAY_OFFSET);
+  return { day, fromMs: Math.min(...zurichInstants(day, PATH1_FIRST_MINUTE + 1)), toMs: Math.max(...zurichInstants(day, PATH1_LAST_END)) };
+}
+
+/** One /order row as the spec reads it: its `data-order-id` and its text. */
+export type OrderRowFacts = { id: string | null; text: string };
+export type BandHit = { id: string; start: string };
+
+/**
+ * C3-b path 1: the /order rows whose order starts on `day` (dd.mm.yyyy HH:MM –) inside the path-1 band (07:00 to
+ * 21:50). Path 2 starts at 22:00, path 3 uses today, paths 5 and 9 start at +4 or later, so on day +1 only path 1 lies
+ * there. `client_orders()` lists running and upcoming orders first by start ascending, so a day +1 row is shown even
+ * at the API row cap (only today's orders come before it).
+ */
+export function path1BandRows(rows: readonly OrderRowFacts[], day: string): BandHit[] {
+  const date = day.split("-").reverse().join(".");
+  const hits: BandHit[] = [];
+  for (const r of rows) {
+    const m = new RegExp(`(?:^|\\D)${date.replace(/\./g, "\\.")} (\\d{2}):(\\d{2}) –`).exec(r.text);
+    if (!m) continue;
+    const minute = Number(m[1]) * 60 + Number(m[2]);
+    if (minute < PATH1_FIRST_MINUTE || minute + SLOT_MINUTES > PATH1_LAST_END) continue;
+    if (!r.id) throw new Error(`staging-smoke path 1: C3-b: a row of ${day} ${m[1]}:${m[2]} has no data-order-id; nothing is ordered`);
+    hits.push({ id: r.id, start: `${m[1]}:${m[2]}` });
+  }
+  return hits;
+}
+
+/**
+ * C3-b path 1: «created» when the client holds no order in the band (day probe empty, no row), «re-read» when the probe
+ * reads the day and exactly one row lies in the band. Zero rows while the probe reads the day, a row while the probe is
+ * empty, or two rows fail with a named message (PO condition 2026-12-13 01:39): never a second order ordered silently.
+ */
+export function path1Mode(bandDays: ReadonlySet<string>, hits: readonly BandHit[]): { mode: "created" } | { mode: "re-read"; hit: BandHit } {
+  if (hits.length > 1) {
+    throw new Error(`staging-smoke path 1: C3-b: ${hits.length} orders in the band of day +1 (${hits.map((h) => h.start).join(", ")}); at most one per Zurich day is allowed, nothing is ordered`);
+  }
+  if (bandDays.size === 0) {
+    if (hits.length === 0) return { mode: "created" };
+    throw new Error("staging-smoke path 1: C3-b: the day probe reads the band free but /order shows a row in it; nothing is ordered");
+  }
+  if (hits.length === 0) {
+    throw new Error("staging-smoke path 1: C3-b: the day probe reads an order in the band of day +1 but /order shows none (row cap or another order); nothing is ordered");
+  }
+  return { mode: "re-read", hit: hits[0] };
+}
+
+/**
+ * C3-b path 2: the night of one run, day `+PATH2_NIGHT_OFFSET` 22:00 to the next day 07:00 (Zurich), as instants for
+ * GET /api/order/days. It starts one minute after 22:00: a path-1 slot ending at 22:00 must not count
+ * (`ends_at >= from`, migration …0218); path 1 of the next day starts at 07:00 = `to` (`starts_at < to`).
+ */
+export function path2Night(nowMs: number): { day: string; fromMs: number; toMs: number } {
+  const day = zurichDay(nowMs, PATH2_NIGHT_OFFSET);
+  const next = zurichDay(nowMs, PATH2_NIGHT_OFFSET + 1);
+  return { day, fromMs: Math.min(...zurichInstants(day, 22 * 60 + 1)), toMs: Math.max(...zurichInstants(next, 7 * 60)) };
+}
+
+/**
+ * C3-b path 2: «created» when the client holds no order in the night's window (this run orders it), «re-read» when she
+ * does (an earlier run of the same Zurich day ordered it; this run asserts its states and orders nothing). A re-read run
+ * never counts as proof of creation; the `[smoke-action]` line names the mode.
+ */
+export function path2Mode(nightDays: ReadonlySet<string>): "created" | "re-read" {
+  return nightDays.size === 0 ? "created" : "re-read";
+}
+
+/**
+ * C3-b paths 5 and 9 (design note §7). Every gap order the nurse takes lies ahead and ages down through +2..+7 day by
+ * day, and paths 24 and 26 need one day there without any take. One gap order a day per path (or even one a day for both)
+ * would fill every day of +2..+7 within a week and also move the front forward (both need a day of their own). So path 5
+ * creates on the Zurich days with epoch day ≡ 0 (mod 4), path 9 on ≡ 2: one gap order every two days in total. A run on
+ * another day re-reads the order of its path's latest anchor day.
+ */
+export const GAP_ORDER_CYCLE_DAYS = 4;
+export const PATH5_ANCHOR_RESIDUE = 0;
+export const PATH9_ANCHOR_RESIDUE = 2;
+/** The gap order lies at least this many days after its anchor day (clear of paths 1, 2 and of +2.. at creation). */
+export const GAP_ORDER_LEAD_DAYS = 7;
+
+/** Days since 1970-01-01 of a Zurich calendar day (YYYY-MM-DD). */
+export function epochDay(day: string): number {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new RangeError("epochDay: day must be YYYY-MM-DD");
+  return Math.round(Date.parse(`${day}T00:00:00Z`) / 86_400_000);
+}
+
+/**
+ * C3-b paths 5 and 9: the latest Zurich day ≤ today whose epoch day ≡ `residue` (mod GAP_ORDER_CYCLE_DAYS), how many
+ * days back it lies, and the first day the path may use (`anchor + GAP_ORDER_LEAD_DAYS`, as an offset from today).
+ */
+export function gapOrderAnchor(nowMs: number, residue: number): { anchor: string; back: number; fromOffset: number } {
+  if (!Number.isInteger(residue) || residue < 0 || residue >= GAP_ORDER_CYCLE_DAYS) throw new RangeError("gapOrderAnchor: residue");
+  const today = epochDay(zurichDay(nowMs));
+  const back = (((today - residue) % GAP_ORDER_CYCLE_DAYS) + GAP_ORDER_CYCLE_DAYS) % GAP_ORDER_CYCLE_DAYS;
+  return { anchor: zurichDay(nowMs, -back), back, fromOffset: GAP_ORDER_LEAD_DAYS - back };
+}
+
+/** One week cell of the path's station and shift: its day, `data-status` and `data-order` (the order's code or null). */
+export type GapCell = { date: string; status: string; order: string | null };
+export type GapTarget = { mode: "created"; date: string } | { mode: "re-read"; date: string; code: string };
+
+/**
+ * C3-b paths 5 and 9: the path's target from `fromDay` on, in date order: the first cell that carries an order (this
+ * path's order of the anchor: «re-read»), or the first gap without an order on a day free of client orders («created»).
+ * A day another path ordered on is skipped (any client order excludes the day: the nurse must be free). Deterministic,
+ * so every run of an anchor finds the same cell, and once it carries an order no second order is created for the anchor.
+ * Null when the cells given hold no target (the caller reads the next week).
+ */
+export function gapOrderTarget(cells: readonly GapCell[], usedDays: ReadonlySet<string>, fromDay: string): GapTarget | null {
+  const sorted = [...cells].filter((c) => c.date >= fromDay).sort((a, b) => a.date.localeCompare(b.date));
+  for (const c of sorted) {
+    if (c.order) return { mode: "re-read", date: c.date, code: c.order };
+    if (c.status === "gap" && !usedDays.has(c.date)) return { mode: "created", date: c.date };
+  }
+  return null;
+}
+
+/**
+ * HD-3b-F-MONAT-STG path 18 (brief HEIM-DP-R R1): the shift codes one cell of the month grid shows (`monthCode` in
+ * src/features/home-plan/rules.ts): «F», «(F)» (assigned, does not count), «F!» (rule warning), «F/N», «A» (absent),
+ * «A (F)». An empty cell has none. Read from what the home lead sees, never from the database.
+ */
+export function monthCellCodes(text: string): string[] {
+  const t = text.trim();
+  const inner = /^A(?:\s*\((.*)\))?$/.exec(t);
+  const codes = inner ? (inner[1] ?? "") : t;
+  if (codes === "") return [];
+  return codes.split("/").map((c) => c.trim().replace(/!$/, "").replace(/^\((.*)\)$/, "$1")).filter((c) => c !== "");
+}
+
+/** Path 18: months of its own, 1700 days and more ahead (path 16 uses 1300 to about 1510), one month per run number. */
+export const PATH18_FIRST_DAY = 1700;
+/** Path 18 moves on by one month while the chosen month already shows a shift (a failed earlier reset), at most this often. */
+export const PATH18_MAX_MONTHS = 6;
+
+export function path18FirstDayOffset(dayOffset: number): number {
+  if (!Number.isInteger(dayOffset) || dayOffset < 40) throw new RangeError("path18FirstDayOffset: a smokeDayOffsets day (40 or more)");
+  return PATH18_FIRST_DAY + 31 * (dayOffset - 40);
+}
+
+/** One option of a row's person select in the stored proposal: its value (a person id, "" = «— Dienst entfernen —»). */
+export type HandOption = { value: string; text: string };
+/** The hand change path 18 makes: another person on row `index` (`to` is the name the lead sees), else removal of row 0. */
+export type HandChange = { kind: "person"; index: number; value: string; to: string } | { kind: "removed"; index: number };
+
+/**
+ * STG-SMK-P13 (PO decision 2026-12-08 22:39 CET, journal 2026-12-08-2239-po.md F): whether path 13 can use a stored
+ * week proposal. Path 13 changes row 0 by hand (another person if its select offers one, else «— Dienst entfernen —»)
+ * and must then take over at least one row. staging-smoke 48145106545 was red because the proposal of its week had
+ * exactly one row without another person (residue of an earlier applied proposal); removing that row leaves nothing,
+ * and the product correctly refuses (`nothing_to_apply`, «Alle Zeilen wurden entfernt. Es gibt nichts zu übernehmen.»).
+ * Usable: at least two rows, or row 0 offers another person. Test code only; no assertion of path 13 changes.
+ */
+export function path13UsableProposal(rowCount: number, firstRowOptions: ReadonlyArray<HandOption>): boolean {
+  if (rowCount < 1) return false;
+  return rowCount >= 2 || firstRowOptions.slice(1).some((o) => o.value !== "");
+}
+
+/**
+ * HD-3b-F-MONAT-STG path 18 fix (PO decision variant (a), #2057 comment 7323236565): the one row path 18 changes by hand.
+ * The first option of a row is the proposed person (`handChoices` in src/features/home-plan/proposal.ts puts it first),
+ * "" is «— Dienst entfernen —». (1) If a row offers another person, the first such row gets that person (one with the
+ * grade the shift still needs first, i.e. without «·» after the name; else any other person). (2) Only if no row offers
+ * one, row 0 is removed by hand (always allowed, the same hand change as path 13's fallback). No rows: throws (the path
+ * asserts the proposal has rows before). Test code only.
+ */
+export function path18HandChange(rows: ReadonlyArray<ReadonlyArray<HandOption>>): HandChange {
+  if (rows.length === 0) throw new RangeError("path18HandChange: the proposal has no row");
+  for (let i = 0; i < rows.length; i++) {
+    const others = rows[i].slice(1).filter((o) => o.value !== "");
+    const other = others.find((o) => !o.text.includes("·")) ?? others[0];
+    if (other) return { kind: "person", index: i, value: other.value, to: other.text.replace(/\s*·.*$/, "").replace(/\s*\([^)]*\)\s*$/, "").trim() };
+  }
+  return { kind: "removed", index: 0 };
+}
+
+/** Path 18: the Mondays of every week that has at least one day in `from`..`to` (ISO dates, `from` <= `to`). */
+export function mondaysOverlapping(from: string, to: string): string[] {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) {
+    throw new RangeError("mondaysOverlapping: two ISO dates, from <= to");
+  }
+  const out: string[] = [];
+  for (let d = isoMonday(from); d <= to; d = isoAddDays(d, 7)) out.push(d);
+  return out;
+}
+
+function isoAddDays(date: string, n: number): string {
+  const t = new Date(`${date}T12:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().slice(0, 10);
+}
+
+function isoMonday(date: string): string {
+  const wd = new Date(`${date}T12:00:00Z`).getUTCDay(); // 0 = Sunday
+  return isoAddDays(date, wd === 0 ? -6 : 1 - wd);
+}
+
+/**
+ * HEIM-DP-R R6 (founder 2026-12-01 ca. 21:40, live to `eng`, «Ja, messen und bis 60 s warten»): the longest the smoke
+ * waits for the complete answer of one server action. Measured on `navora-staging` (Render plan free, CPU limit 0.15):
+ * a month proposal needs 6.1–7.4 s of solver time alone (app log `draft.proposed`, 2026-12-01 19:12–19:32 UTC), plus
+ * the database write and the page it renders; the former fixed 20 s on the next screen was shorter than that answer.
+ * A budget, not a retry: one click, one answer, its duration in the log; no assertion is relaxed.
+ */
+export const ACTION_BUDGET_MS = 60_000;
+
+/** R6: how long after a click a POST must have started to count as a server action (else the click was a link). */
+export const ACTION_START_GRACE_MS = 3_000;
+
+/**
+ * R6 fix (staging-smoke 46772397903, job 143091631933, path 1 on 636fde95): after the server's status line arrived
+ * (HTTP 200 after 585 ms), Playwright's `response.finished()` never settled and the path ran into its 180 s test
+ * timeout. The body of an answer can stay open when the page leaves it (the action redirects and the document is
+ * replaced), so its end is no proof of anything. The wait for the body is therefore bounded: at most BODY_SETTLE_MS
+ * and never past ACTION_BUDGET_MS. 2 s, not 15 s (staging-smoke 46780992723 on 1627b93b): 39 of 107 answers never
+ * closed their body, so each cost the whole bound (paths 7 and 8 took 3.3 and 3.9 min, a full run nears the 90 min job
+ * limit); the bodies that did close did so within 2.6 s; before R6 the smoke waited for the status line only, green. The status line is still required within the budget (else the path is red), and every
+ * assertion after the click still decides the step; nothing is skipped or relaxed.
+ */
+export const BODY_SETTLE_MS = 2_000;
+
+/** The time left for the body of one answer: BODY_SETTLE_MS, cut to what is left of ACTION_BUDGET_MS, never below 0. */
+export function bodySettleBudget(elapsedMs: number): number {
+  return Math.max(0, Math.min(BODY_SETTLE_MS, ACTION_BUDGET_MS - elapsedMs));
+}
+
+/**
+ * Waits for `finished` (Playwright `response.finished()`) at most `budgetMs`. «complete» when it settled (resolved or
+ * rejected: the status line is already known), «open» when the budget ran out first. Never waits longer than the budget.
+ */
+export async function settleBody(finished: Promise<unknown>, budgetMs: number): Promise<"complete" | "open"> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const open = new Promise<"open">((resolve) => {
+    timer = setTimeout(() => resolve("open"), Math.max(0, budgetMs));
+  });
+  const done = finished.then(() => "complete" as const, () => "complete" as const);
+  try {
+    return await Promise.race([done, open]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
+/**
+ * HEIM-ACL paths 19–21 (founder decision FE-148): the three station accounts the founder makes by hand on staging
+ * (FE-067; e-mail confirmed, own password). Their passwords come only from these two repository secrets. Like
+ * `smokeAccounts` it never skips: a missing secret fails the path and names only the variable names.
+ */
+export const STATION_SMOKE_EMAILS = Object.freeze({
+  stationLead: "stationsleitung.test@navora.test",
+  stationLeadB: "stationsleitung2.test@navora.test",
+  staff: "mitarbeit.test@navora.test",
+});
+export const STATION_PASSWORD_VARS = Object.freeze({
+  stationLead: "STAGING_SMOKE_PW_STATIONSLEITUNG",
+  stationLeadB: "STAGING_SMOKE_PW_STATIONSLEITUNG2",
+  staff: "STAGING_SMOKE_PW_MITARBEIT",
+});
+export type StationSmokeRole = keyof typeof STATION_SMOKE_EMAILS;
+
+export function stationSmokeAccounts(env: Env): Record<StationSmokeRole, { email: string; password: string }> {
+  const roles = Object.keys(STATION_PASSWORD_VARS) as StationSmokeRole[];
+  const missing = roles.filter((r) => !(env[STATION_PASSWORD_VARS[r]] ?? "").trim()).map((r) => STATION_PASSWORD_VARS[r]);
+  if (missing.length) throw new Error(`staging-smoke: missing secrets ${missing.join(", ")}`);
+  const out = {} as Record<StationSmokeRole, { email: string; password: string }>;
+  for (const r of roles) out[r] = { email: STATION_SMOKE_EMAILS[r], password: (env[STATION_PASSWORD_VARS[r]] as string).trim() };
+  return out;
+}
+
+// ── TEAM-1 path 23 (brief docs/agents/briefs/TEAM-1.md, C2–C4, C7): the outpatient chain of a self-organised team. ──
+
+/**
+ * TEAM-1 C1: the Operations account of Testorganisation S. Its password is set only by the founder as a repository
+ * secret (FE-086b (1)); until then path 23 is a precondition of its own (scripts/staging-smoke-preconditions.mjs).
+ */
+export const TEAM_FLOW_EMAILS = Object.freeze({ ops: "opsbs.test@navora.test", assist: "assistbs.test@navora.test" });
+// TEAM-1 C5 (founder set both secrets 2026-12-06 00:40, `staging-accounts` run 47583705591): the care assistant of
+// Testteam Basel signs one visit and the registered nurse countersigns it (F7). Both secrets are one precondition.
+export const TEAM_FLOW_PASSWORD_VARS = Object.freeze({ ops: "STAGING_SMOKE_PW_OPSBS", assist: "STAGING_SMOKE_PW_ASSISTBS" });
+export type TeamFlowRole = keyof typeof TEAM_FLOW_EMAILS;
+
+export function teamFlowAccounts(env: Env): Record<TeamFlowRole, { email: string; password: string }> {
+  const roles = Object.keys(TEAM_FLOW_PASSWORD_VARS) as TeamFlowRole[];
+  const missing = roles.filter((r) => !(env[TEAM_FLOW_PASSWORD_VARS[r]] ?? "").trim()).map((r) => TEAM_FLOW_PASSWORD_VARS[r]);
+  if (missing.length) throw new Error(`staging-smoke: missing secrets ${missing.join(", ")}`);
+  const out = {} as Record<TeamFlowRole, { email: string; password: string }>;
+  for (const r of roles) out[r] = { email: TEAM_FLOW_EMAILS[r], password: (env[TEAM_FLOW_PASSWORD_VARS[r]] as string).trim() };
+  return out;
+}
+
+/**
+ * TEAM-1 C3: the synthetic names of one path-23 run. Each run makes its own referral and client, so no row of another
+ * run or path is read back as its own: the run number, the attempt and the Zurich minute make the key; name fields get
+ * it as letters (a = 0 … j = 9, since a person's name holds no digits), the referral title as digits. Every name says
+ * «Test».
+ */
+export function path23Names(runNumber: number, attempt: number, nowMs: number): { title: string; first: string; last: string } {
+  const run = Number.isInteger(runNumber) && runNumber > 0 ? runNumber : 0;
+  const att = Number.isInteger(attempt) && attempt > 0 ? attempt : 1;
+  const key = `${run}${att}${zurichMinuteOfDay(nowMs).toString().padStart(4, "0")}`;
+  const letters = key.replace(/\d/g, (d) => String.fromCharCode(97 + Number(d)));
+  return { title: `Testlauf Teamablauf ${key}`, first: "Test", last: `Teamablauf${letters}` };
+}
+
+/**
+ * SMK-P23-LEFTOVER (`po` 2026-12-17 11:39, brief docs/agents/briefs/SMK-P23-LEFTOVER.md): a path 23 that stops leaves its
+ * case open, and its planned visit then takes the nurse's time in the next run (window 64). Which cases of the /team page
+ * path 23 closes before it plans anything: only cases that carry exactly the name `path23Names` gives and whose key (run,
+ * attempt, minute) lies before this run's own key. Any other name, a later key and a key that cannot be read stay untouched.
+ * First those with an open visit today, newest first (their times can still collide), at most PATH23_LEFTOVER_TODAY_MAX;
+ * then older ones, oldest first, at most PATH23_LEFTOVER_OLDER_MAX, so the pile goes down without a much longer window.
+ */
+export const PATH23_LEFTOVER_TODAY_MAX = 5;
+export const PATH23_LEFTOVER_OLDER_MAX = 3;
+/** No further case is closed once the clean-up has used this much time. */
+export const PATH23_LEFTOVER_BUDGET_MS = 90_000;
+/**
+ * SMK-P3-REOPEN (`po` 2026-12-17 16:14): the clean-up is a step of its own before path 23 and no longer uses up the path's
+ * 10 minutes (70 s in window 71, 96 s in window 70). Path 23 keeps exactly PATH23_LIMIT_MS for its own steps. The clean-up
+ * starts no closing after its budget; what it takes beyond PATH23_LEFTOVER_LIMIT_MS is paid by the path, as before.
+ */
+export const PATH23_LIMIT_MS = 600_000;
+export const PATH23_LEFTOVER_LIMIT_MS = 120_000;
+export const path23Timeout = (cleanUpMs: number) => PATH23_LIMIT_MS + Math.min(Math.max(cleanUpMs, 0), PATH23_LEFTOVER_LIMIT_MS);
+
+/** One case card of /team: its accessible name and the first line of each planned visit («Donnerstag, 17. Dezember 2026 13:15–13:45 · Geplant»). */
+export type TeamCaseCard = { name: string; visits: readonly string[] };
+export type Path23Leftover = { client: string; run: number; today: boolean };
+
+/** The key `path23Names` wrote into a client's name; null for every other name. */
+function path23Key(cardName: string): { client: string; key: [number, number, number] } | null {
+  const m = /^Fall (Test Teamablauf([a-j]+))$/.exec(cardName);
+  if (!m) return null;
+  const digits = m[2].replace(/[a-j]/g, (c) => String(c.charCodeAt(0) - 97));
+  const parts = /^([1-9]\d*)([1-9])(\d{4})$/.exec(digits); // run, attempt, Zurich minute of the day
+  if (!parts || Number(parts[3]) >= 24 * 60) return null;
+  return { client: m[1], key: [Number(parts[1]), Number(parts[2]), Number(parts[3])] };
+}
+
+export function path23Leftovers(cards: readonly TeamCaseCard[], own: { last: string }, todayLabel: string): { close: Path23Leftover[]; found: number; foundToday: number } {
+  const mine = path23Key(`Fall Test ${own.last}`)?.key;
+  if (!mine) return { close: [], found: 0, foundToday: 0 }; // no readable key of its own (not in a workflow run): nothing is closed
+  const compare = (a: readonly number[], b: readonly number[]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+  const found = cards.flatMap((card) => {
+    const read = path23Key(card.name);
+    if (!read || compare(read.key, mine) >= 0) return [];
+    const today = card.visits.some((line) => line.trim().startsWith(todayLabel) && !FIELD_FINAL_STATUS.some((status) => line.includes(`· ${status}`)));
+    return [{ client: read.client, key: read.key, today }];
+  }).sort((a, b) => compare(a.key, b.key));
+  const withToday = found.filter((c) => c.today);
+  const close = [...withToday.reverse().slice(0, PATH23_LEFTOVER_TODAY_MAX), ...found.filter((c) => !c.today).slice(0, PATH23_LEFTOVER_OLDER_MAX)];
+  return { close: close.map(({ client, key, today }) => ({ client, run: key[0], today })), found: found.length, foundToday: withToday.length };
+}
+
+/**
+ * TEAM-1 (ADR-113, as BD-2 `durchgangSlots`): path 23 plans its two visits today and in the future and sets their
+ * times back by up to 120 minutes (F3, Q-BD-1 (A)), so it runs only between 02:20 and about 22:00 Zurich. Outside that
+ * window it refuses with this message (never a skip, never a false red that reads like a product break).
+ */
+export const PATH23_WINDOW_REFUSAL =
+  "staging-smoke path 23: Vorbedingung fehlt: zu nahe an Mitternacht (the visits and their time corrections must stay on one Zurich day; runs 02:20–22:00)";
+
+/** «12 abrechenbare Einsätze · A 45 min …» of the team's billing preview → 12; null when the line has no count. */
+export function billableVisitCount(text: string): number | null {
+  const m = /(\d+) abrechenbare Einsätze/.exec(text);
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * TEAM-1 C5: the care assistant's visit of path 23, category C only (by the PROPOSED QUAL1 matrix she may perform C1,
+ * not A1; synthetic, no rule set here). It is planned in the 15 minutes between the assessment and the care visit, so
+ * no slot of the run moves and the day window of TEAM-1-F1 stays as it is. Planned minutes = the slot = the corrected
+ * care time, so the billable minutes are not scaled and stay above the 10-minute minimum of `billing_rules`.
+ */
+export const DELEGATED_MINUTES = 15;
+
+/**
+ * F3 corrections of the care assistant's visit, set a few minutes after the assessment's corrections (T1 ≥ T0) and
+ * before the nurse's care visit's corrections (T2 ≥ T1): departure 60, start 55, completion 40 minutes back. In effective
+ * time the sequence is assessment (completed T0 − 65) → care assistant (T1 − 60 … T1 − 40) → care visit (from T2 − 40),
+ * so no two visits of the client overlap (CGR-180 (1) applied to three visits). Synthetic test values, no care rule.
+ */
+export const DELEGATED_BACK = Object.freeze({ departed: 60, started: 55, completed: 40 });
+
+/** The care assistant's slot: from the assessment's end to the care visit's start; null if that gap is not 15 min. */
+export function path23DelegatedSlot(slots: { assessment: { from: string; to: string }; care: { from: string; to: string } }): { from: string; to: string } | null {
+  const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  return min(slots.care.from) - min(slots.assessment.to) === DELEGATED_MINUTES ? { from: slots.assessment.to, to: slots.care.from } : null;
+}
+
+/**
+ * TEAM-2 A4 (brief docs/agents/briefs/TEAM-2.md, option C): the synthetic names of one path-24 run, built like
+ * path23Names (run number, attempt, Zurich minute; letters in the name fields) with its own words, so neither path ever
+ * reads the other's referral, case or client as its own. Every name says «Test».
+ */
+export function path24Names(runNumber: number, attempt: number, nowMs: number): { title: string; first: string; last: string } {
+  const { title, last } = path23Names(runNumber, attempt, nowMs);
+  return {
+    title: title.replace("Testlauf Teamablauf ", "Testlauf Teamabwesenheit "),
+    first: "Test",
+    last: last.replace(/^Teamablauf/, "Teamabwesenheit"),
+  };
+}
+
+/** TEAM-2 A4: the path-24 refusal outside its day window (never a skip; the verdict class is TEAM-1-F1's). */
+export const PATH24_WINDOW_REFUSAL =
+  "staging-smoke path 24: Vorbedingung fehlt: zu nahe an Mitternacht (the needs-assessment visit and its time corrections must stay on one Zurich day)";
+
+/**
+ * TEAM-2 A4: the released visit of path 24 is a 30-minute category-C visit at midday (C1 «E» for the care assistant and
+ * for the registered nurse in the PROPOSED, synthetic QUAL1 matrix; no rule set here). Midday keeps it clear of a night
+ * take (22:00–07:00) that began the evening before; a day on which the nurse holds any take is skipped (path24Days).
+ */
+export const PATH24_SLOT = Object.freeze({ from: "12:00", to: "12:30" });
+export const PATH24_MINUTES = 30;
+
+/**
+ * TEAM-2 A4: candidate days for the released visit, 2 to 12 days ahead: inside the 14 days «Offen im Team» lists from
+ * the shown day (0046), far enough ahead that OPS1's 24-hour uncovered rule and a late-cancellation exception at the
+ * clean-up (the case is closed, which cancels the planned visit) do not apply. The spec takes the first day on which the
+ * nurse holds no take, because a take overlapping the visit refuses her take-over (`member_take_window`, CGR-289 (c)).
+ */
+export function path24Days(nowMs: number): string[] {
+  return Array.from({ length: 11 }, (_, k) => zurichDay(nowMs, k + 2));
+}
+
+/**
+ * TEAM-2 A4 clean-up: «Mi., 09.12. 12:00 – Mi., 09.12. 12:30» (formatAbsencePeriod) of a path-24 absence matches; a
+ * whole-day absence or another time does not. Used to withdraw only this path's own absences (and those an aborted
+ * earlier run left), never another absence of the care assistant.
+ */
+export function isPath24AbsenceText(text: string): boolean {
+  const day = String.raw`(\d{2}\.\d{2}\.)`;
+  const m = new RegExp(`${day} ${PATH24_SLOT.from} – \\S+ ${day} ${PATH24_SLOT.to}`).exec(text);
+  return m !== null && m[1] === m[2];
+}
+
+/**
+ * TEAM-AUTOPLAN-1 R7 (brief docs/agents/briefs/TEAM-AUTOPLAN-1.md R7; contract input §5): the synthetic names of one
+ * path-25 run, built like path23Names with their own words, so no path ever reads another path's referral, case or
+ * client as its own. Every name says «Test».
+ */
+export function path25Names(runNumber: number, attempt: number, nowMs: number): { title: string; first: string; last: string } {
+  const { title, last } = path23Names(runNumber, attempt, nowMs);
+  return {
+    title: title.replace("Testlauf Teamablauf ", "Testlauf Wochenvorschlag "),
+    first: "Test",
+    last: last.replace(/^Teamablauf/, "Wochenvorschlag"),
+  };
+}
+
+/** TEAM-AUTOPLAN-1 R7: the path-25 refusal outside its day window (never a skip; the verdict class is TEAM-1-F1's). */
+export const PATH25_WINDOW_REFUSAL =
+  "staging-smoke path 25: Vorbedingung fehlt: zu nahe an Mitternacht (the needs-assessment visit and its time corrections must stay on one Zurich day)";
+
+/**
+ * TEAM-AUTOPLAN-1 R7: the visit path 25 leaves open for the week proposal: day +2, 13:00–13:30, 30 minutes of
+ * category C, nobody responsible («Team (noch niemand)»). 13:00 keeps it clear of path 24's 12:00 slot and of a night
+ * take; synthetic test values, no care rule. The case is closed at the end, which cancels it (0031).
+ */
+export const PATH25_SLOT = Object.freeze({ from: "13:00", to: "13:30" });
+export const PATH25_MINUTES = 30;
+
+/**
+ * TEAM-AUTOPLAN-1 R6 state line on /team/tagesplan, every form (read-only in path 25; no person in it). TEAM-AUTOPLAN-3
+ * R6 adds «Vorschlag nach Abwesenheit, hh:mm» (a run right after an absence, e.g. path 26 of an earlier smoke today).
+ */
+export const WEEK_STATE_LINE = /^(Vorschlag von heute Nacht, \d{2}:\d{2}|Vorschlag von heute, \d{2}:\d{2} \(im Team angefordert\)|Vorschlag nach Abwesenheit, \d{2}:\d{2}|Heute Nacht nicht berechnet: .+)$/;
+
+/**
+ * TEAM-AUTOPLAN-3 R7 (brief docs/agents/briefs/TEAM-AUTOPLAN-3.md; contract input §5): the synthetic names of one path-26
+ * run, built like path23Names with their own words, so no path ever reads another path's referral, case or client as its
+ * own. Every name says «Test».
+ */
+export function path26Names(runNumber: number, attempt: number, nowMs: number): { title: string; first: string; last: string } {
+  const { title, last } = path23Names(runNumber, attempt, nowMs);
+  return {
+    title: title.replace("Testlauf Teamablauf ", "Testlauf Abwesenheitsvorschlag "),
+    first: "Test",
+    last: last.replace(/^Teamablauf/, "Abwesenheitsvorschlag"),
+  };
+}
+
+/** TEAM-AUTOPLAN-3 R7: the path-26 refusal outside its day window (never a skip; the verdict class is TEAM-1-F1's). */
+export const PATH26_WINDOW_REFUSAL =
+  "staging-smoke path 26: Vorbedingung fehlt: zu nahe an Mitternacht (the needs-assessment visit and its time corrections must stay on one Zurich day)";
+
+/**
+ * TEAM-AUTOPLAN-3 R7: the care assistant's visit path 26 releases by her absence: 30 minutes of category C at 14:00
+ * (clear of path 24's 12:00 and path 25's 13:00 and of a night take); synthetic test values, no care rule. The case is
+ * closed at the end, which cancels it (0031).
+ */
+export const PATH26_SLOT = Object.freeze({ from: "14:00", to: "14:30" });
+export const PATH26_MINUTES = 30;
+
+/**
+ * TEAM-AUTOPLAN-3 R7: candidate days for the released visit, 2 to 7 days ahead: inside the proposal window +1..+7 of
+ * propose_after_absence (po decisions 1 and 2), and, as path 24, far enough ahead that OPS1's 24-hour uncovered rule and
+ * a late-cancellation exception at the clean-up do not apply. The spec takes the first day without a take of the nurse.
+ */
+export function path26Days(nowMs: number): string[] {
+  return Array.from({ length: 6 }, (_, k) => zurichDay(nowMs, k + 2));
+}
+
+/** TEAM-AUTOPLAN-3 R7 clean-up: a path-26 absence (one day, PATH26_SLOT) matches; nothing else of the care assistant. */
+export function isPath26AbsenceText(text: string): boolean {
+  const day = String.raw`(\d{2}\.\d{2}\.)`;
+  const m = new RegExp(`${day} ${PATH26_SLOT.from} – \\S+ ${day} ${PATH26_SLOT.to}`).exec(text);
+  return m !== null && m[1] === m[2];
+}
+
+/** TEAM-AUTOPLAN-3 R6/R7: the proposal line the /field dialog shows after a proposal run that wrote lines. */
+export const AFTER_ABSENCE_PROPOSED = /^Vorschlag erstellt für \d+ (Einsatz|Einsätze), \d+ ohne Vorschlag \(nächste 7 Tage\)\.$/;
+
+/**
+ * STG-SMK-GUARD (PO amendment 2026-12-10 04:39, brief docs/agents/briefs/FIELD-57014.md; `eng` proposal on #2395).
+ * Staging case: push smoke 48450395557, path 23 «assessment record»: the record was stored (HTTP 200), the render carried
+ * by the answer was late (one `57014` ten seconds later), F1-GUARD showed its line, asked its one bounded reload after
+ * 6 s and showed «Seite neu laden» 8 s later; the smoke waited 20 s for the stored state only and was red although the
+ * product did what a person needs. After a guarded write the smoke now waits at most GUARD_WAIT_MS for
+ *   - the stored state, counted only while no F1-GUARD line shows (a client-side change such as a form that closes at
+ *     once is not the stored state while the line says the display is not yet current), or
+ *   - the stale line («Gespeichert. Die Anzeige ist noch nicht aktuell. Bitte Seite neu laden.»): then «Seite neu
+ *     laden» is pressed exactly once and the spec's own assertions decide on the loaded page.
+ * Everything else is a named failure `STG-SMK-GUARD: <site>`: nothing within the bound, a line that never reaches
+ * «Seite neu laden», and a stored state that shows only after the step budget without the line ever showing (a late
+ * render without the guard line is a product failure, never a pass). No write is repeated (AUT-363: the guarded control
+ * stays held back while the line shows); no assertion is weakened; no other timeout changes. Fixed rule; no AI.
+ */
+export const GUARD_WAIT_MS = 30_000;
+/** The step budget of the smoke (`expect.timeout` of playwright.staging-smoke.config.ts). */
+export const GUARD_STEP_MS = 20_000;
+export const GUARD_POLL_MS = 250;
+/** F1-GUARD's line on the page (`data-phase` of `write-committed`), or none. */
+export type GuardPhase = "none" | "waiting" | "reloaded" | "stale";
+/**
+ * SMK-P23 (a) (eng 2026-12-11 12:12 on #2468): the three guard lines of the app with the same phases and the same
+ * «Seite neu laden» button (`<test id>-reload`): F1-GUARD (`useWriteGuard`), the /field card guard of a status step and
+ * the /field time-line row guard of a time correction (FIELD-57014a-F1, F1-CORR; committed-line.tsx). Staging-smoke
+ * 48710431540 path 23: `start_visit` was stored, the card showed `step-committed` up to its stale line, and the smoke,
+ * reading only `write-committed`, never pressed reload.
+ */
+export const GUARD_LINE_TEST_IDS = ["write-committed", "step-committed", "correction-committed"] as const;
+export type GuardPort = {
+  now(): number;
+  sleep(ms: number): Promise<void>;
+  /** The most advanced F1-GUARD line on the page (stale over reloaded over waiting), or "none". */
+  phase(): Promise<GuardPhase>;
+  /** Whether the step's stored state is shown. */
+  stored(): Promise<boolean>;
+  /** Presses «Seite neu laden» on the stale line and waits for the page load. */
+  reload(): Promise<void>;
+  /**
+   * SMK-P23 (b): the step's visible refusal text (`command-error` of its form, card or row), or null. A refusal is an
+   * answer of the product, never a lost write: it fails the step at once and is named in the message.
+   */
+  refusal?(): Promise<string | null>;
+  /** SMK-P3-REOPEN: whether the page shows its error page (`route-error`) now. Read only for the message of a red step. */
+  routeError?(): Promise<boolean>;
+};
+export type GuardOutcome = { kind: "stored"; ms: number; lineSeen: boolean } | { kind: "reloaded"; ms: number };
+
+/**
+ * SMK-P3-REOPEN (brief docs/agents/briefs/SMK-P3-REOPEN.md; windows 69 and 71). One look at the page gets its own limit.
+ * The smoke sets no action timeout, so reading the text of an element that is gone waits without end, and the bound of
+ * `awaitGuardedStored` was never reached: in window 71 (50072476177) path 23 stood still for 4:49 min, until its 10 minutes
+ * were used up. A look without an answer counts as «not shown», so the same bound (GUARD_WAIT_MS) now ends the step.
+ */
+export const GUARD_LOOK_MS = 5_000;
+
+/** The answer of one look, or `unanswered` after GUARD_LOOK_MS. A real timer, also when the port's clock is a fake. */
+async function look<T>(read: Promise<T>, unanswered: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<T>((done) => { timer = setTimeout(() => done(unanswered), GUARD_LOOK_MS); });
+  return Promise.race([read, limit]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * SMK-P3-REOPEN: one look at a time correction. The time line is closed again when /field was rendered anew (an error page
+ * that loaded again by itself, window 69), and a closed line hides its rows. So it is opened, never closed, and the next
+ * look reads the row. No write: a correction that was not stored stays red, and it is never entered a second time.
+ */
+export type CorrectionPort = { lineVisible(): Promise<boolean>; canOpen(): Promise<boolean>; open(): Promise<void>; saved(): Promise<boolean> };
+export async function correctionShown(port: CorrectionPort): Promise<boolean> {
+  if (await port.lineVisible()) return port.saved();
+  if (await port.canOpen()) await port.open();
+  return false;
+}
+
+export async function awaitGuardedStored(site: string, port: GuardPort): Promise<GuardOutcome> {
+  const start = port.now();
+  let lineSeen = false;
+  for (;;) {
+    const phase = await look<GuardPhase>(port.phase(), "none");
+    const ms = port.now() - start;
+    if (phase !== "none") lineSeen = true;
+    if (phase === "stale") {
+      await port.reload(); // exactly once; the caller's assertions run on the loaded page
+      return { kind: "reloaded", ms };
+    }
+    if (phase === "none" && port.refusal) {
+      const text = (await look(port.refusal(), null))?.trim();
+      if (text) throw new Error(`STG-SMK-GUARD: ${site}: Ablehnung sichtbar nach ${ms} ms: «${text}»`);
+    }
+    if (phase === "none" && (await look(port.stored(), false))) {
+      if (ms > GUARD_STEP_MS && !lineSeen) {
+        throw new Error(`STG-SMK-GUARD: ${site}: gespeicherter Zustand erst nach ${ms} ms und ohne Hinweiszeile (Produktfehler: späte Anzeige ohne F1-GUARD-Zeile)`);
+      }
+      return { kind: "stored", ms, lineSeen };
+    }
+    if (ms >= GUARD_WAIT_MS) {
+      const errorPage = port.routeError && (await look(port.routeError(), false)) ? "; die Seite zeigt ihre Fehlerseite (route-error)" : "";
+      throw new Error((phase === "none"
+        ? `STG-SMK-GUARD: ${site}: ${lineSeen ? "Hinweiszeile verschwand, gespeicherter Zustand" : "weder gespeicherter Zustand noch Hinweiszeile"} nach ${ms} ms nicht sichtbar`
+        : `STG-SMK-GUARD: ${site}: Hinweiszeile nach ${ms} ms noch in Phase ${phase}, nicht «Seite neu laden»`) + errorPage);
+    }
+    await port.sleep(GUARD_POLL_MS);
+  }
+}
+
+/**
+ * SMK-P24 (PO decision 2026-12-14 13:39 on #2563, comment 7699998143). Staging case: push smoke 49277866451, path 24
+ * «take case»: the take was committed (`matching_requests` accepted), the card switched to `OfferDone` («Fall
+ * übernommen. Gespeichert.»), which keeps the accessible name `Anfrage <title>`, and `expect(offer).toHaveCount(0)`
+ * waited for the refreshed list only. A take step now passes when the offer is
+ *   - gone (the refreshed list no longer carries it), or
+ *   - done: it shows `offer-done-line` «Fall übernommen. Gespeichert.» and no «Fall übernehmen» button.
+ * It fails at once, named `SMK-P24: <site>`, when `offer-stale` («Ansicht nicht aktuell») is visible, and when neither
+ * state shows within the step budget. The spec's next assertion (the case card «Bedarfsabklärung ausstehend» within its
+ * own timeout) is unchanged and still fails a refresh that never arrives. No write is repeated, no assertion weakened,
+ * no timeout changed. The spec logs the state seen and after how many ms, and when the case card showed, so the
+ * render-after-take delay stays measured. Fixed rule; no AI.
+ */
+export const TAKE_WAIT_MS = GUARD_STEP_MS;
+export const TAKE_POLL_MS = GUARD_POLL_MS;
+export type TakeState = "open" | "gone" | "done" | "stale";
+export type OfferCardFacts = { count: number; stale: boolean; doneLine: string | null; takeButtons: number };
+
+/** The take state of one offer card as the spec reads it (count of `Anfrage <title>` articles and their content). */
+export function offerTakeState(card: OfferCardFacts): TakeState {
+  if (card.count === 0) return "gone";
+  if (card.stale) return "stale";
+  if (card.doneLine?.trim() === OFFER_TAKEN_LINE && card.takeButtons === 0) return "done";
+  return "open";
+}
+
+export type TakePort = { now(): number; sleep(ms: number): Promise<void>; state(): Promise<TakeState> };
+
+export async function awaitOfferTaken(site: string, port: TakePort): Promise<{ state: "gone" | "done"; ms: number }> {
+  const start = port.now();
+  for (;;) {
+    const state = await port.state();
+    const ms = port.now() - start;
+    if (state === "stale") throw new Error(`SMK-P24: ${site}: «Ansicht nicht aktuell» (offer-stale) nach ${ms} ms`);
+    if (state === "gone" || state === "done") return { state, ms };
+    if (ms >= TAKE_WAIT_MS) throw new Error(`SMK-P24: ${site}: Angebot nach ${ms} ms weder weg noch übernommen`);
+    await port.sleep(TAKE_POLL_MS);
+  }
+}
+
+/**
+ * SMK-NAV-ROUTE-ERROR (PO decision 2026-12-14 16:39 on #2563, comment 7704581838, point 3). Staging case: push smoke
+ * 49306226044 on d3b0abda (R6 window 4), path 23: `getSinceLast` threw (`57014` inside a measured stall), so `/field`
+ * fell to its error boundary `route-error` (TEAM-HYDRATE H4) and the smoke waited 20 s for a visit card that could not
+ * come, red as «card missing». After every navigation of the smoke (goto, reload, waited URL change) the page is now
+ * read until it is hydrated or shows `route-error`, at most NAV_SETTLE_MS:
+ *   - `route-error` fails the step at once: «Seite nach Navigation nicht geladen (route-error): <step>». «Erneut laden»
+ *     is never pressed, so a page that fell over stays red;
+ *   - hydrated: the step goes on;
+ *   - neither within the bound: «pending», the step goes on and its own assertions decide (no new failure, no timeout
+ *     changed; only the route-error case becomes earlier and named).
+ * Only /field and /team carry the boundary (src/app/(protected)/{field,team}/error.tsx); elsewhere one look suffices.
+ * Fixed rule; no AI.
+ */
+export const ROUTE_ERROR_LINE = "Seite nach Navigation nicht geladen (route-error)";
+export const NAV_SETTLE_MS = GUARD_STEP_MS;
+export const NAV_POLL_MS = GUARD_POLL_MS;
+export type NavState = "loading" | "hydrated" | "route-error";
+export type NavPort = { now(): number; sleep(ms: number): Promise<void>; state(): Promise<NavState> };
+
+/** Whether the route has an error boundary that renders `route-error` (/field, /team and their sub-pages). */
+export function hasRouteErrorBoundary(pathOrUrl: string): boolean {
+  const path = pathOrUrl.split(/[?#]/)[0];
+  return /^\/(field|team)(\/|$)/.test(path);
+}
+
+export async function awaitNavigationSettled(step: string, port: NavPort): Promise<{ state: "hydrated" | "pending"; ms: number }> {
+  const start = port.now();
+  for (;;) {
+    const state = await port.state();
+    const ms = port.now() - start;
+    if (state === "route-error") throw new Error(`${ROUTE_ERROR_LINE}: ${step} (nach ${ms} ms)`);
+    if (state === "hydrated") return { state, ms };
+    if (ms >= NAV_SETTLE_MS) return { state: "pending", ms };
+    await port.sleep(NAV_POLL_MS);
+  }
+}
+
+/**
+ * The month-preview instrument (same decision; R6 window 3 on 5a5047c9: preview 142 < 145 after the 20 s poll, facts
+ * committed, «late» vs «never» UNKNOWN). Only after the spec's 20 s poll has failed: the count is read once a second
+ * for a further LATE_COUNT_WINDOW_MS and one line is logged. Log only: the spec rethrows the poll's own failure, so
+ * the assertion stays exactly as it is. `null` = the count was not readable at that look (never logged as a number).
+ */
+export const LATE_COUNT_WINDOW_MS = 40_000;
+export const LATE_COUNT_POLL_MS = 1_000;
+export type LateCount = { first: number | null; last: number | null; changedAfterMs: number | null; reachedAfterMs: number | null };
+export type CountPort = { now(): number; sleep(ms: number): Promise<void>; count(): Promise<number | null> };
+
+export async function awaitLateCount(port: CountPort, target: number): Promise<LateCount> {
+  const start = port.now();
+  const first = await port.count();
+  let last = first;
+  let changedAfterMs: number | null = null;
+  let reachedAfterMs: number | null = first !== null && first >= target ? 0 : null;
+  while (reachedAfterMs === null && port.now() - start < LATE_COUNT_WINDOW_MS) {
+    await port.sleep(LATE_COUNT_POLL_MS);
+    last = await port.count();
+    const ms = port.now() - start;
+    if (changedAfterMs === null && last !== first) changedAfterMs = ms;
+    if (last !== null && last >= target) reachedAfterMs = ms;
+  }
+  return { first, last, changedAfterMs, reachedAfterMs };
+}
+
+export function lateCountLine(site: string, target: number, o: LateCount): string {
+  const show = (n: number | null) => (n === null ? "nicht lesbar" : String(n));
+  const head = `[smoke-preview] ${site}: Ziel ≥ ${target}; Zählung ${show(o.first)} → ${show(o.last)}`;
+  if (o.reachedAfterMs !== null) return `${head}; erste Änderung nach ${o.changedAfterMs ?? 0} ms; Ziel erreicht nach ${o.reachedAfterMs} ms (spät)`;
+  if (o.changedAfterMs !== null) return `${head}; erste Änderung nach ${o.changedAfterMs} ms; Ziel in ${LATE_COUNT_WINDOW_MS} ms nicht erreicht`;
+  return `${head}; keine Änderung in ${LATE_COUNT_WINDOW_MS} ms (nie)`;
+}
