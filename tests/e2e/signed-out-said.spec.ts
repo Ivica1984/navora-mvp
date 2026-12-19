@@ -282,7 +282,9 @@ test.describe("SIGNED-OUT-SAID: her session ended elsewhere, /login says so, her
       await page.goto("/login");
       await signIn(page, view.email);
       if (new URL(page.url()).pathname !== view.path) await page.goto(view.path);
-      await expect(page.getByTestId("hydration-gate")).toHaveAttribute("data-hydrated", "true");
+      // /team has the hydration gate (TEAM-HYDRATE); /operations has none, and its signal poll starts with its script,
+      // which the 60 s of the criterion include.
+      if (view.path === "/team") await expect(page.getByTestId("hydration-gate")).toHaveAttribute("data-hydrated", "true");
       if (view.path === "/team") await expect(page.getByRole("article", { name: /^Fall / }).first()).toBeVisible();
       else await expect(page.getByRole("region", { name: "Ausnahmen" })).toBeVisible();
 
