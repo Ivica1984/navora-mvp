@@ -134,7 +134,8 @@ test.describe("SIGNAL-READ-LIMIT: a signal read without an answer is given up at
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await hydrated(page);
     await expect(unknown, "control: the state was read with the page").toHaveCount(0);
-    const before = await runLine.getAttribute("data-state").catch(() => null);
+    // No line when all is well: read the state only if a line is there (`getAttribute` would wait for one).
+    const before = (await runLine.count()) === 0 ? null : await runLine.getAttribute("data-state");
     const dead = await line(page, RUN_STATE_PATH);
     dead.set("hold");
     await tick(page);
