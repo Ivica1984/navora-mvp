@@ -9,11 +9,13 @@ import {
   VISIT_ALERTS_UNAVAILABLE_MISSING, VISIT_ALERTS_UNAVAILABLE_NEXT, VISIT_ALERTS_UNAVAILABLE_NOTICE,
 } from "@/features/team/aux-list";
 import { zurichTime } from "./time";
-import { COUNTERSIGN_HEADING, RETURNED_HEADING, TEAM_OFFERS_HEADING } from "./todo";
+import { COUNTERSIGN_HEADING, TEAM_OFFERS_HEADING } from "./todo";
 
-/** The side lists of /field in the order of the page, each with the name it has there. */
+/** UXR-483 (FIELD-DEGRADE-1-F1): in the box the returned list says what was returned; its own heading stays «Zurückgegeben». */
+export const RETURNED_BOX_NAME = "Zurückgegebene Berichte";
+/** The side lists of /field in the order of the page, each with the name it has there (the returned list: UXR-483). */
 export const FIELD_LIST_NAME = {
-  returned: RETURNED_HEADING,
+  returned: RETURNED_BOX_NAME,
   countersign: COUNTERSIGN_HEADING,
   assessments: CONFIRM_TODO_LABEL,
   teamOffers: TEAM_OFFERS_HEADING,
@@ -27,7 +29,14 @@ export type FieldList = keyof typeof FIELD_LIST_NAME;
 export type FieldMissing = FieldList | "visitAlerts" | "safetyAlerts" | "sinceLast" | "colleagues" | "qualityTypes";
 
 export const FIELD_LISTS_HINT = "Hier können Punkte fehlen, die du noch erledigen musst.";
-export const ON_THE_CARD_HINT = "Das steht auch beim Einsatz.";
+/**
+ * CGR-402 (S2, PS-332; FIELD-DEGRADE-1-F1): an accepted cover stands only in «Übernahmen im Netzwerk», never among her
+ * visits, so when that list is missing a visit she took over may be missing from her day. Words of `uxa`; PROPOSED until
+ * `cra` confirms them in the gate window (brief B1).
+ */
+export const COVER_MISSING_HINT = "Auch ein Einsatz, den du übernommen hast, kann fehlen.";
+// UXR-483 (brief B3, default «drop»): «Das steht auch beim Einsatz.» is gone from the box. It stood twice and could be read as
+// if the safety notes stood at the visit. `uxa` may still choose «Beim Einsatz steht, was du tun kannst.» in the gate window.
 export const COLLEAGUES_NOT_LOADED = "Die Teammitglieder für «Ich kann nicht arbeiten» konnten nicht geladen werden.";
 export const COLLEAGUES_HINT = "Wenn du nicht arbeiten kannst, melde dich direkt bei deinem Team.";
 export const QUALITY_TYPES_NOT_LOADED = "Die Liste der Qualitätsereignisse konnte nicht geladen werden.";
@@ -75,10 +84,10 @@ export function fieldNoticeLines(missing: readonly FieldMissing[]): NoticeLine[]
   const has = (m: FieldMissing) => missing.includes(m);
   const names = (Object.keys(FIELD_LIST_NAME) as FieldList[]).filter(has).map((k) => FIELD_LIST_NAME[k]);
   return [
-    ...(has("safetyAlerts") ? [{ text: SAFETY_ALERTS_BOX, hint: ON_THE_CARD_HINT }] : []),
+    ...(has("safetyAlerts") ? [{ text: SAFETY_ALERTS_BOX }] : []),
     ...(has("visitAlerts") ? [{ text: VISIT_ALERTS_UNAVAILABLE_NOTICE, hint: `${VISIT_ALERTS_UNAVAILABLE_MISSING} ${VISIT_ALERTS_UNAVAILABLE_NEXT}` }] : []),
-    ...(has("sinceLast") ? [{ text: SINCE_LAST_MISSING_TEXT, hint: ON_THE_CARD_HINT }] : []),
-    ...(names.length > 0 ? [{ text: `Nicht geladen: ${names.join(" · ")}`, hint: FIELD_LISTS_HINT }] : []),
+    ...(has("sinceLast") ? [{ text: SINCE_LAST_MISSING_TEXT }] : []),
+    ...(names.length > 0 ? [{ text: `Nicht geladen: ${names.join(" · ")}`, hint: has("cover") ? `${FIELD_LISTS_HINT} ${COVER_MISSING_HINT}` : FIELD_LISTS_HINT }] : []),
     ...(has("colleagues") ? [{ text: COLLEAGUES_NOT_LOADED, hint: COLLEAGUES_HINT }] : []),
     ...(has("qualityTypes") ? [{ text: QUALITY_TYPES_NOT_LOADED }] : []),
   ];

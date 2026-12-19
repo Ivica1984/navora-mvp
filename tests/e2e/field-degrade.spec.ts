@@ -22,7 +22,7 @@ const LOCAL_DB = /^postgres(ql)?:\/\/[^@]+@(127\.0\.0\.1|localhost):54322\//;
 
 /** Each list, and the words the box uses for it. */
 const LISTS = [
-  ["field_returned_reports", "Zurückgegeben"],
+  ["field_returned_reports", "Zurückgegebene Berichte"], // UXR-483 (FIELD-DEGRADE-1-F1)
   ["field_countersign_queue", "Zur Gegenzeichnung"],
   ["my_assessments_to_confirm", "Zu bestätigen: Bedarfsabklärung"],
   ["team_offers", "Anfragen an dein Team"],
@@ -165,6 +165,58 @@ test.describe("FIELD-DEGRADE-1b: /field when a side list cannot be read (390 px)
       ALL.forEach(restoreRead);
     }
   });
+
+  // FIELD-DEGRADE-1-F1 (brief docs/agents/briefs/FIELD-DEGRADE-1-F1.md), CGR-402: an accepted cover stands only in
+  // «Übernahmen im Netzwerk»; when it is missing the box says that a visit she took over may be missing. Words PROPOSED (B1).
+  test("CGR-402: the covers fail, the box says a visit she took over may be missing; other lists alone do not say it", async ({ page }) => {
+    const COVER_MISSING = "Auch ein Einsatz, den du übernommen hast, kann fehlen.";
+    await openField(page);
+    breakRead("my_covers");
+    try {
+      await page.reload();
+      await ready(page);
+      await expect(boxOf(page).getByRole("status")).toContainText(COVER_MISSING);
+    } finally {
+      restoreRead("my_covers");
+    }
+    breakRead("team_open_reports");
+    breakRead("team_absences");
+    try {
+      await page.reload();
+      await ready(page);
+      await expect(boxOf(page).getByRole("status")).toContainText("Offene Berichte im Team");
+      await expect(boxOf(page)).not.toContainText(COVER_MISSING);
+    } finally {
+      restoreRead("team_open_reports");
+      restoreRead("team_absences");
+    }
+  });
+
+  // UXR-483: with every list missing «Erneut laden» is fully above the tab bar (390 and 320 px); the sentence «Das steht auch
+  // beim Einsatz.» is gone (default of B3) and the returned list is named «Zurückgegebene Berichte».
+  for (const width of [390, 320]) {
+    test(`UXR-483: every list fails at ${width} px: «Erneut laden» stands fully above the tab bar, and the box is shorter in words`, async ({ page }) => {
+      await openField(page);
+      await page.setViewportSize({ width, height: 844 });
+      ALL.forEach(breakRead);
+      try {
+        await page.reload();
+        await ready(page);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        const again = boxOf(page).getByRole("button", { name: "Erneut laden" });
+        const [button, bar] = [await again.boundingBox(), await page.getByTestId("tab-bar").boundingBox()];
+        expect(bar, "the tab bar is there at this width").not.toBeNull();
+        expect(button!.y + button!.height, `«Erneut laden» ends at ${button!.y + button!.height} px, the tab bar starts at ${bar!.y} px`)
+          .toBeLessThanOrEqual(bar!.y);
+        expect(button!.y, "«Erneut laden» is in the first view").toBeGreaterThanOrEqual(0);
+        await expect(boxOf(page)).not.toContainText("Das steht auch beim Einsatz.");
+        await expect(boxOf(page).getByRole("status")).toContainText("Nicht geladen: Zurückgegebene Berichte");
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      } finally {
+        ALL.forEach(restoreRead);
+      }
+    });
+  }
 
   test("UXR-482: «Erneut laden» fails again, the box says so with the time; it works, and the focus goes to what appeared", async ({ page }) => {
     await openField(page);

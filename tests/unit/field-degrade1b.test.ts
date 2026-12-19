@@ -120,7 +120,7 @@ describe("/field", () => {
     expect(count(html, 'data-testid="field-not-loaded"')).toBe(1);
     expect(html).not.toContain('data-testid="visit-alerts-unavailable"');
     expect(count(html, NOT_LOADED_RELOAD_LABEL)).toBe(1);
-    expect(html).toContain("Nicht geladen: Zurückgegeben · Zur Gegenzeichnung · Zu bestätigen: Bedarfsabklärung · Anfragen an dein Team · Offen im Team · Übernahmen im Netzwerk · Offene Berichte im Team · Abwesenheiten im Team");
+    expect(html).toContain("Nicht geladen: Zurückgegebene Berichte · Zur Gegenzeichnung · Zu bestätigen: Bedarfsabklärung · Anfragen an dein Team · Offen im Team · Übernahmen im Netzwerk · Offene Berichte im Team · Abwesenheiten im Team");
     for (const line of [W.SAFETY_ALERTS_BOX, W.COLLEAGUES_NOT_LOADED, W.COLLEAGUES_HINT, W.QUALITY_TYPES_NOT_LOADED]) expect(html).toContain(line);
     for (const gone of ["Offen im Team (0)", 'data-testid="cover"', 'data-testid="absence-list"', "Nichts Neues"]) expect(html, gone).not.toContain(gone);
   });

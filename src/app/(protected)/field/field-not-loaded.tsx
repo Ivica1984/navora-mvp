@@ -38,7 +38,7 @@ export default function FieldNotLoaded({ missing }: { missing: readonly FieldMis
   if (!tapped && missing.length === 1 && missing[0] === "visitAlerts") return <HintsUnavailableNotice />;
   return (
     <div className="mb-4">
-      <NotLoaded testId="field-not-loaded" onTap={() => setTapped({ marker, missing })}
+      <NotLoaded testId="field-not-loaded" buttonFirst onTap={() => setTapped({ marker, missing })}
         lines={[...fieldNoticeLines(missing), ...(readAgain && marker !== undefined ? [triedAgainText(marker)] : [])]} />
     </div>
   );
