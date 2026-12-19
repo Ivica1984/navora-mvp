@@ -144,12 +144,23 @@ function writeForm(form: HTMLFormElement, values: UnsentValues): void {
  * A form on a visit whose typed fields survive the error page: a plain `<form>` with a place in the visit and the name of
  * its text field. `watch` names a value that code (not typing) may change in a controlled field of the form.
  */
-export function UnsentForm({ place, field, watch, onInput, ref: outer, children, ...form }: ComponentProps<"form"> & { place: string; field: string; watch?: unknown }) {
+export function UnsentForm({ place, field, watch, onTyped, onInput, ref: outer, children, ...form }: ComponentProps<"form"> & {
+  place: string; field: string; watch?: unknown;
+  /**
+   * FIELD-DEGRADE-1-F1: told whether the form now differs from how it opened (or came back with her text), so a list
+   * that holds the form can keep its row while a later read of the list fails (`useKeptRows`).
+   */
+  onTyped?: (on: boolean) => void;
+}) {
   const at = useAt(place);
   const [owner] = useState(() => ({}));
   const [held] = useState(() => (at ? unsentText.held(at) : null));
   const ref = useRef<HTMLFormElement>(null);
   const opened = useRef<string | null>(null);
+  const typedRef = useRef(onTyped);
+  useEffect(() => {
+    typedRef.current = onTyped;
+  }, [onTyped]);
   const attach = useCallback((el: HTMLFormElement | null) => {
     ref.current = el;
     if (typeof outer === "function") outer(el);
@@ -159,6 +170,7 @@ export function UnsentForm({ place, field, watch, onInput, ref: outer, children,
     if (!ref.current || opened.current !== null) return;
     opened.current = held ? held.opened : JSON.stringify(readForm(ref.current));
     if (held) writeForm(ref.current, held.values);
+    if (held) typedRef.current?.(true);
   }, [held]);
 
   useEffect(() => {
@@ -172,6 +184,7 @@ export function UnsentForm({ place, field, watch, onInput, ref: outer, children,
     const values = readForm(ref.current);
     const unchanged = JSON.stringify(values) === opened.current;
     unsentText.keep(at, owner, unchanged ? null : { field, when: at.when, values, opened: opened.current });
+    typedRef.current?.(!unchanged);
   }, [at, owner, field]);
   useEffect(() => {
     if (watch !== undefined) remember();
