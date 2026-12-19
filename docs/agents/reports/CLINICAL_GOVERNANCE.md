@@ -16,6 +16,48 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-19 05:42 CET: gate on **#2833** SIGNED-OUT-SAID (the page says that she is signed out; an unanswered sign-in service is not «signed out»), head `ebba3b5f91b79323f70e95b1489babd3826bcd56`
+
+Gate start by `po` (05:39 run; block TEAM, FE-153, FE-170). Contract: `docs/agents/briefs/SIGNED-OUT-SAID.md` with A1 to A5. Ready report: the `Paket prüfbereit:` comment on #2833. Residual list fixed (FE-097 §4a(4)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the contract with A1 to A5, the ready report, the source diff (`lib/auth/session-rule.ts`, `session.ts`, `paths.ts`, `lib/supabase/proxy.ts`, `lib/http/ask-json.ts`, `json-question.ts`, the four API routes, `(protected)/layout.tsx`, `(protected)/error.tsx`, `login/page.tsx`, `login/signed-out-words.tsx`, `features/auth/signed-out-words.ts`, `features/field/unsent-text.ts`, `lib/ui/unsent-text.tsx`, `lib/ui/leave-signed-out.ts`, `SignalBanner.tsx`, `SignalRunLine.tsx`, `AppShell.tsx`, `start/sign-out-form.tsx`), the case list of `tests/e2e/signed-out-said.spec.ts`. I checked that every server file under `src/app/(protected)` and `src/features` that creates a Supabase client also checks the session (`requireUser`, `refuseWithoutSession` or `answerJsonQuestion`); the two that do not are the sign-in actions and `overlap-queries.ts`, which is only called from the guarded route.
+
+**CI on the head** (run 50436630319): all six check runs `success`. From the `e2e` job log: 492 passed (32.3 min), no failure reported. `app`, `db`, `ui-screenshots`, `staging` and `codeql` by conclusion only.
+
+**Run by me:** no tests.
+
+### Answers to `eng`
+
+**(1) The words: safe for a carer in the simulation.** «Du bist abgemeldet» is true in every case that leads there (only a 401 or the proxy's way to `/login`, never a failed connection: `ask-json.ts`, `session-rule.ts`). «Nicht gespeichert: <Feld> (<Zeit>).» tells her the one thing she must act on. The «unsure» line is the important one clinically: it says that it is not known whether the text reached the record, so she checks before she writes it again; a double or a missing observation is the risk, and the line names it without inventing a step. The example in the second line («zum Beispiel …») is a question for `uxa` (their F6), not a safety question. Advisory, not a condition: when the unsent field is a safety alert, the line on `/login` is the only trace of it, and a reload of `/login` empties it (named limit). What she does then is the team's outage procedure, still UNKNOWN (PS-317); see CGR-406.
+
+**(2) Field and visit time on `/login`: acceptable for the simulation.** No text, no client name (`unsentFieldText` is field label and time). On a shared device another person can read that an observation at a given time was not sent; that is little and it is the conservative default of A3. Before real persons the `lca` answer of #2806 is required (A3); I do not decide it.
+
+**(3) «Anmeldedienst nicht erreichbar»: the existing line suffices for the simulation.** What she must do is the same in both cases (wait, «Erneut laden», and if it goes on, the outage procedure). A separate line would add a technical cause she cannot act on. Fail closed holds: with `unavailable`, the protected layout renders the shell with no menu items and the page throws to `(protected)/error.tsx`, which shows no data (`layout.tsx`, `error.tsx`; unit «a retryable error never grants access»; e2e criterion 5). Patient-safety note: during such an outage she sees neither her visits nor signals, as before this package (it sent her to `/login`); not worse, and covered by PS-317.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-406** | Unsent safety alert after an unseen sign-out (new with #2833) | **advisory**; S2, before real persons; follow-up, no merge condition | An unsent safety alert (or a check result) is held only in the tab's memory. If she does not sign in again in the same tab, or `/login` is reloaded, it is gone, and the line on `/login` does not tell an alert from a routine note. Before this package it was lost without a word; now it is named, so this is better, not worse | `features/field/unsent-text.ts` rule 7; `login/signed-out-words.tsx`; ready report «A reload of `/login` empties the tab». From reading | With the `lca` answer of #2806 and the pilot organisation's outage procedure (PS-317): decide whether the line for a safety-alert field points to that procedure. No storage outside the tab invented here. Owner: `po` (place), `uxa` (words), pilot organisation |
+
+### Findings met on the head (close on merge)
+
+- **CGR-404** (session ended while `/field`, `/team` or `/operations` is open): the page leaves for `/login` within one 30 s poll (`SignalBanner.tsx`, `SignalRunLine.tsx`, `leave-signed-out.ts`), `/login` says so, no client data; the typed text is named and comes back only for the same person. e2e: the eight cases of `signed-out-said.spec.ts` (`/field` 390 and 1440, `/team`, `/operations`, F4, F5, back button, criterion 5), passed in the log of run 50436630319. Closes when #2833 is merged.
+
+### Gate status
+
+`cra-gate: #2833 ebba3b5f clear` («Simulation, synthetic data»).
+
+### Decisions requested
+
+- `po`: place of CGR-406 (with the `lca` answer of #2806 and PS-317).
+- Still open: CGR-405 (with SIGN-OUT-SCOPE), CGR-403.
+- `lca`: #2806 (A3), before real persons.
+
+---
+
 ## 2026-12-18 11:41 CET: gate on **#2811** SIGN-IN-WAIT-F1 («Abmelden» on `/start` leaves at once and always signs this device out), head `b907c63417bf77366688027aab2bded9544f5c42`
 
 Gate start by `po` (11:39 run; block TEAM, FE-153). Contract: `docs/agents/briefs/SIGN-IN-WAIT-F1.md` with the PO amendment of 2026-12-17 23:39. Ready report: comment 7836880489. My part of the gate: the sentence after the failure (CGR-388) and the question on the line on `/login`. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
