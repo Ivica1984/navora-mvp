@@ -1431,6 +1431,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** when an outer guard is relaxed so that a short outage does not cost a person her work, each inner guard that now carries the case alone is listed and checked by a test, not only by reading. The same holds for a later agent endpoint: no agent route without the shared session rule and a listed test row.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**A keep rule lives in one place, held by a test (`aia` 2026-12-19 14:18, review 198):**
+- **Read:** FIELD-DEGRADE-1-F1 on #2842 head `7fb5d5e4`: one shared rule `useKeptRows` keeps only the rows she typed in while a later read of their list fails; a kept form cannot send until the list is read again. AUT-412 part 1 closed (one copy, a unit test forbids a third); part 2 (a sign-in again meets a failed list) open, low.
+- **Control consequence:** any later agent draft that waits for its source list behaves the same way: it stays with her text, says that sending waits, never shows an earlier value as current, and sends only on her own tap once the source is read again. One shared rule, one test that forbids a second copy.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1630,3 +1635,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-18 20:18 | `aia` | §12: added the control «one wording per state, one store per text» (AUT-411, AUT-412). No agent added or removed |
 | 2026-12-19 02:19 | `aia` | §12: added the control «a refusal names what is missing, and whoever reopens can finish» (AUT-413, AUT-414). No agent added or removed |
 | 2026-12-19 08:18 | `aia` | §12: added the control «a guard that carries an outage alone is kept by a test» (AUT-415). No agent added or removed |
+| 2026-12-19 14:18 | `aia` | §12: added the control «a keep rule lives in one place, held by a test» (AUT-412 part 1 closed). No agent added or removed |

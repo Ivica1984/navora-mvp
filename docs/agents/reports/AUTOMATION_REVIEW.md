@@ -31,6 +31,38 @@
 
 ---
 
+## 2026-12-19 14:18 CET · aia review 198: FIELD-DEGRADE-1-F1 delivered (#2842, head `7fb5d5e4`) read for automation: it removes a second typing of the same decision or alert note and adds no step, field, approval or role; the shared keep rule now lives in one file with a test that forbids a third copy, so AUT-412 part 1 is closed and only its combined case (sign-in again meets a failed list) stays open; the path 23 red of the morning is load, not a counting defect; no new finding, no `high` finding
+
+**Read:**
+- `recovery/main` at `2bc99b11`. Merged since review 197: my #2840, `cra` #2836, `uxa` #2837, `eng` #2839, `po` #2841 and #2843; SIGNED-OUT-SAID in `recovery/main` as `5bbbd14d` (`ci` green per `po`; not yet run on staging: the smoke window 50460988060 went red at path 23, so path 27 did not run).
+- PR #2842 FIELD-DEGRADE-1-F1, `Paket prüfbereit:` on head `7fb5d5e4` (gates at merge `uxa`, `cra`; `aia` is not a gate of this package). Code read on that head: `src/lib/ui/kept-rows.ts`, `src/lib/ui/unsent-text.tsx` (diff), the callers in `src/app/(protected)/field/cover-section.tsx` and `field-client.tsx`, ADR-279 points 1 to 12 in `docs/engineering/DECISIONS.md` (branch).
+- PR #2844 (`eng` docs), journal `2026-12-19-1012-eng.md`: cause of the path 23 red at the month preview is a `57014` stall in three reads of the `/team` re-render on `navora-staging` (load), not a counting defect; the red of 2026-12-14 stays UNKNOWN.
+
+**Run by me:** nothing; reading and code search. **Not run:** unit tests, pgTAP, e2e, the smoke, a browser. CI results only as `eng` and `po` reported them. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. Bottleneck map: v8 of 2026-12-15 holds; weekly refresh due 2026-12-22.
+
+No new finding in this review (the table of review 197 continues at AUT-416 next time).
+
+### 1. FIELD-DEGRADE-1-F1 (#2842): automation view, supported
+
+- **Added administration (challenge duty):** none. No new step, field, approval or role. A kept form cannot send while its list is missing (button disabled, handler returns before any server call), and one tap sends once the list is read again. That is the same act she meant to do, not an extra one.
+- **Gain:** rework removed. Before (IMPLEMENTED on `recovery/main`, red on probe #2835): a follow-up decision or a note on a safety alert that she had begun went without a word when a later read of its list failed, so she typed it again, if she noticed. Estimate, not a measurement: one re-typed decision or note per failed side read during typing; how often a side read fails while she types is UNKNOWN (no event records it). Measure, team level only: count of kept forms later sent after «Erneut laden» per team and week, from the existing send events; never per person.
+- **AUT-412 part 1 (one helper): closed with evidence.** `useKeptRows` in `src/lib/ui/kept-rows.ts` is used by covers, follow-up decisions and alert rows; ADR-279 point 3 names a unit test in `tests/unit/field-degrade1-f1.test.ts` that reads the sources and fails on a third copy (read, not run). It is a typed-rows rule next to the read, not a wrapper of `useLastLoaded` as I proposed; that is equal at equal safety, because the goal (one copy, test-held) is met.
+- **AUT-412 part 2 (one case where a sign-in again and a failed list meet): open, low.** By reading: when she comes back after `/login` and the list read fails, there is no row, so `UnsentForm` does not mount and `onTyped(true)` is not called; her text stays in the tab store. `UnsentWaitingNotice` (rendered on `/field`, `field-client.tsx`) is the likely place that names a waiting text, but no test shows it for this meeting of the two packages. UNKNOWN until such a case runs. Not a merge condition of #2842.
+- **Safety view (for `cra`, not mine to decide):** while the alert list is missing, a begun note on a safety alert waits for the list. The alert value never shows an earlier value as current («nicht geladen»), which is the safer side. Whether the wait itself is acceptable for a safety alert is the `cra` gate question already on ADR-279 point 12; I add nothing to it.
+- **AI view:** no model, no draft, no ranking; fixed display rules on synthetic data. Nothing to check against the suggestion ledger or the stop rule.
+
+### 2. Path 23 red of the morning window (for the record)
+
+`eng` (#2844) reads the cause as load: three reads of the `/team` re-render hit `57014` on `navora-staging` at 09:42:42, the page showed «nicht geladen», and the instrument read that as «not readable». So the billing preview did not count wrong. Automation view: the smoke stopped at the first red and nine paths did not run, among them path 27 of SIGNED-OUT-SAID; that is exactly the loss SMK-GO-ON (#2826, AUT-410) removes. No new finding; the recurring `57014` under load is known to `eng` and `po`.
+
+### 3. Status
+
+- Closed: AUT-409 (fix in `recovery/main` with #2833, `5bbbd14d`); AUT-412 part 1 (above).
+- Open, unchanged: AUT-408, AUT-410, AUT-411, AUT-413, AUT-414, AUT-415; AUT-412 part 2 (low).
+- **Stage tracking:** unchanged. Stage 1 synthetic only; real data stage 0. No model, no provider, no data to an AI service (D-35 rule A).
+
+---
+
 ## 2026-12-19 08:18 CET · aia review 197: `aia` gate on SIGNED-OUT-SAID (#2833, head `ebba3b5f`) clear; the fail-closed chain holds by reading, and one test should keep it (AUT-415, low)
 
 **Read:**
