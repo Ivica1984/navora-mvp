@@ -48,24 +48,65 @@ export function loadCounts(shown: Shown, loadReadAt: number | null): boolean {
   return shown.readAt === null || loadReadAt === null || loadReadAt >= shown.readAt;
 }
 
-/** One open read. `ask` never rejects; `onAnswer` is called only for the read asked last, with the time it was asked. */
-export function oneRead<A>(ask: (signal: AbortSignal) => Promise<A>, onAnswer: (answer: A, askedAt: number) => void) {
-  let open: AbortController | null = null;
-  return {
-    isOpen: () => open !== null,
-    async read(): Promise<void> {
-      open?.abort();
-      const mine = new AbortController();
-      open = mine;
-      const askedAt = performance.now();
-      const answer = await ask(mine.signal);
+/**
+ * One open read. `ask` never rejects; `onAnswer` is called only for the read asked last, with the time it was asked.
+ *
+ * SIGNAL-READ-LIMIT (ADR-280): a read never waits longer than one interval. The page's own 30 s clock calls `tick()`:
+ * a read still open then had no answer within one interval, so it is dropped (aborted) and reported to `onAnswer` as
+ * `noAnswer` with the time it was asked (the same as a failed read; whether it counts is still `readCounts`), and a new
+ * read is asked at once. `read()` («Erneut laden», after «Ich übernehme») drops an open read and asks at once; it never
+ * returns without asking. A dropped read's late answer changes nothing (rule 1 above, unchanged).
+ *
+ * `read()` and `tick()` resolve with what this read ended as: its answer, `noAnswer` when a tick dropped it, or null when
+ * another `read()` or `drop()` took its place. They resolve also when the request never answers, so a caller that waits
+ * for its read (the retry button) is never stuck.
+ */
+export function oneRead<A>(
+  ask: (signal: AbortSignal) => Promise<A>,
+  onAnswer: (answer: A, askedAt: number) => void,
+  noAnswer?: A,
+) {
+  type Open = { abort: AbortController; askedAt: number; end: (as: A | null) => void };
+  let open: Open | null = null;
+
+  function end(as: A | null) {
+    const was = open;
+    if (!was) return;
+    open = null;
+    was.abort.abort();
+    was.end(as);
+  }
+
+  function read(): Promise<A | null> {
+    end(null);
+    const abort = new AbortController();
+    let settle: (as: A | null) => void = () => undefined;
+    const ended = new Promise<A | null>((resolve) => { settle = resolve; });
+    const mine: Open = { abort, askedAt: performance.now(), end: settle };
+    open = mine;
+    void ask(abort.signal).then((answer) => {
       if (open !== mine) return;
       open = null;
-      onAnswer(answer, askedAt);
+      onAnswer(answer, mine.askedAt);
+      settle(answer);
+    });
+    return ended;
+  }
+
+  return {
+    isOpen: () => open !== null,
+    read,
+    tick(): Promise<A | null> {
+      const was = open;
+      if (was && noAnswer !== undefined) {
+        end(noAnswer);
+        onAnswer(noAnswer, was.askedAt);
+      }
+      return read();
     },
-    drop() {
-      open?.abort();
-      open = null;
-    },
+    drop: () => end(null),
   };
 }
+
+/** What a read that got no answer within one interval counts as: a failed read, never «signed out», never «no signal». */
+export const NO_ANSWER: ReadAnswer<never> = Object.freeze({ ok: false as const });

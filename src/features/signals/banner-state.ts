@@ -45,6 +45,19 @@ export const SIGNALS_PARTIAL_TEXT = "Sicherheitssignale konnten gerade nicht vol
 export const SIGNAL_NOT_CURRENT_LABEL = "nicht aktuell";
 
 /**
+ * SIGNAL-READ-LIMIT (UXR-490, ADR-280), words PROPOSED (`uxa` chooses, `cra` confirms): after «Erneut laden» failed
+ * again, one line says so with the time of that attempt (hh:mm, Europe/Zurich). It goes when a read succeeds.
+ */
+export function signalsRetryFailedText(at: number): string {
+  return `Um ${clockTime(at)} erneut versucht: Die Signale sind weiterhin nicht aktuell.`;
+}
+
+/** hh:mm of an epoch-ms time, Europe/Zurich (the same clock as «Stand hh:mm»). */
+export function clockTime(at: number): string {
+  return timeFormat.format(new Date(at));
+}
+
+/**
  * Splits one successful read into signal rows and the organisations that are not current (SIG-RUN-ISOLATE-F1). A state
  * row (`signal_id` null) is never kept as a signal row. Order of the signal rows is the database's.
  */

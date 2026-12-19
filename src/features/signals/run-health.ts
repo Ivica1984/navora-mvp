@@ -38,6 +38,10 @@ export const RUN_STATE_UNKNOWN = "Zustand der Signalprüfung konnte nicht gelese
  * banner's «Erneut laden» in the same section when both reads fail; the visible words stay «Erneut laden».
  */
 export const RUN_STATE_RETRY_NAME = "Zustand der Signalprüfung erneut laden";
+/** SIGNAL-READ-LIMIT (UXR-490, ADR-280), words PROPOSED (`uxa` chooses, `cra` confirms): «Erneut laden» failed again. */
+export function runStateRetryFailedText(hhmm: string): string {
+  return `Um ${hhmm} erneut versucht: Der Zustand ist weiterhin unbekannt.`;
+}
 export const RUN_LATE = "Signalprüfung verzögert";
 export const RUN_LATE_TODAY = "Signalprüfung war heute verzögert";
 export const RUN_LATE_CONSEQUENCE = "Neue Sicherheitssignale können verspätet erscheinen.";
