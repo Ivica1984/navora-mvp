@@ -278,7 +278,7 @@ export default function FieldClient({ day, person, renderedAt, isToday, today: t
         {moved && !visits.some((v) => v.visit_id === movedId) && <MovedNoticeBlock moved={moved} overlapText={movedOverlapText} />}
         {/* PERF1 (CGR-272): above the visit cards, on every render while the hint list fails. */}
         {/* FIELD-DEGRADE-1b: several missing lists are one box with one button; the hint list alone looks as before. */}
-        <FieldNotLoaded missing={notLoaded} />
+        <FieldNotLoaded missing={notLoaded} day={day} />
         {(openFollowups.length > 0 || returned.length > 0 || countersign.length > 0 || assessmentsToConfirm.count > 0 || openTeamOffers > 0) && (
           // UX1-6 (ADR-104): the open decisions and reports sit below her visits; one line at the top keeps them in sight.
           // UX1-27 (CGR-80, ADR-106): inside the first viewport, above the next visit; the follow-up link carries the

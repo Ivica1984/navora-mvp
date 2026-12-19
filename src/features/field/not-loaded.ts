@@ -45,22 +45,25 @@ export const QUALITY_TYPES_INSTEAD = "Ein Ereignis melden geht erst wieder, wenn
 
 /** UXR-482: she tapped «Erneut laden» and something is still missing. `at` is the instant the server read the page. */
 export const triedAgainText = (at: number) => `Um ${zurichTime(new Date(at).toISOString())} erneut versucht: Das fehlt weiterhin.`;
-/** UXR-482: where a part stands once it is there; null when it has no place of its own. An empty list has none either. */
-export const APPEARS_AT: Record<FieldMissing, string | null> = {
-  safetyAlerts: '[data-testid="safety-alerts"]',
-  visitAlerts: "#entscheid-offen",
-  sinceLast: '[data-testid="since-last"] > summary',
-  returned: "#zurueckgegeben",
-  countersign: "#gegenzeichnung",
-  assessments: '[data-testid="todo-assessment-confirm"]',
-  teamOffers: '[data-testid="todo-team-offers"]',
-  openVisits: '[data-testid="open-in-team"]',
-  cover: '[data-testid="cover"]',
-  teamOpenReports: '[data-testid="team-open-reports"]',
-  absences: '[data-testid="absence-list"]',
-  colleagues: '[data-testid="absence-open"]',
-  qualityTypes: null,
-};
+
+/**
+ * UXR-485 (FIELD-DEGRADE-1-F1): her tap on «Erneut laden», and the read that answered it. `answer` is the render marker of
+ * the first read after the tap (the instant the server read the page); `day` the day shown at the tap.
+ */
+export type ReadAgainTap = { marker: number | undefined; missing: readonly FieldMissing[]; day: string; answer?: number };
+/** The read now on screen is the one that answered her tap (not a later carried read, not another day). */
+export const answersTap = (tap: ReadAgainTap | null, marker: number | undefined, day: string): tap is ReadAgainTap & { answer: number } =>
+  tap !== null && tap.answer !== undefined && marker === tap.answer && day === tap.day;
+/**
+ * UXR-485: the line «erneut versucht» only in the read that answered her tap, on the day of the tap, and only when something
+ * that was missing at her tap is still missing (a list that failed for the first time is not «weiterhin» missing).
+ */
+export function triedAgainLine(tap: ReadAgainTap | null, marker: number | undefined, day: string, missing: readonly FieldMissing[]): string | null {
+  if (!answersTap(tap, marker, day)) return null;
+  return missing.some((m) => tap.missing.includes(m)) ? triedAgainText(tap.answer) : null;
+}
+/** UXR-484: after a good «Erneut laden» the focus goes to the first link under «Zu erledigen», otherwise to her first visit. */
+export const BACK_FOCUS_AT = ['[data-testid="todo-links"] a', 'ol[aria-label="Einsätze"] article'] as const;
 
 /** CGR-363: a visit of a case without any alert row. The database gives one row per category, also when nothing is recorded. */
 export const SAFETY_ALERTS_NOT_LOADED = "Die Sicherheitshinweise zu diesem Einsatz konnten nicht geladen werden.";

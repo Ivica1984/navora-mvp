@@ -218,7 +218,7 @@ test.describe("FIELD-DEGRADE-1b: /field when a side list cannot be read (390 px)
     });
   }
 
-  test("UXR-482: «Erneut laden» fails again, the box says so with the time; it works, and the focus goes to what appeared", async ({ page }) => {
+  test("UXR-482/UXR-484: «Erneut laden» fails again, the box says so with the time; it works, and the focus goes to her first visit", async ({ page }) => {
     await openField(page);
     const again = page.getByRole("button", { name: "Erneut laden" });
     breakRead("my_covers");
@@ -232,10 +232,14 @@ test.describe("FIELD-DEGRADE-1b: /field when a side list cannot be read (390 px)
     } finally {
       restoreRead("my_covers");
     }
+    await expect(page.getByTestId("todo-links"), "the fixture: nothing under «Zu erledigen»").toHaveCount(0);
     await again.click();
     await expect(boxOf(page)).toHaveCount(0);
-    await expect(page.getByTestId("cover")).toBeFocused();
-    await expect(page.getByTestId("cover")).toBeInViewport();
+    // UXR-484 (FIELD-DEGRADE-1-F1, replaces the focus of UXR-482): no link under «Zu erledigen», so the focus goes to her
+    // first visit, not to the list that came back.
+    const first = page.getByRole("list", { name: "Einsätze" }).getByRole("article").first();
+    await expect(first).toBeFocused();
+    await expect(first).toBeInViewport();
   });
 
   test("she takes an open visit, and only the read after it fails: the line that confirms it stays", async ({ page }) => {

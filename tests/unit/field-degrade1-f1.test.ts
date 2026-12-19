@@ -81,3 +81,44 @@ describe("the box of /field: CGR-402 and UXR-483", () => {
     expect(RETURNED_HEADING).toBe("Zurückgegeben");
   });
 });
+
+// FIELD-DEGRADE-1-F1 part 3: UXR-485 and UXR-484 (the line after a failed second try; where the focus goes after a good one).
+describe("UXR-485: «erneut versucht» only in the read that answered her tap", () => {
+  const AT = Date.parse("2027-01-06T19:31:00Z");
+  const tap: W.ReadAgainTap = { marker: AT - 60_000, missing: ["cover", "absences"], day: "2027-01-06", answer: AT };
+
+  it("the answering read, something of her tap still missing: the line with the time of that read", () => {
+    expect(W.triedAgainLine(tap, AT, "2027-01-06", ["cover"])).toBe("Um 20:31 erneut versucht: Das fehlt weiterhin.");
+  });
+  it("a later carried read without a new tap: no line", () => {
+    expect(W.triedAgainLine(tap, AT + 30_000, "2027-01-06", ["cover"])).toBeNull();
+  });
+  it("another day: no line", () => {
+    expect(W.triedAgainLine(tap, AT, "2027-01-07", ["cover"])).toBeNull();
+  });
+  it("only a list that failed for the first time is missing: not «weiterhin», no line", () => {
+    expect(W.triedAgainLine(tap, AT, "2027-01-06", ["returned"])).toBeNull();
+  });
+  it("no tap, or no answer yet: no line", () => {
+    expect(W.triedAgainLine(null, AT, "2027-01-06", ["cover"])).toBeNull();
+    expect(W.triedAgainLine({ ...tap, answer: undefined }, AT, "2027-01-06", ["cover"])).toBeNull();
+  });
+});
+
+describe("UXR-484 and UXR-486: the sources", () => {
+  const box = readFileSync("src/app/(protected)/field/field-not-loaded.tsx", "utf8");
+  it("the focus goes to the first link under «Zu erledigen», otherwise to her first visit; APPEARS_AT is gone", () => {
+    expect(W.BACK_FOCUS_AT).toEqual(['[data-testid="todo-links"] a', 'ol[aria-label="Einsätze"] article']);
+    expect("APPEARS_AT" in W).toBe(false);
+    expect(box).toContain("BACK_FOCUS_AT");
+  });
+  it("after her own scroll the page does not move (focus without scroll)", () => {
+    expect(box).toMatch(/herScroll\.current\) target\?\.focus\(\{ preventScroll: true \}\)/);
+  });
+  it("the hint list alone gets her tap and the line; its button stays focusable while it reads", () => {
+    expect(box).toContain("<HintsUnavailableNotice onTap={onTap} line={line} />");
+    const notice = readFileSync("src/components/visits/HintsUnavailableNotice.tsx", "utf8");
+    expect(notice).toContain("aria-disabled={pending || undefined}");
+    expect(notice).not.toMatch(/\sdisabled=\{pending\}/);
+  });
+});

@@ -27,6 +27,8 @@ function psql(sql: string): string {
   return execFileSync("psql", [DB_URL, "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" }).trim();
 }
 
+const breakCovers = () => psql("revoke execute on function public.my_covers() from authenticated");
+const restoreCovers = () => psql("grant execute on function public.my_covers() to authenticated");
 const breakFollowups = () => psql("revoke execute on function public.team_visit_alerts() from authenticated");
 const restoreFollowups = () => psql("grant execute on function public.team_visit_alerts() to authenticated");
 
@@ -103,6 +105,7 @@ test.describe("FIELD-DEGRADE-1-F1: typed text stays when its list cannot be read
   test.afterAll(() => {
     restoreFollowups();
     restoreAlerts();
+    restoreCovers();
   });
 
   test("a decision typed in «Entscheid offen», then the follow-up list cannot be read: form and text stay, not sendable; back: one tap sends", async ({ page }) => {
@@ -201,5 +204,125 @@ test.describe("FIELD-DEGRADE-1-F1: typed text stays when its list cannot be read
     expect(stored(), "nothing was sent before her tap").toBe("0");
     await kept.getByRole("button", { name: "Speichern" }).click();
     await expect.poll(stored, { timeout: 20_000 }).toBe("1");
+  });
+});
+
+// FIELD-DEGRADE-1-F1 part 3 (ADR-279 points 9 to 11): UXR-484 (where the focus goes after a good «Erneut laden»), UXR-485
+// (the line «erneut versucht» only for her tap, on its day) and UXR-486 (the hint list alone behaves like the box).
+// `my_covers` fails by a revoked EXECUTE (42501), so the box stands; another list than the follow-ups, so «Zu erledigen» stays.
+const TRIED_AGAIN = /Um \d{2}:\d{2} erneut versucht: Das fehlt weiterhin\./;
+const anyBox = (page: Page) => page.getByTestId("field-not-loaded").or(page.getByTestId("visit-alerts-unavailable"));
+/** UXR-484: the first link under «Zu erledigen», otherwise her first visit. */
+async function backTarget(page: Page): Promise<Locator> {
+  const links = page.getByTestId("todo-links").getByRole("link");
+  return (await links.count()) > 0 ? links.first() : page.getByRole("list", { name: "Einsätze" }).getByRole("article").first();
+}
+
+test.describe("FIELD-DEGRADE-1-F1: after «Erneut laden» (390 px)", () => {
+  test.afterAll(() => {
+    restoreCovers();
+    restoreFollowups();
+  });
+
+  test("UXR-484: back after her tap, with a link under «Zu erledigen»: the focus goes to that link", async ({ page }) => {
+    test.setTimeout(150_000);
+    const { name, client } = seedCase(`F${Date.now().toString(36)}`);
+    await openField(page);
+    await endNotCompleted(page, name, client);
+    breakCovers();
+    try {
+      await page.reload();
+      await expect(page.getByTestId("hydration-gate")).toHaveAttribute("data-hydrated", "true");
+      await expect(page.getByTestId("todo-links").getByRole("link", { name: /Entscheid offen/ }), "the fixture: a link under «Zu erledigen»").toHaveCount(1);
+      await page.getByTestId("field-not-loaded").getByRole("button", { name: "Erneut laden" }).click();
+      await expect(page.getByTestId("field-not-loaded").getByRole("status")).toContainText(TRIED_AGAIN);
+    } finally {
+      restoreCovers();
+    }
+    await page.getByTestId("field-not-loaded").getByRole("button", { name: "Erneut laden" }).click();
+    await expect(page.getByTestId("field-not-loaded")).toHaveCount(0, { timeout: 20_000 });
+    const link = page.getByTestId("todo-links").getByRole("link").first();
+    await expect(link).toBeFocused();
+    await expect(link).toBeInViewport();
+  });
+
+  test("UXR-484: she scrolls on while «Erneut laden» reads: the page does not move when the box goes", async ({ page }) => {
+    test.setTimeout(150_000);
+    const { name } = seedCase(`S${Date.now().toString(36)}`);
+    await openField(page);
+    await page.setViewportSize({ width: 390, height: 520 });
+    breakCovers();
+    let restored = false;
+    try {
+      await page.reload();
+      await expect(page.getByTestId("hydration-gate")).toHaveAttribute("data-hydrated", "true");
+      // The read after her tap answers 3 s late, so that she can scroll meanwhile.
+      await page.route((url) => url.pathname === "/field", async (route) => {
+        if (route.request().headers()["rsc"] === "1") await new Promise((r) => setTimeout(r, 3_000));
+        await route.continue();
+      });
+      restoreCovers();
+      restored = true;
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.getByTestId("field-not-loaded").getByRole("button", { name: "Erneut laden" }).click();
+      await page.mouse.move(195, 300);
+      await page.mouse.wheel(0, 240);
+      await expect.poll(() => page.evaluate(() => window.scrollY), { message: "the fixture: she scrolled" }).toBeGreaterThan(0);
+      const card = otherOf(page, name);
+      const before = (await card.boundingBox())!.y;
+      await expect(page.getByTestId("field-not-loaded")).toHaveCount(0, { timeout: 20_000 });
+      await expect(await backTarget(page)).toBeFocused();
+      const after = (await card.boundingBox())!.y;
+      expect(Math.abs(after - before), `her visit stood at ${before} px and stands at ${after} px`).toBeLessThanOrEqual(4);
+    } finally {
+      await page.unroute((url) => url.pathname === "/field").catch(() => undefined);
+      if (!restored) restoreCovers();
+    }
+  });
+
+  test("UXR-485: the line «erneut versucht» is for her tap only: on «Folgetag» it is gone", async ({ page }) => {
+    test.setTimeout(120_000);
+    seedCase(`D${Date.now().toString(36)}`);
+    await openField(page);
+    breakCovers();
+    try {
+      await page.reload();
+      await expect(page.getByTestId("hydration-gate")).toHaveAttribute("data-hydrated", "true");
+      const box = page.getByTestId("field-not-loaded");
+      await expect(box.getByRole("status")).not.toContainText("erneut versucht");
+      await box.getByRole("button", { name: "Erneut laden" }).click();
+      await expect(box.getByRole("status")).toContainText(TRIED_AGAIN);
+      await page.getByRole("navigation", { name: "Tag wechseln" }).getByRole("link", { name: /Folgetag/ }).click();
+      await expect(page).toHaveURL(/datum=/);
+      await expect(box.getByRole("status"), "the covers are missing on the next day as well").toContainText("Übernahmen im Netzwerk");
+      await expect(box.getByRole("status"), "no tap on this day").not.toContainText("erneut versucht");
+    } finally {
+      restoreCovers();
+    }
+  });
+
+  test("UXR-486: only the hint list fails: a failed second try says so with the time and keeps the focus; back: the focus as in UXR-484", async ({ page }) => {
+    test.setTimeout(120_000);
+    seedCase(`H${Date.now().toString(36)}`);
+    await openField(page);
+    breakFollowups();
+    try {
+      await page.reload();
+      await expect(page.getByTestId("hydration-gate")).toHaveAttribute("data-hydrated", "true");
+      const notice = page.getByTestId("visit-alerts-unavailable");
+      await expect(notice, "the fixture: only the hint list is missing").toHaveCount(1);
+      await expect(page.getByTestId("field-not-loaded")).toHaveCount(0);
+      const again = notice.getByRole("button", { name: "Erneut laden" });
+      await again.click();
+      await expect(notice.getByRole("status")).toContainText(TRIED_AGAIN);
+      await expect(again).toBeFocused();
+    } finally {
+      restoreFollowups();
+    }
+    await page.getByTestId("visit-alerts-unavailable").getByRole("button", { name: "Erneut laden" }).click();
+    await expect(anyBox(page)).toHaveCount(0, { timeout: 20_000 });
+    const target = await backTarget(page);
+    await expect(target).toBeFocused();
+    await expect(target).toBeInViewport();
   });
 });

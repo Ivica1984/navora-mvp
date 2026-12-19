@@ -5961,4 +5961,11 @@ Number: ADR-277 is SMK-GO-ON (#2826, not merged).
 
 **Tests, part 2.** `tests/unit/field-degrade1-f1.test.ts` (cover sentence only when the covers are missing; the dropped sentence; the box name and the unchanged heading); `tests/unit/field-degrade1b.test.ts` (box name); `tests/e2e/field-degrade.spec.ts` (CGR-402 with `my_covers` failing and with only other lists failing; UXR-483 at 390 and 320 px with every list failing: «Erneut laden» ends above the tab bar, no sideways scroll).
 
+**Decision, part 3 (the read after her tap; `eng` 2026-12-19 11:09 run).**
+9. UXR-485: `FieldNotLoaded` keeps her tap (`ReadAgainTap`: render marker, what was missing, the day) and the marker of the first read after it (`answer`). The line «Um hh:mm erneut versucht: Das fehlt weiterhin.» stands only while that answering read is on screen, on the day of the tap, and only when something missing at her tap is still missing (`triedAgainLine`, pure). A later carried read, another day, or a list that failed for the first time shows no line.
+10. UXR-484 (replaces the focus of UXR-482; `APPEARS_AT` removed): back after her tap (the answering read has nothing missing), the focus goes to the first link under «Zu erledigen», otherwise to her first visit (`BACK_FOCUS_AT`), and only when the focus fell to the page. If she scrolled after her tap (wheel, touch or a scroll key, seen as input events, because the box that leaves above her shifts `scrollY` by itself), the target gets the focus without scrolling. A carried read that is not the answer to her tap moves nothing.
+11. UXR-486: the hint list alone keeps the notice of PERF1 and gets her tap (`onTap`) and the same line; its button is `aria-disabled` while it reads (was `disabled`, which threw the focus to the page). /team passes neither and looks as before.
+
+**Tests, part 3.** `tests/unit/field-degrade1-f1.test.ts` (the line only for the answering read, the day and what was missing at the tap; focus targets; sources of the hint notice); `tests/e2e/field-degrade.spec.ts` (UXR-482 case now expects her first visit); `tests/e2e/field-degrade-1-f1.spec.ts` (UXR-484 with a link, and with her own scroll while a delayed read answers; UXR-485 «Folgetag»; UXR-486 failed again and back).
+
 **Way back.** Revert the commits. **AI label:** no model; a fixed display rule.
