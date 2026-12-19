@@ -11,7 +11,10 @@
 //   4. A held copy comes back only to the same form of the same visit for the same person: all three are in its key.
 //   5. A held copy of this day whose form does not exist any more (visit gone, facts signed) is deleted, and the page says
 //      which field it was. Its text is never shown elsewhere and never sent.
-//   6. Sign-out, or another person, deletes everything (`clear`).
+//   6. Sign-out, or another person, deletes everything (`clear`, `belongsTo`).
+//   7. SIGNED-OUT-SAID (ADR-278): when her session ends elsewhere, the protected pages close and what she typed is held
+//      in this tab, for her alone: it comes back after she signs in again as the same person in the same tab. /login
+//      names its field and visit time (`openFields`), never the text. Her own sign-out and another person delete it.
 // Nothing here sends anything.
 
 export type UnsentValues = Readonly<Record<string, unknown>>;
@@ -63,12 +66,23 @@ export function createUnsentText(later: (run: () => void) => void = queueMicrota
   let lost: readonly LostText[] = NONE;
   let shown: { person: string; day: string } | null = null;
   let waiting: readonly WaitingText[] = NONE_WAITING;
+  let openList: readonly LostText[] = NONE;
+  /** SIGNED-OUT-SAID: the person this tab's text belongs to, kept while no protected page is open (on /login). */
+  let person: string | null = null;
   const changed = () => {
+    const nextOpen = [...entries.values()].map(told);
+    if (JSON.stringify(nextOpen) !== JSON.stringify(openList)) openList = nextOpen.length === 0 ? NONE : nextOpen;
     const next = shown === null ? [] : [...entries.values()]
       .filter((entry) => entry.held && entry.at.person === shown?.person && entry.at.day !== shown.day)
       .map((entry) => ({ ...told(entry), day: entry.at.day }));
     if (JSON.stringify(next) !== JSON.stringify(waiting)) waiting = next;
     for (const listener of [...listeners]) listener();
+  };
+  const clearAll = (): void => {
+    if (entries.size === 0 && lost.length === 0) return;
+    entries.clear();
+    lost = NONE;
+    changed();
   };
   const drop = (key: string) => {
     if (entries.delete(key)) changed();
@@ -192,6 +206,18 @@ export function createUnsentText(later: (run: () => void) => void = queueMicrota
     any: (): boolean => entries.size > 0,
     /** FIELD-NO-NET: its fields, for the warning before she leaves. Never the text. */
     open: (): readonly LostText[] => [...entries.values()].map(told),
+    /** SIGNED-OUT-SAID: the same, as a stable snapshot for a screen (/login). Never the text. */
+    openFields: (): readonly LostText[] => openList,
+
+    /**
+     * SIGNED-OUT-SAID: the protected pages say whose session this tab has. Another person than the one before deletes
+     * everything, also lost and held text, before her pages take anything. The first person of the tab deletes nothing.
+     */
+    belongsTo(next: string): void {
+      const change = ownerChange(person, next);
+      person = change.known;
+      if (change.clear) clearAll();
+    },
 
     /** The page of `day` is complete: what is still held for this day has no form any more. */
     settle(person: string, day: string): void {
@@ -233,13 +259,23 @@ export function createUnsentText(later: (run: () => void) => void = queueMicrota
       return entry !== undefined && !entry.held && !entry.restored && entry.state === "unsure";
     },
 
-    clear(): void {
-      if (entries.size === 0 && lost.length === 0) return;
-      entries.clear();
-      lost = NONE;
-      changed();
+    /** Deletes everything. Her own sign-out also forgets whose text it was. */
+    signOut(): void {
+      person = null;
+      clearAll();
     },
+
+    clear: clearAll,
   };
+}
+
+/**
+ * SIGNED-OUT-SAID (ADR-278): who the text belongs to, as the protected layout says it. `person` null: not known right now
+ * (the sign-in service did not answer); that changes nothing. Another person, once known, deletes everything.
+ */
+export function ownerChange(known: string | null, person: string | null): { clear: boolean; known: string | null } {
+  if (person === null) return { clear: false, known };
+  return { clear: known !== null && known !== person, known: person };
 }
 
 export type UnsentTextStore = ReturnType<typeof createUnsentText>;

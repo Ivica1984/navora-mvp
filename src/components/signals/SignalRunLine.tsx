@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { SIGNALS_RETRY_LABEL } from "@/features/signals/banner-state";
 import { loadCounts, oneRead, readCounts, readSignalRunState, type Shown } from "@/features/signals/signal-reads";
 import { SIGNAL_POLL_MS } from "@/features/signals/rules";
+import { useLeaveSignedOut } from "@/lib/ui/leave-signed-out";
 import { RUN_STATE_RETRY_NAME, teamRunLine, type TeamRunLine, type TeamRunState } from "@/features/signals/run-health";
 
 // SIG-RUN-HEALTH (A5–A7; UXR-395 P-3, P-4): the team's own evaluator line on /team. It stands inside «Sicherheitssignale»
@@ -21,11 +22,15 @@ export function useSignalRunState(initial: TeamRunState[] | null, renderedAt: nu
     shown: { readAt: loadReadAt, loadedAt: performance.now() },
   }));
   const [retrying, setRetrying] = useState(false);
-  const [stateRead] = useState(() => oneRead(readSignalRunState, (answer, askedAt) => setHeld((h) => {
-    if (!readCounts(h.shown, askedAt, answer)) return h;
-    if (!answer.ok) return { ...h, rows: null };
-    return { rows: answer.rows, shown: { ...h.shown, readAt: answer.readAt } };
-  })));
+  const leaveSignedOut = useLeaveSignedOut(); // SIGNED-OUT-SAID (ADR-278)
+  const [stateRead] = useState(() => oneRead(readSignalRunState, (answer, askedAt) => {
+    if (!answer.ok && answer.signedOut) leaveSignedOut();
+    setHeld((h) => {
+      if (!readCounts(h.shown, askedAt, answer)) return h;
+      if (!answer.ok) return { ...h, rows: null };
+      return { rows: answer.rows, shown: { ...h.shown, readAt: answer.readAt } };
+    });
+  }));
 
   const [seen, setSeen] = useState(initial);
   if (initial !== seen) {

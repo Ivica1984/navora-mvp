@@ -5,12 +5,14 @@ import { SIGN_OUT_UNCONFIRMED_COOKIE } from "@/lib/auth/sign-out-rules";
 import { getOptionalUser } from "@/lib/auth/session";
 import { getHomePath } from "@/lib/auth/home";
 import { PRODUCT_NAME } from "@/lib/brand";
+import { SIGNED_OUT_MARK } from "@/lib/auth/paths";
+import SignedOutWords from "./signed-out-words";
 import LoginForm from "./login-form";
 
 // UX1-15, UX1-16 (ADR-105): one sign-in page for every role, one column with the sign-in card. UX1-16 widened (uxa
 // UXR-17, PO 2026-10-28 02:10): the explanatory panel is gone and nothing replaces it (a nurse cannot act on it).
 // Sign-in logic, session check and redirect are unchanged.
-export default async function LoginPage() {
+export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   // Already signed in: go straight to the app.
   if (await getOptionalUser()) {
     redirect(await getHomePath());
@@ -18,6 +20,8 @@ export default async function LoginPage() {
   // SIGN-IN-WAIT-F1 (ADR-275): set by /auth/sign-out for two minutes, only when Supabase did not confirm the end of her
   // session on the server. This device is signed out in any case.
   const unconfirmed = (await cookies()).get(SIGN_OUT_UNCONFIRMED_COOKIE)?.value === "1";
+  // SIGNED-OUT-SAID (ADR-278): her session ended elsewhere. The mark only chooses words; it grants nothing.
+  const signedOut = (await searchParams)[SIGNED_OUT_MARK] === "1";
 
   return (
     <main className="min-h-screen bg-[#f4f7f4] text-[#153328]">
@@ -34,6 +38,8 @@ export default async function LoginPage() {
               {SIGN_OUT_UNCONFIRMED_LINE}
             </p>
           )}
+
+          <SignedOutWords signedOut={signedOut} />
 
           <LoginForm />
         </div>

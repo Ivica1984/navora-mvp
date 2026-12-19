@@ -232,10 +232,34 @@ export function UnsentWaitingNotice() {
 }
 
 /**
- * In the protected layout: it goes when she signs out (or her access ends), and its `person` changes when another person
- * signs in. Both delete everything that was typed.
+ * In the protected layout. Its `person` says whose session this tab has: another person than the one before deletes
+ * everything, before her pages paint (a layout effect; held text is keyed by person, so no form of hers ever took it).
+ * `person` null means «not known right now» (the sign-in service did not answer): that deletes nothing.
+ *
+ * SIGNED-OUT-SAID (ADR-278): when the protected pages close (her session ended elsewhere, the way to /login), what she
+ * typed is held in this tab, for her alone, and comes back after she signs in again as the same person. Her own
+ * «Abmelden» deletes it before the request is sent (`forgetOnSignOut`); a reload or a closed tab empties the memory.
  */
-export function ForgetUnsentText({ person }: { person: string }) {
-  useEffect(() => () => unsentText.clear(), [person]);
+export function ForgetUnsentText({ person }: { person: string | null }) {
+  useLayoutEffect(() => {
+    if (person) unsentText.belongsTo(person);
+  }, [person]);
+  useEffect(() => () => unsentText.holdAll(), []);
+  return null;
+}
+
+/** Her own «Abmelden» (menu, /start, «Zugang beendet»): what she typed goes before the request is sent. */
+export function forgetOnSignOut(): void {
+  unsentText.signOut();
+}
+
+/**
+ * The «Zugang beendet» screen (LEAVE1-6): her access has ended, so nothing she typed is kept for later (conservative
+ * default of SIGNED-OUT-SAID A3 until `lca` answers #2806).
+ */
+export function ForgetUnsentTextNow() {
+  useLayoutEffect(() => {
+    unsentText.signOut();
+  }, []);
   return null;
 }
