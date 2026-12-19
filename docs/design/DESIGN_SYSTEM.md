@@ -267,6 +267,7 @@ Status: the principle is binding from 2026-10-27. On `/field` it is PLANNED in U
 
 ## Change log
 
+- 2026-12-19 18:41 CET (`uxa`): version 182. §4 «A view that could not be refreshed»: the line after a failed «Erneut laden» («Um hh:mm erneut versucht: …»), placed after the button inside the live notice, and the busy button with `aria-disabled` + `aria-busy` are PLANNED on #2850 (gate clear; UXR-490 met). UXR-498 is OPEN. No token change.
 - 2026-12-19 14:45 CET (`uxa`): version 181. §4 «A view that could not be refreshed»: kept rows and box order PLANNED on #2842 (gate clear); UXR-496, UXR-497 OPEN. No token change.
 - 2026-12-19 05:40 CET (`uxa`): version 180. §4 «A page whose sign-in has ended»: PLANNED on #2833 (gate clear; UXR-488, UXR-489 met); UXR-494 and UXR-495 OPEN. No token change.
 - 2026-12-17 23:58 CET (`uxa`): version 179. §4 new rule «A page whose sign-in has ended» (PROPOSED; gate QUEUE-READ #2801; UXR-488, UXR-489 OPEN). No token change.
