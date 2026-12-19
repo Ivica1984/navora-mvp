@@ -87,3 +87,25 @@ for (const width of [390, 1440]) {
     await expect(status(page).getByRole("button", { name: "Pausieren" })).toBeVisible();
   });
 }
+
+// UXR-473, «no sideways scroll at 320 px» (brief, acceptance): both forms open and fit the narrowest width. Only the forms are
+// measured: the rest of /team at 320 px belongs to TEAM-WIDTH-390-F2 (UXR-471, UXR-472), outside this package.
+test("at 320 px «Fall pausieren» and «Fall abschliessen» fit the width", async ({ page }) => {
+  await signIn(page, 320);
+  await page.goto("/team");
+  await expect(status(page).getByRole("button", { name: "Pausieren" })).toBeVisible();
+  for (const [button, name] of [["Pausieren", "Fall pausieren"], ["Fall abschliessen", "Fall abschliessen"]] as const) {
+    await status(page).getByRole("button", { name: button }).click();
+    const form = status(page).getByRole("form", { name });
+    await expect(form).toBeVisible();
+    const overflow = await form.evaluate((f) => {
+      const parts = [f, ...Array.from(f.querySelectorAll("select, input, button, p, label"))];
+      return parts
+        .map((el) => ({ tag: el.tagName, r: el.getBoundingClientRect(), inner: el.scrollWidth - el.clientWidth }))
+        .filter(({ r, inner }) => r.left < 0 || r.right > window.innerWidth || inner > 0)
+        .map(({ tag, r, inner }) => `${tag} ${Math.round(r.left)}–${Math.round(r.right)} (+${inner})`);
+    });
+    expect(overflow, `${name}: nothing wider than 320 px`).toEqual([]);
+    await form.getByRole("button", { name: "Abbrechen" }).click();
+  }
+});
