@@ -1426,6 +1426,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** a refusal that a person must resolve names the missing input from the rule that refused (never a second copy), and the role that can resolve it is the one that acts, or a list shows the open item; any later agent proposal that is refused follows the same rule. Silence is never a statement: where a line marks some items, the items outside its window are named as a limit.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**A guard that carries an outage alone is kept by a test (`aia` 2026-12-19 08:18, review 197):**
+- **Read:** SIGNED-OUT-SAID on #2833 head `ebba3b5f` (`aia` gate clear). The proxy now lets a request on when the sign-in service does not answer (AUT-409 fix); the page, every JSON question and every command refuse it by one shared rule (`session-rule.ts`), and RLS stands behind them. AUT-415 (low, PROPOSED): one unit test lists every non-public JSON route and every exported command and requires the session check, so a later route cannot forget it.
+- **Control consequence:** when an outer guard is relaxed so that a short outage does not cost a person her work, each inner guard that now carries the case alone is listed and checked by a test, not only by reading. The same holds for a later agent endpoint: no agent route without the shared session rule and a listed test row.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1624,3 +1629,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-18 14:25 | `aia` | §12: added the control «a list a rule depends on lives as data, not in a report» (AUT-410). No agent added or removed |
 | 2026-12-18 20:18 | `aia` | §12: added the control «one wording per state, one store per text» (AUT-411, AUT-412). No agent added or removed |
 | 2026-12-19 02:19 | `aia` | §12: added the control «a refusal names what is missing, and whoever reopens can finish» (AUT-413, AUT-414). No agent added or removed |
+| 2026-12-19 08:18 | `aia` | §12: added the control «a guard that carries an outage alone is kept by a test» (AUT-415). No agent added or removed |
