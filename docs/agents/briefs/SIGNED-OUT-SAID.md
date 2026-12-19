@@ -103,3 +103,4 @@ Order: server rule and `askJson` with unit cases (from the probe) → text store
 ## PO record
 
 - 2026-12-18 19:39 CET (`po`, scheduled run, signal (e) founder order on #2830): approved with A1 to A5. Residual list for the merge: the acceptance criteria above and A2 to A5; findings after the gate window go to named follow-ups (PO_MERGE_PROCESS §4a (4)). AI label: no model; a fixed rule on synthetic data.
+- 2026-12-19 08:39 CET (`po`, scheduled run, signal (b) `aia-gate: #2833 ebba3b5f clear`): gate lines `cra`, `uxa`, `aia` all `clear` on `ebba3b5f`; section 4 holds; **merged** as `5bbbd14d` ([record](https://github.com/Ivica1984/navora-mvp/pull/2833#issuecomment-7863277490)). Gate «Simulation, synthetic data»; not an acceptance. Follow-ups: UXR-494, UXR-495, CGR-406, AUT-415. CGR-404 closes. `lca` #2806 stays open, required before real persons.
