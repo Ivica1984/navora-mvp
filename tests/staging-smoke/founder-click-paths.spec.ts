@@ -2943,33 +2943,68 @@ test("path 22: the home lead reads the overview, opens a station, a shift and th
 // in as `pflegeNord` and before the station paths, which stay last (STG-SMK-PRE); tests/unit/smk-order.test.ts holds
 // both. A red path 27 leaves at most the station paths to the rerun. The next run signs in afresh. No day window. The Supabase answer is not asserted: if the staging database stalls, the route gives up after 1.5 s and
 // /login names it; that is the agreed behaviour, logged as `[smoke-action]`, never a silent pass of the sign-out itself.
-test("path 27: the nurse opens /start and taps «Abmelden»: the app accepts it, /login opens, and her day no longer opens (390 px)", async ({ page }) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await signIn(page, "pflegeNord");
-  await gotoChecked(page, "/start");
-  const notice = page.getByTestId("start-not-loaded");
-  // UXR-464: the heading takes the focus after a full load; it also tells that the page's script has loaded, so the
-  // tap below goes through the page's own request (the path that never waits behind «Erneut laden»).
-  await expect(notice.getByRole("heading", { level: 1, name: "Die Anmeldung hat funktioniert." }), "path 27: heading focused").toBeFocused();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+//
+// SIGNED-OUT-SAID (brief docs/agents/briefs/SIGNED-OUT-SAID.md, A5; ADR-278): the same sign-out is the «session ended
+// elsewhere» of her other device. Before the tap, a second browser (its own cookies, 390 px) signs in as `pflegeNord` and
+// opens /field. When the end on the server is confirmed, that second browser must show /login with «Du bist abgemeldet»
+// within 60 s (one signal poll), the heading focused, and no visit card. When it is not confirmed (the database stalled),
+// the log says so and the second half is not claimed. No extra sign-out: the one of path 27 is the end it watches. The
+// «not available» half (the sign-in service gives no answer) cannot be caused on staging without a fault switch, which
+// A5 rules out; the e2e case covers it.
+test("path 27: the nurse opens /start and taps «Abmelden»: the app accepts it, /login opens, and her day no longer opens (390 px)", async ({ page, browser }) => {
+  test.setTimeout(180_000);
+  // Her other device: its own browser context, so its own cookies (and its own session on the server).
+  const other = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const elsewhere = await other.newPage();
+  try {
+    await signIn(elsewhere, "pflegeNord");
+    await gotoChecked(elsewhere, "/field");
+    expect(new URL(elsewhere.url()).pathname, "path 27: her other device has her day open").toBe("/field");
+    await expect(elsewhere.getByTestId("hydration-gate")).toHaveAttribute("data-hydrated", "true");
 
-  const answered = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/auth/sign-out", { timeout: ACTION_BUDGET_MS });
-  const button = notice.getByRole("button", { name: "Abmelden", exact: true });
-  const tapped = Date.now();
-  await button.click(); // waits for its own answer above (R6), not for a text
-  const answer = await answered;
-  console.log(`[smoke-action] path 27: /auth/sign-out answered ${answer.status()} after ${Date.now() - tapped} ms (run at ${zurichWallNow()} Zurich)`);
-  expect(answer.status(), "path 27: the route accepts the request of our own site behind Render's proxy").toBe(200);
-  console.log(path27SignOutScopeLine("pflegeNord"));
-  await waitForURLChecked(page, (url) => url.pathname === "/login");
-  await expect(page.getByRole("button", { name: "Anmelden" })).toBeVisible();
-  const unconfirmed = await page.getByTestId("sign-out-unconfirmed").count();
-  console.log(`[smoke-action] path 27: end of the session on the server ${unconfirmed > 0 ? "NOT confirmed (line shown on /login)" : "confirmed"}`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, "pflegeNord");
+    await gotoChecked(page, "/start");
+    const notice = page.getByTestId("start-not-loaded");
+    // UXR-464: the heading takes the focus after a full load; it also tells that the page's script has loaded, so the
+    // tap below goes through the page's own request (the path that never waits behind «Erneut laden»).
+    await expect(notice.getByRole("heading", { level: 1, name: "Die Anmeldung hat funktioniert." }), "path 27: heading focused").toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
-  // This device is signed out: her day leads back to the sign-in.
-  await gotoChecked(page, "/field");
-  expect(new URL(page.url()).pathname, "path 27: /field after «Abmelden» leads to /login").toBe("/login");
+    const answered = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/auth/sign-out", { timeout: ACTION_BUDGET_MS });
+    const button = notice.getByRole("button", { name: "Abmelden", exact: true });
+    const tapped = Date.now();
+    await button.click(); // waits for its own answer above (R6), not for a text
+    const answer = await answered;
+    console.log(`[smoke-action] path 27: /auth/sign-out answered ${answer.status()} after ${Date.now() - tapped} ms (run at ${zurichWallNow()} Zurich)`);
+    expect(answer.status(), "path 27: the route accepts the request of our own site behind Render's proxy").toBe(200);
+    console.log(path27SignOutScopeLine("pflegeNord"));
+    await waitForURLChecked(page, (url) => url.pathname === "/login");
+    await expect(page.getByRole("button", { name: "Anmelden" })).toBeVisible();
+    const unconfirmed = await page.getByTestId("sign-out-unconfirmed").count();
+    console.log(`[smoke-action] path 27: end of the session on the server ${unconfirmed > 0 ? "NOT confirmed (line shown on /login)" : "confirmed"}`);
+
+    // This device is signed out: her day leads back to the sign-in.
+    await gotoChecked(page, "/field");
+    expect(new URL(page.url()).pathname, "path 27: /field after «Abmelden» leads to /login").toBe("/login");
+
+    // SIGNED-OUT-SAID: her other device learns it within one signal poll and says so on /login.
+    if (unconfirmed > 0) {
+      console.log("[smoke-action] path 27: signed-out words on the other device NOT checked (the end on the server was not confirmed)");
+      return;
+    }
+    const noticed = Date.now();
+    await expect.poll(() => new URL(elsewhere.url()).pathname, { timeout: 60_000, message: "path 27: the other device within one poll" }).toBe("/login");
+    await waitForURLChecked(elsewhere, (url) => url.pathname === "/login");
+    console.log(`[smoke-action] path 27: the other device left /field for /login after ${Date.now() - noticed} ms`);
+    const heading = elsewhere.getByRole("heading", { name: "Du bist abgemeldet" });
+    await expect(heading, "path 27: /login on the other device says she is signed out").toBeVisible();
+    await expect(heading, "path 27: the heading has the focus").toBeFocused();
+    await expect(elsewhere.getByRole("article"), "path 27: no visit card on /login").toHaveCount(0);
+    expect(await elsewhere.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  } finally {
+    await other.close();
+  }
 });
 
 // HEIM-ACL paths 19–21 (founder decision FE-148, brief docs/agents/briefs/HEIM-ACL.md criterion 10): one path per new
