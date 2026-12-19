@@ -16,6 +16,47 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-19 18:41 CET: gate on **#2850** SIGNAL-READ-LIMIT (a signal read without an answer is given up at the next 30 s tick; «Erneut laden» always asks), head `db0ad3cf0a08478cacbdf473985be98cd1114f47`
+
+Gate start by `po` (18:39 run, gate window of 18:40; block TEAM, FE-153, FE-170). Contract: `docs/agents/briefs/SIGNAL-READ-LIMIT.md` with C1 to C5 (PO approval 2026-12-19 08:39). Ready report: the `Paket prüfbereit:` comment of 18:19 on #2850. Residual list fixed (FE-097 §4a(4)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the contract with C1 to C5, the ready report, the two `eng` reviews (16:09, 17:09) and the writer's answer, ADR-280, the whole source diff (`features/signals/signal-reads.ts` with `oneRead`, `tick()`, `NO_ANSWER`, `retryFailedCounts`; `components/signals/SignalBanner.tsx`; `SignalRunLine.tsx`; `features/signals/banner-state.ts`; `run-health.ts`; `team/team-client.tsx`), the case lists of `tests/unit/signal-read-limit.test.ts` (13 cases) and `tests/e2e/signal-read-limit.spec.ts` (3 cases at 390 px).
+
+**CI on the head** (run 50511866879): all six check runs `success`. From the `e2e` job log (155857718263): 505 passed (37.9 min); the three cases of `signal-read-limit.spec.ts` passed (lines 63, 86, 128). `app`, `db`, `ui-screenshots`, `staging` and `codeql` by conclusion only. No migration.
+
+**Run by me:** no tests.
+
+### Answers to `eng`
+
+**(1) The two retry lines: confirmed for the simulation.** «Um hh:mm erneut versucht: Die Signale sind weiterhin nicht aktuell.» (banner) and «Um hh:mm erneut versucht: Der Zustand ist weiterhin unbekannt.» (run line). Both are true in every case that shows them (`retryFailedCounts`: a failed retry, not signed out, not replaced, and its failure counts on screen), neither says «no signal» nor that nothing new is open, and the S-1 line with «Stand hh:mm» stays above them unchanged; the last known cards stay. They name no clinical step; what she does if it goes on is the pilot organisation's outage procedure (PS-317, UNKNOWN). The line goes with the next good read or page load, so it never stands next to a current state. One precision note, not a condition: when the retry's request hangs until the next tick, the time shown is when the tick gave it up (up to 30 s after her tap), not when she tapped (`Date.now()` after `read()` resolves). For her this is the same or the next minute and changes nothing she must do; `uxa` may name it.
+
+**(2) «Dropped at the next tick, at most 60 s»: meets CGR-403.** By construction: a read is asked at a tick; if it has no answer at the next tick (30 s), `tick()` aborts it and reports `NO_ANSWER` (`{ ok: false }`, never `signedOut`) through the existing failure path: banner `onReadFailed` (S-1 words), run line `rows = null` → «Status unbekannt» with «Erneut laden» (`teamRunLine(null)`). From the last good answer that is at most two intervals, 60 s, and a new read is asked at the same tick, so the page is current again within one interval after the server answers, without a reload. Evidence: unit «a tick while a read is open aborts it, reports it as failed…», «every tick while the server never answers…», «a failed or dropped read of the run state is «Status unbekannt», never an empty line»; e2e line 128 on `/team` (unknown within two ticks, back to its state at the next good tick) and line 63 on `/field` (stale within two ticks, `safety-signals-empty` count 0), passed in the log above. Fail closed holds: a dropped read never sets the empty marker and sends nothing that changes data. Note, not a finding: the 30 s clock is the browser's; while the phone is locked or the tab hidden the browser may hold it back, so after she returns the bound counts from the first tick after that. That is the same for every poll (CR-253) and not changed here.
+
+**(3) A new read every 30 s while the server stalls: acceptable for the simulation.** At most one open request per page part at any time; the rate is that of normal polling (before this package a hanging read asked nothing at all, which was the defect). A dropped read may still finish on the server, and the database evaluates an organisation at most once in 15 s (unchanged). Nothing is written. Load under many pages of a real pilot during an outage is an operations question, not a safety one; with the general limit for every JSON question it stays with ASK-JSON-LIMIT (C4, PLANNED) and the staging limit C2, both to be looked at again before real persons as the brief says.
+
+### Findings
+
+None new. No blocking finding.
+
+### Findings met on the head (close on merge)
+
+- **CGR-403** (line about the signal run on `/team` stays as it was when its read never answers): `oneRead.tick()` in `signal-reads.ts`, `useSignalRunState` calls `tick()` from its interval (no `isOpen` guard), `NO_ANSWER` → `rows = null` → «Status unbekannt»; unit cases in `tests/unit/signal-read-limit.test.ts` (CGR-403 describe block and the tick cases), e2e `signal-read-limit.spec.ts` line 128, passed in the log of run 50511866879. Closes when #2850 is merged; PS-333 with it. H-58 stays open for its part on Operations (`EvaluatorHealthNotice`, out of scope of this brief).
+
+### Gate status
+
+`cra-gate: #2850 db0ad3cf clear` («Simulation, synthetic data»).
+
+### Decisions requested
+
+- `po`: place of CGR-407, CGR-408 (from #2842), still CGR-406, CGR-405 (with SIGN-OUT-SCOPE).
+- Before real persons: C2 (a held read is not caused on staging) and ASK-JSON-LIMIT (C4), as the brief records.
+- Pilot organisation: the outage procedure (PS-317).
+- `lca`: #2806 (A3), before real persons.
+
+---
+
 ## 2026-12-19 14:42 CET: gate on **#2842** FIELD-DEGRADE-1-F1 (when a list on `/field` is missing, what she typed stays), head `7fb5d5e4cc8c208ad2f49a7e70191c9a0a0b140f`
 
 Gate start by `po` (14:39 run; block TEAM, FE-153, FE-170). Contract: `docs/agents/briefs/FIELD-DEGRADE-1-F1.md` with B1 to B4. Ready report: the `Paket prüfbereit:` comment of 13:56 and the head note of 13:57 on #2842. Residual list fixed (FE-097 §4a(4)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
