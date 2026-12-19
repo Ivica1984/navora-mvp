@@ -44,27 +44,27 @@ for (const width of [390, 1440]) {
     // «Fall pausieren»: «Anderer Grund» without a note is refused in the form.
     await status(page).getByRole("button", { name: "Pausieren" }).click();
     const pause = status(page).getByRole("form", { name: "Fall pausieren" });
-    await pause.getByLabel("Grund").selectOption("other");
+    await pause.getByRole("combobox", { name: /^Grund/ }).selectOption("other");
     await pause.getByLabel("Voraussichtliches Ende (optional)").fill(day(5));
     await pause.getByRole("button", { name: "Pausieren" }).click();
     await expect(status(page).getByTestId("command-error")).toContainText("Anderer Grund");
-    await expect(pause.getByLabel("Grund")).toHaveValue("other");
+    await expect(pause.getByRole("combobox", { name: /^Grund/ })).toHaveValue("other");
     await expect(pause.getByLabel("Voraussichtliches Ende (optional)")).toHaveValue(day(5));
 
     // A refusal of the server (an end in the past) keeps reason, date and note too.
-    await pause.getByLabel("Grund").selectOption("hospital_stay");
+    await pause.getByRole("combobox", { name: /^Grund/ }).selectOption("hospital_stay");
     await pause.getByLabel("Voraussichtliches Ende (optional)").fill(day(-1));
     await pause.getByLabel("Notiz (bei «Anderer Grund» nötig)").fill("Synthetische Notiz");
     await pause.getByRole("button", { name: "Pausieren" }).click();
     await expect(status(page).getByTestId("command-error")).toBeVisible();
     await expect(status(page).getByTestId("case-paused")).toHaveCount(0);
-    await expect(pause.getByLabel("Grund")).toHaveValue("hospital_stay");
+    await expect(pause.getByRole("combobox", { name: /^Grund/ })).toHaveValue("hospital_stay");
     await expect(pause.getByLabel("Voraussichtliches Ende (optional)")).toHaveValue(day(-1));
     await expect(pause.getByLabel("Notiz (bei «Anderer Grund» nötig)")).toHaveValue("Synthetische Notiz");
     await noSidewaysScroll(page);
     await pause.getByRole("button", { name: "Abbrechen" }).click();
     await status(page).getByRole("button", { name: "Pausieren" }).click();
-    await expect(pause.getByLabel("Grund")).toHaveValue("");
+    await expect(pause.getByRole("combobox", { name: /^Grund/ })).toHaveValue("");
     await expect(pause.getByLabel("Voraussichtliches Ende (optional)")).toHaveValue("");
     await expect(pause.getByLabel("Notiz (bei «Anderer Grund» nötig)")).toHaveValue("");
     await pause.getByRole("button", { name: "Abbrechen" }).click();
@@ -72,16 +72,16 @@ for (const width of [390, 1440]) {
     // «Fall abschliessen»: «Anderer Grund» with a note too short is refused; reason and note stay.
     await status(page).getByRole("button", { name: "Fall abschliessen" }).click();
     const close = status(page).getByRole("form", { name: "Fall abschliessen" });
-    await close.getByLabel("Grund").selectOption("other");
+    await close.getByRole("combobox", { name: /^Grund/ }).selectOption("other");
     await close.getByLabel("Notiz (bei «Anderer Grund» nötig)").fill("ab");
     await close.getByRole("button", { name: "Abschliessen" }).click();
     await expect(status(page).getByTestId("command-error")).toContainText("Anderer Grund");
-    await expect(close.getByLabel("Grund")).toHaveValue("other");
+    await expect(close.getByRole("combobox", { name: /^Grund/ })).toHaveValue("other");
     await expect(close.getByLabel("Notiz (bei «Anderer Grund» nötig)")).toHaveValue("ab");
     await noSidewaysScroll(page);
     await close.getByRole("button", { name: "Abbrechen" }).click();
     await status(page).getByRole("button", { name: "Fall abschliessen" }).click();
-    await expect(close.getByLabel("Grund")).toHaveValue("");
+    await expect(close.getByRole("combobox", { name: /^Grund/ })).toHaveValue("");
     await expect(close.getByLabel("Notiz (bei «Anderer Grund» nötig)")).toHaveValue("");
     await close.getByRole("button", { name: "Abbrechen" }).click();
     await expect(status(page).getByRole("button", { name: "Pausieren" })).toBeVisible();
