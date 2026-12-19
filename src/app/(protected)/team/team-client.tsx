@@ -227,7 +227,7 @@ export default function TeamClient({
 
       <main className="mx-auto grid max-w-xl gap-3 px-4 py-4">
         <SignalBanner initial={signals} onRows={setLiveSignals}
-                      after={run.line && <SignalRunLineView line={run.line} onRetry={() => void run.retry()} retrying={run.retrying} />} />
+                      after={run.line && <SignalRunLineView line={run.line} onRetry={() => void run.retry()} retrying={run.retrying} retryFailed={run.retryFailed} />} />
         {/* PERF1 (CGR-272): where the list would be, on every render while it fails. */}
         {visitAlertsUnavailable ? <HintsUnavailableNotice /> : <VisitAlerts alerts={visitAlerts} openSignals={splitSignals(liveSignals).open} />}
         {/* UXR-450: one box, below the safety signals and the overdue visits, where the first of these lists stands. */}
