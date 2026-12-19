@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 
 // FIELD-DEGRADE-1-F1 (brief docs/agents/briefs/FIELD-DEGRADE-1-F1.md, approved by `po` 2026-12-18 19:39; ADR-279), «Typed
 // text». The first two cases were shown RED on `recovery/main` on the probe #2835 (`eb9ca456`, `ci` 50441970146, e2e:
@@ -101,6 +101,28 @@ async function endNotCompleted(page: Page, name: string, client: string): Promis
   return row;
 }
 
+/**
+ * The second layer of «never sends while its list is missing» (brief, negative case: button disabled AND the server action
+ * not called): the form is submitted by script, past the disabled button, and no server action may leave the page.
+ * Used on the alert note (an `onSubmit` form). The decision form is a React form action, which React resets after any
+ * submit; a scripted submit there would empty her text, so its second layer is not driven this way (follow-up named in
+ * the ready report of #2842).
+ */
+async function forcedSubmitSendsNothing(page: Page, form: Locator): Promise<void> {
+  let actions = 0;
+  const count = (r: Request) => {
+    if (r.method() === "POST" && r.headers()["next-action"]) actions += 1;
+  };
+  page.on("request", count);
+  try {
+    await form.evaluate((f) => (f as HTMLFormElement).requestSubmit());
+    await page.waitForTimeout(1_500);
+  } finally {
+    page.off("request", count);
+  }
+  expect(actions, "no server action is called while the list is missing").toBe(0);
+}
+
 test.describe("FIELD-DEGRADE-1-F1: typed text stays when its list cannot be read (390 px)", () => {
   test.afterAll(() => {
     restoreFollowups();
@@ -199,6 +221,7 @@ test.describe("FIELD-DEGRADE-1-F1: typed text stays when its list cannot be read
       await expect(kept).toContainText(FORM_KEPT);
       // The kept row does not show an earlier value as the current one.
       await expect(firstOf(page, name).getByTestId("alert-access_arrangement").getByTestId("alert-value")).not.toHaveText("nicht erfasst");
+      await forcedSubmitSendsNothing(page, kept);
       expect(stored(), "nothing was sent").toBe("0");
     } finally {
       restoreAlerts();
