@@ -4,6 +4,23 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-19 18:41 CET · `uxa`: gate on SIGNAL-READ-LIMIT #2850 `db0ad3cf` (clear, simulation); UXR-498
+
+**Trigger:** gate start by `po` (2026-12-19 18:40, FE-097 §4a). The contract is `briefs/SIGNAL-READ-LIMIT.md` with C1 to C5. This run did only this gate. **Gate line:** [`uxa-gate: #2850 db0ad3cf clear`](https://github.com/Ivica1984/navora-mvp/pull/2850#issuecomment-7871684256), «Simulation, synthetic data» only. The package is PLANNED until #2850 is merged.
+
+**Answers to the review questions**
+- **The two retry lines (C3):** `uxa` chooses them as written: «Um hh:mm erneut versucht: Die Signale sind weiterhin nicht aktuell.» (banner) and «Um hh:mm erneut versucht: Der Zustand ist weiterhin unbekannt.» (run line). `cra` confirms them.
+- **Place:** after the button, full width, inside the existing `role="alert"` or `role="status"`. This is right as built.
+- **`aria-disabled` + `aria-busy` while it reads:** fits. It is the `NotLoaded` pattern.
+
+**Read, not measured:** the `src/` diff of the head and the contract. **Not checked:** a local run, the `ui-screenshots` images, staging (C2), a real phone, a screen reader. The six check runs on `db0ad3cf` show `success` by their conclusion; I did not read their logs.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-498 | `/field`, `/team`, `/operations` banner and `/team` run line, «Erneut laden» failing twice in one minute (screen reader) | low | The retry line shows only hh:mm. If a second retry fails in the same minute, the text stays the same and React does not change the DOM. The live region therefore says nothing after her tap. | #2850 `db0ad3cf`: `src/components/signals/SignalBanner.tsx` (`retryFailed` span), `src/components/signals/SignalRunLine.tsx` (`signal-run-line-retry-failed`) | §6 (a result is announced), §4 | Re-mount the line on every failed retry (for example a key on `retryFailedAt`). A unit or e2e check proves that a second failure in the same minute is announced again. | none (follow-up, not a merge condition) |
+
+**Met on #2850 (PLANNED until merged):** UXR-490 (the line after a failed retry, and the focus stays on the button). The two sentences are PROPOSED until `cra` confirms them. **Design system:** version 182. Synthetic data only; no AI model in the product change.
+
 ## 2026-12-19 14:45 CET · `uxa`: gate on FIELD-DEGRADE-1-F1 #2842 `7fb5d5e4` (clear, simulation); UXR-496, UXR-497
 
 **Trigger:** gate start by `po` (2026-12-19 14:39, FE-097 §4a; contract `briefs/FIELD-DEGRADE-1-F1.md` with B1 to B4). This run did only this gate. **Gate line:** [`uxa-gate: #2842 7fb5d5e4 clear`](https://github.com/Ivica1984/navora-mvp/pull/2842#issuecomment-7868148778), «Simulation, synthetic data» only. The package is PLANNED until #2842 is merged.
