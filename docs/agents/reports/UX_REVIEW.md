@@ -4,6 +4,27 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-19 14:45 CET · `uxa`: gate on FIELD-DEGRADE-1-F1 #2842 `7fb5d5e4` (clear, simulation); UXR-496, UXR-497
+
+**Trigger:** gate start by `po` (2026-12-19 14:39, FE-097 §4a; contract `briefs/FIELD-DEGRADE-1-F1.md` with B1 to B4). This run did only this gate. **Gate line:** [`uxa-gate: #2842 7fb5d5e4 clear`](https://github.com/Ivica1984/navora-mvp/pull/2842#issuecomment-7868148778), «Simulation, synthetic data» only. The package is PLANNED until #2842 is merged.
+
+**Answers to the review questions**
+- **UXR-483 (B3):** `uxa` chooses the drop of «Das steht auch beim Einsatz.», as built. The card now carries its own box with «Frag im Zweifel im Team nach.» (UXR-487). `cra` confirms the safety content.
+- **«Erneut laden» above the lines:** right for sighted use at 390 and 320 px. For a screen reader the button comes before its reason (UXR-496, follow-up).
+- **Focus after a good reload:** the first link under «Zu erledigen», otherwise the first visit, is the right target. The page does not move after her own scroll.
+- **A kept row resolved by someone else:** a line is needed (UXR-497, follow-up KEPT-ROW-GONE).
+- **A chosen decision without a note:** counts as typed. The select opens on «– bitte wählen –».
+- FOLLOWUP-FORM-RESET (found by `eng`) is supported as a named follow-up with a red e2e first.
+
+**Read, not measured:** the product diff of the head and the contract. **Not checked:** a local run, the `ui-screenshots` images (the download host is blocked here), staging (B2), a real phone, a screen reader. CI run 50486362962 is green by its conclusion (e2e 502 passed as `eng` and `po` report it); I did not read its logs.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-496 | `/field`, box «nicht geladen» with several lists (carer, screen reader) | low | With `buttonFirst`, «Erneut laden» comes before the lines in reading and Tab order. A screen-reader user reaches the button without any word saying what failed. The live region announces only changes. | #2842 `7fb5d5e4`: `src/components/feedback/NotLoaded.tsx:50-51` (button before `role="status"`) | accessibility, focus and names (§6); three questions (§1) | `aria-describedby` on the button = the id of the lines. Component test: with `buttonFirst`, the accessible description of the button contains the first line. | none (low) |
+| UXR-497 | `/field`, a kept decision or alert note whose row was resolved by someone else (carer) | medium | When the list comes back without her row, the row and her typed text go without a word. FIELD-TEXT-KEEP deletes the text of a form that closes while the page stays. This was the same before #2842, which is why it is not a merge condition. | #2842 `7fb5d5e4`: `src/lib/ui/kept-rows.ts` (`keptRows` returns the read list as read); `field/field-client.tsx:197` | a view that could not be refreshed: text that cannot come back is named (§4, v177) | Item KEPT-ROW-GONE: at the place, a line «Das hat inzwischen jemand anders erfasst. Deine Eingabe wurde nicht gespeichert.» (PROPOSED; `cra` confirms). The line names the field and the visit time, never her text, and stays until she dismisses it. e2e: kept text, a second person resolves the row, the list comes back, and the line is there. | none (medium) |
+
+**Met on #2842 (PLANNED until merged):** UXR-483 (the drop, «Zurückgegebene Berichte», «Erneut laden» in the first view), UXR-484, UXR-485, UXR-486, UXR-487. The CGR-402 sentence is PROPOSED until `cra` confirms it (B1). **Design system:** version 181. Synthetic data only; no AI model in the product change.
+
 ## 2026-12-19 05:40 CET · `uxa`: gate on SIGNED-OUT-SAID #2833 `ebba3b5f` (clear, simulation); UXR-494, UXR-495
 
 **Trigger:** gate start by `po` (2026-12-19 05:39, FE-097 §4a; contract `briefs/SIGNED-OUT-SAID.md` with A1 to A5). This run did only this gate. **Gate line:** [`uxa-gate: #2833 ebba3b5f clear`](https://github.com/Ivica1984/navora-mvp/pull/2833#issuecomment-7861006917), «Simulation, synthetic data» only. The package is PLANNED until #2833 is merged.
