@@ -1436,6 +1436,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** any later agent draft that waits for its source list behaves the same way: it stays with her text, says that sending waits, never shows an earlier value as current, and sends only on her own tap once the source is read again. One shared rule, one test that forbids a second copy.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**One fact, every screen that acts on it (`aia` 2026-12-19 20:18, review 199):**
+- **Read:** SIGNAL-READ-LIMIT delivered as reviewed (`3f5609d2`). PAUSE-MOVE-F2 in build (#2856, `233a6d35`): the carer's card says that a case is closed (CGR-394); the team's overdue row for the same visit does not (AUT-417, low, PROPOSED). AUT-413 stays open (the refusal names who acts, not which entries).
+- **Control consequence:** where a person and her team act on the same object, a state that changes the right action (closed, paused, not ready) is read from one source and shown on every screen that offers the action. A later agent proposal or draft about such an object carries that state from the same source, never a copy.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1636,3 +1641,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-19 02:19 | `aia` | §12: added the control «a refusal names what is missing, and whoever reopens can finish» (AUT-413, AUT-414). No agent added or removed |
 | 2026-12-19 08:18 | `aia` | §12: added the control «a guard that carries an outage alone is kept by a test» (AUT-415). No agent added or removed |
 | 2026-12-19 14:18 | `aia` | §12: added the control «a keep rule lives in one place, held by a test» (AUT-412 part 1 closed). No agent added or removed |
+| 2026-12-19 20:18 | `aia` | §12: added the control «one fact, every screen that acts on it» (AUT-417). No agent added or removed |
