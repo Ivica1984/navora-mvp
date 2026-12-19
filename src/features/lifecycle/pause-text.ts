@@ -20,16 +20,26 @@ export function casePausedMoveText(expectedEnd: unknown, endPassed: unknown, toT
   return `Nicht verschoben: Der Fall ist voraussichtlich bis ${end} pausiert, dieser Tag eingeschlossen. ${next}`;
 }
 
-/** PAUSE-MOVE-F1 (CGR-391, migration 0237): no move to today or later on a closed case, or on a reopened one that is not ready. */
+/**
+ * PAUSE-MOVE-F2 (UXR-474, `po` decision D1 option (a)): who adds the missing entries after a reopening. The entries are edited
+ * on «Aufnahme», which only `admin` and `operations` open (INTAKE_PAGE_ROLES); no right changes. PROPOSED until `cra` confirms.
+ */
+export const MISSING_ENTRIES_NEXT_STEP = "Admin oder Operations ergänzen sie auf der Seite «Aufnahme».";
+
+/**
+ * PAUSE-MOVE-F1 (CGR-391, migration 0237): no move to today or later on a closed case, or on a reopened one that is not ready.
+ * PAUSE-MOVE-F2: `case_not_ready` also on a paused case after its expected end (CGR-393, migration 0239); `case_closed` is the
+ * neutral sentence of the `cra` gate comment on #2772 (CGR-392; also right after a death; PROPOSED, `uxa` has the last word).
+ */
 export const CASE_MOVE_REFUSED: Record<string, string> = {
-  case_closed: "Nicht verschoben: Der Fall ist abgeschlossen. Wird die Person wieder betreut, eröffne den Fall zuerst auf der Teamseite wieder.",
-  case_not_ready: "Nicht verschoben: Nach der Wiedereröffnung fehlen im Fall noch Angaben. Ergänzt sie zuerst, dann könnt ihr den Einsatz verschieben.",
+  case_closed: "Nicht verschoben: Der Fall ist abgeschlossen. Solange er abgeschlossen ist, sind ab heute keine Einsätze möglich. Hat dieser Einsatz nicht stattgefunden, sage ihn ab.",
+  case_not_ready: `Nicht verschoben: Nach der Wiedereröffnung fehlen im Fall noch Angaben. ${MISSING_ENTRIES_NEXT_STEP} Danach könnt ihr den Einsatz verschieben.`,
 };
 
 /** The insert guard of 0024 (`guard_visit_planning`): no new visit on a paused, closed or not ready case. */
 export function caseNotPlannableText(error: { code?: string; message?: string } | null | undefined): string | null {
   if (error?.code === "NV003") {
-    return "Nicht gespeichert: Nach der Wiedereröffnung fehlen im Fall noch Angaben. Ergänzt sie zuerst, dann könnt ihr wieder planen.";
+    return `Nicht gespeichert: Nach der Wiedereröffnung fehlen im Fall noch Angaben. ${MISSING_ENTRIES_NEXT_STEP} Danach könnt ihr wieder planen.`;
   }
   if (error?.code !== "NV002") return null;
   if (error.message === "the case is paused") {
