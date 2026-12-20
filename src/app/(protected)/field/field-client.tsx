@@ -83,7 +83,7 @@ import SinceLastSection from "./since-last-section";
 import type { LookBack } from "@/features/visits/command-schemas";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 import { groupSinceLast, type SinceLast } from "@/features/handover/rules";
-import { seenByVisit, type LookBackState } from "@/features/handover/look-back-unseen";
+import { keptAtStart, seenByVisit, type LookBackState } from "@/features/handover/look-back-unseen";
 import type { LookBackSeenRowDb, SinceLastRowDb } from "@/features/field/queries";
 import QualitySection from "./quality-section";
 import VisitLifecycle from "./visit-lifecycle";
@@ -628,10 +628,13 @@ function VisitCard({
     sinceLastMissing ? { state: "not_loaded" } : sinceLast ? { state: "loaded", seen: [...entriesSeen.current] } : undefined;
   // LOOK-BACK-UNSEEN (ADR-283): what this page sent with «Einsatz starten», for the line under the closed section.
   const [atStart, setAtStart] = useState<{ state: LookBackState; seen: ReadonlySet<string> } | null>(null);
-  const startWithLookBack = (input: { visitId: string; idempotencyKey: string }) => {
+  const startWithLookBack = async (input: { visitId: string; idempotencyKey: string }) => {
     const sent = lookBack();
-    setAtStart(sent ? { state: sent.state, seen: new Set(sent.state === "loaded" ? sent.seen : []) } : { state: "unknown", seen: new Set() });
-    return startVisit({ ...input, lookBack: sent });
+    const answer = await startVisit({ ...input, lookBack: sent });
+    // #2871 R1: kept only after an ok answer, so the line and the record name the same entries.
+    const kept = keptAtStart(answer, sent);
+    if (kept) setAtStart(kept);
+    return answer;
   };
 
   async function run(action: FieldAction) {

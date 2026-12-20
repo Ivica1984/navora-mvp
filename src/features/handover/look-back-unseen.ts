@@ -44,3 +44,17 @@ export function seenByVisit(rows: readonly LookBackSeenRow[]): Map<string, Set<s
   }
   return out;
 }
+
+/** What this page sent with «Einsatz starten»: «loaded» with the ids on her screen, «not_loaded», or nothing. */
+export type SentLookBack = { state: "loaded"; seen: readonly string[] } | { state: "not_loaded" } | undefined;
+
+/**
+ * What the card keeps of its own start for the line (#2871 R1): only after an ok answer. A refused or unanswered start
+ * keeps nothing, so the line never leaves out entries that the record does not hold as shown; the database read (her
+ * start row) then says what was recorded.
+ */
+export function keptAtStart(answer: { ok: boolean } | null | undefined, sent: SentLookBack): { state: LookBackState; seen: ReadonlySet<string> } | null {
+  if (!answer?.ok) return null;
+  if (!sent) return { state: "unknown", seen: new Set() };
+  return { state: sent.state, seen: new Set(sent.state === "loaded" ? sent.seen : []) };
+}

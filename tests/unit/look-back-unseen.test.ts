@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MISSED_ENTRY_TEXT, type SinceLastEntry } from "@/features/handover/rules";
 
-import { seenByVisit, unseenEntries, unseenLine } from "@/features/handover/look-back-unseen";
+import { keptAtStart, seenByVisit, unseenEntries, unseenLine } from "@/features/handover/look-back-unseen";
 
 // LOOK-BACK-UNSEEN (brief docs/agents/briefs/LOOK-BACK-UNSEEN.md; AUT-406, UXR-479, UXR-481; words PROPOSED, `cra`
 // confirms, `uxa` decides form; ADR-283). Shown red on recovery/main (probe #2866: 10 failed): no shared rule said which
@@ -99,5 +99,22 @@ describe("LOOK-BACK-UNSEEN: what the database already holds as shown (field_look
     expect(unseenLine(-1)).toBeNull();
     expect(unseenLine(Number.NaN)).toBeNull();
     expect(unseenLine(2)).toBe("2 Einträge waren vorher nicht zu sehen. Zum Lesen antippen.");
+  });
+});
+
+describe("LOOK-BACK-UNSEEN #2871 R1: the card keeps its own start only after an ok answer", () => {
+  it("a refused start keeps nothing, so the line does not leave out what the record does not hold", () => {
+    expect(keptAtStart({ ok: false }, { state: "loaded", seen: ["a"] })).toBeNull();
+    expect(keptAtStart(null, { state: "loaded", seen: ["a"] })).toBeNull();
+    // Then only the database row counts: here none yet, so «a» is unseen.
+    expect(unseenEntries([e("a")], new Set(), new Set(), "unknown")).toEqual(["a"]);
+  });
+
+  it("an ok start keeps what was sent", () => {
+    const kept = keptAtStart({ ok: true }, { state: "loaded", seen: ["a"] });
+    expect(kept?.state).toBe("loaded");
+    expect([...(kept?.seen ?? [])]).toEqual(["a"]);
+    expect(keptAtStart({ ok: true }, { state: "not_loaded" })).toEqual({ state: "not_loaded", seen: new Set() });
+    expect(keptAtStart({ ok: true }, undefined)).toEqual({ state: "unknown", seen: new Set() });
   });
 });

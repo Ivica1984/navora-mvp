@@ -95,7 +95,6 @@ function SinceLastList({ visitId, block, visitStatus, onShown, known }: {
         known.atStart?.state ?? "unknown")
     : [];
   const line = unseenLine(unseen.length);
-  const lineId = `since-last-unseen-${visitId}`;
   return (
     <details
       ref={details}
@@ -110,7 +109,7 @@ function SinceLastList({ visitId, block, visitStatus, onShown, known }: {
       <summary data-testid="since-last-summary" className="min-h-11 cursor-pointer content-center font-bold text-amber-900">
         Seit deinem letzten Einsatz{count > 0 ? ` (${count})` : ""}
         {line && (
-          <span id={lineId} data-testid="since-last-unseen" className="block text-sm font-semibold text-amber-950">{line}</span>
+          <span data-testid="since-last-unseen" className="block text-sm font-semibold text-amber-950">{line}</span>
         )}
       </summary>
       <p data-testid="since-last-rule" className="text-xs text-amber-900/80">{ruleText(block.rule, block.sinceDate, block.lookback)}</p>
