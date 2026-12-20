@@ -104,5 +104,45 @@ select is((select count(*)::int from information_schema.columns where table_sche
 select is((select provolatile from pg_proc where oid = to_regprocedure('public.team_client_overlaps(uuid, date, date)')), 's'::"char",
           'CGR-396: the read is stable (it writes nothing)');
 
+-- (5) PO E4 (load, `aia` gate): the plan and the time of the read on the CI seed, as diagnostics only (no timing assertion,
+-- so a slow runner never turns this file red). Read in the `db` job log as «SAVED-SAID E4 …».
+create function pg_temp.plan_lines(q text) returns setof text language plpgsql as $$
+declare l text;
+begin
+  for l in execute 'explain (costs off) ' || q loop return next l; end loop;
+end $$;
+select diag('SAVED-SAID E4 care_visits rows on this seed: ' || (select count(*) from public.care_visits));
+select diag('SAVED-SAID E4 outer plan: ' || l) from pg_temp.plan_lines(format($q$
+  select x.id from public.teams t join public.care_visits x on x.team_id = t.id
+  where t.id = %L and x.visit_date between %L and %L and x.status = 'planned' and x.suspended_at is null and x.case_id is not null
+$q$, '00000000-0000-4000-a000-000000000101', pg_temp.d() - 3, pg_temp.d() + 10)) l;
+select diag('SAVED-SAID E4 per-visit plan: ' || l) from pg_temp.plan_lines(format($q$
+  select x.id from public.care_visits x where x.case_id = %L and x.visit_date = %L and x.status is distinct from 'cancelled'
+$q$, '00000000-0000-4000-a000-000000000208', pg_temp.d())) l;
+-- The same two reads with sequential scans switched off: the index the planner can use once the table is large.
+set local enable_seqscan = off;
+select diag('SAVED-SAID E4 outer plan (index only): ' || l) from pg_temp.plan_lines(format($q$
+  select x.id from public.teams t join public.care_visits x on x.team_id = t.id
+  where t.id = %L and x.visit_date between %L and %L and x.status = 'planned' and x.suspended_at is null and x.case_id is not null
+$q$, '00000000-0000-4000-a000-000000000101', pg_temp.d() - 3, pg_temp.d() + 10)) l;
+select diag('SAVED-SAID E4 per-visit plan (index only): ' || l) from pg_temp.plan_lines(format($q$
+  select x.id from public.care_visits x where x.case_id = %L and x.visit_date = %L and x.status is distinct from 'cancelled'
+$q$, '00000000-0000-4000-a000-000000000208', pg_temp.d())) l;
+set local enable_seqscan = on;
+create function pg_temp.timed_ms(p_team uuid) returns numeric language plpgsql as $$
+declare t0 timestamptz; n integer;
+begin
+  t0 := clock_timestamp();
+  for i in 1..5 loop
+    select count(*) into n from public.team_client_overlaps(p_team, pg_temp.d() - 3, pg_temp.d() + 10);
+  end loop;
+  return round(extract(epoch from clock_timestamp() - t0) * 1000 / 5, 2);
+end $$;
+grant execute on function pg_temp.timed_ms(uuid) to authenticated;
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-4000-a000-000000000902');
+select diag('SAVED-SAID E4 one read for Testteam Nord, mean of 5 calls: ' || pg_temp.timed_ms('00000000-0000-4000-a000-000000000101') || ' ms');
+reset role;
+
 select * from finish();
 rollback;
