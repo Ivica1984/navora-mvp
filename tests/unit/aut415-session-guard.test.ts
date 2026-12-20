@@ -178,6 +178,16 @@ describe("AUT-415: the checker fails what it must (fixtures)", () => {
     expect(formatFindings(checkSessionGuards(fixture("route-read-after-ending-try"), NO_LISTS))).toBe("");
   });
 
+  it("rule 1 (R3): a read in the arguments of answerJsonQuestion runs before the check", () => {
+    const f = checkSessionGuards(fixture("route-read-in-question-args"), NO_LISTS);
+    expect(f).toEqual([expect.objectContaining({ rule: 1, name: "GET", detail: "reads in the arguments of answerJsonQuestion, before the check" })]);
+  });
+
+  it("rule 1 (R3): the same in the expression-bodied arrow form; a read in the callback stays guarded", () => {
+    const f = checkSessionGuards(fixture("route-read-in-question-args-arrow"), NO_LISTS);
+    expect(f).toEqual([expect.objectContaining({ rule: 1, name: "GET", detail: "reads in the arguments of answerJsonQuestion, before the check" })]);
+  });
+
   it("rule 2: a use-server export that calls a local helper without requireUser", () => {
     const f = checkSessionGuards(fixture("command-helper-without-check"), NO_LISTS);
     expect(f).toEqual([expect.objectContaining({ rule: 2, file: "src/features/fixture/commands.ts", name: "doThing", detail: "does not reach requireUser" })]);

@@ -8,8 +8,9 @@
 //      `refuseWithoutSession(...)` and returns its refusal (`if (r) return r`), before its first read (`.rpc(`, `.from(`,
 //      a call that is handed the server client, or a call to a function of the same file that reads); the guard is a
 //      statement of the handler's own body or of a `try` that is one, never inside a branch or a nested function, and no
-//      read sits in the `catch`/`finally` of that `try` (R1), nor after it when its `catch` ends normally (R2); unless
-//      the file is on the public list;
+//      read sits in the `catch`/`finally` of that `try` (R1), nor after it when its `catch` ends normally (R2), nor in
+//      the arguments of `answerJsonQuestion(...)` outside its callback, which run before the check (R3); unless the file
+//      is on the public list;
 //   2. every export of a file with a top-level "use server" reaches `requireUser` (directly, through a function of the
 //      same file, or through a function imported from `src/features/**/queries` that calls `requireUser` itself);
 //      unless the export is on the exception list; an export that is not a plain function fails closed;
@@ -316,7 +317,8 @@ function unwrap(e: ts.Expression): ts.Expression {
   return x;
 }
 
-type Guard = { pos: number; inTry: ts.TryStatement | null };
+/** `call`: the `answerJsonQuestion(...)` node, whose arguments run before its check (R3). */
+type Guard = { pos: number; inTry: ts.TryStatement | null; call: ts.CallExpression | null };
 
 /**
  * The session check of a handler, or null when it has none. R1 (review on #2877, 13:11): a guard counts only as a
@@ -329,7 +331,7 @@ function guardOf(file: ParsedFile, fn: FnNode): Guard | null {
   // (a) the arrow function's expression body is `answerJsonQuestion(...)`.
   if (ts.isArrowFunction(fn) && !ts.isBlock(fn.body)) {
     const e = unwrap(fn.body);
-    return isCall(e, "answerJsonQuestion") ? { pos: e.getStart(file.sf), inTry: null } : null;
+    return isCall(e, "answerJsonQuestion") ? { pos: e.getStart(file.sf), inTry: null, call: e as ts.CallExpression } : null;
   }
   if (!fn.body || !ts.isBlock(fn.body)) return null;
   const blocks: Array<[ts.Block, ts.TryStatement | null]> = [[fn.body, null]];
@@ -339,9 +341,11 @@ function guardOf(file: ParsedFile, fn: FnNode): Guard | null {
     const sts = block.statements;
     sts.forEach((st, i) => {
       let pos: number | null = null;
+      let call: ts.CallExpression | null = null;
       // (a) `return answerJsonQuestion(...)`.
       if (ts.isReturnStatement(st) && st.expression && isCall(unwrap(st.expression), "answerJsonQuestion")) {
-        pos = unwrap(st.expression).getStart(file.sf);
+        call = unwrap(st.expression) as ts.CallExpression;
+        pos = call.getStart(file.sf);
       }
       // (b) `const r = await refuseWithoutSession(...)`, later in the same block `if (r) return r`.
       if (ts.isVariableStatement(st)) {
@@ -357,7 +361,7 @@ function guardOf(file: ParsedFile, fn: FnNode): Guard | null {
           if (check) pos = check.getStart(file.sf);
         }
       }
-      if (pos !== null && (best === null || pos < best.pos)) best = { pos, inTry };
+      if (pos !== null && (best === null || pos < best.pos)) best = { pos, inTry, call };
     });
   }
   return best;
@@ -386,6 +390,17 @@ function catchEnds(t: ts.TryStatement): boolean {
 }
 
 const within = (n: ts.Node, outer: ts.Node | undefined) => Boolean(outer && n.pos >= outer.pos && n.end <= outer.end);
+
+/**
+ * R3 (review on #2877, 15:12): a read inside the `answerJsonQuestion(...)` call that is not inside its fourth argument,
+ * the `read` callback, is evaluated before the call, so before the session check.
+ */
+function readsInGuardArguments(call: ts.CallExpression, reads: ts.CallExpression[]): boolean {
+  // Only the fourth argument, `read`, runs after the check (`answerJsonQuestion(request, schema, failed, read)`).
+  const cb = call.arguments[3];
+  const callback = cb && (ts.isArrowFunction(cb) || ts.isFunctionExpression(cb)) ? cb : undefined;
+  return reads.some((r) => within(r, call) && !within(r, callback));
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The check
@@ -446,6 +461,8 @@ export function checkSessionGuards(tree: SourceTree, lists: GuardLists): Finding
           findings.push({ rule: 1, file: p, name: ex.name, detail: "no answerJsonQuestion and no refuseWithoutSession whose refusal is returned" });
         } else if (reads.some((r) => r.getStart(file.sf) < guard.pos)) {
           findings.push({ rule: 1, file: p, name: ex.name, detail: "reads before the session check" });
+        } else if (guard.call && readsInGuardArguments(guard.call, reads)) {
+          findings.push({ rule: 1, file: p, name: ex.name, detail: "reads in the arguments of answerJsonQuestion, before the check" });
         } else if (guard.inTry && reads.some((r) => within(r, guard.inTry!.catchClause) || within(r, guard.inTry!.finallyBlock))) {
           findings.push({ rule: 1, file: p, name: ex.name, detail: "reads in a catch or finally of the guarded try" });
         } else if (guard.inTry && !catchEnds(guard.inTry) && reads.some((r) => r.getStart(file.sf) >= guard.inTry!.end)) {
