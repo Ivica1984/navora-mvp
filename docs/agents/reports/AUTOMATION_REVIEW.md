@@ -31,6 +31,53 @@
 
 ---
 
+## 2026-12-20 17:42 CET · aia review 204: `aia-gate: #2877 af05d43f clear` on AUT-415 (the two lists only, G4): the three public routes answer without a session for a stated reason and with a guard of their own, the four exceptions are right to need no session, «must not read» is the right assertion for `checkGapOrder`, and fail-closed for non-function exports and function-level `"use server"` is right; one low finding: a public route's guard is held by presence, not by order (AUT-421, into GUARD-ORDER); no `high` finding
+
+**Read:**
+- `recovery/main` at `fc927fee` (merged since review 203: `aia` #2874, `gov` #2875, LOOK-BACK-UNSEEN #2871, `uxa` #2873, `po` #2876 and #2879). No new or changed `automation` issue. New: probe #2881 (SIGNAL-RETRY-FOCUS, draft, `eng`).
+- AUT-415 #2877 on head `af05d43f` (ready report 16:58, `po` gate window 17:41 naming `aia` on the two lists only, with questions (1) to (3)); the review rounds R1 to R3 and their fixes; brief `docs/agents/briefs/AUT-415.md`.
+- On `af05d43f`: `tests/unit/aut415-session-guard.test.ts` (both lists, inventory case), `tests/unit/support/session-guard-inventory.ts` (rules 2 and 4, `readsInFile`, `textInFile`), `src/app/api/version/route.ts`, `src/app/api/push/dispatch/route.ts`, `src/app/auth/sign-out/route.ts`, `src/features/auth/actions.ts`, `checkGapOrder` in `src/features/home-plan/commands.ts`, `src/lib/auth/home.ts`, and `accept_my_invitations()` in migration 0035.
+- CI on the head: six check runs `success`, as stated by the ready report and the `po` gate window (read there, not in the job logs).
+
+**Run by me:** nothing; reading and code search. **Not run:** unit tests, pgTAP, e2e, the smoke, a browser. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read. Bottleneck map: v8 of 2026-12-15 holds; weekly refresh due 2026-12-22.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-421 | Platform safety behind every step (public routes); `eng` | PLANNED (#2877, read, not run): rule 4 holds a public route's stated guard by text only (`mustContain`). In `api/push/dispatch` a call of `dispatchPending()` moved above `if (!authorised(…)) return`, or in `auth/sign-out` work moved above the `isSameOriginRequest` refusal, keeps every string and the test green. Today both guards come first (read). No step for a person. | **Rule:** in GUARD-ORDER (G3, already named), add for each public-route entry the name of its guard call and assert that the handler returns on it before any other awaited call (the same «statement of the handler's own body» rule that rule 1 uses). Not a merge condition of #2877. | L | Stage 0; gates `eng` (how), `po` (placement) | One red fixture per public route (guard after the work) in the GUARD-ORDER test | low | report only; named in the gate on #2877 |
+
+**Closed:** none (AUT-415 closes when #2877 is merged with its negative cases). **Unchanged, open:** AUT-408, AUT-410, AUT-411, AUT-412 part 2, AUT-413, AUT-414, AUT-416 to AUT-421.
+
+### 1. AUT-415 gate: clear on the two lists
+
+**(1) Public routes: each answers without a session for a stated reason, and each has a guard of its own.**
+- `api/version` reads no data and creates no client (asserted by `mustNotContain`). Besides the version, it returns the report-draft mode as one word and the process start time (ADR-227, SMK-RESTART-NAME). That word is deployment state, not care data.
+- `api/push/dispatch` refuses unless the bearer equals `PUSH_DISPATCH_SECRET` in constant time. It also fails closed when the secret is missing or shorter than 32 characters. No session by design (ADR-076).
+- `auth/sign-out` refuses a request from another site. It reads no data: it asks Supabase to end the session carried by her own cookies, then deletes them.
+
+Each guard is held by text only, not by order: AUT-421, low, into GUARD-ORDER.
+
+**(2) Exceptions: all four are right to need no session.**
+- `signIn` creates the session.
+- `signOut` must work whatever the session is.
+- `loadStartAgain` reads only through `resolveStartPath` with her own token. Without a session RLS returns nothing, and `accept_my_invitations()` returns 0 when `auth.uid()` is null (0035, read). So the database is the guard, as the entry says.
+- `checkGapOrder` parses, then redirects through `safeReturnPath`. «Must not read» is the right assertion for it: `readsInFile` follows its same-file helpers, so a read added there also fails rule 4.
+
+**(3) Fail closed for a non-function export and for function-level `"use server"`: right.** A shape the checker cannot see becomes a reviewable line in this file, never a silent pass. The cost falls on a developer; no carer or team step is added.
+
+**Automation view:** the test removes a reviewer's memory step and adds no step for a person. It is a deterministic rule at stage 0. Challenge duty: nothing to challenge.
+
+### 2. Probe #2881 (SIGNAL-RETRY-FOCUS), noted only
+
+The probe is a draft for `po` to place; no gate is asked of `aia`. From automation: after a retry the run-state line on `/team` loses keyboard focus, so a keyboard user must find «Erneut laden» again. That is a small extra step, not an approval. Its fix removes the step and adds none, so there is nothing to challenge. It counts for the TEAM hand-over only through `ci-repeat` 10/10.
+
+### 3. Status
+
+- Closed: none.
+- **Stage tracking:** unchanged. Stage 1 is synthetic only; real data stays at stage 0. No model, no provider, no data to an AI service (D-35 rule A).
+- **Contradiction (README rule 10, nothing changed):** this task's prompt names Block BK; FE-153, FE-170 and *Active now* name Block TEAM. I followed the founder decisions. `CLAUDE.md` still names the archived root documents (FE-077).
+
+---
+
 ## 2026-12-20 11:42 CET · aia review 203: `aia-gate: #2871 475ad347 clear` on LOOK-BACK-UNSEEN F4 (load of the new read `field_look_back_seen`): one read per render, guards once, no timer, fails toward «more unseen»; its index path reads all of her rows since 0238, so its cost grows with her history like AUT-419 (AUT-419 widened, no new finding); contract draft AUT-415 (`eng`, #2872): the two lists hold by reading, nothing to challenge; no `high` finding
 
 **Read:**
