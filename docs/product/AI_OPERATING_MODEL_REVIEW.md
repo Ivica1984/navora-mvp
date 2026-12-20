@@ -1456,6 +1456,9 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** when a deterministic rule shows the same fact to two teams, the default next step is the two teams, told that the other sees it; a central role is added only with a named care reason. A later agent that detects a conflict between teams shows it to both teams from the same rule; it never routes it to a dispatcher by default and never resolves it itself.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**A read that grows with history, second case (`aia` 2026-12-20 11:42, review 203):**
+- **Read:** LOOK-BACK-UNSEEN #2871 (`475ad347`), `aia-gate` clear on F4: `field_look_back_seen` is one read per render, guards once, no timer, and a failed read names more unseen entries, never «shown». Its index path (`handover_shown_nurse_case_idx`) reads all of her rows since 0238, so the control «a read that grows with history, not with its window» (AUT-419) now covers this read too: measured in TEAM-OVERLAP-INDEX; a bound on `created_at` only if the time grows.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1660,3 +1663,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-20 02:18 | `aia` | §12: added the control «information instead of an approval» (AUT-418). No agent added or removed |
 | 2026-12-20 07:41 | `aia` | §12: added the control «a read that grows with history, not with its window» (AUT-419). No agent added or removed |
 | 2026-12-20 08:18 | `aia` | §12: added the control «one rule, both teams: no hand-over through a central role» (AUT-420). No agent added or removed |
+| 2026-12-20 11:42 | `aia` | §12: the AUT-419 control «a read that grows with history» extended to `field_look_back_seen` (LOOK-BACK-UNSEEN F4 gate). No agent added or removed |

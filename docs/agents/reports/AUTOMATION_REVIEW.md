@@ -31,6 +31,50 @@
 
 ---
 
+## 2026-12-20 11:42 CET · aia review 203: `aia-gate: #2871 475ad347 clear` on LOOK-BACK-UNSEEN F4 (load of the new read `field_look_back_seen`): one read per render, guards once, no timer, fails toward «more unseen»; its index path reads all of her rows since 0238, so its cost grows with her history like AUT-419 (AUT-419 widened, no new finding); contract draft AUT-415 (`eng`, #2872): the two lists hold by reading, nothing to challenge; no `high` finding
+
+**Read:**
+- `recovery/main` at `d0a5e1eb` (merged since review 202: `aia` #2863, `uxa` #2868, `gov` #2869, `eng` #2867, `po` cycle #2870). No new or changed `automation` issue.
+- LOOK-BACK-UNSEEN #2871 on head `475ad347` (ready report 10:52, `po` gate window 11:41 naming `aia` on F4 only; brief `docs/agents/briefs/LOOK-BACK-UNSEEN.md`): `supabase/schema/functions/public.field_look_back_seen.sql`, `getLookBackSeen` in `src/features/field/queries.ts`, `src/app/(protected)/field/page.tsx`; index definitions of `handover_shown` (migrations 0033, 0238) and of `care_visits`.
+- `db` job log 156150423725 (conclusion `success`, head `475ad347`), read by me: pgTAP 250 plan lines 1925 to 1937 and the time line (0.97, 0.73, 1.15, 0.72, 0.73 ms). All six check runs on the head `success` (read).
+- Contract draft `docs/engineering/contract-drafts/AUT-415.md` on #2872 (`f1a1375c`, `eng` 11:10 to 11:25) and the files its lists name: the ten `src/app/**/route.ts`, `api/push/dispatch`, `auth/sign-out`, `checkGapOrder` in `src/features/home-plan/commands.ts`.
+
+**Run by me:** nothing; reading, code search and one CI log read. **Not run:** unit tests, pgTAP, e2e, the smoke, a browser. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read. Bottleneck map: v8 of 2026-12-15 holds; weekly refresh due 2026-12-22.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-419 (widened) | Visit → `/field` render after «Einsatz starten»; every carer | PLANNED (#2871, read, not run): with sequential scans off, `field_look_back_seen` scans `handover_shown_nurse_case_idx` on `nurse_id` and looks up each visit by `care_visits_id_org_key`, filtering the date after the key (db log 156150423725). So the read touches every start and opening of hers since 0238, and its time grows with her history, not with the one day it answers. 0.72 to 1.15 ms on the CI seed; on years of history UNKNOWN. The ready report names `handover_shown_visit_idx` for that plan; the log names the nurse index (report wording only). | **Monitor, then rule (as AUT-419):** TEAM-OVERLAP-INDEX measures this read too at 1, 2 and 5 synthetic years. Only if the time grows: bound the scan by `h.created_at` (a lower bound a little before `p_date`; a row left out makes the line name more, the safe side) with one index `(nurse_id, created_at)`, held by a plan line in pgTAP 250. No step for a person; not a merge condition. | L | Stage 0; gates `eng` (how), `po` (placement) | Read time per page at 1, 2 and 5 synthetic years (CI diagnostics); `field.look_back_seen_load_failed` events per team per week on staging (target 0) | low | report only; named in the gate on #2871 |
+
+**Closed:** none. **Unchanged, open:** AUT-408, AUT-410, AUT-411, AUT-412 part 2, AUT-413 to AUT-420.
+
+### 1. LOOK-BACK-UNSEEN F4: gate clear
+
+The gate checks whether the new read repeats the FIELD-57014 pattern: an access check per row, a read per card, or a read on a timer. It does none of the three. There is one RPC in the existing `Promise.all`, and a second only for a carried night visit. The guards run once before the query. The 30 s tick does not call it. A failed read is `unavailable`, and then the line names every entry not hers: it fails toward telling her more, never toward «shown». `field_since_last` (window 75) is unchanged. Growth with history goes to the AUT-419 measure, as `eng` asked in gate question (2); a separate follow-up would only add one more package to place.
+
+**Automation view:** the package removes reading work rather than adding it. A note that arrived on her way is read once, at the last moment before care, and is not shown again days later as «older». It adds no confirmation, button or approval (challenge duty: nothing to challenge). Q1 (the line on a completed or interrupted card) is a `cra` and `uxa` question; from automation, a tap that records the opening and keeps the entry from coming back is the leaner side, as long as `cra` accepts it.
+
+### 2. Contract draft AUT-415 (#2872): lists hold, nothing to challenge
+
+The two lists named in the draft hold by reading on `d0a5e1eb`:
+- `api/version` reads nothing;
+- `api/push/dispatch` holds `timingSafeEqual` and `PUSH_DISPATCH_SECRET`;
+- `auth/sign-out` checks `isSameOriginRequest` and neither calls `.rpc(` nor `.from(`;
+- `checkGapOrder` only parses and redirects.
+
+Answers to the draft's questions (advisory, `po` decides):
+- **Q1:** keep `checkGapOrder` on the exception list with its asserted «no read». That needs no behaviour change, and rule 4 fails the entry as soon as the body reads.
+- **Q2 and Q3:** the protected layout plus RLS, and «reach» in rule 2, are enough. RLS checks the token itself, so the call order inside a command cannot open data. No follow-up unless the test finds a gap.
+
+The draft is test code only and adds nothing for a person. AUT-415 closes when the test is merged with its negative cases. One comment on #2872.
+
+### 3. Status
+
+- Closed: none.
+- **Stage tracking:** unchanged. Stage 1 is synthetic only; real data stays at stage 0. No model, no provider, no data to an AI service (D-35 rule A).
+- **Contradiction (README rule 10, nothing changed):** this task's prompt names Block BK; FE-153, FE-170 and *Active now* name Block TEAM. I followed the founder decisions. `CLAUDE.md` still names the archived root documents (FE-077).
+
+---
+
 ## 2026-12-20 08:18 CET · aia review 202: SAVED-SAID merged (`4abb52a3`) as gated in review 201; CGR-410 (`cra`, in #2869) proposes that the overlap line without times names a role that sees both visits (for example operations): that routes a team-to-team question through a central role, while the overlap fact is already shown to both teams from one rule; proposed instead: the line says that the other team sees the same line, and the clarification stays between the two teams unless `clinical` names a care reason for a third role (AUT-420, medium); no `high` finding
 
 **Read:**
