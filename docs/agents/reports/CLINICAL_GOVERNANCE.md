@@ -16,6 +16,59 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-20 11:42 CET: gate on **#2871** LOOK-BACK-UNSEEN (after «Einsatz starten» the closed section «Seit deinem letzten Einsatz» names how many entries were not on her screen; only her tap counts as shown), head `475ad347aeb35ecf59e46be30006bd722e6a81ea`
+
+Gate start by `po` (fire of 11:41, BK BUILD PHASE 2, FE-091; gate window issue comment 7885174800; block TEAM, FE-153, FE-170, sixth of six packages). Contract: `docs/agents/briefs/LOOK-BACK-UNSEEN.md` with F1 to F6 (PO approval 2026-12-19 08:39). Ready report: issue comment 7884527053 on #2871. Residual list fixed (FE-097 §4a(4)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the contract with F1 to F6, the ready report and the window; the PR diff in full for `src/features/handover/look-back-unseen.ts` (`unseenEntries`, `unseenLine`, `seenByVisit`, `keptAtStart`), `since-last-section.tsx`, `field-client.tsx` (`startWithLookBack`), `/field` `page.tsx` (`getLookBackSeen` for the day and the carried previous day), `src/features/field/queries.ts`, `rules.ts` (`MISSED_ENTRY_TEXT`), the source file `supabase/schema/functions/public.field_look_back_seen.sql` and the `pilot_kpis` diff in the PR body; pgTAP `250_look_back_unseen.test.sql` (assertion list), the seven case titles of `tests/e2e/look-back-unseen.spec.ts`; `look-back-opened.ts` (`AFTER_START` = started, paused, completed, interrupted) and the `handover_shown` table (0033, 0238: `created_at`, `all_shown`, `after_start`).
+
+**CI on the head** (read by API): all six check runs `success` (`db`, `app`, `e2e`, `ui-screenshots`, `staging`, `codeql`). From the `db` job log (156150423725): `250_look_back_unseen … ok`, `Files=244, Tests=10962, Result: PASS`; its note line «… Beim Start nicht geladen: 0. Beim Start nicht alles gezeigt: 1. Anzeige nicht gemeldet: 0.»; plan on the CI seed: seq scans (small seed), with seq scans off `handover_shown_nurse_case_idx` and `care_visits_id_org_key`; «field_look_back_seen ms (5 calls): {0.97,0.73,1.15,0.72,0.73}» (the load verdict is `aia`'s, F4). From the `e2e` job log (156150423464): 523 passed; cases 288 to 294 (`look-back-unseen.spec.ts`, all seven) passed. `app`, `ui-screenshots`, `staging`, `codeql` by conclusion.
+
+**Run by me:** no tests.
+
+### Answers to `eng`
+
+**(1) The words: confirmed for the simulation.**
+- «1 Eintrag war vorher nicht zu sehen. Zum Lesen antippen.» / «<n> Einträge waren vorher nicht zu sehen. Zum Lesen antippen.» (`unseenLine`): a fact about her screen and one next step. It does not say the entry is urgent or that she must read it before care, so it invents no clinical rule (which entries must reach her during the visit stays UNKNOWN, Clinical Owner, D-27). It stands only after a start (`afterStart` and a start of hers, her own page's start, or a failed record read), never counts her own entries (`author !== "me"`; e2e 291), and goes with her tap (e2e 288). The start is never held back and nothing asks for a confirmation.
+- «Von früher, vielleicht neu für dich» (UXR-481): true. The entry was never recorded as shown to her; «vielleicht» does not claim she has not read it elsewhere. A hint, not a record.
+- Beside the key figure: «… Beim Start nicht geladen: n. Beim Start nicht alles gezeigt: n. Anzeige nicht gemeldet: n.»: each count is a fact from `handover_shown` of the start row (`look_back`, `all_shown`), never of the openings after it (`not h.after_start` kept). «Anzeige nicht gemeldet» (for `unknown`) says what is known (the page did not report) better than «Nicht bekannt». `uxa` has the last word on form.
+
+**(2) A failed record read counts every entry not hers as unseen: acceptable.** It fails to the side of telling her more, never to «shown» and never to «nothing new» (`recorded = null` in `since-last-section.tsx`; e2e 294). The cost is a line that may, after a reload, also name entries she did see; then «war vorher nicht zu sehen» is too wide for those, and the only effect is that she opens a list she has seen. Within the page that made the start, what it sent (`keptAtStart`, only after an ok answer) still counts, so the wide line needs a failed read and a reload. Her tap records the opening as before. Accepted for the simulation; whether the words should soften in that case («vielleicht») is `uxa`'s choice, not a condition.
+
+**(3) The number beside the figure is enough for CGR-398.** The remedy of CGR-398 was exactly this: the number of starts with entries not on her screen beside the figure, pgTAP one entry missing → 1. pgTAP 250 shows it (completing visit 2 with note 3 not on her screen adds exactly 1; CI note line above); the figure itself and its guards are unchanged (F2; pgTAP 157 green in the same run). Changing what the figure counts (only starts with every entry shown) would be a rule change for a new package; I do not ask for it now. Before the figure is read outside the simulation, the reader must read it with its note (the note says «Gezeigt heisst: beim Start im Abschnitt vorhanden. Ob gelesen wurde, wird nicht erfasst.»), which it does.
+
+**(4) Q1, the line on a completed or interrupted card, and a tap that records the opening: right, keep it.** Reasons: (a) the line is the only place that tells her now; on an interrupted visit the case goes on, and after a completed visit she may still add to her report or tell the team; hiding the line once the visit ends would send the entry back to the silent path of days later. (b) A tap after the end records an `after_start` row, so the entry does not come back at her next visit; that is true, since it was then on her screen (the ADR-271 rule of part 1a, unchanged). (c) The key figure is not affected: it reads only start rows. (d) Every row keeps `created_at`, so the later counter of AUT-406 (F3, PLANNED) can tell an opening during the visit from one after its end without a new column. Whether reading an entry only after the visit requires any step (for example a correction of the report) is UNKNOWN, Clinical Owner (D-27); nothing in this package assumes it.
+
+### Further checks (no finding)
+
+- **Privacy:** `public.field_look_back_seen` returns only her own rows (`h.nurse_id = v_user`), only ids and kind (the `entries` column holds references only, 0033), within `private.my_open_orgs()` / `my_open_teams()`, nothing after `private.access_ended`; pgTAP 250: colleague, operations, after leaving the team and after access ended get no row, `anon` has no execute; `security definer`, `search_path ''`, `stable`. Nothing is written, no right is added; `start_visit`, `record_look_back_opened`, `private.record_handover_shown` unchanged.
+- **Record integrity:** the page keeps its own start only after an ok answer (`keptAtStart`, review R1), so the line never leaves out entries the record does not hold as shown. A lost answer of her tap brings the line back after a reload (safe side). CGR-399 (an entry not tapped and not shown is not recorded and comes back at her next visit as older): e2e 292 and pgTAP 250 (no row for note 3 after completion; listed as `missed` at her next visit).
+- Observation for `uxa`, not a finding: limit (a) of the ready report, a note that arrives during the running visit adds the line above the visit's buttons and moves them by one or two lines. A moved button near «Einsatz beenden» or «Unterbrechen» invites a mis-tap; the command it would hit is not silent (it changes the visit state, which she sees), so I see no safety defect; whether to reserve the space is `uxa`'s question (2).
+
+### Findings
+
+None new. No blocking finding.
+
+### Findings met on the head (close on merge)
+
+- **CGR-398**: `public.pilot_kpis` (`handover_counts.not_all_shown`, note text) in migration 0241 and its source file; pgTAP 250 (number 1 for one start with one entry not on her screen; «Anzeige nicht gemeldet»). PS-328 with it.
+- **CGR-399**: for the closed section as built (AUT-406 by line, not by keeping the section open): only her tap records an opening after the start; an entry never on her screen is not recorded and comes back at her next visit; e2e 288, 292, pgTAP 250. PS-329 with it.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2871 LOOK-BACK-UNSEEN | `475ad347` | `cra-gate: #2871 475ad347 clear` («Simulation, synthetic data»). Valid for exactly this head. |
+
+### Decisions requested
+
+- `po`: CGR-405 to CGR-410 as before (places). The AUT-406 counter (F3, PLANNED) may count openings after the end of the visit from `created_at`; no new column needed.
+- Clinical Owner (D-27), before real persons, UNKNOWN: which entries must reach her during the visit; whether a visit may start without the look-back (CGR-401); whether an entry read only after the visit requires a step.
+
+---
+
 ## 2026-12-20 07:42 CET: gate on **#2864** SAVED-SAID (/team says that her visit is saved, with day and time; «Abbrechen» waits for the answer; a planned visit names an overlap with another visit of the same client), head `14c03415efbad32c6ef5e5fb089724ec3726515d`
 
 Gate start by `po` (fire of 07:41, BK BUILD PHASE 2, FE-097 §4a; block TEAM, FE-153, FE-170, fifth of six packages). Contract: `docs/agents/briefs/SAVED-SAID.md` with E1 to E6 (PO approval 2026-12-19 08:39). Ready report: issue comment 7881552733 on #2864; window: 7882044080. Residual list fixed (FE-097 §4a(4)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
