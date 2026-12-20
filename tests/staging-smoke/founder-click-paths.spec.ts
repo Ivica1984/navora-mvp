@@ -2431,8 +2431,25 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   const paused = lifecycle.getByTestId("case-paused");
   await clickAndSettle(page, lifecycle.getByRole("button", { name: "Pausieren" }));
   const pause = lifecycle.getByRole("form", { name: "Fall pausieren" });
+  const pauseEnd = pause.getByLabel("Voraussichtliches Ende (optional)");
+  // PAUSE-MOVE-F2 (UXR-473, brief docs/agents/briefs/PAUSE-MOVE-F2.md D3): two refused pauses keep reason and date; the case
+  // state does not change (the first refusal is the form's own, the second one the database's: an end in the past).
+  await pause.locator("select[name=code]").selectOption("other");
+  await pauseEnd.fill(tomorrow);
+  await clickAndSettle(page, pause.getByRole("button", { name: "Pausieren" }), "pause without its note");
+  await expect(lifecycle.getByTestId("command-error"), "path 25 (UXR-473): «Anderer Grund» without a note is refused").toContainText("Anderer Grund");
+  await expect(pause.locator("select[name=code]"), "path 25 (UXR-473): her reason stays").toHaveValue("other");
+  await expect(pauseEnd, "path 25 (UXR-473): her date stays").toHaveValue(tomorrow);
   await pause.locator("select[name=code]").selectOption("hospital_stay");
-  await pause.getByLabel("Voraussichtliches Ende (optional)").fill(tomorrow);
+  await pauseEnd.fill(zurichDay(Date.now(), -1));
+  await tapWriteAndSettle(page, pause.getByRole("button", { name: "Pausieren" }), "pause with an end in the past");
+  await expect(lifecycle.getByTestId("command-error"), "path 25 (UXR-473): an end in the past is refused").toBeVisible();
+  await expect(paused, "path 25 (UXR-473): the refused pause changed nothing").toHaveCount(0);
+  await expect(pause.locator("select[name=code]"), "path 25 (UXR-473): her reason stays after the database refused").toHaveValue("hospital_stay");
+  await expect(pauseEnd, "path 25 (UXR-473): her date stays after the database refused").toHaveValue(zurichDay(Date.now(), -1));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  console.log("[smoke-action] path 25: UXR-473 two refused pauses kept reason and date");
+  await pauseEnd.fill(tomorrow);
   await tapWriteAndSettle(page, pause.getByRole("button", { name: "Pausieren" }), "pause case");
   await guardedStored(page, "path 25 pause case", async () => (await paused.count()) === 1, lifecycle.getByTestId("command-error"));
   await expect(paused, "path 25: the case is paused until tomorrow").toContainText(deDate(tomorrow));
@@ -2462,6 +2479,16 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   await gotoChecked(page, "/team");
   await clickAndSettle(page, lifecycle.getByRole("button", { name: "Fall abschliessen" }));
   const close = lifecycle.getByRole("form", { name: "Fall abschliessen" });
+  // PAUSE-MOVE-F2 (UXR-473): first a closing the form refuses («Anderer Grund» with too short a note); reason and note stay.
+  await close.locator("select[name=code]").selectOption("other");
+  await close.locator("input[name=note]").fill("ab");
+  await clickAndSettle(page, close.getByRole("button", { name: "Abschliessen" }), "close with too short a note");
+  await expect(lifecycle.getByTestId("command-error"), "path 25 (UXR-473): too short a note is refused").toContainText("Anderer Grund");
+  await expect(close.locator("select[name=code]"), "path 25 (UXR-473): her closing reason stays").toHaveValue("other");
+  await expect(close.locator("input[name=note]"), "path 25 (UXR-473): her note stays").toHaveValue("ab");
+  await expect(teamCase, "path 25 (UXR-473): the refused closing changed nothing").toHaveCount(1);
+  console.log("[smoke-action] path 25: UXR-473 refused closing kept reason and note");
+  await close.locator("input[name=note]").fill("");
   await close.locator("select[name=code]").selectOption("goal_reached");
   await clickAndSettle(page, close.getByRole("button", { name: "Abschliessen" }), "close case");
   await guardedStored(page, "path 25 close case", async () => (await teamCase.count()) === 0);

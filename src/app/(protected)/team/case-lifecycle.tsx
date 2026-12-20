@@ -28,6 +28,18 @@ export default function CaseLifecycleControls({ item: loaded, operations = false
   const [error, setError] = useState<string | null>(null);
   // UXR-470: her entry stays after a refusal; a form action empties a field React does not control.
   const [newEnd, setNewEnd] = useState("");
+  // PAUSE-MOVE-F2 (UXR-473): reason, date and note of «Fall pausieren» and «Fall abschliessen» stay after a refusal (also when
+  // only the note for «Anderer Grund» is missing); they are emptied only after a success or when a form is opened anew.
+  const [code, setCode] = useState("");
+  const [end, setEnd] = useState("");
+  const [note, setNote] = useState("");
+  function openForm(next: "pause" | "close") {
+    setError(null);
+    setCode("");
+    setEnd("");
+    setNote("");
+    setMode(next);
+  }
   // F1-GUARD: after an ok answer, the saved line while the carried render has not landed (no success reload, FIELD-57014a).
   const guard = useWriteGuard();
 
@@ -42,6 +54,9 @@ export default function CaseLifecycleControls({ item: loaded, operations = false
     guard.committed(tap, act);
     if (item) markSavedAct(`status:${item.case_id}`, act, tap);
     if (act === WRITE_ACT.caseClose) markSavedAct(CLOSED_PLACE, act, tap); // its card leaves the page
+    setCode("");
+    setEnd("");
+    setNote("");
     setMode("idle");
   }
 
@@ -67,7 +82,7 @@ export default function CaseLifecycleControls({ item: loaded, operations = false
       {mode === "idle" && item && !unavailable && (
         <div className="flex flex-wrap gap-2">
           {item.lifecycle === "active" && !operations && (
-            <button type="button" onClick={() => setMode("pause")} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold disabled:opacity-60">Pausieren</button>
+            <button type="button" onClick={() => openForm("pause")} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold disabled:opacity-60">Pausieren</button>
           )}
           {item.lifecycle === "paused" && !operations && (
             <button type="button" disabled={pending || guard.blocked || !hydrated} aria-describedby={guard.describedBy} onClick={() => run(WRITE_ACT.caseResume, () => resumeCase({ caseId: item.case_id, idempotencyKey: crypto.randomUUID() }))}
@@ -77,7 +92,7 @@ export default function CaseLifecycleControls({ item: loaded, operations = false
           {item.lifecycle === "paused" && item.expected_end && !operations && (
             <button type="button" onClick={() => { setError(null); setNewEnd(""); setMode("extend"); }} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold disabled:opacity-60">Neues Ende</button>
           )}
-          <button type="button" onClick={() => setMode("close")} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold disabled:opacity-60">Fall abschliessen</button>
+          <button type="button" onClick={() => openForm("close")} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 rounded-lg border border-stone-400 bg-white px-3 font-semibold disabled:opacity-60">Fall abschliessen</button>
         </div>
       )}
       {mode === "extend" && item && (
@@ -102,13 +117,14 @@ export default function CaseLifecycleControls({ item: loaded, operations = false
       {(mode === "pause" || mode === "close") && item && (
         <form
           aria-label={mode === "pause" ? "Fall pausieren" : "Fall abschliessen"}
-          action={(f) => {
-            const code = String(f.get("code") ?? "");
-            const note = String(f.get("note") ?? "");
+          // PAUSE-MOVE-F2 (UXR-473): onSubmit, not a function `action`. React resets a form after its action, and a reset
+          // puts a controlled <select> on its first enabled option while React still holds her reason (seen in CI e2e
+          // 155911133557: «Anderer Grund» became «Spitalaufenthalt»). Without the reset every field keeps her entry.
+          onSubmit={(e) => {
+            e.preventDefault();
             const allowed = mode === "pause" ? PAUSE_REASONS : CLOSE_REASONS;
             const problem = reasonError(code, note, allowed);
             if (problem) return setError(problem);
-            const end = String(f.get("end") ?? "");
             run(mode === "pause" ? WRITE_ACT.casePause : WRITE_ACT.caseClose, () => mode === "pause"
               ? pauseCase({ caseId: item.case_id, reasonCode: code, note, expectedEnd: end || null, idempotencyKey: crypto.randomUUID() })
               : closeCase({ caseId: item.case_id, reasonCode: code, note, idempotencyKey: crypto.randomUUID() }));
@@ -117,7 +133,7 @@ export default function CaseLifecycleControls({ item: loaded, operations = false
         >
           <label className="grid gap-1 text-xs font-semibold">
             Grund
-            <select name="code" required defaultValue="" className={field}>
+            <select name="code" required value={code} onChange={(e) => setCode(e.target.value)} className={field}>
               <option value="" disabled>– bitte wählen –</option>
               {(mode === "pause" ? PAUSE_REASONS : CLOSE_REASONS).map((r) => <option key={r} value={r}>{REASON_LABEL[r] ?? r}</option>)}
             </select>
@@ -125,12 +141,12 @@ export default function CaseLifecycleControls({ item: loaded, operations = false
           {mode === "pause" && (
             <label className="grid gap-1 text-xs font-semibold">
               Voraussichtliches Ende (optional)
-              <input name="end" type="date" className={field} />
+              <input name="end" type="date" value={end} onChange={(e) => setEnd(e.target.value)} className={field} />
             </label>
           )}
           <label className="grid gap-1 text-xs font-semibold">
             Notiz (bei «Anderer Grund» nötig)
-            <input name="note" maxLength={500} className={field} />
+            <input name="note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} className={field} />
           </label>
           {mode === "close" && (
             <p className="text-xs text-stone-600">Alle künftigen geplanten Einsätze werden abgesagt; Berichte, Qualitätsereignisse und Abrechnungsfakten bleiben unverändert.</p>

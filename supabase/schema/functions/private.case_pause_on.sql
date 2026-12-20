@@ -30,10 +30,15 @@ begin
   if state = 'active' then return jsonb_build_object('state', 'free'); end if;
   if state is distinct from 'paused' or p_date < today then return jsonb_build_object('state', 'other'); end if;
   ends := private.case_pause_end(p_case);
+  -- PAUSE-MOVE-F2 (CGR-393, ADR-281): after the expected end a paused case runs again, so a reopened case that is not ready
+  -- refuses a move there like an active one (NV003). Until the end the pause answers, as before.
+  if ends >= today and p_date > ends and again and jsonb_array_length(private.case_readiness(p_case)) > 0 then
+    return jsonb_build_object('state', 'not_ready');
+  end if;
   if ends >= today and p_date > ends then return jsonb_build_object('state', 'free'); end if;
   return jsonb_build_object('state', 'paused', 'expected_end', ends, 'end_passed', coalesce(ends < today, false));
 end;
 $function$;
 
 revoke all on function private.case_pause_on(p_case uuid, p_date date) from public, anon, authenticated, service_role;
-comment on function private.case_pause_on(p_case uuid, p_date date) is 'PAUSE-MOVE (CGR-386, AUT-403, ADR-268), internal: whether a case is paused on a day: {state: paused|free|closed|not_ready|other, expected_end, end_passed}. A passed end counts like no end (PROPOSED, H-08, O-5). PAUSE-MOVE-F1 (CGR-391, ADR-269): from today on also closed, or reopened and not ready.';
+comment on function private.case_pause_on(p_case uuid, p_date date) is 'PAUSE-MOVE (CGR-386, AUT-403, ADR-268), internal: whether a case is paused on a day: {state: paused|free|closed|not_ready|other, expected_end, end_passed}. A passed end counts like no end (PROPOSED, H-08, O-5). PAUSE-MOVE-F1 (CGR-391, ADR-269): from today on also closed, or reopened and not ready. PAUSE-MOVE-F2 (CGR-393, ADR-281): not_ready also on a paused case for a day after its expected end.';

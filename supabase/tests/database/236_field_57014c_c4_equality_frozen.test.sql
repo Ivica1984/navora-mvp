@@ -22,7 +22,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(24);
+select plan(25);
 
 set local statement_timeout = '300s';
 
@@ -463,6 +463,25 @@ with me as (select (select auth.uid()) as uid,
 end
 $function$;
 grant usage on schema c4_old to authenticated;
+-- PAUSE-MOVE-F2 (0239, ADR-281): public.field_visits gained one last column, case_closed_on. The comparison below reads the
+-- current function projected on the frozen columns, so every earlier column is still compared row by row and in order; the
+-- new column is checked on its own (NULL for every row here: the fixture closes no case).
+create schema c4_now;
+create function c4_now.field_visits(p_date date)
+ returns table(visit_id uuid, visit_date date, time_start time without time zone, time_end time without time zone, status text, services_provided text[], team_id uuid, team_name text, case_id uuid, client_name text, care_needs text[], address text, plz text, ort text, events jsonb, planned_minutes_a integer, planned_minutes_b integer, planned_minutes_c integer, is_needs_assessment boolean, responsible_me boolean, responsible_set boolean, care_goals text[], suspended boolean, pause_reason text, system_end_reason text, from_take boolean, carried_from_previous_day boolean, take_block smallint, take_blocks text)
+ language sql stable set search_path to ''
+as $$
+  select f.visit_id, f.visit_date, f.time_start, f.time_end, f.status, f.services_provided, f.team_id, f.team_name, f.case_id,
+         f.client_name, f.care_needs, f.address, f.plz, f.ort, f.events, f.planned_minutes_a, f.planned_minutes_b,
+         f.planned_minutes_c, f.is_needs_assessment, f.responsible_me, f.responsible_set, f.care_goals, f.suspended,
+         f.pause_reason, f.system_end_reason, f.from_take, f.carried_from_previous_day, f.take_block, f.take_blocks
+  from public.field_visits(p_date) f
+$$;
+create function c4_now.closed_on(p_date date) returns setof date language sql stable set search_path to '' as $$
+  select f.case_closed_on from public.field_visits(p_date) f where f.case_closed_on is not null
+$$;
+grant usage on schema c4_now to authenticated;
+grant execute on all functions in schema c4_now to authenticated;
 grant execute on all functions in schema c4_old to authenticated;  -- the frozen invoker readers call the frozen helpers
 
 create function pg_temp.u(n text) returns uuid language sql immutable as $$
@@ -627,7 +646,7 @@ select ok(private.access_ended(pg_temp.u('ended')) and private.access_ended(pg_t
 -- (1) Readers: new vs frozen, every user, d0 and d1 ---------------------------------------------------------------------
 create temp table cmp (rd text, who text, d date, now_out text, old_out text);
 insert into cmp
-select r.name, w, d, pg_temp.rd(w, format('public.%s(%L::date)', r.name, d)), pg_temp.rd(w, format('c4_old.%s(%L::date)', r.name, d))
+select r.name, w, d, pg_temp.rd(w, format(case when r.name = 'field_visits' then 'c4_now.%s(%L::date)' else 'public.%s(%L::date)' end, r.name, d)), pg_temp.rd(w, format('c4_old.%s(%L::date)', r.name, d))
 from unnest(array['field_visits', 'field_notes', 'field_since_last', 'field_quality', 'field_safety_alerts',
                   'field_safety_alert_history', 'field_door_notes', 'field_visit_status_notes', 'team_open_visits']) r(name)
 cross join pg_temp.users() w
@@ -638,6 +657,12 @@ select is((select string_agg(c.who || '@' || c.d, ', ' order by c.who, c.d) from
           '(1) ' || n || ': same rows in the same order as the frozen previous definition, every user, d0 and d1')
 from unnest(array['field_visits', 'field_notes', 'field_since_last', 'field_quality', 'field_safety_alerts',
                   'field_safety_alert_history', 'field_door_notes', 'field_visit_status_notes', 'team_open_visits']) n;
+
+insert into cmp
+select 'field_visits.case_closed_on', w, d, pg_temp.rd(w, format('c4_now.closed_on(%L::date)', d)), ''
+from pg_temp.users() w cross join (values (pg_temp.d0()), (pg_temp.d0() + 1)) dd(d);
+select is((select string_agg(c.who || '@' || c.d || ':' || left(c.now_out, 20), ', ') from cmp c where c.rd = 'field_visits.case_closed_on' and c.now_out <> ''), null,
+          '(1) field_visits.case_closed_on (PAUSE-MOVE-F2): NULL on every row of this fixture, which closes no case, every user, d0 and d1');
 
 -- (2) Non-vacuous and LEAVE1 ---------------------------------------------------------------------------------------------
 select is((select string_agg(n, ', ' order by n) from unnest(array['field_visits', 'field_notes', 'field_since_last',

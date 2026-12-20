@@ -3,7 +3,7 @@
 
 -- public.field_visits(p_date date)
 CREATE OR REPLACE FUNCTION public.field_visits(p_date date)
- RETURNS TABLE(visit_id uuid, visit_date date, time_start time without time zone, time_end time without time zone, status text, services_provided text[], team_id uuid, team_name text, case_id uuid, client_name text, care_needs text[], address text, plz text, ort text, events jsonb, planned_minutes_a integer, planned_minutes_b integer, planned_minutes_c integer, is_needs_assessment boolean, responsible_me boolean, responsible_set boolean, care_goals text[], suspended boolean, pause_reason text, system_end_reason text, from_take boolean, carried_from_previous_day boolean, take_block smallint, take_blocks text)
+ RETURNS TABLE(visit_id uuid, visit_date date, time_start time without time zone, time_end time without time zone, status text, services_provided text[], team_id uuid, team_name text, case_id uuid, client_name text, care_needs text[], address text, plz text, ort text, events jsonb, planned_minutes_a integer, planned_minutes_b integer, planned_minutes_c integer, is_needs_assessment boolean, responsible_me boolean, responsible_set boolean, care_goals text[], suspended boolean, pause_reason text, system_end_reason text, from_take boolean, carried_from_previous_day boolean, take_block smallint, take_blocks text, case_closed_on date)
  LANGUAGE sql
  STABLE
  SET search_path TO ''
@@ -46,7 +46,12 @@ AS $function$
            (select string_agg(to_char(s.time_start, 'HH24:MI') || ' – ' || to_char(s.time_end, 'HH24:MI'), ' und '
                               order by s.take_block)
             from public.care_visits s
-            where s.order_take_id = v.order_take_id and s.take_block is not null) end
+            where s.order_take_id = v.order_take_id and s.take_block is not null) end,
+         -- PAUSE-MOVE-F2 (CGR-394, ADR-281): the Zurich day of the newest closing while the case is closed, NULL otherwise
+         -- (active, paused, reopened). Read with her own rights; starting the visit stays possible (cra, #2772 point 2).
+         case when c.lifecycle = 'closed' then
+           (select (private.at_zurich(e.created_at))::date from public.case_lifecycle_events e
+            where e.case_id = v.case_id and e.kind = 'close' order by e.created_at desc, e.id desc limit 1) end
   from public.care_visits v
   join public.team_memberships tm
     on tm.team_id = v.team_id and tm.user_id = (select auth.uid())
