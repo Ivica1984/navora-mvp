@@ -103,6 +103,7 @@ const ALLOWED: Record<Kind, Allowed> = {
     "push#recordPushTap": [1, "a write without an answer for the page"],
     "signals#getSignalEvaluatorHealth": [2, "two log lines; the branch around them returns null"],
     "team#getTeamVisitAlerts": [3, "the function ends with unavailable(); the other two places count the failure"],
+    "team#getTeamClientOverlaps": [1, "SAVED-SAID (ADR-282): the catch logs and the function ends with return null (unread), never an empty list"],
   },
   null: {
     "assessment#getMyAssessmentsToConfirm": [1, "the box on /field names it (FIELD-DEGRADE-1b)"],
