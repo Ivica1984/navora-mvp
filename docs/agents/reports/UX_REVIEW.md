@@ -4,6 +4,26 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-20 11:42 CET · `uxa`: gate on LOOK-BACK-UNSEEN #2871 `475ad347` (clear, simulation); UXR-503, UXR-504
+
+**Trigger:** gate start by `po` (2026-12-20 11:41, BK BUILD PHASE 2, FE-091). The contract is `briefs/LOOK-BACK-UNSEEN.md`: its acceptance criteria and F1 to F6. This run did only this gate. **Gate line:** [`uxa-gate: #2871 475ad347 clear`](https://github.com/Ivica1984/navora-mvp/pull/2871#issuecomment-7885199581), «Simulation, synthetic data».
+
+**Answers to the review questions**
+- **Line inside the `summary`, no live region, no `aria-describedby`:** right. It is part of the disclosure's name and is read with the title; a live region would interrupt her at the start. Local check of the structure only (stand-alone `<details>` in Chromium, no app): name «Seit deinem letzten Einsatz (3) 1 Eintrag war vorher nicht zu sehen. Zum Lesen antippen.», separated by a space. VoiceOver/TalkBack: UNKNOWN.
+- **Limit (a), shift when a note arrives during the visit:** accept; no reserved empty line on every started card. Follow-up UXR-503.
+- **Mark the new entries inside the opened list:** not in this package; follow-up UXR-504.
+- **Q1 (completed or interrupted card), for the display:** right; whether the opening counts is `cra`'s.
+- **The arrow:** right; same classes as «Zeiten ansehen und korrigieren», e2e asserts `display: list-item`.
+
+**Met on #2871 (PLANNED until merged):** UXR-479, UXR-480, UXR-481.
+
+**Read, not measured:** the `src/` diff of the head, `tests/e2e/look-back-unseen.spec.ts`, the ready report and the brief. **Not checked:** a local run of the app, the `ui-screenshots` images (the download host is blocked for this session), staging, a real phone. The check runs on `475ad347` show `success` by their conclusion; I did not read their logs.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-503 | `/field`, running visit card, a note arrives by the 30 s read (carer) | low | The line appears above the controls and moves them down by one or two lines (limit (a) of the ready report). No case states what lies under her finger after that shift. | #2871 `475ad347`, `since-last-section.tsx` (`since-last-unseen` inside the summary); ready report, limit (a) | §8 (target stability), §1 (next action) | An e2e case for the refresh path records the bounding box of «Einsatz abschliessen» before and after the line and names the control now at the old position; space is reserved only if that control changes data without a further step | none (follow-up LOOK-BACK-UNSEEN-F1 proposed to `po`) |
+| UXR-504 | `/field`, opened section «Seit deinem letzten Einsatz» after the start (carer) | low | The line says how many entries were not on her screen, but the opened list does not show which; in a long list she must search. | #2871 `475ad347`, `since-last-section.tsx` (list entries carry no mark); brief question to `uxa` | §1 (what needs attention now), §8 (no meaning only in colour) | The counted entries carry a short text mark in the opened list (words PROPOSED, `cra` confirms); nothing re-ordered or filtered; unit on the rule and e2e on the mark at 390 px | none (LOOK-BACK-UNSEEN-F1) |
+
 ## 2026-12-20 07:45 CET · `uxa`: gate on SAVED-SAID #2864 `14c03415` (clear, simulation); UXR-501, UXR-502
 
 **Trigger:** gate start by `po` (2026-12-20 07:41, BK BUILD PHASE 2, FE-097 §4a). The contract is `briefs/SAVED-SAID.md`: its acceptance criteria and E1 to E6. This run did only this gate. **Gate line:** [`uxa-gate: #2864 14c03415 clear`](https://github.com/Ivica1984/navora-mvp/pull/2864#issuecomment-7882066168), «Simulation, synthetic data».
