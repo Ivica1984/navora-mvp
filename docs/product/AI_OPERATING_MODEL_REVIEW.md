@@ -1441,6 +1441,21 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** where a person and her team act on the same object, a state that changes the right action (closed, paused, not ready) is read from one source and shown on every screen that offers the action. A later agent proposal or draft about such an object carries that state from the same source, never a copy.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**Information instead of an approval (`aia` 2026-12-20 02:18, review 200):**
+- **Read:** PAUSE-MOVE-F2 merged (`5f3a63af`). CGR-409 (`cra`): an intake edit that empties a readiness entry leaves planned visits standing; remedy «names the planned visits (or waits for confirmation)». AUT-418 (medium, PROPOSED): store the edit, name the visits in its result and on the team's rows from the one readiness rule, keep the audit row; no confirmation step unless `cra` names a care reason. AUT-417 proposed into CASE-CLOSED-WORDS with UXR-499, UXR-500.
+- **Control consequence:** when a change by one role affects work another role has planned, the default is a fact shown where the other role acts, from the same rule, with an audit row; a confirmation step is added only with a named care reason. A later agent that detects such a consequence follows the same rule: it shows the fact to the team, it never asks a second role to approve and never changes the plan itself.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**A read that grows with history, not with its window (`aia` 2026-12-20 07:41, review 201):**
+- **Read:** SAVED-SAID #2864 (`14c03415`), `aia-gate` clear on E4: `team_client_overlaps` is one read per team per render, guards before the fact, no access check per row. Both index scans filter the date after the key, so the cost grows with visit history (AUT-419, low, into TEAM-OVERLAP-INDEX).
+- **Control consequence:** a read that runs on every render of a working screen is judged by how it grows with history, not only by its time on the CI seed; its plan is kept in a test's diagnostics, and an index is added only when a larger synthetic seed shows the growth. A later agent that reads the same facts (a planning proposal, an overlap hint) uses the same bounded read, never a scan of its own.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**One rule, both teams: no hand-over through a central role (`aia` 2026-12-20 08:18, review 202):**
+- **Read:** SAVED-SAID merged (`4abb52a3`). CGR-410 (`cra`, #2869): the overlap line without times has no next step; proposed minimum names a role that sees both visits. The fact is symmetric (one rule, both teams' rows). AUT-420 (medium, PROPOSED): the line says the other team sees the same overlap; the two teams clarify directly; a third role only with a care reason named by `clinical`.
+- **Control consequence:** when a deterministic rule shows the same fact to two teams, the default next step is the two teams, told that the other sees it; a central role is added only with a named care reason. A later agent that detects a conflict between teams shows it to both teams from the same rule; it never routes it to a dispatcher by default and never resolves it itself.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1642,3 +1657,6 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-19 08:18 | `aia` | §12: added the control «a guard that carries an outage alone is kept by a test» (AUT-415). No agent added or removed |
 | 2026-12-19 14:18 | `aia` | §12: added the control «a keep rule lives in one place, held by a test» (AUT-412 part 1 closed). No agent added or removed |
 | 2026-12-19 20:18 | `aia` | §12: added the control «one fact, every screen that acts on it» (AUT-417). No agent added or removed |
+| 2026-12-20 02:18 | `aia` | §12: added the control «information instead of an approval» (AUT-418). No agent added or removed |
+| 2026-12-20 07:41 | `aia` | §12: added the control «a read that grows with history, not with its window» (AUT-419). No agent added or removed |
+| 2026-12-20 08:18 | `aia` | §12: added the control «one rule, both teams: no hand-over through a central role» (AUT-420). No agent added or removed |
