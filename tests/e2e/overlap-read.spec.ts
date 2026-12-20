@@ -30,7 +30,9 @@ function psql(sql: string): string {
 const card = (page: Page) => page.getByRole("article", { name: /Fall Testfall 08/ });
 const planForm = (page: Page) => card(page).getByRole("form", { name: "Einsatz planen" });
 const items = (page: Page, times: string | RegExp) =>
-  card(page).getByRole("list", { name: "Geplante Einsätze" }).getByRole("listitem").filter({ hasText: times });
+  // By the visit's own time (SAVED-SAID: a visit's overlap line may name the times of another visit).
+  card(page).getByRole("list", { name: "Geplante Einsätze" }).getByRole("listitem")
+    .filter({ has: page.getByTestId("planned-visit-time").filter({ hasText: times }) });
 const sentence = (start: string, end: string) => overlapNote(DAY, { overlap: true, timeStart: start, timeEnd: end }, TODAY)!;
 
 /** The overlap check of a form, by what it asks: it names a slot and, unlike a save, carries no key. */

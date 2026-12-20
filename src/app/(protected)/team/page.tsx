@@ -1,6 +1,6 @@
 import { connection } from "next/server";
-import { getContinuity, getTeamCases, getTeamOffers, getTeamVisitAlerts } from "@/features/team/queries";
-import { todayInZurich } from "@/features/field/rules";
+import { getContinuity, getTeamCases, getTeamClientOverlaps, getTeamOffers, getTeamVisitAlerts } from "@/features/team/queries";
+import { shiftDay, todayInZurich } from "@/features/field/rules";
 import { getBillingPreview } from "@/features/billing/queries";
 import { monthStart } from "@/features/billing/rules";
 import { getCaseLifecycle } from "@/features/lifecycle/queries";
@@ -60,13 +60,16 @@ export default async function TeamPage() {
   // PLAN3-11 (ADR-149): the stops with open look-back lines of the caller's own teams.
   // BK-c2 (ADR-200): the shift-order offers of the caller's teams.
   // BK-f (0156): the invoice drafts of the caller's teams, built from signed take reports.
-  const [leaverReports, openSuggestions, lookbackStops, shiftOffers, invoiceDrafts, teamPrices] = await Promise.all([
+  // SAVED-SAID (CGR-396, ADR-282): the planned visits of the next 14 days that overlap another visit of the same client.
+  const today = todayInZurich();
+  const [leaverReports, openSuggestions, lookbackStops, shiftOffers, invoiceDrafts, teamPrices, clientOverlaps] = await Promise.all([
     getLeaverOpenReports(leavers ?? []),
     getOpenSuggestionCount(cases.map((c) => c.team_id)),
     getTeamLookbackStops(),
     getTeamShiftOffers(),
     getMyTeamInvoiceDrafts(),
     getMyTeamPrices(),
+    getTeamClientOverlaps(cases.map((c) => c.team_id), today, shiftDay(today, 13)),
   ]);
   // TEAM-DEGRADE 1 (UXR-450, ADR-265): a side list that could not be read is named in one notice, never left out silently.
   const missingLists: SideList[] = [
@@ -74,11 +77,12 @@ export default async function TeamPage() {
     ...(successorItems === null ? ["successors" as const] : []),
     ...(leavers === null ? ["leavers" as const] : []),
     ...(admissions.incomplete ? ["admissions" as const] : []),
+    ...(clientOverlaps === null ? ["clientOverlaps" as const] : []),
   ];
   // TEAM-HYDRATE H1–H3: nothing on the page is tappable before hydration; the «nicht bereit» line after 8 s.
   return (
     <HydrationGate notReadyLine>
-      <TeamClient offers={offers} cases={cases} continuity={continuity} billing={billing} month={month} lifecycle={lifecycle} planStatus={planStatus} visitAlerts={visitAlerts.rows} visitAlertsUnavailable={visitAlerts.unavailable} signals={signals} runState={runState} gpNotices={gpNotices} pushStatus={pushStatus} outsideWatched={outsideWatched} admissions={admissions.views} missingLists={missingLists} leavers={leavers ?? []} leaverReports={leaverReports} successorItems={successorItems ?? []} assessments={assessments} instruments={instruments} openSuggestions={openSuggestions} lookbackStops={toTeamLookbackStops(lookbackStops)} shiftOffers={shiftOffers} invoiceDrafts={invoiceDrafts} teamPrices={teamPrices} renderedAt={renderedAt} />
+      <TeamClient offers={offers} cases={cases} continuity={continuity} billing={billing} month={month} lifecycle={lifecycle} planStatus={planStatus} visitAlerts={visitAlerts.rows} visitAlertsUnavailable={visitAlerts.unavailable} signals={signals} runState={runState} gpNotices={gpNotices} pushStatus={pushStatus} outsideWatched={outsideWatched} admissions={admissions.views} missingLists={missingLists} leavers={leavers ?? []} leaverReports={leaverReports} successorItems={successorItems ?? []} assessments={assessments} instruments={instruments} openSuggestions={openSuggestions} lookbackStops={toTeamLookbackStops(lookbackStops)} shiftOffers={shiftOffers} invoiceDrafts={invoiceDrafts} teamPrices={teamPrices} clientOverlaps={clientOverlaps ?? []} renderedAt={renderedAt} />
     </HydrationGate>
   );
 }

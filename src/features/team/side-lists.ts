@@ -9,6 +9,9 @@ export const SIDE_LIST_NAME = {
   successors: "Offene Verantwortung nach Austritt",
   leavers: "Austritte in den nächsten 14 Tagen",
   admissions: "Aufnahme ins Team",
+  // SAVED-SAID (CGR-396, ADR-282; words PROPOSED, `uxa` decides): the line at a planned visit that overlaps another visit
+  // of the same client. When it could not be read, the notice names it; the visits never read as «no overlap».
+  clientOverlaps: "Überschneidungen bei derselben Person",
 } as const;
 export type SideList = keyof typeof SIDE_LIST_NAME;
 

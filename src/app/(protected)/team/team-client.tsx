@@ -20,13 +20,14 @@ import SignalBanner from "@/components/signals/SignalBanner";
 import { SignalRunLineView, useSignalRunState } from "@/components/signals/SignalRunLine";
 import type { TeamRunState } from "@/features/signals/run-health";
 import OverlapNote, { OverlapAfterSave, slotFromForm, useOverlapNote, type OverlapSlot } from "@/components/visits/OverlapNote";
-import { overlapAfterSave, overlapNote } from "@/features/visits/overlap-rules";
+import { SavedAfterSave } from "@/components/visits/SavedAfterSave";
+import { clientOverlapLine, overlapAfterSave, overlapNote, savedSentence } from "@/features/visits/overlap-rules";
 import MemberOverlapNote, { MemberOverlapAfterSave, useMemberOverlapNote } from "@/components/visits/MemberOverlapNote";
 import { memberOverlapAfterSave, memberOverlapNote } from "@/features/visits/member-overlap-rules";
 import type { OutsideWatchedVisit, SignalRow } from "@/features/signals/rules";
 import type { SignalLoad } from "@/features/signals/banner-state";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ShiftOffersSection from "./shift-offers-section";
 import InvoiceDraftsSection from "./invoice-drafts-section";
 import type { TeamInvoiceRow, TeamPriceRow } from "@/features/invoices/queries";
@@ -60,7 +61,7 @@ import { splitSignals } from "@/features/signals/rules";
 import { SETTINGS_ITEM } from "@/lib/auth/nav";
 import { PRIORITY_LABEL, alertFlagLabels, formatAge } from "@/features/operations/exceptions";
 import { MEDICAL_ORDER_LABEL, TASK_LABEL, urgencyBadgeClass, urgencyWithSource } from "@/features/intake/rules";
-import type { ContinuityRow, TeamCase, TeamOffer, TeamVisitAlert } from "@/features/team/queries";
+import type { ClientOverlapRow, ContinuityRow, TeamCase, TeamOffer, TeamVisitAlert } from "@/features/team/queries";
 import type { BillingPreviewRow } from "@/features/billing/queries";
 import BillingPreview from "@/components/billing/billing-preview";
 import InterruptionFollowupForm from "@/components/lifecycle/InterruptionFollowupForm";
@@ -124,6 +125,7 @@ export default function TeamClient({
   shiftOffers = [],
   invoiceDrafts = [],
   teamPrices = [],
+  clientOverlaps = [],
   renderedAt,
 }: {
   offers: TeamOffer[];
@@ -170,6 +172,8 @@ export default function TeamClient({
   invoiceDrafts?: TeamInvoiceRow[] | null;
   /** BK-f (0155): the current price per hour of each of the caller's teams. */
   teamPrices?: TeamPriceRow[] | null;
+  /** SAVED-SAID (CGR-396): planned visits of the next 14 days that overlap another visit of the same client (empty when unread). */
+  clientOverlaps?: ClientOverlapRow[];
   /** F1-GUARD: the instant the server rendered the page (the render marker of the committed-write guard). */
   renderedAt?: number;
 }) {
@@ -292,6 +296,7 @@ export default function TeamClient({
                   assessment={assessments?.[c.case_id] ?? null}
                   instruments={instruments}
                   missing={missingParts}
+                  clientOverlaps={clientOverlaps}
                 />
               </li>
             ))}
@@ -627,9 +632,11 @@ function Flags({ flags }: { flags: string[] | null | undefined }) {
   );
 }
 
-function CaseCard({ teamCase, continuity, lifecycle, planStatus, gpNotice, assessment = null, instruments = [], missing = [] }: {
+function CaseCard({ teamCase, continuity, lifecycle, planStatus, gpNotice, assessment = null, instruments = [], missing = [], clientOverlaps = [] }: {
   teamCase: TeamCase; continuity: ContinuityRow | null; lifecycle: CaseLifecycle | null; planStatus: PlanStatus | null;
   gpNotice: GpNotice | null; assessment?: CaseAssessments | null; instruments?: Instrument[] | null;
+  /** SAVED-SAID (CGR-396): the rows of `team_client_overlaps`; a visit of this case with a row carries the line. */
+  clientOverlaps?: readonly ClientOverlapRow[];
   /** TEAM-DEGRADE 2: what could not be read; a null above is «none» only when the part is not named here. */
   missing?: readonly CasePart[];
 }) {
@@ -711,7 +718,7 @@ function CaseCard({ teamCase, continuity, lifecycle, planStatus, gpNotice, asses
         <ul className="mt-1 grid gap-2" aria-label="Geplante Einsätze">
           {upcoming.map((v) => (
             <li key={v.visit_id}>
-              <PlannedVisit visit={v} members={members} />
+              <PlannedVisit visit={v} members={members} clientOverlap={clientOverlaps.find((o) => o.visit_id === v.visit_id) ?? null} />
             </li>
           ))}
         </ul>
@@ -1106,6 +1113,8 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
   const chosen = overlapMember(members, responsibleId);
   const memberOverlap = useMemberOverlapNote(caseId, null, chosen, slot, open, pending);
   const [memberAfter, setMemberAfter] = useState<string | null>(null);
+  // SAVED-SAID (UXR-475): the saved sentence with day and time, from the values she sent; it stays until she opens the form.
+  const [saved, setSaved] = useState<string | null>(null);
 
   async function plan(form: FormData) {
     if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
@@ -1113,9 +1122,12 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
     setError(null);
     setAfter(null);
     setMemberAfter(null);
+    setSaved(null);
     const shown = overlap.shown;
     const memberShown = memberOverlap.shown;
     const savedDay = String(form.get("date") ?? "");
+    const savedStart = String(form.get("start") ?? "");
+    const savedEnd = String(form.get("end") ?? "");
     const m = minutesFromForm((k) => String(form.get(k) ?? ""));
     const responsible = String(form.get("responsible") ?? "");
     // Review (e) on #1825: a thrown call (lost connection) ends in a neutral sentence and re-enables the button.
@@ -1141,19 +1153,27 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
     }
     guard.committed(tap, WRITE_ACT.planVisit);
     setFlags(result.flags);
+    setSaved(savedSentence("plan", savedDay, savedStart, savedEnd, today));
     setAfter(overlapNote(savedDay, overlapAfterSave(shown, result.overlap), today));
     setMemberAfter(memberOverlapNote(memberOverlapAfterSave(memberShown, result.memberOverlap), overlapMember(members, responsible)));
     setOpen(false);
   }
+
+  // SAVED-SAID (UXR-475): one region, always mounted: saved sentence first, then the overlap sentences.
+  const savedRegion = (
+    <SavedAfterSave saved={open ? null : saved}>
+      {!open && <OverlapAfterSave note={after} region={false} />}
+      {!open && <MemberOverlapAfterSave note={memberAfter} region={false} />}
+    </SavedAfterSave>
+  );
 
   if (!open) {
     return (
       <>
         <WriteCommittedLine guard={guard} />
         <Flags flags={flags} />
-        <OverlapAfterSave note={after} />
-        <MemberOverlapAfterSave note={memberAfter} />
-        <button type="button" onClick={() => { setSlot(initialSlot); setResponsibleId(initialResponsible); setAfter(null); setMemberAfter(null); setOpen(true); }} disabled={guard.blocked} aria-describedby={guard.describedBy} className="mt-3 min-h-11 w-full rounded-xl border-2 border-emerald-800 font-bold text-emerald-900 disabled:opacity-60">
+        {savedRegion}
+        <button type="button" onClick={() => { setSlot(initialSlot); setResponsibleId(initialResponsible); setAfter(null); setMemberAfter(null); setSaved(null); setOpen(true); }} disabled={guard.blocked} aria-describedby={guard.describedBy} className="mt-3 min-h-11 w-full rounded-xl border-2 border-emerald-800 font-bold text-emerald-900 disabled:opacity-60">
           {assessmentDone ? "Einsatz planen" : "Abklärungsbesuch planen"}
         </button>
       </>
@@ -1161,8 +1181,10 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
   }
 
   return (
-    // HD-3s-F2-F1 (CGR-289 (c)): onSubmit, not a form action, so a rejection keeps what the lead entered (a React form
-    // action resets the inputs to their defaults after it returns); she then changes only the person or the time.
+    <>
+    {savedRegion}
+    {/* HD-3s-F2-F1 (CGR-289 (c)): onSubmit, not a form action, so a rejection keeps what the lead entered (a React form
+        action resets the inputs to their defaults after it returns); she then changes only the person or the time. */}
     <form method="post" onSubmit={(e) => { e.preventDefault(); void plan(new FormData(e.currentTarget)); }} onChange={(e) => {
       setSlot(slotFromForm(e.currentTarget, slot));
       setResponsibleId(String(new FormData(e.currentTarget).get("responsible") ?? ""));
@@ -1208,15 +1230,19 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
           aria-describedby={joinDescribedBy(overlap.note && `overlap-plan-${caseId}`, memberOverlap.note && `member-overlap-plan-${caseId}`, guard.describedBy)} className="min-h-11 rounded-xl bg-emerald-800 font-bold text-white disabled:opacity-60">
           {pending ? "Wird gespeichert …" : "Einsatz speichern"}
         </button>
-        <button type="button" onClick={() => { setOpen(false); setError(null); }} className="min-h-11 rounded-xl border border-stone-300 font-semibold">
+        {/* SAVED-SAID (UXR-477): while the save runs «Abbrechen» does nothing, so a refusal still reaches the open form;
+            aria-disabled, not disabled, so the focus stays on it (pattern of NotLoaded). */}
+        <button type="button" aria-disabled={pending ? "true" : undefined} onClick={() => { if (pending) return; setOpen(false); setError(null); }}
+          className="min-h-11 rounded-xl border border-stone-300 font-semibold aria-disabled:opacity-60">
           Abbrechen
         </button>
       </div>
     </form>
+    </>
   );
 }
 
-function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }) {
+function PlannedVisit({ visit, members, clientOverlap = null }: { visit: Upcoming; members: Member[]; clientOverlap?: ClientOverlapRow | null }) {
   const [mode, setMode] = useState<"view" | "move" | "remove">("view");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1235,6 +1261,23 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
   const holder = visit.responsible_set ? overlapMember(members, visit.responsible_id) : null;
   const memberOverlap = useMemberOverlapNote(null, visit.visit_id, holder, slot, mode === "move", pending);
   const [memberAfter, setMemberAfter] = useState<string | null>(null);
+  // SAVED-SAID (UXR-475, UXR-476): «Einsatz verschoben auf …» from the values she sent; after the move the sentence takes the
+  // focus once and its card is scrolled into view, again when the new render has landed (the card may have moved in the list).
+  const [saved, setSaved] = useState<string | null>(null);
+  const savedRef = useRef<HTMLParagraphElement>(null);
+  const focusAfterMove = useRef(false);
+  useEffect(() => {
+    if (!focusAfterMove.current || !saved) return;
+    const landed = !guard.blocked;
+    const frame = requestAnimationFrame(() => {
+      const el = savedRef.current;
+      if (!el) return;
+      if (landed) focusAfterMove.current = false;
+      el.scrollIntoView({ block: "nearest" });
+      if (document.activeElement !== el) el.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [saved, guard.blocked, visit.date, visit.start]);
 
   async function submit(form: FormData) {
     if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
@@ -1243,9 +1286,12 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
     setReleased(false);
     setAfter(null);
     setMemberAfter(null);
+    setSaved(null);
     const shown = overlap.shown;
     const memberShown = memberOverlap.shown;
     const savedDay = String(form.get("date") ?? "");
+    const savedStart = String(form.get("start") ?? "");
+    const savedEnd = String(form.get("end") ?? "");
     const reason = String(form.get("reason") ?? "");
     // Review (e) on #1825: a thrown call (lost connection) ends in a neutral sentence and re-enables the button.
     const tap = guard.tap();
@@ -1270,6 +1316,8 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
     guard.committed(tap, mode === "move" ? WRITE_ACT.plannedVisitMove : WRITE_ACT.plannedVisitRemove);
     setReleased(result.released);
     if (mode === "move") {
+      setSaved(savedSentence("move", savedDay, savedStart, savedEnd, today));
+      focusAfterMove.current = true;
       setAfter(overlapNote(savedDay, overlapAfterSave(shown, result.overlap), today));
       setMemberAfter(memberOverlapNote(memberOverlapAfterSave(memberShown, result.memberOverlap), holder));
     }
@@ -1283,7 +1331,7 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
         <div className="w-min min-w-0 grow wrap-break-word">
           <p>
             <span className="font-semibold">{formatDayLabel(visit.date)}</span>{" "}
-            <span className="tabular-nums">
+            <span className="tabular-nums" data-testid="planned-visit-time">
               {hhmm(visit.start)}–{hhmm(visit.end)}
             </span>{" "}
             <span className="text-secondary">· {getVisitStatusLabel(visit.status)}</span>
@@ -1308,14 +1356,21 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
               )}
             </p>
           )}
+          {/* SAVED-SAID (CGR-396, ADR-282): a fact at the visit after a reload and for every member of the team; never a
+              refusal, never the other team or its visit. */}
+          {isPlanned && clientOverlap && (
+            <p data-testid="client-overlap" data-tone="info" className="text-xs font-semibold text-stone-800">
+              {clientOverlapLine({ timeStart: clientOverlap.time_start, timeEnd: clientOverlap.time_end })}
+            </p>
+          )}
           <Flags flags={visit.flags} />
         </div>
         {isPlanned && mode === "view" && (
           <div className="flex max-w-full shrink-0 flex-wrap gap-x-1">
-            <button type="button" onClick={() => { setSlot(visitSlot); setAfter(null); setMemberAfter(null); setMode("move"); }} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 px-2 font-semibold underline underline-offset-4 disabled:opacity-60">
+            <button type="button" onClick={() => { setSlot(visitSlot); setAfter(null); setMemberAfter(null); setSaved(null); setMode("move"); }} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 px-2 font-semibold underline underline-offset-4 disabled:opacity-60">
               Verschieben
             </button>
-            <button type="button" onClick={() => setMode("remove")} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 px-2 font-semibold text-rose-800 underline underline-offset-4 disabled:opacity-60">
+            <button type="button" onClick={() => { setAfter(null); setMemberAfter(null); setSaved(null); setMode("remove"); }} disabled={guard.blocked} aria-describedby={guard.describedBy} className="min-h-11 px-2 font-semibold text-rose-800 underline underline-offset-4 disabled:opacity-60">
               Entfernen
             </button>
           </div>
@@ -1346,16 +1401,21 @@ function PlannedVisit({ visit, members }: { visit: Upcoming; members: Member[] }
                 guard.describedBy,
               )}
               className={`min-h-11 rounded-lg font-bold text-white disabled:opacity-60 ${mode === "move" ? "bg-emerald-800" : "bg-rose-800"}`}>
-              {mode === "move" ? "Verschieben" : "Entfernen"}
+              {/* SAVED-SAID (UXR-478): the same pending word as the plan form. */}
+              {pending ? "Wird gespeichert …" : mode === "move" ? "Verschieben" : "Entfernen"}
             </button>
-            <button type="button" onClick={() => setMode("view")} className="min-h-11 rounded-lg border border-stone-300 font-semibold">
+            {/* SAVED-SAID (UXR-477): nothing happens while the move or the removal runs; the refusal reaches the open form. */}
+            <button type="button" aria-disabled={pending ? "true" : undefined} onClick={() => { if (!pending) setMode("view"); }}
+              className="min-h-11 rounded-lg border border-stone-300 font-semibold aria-disabled:opacity-60">
               Abbrechen
             </button>
           </div>
         </form>
       )}
-      <OverlapAfterSave note={after} />
-      <MemberOverlapAfterSave note={memberAfter} />
+      <SavedAfterSave saved={mode === "view" ? saved : null} sentenceRef={savedRef}>
+        {mode === "view" && <OverlapAfterSave note={after} region={false} />}
+        {mode === "view" && <MemberOverlapAfterSave note={memberAfter} region={false} />}
+      </SavedAfterSave>
       {released && (
         <p role="status" data-testid="moved-into-absence" className="mt-1 text-xs font-semibold text-amber-900">
           {RELEASED_ON_MOVE}
