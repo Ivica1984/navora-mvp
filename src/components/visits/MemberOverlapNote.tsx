@@ -74,10 +74,11 @@ export default function MemberOverlapNote({ id, note, answered, kind = null }: {
 }
 
 /** PLAN3-16: the server found the overlap the form did not show; stated after the save (`info`). */
-export function MemberOverlapAfterSave({ note }: { note: string | null }) {
+/** SAVED-SAID (ADR-282): `region={false}` inside the saved region (`SavedAfterSave`), which is the one live region then. */
+export function MemberOverlapAfterSave({ note, region = true }: { note: string | null; region?: boolean }) {
   if (!note) return null;
   return (
-    <p role="status" data-testid="member-overlap-after-save" data-tone="info" className="mt-1 rounded-lg border border-stone-300 bg-white p-2 text-sm text-stone-700">
+    <p role={region ? "status" : undefined} data-testid="member-overlap-after-save" data-tone="info" className="mt-1 rounded-lg border border-stone-300 bg-white p-2 text-sm text-stone-700">
       {note}
     </p>
   );
