@@ -1459,6 +1459,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 **A read that grows with history, second case (`aia` 2026-12-20 11:42, review 203):**
 - **Read:** LOOK-BACK-UNSEEN #2871 (`475ad347`), `aia-gate` clear on F4: `field_look_back_seen` is one read per render, guards once, no timer, and a failed read names more unseen entries, never «shown». Its index path (`handover_shown_nurse_case_idx`) reads all of her rows since 0238, so the control «a read that grows with history, not with its window» (AUT-419) now covers this read too: measured in TEAM-OVERLAP-INDEX; a bound on `created_at` only if the time grows.
 
+**A guard held by text is not held by order (`aia` 2026-12-20 17:42, review 204):**
+- **Read:** AUT-415 #2877 (`af05d43f`), `aia-gate` clear on the two lists. The three public routes and four exceptions are right to need no session. Rule 4 holds each public route's stated guard by its text, not by its position before the work (AUT-421, low, into GUARD-ORDER).
+- **Control consequence:** a test that keeps a guard asserts where the guard runs, not only that its name appears. The same holds for a later agent's stop rule or confirmation check: the test proves that the check runs before the effect.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1664,3 +1669,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-20 07:41 | `aia` | §12: added the control «a read that grows with history, not with its window» (AUT-419). No agent added or removed |
 | 2026-12-20 08:18 | `aia` | §12: added the control «one rule, both teams: no hand-over through a central role» (AUT-420). No agent added or removed |
 | 2026-12-20 11:42 | `aia` | §12: the AUT-419 control «a read that grows with history» extended to `field_look_back_seen` (LOOK-BACK-UNSEEN F4 gate). No agent added or removed |
+| 2026-12-20 17:42 | `aia` | §12: added the control «a guard held by text is not held by order» (AUT-421, AUT-415 gate). No agent added or removed |
