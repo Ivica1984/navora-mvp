@@ -1,0 +1,7 @@
+// virtual: src/features/fixture-ok/queries.ts
+import { requireUser } from "@/lib/auth/session";
+
+export async function getThings() {
+  const { supabase } = await requireUser();
+  return supabase.rpc("fixture_read");
+}
