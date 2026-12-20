@@ -3,7 +3,7 @@ import { zurichDay } from "./support/durchgang-time";
 
 // SAVED-SAID (brief docs/agents/briefs/SAVED-SAID.md; UXR-475 to UXR-478, CGR-396; ADR-282). Red first: every case below
 // showed a fault of recovery/main on /team (probe #2860). Words are PROPOSED (`cra` confirms, `uxa` decides form).
-// Synthetic local accounts from supabase/seed.sql. The spec owns the slots 00:40 to 02:00 on Testfall 08 on day +11 (inside
+// Synthetic local accounts from supabase/seed.sql. The spec owns the slots 00:40 to 02:15 on Testfall 08 on day +11 (inside
 // the 14-day bound of `team_client_overlaps`) and day +17 (no other spec uses them; a save on day +23 did not show in CI run 50564933565, cause not read) and removes its visits in afterAll.
 const PASSWORD = "navora-local-only";
 const NURSE = "pflege.test@navora.test"; // registered nurse, Testteam Nord
@@ -13,7 +13,7 @@ const LATER = zurichDay(Date.now(), 17);
 const FIRST = { from: "00:40", to: "01:05" };
 const SECOND = { from: "00:50", to: "01:15" }; // overlaps FIRST, same client
 const THIRD = { from: "01:20", to: "01:45" };
-const OWN = /00:40–01:05|00:50–01:15|01:20–01:45|01:50–02:00/;
+const OWN = /00:40–01:05|00:50–01:15|01:20–01:45|01:50–02:15/;
 const HELD_MS = 8_000;
 
 const card = (page: Page) => page.getByRole("article", { name: /Fall Testfall 08/ });
@@ -112,9 +112,9 @@ test("UXR-475: after a save with an overlap she reads that her visit is saved, w
 
 test("UXR-475 (PO E2): without an overlap the same saved sentence stands (1440 px)", async ({ page }) => {
   await signIn(page, 1440);
-  await plan(page, LATER, { from: "01:50", to: "02:00" });
+  await plan(page, LATER, { from: "01:50", to: "02:15" });
   const saved = card(page).getByTestId("saved-after-save");
-  await expect(saved).toHaveText(/^Einsatz gespeichert: am .*01:50–02:00\.$/);
+  await expect(saved).toHaveText(/^Einsatz gespeichert: am .*01:50–02:15\.$/);
   await expect(saved.getByTestId("overlap-after-save")).toHaveCount(0);
   // It stays after the new render; opening the form again clears it.
   await card(page).getByRole("button", { name: "Einsatz planen" }).click();
