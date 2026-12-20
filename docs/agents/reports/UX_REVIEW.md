@@ -4,6 +4,25 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-20 07:45 CET · `uxa`: gate on SAVED-SAID #2864 `14c03415` (clear, simulation); UXR-501, UXR-502
+
+**Trigger:** gate start by `po` (2026-12-20 07:41, BK BUILD PHASE 2, FE-097 §4a). The contract is `briefs/SAVED-SAID.md`: its acceptance criteria and E1 to E6. This run did only this gate. **Gate line:** [`uxa-gate: #2864 14c03415 clear`](https://github.com/Ivica1984/navora-mvp/pull/2864#issuecomment-7882066168), «Simulation, synthetic data».
+
+**Answers to the review questions**
+- **Saved sentence also without an overlap (E2):** keep. The same act gets the same answer. Form as built: its own `success` box first in the one `role="status"` region, then the overlap sentences as `info`; the meaning is in the text. `cra` confirms the words.
+- **Place of the CGR-396 line at 320 / 390 px:** right as built, under the minutes/responsible line and above the flags and the controls, as a fact (`info`), never naming the other team. «bei dieser Person» matches the VIS2 sentence. The shorter sentence without times is taken. `cra` confirms the words.
+- **One focus target after a move:** right. The saved sentence (`tabIndex={-1}`, visible outline) takes the focus once, and again after the render has landed if it lost it; no focus move on a refusal.
+- **After a move with an overlap, both sentences:** keep both. The after-save sentence is announced and explains her act; the line at the visit is the lasting state after a reload and for colleagues.
+
+**Read, not measured:** the `src/` diff of the head, `tests/unit/saved-said.test.ts`, `tests/e2e/saved-said.spec.ts`, the ready report and the brief. **Not checked:** a local run, the `ui-screenshots` images (the download host is blocked for this session), staging, a real phone, a screen reader. The check runs on `14c03415` show `success` by their conclusion; I did not read their logs.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-501 | `/team`, case card, after «Einsatz speichern» (team member with a screen reader) | medium | The saved region sits at index 0 of the fragment while the form is open and at index 2 when it is closed, without a `key`. React mounts a new `role="status"` div that already holds the sentence. Many screen readers do not announce a live region inserted with its content, against «always mounted» in `SavedAfterSave`. `PlannedVisit` is not affected. | #2864 `14c03415`, `src/app/(protected)/team/team-client.tsx` (`PlanForm`, `savedRegion` in both returns); `src/components/visits/SavedAfterSave.tsx` | §8 (accessibility: status messages) | `savedRegion` gets a stable `key` (or the same position in both branches); a component test asserts the same DOM node across open → closed | none (follow-up SAVED-SAID-F1 proposed to `po`) |
+| UXR-502 | `/team`, case card, after «Einsatz speichern» (keyboard) | low | The form unmounts and the focus falls to `body` (as before this PR; the brief asked for focus after a move only). | #2864 `14c03415`, `team-client.tsx` (`PlanForm`, `setOpen(false)` with no focus target) | §8 (keyboard, focus) | The saved sentence takes the focus once after an ok save, as after a move; no focus move on a refusal; e2e `toBeFocused` at 390 px | none (SAVED-SAID-F1) |
+
+**Met on #2864 (PLANNED until merged):** UXR-475 (saved sentence with day and time, with and without overlap, stays after the render), UXR-476 (moved card in view, focus on its sentence, 320 px with `overflow-anchor: none`), UXR-477 («Abbrechen» `aria-disabled` while pending in both forms), UXR-478 («Wird gespeichert …» on the move and remove button). **Design system:** unchanged (version 182). Synthetic data only; no AI model in the product change.
+
 ## 2026-12-20 01:40 CET · `uxa`: gate on PAUSE-MOVE-F2 #2856 `5ca93614` (clear, simulation); UXR-499, UXR-500
 
 **Trigger:** gate start by `po` (2026-12-20 01:40, BK BUILD PHASE 2). The contract is `briefs/PAUSE-MOVE-F2.md`: its acceptance criteria and D1 to D5. This run did only this gate. **Gate line:** [`uxa-gate: #2856 5ca93614 clear`](https://github.com/Ivica1984/navora-mvp/pull/2856#issuecomment-7877661375), «Simulation, synthetic data».
