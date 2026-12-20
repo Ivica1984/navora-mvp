@@ -69,6 +69,7 @@ export const REPEATABLE_READS: ReadonlySet<string> = new Set([
   "team_case_assessments",
   "team_case_lifecycle",
   "team_cases",
+  "team_client_overlaps",
   "team_day_proposal_state",
   "team_lookback_stops",
   "team_offers",

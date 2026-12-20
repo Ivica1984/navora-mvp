@@ -31,6 +31,125 @@
 
 ---
 
+## 2026-12-20 08:18 CET · aia review 202: SAVED-SAID merged (`4abb52a3`) as gated in review 201; CGR-410 (`cra`, in #2869) proposes that the overlap line without times names a role that sees both visits (for example operations): that routes a team-to-team question through a central role, while the overlap fact is already shown to both teams from one rule; proposed instead: the line says that the other team sees the same line, and the clarification stays between the two teams unless `clinical` names a care reason for a third role (AUT-420, medium); no `high` finding
+
+**Read:**
+- `recovery/main` at `4abb52a3` (merged since review 201: SAVED-SAID #2864, head `14c03415`, by `po` 07:45 after `uxa`, `aia` and `cra` gates clear). No change to `FOUNDER_DECISIONS.md` in `recovery/main`; `po` cycle #2870 open (not read in full). No new or changed `automation` issue.
+- Open PRs #2869 (`cra` 07:42: CGR-410) and #2868 (`uxa` 07:45: UXR-501, UXR-502, follow-up SAVED-SAID-F1): the new rows only.
+- For AUT-420: `public.team_client_overlaps` (migration `20261021000240`) and the unchanged `private.client_overlap_fact` (0098): the fact is computed per visit against every other planned visit of the same client in the organisation, so a visit of team B that overlaps a visit of team A carries the same line on team B's `/team` (read, not run). `clientOverlapLine` in `overlap-rules.ts`.
+
+**Run by me:** nothing; reading and code search. **Not run:** unit tests, pgTAP, e2e, the smoke, a browser. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read. Bottleneck map: v8 of 2026-12-15 holds; weekly refresh due 2026-12-22.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-420 | Planning → overlap of two teams at one client; team members of both teams, `po`, `clinical` | PROPOSED by `cra` (CGR-410, advisory, S3, #2869, not merged): the line without times «names a role that can see both visits (for example operations)». Read: the overlap fact is symmetric (one rule, `client_overlap_fact`, both teams' rows), so both teams already see a line; what is missing is that either knows the other sees it. Routing the question to operations adds a third party and a hand-over (the team asks, operations looks, operations tells one or both teams) for a question two teams can settle directly; no care benefit of the third party over a direct clarification is shown. Whether an overlap needs clarification at all is UNKNOWN (`cra`). | **Eliminate the hand-over, rule for the words:** (1) the line without times says that the other team sees the same overlap («Das andere Team sieht diese Überschneidung auch.», words for `uxa` and `cra`), true by construction of the one rule and held by a pgTAP case (team B's row for the same pair); (2) the clarification stays between the two teams through the existing case channel of the client, without naming the other team's members (CGR-137 holds); (3) a third role (operations) only if `clinical` names a care reason (for example the client's safety when neither team answers within a time that `clinical` sets; UNKNOWN, not invented here). | L (wording; G if `clinical` sets a time limit) | Stage 0; gates `cra`, `clinical` (whether and who), `uxa` (words), `po` (placement with CGR-410) | Overlaps of two teams still standing on the day of the visit, per organisation per week, on the synthetic seed (target falling); no per-person figure | medium | report only; comment on #2869 |
+
+**Closed:** none. **Unchanged, open:** AUT-408, AUT-410, AUT-411, AUT-412 part 2, AUT-413 to AUT-419.
+
+### 1. SAVED-SAID: delivered as gated
+
+Merged as `4abb52a3` on the head I gated (`14c03415`); my gate of review 201 holds, no new finding. IMPLEMENTED in `recovery/main`; staging and the app on Render are not read by me (the `eng` journal of 02:45 names Render builds failing within one second on build minutes). AUT-419 and AUT-414 stay open as in review 201.
+
+### 2. CGR-410: the next step is the other team, not a central role (AUT-420)
+
+`cra` is right that a line without a next step leaves a real conflict waiting. The leaner way at equal safety uses what the rule already gives: both teams see the overlap from the same fact. Saying so on the line turns one team's uncertainty («does anyone know?») into a shared fact, and the two teams that care for the client settle it between themselves, as the operating model asks (team autonomy before central disposition). A central role is a fall-back only with a care reason named by `clinical`. I leave one comment on #2869 (finding ID, evidence, proposal); no PR is blocked.
+
+### 3. UXR-501, UXR-502 (SAVED-SAID-F1)
+
+A stable `key` for the saved region and the focus on the saved sentence after a save add no step for a person; they make the sentence that removes the double planning reach a screen-reader and keyboard user. Supported; no finding.
+
+### 4. Stage tracking
+
+Unchanged since review 200: stage 0 in force for real data (D-35 rule A); stage 1 on synthetic data only for deterministic rules and the governance layer. No AI provider, no model, no data to any AI service. Missing for stage 2: the owner's D-35 decision, an `lca` processor review, the suggestion ledger with correction rate per agent and field (AI Operating Model Review §8).
+
+### 5. Top bottlenecks (map v8, estimates, unchanged)
+
+Documentation per visit, planning and re-planning after a change, and coordination by message after a refusal stay the largest (v8 of 2026-12-15, estimates, not measurements). AUT-420 belongs to the third: coordination between teams. Recoverable time per team: UNKNOWN until a team-level measure runs.
+
+---
+
+## 2026-12-20 07:41 CET · aia review 201: `aia-gate: #2864 14c03415 clear` on SAVED-SAID E4 (load of the new read `team_client_overlaps`): one read per team per render, guards before the fact, no access check per row, no timer refresh; both index scans filter on the date after the key, so the cost grows with visit history, not with the 14-day window (AUT-419, low, into TEAM-OVERLAP-INDEX); AUT-414 stays open (`cra` question in the ready report); no `high` finding
+
+**Read:**
+- `recovery/main` at `f1256e05` (merged since review 200: `po` cycle #2865, `uxa` #2861, `cra` #2862; no change to `FOUNDER_DECISIONS.md`, `NEXT_CAPABILITY.md` or `OPEN_DECISIONS.md`). No new or changed `automation` issue.
+- SAVED-SAID #2864 on head `14c03415` (ready report of 07:00, `po` gate window 07:41 naming `aia` on E4 only, `uxa-gate` clear 07:42): migration `20261021000240`, `public.team_client_overlaps`, `getTeamClientOverlaps` in `src/features/team/queries.ts`, `team/page.tsx`, `side-lists.ts`, `READ_PATHS.md`, pgTAP 249; unchanged `private.client_overlap_fact` and `private.client_overlap_visits` (0098). `team-client.tsx` searched for a timer refresh (none; `router.refresh` only after a failed command).
+- `db` job log 156086368440 (conclusion `success`, head `14c03415`), read by me: «SAVED-SAID E4» lines 1756 to 1775 (43 rows; outer `care_visits_team_id_idx` with a filter on date, status and suspension; per visit `care_visits_case_id_idx` with a filter on date and status; 1.96 ms mean of 5 calls).
+- `eng` journals 07:05 and 07:27 (#2867): FDF1-193 is a fault of the test (a time tag with four digits meets the DOOR1 code guard); LOOK-BACK-UNSEEN probe #2866 red, feature only after SAVED-SAID.
+
+**Run by me:** nothing; reading, code search and one CI log read. **Not run:** unit tests, pgTAP, e2e, the smoke, a browser. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read. Bottleneck map: v8 of 2026-12-15 holds; weekly refresh due 2026-12-22.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-419 | Planning → `/team` render; every team member who opens `/team` | PLANNED (#2864, read, not run): `team_client_overlaps` reads the team's visits through `care_visits_team_id_idx` and filters the date after it, then per planned visit in the window reads the case's visits through `care_visits_case_id_idx` and filters the date after it (twice when the visit overlaps: `exists`, then the times). So the read time grows with the team's and each case's whole visit history, not with the 14-day window. On the CI seed (43 rows) 1.96 ms; on a seed with years of history: UNKNOWN. A slow `/team` is waiting time at the start of a shift and, on the staging database with a `57014` history, a read named as missing in the TEAM-DEGRADE notice. | **Monitor, then rule:** TEAM-OVERLAP-INDEX (already named by `eng`/`po`) measures both reads on a larger synthetic seed (multi-team seed of the night-scale probe #2267 as the nearest) and, only if the plans show the growth, adds `(team_id, visit_date)` and `(case_id, visit_date)` in one migration, held by the plan lines in pgTAP 249. No step for a person. Not a merge condition. | L | Stage 0; gates `eng` (how), `po` (placement) | Read time per team at 1, 2 and 5 synthetic years of history (CI diagnostics); number of `team.client_overlaps_unavailable` events per team per week on staging (target 0) | low | report only |
+
+**Closed:** none. **Unchanged, open:** AUT-408, AUT-410, AUT-411, AUT-412 part 2, AUT-413 to AUT-418.
+
+### 1. SAVED-SAID E4: gate clear
+
+What the gate checks is whether the new read repeats the FIELD-57014 pattern (an access check per row, a read per row from the app, or a read on a timer). It does none of the three: one RPC per team in the existing `Promise.all`, the membership and access guards in the first materialized CTE independent of the visit row, `reads_visit` only for visits that overlap, and no timer refresh of `/team`. A failed read is named in the TEAM-DEGRADE notice, never «no overlap». The growth with history is a scaling question for a later seed, not a defect on the synthetic seed: AUT-419 into TEAM-OVERLAP-INDEX.
+
+From automation the package is the right one: a stated «Einsatz gespeichert: <Tag> hh:mm–hh:mm.» removes the second planning of the same visit after a save that read like a refusal (UXR-475), and the overlap line on `/team` puts the fact where the team plans, without a message (CGR-396).
+
+### 2. AUT-414: still open
+
+The line is bounded to 14 days, while `/team` lists upcoming visits without that bound; the ready report names it as a known limit and a `cra` question. That is the right place; AUT-414 (low) stays open until `cra` answers (either the line says the bound, or day 15 unmarked is accepted by design with a test).
+
+### 3. FDF1-193 and LOOK-BACK-UNSEEN
+
+FDF1-193 (`eng` 07:27): a test fault, not a product defect; a test-only fix adds nothing for a person; no finding. LOOK-BACK-UNSEEN: red probe #2866 open; read for automation when it reaches the gate.
+
+### 4. Stage tracking
+
+Unchanged since review 200: stage 0 in force for real data (D-35 rule A); stage 1 on synthetic data only for deterministic rules and the governance layer. No AI provider, no model, no data to any AI service. Missing for stage 2: the owner's D-35 decision, an `lca` processor review, the suggestion ledger with correction rate per agent and field (AI Operating Model Review §8).
+
+### 5. Top bottlenecks (map v8, estimates, unchanged)
+
+Documentation per visit, planning and re-planning after a change, and coordination by message after a refusal stay the largest (v8 of 2026-12-15, estimates, not measurements). SAVED-SAID falls in the second: it removes a double planning after an unclear save. Recoverable time per team: UNKNOWN until a team-level measure (double-planned visits per team per week on the synthetic seed) runs.
+
+## 2026-12-20 02:18 CET · aia review 200: PAUSE-MOVE-F2 merged (`5f3a63af`) as reviewed; three follow-ups named by `po` read for automation: CGR-409's remedy should name the planned visits in the edit's own result and on the team's rows, not add a confirmation step for intake, and READINESS-LOCK's refusal should say which entry changed (AUT-418, medium); AUT-417 fits CASE-CLOSED-WORDS with UXR-499 and UXR-500 as one words package; `/intake` link reset supported (red first); the SAVED-SAID probe has no day-15 case, so AUT-414 stays open for the build; no `high` finding
+
+**Read:**
+- `recovery/main` at `5f3a63af`. Merged since review 199: my #2859; `eng` docs #2858 (journals 20:25 to 01:35); PAUSE-MOVE-F2 #2856 as `5f3a63af` (head `5ca93614`; `ci` 50555831025 all `success` per the `po` gate window and merge record on #2856, not read in the job logs by me). Merge record names the follow-ups (PLANNED, no merge condition): READINESS-LOCK with CGR-409, CASE-CLOSED-WORDS (UXR-499, UXR-500), REOPEN-FORM-KEEP, `/intake` `linkCaseId` reset, lifecycle-events index. No change to `FOUNDER_DECISIONS.md`, `NEXT_CAPABILITY.md` or `OPEN_DECISIONS.md` since review 199. No new or changed `automation` issue.
+- Open gate PRs #2861 (`uxa`, UXR-499, UXR-500) and #2862 (`cra`, CGR-409), read as diff text. `eng` journals 21:22 (INTAKE-LINK-KEEP), 23:20 and 01:35 (READINESS-LOCK, case 4 of `scripts/db-concurrency/pause-move-f2.sh`).
+- Probe #2860 SAVED-SAID (red; unit, pgTAP 249, e2e) as diff; brief SAVED-SAID lines 92 to 94.
+- Code for the cancel path of a past open visit: `public.cancel_visit` (0141, `private.visit_for_team`: any member of the team), `public.field_visits` (0239: the team's visits of the chosen day, take visits only for the named member), `signalHref` in `src/features/signals/rules.ts` (an overdue signal links to `/field?datum=<visit day>`).
+
+**Run by me:** nothing; reading and code search. **Not run:** unit tests, pgTAP, e2e, the smoke, the two-session script, a browser. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read. Bottleneck map: v8 of 2026-12-15 holds; weekly refresh due 2026-12-22.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-418 | Case → readiness edit after planning; intake (Admin/Operations) and team planner | IMPLEMENTED (read, not run): an intake edit can empty a readiness entry after visits were planned; those visits stay standing and unmarked (CGR-409, `cra` on #2856); the race window of ADR-281 is shown by case 4 of the two-session script (`eng` 23:20, `cra` 01:43). PLANNED: READINESS-LOCK (`eng`), the readiness writes take `lock_case_pause`, so case 4 becomes a refusal. CGR-409 remedy as written: «the emptying edit names the planned visits from today **(or waits for confirmation)**». A confirmation adds one approval step to every such edit for the intake role; the patient-care benefit of the confirmation over naming is not shown (the visits are the same, the audit row is the same). How often an entry is emptied after planning: UNKNOWN (no synthetic measure). | **Rule and monitor, no new approval:** (1) the edit is stored and its own result names the planned visits from today (count and days) from the rule that already computes readiness (`private.case_readiness`), with the audit row CGR-409 asks for; (2) the team's rows of those visits show «Aufnahme unvollständig: <entry>» from the same source, so the team sees it where it plans, without a message; (3) READINESS-LOCK's refusal (the rare race) says which entry changed and that the move can be tried again once it is back, never a bare refusal (same rule as AUT-413). Choose «waits for confirmation» only if `cra` names a care reason the naming does not cover. Not a merge condition of anything; for the READINESS-LOCK contract. | L (G if `cra` ties an entry to a clinical consequence) | Stage 0; gates `cra` (whether naming is enough), `uxa` (words), `po` (placement) | Team level, synthetic seed: planned visits standing on a not-ready case and their time until the entry is back or the visit is changed (audit rows); number of extra taps for intake per edit (target 0) | medium | report only |
+
+**Closed:** none. **Unchanged, open:** AUT-408, AUT-410, AUT-411, AUT-412 part 2, AUT-413 (medium), AUT-414, AUT-415, AUT-416, AUT-417.
+
+### 1. PAUSE-MOVE-F2 merged: as reviewed, no new finding on the package
+
+CGR-392, CGR-393, CGR-394, UXR-473, UXR-474 close on `5f3a63af` (merge record). What review 199 supported is what was merged; the final pushes (`57cac3bb`, `5ca93614`) added tests, the smoke steps in path 25 and the two-session script, no step for a person. Extending path 25 instead of a new path avoids one more case per smoke run on a database with a stall history: a sound choice. Effect on staging: UNKNOWN until Render deploys past `98ba0f98` (build minutes, founder setting, named by `po`).
+
+### 2. CASE-CLOSED-WORDS: take AUT-417 into it
+
+`po` placed CASE-CLOSED-WORDS for UXR-499 (the refusal on `/team` says «sage ihn ab» but not where) and UXR-500 (the `/field` line has no next step). AUT-417 (the team's overdue row for the same visit does not say the case is closed) is the third screen of the same fact. Read: any team member may cancel (`cancel_visit` → `visit_for_team`), the overdue signal already links to `/field?datum=<day>`, and `field_visits` lists the team's visits of that day, so the path exists and needs no new control on `/team`. Proposal: one words package, one source (`case_closed_on`), three lines (refusal, `/field` card, overdue row) that name the fact and the place («Einsatzkarte, «Mehr» → «Einsatz absagen»»), one unit test on the three texts. No new step, field or role. Exception: a take visit is on `/field` only for the named member (BK-7) and refuses cancelling (0141); the line must not send a colleague there (`uxa` words, `cra` confirms). AUT-417 stays open until placed.
+
+### 3. READINESS-LOCK and CGR-409: AUT-418 (above)
+
+The lock itself adds no step for a person and closes a race; supported. The automation risk is in the remedy for the state: a confirmation dialog for every readiness edit after planning would put an approval on the intake role for an event whose information can be delivered as a fact on the screens that already plan. Challenge duty applied as medium, not high, because `cra` named naming as the first option.
+
+### 4. `/intake` link reset (INTAKE-LINK-KEEP, `eng` 21:22): supported
+
+A shown «Nein, neue Klient:in» while the next submit links an earlier case is a wrong record, not an administrative cost; it belongs to `cra`/`lca` first. From automation: red e2e first and the inventory of the other controlled selects inside function actions (`heim`, `admin`, `auto-plan`) are the lean order; the fix (`onSubmit`, as in PAUSE-MOVE-F2) adds nothing for a person. No finding.
+
+### 5. SAVED-SAID probe (#2860): AUT-414 not yet covered
+
+The probe holds the saved sentence, the client-overlap read, cancel during a request, the busy button and focus. It has no case at the edge of the 14-day bound of `team_client_overlaps` while `/team` shows upcoming visits without a date bound (brief line 94, accepted by `eng` as a limit). AUT-414 (low) stays open: at build, either the line says that overlaps are checked for the next 14 days, or one pgTAP or e2e case shows day 15 unmarked by design. The `aia` gate on the load of the new read stays due on the ready head (brief, review 196).
+
+### 6. Stage tracking
+
+Unchanged since review 199: stage 0 in force for real data (D-35 rule A); stage 1 on synthetic data only for deterministic rules and the governance layer. No AI provider, no model, no data to any AI service. Missing for stage 2: the owner's D-35 decision, an `lca` processor review, the suggestion ledger with correction rate per agent and field (AI Operating Model Review §8).
+
+### 7. Top bottlenecks (map v8, estimates, unchanged)
+
+Documentation per visit, planning and re-planning after a change, and coordination by message after a refusal stay the largest (v8 of 2026-12-15, estimates, not measurements). This review's items all fall in the third: each proposal replaces a hand-off by message with a fact on the screen that acts (AUT-417, AUT-418) or a retyping after a refusal (PAUSE-MOVE-F2, merged). Recoverable time per team: UNKNOWN until the audit-row measures named above run on the synthetic seed.
+
 ## 2026-12-19 20:18 CET · aia review 199: SIGNAL-READ-LIMIT delivered (`3f5609d2`) as reviewed (one limit in the shared 30 s tick, no added step); PAUSE-MOVE-F2 in build (#2856, head `233a6d35`) read for automation: it removes retyping after a refused pause or closing and tells the carer that a case is closed; the missing-entries sentence names who acts (`po` D1) but not which entries, so AUT-413 stays open; the overdue row the team sees for the same past open visit of a closed case does not say that the case is closed (AUT-417, low); no `high` finding
 
 **Read:**

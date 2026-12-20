@@ -8,7 +8,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(131);
+select plan(132);
 
 -- CGR-110 remainder (#919, ADR-162; first part ADR-137 in 062): this file owns the SIG1 evaluation of org A, the only
 -- organisation it evaluates. evaluate_signals takes pg_try_advisory_xact_lock('navora.sig1', org) and returns 0 when
@@ -333,6 +333,9 @@ select unnest(array['public.field_countersign_queue()', 'public.field_returned_r
                     format('public.report_returns(%L)', pg_temp.v(1)), format('public.linkable_cases(%L)', pg_temp.v(10)),
                     -- TEAM-AUTOPLAN-1 R2 (ADR-249): Mitte asks for Nord's team id and gets nothing.
                     format('public.team_visit_overlaps(%L, %L, %L)', '00000000-0000-4000-a000-000000000101',
+                           (private.now() at time zone 'Europe/Zurich')::date, (private.now() at time zone 'Europe/Zurich')::date + 13),
+                    -- SAVED-SAID (CGR-396, ADR-282): Mitte asks for Nord's team id and gets nothing.
+                    format('public.team_client_overlaps(%L, %L, %L)', '00000000-0000-4000-a000-000000000101',
                            (private.now() at time zone 'Europe/Zurich')::date, (private.now() at time zone 'Europe/Zurich')::date + 13)]);
 create function pg_temp.nord_rows(p_call text) returns text language sql as $$
   select format($q$ select count(*)::text from %s x
@@ -364,7 +367,7 @@ select is((select string_agg(distinct p.proname, ',' order by p.proname) from pg
              and md in ('t', 'o') and nm in ('case_id', 'visit_id', 'client_id')),
   'case_funding_facts,continuity_by_case,cover_offers,day_plan,field_countersign_queue,field_door_notes,field_notes,field_quality,field_reports,'
   'field_returned_reports,field_safety_alert_history,field_safety_alerts,field_since_last,field_visit_status_notes,field_visits,final_report_visits,intake_cases,linkable_cases,'
-  'my_covers,my_signals,operations_exceptions,ops_case_lifecycle,team_case_assessments,team_case_lifecycle,team_cases,team_open_visits,team_plan_status,'
+  'my_covers,my_signals,operations_exceptions,ops_case_lifecycle,team_case_assessments,team_case_lifecycle,team_cases,team_client_overlaps,team_open_visits,team_plan_status,'
   'team_visit_alerts,team_visit_overlaps,uncovered_visits,visits_outside_watched_hours',
   'RLS2-1: the functions returning a case, visit or client column are exactly the ones in READ_PATHS.md');
 select is((select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace

@@ -4240,6 +4240,11 @@ isOneToOne: false
               "care_needs": (string)[],"care_plan": Json,"case_id": string,"client_name": string,"deputy_nurse_id": string,"medical_order_status": string,"medical_order_valid_until": string,"members": Json,"needs_assessment_done": boolean,"open_tasks": (string)[],"primary_nurse_id": string,"proposed_primary_nurse_id": string,"region": string,"return_referrer_requested_start": string,"return_urgency_source": string,"review_after_pause_reason": string,"team_id": string,"team_name": string,"upcoming": Json,"urgency": string
             }[]
                            },
+"team_client_overlaps":
+{ Args: { "p_from": string,"p_team_id": string,"p_to": string }; Returns: {
+              "time_end": string,"time_start": string,"visit_date": string,"visit_id": string
+            }[]
+                           },
 "team_day_proposal_state":
 { Args: { "p_team_id": string }; Returns: {
               "agent_state": string,"enabled_since": string,"team_enabled": boolean

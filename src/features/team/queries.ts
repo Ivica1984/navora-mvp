@@ -9,6 +9,7 @@ export type TeamOffer = Database["public"]["Functions"]["team_offers"]["Returns"
 export type TeamCase = Database["public"]["Functions"]["team_cases"]["Returns"][number];
 export type ContinuityRow = Database["public"]["Functions"]["continuity_by_case"]["Returns"][number];
 export type TeamVisitAlert = Database["public"]["Functions"]["team_visit_alerts"]["Returns"][number];
+export type ClientOverlapRow = Database["public"]["Functions"]["team_client_overlaps"]["Returns"][number];
 
 /** Open matching requests offered to the caller's active teams (J2, public.team_offers, pgTAP 013). */
 export async function getTeamOffers(): Promise<TeamOffer[]> {
@@ -65,4 +66,25 @@ export async function getTeamVisitAlerts(): Promise<AuxList<TeamVisitAlert>> {
     logEvent("warn", "team.visit_alerts_failure_not_counted", errorFields(e));
   }
   return unavailable();
+}
+
+/**
+ * SAVED-SAID (CGR-396, ADR-282): the planned visits of the caller's teams, from today (Zurich) for 14 days, that overlap
+ * another visit of the same client (`team_client_overlaps`, pgTAP 249). One read per team of her case list (no read per
+ * visit). Null when any of them could not be read: /team then names the list in its one notice (TEAM-DEGRADE 1) and never
+ * reads as «no overlap».
+ */
+export async function getTeamClientOverlaps(teamIds: readonly string[], today: string, last: string): Promise<ClientOverlapRow[] | null> {
+  const teams = [...new Set(teamIds.filter(Boolean))];
+  if (teams.length === 0) return [];
+  const { supabase } = await requireUser();
+  try {
+    const answers = await Promise.all(teams.map((t) => supabase.rpc("team_client_overlaps", { p_team_id: t, p_from: today, p_to: last })));
+    const failed = answers.find((a) => a.error);
+    if (!failed) return answers.flatMap((a) => a.data ?? []);
+    logEvent("warn", "team.client_overlaps_unavailable", errorFields(failed.error));
+  } catch (e) {
+    logEvent("warn", "team.client_overlaps_unavailable", errorFields(e));
+  }
+  return null;
 }

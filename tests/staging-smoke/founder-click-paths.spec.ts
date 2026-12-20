@@ -1929,9 +1929,19 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   await plan.getByLabel("Bis").fill(assessment.to);
   await plan.getByLabel("A", { exact: true }).fill(String(ASSESSMENT_MINUTES));
   await tapWriteAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan assessment");
-  await guardedStored(page, "path 23 plan assessment", async () => (await plan.count()) === 0, plan.getByTestId("command-error"));
+  const plannedAssessment = await guardedStored(page, "path 23 plan assessment", async () => (await plan.count()) === 0, plan.getByTestId("command-error"));
   await expect(plan, "path 23: the assessment visit is saved (no QUAL1 refusal)").toHaveCount(0);
   await expect(teamCase.getByRole("list", { name: "Geplante Einsätze" })).toContainText(`${assessment.from}–${assessment.to}`);
+  // SAVED-SAID (UXR-475, ADR-282; STAGING 3a): where the form was she reads that her visit is saved, with day and time, after
+  // the new render. A guard reload («Seite neu laden») empties the page by design; then the sentence cannot be read and the
+  // log says so (never counted as seen).
+  if (plannedAssessment.kind === "reloaded") {
+    console.log("[smoke-note] path 23: saved sentence not read (guard reload emptied the page)");
+  } else {
+    await expect(teamCase.getByTestId("saved-sentence"), "path 23: the saved sentence names day and time (SAVED-SAID)")
+      .toHaveText(`Einsatz gespeichert: heute ${assessment.from}–${assessment.to}.`);
+    console.log("[smoke-note] path 23: saved sentence read (SAVED-SAID)");
+  }
 
   await path23Visit(page, assessment, client, CORRECTION_BACK.assessment, "Abklärungsbesuch");
 
