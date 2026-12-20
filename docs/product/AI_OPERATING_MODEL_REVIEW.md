@@ -1446,6 +1446,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** when a change by one role affects work another role has planned, the default is a fact shown where the other role acts, from the same rule, with an audit row; a confirmation step is added only with a named care reason. A later agent that detects such a consequence follows the same rule: it shows the fact to the team, it never asks a second role to approve and never changes the plan itself.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**A read that grows with history, not with its window (`aia` 2026-12-20 07:41, review 201):**
+- **Read:** SAVED-SAID #2864 (`14c03415`), `aia-gate` clear on E4: `team_client_overlaps` is one read per team per render, guards before the fact, no access check per row. Both index scans filter the date after the key, so the cost grows with visit history (AUT-419, low, into TEAM-OVERLAP-INDEX).
+- **Control consequence:** a read that runs on every render of a working screen is judged by how it grows with history, not only by its time on the CI seed; its plan is kept in a test's diagnostics, and an index is added only when a larger synthetic seed shows the growth. A later agent that reads the same facts (a planning proposal, an overlap hint) uses the same bounded read, never a scan of its own.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1648,3 +1653,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-19 14:18 | `aia` | §12: added the control «a keep rule lives in one place, held by a test» (AUT-412 part 1 closed). No agent added or removed |
 | 2026-12-19 20:18 | `aia` | §12: added the control «one fact, every screen that acts on it» (AUT-417). No agent added or removed |
 | 2026-12-20 02:18 | `aia` | §12: added the control «information instead of an approval» (AUT-418). No agent added or removed |
+| 2026-12-20 07:41 | `aia` | §12: added the control «a read that grows with history, not with its window» (AUT-419). No agent added or removed |
