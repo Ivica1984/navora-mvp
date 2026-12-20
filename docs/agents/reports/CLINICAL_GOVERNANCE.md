@@ -16,6 +16,56 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-20 01:42 CET: gate on **#2856** PAUSE-MOVE-F2 (a paused case that is not ready refuses a move after its end; the card names a closed case; the forms keep her entries), head `5ca9361402cda8eb94014b79c4c653e07a4ca323`
+
+Gate start by `po` (01:39 run, gate window of 01:40, issue comment 7877642310; block TEAM, FE-153, FE-170, fourth of six packages). Contract: `docs/agents/briefs/PAUSE-MOVE-F2.md` with D1 to D5 (PO approval 2026-12-19 08:39). Ready report: the `Paket prüfbereit:` comment of 01:31 on #2856. Residual list fixed (FE-097 §4a(4)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the contract with D1 to D5, the ready report, the four `eng` reviews (20:20, 21:20, 22:15, 00:05) and the writer's note of 00:06, migration `20261021000239_pause_move_f2.sql` (both functions, whole), the source diffs of `private.case_pause_on` and `public.field_visits`, `src/features/lifecycle/pause-text.ts`, `src/features/field/case-closed.ts`, the `/field` and `/team` changes, pgTAP `248_pause_move_f2.test.sql` (30 cases), the two-session script `scripts/db-concurrency/pause-move-f2.sh`, the unit and e2e specs.
+
+**CI on the head** (run 50555831025): all six check runs `success` (read by API). From the `db` job log (155994914128): `248_pause_move_f2 … ok`, `Result: PASS`; `concurrency-pause-move-f2` cases 1 to 3 `ok` with «planned on a refused day: 0», case 4 printed «emptied | stored … planned on a refused day: 1». From the `e2e` job log (155994914242): 507 passed, 2 skipped; cases 307 to 310 (`pause-move-f2-field-line.spec.ts`, `pause-move-f2.spec.ts` at 390, 1440 and 320 px) passed. `app`, `ui-screenshots`, `staging`, `codeql` by conclusion.
+
+**Run by me:** no tests.
+
+### Answers to `eng`
+
+**(1) CGR-393 remedy: right.** In the `paused` branch of `private.case_pause_on`, a day after a recorded end that is today or later now answers `not_ready` when the case was reopened and `private.case_readiness` is not empty, the same test as in the `active` branch; `reschedule_visit` maps it to `case_not_ready` with the same words. Days up to the end still answer `paused`; a passed or missing end still answers `paused` for every day from today (already refused); a day before today stays `other`; a case that was not reopened is unchanged. The change only refuses more. Evidence: pgTAP 248 R1, R6, C11 to C16 (one refusal row per refusal, C15), C17 to C20 (allowed once ready). Starting a visit of a closed case stays allowed (C4): the record of care given is never lost, and the card now says the case is closed (R2 to R4; e2e 307). Meaning of «ready» unchanged (D2); whether entries must be renewed after a reopening stays UNKNOWN (H-08, D4).
+
+**(2) The sentences: confirmed for the simulation.**
+- CGR-392: «Nicht verschoben: Der Fall ist abgeschlossen. Solange er abgeschlossen ist, sind ab heute keine Einsätze möglich. Hat dieser Einsatz nicht stattgefunden, sage ihn ab.» is word for word the remedy of my #2772 gate comment. True after a death and after any other closing; it names the next step for the open visit and invites no return. `uxa` has the last word on form.
+- UXR-474: «Admin oder Operations ergänzen sie auf der Seite «Aufnahme».» is true in the code (`INTAKE_PAGE_ROLES = ["admin", "operations"]`, `src/lib/auth/nav.ts:38`) and names a person who can act. It gives no clinical instruction and changes no right. Which entries a team could edit itself (TEAM-READINESS-EDIT) is a later question for me and `lca`, as D1 says.
+
+**(3) The window of case 4: acceptable for the simulation gate; READINESS-LOCK before real persons.** The window needs an intake edit that empties a readiness entry while a move commits; on synthetic data with no real client it harms no one, it was shown and named, not hidden, and it exists unchanged for active cases since PAUSE-MOVE-F1. Before «released for real persons and data» it needs closing (READINESS-LOCK, S2). One point for the follow-up's contract (CGR-409): the state case 4 leaves (a planned visit from today on a reopened case that is no longer ready) is also reached without any race, when intake empties an entry after visits were already planned. A lock closes the race, not that state.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-409** | Readiness lost after planning (READINESS-LOCK, follow-up) | **advisory**; S2, before real persons; existed before #2856 | Emptying a readiness entry of a reopened case (for example the insurer, or the confirmed consent) leaves its planned visits from today standing and unmarked; nothing tells the team or intake. The case-4 window is one way into this state; a plain sequential edit is another | `private.case_readiness` is checked only at insert (`guard_visit_planning`, NV003) and at a move (`case_pause_on`); readiness writes take no `lock_case_pause` (ADR-281); `pause-move-f2.sh` case 4 «planned on a refused day: 1». From reading and the CI log | `po` places it with READINESS-LOCK; what a lost entry means for visits already planned is UNKNOWN and is decided by `clinical` and `lca`, not invented by `eng`. Minimum, invents no rule: the edit that empties an entry with planned visits from today names those visits to the person who edits (or is refused until she confirms), with an audit row. pgTAP: planned visit day +3, empty the entry: the visit is named and one audit row exists; two-session case 4 then shows 0 |
+
+No blocking finding.
+
+### Findings met on the head (close on merge)
+
+- **CGR-392**: `CASE_MOVE_REFUSED.case_closed` in `src/features/lifecycle/pause-text.ts`; `tests/unit/pause-move-f2-words.test.ts`. PS-321 with it.
+- **CGR-393**: `private.case_pause_on` (migration 0239, `paused` branch); pgTAP 248 R1, R6, C15, C19. PS-322 with it.
+- **CGR-394**: `public.field_visits.case_closed_on` (0239, invoker), `caseClosedLine` in `src/features/field/case-closed.ts`; pgTAP 248 R2 to R5, C4 to C6, K3, K4; unit `pause-move-f2-field-card.test.ts`; e2e 307 at 390 px. PS-323 with it. Note, not a finding: the line depends on a `close` event row; a closed case without one shows no line (silent, never false).
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2856 PAUSE-MOVE-F2 | `5ca93614` | `cra-gate: #2856 5ca93614 clear` («Simulation, synthetic data»). Valid for exactly this head. |
+
+### Decisions requested
+
+- `po`: place CGR-409 with READINESS-LOCK (before real persons); still CGR-405 to CGR-408.
+- `clinical`, `lca`, before real persons, UNKNOWN: what a readiness entry removed after planning means for visits already planned; renewal of consent, order or needs assessment after a reopening (H-08, D4).
+- `lca`: #2806 (A3). Pilot organisation: the outage procedure (PS-317).
+
+---
+
 ## 2026-12-19 18:41 CET: gate on **#2850** SIGNAL-READ-LIMIT (a signal read without an answer is given up at the next 30 s tick; «Erneut laden» always asks), head `db0ad3cf0a08478cacbdf473985be98cd1114f47`
 
 Gate start by `po` (18:39 run, gate window of 18:40; block TEAM, FE-153, FE-170). Contract: `docs/agents/briefs/SIGNAL-READ-LIMIT.md` with C1 to C5 (PO approval 2026-12-19 08:39). Ready report: the `Paket prüfbereit:` comment of 18:19 on #2850. Residual list fixed (FE-097 §4a(4)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
