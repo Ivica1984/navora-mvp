@@ -113,7 +113,8 @@ test("UXR-475: after a save with an overlap she reads that her visit is saved, w
 test("UXR-475 (PO E2): without an overlap the same saved sentence stands (1440 px)", async ({ page }) => {
   await signIn(page, 1440);
   await plan(page, LATER, { from: "01:50", to: "02:15" });
-  const saved = card(page).getByTestId("saved-after-save");
+  // Every card has its own (empty) region; the one with a sentence is the plan form's.
+  const saved = card(page).getByTestId("saved-after-save").filter({ has: page.getByTestId("saved-sentence") });
   await expect(saved).toHaveText(/^Einsatz gespeichert: am .*01:50–02:15\.$/);
   await expect(saved.getByTestId("overlap-after-save")).toHaveCount(0);
   // It stays after the new render; opening the form again clears it.
