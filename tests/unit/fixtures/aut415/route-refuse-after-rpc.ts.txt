@@ -1,0 +1,11 @@
+// virtual: src/app/api/fixture/late-check/route.ts
+import { refuseWithoutSession } from "@/lib/http/json-question";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+export async function POST() {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.rpc("fixture_read");
+  const refused = await refuseWithoutSession(supabase, "fixture_read");
+  if (refused) return refused;
+  return Response.json({ data });
+}

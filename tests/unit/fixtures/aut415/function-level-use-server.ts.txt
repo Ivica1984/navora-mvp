@@ -1,0 +1,7 @@
+// virtual: src/app/fixture/page.tsx
+export default function Page() {
+  async function save() {
+    "use server";
+  }
+  return save;
+}
