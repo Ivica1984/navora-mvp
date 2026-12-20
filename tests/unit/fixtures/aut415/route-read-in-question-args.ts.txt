@@ -1,0 +1,16 @@
+// virtual: src/app/api/fixture/read-in-question-args/route.ts
+import { z } from "zod";
+import { answerJsonQuestion } from "@/lib/http/json-question";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+// R3 (review on #2877, 15:12): the arguments of answerJsonQuestion are evaluated before the call, so a read there runs
+// before the session check although it lies after the start of the call.
+export async function GET(request: Request) {
+  const db = await createSupabaseServerClient();
+  return answerJsonQuestion(
+    request,
+    z.strictObject({}),
+    { event: "e", op: (await db.rpc("leak")).data as string },
+    async () => Response.json({}),
+  );
+}
