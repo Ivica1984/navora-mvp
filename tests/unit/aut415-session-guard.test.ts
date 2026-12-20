@@ -145,6 +145,29 @@ describe("AUT-415: the checker fails what it must (fixtures)", () => {
     expect(f).toEqual([expect.objectContaining({ rule: 1, name: "GET" })]);
   });
 
+  // R1 (review of the second eng session on #2877, 13:11): a guard counts only as a statement of the handler's own body
+  // (or of a `try` that is one), the refusal only where it is returned, and a read in the `catch` of that `try` is
+  // unguarded.
+  it("rule 1 (R1): a guard inside one branch does not cover the other path", () => {
+    const f = checkSessionGuards(fixture("route-guard-in-branch"), NO_LISTS);
+    expect(f).toEqual([expect.objectContaining({ rule: 1, name: "POST" })]);
+  });
+
+  it("rule 1 (R1): a read between refuseWithoutSession and its returned refusal", () => {
+    const f = checkSessionGuards(fixture("route-read-before-return"), NO_LISTS);
+    expect(f).toEqual([expect.objectContaining({ rule: 1, name: "GET", detail: "reads before the session check" })]);
+  });
+
+  it("rule 1 (R1): a guard inside a nested function is no guard of the handler", () => {
+    const f = checkSessionGuards(fixture("route-guard-in-closure"), NO_LISTS);
+    expect(f).toEqual([expect.objectContaining({ rule: 1, name: "POST" })]);
+  });
+
+  it("rule 1 (R1): a read in the catch of the guarded try is unguarded", () => {
+    const f = checkSessionGuards(fixture("route-read-in-catch"), NO_LISTS);
+    expect(f).toEqual([expect.objectContaining({ rule: 1, name: "GET", detail: "reads in a catch or finally of the guarded try" })]);
+  });
+
   it("rule 2: a use-server export that calls a local helper without requireUser", () => {
     const f = checkSessionGuards(fixture("command-helper-without-check"), NO_LISTS);
     expect(f).toEqual([expect.objectContaining({ rule: 2, file: "src/features/fixture/commands.ts", name: "doThing", detail: "does not reach requireUser" })]);

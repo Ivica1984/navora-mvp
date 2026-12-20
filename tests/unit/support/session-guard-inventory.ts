@@ -5,8 +5,10 @@
 //
 // Rules (a finding names file, export or handler, and the rule):
 //   1. an exported HTTP handler of `src/app/**/route.ts` returns `answerJsonQuestion(...)`, or calls
-//      `refuseWithoutSession(...)` and returns its refusal, before its first read (`.rpc(`, `.from(`, a call that is handed
-//      the server client, or a call to a function of the same file that reads); unless the file is on the public list;
+//      `refuseWithoutSession(...)` and returns its refusal (`if (r) return r`), before its first read (`.rpc(`, `.from(`,
+//      a call that is handed the server client, or a call to a function of the same file that reads); the guard is a
+//      statement of the handler's own body or of a `try` that is one, never inside a branch or a nested function, and no
+//      read sits in the `catch`/`finally` of that `try` (R1); unless the file is on the public list;
 //   2. every export of a file with a top-level "use server" reaches `requireUser` (directly, through a function of the
 //      same file, or through a function imported from `src/features/**/queries` that calls `requireUser` itself);
 //      unless the export is on the exception list; an export that is not a plain function fails closed;
@@ -313,60 +315,69 @@ function unwrap(e: ts.Expression): ts.Expression {
   return x;
 }
 
-/** Position of the session check of a handler, or null when it has none. */
-function guardPosition(file: ParsedFile, fn: FnNode): number | null {
-  // (a) `return answerJsonQuestion(...)` (also as the expression body of an arrow function).
+type Guard = { pos: number; inTry: ts.TryStatement | null };
+
+/**
+ * The session check of a handler, or null when it has none. R1 (review on #2877, 13:11): a guard counts only as a
+ * statement of the handler's own body, or of a `try` block that is itself such a statement (never inside an `if` branch
+ * or a nested function); the position of a refusal is that of its `if (r) return r`, not of the call.
+ */
+function guardOf(file: ParsedFile, fn: FnNode): Guard | null {
+  const isCall = (e: ts.Expression, name: string) =>
+    ts.isCallExpression(e) && calleeName(e) !== null && isImportOf(file, calleeName(e)!, JSON_QUESTION_MODULE, name);
+  // (a) the arrow function's expression body is `answerJsonQuestion(...)`.
   if (ts.isArrowFunction(fn) && !ts.isBlock(fn.body)) {
     const e = unwrap(fn.body);
-    if (ts.isCallExpression(e) && calleeName(e) && isImportOf(file, calleeName(e)!, JSON_QUESTION_MODULE, "answerJsonQuestion")) return e.getStart(file.sf);
+    return isCall(e, "answerJsonQuestion") ? { pos: e.getStart(file.sf), inTry: null } : null;
   }
-  let best: number | null = null;
-  const consider = (pos: number) => {
-    if (best === null || pos < best) best = pos;
-  };
-  forEachDescendant(fn, (n) => {
-    if (ts.isReturnStatement(n) && n.expression) {
-      const e = unwrap(n.expression);
-      if (ts.isCallExpression(e) && calleeName(e) && isImportOf(file, calleeName(e)!, JSON_QUESTION_MODULE, "answerJsonQuestion")) consider(e.getStart(file.sf));
-    }
-    // (b) `const r = await refuseWithoutSession(...)` followed in the same block by `if (r) return r`.
-    if (ts.isVariableStatement(n) && ts.isBlock(n.parent)) {
-      for (const d of n.declarationList.declarations) {
-        if (!ts.isIdentifier(d.name) || !d.initializer) continue;
-        const e = unwrap(d.initializer);
-        if (!ts.isCallExpression(e) || !calleeName(e) || !isImportOf(file, calleeName(e)!, JSON_QUESTION_MODULE, "refuseWithoutSession")) continue;
-        const local = d.name.text;
-        const after = n.parent.statements.slice(n.parent.statements.indexOf(n) + 1);
-        const returned = after.some((st) => {
-          if (!ts.isIfStatement(st) || !ts.isIdentifier(st.expression) || st.expression.text !== local) return false;
-          const then = st.thenStatement;
-          const ret = ts.isReturnStatement(then) ? then : ts.isBlock(then) ? then.statements.find(ts.isReturnStatement) : undefined;
-          return Boolean(ret?.expression && ts.isIdentifier(ret.expression) && ret.expression.text === local);
-        });
-        if (returned) consider(e.getStart(file.sf));
+  if (!fn.body || !ts.isBlock(fn.body)) return null;
+  const blocks: Array<[ts.Block, ts.TryStatement | null]> = [[fn.body, null]];
+  for (const st of fn.body.statements) if (ts.isTryStatement(st)) blocks.push([st.tryBlock, st]);
+  let best: Guard | null = null;
+  for (const [block, inTry] of blocks) {
+    const sts = block.statements;
+    sts.forEach((st, i) => {
+      let pos: number | null = null;
+      // (a) `return answerJsonQuestion(...)`.
+      if (ts.isReturnStatement(st) && st.expression && isCall(unwrap(st.expression), "answerJsonQuestion")) {
+        pos = unwrap(st.expression).getStart(file.sf);
       }
-    }
-  });
+      // (b) `const r = await refuseWithoutSession(...)`, later in the same block `if (r) return r`.
+      if (ts.isVariableStatement(st)) {
+        for (const d of st.declarationList.declarations) {
+          if (!ts.isIdentifier(d.name) || !d.initializer || !isCall(unwrap(d.initializer), "refuseWithoutSession")) continue;
+          const local = d.name.text;
+          const check = sts.slice(i + 1).find((later) => {
+            if (!ts.isIfStatement(later) || !ts.isIdentifier(later.expression) || later.expression.text !== local) return false;
+            const then = later.thenStatement;
+            const ret = ts.isReturnStatement(then) ? then : ts.isBlock(then) && then.statements.length === 1 && ts.isReturnStatement(then.statements[0]) ? then.statements[0] : undefined;
+            return Boolean(ret?.expression && ts.isIdentifier(ret.expression) && ret.expression.text === local);
+          });
+          if (check) pos = check.getStart(file.sf);
+        }
+      }
+      if (pos !== null && (best === null || pos < best.pos)) best = { pos, inTry };
+    });
+  }
   return best;
 }
 
-/** Position of the first read of a handler, or null when it reads nothing. */
-function firstReadPosition(file: ParsedFile, fn: FnNode): number | null {
+/** Every read of a handler (node and position). */
+function readsOf(file: ParsedFile, fn: FnNode): ts.CallExpression[] {
   const clients = serverClientNames(file, fn);
-  let first: number | null = null;
+  const out: ts.CallExpression[] = [];
   forEachDescendant(fn, (n) => {
     if (!ts.isCallExpression(n)) return;
     const name = calleeName(n);
     const refuse = name !== null && isImportOf(file, name, JSON_QUESTION_MODULE, "refuseWithoutSession");
     const handsClient = !refuse && n.arguments.some((a) => ts.isIdentifier(a) && clients.has(a.text));
     const localRead = name !== null && file.functions.has(name) && readsInFile(file, file.functions.get(name)!);
-    if (isDirectRead(n) || handsClient || localRead) {
-      const pos = n.getStart(file.sf);
-      if (first === null || pos < first) first = pos;
-    }
+    if (isDirectRead(n) || handsClient || localRead) out.push(n);
   });
-  return first;
+  return out;
 }
+
+const within = (n: ts.Node, outer: ts.Node | undefined) => Boolean(outer && n.pos >= outer.pos && n.end <= outer.end);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The check
@@ -421,12 +432,14 @@ export function checkSessionGuards(tree: SourceTree, lists: GuardLists): Finding
           findings.push({ rule: 1, file: p, name: ex.name, detail: `handler is a ${ex.shape}; only a plain function can be checked` });
           continue;
         }
-        const guard = guardPosition(file, ex.fn);
-        const read = firstReadPosition(file, ex.fn);
+        const guard = guardOf(file, ex.fn);
+        const reads = readsOf(file, ex.fn);
         if (guard === null) {
           findings.push({ rule: 1, file: p, name: ex.name, detail: "no answerJsonQuestion and no refuseWithoutSession whose refusal is returned" });
-        } else if (read !== null && read < guard) {
+        } else if (reads.some((r) => r.getStart(file.sf) < guard.pos)) {
           findings.push({ rule: 1, file: p, name: ex.name, detail: "reads before the session check" });
+        } else if (guard.inTry && reads.some((r) => within(r, guard.inTry!.catchClause) || within(r, guard.inTry!.finallyBlock))) {
+          findings.push({ rule: 1, file: p, name: ex.name, detail: "reads in a catch or finally of the guarded try" });
         }
       }
     }
