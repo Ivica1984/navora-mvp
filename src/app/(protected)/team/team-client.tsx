@@ -1331,7 +1331,7 @@ function PlannedVisit({ visit, members, clientOverlap = null }: { visit: Upcomin
         <div className="w-min min-w-0 grow wrap-break-word">
           <p>
             <span className="font-semibold">{formatDayLabel(visit.date)}</span>{" "}
-            <span className="tabular-nums">
+            <span className="tabular-nums" data-testid="planned-visit-time">
               {hhmm(visit.start)}–{hhmm(visit.end)}
             </span>{" "}
             <span className="text-secondary">· {getVisitStatusLabel(visit.status)}</span>
