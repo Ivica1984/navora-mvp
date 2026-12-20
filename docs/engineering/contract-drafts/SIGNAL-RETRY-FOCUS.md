@@ -49,6 +49,8 @@ Team member on `/team` (390 px and desktop, keyboard or screen reader). The line
 ## Acceptance criteria
 
 Red first (TESTS 1), on `recovery/main` before the fix:
+
+*Shown red on probe [#2881](https://github.com/Ivica1984/navora-mvp/pull/2881) head `76d89d53` (`recovery/main` `fe2379d1` merged in; `ci` [50687075861](https://github.com/Ivica1984/navora-mvp/actions/runs/50687075861)): unit 6 of 6 red on «same element» with every shape control passing (job 156405511120); e2e red at `toBeFocused()` after both controls passed (job 156405511069; 520 other cases passed). (C)→(B) is reached by a good read that brings only a state row («partial», no cards), since a failed read never empties the cards (S-1). Added 2026-12-20 23:56.*
 - [ ] **Component render (unit, jsdom)**, from probe #2881, widened: for each change (A)→(B), (B)→(A), (A)→(C), (C)→(A), (B)→(C), (C)→(B) the focused `after` button is the same element afterwards and still has the focus. Red on the base for every change that moves the slot; green after the fix. Signals rows in (C) are synthetic and come from a stubbed `fetch` (no network, no database).
 - [ ] **e2e, keyboard, deterministic** on `/team`: run-state route held → «Status unbekannt»; focus on «Erneut laden»; then the banner's route `/api/signals/mine` fails and one tick comes (banner notice appears) → `toBeFocused()` still holds and Enter sends one run-state request (the test counts requests). Then the banner route passes again and one tick comes → focus still on the button. Red on the base (focus on `<body>`), green after the fix.
 
