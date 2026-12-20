@@ -208,10 +208,17 @@ select pg_temp.act_as('00000000-0000-4000-a000-000000000901');
 do $$
 declare r text; t0 timestamptz; ms numeric[] := '{}';
 begin
-  for r in execute format('explain (costs off) select v.id from public.care_visits v join public.handover_shown h on h.visit_id = v.id and h.nurse_id = %L where v.visit_date = %L',
+  for r in execute format('explain (costs off) select v.id from public.care_visits v join public.handover_shown h on h.visit_id = v.id and h.nurse_id = %L and h.case_id is not null where v.visit_date = %L',
                           '00000000-0000-4000-a000-000000000901', (private.now() at time zone 'Europe/Zurich')::date) loop
     raise notice 'plan: %', r;
   end loop;
+  -- The same read with sequential scans off: shows that her rows can be taken by handover_shown_nurse_case_idx.
+  set local enable_seqscan = off;
+  for r in execute format('explain (costs off) select v.id from public.care_visits v join public.handover_shown h on h.visit_id = v.id and h.nurse_id = %L and h.case_id is not null where v.visit_date = %L',
+                          '00000000-0000-4000-a000-000000000901', (private.now() at time zone 'Europe/Zurich')::date) loop
+    raise notice 'plan without seq scan: %', r;
+  end loop;
+  reset enable_seqscan;
   for i in 1..5 loop
     t0 := clock_timestamp();
     perform * from public.field_look_back_seen((private.now() at time zone 'Europe/Zurich')::date);

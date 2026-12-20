@@ -25,7 +25,9 @@ begin
   with mine as (
     select h.visit_id, h.after_start, h.entries
       from public.care_visits v
-      join public.handover_shown h on h.visit_id = v.id and h.nurse_id = v_user
+      -- Every start since FIELD-DEGRADE-1a (0238) has its case; the condition makes the partial index
+      -- handover_shown_nurse_case_idx (her rows only) usable as the table grows. Rows from before 0238 are of past days only.
+      join public.handover_shown h on h.visit_id = v.id and h.nurse_id = v_user and h.case_id is not null
       where v.visit_date = p_date and v.case_id is not null
         and v.organization_id = any(v_orgs) and v.team_id = any(v_teams))
   select m.visit_id, null::text, null::text from mine m where not m.after_start
