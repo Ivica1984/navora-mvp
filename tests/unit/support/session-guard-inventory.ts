@@ -8,7 +8,8 @@
 //      `refuseWithoutSession(...)` and returns its refusal (`if (r) return r`), before its first read (`.rpc(`, `.from(`,
 //      a call that is handed the server client, or a call to a function of the same file that reads); the guard is a
 //      statement of the handler's own body or of a `try` that is one, never inside a branch or a nested function, and no
-//      read sits in the `catch`/`finally` of that `try` (R1); unless the file is on the public list;
+//      read sits in the `catch`/`finally` of that `try` (R1), nor after it when its `catch` ends normally (R2); unless
+//      the file is on the public list;
 //   2. every export of a file with a top-level "use server" reaches `requireUser` (directly, through a function of the
 //      same file, or through a function imported from `src/features/**/queries` that calls `requireUser` itself);
 //      unless the export is on the exception list; an export that is not a plain function fails closed;
@@ -377,6 +378,13 @@ function readsOf(file: ParsedFile, fn: FnNode): ts.CallExpression[] {
   return out;
 }
 
+/** The `catch` of a guarded `try` ends the handler: none, or its last statement is a `return` or a `throw` (R2). */
+function catchEnds(t: ts.TryStatement): boolean {
+  if (!t.catchClause) return true;
+  const last = t.catchClause.block.statements.at(-1);
+  return Boolean(last && (ts.isReturnStatement(last) || ts.isThrowStatement(last)));
+}
+
 const within = (n: ts.Node, outer: ts.Node | undefined) => Boolean(outer && n.pos >= outer.pos && n.end <= outer.end);
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -440,6 +448,9 @@ export function checkSessionGuards(tree: SourceTree, lists: GuardLists): Finding
           findings.push({ rule: 1, file: p, name: ex.name, detail: "reads before the session check" });
         } else if (guard.inTry && reads.some((r) => within(r, guard.inTry!.catchClause) || within(r, guard.inTry!.finallyBlock))) {
           findings.push({ rule: 1, file: p, name: ex.name, detail: "reads in a catch or finally of the guarded try" });
+        } else if (guard.inTry && !catchEnds(guard.inTry) && reads.some((r) => r.getStart(file.sf) >= guard.inTry!.end)) {
+          // R2: a catch that ends normally lets the handler go on past the try without a checked session.
+          findings.push({ rule: 1, file: p, name: ex.name, detail: "reads after a guarded try whose catch does not end the handler" });
         }
       }
     }

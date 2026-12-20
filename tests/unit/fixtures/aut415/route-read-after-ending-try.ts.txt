@@ -1,0 +1,15 @@
+// virtual: src/app/api/fixture/ending/route.ts
+import { refuseWithoutSession } from "@/lib/http/json-question";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+export async function GET() {
+  const db = await createSupabaseServerClient();
+  try {
+    const r = await refuseWithoutSession(db, "fixture_read");
+    if (r) return r;
+  } catch (e) {
+    throw e;
+  }
+  const { data } = await db.from("visits").select("id");
+  return Response.json({ data });
+}

@@ -168,6 +168,16 @@ describe("AUT-415: the checker fails what it must (fixtures)", () => {
     expect(f).toEqual([expect.objectContaining({ rule: 1, name: "GET", detail: "reads in a catch or finally of the guarded try" })]);
   });
 
+  // R2 (review on #2877, 14:12): a guard inside a `try` whose `catch` ends normally does not cover reads after the `try`.
+  it("rule 1 (R2): a read after a guarded try whose catch swallows the error", () => {
+    const f = checkSessionGuards(fixture("route-read-after-swallowed-try"), NO_LISTS);
+    expect(f).toEqual([expect.objectContaining({ rule: 1, name: "GET", detail: "reads after a guarded try whose catch does not end the handler" })]);
+  });
+
+  it("rule 1 (R2): a read after a guarded try whose catch throws again is guarded", () => {
+    expect(formatFindings(checkSessionGuards(fixture("route-read-after-ending-try"), NO_LISTS))).toBe("");
+  });
+
   it("rule 2: a use-server export that calls a local helper without requireUser", () => {
     const f = checkSessionGuards(fixture("command-helper-without-check"), NO_LISTS);
     expect(f).toEqual([expect.objectContaining({ rule: 2, file: "src/features/fixture/commands.ts", name: "doThing", detail: "does not reach requireUser" })]);
