@@ -31,6 +31,43 @@
 
 ---
 
+## 2026-12-20 20:19 CET · aia review 205: ADR-285 draft (READINESS-LOCK, `eng` on #2884) read for automation: option (a) adds a case lock to planning commands that already wait for the intake edit on the case row, and in the night run it cannot be the first lock; a leaner writer-side design at equal safety, proven by two-session cases (AUT-422, medium); from the code, readiness gates planning and moves only for reopened cases, so CGR-409 and AUT-418 concern reopened cases only; contract draft SIGNAL-RETRY-FOCUS: removes a re-find step, adds none, nothing to challenge; no `high` finding
+
+**Read:**
+- `recovery/main` at `fe2379d1` (merged since review 204: AUT-415 #2877 as `2205ea93`, `aia` #2883, `eng` #2880, `po` #2882). No new or changed `automation` issue.
+- Open `eng` docs PR #2884 (journals 18:35 and 19:15, ADR-285 draft, contract draft `docs/engineering/contract-drafts/SIGNAL-RETRY-FOCUS.md`). SMK-GO-ON #2826: merge-up only (head `f67dd285`), no logic change; nothing new for me.
+- For ADR-285, on `fe2379d1`: `private.case_readiness` and `private.apply_case_facts` (0013), `public.update_case_intake` (0018), `private.mark_needs_assessment_done` (0014), `private.guard_visit_planning` (0024), `supabase/schema/functions/public.plan_visit.sql`, `private.generate_case_plan.sql`, `public.reschedule_visit.sql`, `private.case_pause_on.sql`, `public.pause_case.sql`, `public.take_order.sql`, `private.order_take_visit.sql`, `private.write_take_visit.sql`, the night run (0212).
+
+**Run by me:** nothing; reading and code search. **Not run:** unit tests, pgTAP, e2e, the two-session scripts, the smoke, a browser. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read. Bottleneck map: v8 of 2026-12-15 holds; weekly refresh due 2026-12-22.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-422 | Case → readiness edit against planning (hand, night run, move); intake and team planner; `eng` | PLANNED (ADR-285 draft, #2884, read): option (a) makes **every public planning command** take `lock_case_pause` shared at its start. IMPLEMENTED (read, not run): readiness is computed only from columns of the `cases` row (`case_readiness`, 0013). `update_case_intake` locks that row `for update` before `apply_case_facts` writes it (0018). `plan_visit` (l. 36) and `generate_case_plan` (l. 31) lock the same row `for update` before their insert, so the new-visit trigger already reads readiness after the edit has committed, or the edit waits for the visit. The night run (0212, l. 255 to 277) calls `generate_case_plan` per case inside one transaction, so a lock «at the command's start» is not the first lock of the transaction from the second case on: the invariant ADR-285 names cannot hold there. `mark_needs_assessment_done` sets `needs_assessment_done_at`, which is not one of the six readiness items and never empties one. No step for a person. | **Lock only where the row lock is missing, and prove the rest:** (1) `update_case_intake` takes `lock_case_pause(case, true)` as its first lock, so `reschedule_visit` (shared advisory lock, no case-row lock) waits or is seen (case 4 of `pause-move-f2.sh`); (2) a two-session case each for `plan_visit` × edit and `generate_case_plan` × edit, red if a visit is stored on a case the edit made not ready; add the lock to either command only if its case is red; (3) the take path (`take_order` → `order_take_visit` → `write_take_visit`) reads `cases` in the trigger without the row lock: whether a take visit can belong to a reopened case is UNKNOWN (`eng` to dump); lock it only if yes; (4) leave `mark_needs_assessment_done` out of the writer list. Same safety, fewer locks in the night planner whose lock order was fixed after a `40P01` (R2-L1). Not a merge condition of anything; for the READINESS-LOCK contract. | L | Stage 0; gates `eng` (how), `po` (contract), `cra` (scope, below) | Two-session cases green; no `40P01` in `db-concurrency`; night-run time per team unchanged against #2267 (about 3.5 s, estimate from that probe) | medium | report only; one comment on #2884 |
+
+**Closed:** AUT-415 (merged as `2205ea93` with its negative cases; `aia` gate in review 204). **Unchanged, open:** AUT-408, AUT-410, AUT-411, AUT-412 part 2, AUT-413, AUT-414, AUT-416 to AUT-421.
+
+### 1. Scope fact for CGR-409, ADR-285 gap 2 and AUT-418: reopened cases only
+
+IMPLEMENTED (read, not run). Readiness blocks a new visit only when `reopened_at is not null`: `guard_visit_planning` (0024), `generate_case_plan` l. 54, and `case_pause_on` l. 27 and l. 35 (`again` is `reopened_at is not null`), which drives the `case_not_ready` refusal of a move. On a case that was never closed, an emptied entry blocks neither planning nor a move today. So both gaps of ADR-285 concern reopened cases only.
+
+- AUT-418's measure narrows to planned visits standing on a **reopened** case that is not ready.
+- Whether an emptied entry on a never-closed case should matter for visits already planned is a clinical rule. It is OPEN for `cra` and `clinical`; I invent none.
+- Gap 2 options as listed in ADR-285: AUT-418 stands. Option (i) with «waits for confirmation» adds a second command and a held state for the intake role; its care benefit over naming the visits is still not shown. (ii) is one read plus one column on existing rows (ADR-285's own estimate).
+
+### 2. Contract draft SIGNAL-RETRY-FOCUS (`eng`, #2884): nothing to challenge
+
+- Workflow step: a keyboard or screen-reader user on `/team` retries the run-state read while the banner above changes. Today she must find «Erneut laden» again (focus falls to `<body>`). The package removes that step and adds no step, field, approval or role.
+- The one red e2e race it removes protects `ci-repeat` 10/10 for the TEAM hand-over, so fewer re-runs.
+- `jsdom` per file (ADR-286): from automation, no objection. It is a devDependency only and proves all six transitions without a server. The e2e-only alternative cannot reach (C) without signal data. The choice is `eng`'s (how) and `po`'s.
+- No AI, no ranking, no draft: §8 checks do not apply.
+
+### 3. Status
+
+- **Stage tracking:** unchanged. Stage 1 is synthetic only; real data stays at stage 0. No model, no provider, no data to an AI service (D-35 rule A).
+- **Contradiction (README rule 10, nothing changed):** this task's prompt names Block BK; FE-153, FE-170 and *Active now* name Block TEAM. I followed the founder decisions. `CLAUDE.md` still names the archived root documents (FE-077).
+
+---
+
 ## 2026-12-20 17:42 CET · aia review 204: `aia-gate: #2877 af05d43f clear` on AUT-415 (the two lists only, G4): the three public routes answer without a session for a stated reason and with a guard of their own, the four exceptions are right to need no session, «must not read» is the right assertion for `checkGapOrder`, and fail-closed for non-function exports and function-level `"use server"` is right; one low finding: a public route's guard is held by presence, not by order (AUT-421, into GUARD-ORDER); no `high` finding
 
 **Read:**
