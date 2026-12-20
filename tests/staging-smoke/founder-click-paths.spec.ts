@@ -1729,6 +1729,28 @@ const NURSE_ID_S = "00000000-0000-4000-a000-0000000009e6"; //    pflegebs.test (
 const INSTRUMENT_S = "00000000-0000-4000-a000-000000000974"; // «Testinstrument Bedarf 1.0» of org S (same)
 const ASSISTANT_NAME_S = "Pflegekraft Assistenz Basel S"; //       assistbs.test display name (seed; read on navora-staging 2026-12-06)
 
+/**
+ * LOOK-BACK-UNSEEN (ADR-283, brief docs/agents/briefs/LOOK-BACK-UNSEEN.md «Staging»): after «Einsatz starten» the section
+ * «Seit deinem letzten Einsatz» is closed; a line under its title names the entries that were not on her screen before.
+ * Limit (named in the ready report): staging has no second writer while her page stands, so this step checks the closed
+ * section, the line if there is one (logged), and that her tap opens it and leaves no line; the two-person case runs in CI.
+ * A card without the section (no case history) or with the «nicht geladen» box is logged and passed over.
+ */
+async function lookBackAfterStart(page: Page, card: Locator, label: string) {
+  const look = card.getByTestId("since-last");
+  if ((await look.count()) === 0) {
+    console.log(`[smoke-look-back] ${label}: no section on the card (${(await card.getByTestId("since-last-missing").count()) > 0 ? "nicht geladen" : "none"})`);
+    return;
+  }
+  await expect(look, `${label}: the section is closed after the start`).not.toHaveAttribute("open", "");
+  const line = look.getByTestId("since-last-unseen");
+  console.log(`[smoke-look-back] ${label}: ${(await line.count()) > 0 ? `line «${(await line.textContent())?.trim()}»` : "no line (everything was on her screen)"}`);
+  // Her tap reports the opening (POST /api/visits/look-back); R6: its answer is awaited.
+  await clickAndSettle(page, look.locator("summary"), `${label} look-back`);
+  await expect(look, `${label}: her tap opens the section`).toHaveAttribute("open", "");
+  await expect(line, `${label}: after her tap no line`).toHaveCount(0);
+}
+
 /** One visit on /field at 390 px: depart, start, finish; F3 corrections (Q-BD-1 (A)); then the report is signed (path 23; path 24's assessment). */
 async function path23Visit(page: Page, slot: { from: string; to: string }, client: string, back: { departed: number; started: number; completed?: number }, label: string, signed = "Bericht abgeschlossen", path = 23) {
   await gotoChecked(page, "/field");
@@ -1741,6 +1763,7 @@ async function path23Visit(page: Page, slot: { from: string; to: string }, clien
     await guardedStored(page, `path ${path} ${label} ${button}`, async () => (await card.getByTestId("visit-status").textContent())?.trim() === status, card.getByTestId("command-error"));
     await expect(card, `path ${path} ${label}: ${button}`).toContainText(status);
     await expect(card.getByTestId("command-error")).toHaveCount(0);
+    if (button === "Einsatz starten") await lookBackAfterStart(page, card, `path ${path} ${label}`);
   }
   const now = Date.now();
   await card.getByText("Zeiten ansehen und korrigieren").click();

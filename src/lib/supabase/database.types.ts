@@ -3623,6 +3623,11 @@ isOneToOne: false
               "access_notes": string,"case_id": string,"intake_on": string,"language_notes": string,"visit_id": string
             }[]
                            },
+"field_look_back_seen":
+{ Args: { "p_date": string }; Returns: {
+              "entry_id": string,"kind": string,"visit_id": string
+            }[]
+                           },
 "field_notes":
 { Args: { "p_date": string }; Returns: {
               "author_name": string,"author_qualification_missing": boolean,"content": string,"edited": boolean,"for_handover": boolean,"id": string,"kind": string,"own": boolean,"recorded_at": string,"source_date": string,"visit_id": string

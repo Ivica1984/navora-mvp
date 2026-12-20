@@ -83,7 +83,8 @@ import SinceLastSection from "./since-last-section";
 import type { LookBack } from "@/features/visits/command-schemas";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 import { groupSinceLast, type SinceLast } from "@/features/handover/rules";
-import type { SinceLastRowDb } from "@/features/field/queries";
+import { seenByVisit, type LookBackState } from "@/features/handover/look-back-unseen";
+import type { LookBackSeenRowDb, SinceLastRowDb } from "@/features/field/queries";
 import QualitySection from "./quality-section";
 import VisitLifecycle from "./visit-lifecycle";
 import CardHead, { CARD_BADGE_CLASS } from "@/components/layout/CardHead";
@@ -139,6 +140,10 @@ type Props = {
   sinceLast: SinceLastRowDb[];
   /** FIELD-DEGRADE-1a: the visits whose look-back could not be read. */
   sinceLastMissing?: string[];
+  /** LOOK-BACK-UNSEEN (ADR-283): what is already recorded as shown to her, per own start (public.field_look_back_seen). */
+  lookBackSeen?: LookBackSeenRowDb[];
+  /** LOOK-BACK-UNSEEN: the visits for which that record could not be read (every entry not hers then counts as unseen). */
+  lookBackSeenMissing?: string[];
   /** DOOR1-1 (migration 0072): access and language notes per visit. */
   doorNotes?: DoorNote[];
   /** DOOR1-3/-4 (migration 0073): latest safety-alert value per active category and visit. */
@@ -192,7 +197,9 @@ const STATUS_CLASS: Record<string, string> = {
   interrupted: "bg-amber-100 text-amber-900",
 };
 
-export default function FieldClient({ day, person, renderedAt, isToday, today: todayProp, previousDay, nextDay, visits, notes, reports, quality, qualityTypes, statusNotes, countersign, returned = [], cover, sinceLast, sinceLastMissing = [], openFollowups = [], notLoaded = [], alertsMissing = [], absence, signals, doorNotes = [], safetyAlerts = [], alertHistory = [], teamOpenReports = [], focusAt = null, moved = null, movedOverlap = null, unqualifiedTeams = [], assessmentsToConfirm = { count: 0, firstId: null }, openTeamOffers = 0, invoiceStates = {} }: Props) {
+const EMPTY_SET: ReadonlySet<string> = new Set();
+
+export default function FieldClient({ day, person, renderedAt, isToday, today: todayProp, previousDay, nextDay, visits, notes, reports, quality, qualityTypes, statusNotes, countersign, returned = [], cover, sinceLast, sinceLastMissing = [], lookBackSeen = [], lookBackSeenMissing = [], openFollowups = [], notLoaded = [], alertsMissing = [], absence, signals, doorNotes = [], safetyAlerts = [], alertHistory = [], teamOpenReports = [], focusAt = null, moved = null, movedOverlap = null, unqualifiedTeams = [], assessmentsToConfirm = { count: 0, firstId: null }, openTeamOffers = 0, invoiceStates = {} }: Props) {
   // FIELD-DEGRADE-1-F1: a decision she typed in «Entscheid offen» stays while a later read of the list fails.
   const followupsMissing = notLoaded.includes("visitAlerts");
   const followups = useKeptRows(followupsMissing ? null : openFollowups, (a) => a.exception_key);
@@ -201,6 +208,8 @@ export default function FieldClient({ day, person, renderedAt, isToday, today: t
   // VIS2-3: cards of the same client whose times overlap get a distinguishing line and accessible name.
   const sameSlot = sameSlotPositions(visits);
   const sinceLastByVisit = groupSinceLast(sinceLast);
+  const recordedByVisit = seenByVisit(lookBackSeen);
+  const startedByHer = new Set(lookBackSeen.filter((r) => r.entry_id === null && r.visit_id).map((r) => r.visit_id));
   // VIS1 (ADR-111): the page passes today (Europe/Zurich); without it the view is today's.
   const today = todayProp ?? (isToday ? day : todayInZurich());
   const futureDay = isAfterToday(day, today);
@@ -352,6 +361,8 @@ export default function FieldClient({ day, person, renderedAt, isToday, today: t
                   statusNotes={statusNotes.filter((n) => n.visit_id === visit.visit_id)}
                   sinceLast={sinceLastByVisit.get(visit.visit_id)}
                   sinceLastMissing={sinceLastMissing.includes(visit.visit_id)}
+                  lookBackRecorded={lookBackSeenMissing.includes(visit.visit_id) ? null : recordedByVisit.get(visit.visit_id) ?? EMPTY_SET}
+                  lookBackStarted={startedByHer.has(visit.visit_id)}
                   door={doorNotes.find((d) => d.visit_id === visit.visit_id)}
                   alerts={safetyAlerts.filter((a) => a.visit_id === visit.visit_id)}
                   alertsMissing={alertsMissing.includes(visit.visit_id)}
@@ -496,6 +507,8 @@ function VisitCard({
   statusNotes,
   sinceLast,
   sinceLastMissing = false,
+  lookBackRecorded = EMPTY_SET,
+  lookBackStarted = false,
   door,
   alerts,
   alertsMissing = false,
@@ -526,6 +539,10 @@ function VisitCard({
   sinceLast: SinceLast | undefined;
   /** FIELD-DEGRADE-1a: the list could not be read; she keeps the card and may start. */
   sinceLastMissing?: boolean;
+  /** LOOK-BACK-UNSEEN: entry ids already recorded as shown to her for this visit; null when that read failed. */
+  lookBackRecorded?: ReadonlySet<string> | null;
+  /** LOOK-BACK-UNSEEN: the database holds a start of hers for this visit. */
+  lookBackStarted?: boolean;
   door: DoorNote | undefined;
   alerts: SafetyAlert[];
   /** CGR-363: no alert row at all for a visit of a case: not loaded, never «nicht erfasst». */
@@ -609,11 +626,18 @@ function VisitCard({
   const entriesSeen = useRef(new Set<string>());
   const lookBack = (): LookBack | undefined =>
     sinceLastMissing ? { state: "not_loaded" } : sinceLast ? { state: "loaded", seen: [...entriesSeen.current] } : undefined;
+  // LOOK-BACK-UNSEEN (ADR-283): what this page sent with «Einsatz starten», for the line under the closed section.
+  const [atStart, setAtStart] = useState<{ state: LookBackState; seen: ReadonlySet<string> } | null>(null);
+  const startWithLookBack = (input: { visitId: string; idempotencyKey: string }) => {
+    const sent = lookBack();
+    setAtStart(sent ? { state: sent.state, seen: new Set(sent.state === "loaded" ? sent.seen : []) } : { state: "unknown", seen: new Set() });
+    return startVisit({ ...input, lookBack: sent });
+  };
 
   async function run(action: FieldAction) {
     setPending(action);
     await runVisitAction(action, {
-      command: action === "start" ? (input) => startVisit({ ...input, lookBack: lookBack() }) : COMMANDS[action],
+      command: action === "start" ? startWithLookBack : COMMANDS[action],
       visitId: visit.visit_id,
       stateKey: visitKey,
       // BK-e1c (PROPOSED, `uxa`): a completed carried visit is no longer listed on this day; go to its own day.
@@ -739,7 +763,8 @@ function VisitCard({
       )}
 
       <SinceLastSection visitId={visit.visit_id} block={sinceLast} missing={sinceLastMissing} visitStatus={visit.status}
-        onShown={(ids) => ids.forEach((id) => entriesSeen.current.add(id))} />
+        onShown={(ids) => ids.forEach((id) => entriesSeen.current.add(id))}
+        known={{ recorded: lookBackRecorded, startedByHer: lookBackStarted, atStart }} />
 
       <RecordedTimes events={events} renderedAt={renderedAt} />
 

@@ -37,6 +37,7 @@ insert into listed(fn) values
   ('day_plan_load'),
   ('field_countersign_queue'),
   ('field_door_notes'),
+  ('field_look_back_seen'),
   ('field_notes'),
   ('field_quality'),
   ('field_reports'),
@@ -162,7 +163,7 @@ create function pg_temp.dynamic_reached(p_roots text[]) returns text language sq
 $$;
 
 -- The list ------------------------------------------------------------------------------------------------------------
-select is((select count(*)::int from listed), 79, 'the list holds 79 functions');
+select is((select count(*)::int from listed), 80, 'the list holds 80 functions');
 select is(
   (select coalesce(string_agg(l.fn, ', '), '') from listed l
    where (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = l.fn) <> 1),

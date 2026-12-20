@@ -178,11 +178,14 @@ with params as (
   -- HAND1: completed visits whose previous completed visit of the case was done by another nurse.
   -- FIELD-DEGRADE-1a (ADR-271): «not loaded» and «unknown» stay in the base and do not count as shown; a list opened only after
   -- the start does not count either. Records from before that package keep their meaning (look_back is null).
+  -- LOOK-BACK-UNSEEN (ADR-283, CGR-398): beside the figure, the starts with a loaded list of which not every entry was on her
+  -- screen (all_shown false, only rows that say «loaded»). What the figure counts is unchanged.
   handover_counts as materialized (
     select d.organization_id, d.team_id, count(*)::int as base,
            count(*) filter (where s.states && array['loaded'])::int as shown,
            count(*) filter (where s.states && array['not_loaded'])::int as not_loaded,
-           count(*) filter (where s.states && array['unknown'])::int as not_known
+           count(*) filter (where s.states && array['unknown'])::int as not_known,
+           count(*) filter (where s.not_all)::int as not_all_shown
     from done d
     cross join lateral (
       select private.visit_performer(pv.id) as performer from public.care_visits pv
@@ -190,7 +193,9 @@ with params as (
         and (pv.visit_date < d.visit_date or (pv.visit_date = d.visit_date and pv.time_start < d.time_start))
       order by pv.visit_date desc, pv.time_start desc nulls last limit 1) prev
     cross join lateral (
-      select array_agg(coalesce(h.look_back, 'loaded')) as states from public.handover_shown h
+      select array_agg(coalesce(h.look_back, 'loaded')) as states,
+             coalesce(bool_or(h.look_back = 'loaded' and not h.all_shown), false) as not_all
+      from public.handover_shown h
       where h.visit_id = d.id and h.nurse_id = d.performer and not h.after_start) s
     where d.case_id is not null and d.performer is not null and prev.performer is not null and prev.performer <> d.performer
     group by grouping sets ((d.organization_id, d.team_id), (d.organization_id))
@@ -293,7 +298,8 @@ with params as (
                 then 'Pflege ÷ (Weg + Pflege + Pause) im Einsatz. Nicht enthalten: Dokumentation, Rückweg, Zeit ausserhalb der Einsätze.'
               when r.kpi = 'handover_shown_before_start'
                 then 'Gezeigt heisst: beim Start im Abschnitt «Seit deinem letzten Einsatz» vorhanden. Ob gelesen wurde, wird nicht erfasst.'
-                     || coalesce((select format(' Beim Start nicht geladen: %s. Nicht bekannt: %s.', c.not_loaded, c.not_known) from handover_counts c
+                     || coalesce((select format(' Beim Start nicht geladen: %s. Beim Start nicht alles gezeigt: %s. Anzeige nicht gemeldet: %s.',
+                                                c.not_loaded, c.not_all_shown, c.not_known) from handover_counts c
                                   where c.organization_id = r.organization_id and c.team_id is not distinct from r.team_id), '')
               when r.kpi = 'returning_previous_team_share'
                 then 'Mit früherem Fall verknüpfte Zuweisungen; Basis: fortgesetzte Fälle und neue Fälle mit Team.'

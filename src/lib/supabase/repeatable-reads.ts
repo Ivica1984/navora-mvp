@@ -23,6 +23,7 @@ export const REPEATABLE_READS: ReadonlySet<string> = new Set([
   "day_plan_load",
   "field_countersign_queue",
   "field_door_notes",
+  "field_look_back_seen",
   "field_notes",
   "field_quality",
   "field_reports",
