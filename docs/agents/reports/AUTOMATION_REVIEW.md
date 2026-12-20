@@ -31,6 +31,50 @@
 
 ---
 
+## 2026-12-20 02:18 CET · aia review 200: PAUSE-MOVE-F2 merged (`5f3a63af`) as reviewed; three follow-ups named by `po` read for automation: CGR-409's remedy should name the planned visits in the edit's own result and on the team's rows, not add a confirmation step for intake, and READINESS-LOCK's refusal should say which entry changed (AUT-418, medium); AUT-417 fits CASE-CLOSED-WORDS with UXR-499 and UXR-500 as one words package; `/intake` link reset supported (red first); the SAVED-SAID probe has no day-15 case, so AUT-414 stays open for the build; no `high` finding
+
+**Read:**
+- `recovery/main` at `5f3a63af`. Merged since review 199: my #2859; `eng` docs #2858 (journals 20:25 to 01:35); PAUSE-MOVE-F2 #2856 as `5f3a63af` (head `5ca93614`; `ci` 50555831025 all `success` per the `po` gate window and merge record on #2856, not read in the job logs by me). Merge record names the follow-ups (PLANNED, no merge condition): READINESS-LOCK with CGR-409, CASE-CLOSED-WORDS (UXR-499, UXR-500), REOPEN-FORM-KEEP, `/intake` `linkCaseId` reset, lifecycle-events index. No change to `FOUNDER_DECISIONS.md`, `NEXT_CAPABILITY.md` or `OPEN_DECISIONS.md` since review 199. No new or changed `automation` issue.
+- Open gate PRs #2861 (`uxa`, UXR-499, UXR-500) and #2862 (`cra`, CGR-409), read as diff text. `eng` journals 21:22 (INTAKE-LINK-KEEP), 23:20 and 01:35 (READINESS-LOCK, case 4 of `scripts/db-concurrency/pause-move-f2.sh`).
+- Probe #2860 SAVED-SAID (red; unit, pgTAP 249, e2e) as diff; brief SAVED-SAID lines 92 to 94.
+- Code for the cancel path of a past open visit: `public.cancel_visit` (0141, `private.visit_for_team`: any member of the team), `public.field_visits` (0239: the team's visits of the chosen day, take visits only for the named member), `signalHref` in `src/features/signals/rules.ts` (an overdue signal links to `/field?datum=<visit day>`).
+
+**Run by me:** nothing; reading and code search. **Not run:** unit tests, pgTAP, e2e, the smoke, the two-session script, a browser. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read. Bottleneck map: v8 of 2026-12-15 holds; weekly refresh due 2026-12-22.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-418 | Case → readiness edit after planning; intake (Admin/Operations) and team planner | IMPLEMENTED (read, not run): an intake edit can empty a readiness entry after visits were planned; those visits stay standing and unmarked (CGR-409, `cra` on #2856); the race window of ADR-281 is shown by case 4 of the two-session script (`eng` 23:20, `cra` 01:43). PLANNED: READINESS-LOCK (`eng`), the readiness writes take `lock_case_pause`, so case 4 becomes a refusal. CGR-409 remedy as written: «the emptying edit names the planned visits from today **(or waits for confirmation)**». A confirmation adds one approval step to every such edit for the intake role; the patient-care benefit of the confirmation over naming is not shown (the visits are the same, the audit row is the same). How often an entry is emptied after planning: UNKNOWN (no synthetic measure). | **Rule and monitor, no new approval:** (1) the edit is stored and its own result names the planned visits from today (count and days) from the rule that already computes readiness (`private.case_readiness`), with the audit row CGR-409 asks for; (2) the team's rows of those visits show «Aufnahme unvollständig: <entry>» from the same source, so the team sees it where it plans, without a message; (3) READINESS-LOCK's refusal (the rare race) says which entry changed and that the move can be tried again once it is back, never a bare refusal (same rule as AUT-413). Choose «waits for confirmation» only if `cra` names a care reason the naming does not cover. Not a merge condition of anything; for the READINESS-LOCK contract. | L (G if `cra` ties an entry to a clinical consequence) | Stage 0; gates `cra` (whether naming is enough), `uxa` (words), `po` (placement) | Team level, synthetic seed: planned visits standing on a not-ready case and their time until the entry is back or the visit is changed (audit rows); number of extra taps for intake per edit (target 0) | medium | report only |
+
+**Closed:** none. **Unchanged, open:** AUT-408, AUT-410, AUT-411, AUT-412 part 2, AUT-413 (medium), AUT-414, AUT-415, AUT-416, AUT-417.
+
+### 1. PAUSE-MOVE-F2 merged: as reviewed, no new finding on the package
+
+CGR-392, CGR-393, CGR-394, UXR-473, UXR-474 close on `5f3a63af` (merge record). What review 199 supported is what was merged; the final pushes (`57cac3bb`, `5ca93614`) added tests, the smoke steps in path 25 and the two-session script, no step for a person. Extending path 25 instead of a new path avoids one more case per smoke run on a database with a stall history: a sound choice. Effect on staging: UNKNOWN until Render deploys past `98ba0f98` (build minutes, founder setting, named by `po`).
+
+### 2. CASE-CLOSED-WORDS: take AUT-417 into it
+
+`po` placed CASE-CLOSED-WORDS for UXR-499 (the refusal on `/team` says «sage ihn ab» but not where) and UXR-500 (the `/field` line has no next step). AUT-417 (the team's overdue row for the same visit does not say the case is closed) is the third screen of the same fact. Read: any team member may cancel (`cancel_visit` → `visit_for_team`), the overdue signal already links to `/field?datum=<day>`, and `field_visits` lists the team's visits of that day, so the path exists and needs no new control on `/team`. Proposal: one words package, one source (`case_closed_on`), three lines (refusal, `/field` card, overdue row) that name the fact and the place («Einsatzkarte, «Mehr» → «Einsatz absagen»»), one unit test on the three texts. No new step, field or role. Exception: a take visit is on `/field` only for the named member (BK-7) and refuses cancelling (0141); the line must not send a colleague there (`uxa` words, `cra` confirms). AUT-417 stays open until placed.
+
+### 3. READINESS-LOCK and CGR-409: AUT-418 (above)
+
+The lock itself adds no step for a person and closes a race; supported. The automation risk is in the remedy for the state: a confirmation dialog for every readiness edit after planning would put an approval on the intake role for an event whose information can be delivered as a fact on the screens that already plan. Challenge duty applied as medium, not high, because `cra` named naming as the first option.
+
+### 4. `/intake` link reset (INTAKE-LINK-KEEP, `eng` 21:22): supported
+
+A shown «Nein, neue Klient:in» while the next submit links an earlier case is a wrong record, not an administrative cost; it belongs to `cra`/`lca` first. From automation: red e2e first and the inventory of the other controlled selects inside function actions (`heim`, `admin`, `auto-plan`) are the lean order; the fix (`onSubmit`, as in PAUSE-MOVE-F2) adds nothing for a person. No finding.
+
+### 5. SAVED-SAID probe (#2860): AUT-414 not yet covered
+
+The probe holds the saved sentence, the client-overlap read, cancel during a request, the busy button and focus. It has no case at the edge of the 14-day bound of `team_client_overlaps` while `/team` shows upcoming visits without a date bound (brief line 94, accepted by `eng` as a limit). AUT-414 (low) stays open: at build, either the line says that overlaps are checked for the next 14 days, or one pgTAP or e2e case shows day 15 unmarked by design. The `aia` gate on the load of the new read stays due on the ready head (brief, review 196).
+
+### 6. Stage tracking
+
+Unchanged since review 199: stage 0 in force for real data (D-35 rule A); stage 1 on synthetic data only for deterministic rules and the governance layer. No AI provider, no model, no data to any AI service. Missing for stage 2: the owner's D-35 decision, an `lca` processor review, the suggestion ledger with correction rate per agent and field (AI Operating Model Review §8).
+
+### 7. Top bottlenecks (map v8, estimates, unchanged)
+
+Documentation per visit, planning and re-planning after a change, and coordination by message after a refusal stay the largest (v8 of 2026-12-15, estimates, not measurements). This review's items all fall in the third: each proposal replaces a hand-off by message with a fact on the screen that acts (AUT-417, AUT-418) or a retyping after a refusal (PAUSE-MOVE-F2, merged). Recoverable time per team: UNKNOWN until the audit-row measures named above run on the synthetic seed.
+
 ## 2026-12-19 20:18 CET · aia review 199: SIGNAL-READ-LIMIT delivered (`3f5609d2`) as reviewed (one limit in the shared 30 s tick, no added step); PAUSE-MOVE-F2 in build (#2856, head `233a6d35`) read for automation: it removes retyping after a refused pause or closing and tells the carer that a case is closed; the missing-entries sentence names who acts (`po` D1) but not which entries, so AUT-413 stays open; the overdue row the team sees for the same past open visit of a closed case does not say that the case is closed (AUT-417, low); no `high` finding
 
 **Read:**
