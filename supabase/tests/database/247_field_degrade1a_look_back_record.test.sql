@@ -320,7 +320,7 @@ set local role authenticated;
 select is((select k.shown - k1.shown from pg_temp.kpi() k, k1), 1::numeric, 'only the record from before 0238 counts as shown');
 select ok((select k.base - k1.base from pg_temp.kpi() k, k1) >= 3, 'all of them stay in the base');
 select ok((select k.note from public.pilot_kpis((private.now() at time zone 'Europe/Zurich')::date) k
-           where k.kpi = 'handover_shown_before_start' and k.team_id is null) like '%Beim Start nicht geladen: 2. Nicht bekannt: %',
+           where k.kpi = 'handover_shown_before_start' and k.team_id is null) like '%Beim Start nicht geladen: 2. Beim Start nicht alles gezeigt: 0. Anzeige nicht gemeldet: %',
   'the number of «not loaded» stands beside the figure');
 reset role;
 

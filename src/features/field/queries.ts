@@ -107,6 +107,26 @@ export async function getSinceLast(day: string): Promise<AuxList<SinceLastRowDb>
   return unavailable();
 }
 
+export type LookBackSeenRowDb = Database["public"]["Functions"]["field_look_back_seen"]["Returns"][number];
+
+/**
+ * LOOK-BACK-UNSEEN (ADR-283): per own start of the day, what the database already holds as shown to her
+ * (public.field_look_back_seen, migration 0241, pgTAP 250), so the closed section can say after a reload how many entries
+ * were not on her screen. A failed read is «unavailable»: the card then counts every entry not hers as unseen, never as
+ * shown (fails to telling her more).
+ */
+export async function getLookBackSeen(day: string): Promise<AuxList<LookBackSeenRowDb>> {
+  const { supabase } = await requireUser();
+  try {
+    const { data, error } = await supabase.rpc("field_look_back_seen", { p_date: day });
+    if (!error) return loaded(data);
+    logEvent("error", "field.look_back_seen_load_failed", errorFields(error));
+  } catch (e) {
+    logEvent("error", "field.look_back_seen_load_failed", errorFields(e));
+  }
+  return unavailable();
+}
+
 export type DoorNote = Database["public"]["Functions"]["field_door_notes"]["Returns"][number];
 
 /**

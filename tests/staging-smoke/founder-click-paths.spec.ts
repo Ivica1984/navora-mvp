@@ -12,7 +12,7 @@ import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift as openShiftUntimed, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRows, path1Mode, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, PATH23_LIMIT_MS, path23Timeout, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, GUARD_LOOK_MS, awaitGuardedStored, awaitOfferTaken, correctionShown, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, teamFlowBusyFromFieldCards, path23CareBusyFromFieldCards, path23Slots, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine, path27SignOutScopeLine } from "./target";
+import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRows, path1Mode, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, PATH23_LIMIT_MS, path23Timeout, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, GUARD_LOOK_MS, awaitGuardedStored, awaitOfferTaken, correctionShown, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, teamFlowBusyFromFieldCards, path23CareBusyFromFieldCards, path23Slots, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine, path27SignOutScopeLine, tokenHeaderLine } from "./target";
 import { appendLedger, gate, pathLabel } from "./go-on";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
@@ -1747,6 +1747,28 @@ const NURSE_ID_S = "00000000-0000-4000-a000-0000000009e6"; //    pflegebs.test (
 const INSTRUMENT_S = "00000000-0000-4000-a000-000000000974"; // «Testinstrument Bedarf 1.0» of org S (same)
 const ASSISTANT_NAME_S = "Pflegekraft Assistenz Basel S"; //       assistbs.test display name (seed; read on navora-staging 2026-12-06)
 
+/**
+ * LOOK-BACK-UNSEEN (ADR-283, brief docs/agents/briefs/LOOK-BACK-UNSEEN.md «Staging»): after «Einsatz starten» the section
+ * «Seit deinem letzten Einsatz» is closed; a line under its title names the entries that were not on her screen before.
+ * Limit (named in the ready report): staging has no second writer while her page stands, so this step checks the closed
+ * section, the line if there is one (logged), and that her tap opens it and leaves no line; the two-person case runs in CI.
+ * A card without the section (no case history) or with the «nicht geladen» box is logged and passed over.
+ */
+async function lookBackAfterStart(page: Page, card: Locator, label: string) {
+  const look = card.getByTestId("since-last");
+  if ((await look.count()) === 0) {
+    console.log(`[smoke-look-back] ${label}: no section on the card (${(await card.getByTestId("since-last-missing").count()) > 0 ? "nicht geladen" : "none"})`);
+    return;
+  }
+  await expect(look, `${label}: the section is closed after the start`).not.toHaveAttribute("open", "");
+  const line = look.getByTestId("since-last-unseen");
+  console.log(`[smoke-look-back] ${label}: ${(await line.count()) > 0 ? `line «${(await line.textContent())?.trim()}»` : "no line (everything was on her screen)"}`);
+  // Her tap reports the opening (POST /api/visits/look-back); R6: its answer is awaited.
+  await clickAndSettle(page, look.locator("summary"), `${label} look-back`);
+  await expect(look, `${label}: her tap opens the section`).toHaveAttribute("open", "");
+  await expect(line, `${label}: after her tap no line`).toHaveCount(0);
+}
+
 /** One visit on /field at 390 px: depart, start, finish; F3 corrections (Q-BD-1 (A)); then the report is signed (path 23; path 24's assessment). */
 async function path23Visit(page: Page, slot: { from: string; to: string }, client: string, back: { departed: number; started: number; completed?: number }, label: string, signed = "Bericht abgeschlossen", path = 23) {
   await gotoChecked(page, "/field");
@@ -1759,6 +1781,7 @@ async function path23Visit(page: Page, slot: { from: string; to: string }, clien
     await guardedStored(page, `path ${path} ${label} ${button}`, async () => (await card.getByTestId("visit-status").textContent())?.trim() === status, card.getByTestId("command-error"));
     await expect(card, `path ${path} ${label}: ${button}`).toContainText(status);
     await expect(card.getByTestId("command-error")).toHaveCount(0);
+    if (button === "Einsatz starten") await lookBackAfterStart(page, card, `path ${path} ${label}`);
   }
   const now = Date.now();
   await card.getByText("Zeiten ansehen und korrigieren").click();
@@ -1947,9 +1970,19 @@ test("path 23: referral → case → the Basel team takes it → assessment → 
   await plan.getByLabel("Bis").fill(assessment.to);
   await plan.getByLabel("A", { exact: true }).fill(String(ASSESSMENT_MINUTES));
   await tapWriteAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan assessment");
-  await guardedStored(page, "path 23 plan assessment", async () => (await plan.count()) === 0, plan.getByTestId("command-error"));
+  const plannedAssessment = await guardedStored(page, "path 23 plan assessment", async () => (await plan.count()) === 0, plan.getByTestId("command-error"));
   await expect(plan, "path 23: the assessment visit is saved (no QUAL1 refusal)").toHaveCount(0);
   await expect(teamCase.getByRole("list", { name: "Geplante Einsätze" })).toContainText(`${assessment.from}–${assessment.to}`);
+  // SAVED-SAID (UXR-475, ADR-282; STAGING 3a): where the form was she reads that her visit is saved, with day and time, after
+  // the new render. A guard reload («Seite neu laden») empties the page by design; then the sentence cannot be read and the
+  // log says so (never counted as seen).
+  if (plannedAssessment.kind === "reloaded") {
+    console.log("[smoke-note] path 23: saved sentence not read (guard reload emptied the page)");
+  } else {
+    await expect(teamCase.getByTestId("saved-sentence"), "path 23: the saved sentence names day and time (SAVED-SAID)")
+      .toHaveText(`Einsatz gespeichert: heute ${assessment.from}–${assessment.to}.`);
+    console.log("[smoke-note] path 23: saved sentence read (SAVED-SAID)");
+  }
 
   await path23Visit(page, assessment, client, CORRECTION_BACK.assessment, "Abklärungsbesuch");
 
@@ -2449,8 +2482,25 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   const paused = lifecycle.getByTestId("case-paused");
   await clickAndSettle(page, lifecycle.getByRole("button", { name: "Pausieren" }));
   const pause = lifecycle.getByRole("form", { name: "Fall pausieren" });
+  const pauseEnd = pause.getByLabel("Voraussichtliches Ende (optional)");
+  // PAUSE-MOVE-F2 (UXR-473, brief docs/agents/briefs/PAUSE-MOVE-F2.md D3): two refused pauses keep reason and date; the case
+  // state does not change (the first refusal is the form's own, the second one the database's: an end in the past).
+  await pause.locator("select[name=code]").selectOption("other");
+  await pauseEnd.fill(tomorrow);
+  await clickAndSettle(page, pause.getByRole("button", { name: "Pausieren" }), "pause without its note");
+  await expect(lifecycle.getByTestId("command-error"), "path 25 (UXR-473): «Anderer Grund» without a note is refused").toContainText("Anderer Grund");
+  await expect(pause.locator("select[name=code]"), "path 25 (UXR-473): her reason stays").toHaveValue("other");
+  await expect(pauseEnd, "path 25 (UXR-473): her date stays").toHaveValue(tomorrow);
   await pause.locator("select[name=code]").selectOption("hospital_stay");
-  await pause.getByLabel("Voraussichtliches Ende (optional)").fill(tomorrow);
+  await pauseEnd.fill(zurichDay(Date.now(), -1));
+  await tapWriteAndSettle(page, pause.getByRole("button", { name: "Pausieren" }), "pause with an end in the past");
+  await expect(lifecycle.getByTestId("command-error"), "path 25 (UXR-473): an end in the past is refused").toBeVisible();
+  await expect(paused, "path 25 (UXR-473): the refused pause changed nothing").toHaveCount(0);
+  await expect(pause.locator("select[name=code]"), "path 25 (UXR-473): her reason stays after the database refused").toHaveValue("hospital_stay");
+  await expect(pauseEnd, "path 25 (UXR-473): her date stays after the database refused").toHaveValue(zurichDay(Date.now(), -1));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  console.log("[smoke-action] path 25: UXR-473 two refused pauses kept reason and date");
+  await pauseEnd.fill(tomorrow);
   await tapWriteAndSettle(page, pause.getByRole("button", { name: "Pausieren" }), "pause case");
   await guardedStored(page, "path 25 pause case", async () => (await paused.count()) === 1, lifecycle.getByTestId("command-error"));
   await expect(paused, "path 25: the case is paused until tomorrow").toContainText(deDate(tomorrow));
@@ -2480,6 +2530,16 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   await gotoChecked(page, "/team");
   await clickAndSettle(page, lifecycle.getByRole("button", { name: "Fall abschliessen" }));
   const close = lifecycle.getByRole("form", { name: "Fall abschliessen" });
+  // PAUSE-MOVE-F2 (UXR-473): first a closing the form refuses («Anderer Grund» with too short a note); reason and note stay.
+  await close.locator("select[name=code]").selectOption("other");
+  await close.locator("input[name=note]").fill("ab");
+  await clickAndSettle(page, close.getByRole("button", { name: "Abschliessen" }), "close with too short a note");
+  await expect(lifecycle.getByTestId("command-error"), "path 25 (UXR-473): too short a note is refused").toContainText("Anderer Grund");
+  await expect(close.locator("select[name=code]"), "path 25 (UXR-473): her closing reason stays").toHaveValue("other");
+  await expect(close.locator("input[name=note]"), "path 25 (UXR-473): her note stays").toHaveValue("ab");
+  await expect(teamCase, "path 25 (UXR-473): the refused closing changed nothing").toHaveCount(1);
+  console.log("[smoke-action] path 25: UXR-473 refused closing kept reason and note");
+  await close.locator("input[name=note]").fill("");
   await close.locator("select[name=code]").selectOption("goal_reached");
   await clickAndSettle(page, close.getByRole("button", { name: "Abschliessen" }), "close case");
   await guardedStored(page, "path 25 close case", async () => (await teamCase.count()) === 0);
@@ -2961,33 +3021,70 @@ test("path 22: the home lead reads the overview, opens a station, a shift and th
 // in as `pflegeNord` and before the station paths, which stay last (STG-SMK-PRE); tests/unit/smk-order.test.ts holds
 // both. A red path 27 leaves at most the station paths to the rerun. The next run signs in afresh. No day window. The Supabase answer is not asserted: if the staging database stalls, the route gives up after 1.5 s and
 // /login names it; that is the agreed behaviour, logged as `[smoke-action]`, never a silent pass of the sign-out itself.
-test("path 27: the nurse opens /start and taps «Abmelden»: the app accepts it, /login opens, and her day no longer opens (390 px)", async ({ page }) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await signIn(page, "pflegeNord");
-  await gotoChecked(page, "/start");
-  const notice = page.getByTestId("start-not-loaded");
-  // UXR-464: the heading takes the focus after a full load; it also tells that the page's script has loaded, so the
-  // tap below goes through the page's own request (the path that never waits behind «Erneut laden»).
-  await expect(notice.getByRole("heading", { level: 1, name: "Die Anmeldung hat funktioniert." }), "path 27: heading focused").toBeFocused();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+//
+// SIGNED-OUT-SAID (brief docs/agents/briefs/SIGNED-OUT-SAID.md, A5; ADR-278): the same sign-out is the «session ended
+// elsewhere» of her other device. Before the tap, a second browser (its own cookies, 390 px) signs in as `pflegeNord` and
+// opens /field. When the end on the server is confirmed, that second browser must show /login with «Du bist abgemeldet»
+// within 60 s (one signal poll), the heading focused, and no visit card. When it is not confirmed (the database stalled),
+// the log says so and the second half is not claimed. No extra sign-out: the one of path 27 is the end it watches. The
+// «not available» half (the sign-in service gives no answer) cannot be caused on staging without a fault switch, which
+// A5 rules out; the e2e case covers it.
+test("path 27: the nurse opens /start and taps «Abmelden»: the app accepts it, /login opens, and her day no longer opens (390 px)", async ({ page, browser }) => {
+  test.setTimeout(180_000);
+  // Her other device: its own browser context, so its own cookies (and its own session on the server).
+  const other = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const elsewhere = await other.newPage();
+  try {
+    await signIn(elsewhere, "pflegeNord");
+    await gotoChecked(elsewhere, "/field");
+    expect(new URL(elsewhere.url()).pathname, "path 27: her other device has her day open").toBe("/field");
+    await expect(elsewhere.getByTestId("hydration-gate")).toHaveAttribute("data-hydrated", "true");
+    // #2806 proposal (2), brief «Staging»: which key signed her token; only `alg` and `kid`, never the token.
+    console.log(tokenHeaderLine(await other.cookies(), "path 27"));
 
-  const answered = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/auth/sign-out", { timeout: ACTION_BUDGET_MS });
-  const button = notice.getByRole("button", { name: "Abmelden", exact: true });
-  const tapped = Date.now();
-  await button.click(); // waits for its own answer above (R6), not for a text
-  const answer = await answered;
-  console.log(`[smoke-action] path 27: /auth/sign-out answered ${answer.status()} after ${Date.now() - tapped} ms (run at ${zurichWallNow()} Zurich)`);
-  expect(answer.status(), "path 27: the route accepts the request of our own site behind Render's proxy").toBe(200);
-  console.log(path27SignOutScopeLine("pflegeNord"));
-  await waitForURLChecked(page, (url) => url.pathname === "/login");
-  await expect(page.getByRole("button", { name: "Anmelden" })).toBeVisible();
-  const unconfirmed = await page.getByTestId("sign-out-unconfirmed").count();
-  console.log(`[smoke-action] path 27: end of the session on the server ${unconfirmed > 0 ? "NOT confirmed (line shown on /login)" : "confirmed"}`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, "pflegeNord");
+    await gotoChecked(page, "/start");
+    const notice = page.getByTestId("start-not-loaded");
+    // UXR-464: the heading takes the focus after a full load; it also tells that the page's script has loaded, so the
+    // tap below goes through the page's own request (the path that never waits behind «Erneut laden»).
+    await expect(notice.getByRole("heading", { level: 1, name: "Die Anmeldung hat funktioniert." }), "path 27: heading focused").toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
-  // This device is signed out: her day leads back to the sign-in.
-  await gotoChecked(page, "/field");
-  expect(new URL(page.url()).pathname, "path 27: /field after «Abmelden» leads to /login").toBe("/login");
+    const answered = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/auth/sign-out", { timeout: ACTION_BUDGET_MS });
+    const button = notice.getByRole("button", { name: "Abmelden", exact: true });
+    const tapped = Date.now();
+    await button.click(); // waits for its own answer above (R6), not for a text
+    const answer = await answered;
+    console.log(`[smoke-action] path 27: /auth/sign-out answered ${answer.status()} after ${Date.now() - tapped} ms (run at ${zurichWallNow()} Zurich)`);
+    expect(answer.status(), "path 27: the route accepts the request of our own site behind Render's proxy").toBe(200);
+    console.log(path27SignOutScopeLine("pflegeNord"));
+    await waitForURLChecked(page, (url) => url.pathname === "/login");
+    await expect(page.getByRole("button", { name: "Anmelden" })).toBeVisible();
+    const unconfirmed = await page.getByTestId("sign-out-unconfirmed").count();
+    console.log(`[smoke-action] path 27: end of the session on the server ${unconfirmed > 0 ? "NOT confirmed (line shown on /login)" : "confirmed"}`);
+
+    // This device is signed out: her day leads back to the sign-in.
+    await gotoChecked(page, "/field");
+    expect(new URL(page.url()).pathname, "path 27: /field after «Abmelden» leads to /login").toBe("/login");
+
+    // SIGNED-OUT-SAID: her other device learns it within one signal poll and says so on /login.
+    if (unconfirmed > 0) {
+      console.log("[smoke-action] path 27: signed-out words on the other device NOT checked (the end on the server was not confirmed)");
+      return;
+    }
+    const noticed = Date.now();
+    await expect.poll(() => new URL(elsewhere.url()).pathname, { timeout: 60_000, message: "path 27: the other device within one poll" }).toBe("/login");
+    await waitForURLChecked(elsewhere, (url) => url.pathname === "/login");
+    console.log(`[smoke-action] path 27: the other device left /field for /login after ${Date.now() - noticed} ms`);
+    const heading = elsewhere.getByRole("heading", { name: "Du bist abgemeldet" });
+    await expect(heading, "path 27: /login on the other device says she is signed out").toBeVisible();
+    await expect(heading, "path 27: the heading has the focus").toBeFocused();
+    await expect(elsewhere.getByRole("article"), "path 27: no visit card on /login").toHaveCount(0);
+    expect(await elsewhere.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  } finally {
+    await other.close();
+  }
 });
 
 // HEIM-ACL paths 19–21 (founder decision FE-148, brief docs/agents/briefs/HEIM-ACL.md criterion 10): one path per new

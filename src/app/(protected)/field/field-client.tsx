@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { afterCompleteHref, carriedLine } from "@/features/field/carried";
+import { caseClosedLine } from "@/features/field/case-closed";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { departVisit, pauseVisit, resumeVisit, startVisit } from "@/features/visits/commands";
@@ -82,13 +83,15 @@ import SinceLastSection from "./since-last-section";
 import type { LookBack } from "@/features/visits/command-schemas";
 import { useHydrated } from "@/lib/ui/use-hydrated";
 import { groupSinceLast, type SinceLast } from "@/features/handover/rules";
-import type { SinceLastRowDb } from "@/features/field/queries";
+import { keptAtStart, seenByVisit, type LookBackState } from "@/features/handover/look-back-unseen";
+import type { LookBackSeenRowDb, SinceLastRowDb } from "@/features/field/queries";
 import QualitySection from "./quality-section";
 import VisitLifecycle from "./visit-lifecycle";
 import CardHead, { CARD_BADGE_CLASS } from "@/components/layout/CardHead";
 import InterruptionFollowupForm from "@/components/lifecycle/InterruptionFollowupForm";
+import { useKeptRows } from "@/lib/ui/kept-rows";
 import FieldNotLoaded from "./field-not-loaded";
-import PartNotLoaded from "@/components/feedback/PartNotLoaded";
+import { PartNotLoadedBox } from "@/components/feedback/PartNotLoaded";
 import { SAFETY_ALERTS_HINT, SAFETY_ALERTS_NOT_LOADED, type FieldMissing } from "@/features/field/not-loaded";
 import type { VisitStatusNote } from "@/features/lifecycle/queries";
 import type { FieldQuality, QualityEventType } from "@/features/quality/queries";
@@ -137,6 +140,10 @@ type Props = {
   sinceLast: SinceLastRowDb[];
   /** FIELD-DEGRADE-1a: the visits whose look-back could not be read. */
   sinceLastMissing?: string[];
+  /** LOOK-BACK-UNSEEN (ADR-283): what is already recorded as shown to her, per own start (public.field_look_back_seen). */
+  lookBackSeen?: LookBackSeenRowDb[];
+  /** LOOK-BACK-UNSEEN: the visits for which that record could not be read (every entry not hers then counts as unseen). */
+  lookBackSeenMissing?: string[];
   /** DOOR1-1 (migration 0072): access and language notes per visit. */
   doorNotes?: DoorNote[];
   /** DOOR1-3/-4 (migration 0073): latest safety-alert value per active category and visit. */
@@ -190,12 +197,19 @@ const STATUS_CLASS: Record<string, string> = {
   interrupted: "bg-amber-100 text-amber-900",
 };
 
-export default function FieldClient({ day, person, renderedAt, isToday, today: todayProp, previousDay, nextDay, visits, notes, reports, quality, qualityTypes, statusNotes, countersign, returned = [], cover, sinceLast, sinceLastMissing = [], openFollowups = [], notLoaded = [], alertsMissing = [], absence, signals, doorNotes = [], safetyAlerts = [], alertHistory = [], teamOpenReports = [], focusAt = null, moved = null, movedOverlap = null, unqualifiedTeams = [], assessmentsToConfirm = { count: 0, firstId: null }, openTeamOffers = 0, invoiceStates = {} }: Props) {
+const EMPTY_SET: ReadonlySet<string> = new Set();
+
+export default function FieldClient({ day, person, renderedAt, isToday, today: todayProp, previousDay, nextDay, visits, notes, reports, quality, qualityTypes, statusNotes, countersign, returned = [], cover, sinceLast, sinceLastMissing = [], lookBackSeen = [], lookBackSeenMissing = [], openFollowups = [], notLoaded = [], alertsMissing = [], absence, signals, doorNotes = [], safetyAlerts = [], alertHistory = [], teamOpenReports = [], focusAt = null, moved = null, movedOverlap = null, unqualifiedTeams = [], assessmentsToConfirm = { count: 0, firstId: null }, openTeamOffers = 0, invoiceStates = {} }: Props) {
+  // FIELD-DEGRADE-1-F1: a decision she typed in «Entscheid offen» stays while a later read of the list fails.
+  const followupsMissing = notLoaded.includes("visitAlerts");
+  const followups = useKeptRows(followupsMissing ? null : openFollowups, (a) => a.exception_key);
   const summary = summarizeDay(visits);
   const ordered = orderFieldVisits(visits);
   // VIS2-3: cards of the same client whose times overlap get a distinguishing line and accessible name.
   const sameSlot = sameSlotPositions(visits);
   const sinceLastByVisit = groupSinceLast(sinceLast);
+  const recordedByVisit = seenByVisit(lookBackSeen);
+  const startedByHer = new Set(lookBackSeen.filter((r) => r.entry_id === null && r.visit_id).map((r) => r.visit_id));
   // VIS1 (ADR-111): the page passes today (Europe/Zurich); without it the view is today's.
   const today = todayProp ?? (isToday ? day : todayInZurich());
   const futureDay = isAfterToday(day, today);
@@ -274,7 +288,7 @@ export default function FieldClient({ day, person, renderedAt, isToday, today: t
         {moved && !visits.some((v) => v.visit_id === movedId) && <MovedNoticeBlock moved={moved} overlapText={movedOverlapText} />}
         {/* PERF1 (CGR-272): above the visit cards, on every render while the hint list fails. */}
         {/* FIELD-DEGRADE-1b: several missing lists are one box with one button; the hint list alone looks as before. */}
-        <FieldNotLoaded missing={notLoaded} />
+        <FieldNotLoaded missing={notLoaded} day={day} />
         {(openFollowups.length > 0 || returned.length > 0 || countersign.length > 0 || assessmentsToConfirm.count > 0 || openTeamOffers > 0) && (
           // UX1-6 (ADR-104): the open decisions and reports sit below her visits; one line at the top keeps them in sight.
           // UX1-27 (CGR-80, ADR-106): inside the first viewport, above the next visit; the follow-up link carries the
@@ -347,6 +361,8 @@ export default function FieldClient({ day, person, renderedAt, isToday, today: t
                   statusNotes={statusNotes.filter((n) => n.visit_id === visit.visit_id)}
                   sinceLast={sinceLastByVisit.get(visit.visit_id)}
                   sinceLastMissing={sinceLastMissing.includes(visit.visit_id)}
+                  lookBackRecorded={lookBackSeenMissing.includes(visit.visit_id) ? null : recordedByVisit.get(visit.visit_id) ?? EMPTY_SET}
+                  lookBackStarted={startedByHer.has(visit.visit_id)}
                   door={doorNotes.find((d) => d.visit_id === visit.visit_id)}
                   alerts={safetyAlerts.filter((a) => a.visit_id === visit.visit_id)}
                   alertsMissing={alertsMissing.includes(visit.visit_id)}
@@ -361,16 +377,19 @@ export default function FieldClient({ day, person, renderedAt, isToday, today: t
             ))}
           </ol>
         )}
-        {openFollowups.length > 0 && (
+        {followups.rows.length > 0 && (
           // CSR1 / CGR-25: an interrupted visit keeps a signal until a person decides about the care still due.
+          // FIELD-DEGRADE-1-F1: while the list cannot be read only the rows with her text stay; the heading has no number
+          // then (the box above names the list as not loaded; a count would claim to be all of it).
           <section aria-label={FOLLOWUP_HEADING} id="entscheid-offen" data-testid="followup-queue" className="mb-4 scroll-mt-56 rounded-2xl border-l-4 border-amber-600 bg-amber-50 p-3 text-sm">
-            <h2 className="font-bold text-amber-900">{followupLabel(openFollowups.length)}</h2>
+            <h2 className="font-bold text-amber-900">{followups.missing ? FOLLOWUP_HEADING : followupLabel(followups.rows.length)}</h2>
             <ul className="mt-1 grid gap-2">
-              {openFollowups.map((a) => (
+              {followups.rows.map((a) => (
                 <li key={a.exception_key} data-testid="followup-item" className="grid gap-1 rounded-xl bg-white p-2">
                   <p>{a.client_name ?? "Klient:in"} · {a.detail} · {a.team_name}</p>
                   <UnsentTextVisit visit={a.visit_id} when={a.detail ?? ""}>
-                    <InterruptionFollowupForm visitId={a.visit_id} place="followup-list" />
+                    <InterruptionFollowupForm visitId={a.visit_id} place="followup-list" kept={followups.missing}
+                      onTyped={(on) => followups.typed(a.exception_key, on)} />
                   </UnsentTextVisit>
                 </li>
               ))}
@@ -488,6 +507,8 @@ function VisitCard({
   statusNotes,
   sinceLast,
   sinceLastMissing = false,
+  lookBackRecorded = EMPTY_SET,
+  lookBackStarted = false,
   door,
   alerts,
   alertsMissing = false,
@@ -518,6 +539,10 @@ function VisitCard({
   sinceLast: SinceLast | undefined;
   /** FIELD-DEGRADE-1a: the list could not be read; she keeps the card and may start. */
   sinceLastMissing?: boolean;
+  /** LOOK-BACK-UNSEEN: entry ids already recorded as shown to her for this visit; null when that read failed. */
+  lookBackRecorded?: ReadonlySet<string> | null;
+  /** LOOK-BACK-UNSEEN: the database holds a start of hers for this visit. */
+  lookBackStarted?: boolean;
   door: DoorNote | undefined;
   alerts: SafetyAlert[];
   /** CGR-363: no alert row at all for a visit of a case: not loaded, never «nicht erfasst». */
@@ -527,6 +552,8 @@ function VisitCard({
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const router = useRouter();
   const page = usePageRead();
+  // FIELD-DEGRADE-1-F1: a note she typed on an alert stays while a later read of this visit's alerts fails.
+  const keptAlerts = useKeptRows(alertsMissing ? null : alerts, (a) => a.category_code);
   const [pending, setPending] = useState<FieldAction | null>(null);
   const [error, setError] = useState<string | null>(null);
   // FIELD-ERR-F2: a status step that threw, with the stored state at the failure.
@@ -547,6 +574,7 @@ function VisitCard({
   const afterToday = isAfterToday(visit.visit_date, today);
   // UX2-22 (ADR-124): no control the database refuses her for a missing qualification (ADM2-16, 0094).
   const actions = visit.suspended ? [] : actionsForMember(fieldActionsOn(visit.status, visit.visit_date, today), visit.team_id, unqualifiedTeams);
+  const closedLine = caseClosedLine(visit.case_closed_on, visit.status);
   const canMove = canMoveToToday(visit.status, visit.suspended, visit.visit_date, today, visit.from_take === true);
   const time = slotText(visit.time_start, visit.time_end);
   // BK-e1 / UXR-190 (ADR-202 (1)): a postcode without a street says so in text, not by colour alone.
@@ -598,11 +626,21 @@ function VisitCard({
   const entriesSeen = useRef(new Set<string>());
   const lookBack = (): LookBack | undefined =>
     sinceLastMissing ? { state: "not_loaded" } : sinceLast ? { state: "loaded", seen: [...entriesSeen.current] } : undefined;
+  // LOOK-BACK-UNSEEN (ADR-283): what this page sent with «Einsatz starten», for the line under the closed section.
+  const [atStart, setAtStart] = useState<{ state: LookBackState; seen: ReadonlySet<string> } | null>(null);
+  const startWithLookBack = async (input: { visitId: string; idempotencyKey: string }) => {
+    const sent = lookBack();
+    const answer = await startVisit({ ...input, lookBack: sent });
+    // #2871 R1: kept only after an ok answer, so the line and the record name the same entries.
+    const kept = keptAtStart(answer, sent);
+    if (kept) setAtStart(kept);
+    return answer;
+  };
 
   async function run(action: FieldAction) {
     setPending(action);
     await runVisitAction(action, {
-      command: action === "start" ? (input) => startVisit({ ...input, lookBack: lookBack() }) : COMMANDS[action],
+      command: action === "start" ? startWithLookBack : COMMANDS[action],
       visitId: visit.visit_id,
       stateKey: visitKey,
       // BK-e1c (PROPOSED, `uxa`): a completed carried visit is no longer listed on this day; go to its own day.
@@ -651,6 +689,12 @@ function VisitCard({
           {takeEnded}
         </p>
       )}
+      {closedLine && (
+        // PAUSE-MOVE-F2 (CGR-394): the case of this open visit is closed; a fact, `info`; «Einsatz starten» stays.
+        <p data-testid="case-closed-line" data-tone="info" className="mt-2 text-sm font-semibold text-stone-800">
+          {closedLine}
+        </p>
+      )}
       {visit.carried_from_previous_day === true && (
         // BK-e1c / UXR-248, CGR-257: the running night visit of the previous day on this day, in text (`info`).
         <p data-testid="carried-line" data-tone="info" className="mt-2 text-sm font-semibold text-stone-800">
@@ -692,32 +736,38 @@ function VisitCard({
           the access arrangement and the intake note are one "Zugang" line. */}
       {visit.case_id && (
         <section aria-label="Sicherheitshinweise" data-testid="safety-alerts" className="mt-3 grid gap-2">
-          {alertsMissing && <PartNotLoaded testId="safety-alerts-missing" text={SAFETY_ALERTS_NOT_LOADED} hint={SAFETY_ALERTS_HINT} />}
+          {/* UXR-487: the same box as the missing look-back below; the place stays. */}
+          {alertsMissing && <PartNotLoadedBox testId="safety-alerts-missing" text={SAFETY_ALERTS_NOT_LOADED} hint={SAFETY_ALERTS_HINT} />}
           <AccessRow
             notLoaded={alertsMissing}
+            onTyped={(on) => keptAlerts.typed(ACCESS_CATEGORY, on)}
             caseId={visit.case_id}
             category={(() => {
-              const a = alerts.find((x) => x.category_code === ACCESS_CATEGORY);
+              const a = keptAlerts.rows.find((x) => x.category_code === ACCESS_CATEGORY);
               return a ? { code: a.category_code, label: a.category_label, help_text: a.help_text, refuses_codes: a.refuses_codes } : null;
             })()}
-            current={alerts.find((x) => x.category_code === ACCESS_CATEGORY && x.value) ?? null}
+            // A kept row is from an earlier read: its value is not shown as the current one.
+            current={keptAlerts.missing ? null : (alerts.find((x) => x.category_code === ACCESS_CATEGORY && x.value) ?? null)}
             intakeNote={door?.access_notes ?? null}
             intakeOn={door?.intake_on ?? null}
             history={history}
           />
-          {alerts.filter((a) => a.category_code !== ACCESS_CATEGORY).map((a) => (
+          {keptAlerts.rows.filter((a) => a.category_code !== ACCESS_CATEGORY).map((a) => (
             <SafetyAlertRow
               key={a.category_code}
               caseId={visit.case_id as string}
               category={{ code: a.category_code, label: a.category_label, help_text: a.help_text, refuses_codes: a.refuses_codes }}
-              current={a.value ? a : null}
+              current={!keptAlerts.missing && a.value ? a : null}
+              notLoaded={keptAlerts.missing}
+              onTyped={(on) => keptAlerts.typed(a.category_code, on)}
             />
           ))}
         </section>
       )}
 
       <SinceLastSection visitId={visit.visit_id} block={sinceLast} missing={sinceLastMissing} visitStatus={visit.status}
-        onShown={(ids) => ids.forEach((id) => entriesSeen.current.add(id))} />
+        onShown={(ids) => ids.forEach((id) => entriesSeen.current.add(id))}
+        known={{ recorded: lookBackRecorded, startedByHer: lookBackStarted, atStart }} />
 
       <RecordedTimes events={events} renderedAt={renderedAt} />
 

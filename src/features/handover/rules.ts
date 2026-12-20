@@ -118,8 +118,8 @@ export function emptyText(rule: string, sinceDate: string | null): string {
 /** In place of the section when it could not be read: never «Nichts Neues». */
 export const SINCE_LAST_MISSING_TEXT = "«Seit deinem letzten Einsatz» konnte nicht geladen werden.";
 export const SINCE_LAST_MISSING_HINT = "Es kann Neues geben, das du hier nicht siehst. Frag im Zweifel im Team nach.";
-/** At an entry from before her last visit that was never recorded as shown to her. */
-export const MISSED_ENTRY_TEXT = "Von früher, noch nicht als gezeigt vermerkt";
+/** At an entry from before her last visit that was never recorded as shown to her. LOOK-BACK-UNSEEN (UXR-481): a hint for her, not a record. */
+export const MISSED_ENTRY_TEXT = "Von früher, vielleicht neu für dich";
 
 export const ENTRY_TITLE: Record<string, string> = {
   observation: "Beobachtung",

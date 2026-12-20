@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { signOut } from "@/features/auth/actions";
+import { forgetOnSignOut } from "@/lib/ui/unsent-text";
 import { demoPagesEnabled } from "@/lib/flags";
 import { menuItemsFor, type NavItem, type NavKey } from "@/lib/auth/nav";
 import { MORE_LABEL, activeNavKey, shellItemsFor, tabLabel } from "@/lib/auth/shell";
@@ -30,7 +31,8 @@ function SignOutButton({ tone }: { tone: "dark" | "light" }) {
       ? "border-white/40 text-white focus-visible:outline-white"
       : "border-stone-400 text-emerald-950 focus-visible:outline-emerald-700";
   return (
-    <form action={signOut}>
+    // SIGNED-OUT-SAID (ADR-278): her own sign-out deletes what she typed before the request is sent.
+    <form action={signOut} onSubmit={forgetOnSignOut}>
       <button type="submit" className={`min-h-11 w-full rounded-lg border px-4 text-sm font-semibold ${look} ${FOCUS}`}>
         Abmelden
       </button>

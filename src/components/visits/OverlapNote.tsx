@@ -66,10 +66,11 @@ export default function OverlapNote({ id, note, answered }: { id: string; note: 
 }
 
 /** VIS2-5 (2): the server found an overlap the form did not show; shown on the card after the save (`info`). */
-export function OverlapAfterSave({ note }: { note: string | null }) {
+/** SAVED-SAID (ADR-282): `region={false}` inside the saved region (`SavedAfterSave`), which is the one live region then. */
+export function OverlapAfterSave({ note, region = true }: { note: string | null; region?: boolean }) {
   if (!note) return null;
   return (
-    <p role="status" data-testid="overlap-after-save" data-tone="info" className="mt-1 rounded-lg border border-stone-300 bg-white p-2 text-sm text-stone-700">
+    <p role={region ? "status" : undefined} data-testid="overlap-after-save" data-tone="info" className="mt-1 rounded-lg border border-stone-300 bg-white p-2 text-sm text-stone-700">
       {note}
     </p>
   );

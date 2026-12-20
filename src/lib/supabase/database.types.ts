@@ -3623,6 +3623,11 @@ isOneToOne: false
               "access_notes": string,"case_id": string,"intake_on": string,"language_notes": string,"visit_id": string
             }[]
                            },
+"field_look_back_seen":
+{ Args: { "p_date": string }; Returns: {
+              "entry_id": string,"kind": string,"visit_id": string
+            }[]
+                           },
 "field_notes":
 { Args: { "p_date": string }; Returns: {
               "author_name": string,"author_qualification_missing": boolean,"content": string,"edited": boolean,"for_handover": boolean,"id": string,"kind": string,"own": boolean,"recorded_at": string,"source_date": string,"visit_id": string
@@ -3665,7 +3670,7 @@ isOneToOne: false
                            },
 "field_visits":
 { Args: { "p_date": string }; Returns: {
-              "address": string,"care_goals": (string)[],"care_needs": (string)[],"carried_from_previous_day": boolean,"case_id": string,"client_name": string,"events": Json,"from_take": boolean,"is_needs_assessment": boolean,"ort": string,"pause_reason": string,"planned_minutes_a": number,"planned_minutes_b": number,"planned_minutes_c": number,"plz": string,"responsible_me": boolean,"responsible_set": boolean,"services_provided": (string)[],"status": string,"suspended": boolean,"system_end_reason": string,"take_block": number,"take_blocks": string,"team_id": string,"team_name": string,"time_end": string,"time_start": string,"visit_date": string,"visit_id": string
+              "address": string,"care_goals": (string)[],"care_needs": (string)[],"carried_from_previous_day": boolean,"case_closed_on": string,"case_id": string,"client_name": string,"events": Json,"from_take": boolean,"is_needs_assessment": boolean,"ort": string,"pause_reason": string,"planned_minutes_a": number,"planned_minutes_b": number,"planned_minutes_c": number,"plz": string,"responsible_me": boolean,"responsible_set": boolean,"services_provided": (string)[],"status": string,"suspended": boolean,"system_end_reason": string,"take_block": number,"take_blocks": string,"team_id": string,"team_name": string,"time_end": string,"time_start": string,"visit_date": string,"visit_id": string
             }[]
                            },
 "final_report_visits":
@@ -4238,6 +4243,11 @@ isOneToOne: false
 "team_cases":
 { Args: Record<PropertyKey, never>; Returns: {
               "care_needs": (string)[],"care_plan": Json,"case_id": string,"client_name": string,"deputy_nurse_id": string,"medical_order_status": string,"medical_order_valid_until": string,"members": Json,"needs_assessment_done": boolean,"open_tasks": (string)[],"primary_nurse_id": string,"proposed_primary_nurse_id": string,"region": string,"return_referrer_requested_start": string,"return_urgency_source": string,"review_after_pause_reason": string,"team_id": string,"team_name": string,"upcoming": Json,"urgency": string
+            }[]
+                           },
+"team_client_overlaps":
+{ Args: { "p_from": string,"p_team_id": string,"p_to": string }; Returns: {
+              "time_end": string,"time_start": string,"visit_date": string,"visit_id": string
             }[]
                            },
 "team_day_proposal_state":

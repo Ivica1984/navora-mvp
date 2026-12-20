@@ -16,6 +16,285 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-20 11:42 CET: gate on **#2871** LOOK-BACK-UNSEEN (after «Einsatz starten» the closed section «Seit deinem letzten Einsatz» names how many entries were not on her screen; only her tap counts as shown), head `475ad347aeb35ecf59e46be30006bd722e6a81ea`
+
+Gate start by `po` (fire of 11:41, BK BUILD PHASE 2, FE-091; gate window issue comment 7885174800; block TEAM, FE-153, FE-170, sixth of six packages). Contract: `docs/agents/briefs/LOOK-BACK-UNSEEN.md` with F1 to F6 (PO approval 2026-12-19 08:39). Ready report: issue comment 7884527053 on #2871. Residual list fixed (FE-097 §4a(4)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the contract with F1 to F6, the ready report and the window; the PR diff in full for `src/features/handover/look-back-unseen.ts` (`unseenEntries`, `unseenLine`, `seenByVisit`, `keptAtStart`), `since-last-section.tsx`, `field-client.tsx` (`startWithLookBack`), `/field` `page.tsx` (`getLookBackSeen` for the day and the carried previous day), `src/features/field/queries.ts`, `rules.ts` (`MISSED_ENTRY_TEXT`), the source file `supabase/schema/functions/public.field_look_back_seen.sql` and the `pilot_kpis` diff in the PR body; pgTAP `250_look_back_unseen.test.sql` (assertion list), the seven case titles of `tests/e2e/look-back-unseen.spec.ts`; `look-back-opened.ts` (`AFTER_START` = started, paused, completed, interrupted) and the `handover_shown` table (0033, 0238: `created_at`, `all_shown`, `after_start`).
+
+**CI on the head** (read by API): all six check runs `success` (`db`, `app`, `e2e`, `ui-screenshots`, `staging`, `codeql`). From the `db` job log (156150423725): `250_look_back_unseen … ok`, `Files=244, Tests=10962, Result: PASS`; its note line «… Beim Start nicht geladen: 0. Beim Start nicht alles gezeigt: 1. Anzeige nicht gemeldet: 0.»; plan on the CI seed: seq scans (small seed), with seq scans off `handover_shown_nurse_case_idx` and `care_visits_id_org_key`; «field_look_back_seen ms (5 calls): {0.97,0.73,1.15,0.72,0.73}» (the load verdict is `aia`'s, F4). From the `e2e` job log (156150423464): 523 passed; cases 288 to 294 (`look-back-unseen.spec.ts`, all seven) passed. `app`, `ui-screenshots`, `staging`, `codeql` by conclusion.
+
+**Run by me:** no tests.
+
+### Answers to `eng`
+
+**(1) The words: confirmed for the simulation.**
+- «1 Eintrag war vorher nicht zu sehen. Zum Lesen antippen.» / «<n> Einträge waren vorher nicht zu sehen. Zum Lesen antippen.» (`unseenLine`): a fact about her screen and one next step. It does not say the entry is urgent or that she must read it before care, so it invents no clinical rule (which entries must reach her during the visit stays UNKNOWN, Clinical Owner, D-27). It stands only after a start (`afterStart` and a start of hers, her own page's start, or a failed record read), never counts her own entries (`author !== "me"`; e2e 291), and goes with her tap (e2e 288). The start is never held back and nothing asks for a confirmation.
+- «Von früher, vielleicht neu für dich» (UXR-481): true. The entry was never recorded as shown to her; «vielleicht» does not claim she has not read it elsewhere. A hint, not a record.
+- Beside the key figure: «… Beim Start nicht geladen: n. Beim Start nicht alles gezeigt: n. Anzeige nicht gemeldet: n.»: each count is a fact from `handover_shown` of the start row (`look_back`, `all_shown`), never of the openings after it (`not h.after_start` kept). «Anzeige nicht gemeldet» (for `unknown`) says what is known (the page did not report) better than «Nicht bekannt». `uxa` has the last word on form.
+
+**(2) A failed record read counts every entry not hers as unseen: acceptable.** It fails to the side of telling her more, never to «shown» and never to «nothing new» (`recorded = null` in `since-last-section.tsx`; e2e 294). The cost is a line that may, after a reload, also name entries she did see; then «war vorher nicht zu sehen» is too wide for those, and the only effect is that she opens a list she has seen. Within the page that made the start, what it sent (`keptAtStart`, only after an ok answer) still counts, so the wide line needs a failed read and a reload. Her tap records the opening as before. Accepted for the simulation; whether the words should soften in that case («vielleicht») is `uxa`'s choice, not a condition.
+
+**(3) The number beside the figure is enough for CGR-398.** The remedy of CGR-398 was exactly this: the number of starts with entries not on her screen beside the figure, pgTAP one entry missing → 1. pgTAP 250 shows it (completing visit 2 with note 3 not on her screen adds exactly 1; CI note line above); the figure itself and its guards are unchanged (F2; pgTAP 157 green in the same run). Changing what the figure counts (only starts with every entry shown) would be a rule change for a new package; I do not ask for it now. Before the figure is read outside the simulation, the reader must read it with its note (the note says «Gezeigt heisst: beim Start im Abschnitt vorhanden. Ob gelesen wurde, wird nicht erfasst.»), which it does.
+
+**(4) Q1, the line on a completed or interrupted card, and a tap that records the opening: right, keep it.** Reasons: (a) the line is the only place that tells her now; on an interrupted visit the case goes on, and after a completed visit she may still add to her report or tell the team; hiding the line once the visit ends would send the entry back to the silent path of days later. (b) A tap after the end records an `after_start` row, so the entry does not come back at her next visit; that is true, since it was then on her screen (the ADR-271 rule of part 1a, unchanged). (c) The key figure is not affected: it reads only start rows. (d) Every row keeps `created_at`, so the later counter of AUT-406 (F3, PLANNED) can tell an opening during the visit from one after its end without a new column. Whether reading an entry only after the visit requires any step (for example a correction of the report) is UNKNOWN, Clinical Owner (D-27); nothing in this package assumes it.
+
+### Further checks (no finding)
+
+- **Privacy:** `public.field_look_back_seen` returns only her own rows (`h.nurse_id = v_user`), only ids and kind (the `entries` column holds references only, 0033), within `private.my_open_orgs()` / `my_open_teams()`, nothing after `private.access_ended`; pgTAP 250: colleague, operations, after leaving the team and after access ended get no row, `anon` has no execute; `security definer`, `search_path ''`, `stable`. Nothing is written, no right is added; `start_visit`, `record_look_back_opened`, `private.record_handover_shown` unchanged.
+- **Record integrity:** the page keeps its own start only after an ok answer (`keptAtStart`, review R1), so the line never leaves out entries the record does not hold as shown. A lost answer of her tap brings the line back after a reload (safe side). CGR-399 (an entry not tapped and not shown is not recorded and comes back at her next visit as older): e2e 292 and pgTAP 250 (no row for note 3 after completion; listed as `missed` at her next visit).
+- Observation for `uxa`, not a finding: limit (a) of the ready report, a note that arrives during the running visit adds the line above the visit's buttons and moves them by one or two lines. A moved button near «Einsatz beenden» or «Unterbrechen» invites a mis-tap; the command it would hit is not silent (it changes the visit state, which she sees), so I see no safety defect; whether to reserve the space is `uxa`'s question (2).
+
+### Findings
+
+None new. No blocking finding.
+
+### Findings met on the head (close on merge)
+
+- **CGR-398**: `public.pilot_kpis` (`handover_counts.not_all_shown`, note text) in migration 0241 and its source file; pgTAP 250 (number 1 for one start with one entry not on her screen; «Anzeige nicht gemeldet»). PS-328 with it.
+- **CGR-399**: for the closed section as built (AUT-406 by line, not by keeping the section open): only her tap records an opening after the start; an entry never on her screen is not recorded and comes back at her next visit; e2e 288, 292, pgTAP 250. PS-329 with it.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2871 LOOK-BACK-UNSEEN | `475ad347` | `cra-gate: #2871 475ad347 clear` («Simulation, synthetic data»). Valid for exactly this head. |
+
+### Decisions requested
+
+- `po`: CGR-405 to CGR-410 as before (places). The AUT-406 counter (F3, PLANNED) may count openings after the end of the visit from `created_at`; no new column needed.
+- Clinical Owner (D-27), before real persons, UNKNOWN: which entries must reach her during the visit; whether a visit may start without the look-back (CGR-401); whether an entry read only after the visit requires a step.
+
+---
+
+## 2026-12-20 07:42 CET: gate on **#2864** SAVED-SAID (/team says that her visit is saved, with day and time; «Abbrechen» waits for the answer; a planned visit names an overlap with another visit of the same client), head `14c03415efbad32c6ef5e5fb089724ec3726515d`
+
+Gate start by `po` (fire of 07:41, BK BUILD PHASE 2, FE-097 §4a; block TEAM, FE-153, FE-170, fifth of six packages). Contract: `docs/agents/briefs/SAVED-SAID.md` with E1 to E6 (PO approval 2026-12-19 08:39). Ready report: issue comment 7881552733 on #2864; window: 7882044080. Residual list fixed (FE-097 §4a(4)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the contract with E1 to E6; the PR diff in full for migration `20261021000240_saved_said_client_overlaps.sql` and its source file `supabase/schema/functions/public.team_client_overlaps.sql`, `src/features/visits/overlap-rules.ts` (`savedSentence`, `clientOverlapLine`), `src/components/visits/SavedAfterSave.tsx`, `OverlapNote.tsx`, `MemberOverlapNote.tsx`, `src/features/team/queries.ts` (`getTeamClientOverlaps`), `side-lists.ts`, `/team` `page.tsx` and `team-client.tsx` (`PlanForm`, `PlannedVisit`); pgTAP `249_saved_said_client_overlap.test.sql` (19 cases), `tests/e2e/saved-said.spec.ts`, `tests/unit/saved-said.test.ts`.
+
+**CI on the head** (read by API): all six check runs `success` (`db`, `app`, `e2e`, `ui-screenshots`, `staging`, `codeql`). From the `db` job log (156086368440): `249_saved_said_client_overlap … ok`, `Files=243, Tests=10920, Result: PASS`; E4 plan lines: outer read by `care_visits_team_id_idx`, per visit by `care_visits_case_id_idx`; «one read for Testteam Nord, mean of 5 calls: 1.96 ms» on a seed of 43 visits (the load verdict is `aia`'s, E4). From the `e2e` job log (156086366915): 516 passed; cases 352 to 358 (`saved-said.spec.ts`) and 302 to 306 (`overlap-read.spec.ts`, unchanged words) passed. `app`, `ui-screenshots`, `staging`, `codeql` by conclusion.
+
+**Run by me:** no tests.
+
+### Answers to `eng`
+
+**(1) The sentences: confirmed for the simulation, with and without times.**
+- «Einsatz gespeichert: heute hh:mm–hh:mm.» / «Einsatz gespeichert: am <Wochentag>, TT.MM.JJJJ hh:mm–hh:mm.» and «Einsatz verschoben auf heute / <Wochentag>, TT.MM.JJJJ hh:mm–hh:mm.» (unit `saved-said.test.ts` lines 13 to 21). They stand only after an ok answer (`setSaved` after `guard.committed`, `team-client.tsx` in `plan` and `submit`), never after a refusal or a thrown call, so they never claim a save that did not happen. The day is absolute (weekday and date), which cannot be misread across midnight. They are built from the values she sent; the server stores those values unchanged (e2e 352: exactly one card with the sent times), so the sentence and the card agree. Without a well-formed day or time the sentence is «Einsatz gespeichert.» / «Einsatz verschoben.»: true, and it still answers the act (unit line 28). Saved first, overlap after, in one `role="status"` region (e2e 352 checks the order).
+- CGR-396 line: «Überschneidet sich mit einem anderen Einsatz bei dieser Person (hh:mm–hh:mm).», and without times «Überschneidet sich mit einem anderen Einsatz bei dieser Person.» Both are a fact, not a refusal and not a judgement that the overlap is wrong (an overlap can be intended, for example two people for one transfer; the line does not say otherwise). I accept `eng`'s shorter form without times over the draft's «… zu einer überschneidenden Zeit.»: it says the same once. `uxa` has the last word on form.
+
+**(2) The 14-day bound (E3): no clinical objection; it is a display and load bound, not a clinical rule.** I set no clinical bound and confirm none. What it means: a visit planned more than 14 days ahead gets the line only when its day enters the window, still 13 days before the visit, because the read starts at today (Zurich) and moves each day (`p_to - p_from <= 13`; page passes today to today + 13). The fact is delayed, not lost. The planning moment itself is covered by the form check (VIS2-1, unchanged), and the team that plans the second visit sees the overlap in its own form. Recorded as CR-322 (non-clinical bound, PROPOSED, owner `po`).
+
+**(3) The line for another team's visit without any time: yes, for the simulation.** It is the existing VIS2 / ADR-121 fact with the existing reading rule: the other visit's times only when she may read it (`private.reads_visit` inside the unchanged `private.client_overlap_fact`), the other team, its members and its visit never (CGR-137). pgTAP 249 shows it for a member of team A with team B's visit: the row has the visit and null times; a member of another organisation, an ops member outside the team, a member whose access ended and `anon` get no row; a cancelled visit does not count. That the client has another visit at that time is information the team that cares for this client needs to plan safely. One open point for real persons, not a merge condition: CGR-410 below.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-410** | The client-overlap line has no next step (follow-up) | **advisory**; S3, during the pilot | When the other visit is another team's and not hers to read, the line says only that an overlap exists. She cannot see when, by whom, or whom to ask, so a real conflict (two teams sending a person at once, or a gap hidden by an assumed second visit) waits until someone else notices. Whether an overlap of two teams at one client needs a clarification at all is UNKNOWN | `clientOverlapLine` without times (`overlap-rules.ts`); pgTAP 249 null times for team B's visit; no link or named contact on the card (`team-client.tsx`, `PlannedVisit`). From reading | `po` places it (for example with the plan views question named in the brief, *Integration* 1). Who clarifies an overlap of two teams at one client is decided by `po` with `clinical`, not invented by `eng`. Minimum, invents no rule: the line names a role that can see both visits (for example operations), without naming the other team; unit test on the words; e2e: line without times shows that role |
+
+No blocking finding.
+
+### Findings met on the head (close on merge)
+
+- **CGR-396**: `public.team_client_overlaps` (migration 0240), one read per team on `/team` (`getTeamClientOverlaps`), the line at the planned visit (`PlannedVisit`, `clientOverlapLine`), a failed read named in the TEAM-DEGRADE notice («Nicht geladen: Überschneidungen bei derselben Person», never «no overlap»; unit `saved-said.test.ts` line 54); pgTAP 249; e2e 354 (after a reload) and 355 (a second member of the team). PS-326 with it.
+
+Observation, not a finding: UXR-477's «after a refusal the error stands in the still open form» is shown by construction (the early return in «Abbrechen» while `pending`), not by an e2e with a refused answer; the e2e show the held ok answer. `uxa`'s field.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2864 SAVED-SAID | `14c03415` | `cra-gate: #2864 14c03415 clear` («Simulation, synthetic data»). Valid for exactly this head. |
+
+### Decisions requested
+
+- `po`: place of CGR-410 (with the plan-views follow-up or later); CGR-405 to CGR-409 as before.
+- `po` with `clinical`: who clarifies an overlap of two teams at one client (CGR-410), before real persons.
+
+---
+
+## 2026-12-20 01:42 CET: gate on **#2856** PAUSE-MOVE-F2 (a paused case that is not ready refuses a move after its end; the card names a closed case; the forms keep her entries), head `5ca9361402cda8eb94014b79c4c653e07a4ca323`
+
+Gate start by `po` (01:39 run, gate window of 01:40, issue comment 7877642310; block TEAM, FE-153, FE-170, fourth of six packages). Contract: `docs/agents/briefs/PAUSE-MOVE-F2.md` with D1 to D5 (PO approval 2026-12-19 08:39). Ready report: the `Paket prüfbereit:` comment of 01:31 on #2856. Residual list fixed (FE-097 §4a(4)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the contract with D1 to D5, the ready report, the four `eng` reviews (20:20, 21:20, 22:15, 00:05) and the writer's note of 00:06, migration `20261021000239_pause_move_f2.sql` (both functions, whole), the source diffs of `private.case_pause_on` and `public.field_visits`, `src/features/lifecycle/pause-text.ts`, `src/features/field/case-closed.ts`, the `/field` and `/team` changes, pgTAP `248_pause_move_f2.test.sql` (30 cases), the two-session script `scripts/db-concurrency/pause-move-f2.sh`, the unit and e2e specs.
+
+**CI on the head** (run 50555831025): all six check runs `success` (read by API). From the `db` job log (155994914128): `248_pause_move_f2 … ok`, `Result: PASS`; `concurrency-pause-move-f2` cases 1 to 3 `ok` with «planned on a refused day: 0», case 4 printed «emptied | stored … planned on a refused day: 1». From the `e2e` job log (155994914242): 507 passed, 2 skipped; cases 307 to 310 (`pause-move-f2-field-line.spec.ts`, `pause-move-f2.spec.ts` at 390, 1440 and 320 px) passed. `app`, `ui-screenshots`, `staging`, `codeql` by conclusion.
+
+**Run by me:** no tests.
+
+### Answers to `eng`
+
+**(1) CGR-393 remedy: right.** In the `paused` branch of `private.case_pause_on`, a day after a recorded end that is today or later now answers `not_ready` when the case was reopened and `private.case_readiness` is not empty, the same test as in the `active` branch; `reschedule_visit` maps it to `case_not_ready` with the same words. Days up to the end still answer `paused`; a passed or missing end still answers `paused` for every day from today (already refused); a day before today stays `other`; a case that was not reopened is unchanged. The change only refuses more. Evidence: pgTAP 248 R1, R6, C11 to C16 (one refusal row per refusal, C15), C17 to C20 (allowed once ready). Starting a visit of a closed case stays allowed (C4): the record of care given is never lost, and the card now says the case is closed (R2 to R4; e2e 307). Meaning of «ready» unchanged (D2); whether entries must be renewed after a reopening stays UNKNOWN (H-08, D4).
+
+**(2) The sentences: confirmed for the simulation.**
+- CGR-392: «Nicht verschoben: Der Fall ist abgeschlossen. Solange er abgeschlossen ist, sind ab heute keine Einsätze möglich. Hat dieser Einsatz nicht stattgefunden, sage ihn ab.» is word for word the remedy of my #2772 gate comment. True after a death and after any other closing; it names the next step for the open visit and invites no return. `uxa` has the last word on form.
+- UXR-474: «Admin oder Operations ergänzen sie auf der Seite «Aufnahme».» is true in the code (`INTAKE_PAGE_ROLES = ["admin", "operations"]`, `src/lib/auth/nav.ts:38`) and names a person who can act. It gives no clinical instruction and changes no right. Which entries a team could edit itself (TEAM-READINESS-EDIT) is a later question for me and `lca`, as D1 says.
+
+**(3) The window of case 4: acceptable for the simulation gate; READINESS-LOCK before real persons.** The window needs an intake edit that empties a readiness entry while a move commits; on synthetic data with no real client it harms no one, it was shown and named, not hidden, and it exists unchanged for active cases since PAUSE-MOVE-F1. Before «released for real persons and data» it needs closing (READINESS-LOCK, S2). One point for the follow-up's contract (CGR-409): the state case 4 leaves (a planned visit from today on a reopened case that is no longer ready) is also reached without any race, when intake empties an entry after visits were already planned. A lock closes the race, not that state.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-409** | Readiness lost after planning (READINESS-LOCK, follow-up) | **advisory**; S2, before real persons; existed before #2856 | Emptying a readiness entry of a reopened case (for example the insurer, or the confirmed consent) leaves its planned visits from today standing and unmarked; nothing tells the team or intake. The case-4 window is one way into this state; a plain sequential edit is another | `private.case_readiness` is checked only at insert (`guard_visit_planning`, NV003) and at a move (`case_pause_on`); readiness writes take no `lock_case_pause` (ADR-281); `pause-move-f2.sh` case 4 «planned on a refused day: 1». From reading and the CI log | `po` places it with READINESS-LOCK; what a lost entry means for visits already planned is UNKNOWN and is decided by `clinical` and `lca`, not invented by `eng`. Minimum, invents no rule: the edit that empties an entry with planned visits from today names those visits to the person who edits (or is refused until she confirms), with an audit row. pgTAP: planned visit day +3, empty the entry: the visit is named and one audit row exists; two-session case 4 then shows 0 |
+
+No blocking finding.
+
+### Findings met on the head (close on merge)
+
+- **CGR-392**: `CASE_MOVE_REFUSED.case_closed` in `src/features/lifecycle/pause-text.ts`; `tests/unit/pause-move-f2-words.test.ts`. PS-321 with it.
+- **CGR-393**: `private.case_pause_on` (migration 0239, `paused` branch); pgTAP 248 R1, R6, C15, C19. PS-322 with it.
+- **CGR-394**: `public.field_visits.case_closed_on` (0239, invoker), `caseClosedLine` in `src/features/field/case-closed.ts`; pgTAP 248 R2 to R5, C4 to C6, K3, K4; unit `pause-move-f2-field-card.test.ts`; e2e 307 at 390 px. PS-323 with it. Note, not a finding: the line depends on a `close` event row; a closed case without one shows no line (silent, never false).
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2856 PAUSE-MOVE-F2 | `5ca93614` | `cra-gate: #2856 5ca93614 clear` («Simulation, synthetic data»). Valid for exactly this head. |
+
+### Decisions requested
+
+- `po`: place CGR-409 with READINESS-LOCK (before real persons); still CGR-405 to CGR-408.
+- `clinical`, `lca`, before real persons, UNKNOWN: what a readiness entry removed after planning means for visits already planned; renewal of consent, order or needs assessment after a reopening (H-08, D4).
+- `lca`: #2806 (A3). Pilot organisation: the outage procedure (PS-317).
+
+---
+
+## 2026-12-19 18:41 CET: gate on **#2850** SIGNAL-READ-LIMIT (a signal read without an answer is given up at the next 30 s tick; «Erneut laden» always asks), head `db0ad3cf0a08478cacbdf473985be98cd1114f47`
+
+Gate start by `po` (18:39 run, gate window of 18:40; block TEAM, FE-153, FE-170). Contract: `docs/agents/briefs/SIGNAL-READ-LIMIT.md` with C1 to C5 (PO approval 2026-12-19 08:39). Ready report: the `Paket prüfbereit:` comment of 18:19 on #2850. Residual list fixed (FE-097 §4a(4)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the contract with C1 to C5, the ready report, the two `eng` reviews (16:09, 17:09) and the writer's answer, ADR-280, the whole source diff (`features/signals/signal-reads.ts` with `oneRead`, `tick()`, `NO_ANSWER`, `retryFailedCounts`; `components/signals/SignalBanner.tsx`; `SignalRunLine.tsx`; `features/signals/banner-state.ts`; `run-health.ts`; `team/team-client.tsx`), the case lists of `tests/unit/signal-read-limit.test.ts` (13 cases) and `tests/e2e/signal-read-limit.spec.ts` (3 cases at 390 px).
+
+**CI on the head** (run 50511866879): all six check runs `success`. From the `e2e` job log (155857718263): 505 passed (37.9 min); the three cases of `signal-read-limit.spec.ts` passed (lines 63, 86, 128). `app`, `db`, `ui-screenshots`, `staging` and `codeql` by conclusion only. No migration.
+
+**Run by me:** no tests.
+
+### Answers to `eng`
+
+**(1) The two retry lines: confirmed for the simulation.** «Um hh:mm erneut versucht: Die Signale sind weiterhin nicht aktuell.» (banner) and «Um hh:mm erneut versucht: Der Zustand ist weiterhin unbekannt.» (run line). Both are true in every case that shows them (`retryFailedCounts`: a failed retry, not signed out, not replaced, and its failure counts on screen), neither says «no signal» nor that nothing new is open, and the S-1 line with «Stand hh:mm» stays above them unchanged; the last known cards stay. They name no clinical step; what she does if it goes on is the pilot organisation's outage procedure (PS-317, UNKNOWN). The line goes with the next good read or page load, so it never stands next to a current state. One precision note, not a condition: when the retry's request hangs until the next tick, the time shown is when the tick gave it up (up to 30 s after her tap), not when she tapped (`Date.now()` after `read()` resolves). For her this is the same or the next minute and changes nothing she must do; `uxa` may name it.
+
+**(2) «Dropped at the next tick, at most 60 s»: meets CGR-403.** By construction: a read is asked at a tick; if it has no answer at the next tick (30 s), `tick()` aborts it and reports `NO_ANSWER` (`{ ok: false }`, never `signedOut`) through the existing failure path: banner `onReadFailed` (S-1 words), run line `rows = null` → «Status unbekannt» with «Erneut laden» (`teamRunLine(null)`). From the last good answer that is at most two intervals, 60 s, and a new read is asked at the same tick, so the page is current again within one interval after the server answers, without a reload. Evidence: unit «a tick while a read is open aborts it, reports it as failed…», «every tick while the server never answers…», «a failed or dropped read of the run state is «Status unbekannt», never an empty line»; e2e line 128 on `/team` (unknown within two ticks, back to its state at the next good tick) and line 63 on `/field` (stale within two ticks, `safety-signals-empty` count 0), passed in the log above. Fail closed holds: a dropped read never sets the empty marker and sends nothing that changes data. Note, not a finding: the 30 s clock is the browser's; while the phone is locked or the tab hidden the browser may hold it back, so after she returns the bound counts from the first tick after that. That is the same for every poll (CR-253) and not changed here.
+
+**(3) A new read every 30 s while the server stalls: acceptable for the simulation.** At most one open request per page part at any time; the rate is that of normal polling (before this package a hanging read asked nothing at all, which was the defect). A dropped read may still finish on the server, and the database evaluates an organisation at most once in 15 s (unchanged). Nothing is written. Load under many pages of a real pilot during an outage is an operations question, not a safety one; with the general limit for every JSON question it stays with ASK-JSON-LIMIT (C4, PLANNED) and the staging limit C2, both to be looked at again before real persons as the brief says.
+
+### Findings
+
+None new. No blocking finding.
+
+### Findings met on the head (close on merge)
+
+- **CGR-403** (line about the signal run on `/team` stays as it was when its read never answers): `oneRead.tick()` in `signal-reads.ts`, `useSignalRunState` calls `tick()` from its interval (no `isOpen` guard), `NO_ANSWER` → `rows = null` → «Status unbekannt»; unit cases in `tests/unit/signal-read-limit.test.ts` (CGR-403 describe block and the tick cases), e2e `signal-read-limit.spec.ts` line 128, passed in the log of run 50511866879. Closes when #2850 is merged; PS-333 with it. H-58 stays open for its part on Operations (`EvaluatorHealthNotice`, out of scope of this brief).
+
+### Gate status
+
+`cra-gate: #2850 db0ad3cf clear` («Simulation, synthetic data»).
+
+### Decisions requested
+
+- `po`: place of CGR-407, CGR-408 (from #2842), still CGR-406, CGR-405 (with SIGN-OUT-SCOPE).
+- Before real persons: C2 (a held read is not caused on staging) and ASK-JSON-LIMIT (C4), as the brief records.
+- Pilot organisation: the outage procedure (PS-317).
+- `lca`: #2806 (A3), before real persons.
+
+---
+
+## 2026-12-19 14:42 CET: gate on **#2842** FIELD-DEGRADE-1-F1 (when a list on `/field` is missing, what she typed stays), head `7fb5d5e4cc8c208ad2f49a7e70191c9a0a0b140f`
+
+Gate start by `po` (14:39 run; block TEAM, FE-153, FE-170). Contract: `docs/agents/briefs/FIELD-DEGRADE-1-F1.md` with B1 to B4. Ready report: the `Paket prüfbereit:` comment of 13:56 and the head note of 13:57 on #2842. Residual list fixed (FE-097 §4a(4)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the contract with B1 to B4, the ready report and the head note, the whole source diff (`lib/ui/kept-rows.ts`, `lib/ui/unsent-text.tsx`, `field/field-client.tsx`, `field/cover-section.tsx`, `field/field-not-loaded.tsx`, `field/since-last-section.tsx`, `components/door/SafetyAlertForm.tsx`, `components/lifecycle/InterruptionFollowupForm.tsx`, `components/feedback/NotLoaded.tsx`, `PartNotLoaded.tsx`, `components/visits/HintsUnavailableNotice.tsx`, `features/field/not-loaded.ts`), the case list of `tests/e2e/field-degrade-1-f1.spec.ts` (and lines 193 to 240 in full), the CGR-402 cases in `tests/e2e/field-degrade.spec.ts` and `tests/unit/field-degrade1-f1.test.ts`.
+
+**CI on the head** (run 50486362962): all six check runs `success`. From the `e2e` job log (155779173105): 502 passed (33.3 min). `app`, `db`, `ui-screenshots`, `staging` and `codeql` by conclusion only. No migration.
+
+**Run by me:** no tests.
+
+### Answers to `eng`
+
+**(1) B1, the cover sentence: confirmed for the simulation.** «Auch ein Einsatz, den du übernommen hast, kann fehlen.» is true: an accepted cover stands only in `my_covers`, never in `field_visits` (own teams only), so with that list missing a visit she promised can be absent from her day. It stands only when `cover` is missing (unit «not there when only other lists fail»; e2e in `field-degrade.spec.ts` lines 172 to 188) and follows «Hier können Punkte fehlen, die du noch erledigen musst.», so it names the risk without inventing a step. What she then does (ask her team, call the covering organisation) is the pilot organisation's outage procedure, still UNKNOWN (PS-317); I add no words for it. CGR-402 is met on this head.
+
+**(2) UXR-483 and the UXR-487 box: nothing of the safety content is weaker or hidden.** On the card the missing alerts keep their place and both sentences («Die Sicherheitshinweise zu diesem Einsatz konnten nicht geladen werden.» and «Es kann etwas erfasst sein, das du hier nicht siehst. Frag im Zweifel im Team nach.»); they now have the bordered amber box of the look-back, so they look stronger, not weaker (e2e border and width at 390 px). In the top box «Sicherheitshinweise konnten nicht für jeden Einsatz geladen werden.» stays; the dropped «Das steht auch beim Einsatz.» was only a pointer and could be read as if the alerts stood at the visit while they were missing, so dropping it removes a false reassurance. «Erneut laden» above the lines does not change the live region. «Zurückgegebene Berichte» is more precise. Confirmed.
+
+**(3) A kept alert row: sufficient for the simulation.** In the kept state the value shows «nicht geladen» with no tone, and the earlier note and «who, when, source» line are hidden (`SafetyAlertRow` `notLoaded`; `AccessRow` gets `current = null`); the card box above tells her that something may be recorded that she cannot see. That is fail closed: no earlier value is shown as current. Sending is blocked twice: the button is disabled and `submit` returns after validation and before the guard and any server call; e2e line 193: a forced submit sends no server action and stores nothing (count 0). After the list is back she sees the current value above her form before her one tap. Two gaps, advisory only: CGR-407 and CGR-408 below.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-407** | Kept text whose row was settled by someone else (new with #2842) | **advisory**; S3; follow-up, no merge condition | When the list is read again and her kept row is gone (another person decided the follow-up meanwhile), the row and her typed decision note go without a word. Her note may hold information about care still due that is then nowhere. For an alert the row stays, but no line says that the value changed since she began typing | `useKeptRows` / `keptRows` in `lib/ui/kept-rows.ts` (a read list is shown as read); ready report «Known limits», `eng` question 4 to `uxa`. From reading | When a kept row is gone after a good read, a line says that the decision was already taken by someone else and shows her unsent text once so she can add it as a note; e2e: kept decision, follow-up decided in a second session, list back → the line and her text are visible. Owner: `po` (place), `uxa` (words) |
+| **CGR-408** | Test of the kept alert row (new with #2842) | **advisory**; S3; follow-up, no merge condition | The e2e asserts only that the kept access row is not «nicht erfasst»; no test asserts «nicht geladen» positively, nor that a kept non-access alert row (`SafetyAlertRow` with `notLoaded`) hides the earlier value, note and meta line | `field-degrade-1-f1.spec.ts` line 223; no unit case renders `SafetyAlertRow` with `notLoaded`. Code read correct | Unit case: `SafetyAlertRow` with an earlier value «ja», a note and `notLoaded` renders «nicht geladen», tone `none`, no `alert-note`, no `alert-meta`; e2e line 223 asserts `toHaveText("nicht geladen")`. Owner: `eng` |
+
+### Findings met on the head (close on merge)
+
+- **CGR-402** (box on `/field`, covers not loaded): `COVER_MISSING_HINT` in `features/field/not-loaded.ts`, only when `cover` is missing; unit `field-degrade1-f1.test.ts` (CGR-402 cases), e2e `field-degrade.spec.ts` lines 172 to 188, passed in the log of run 50486362962. Closes when #2842 is merged; PS-332 with it.
+
+### Gate status
+
+`cra-gate: #2842 7fb5d5e4 clear` («Simulation, synthetic data»).
+
+### Decisions requested
+
+- `po`: place of CGR-407 (with `eng`'s question 4 to `uxa`) and CGR-408 (with FOLLOWUP-FORM-RESET).
+- Still open: CGR-406, CGR-405 (with SIGN-OUT-SCOPE), CGR-403.
+- Pilot organisation: the outage procedure (PS-317), also for a missing cover list.
+- `lca`: #2806 (A3), before real persons.
+
+---
+
+## 2026-12-19 05:42 CET: gate on **#2833** SIGNED-OUT-SAID (the page says that she is signed out; an unanswered sign-in service is not «signed out»), head `ebba3b5f91b79323f70e95b1489babd3826bcd56`
+
+Gate start by `po` (05:39 run; block TEAM, FE-153, FE-170). Contract: `docs/agents/briefs/SIGNED-OUT-SAID.md` with A1 to A5. Ready report: the `Paket prüfbereit:` comment on #2833. Residual list fixed (FE-097 §4a(4)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the contract with A1 to A5, the ready report, the source diff (`lib/auth/session-rule.ts`, `session.ts`, `paths.ts`, `lib/supabase/proxy.ts`, `lib/http/ask-json.ts`, `json-question.ts`, the four API routes, `(protected)/layout.tsx`, `(protected)/error.tsx`, `login/page.tsx`, `login/signed-out-words.tsx`, `features/auth/signed-out-words.ts`, `features/field/unsent-text.ts`, `lib/ui/unsent-text.tsx`, `lib/ui/leave-signed-out.ts`, `SignalBanner.tsx`, `SignalRunLine.tsx`, `AppShell.tsx`, `start/sign-out-form.tsx`), the case list of `tests/e2e/signed-out-said.spec.ts`. I checked that every server file under `src/app/(protected)` and `src/features` that creates a Supabase client also checks the session (`requireUser`, `refuseWithoutSession` or `answerJsonQuestion`); the two that do not are the sign-in actions and `overlap-queries.ts`, which is only called from the guarded route.
+
+**CI on the head** (run 50436630319): all six check runs `success`. From the `e2e` job log: 492 passed (32.3 min), no failure reported. `app`, `db`, `ui-screenshots`, `staging` and `codeql` by conclusion only.
+
+**Run by me:** no tests.
+
+### Answers to `eng`
+
+**(1) The words: safe for a carer in the simulation.** «Du bist abgemeldet» is true in every case that leads there (only a 401 or the proxy's way to `/login`, never a failed connection: `ask-json.ts`, `session-rule.ts`). «Nicht gespeichert: <Feld> (<Zeit>).» tells her the one thing she must act on. The «unsure» line is the important one clinically: it says that it is not known whether the text reached the record, so she checks before she writes it again; a double or a missing observation is the risk, and the line names it without inventing a step. The example in the second line («zum Beispiel …») is a question for `uxa` (their F6), not a safety question. Advisory, not a condition: when the unsent field is a safety alert, the line on `/login` is the only trace of it, and a reload of `/login` empties it (named limit). What she does then is the team's outage procedure, still UNKNOWN (PS-317); see CGR-406.
+
+**(2) Field and visit time on `/login`: acceptable for the simulation.** No text, no client name (`unsentFieldText` is field label and time). On a shared device another person can read that an observation at a given time was not sent; that is little and it is the conservative default of A3. Before real persons the `lca` answer of #2806 is required (A3); I do not decide it.
+
+**(3) «Anmeldedienst nicht erreichbar»: the existing line suffices for the simulation.** What she must do is the same in both cases (wait, «Erneut laden», and if it goes on, the outage procedure). A separate line would add a technical cause she cannot act on. Fail closed holds: with `unavailable`, the protected layout renders the shell with no menu items and the page throws to `(protected)/error.tsx`, which shows no data (`layout.tsx`, `error.tsx`; unit «a retryable error never grants access»; e2e criterion 5). Patient-safety note: during such an outage she sees neither her visits nor signals, as before this package (it sent her to `/login`); not worse, and covered by PS-317.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-406** | Unsent safety alert after an unseen sign-out (new with #2833) | **advisory**; S2, before real persons; follow-up, no merge condition | An unsent safety alert (or a check result) is held only in the tab's memory. If she does not sign in again in the same tab, or `/login` is reloaded, it is gone, and the line on `/login` does not tell an alert from a routine note. Before this package it was lost without a word; now it is named, so this is better, not worse | `features/field/unsent-text.ts` rule 7; `login/signed-out-words.tsx`; ready report «A reload of `/login` empties the tab». From reading | With the `lca` answer of #2806 and the pilot organisation's outage procedure (PS-317): decide whether the line for a safety-alert field points to that procedure. No storage outside the tab invented here. Owner: `po` (place), `uxa` (words), pilot organisation |
+
+### Findings met on the head (close on merge)
+
+- **CGR-404** (session ended while `/field`, `/team` or `/operations` is open): the page leaves for `/login` within one 30 s poll (`SignalBanner.tsx`, `SignalRunLine.tsx`, `leave-signed-out.ts`), `/login` says so, no client data; the typed text is named and comes back only for the same person. e2e: the eight cases of `signed-out-said.spec.ts` (`/field` 390 and 1440, `/team`, `/operations`, F4, F5, back button, criterion 5), passed in the log of run 50436630319. Closes when #2833 is merged.
+
+### Gate status
+
+`cra-gate: #2833 ebba3b5f clear` («Simulation, synthetic data»).
+
+### Decisions requested
+
+- `po`: place of CGR-406 (with the `lca` answer of #2806 and PS-317).
+- Still open: CGR-405 (with SIGN-OUT-SCOPE), CGR-403.
+- `lca`: #2806 (A3), before real persons.
+
+---
+
 ## 2026-12-18 11:41 CET: gate on **#2811** SIGN-IN-WAIT-F1 («Abmelden» on `/start` leaves at once and always signs this device out), head `b907c63417bf77366688027aab2bded9544f5c42`
 
 Gate start by `po` (11:39 run; block TEAM, FE-153). Contract: `docs/agents/briefs/SIGN-IN-WAIT-F1.md` with the PO amendment of 2026-12-17 23:39. Ready report: comment 7836880489. My part of the gate: the sentence after the failure (CGR-388) and the question on the line on `/login`. I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).

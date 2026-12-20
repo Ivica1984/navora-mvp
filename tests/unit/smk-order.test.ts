@@ -102,6 +102,8 @@ describe("SIGN-IN-WAIT-F1 path 27: the global sign-out of `pflegeNord` disturbs 
     for (const t of titles.slice(at + 1)) expect(body(Number(label(t).slice(5))), label(t)).not.toMatch(/pflegeNord/);
     const own = body(SIGN_OUT);
     expect(own.match(/signIn(As)?\(page, [^)]*\)/g)).toEqual(['signIn(page, "pflegeNord")']);
+    // SIGNED-OUT-SAID (A5): her other device is the same account in its own browser context, nobody else.
+    expect(own.match(/signIn(As)?\((?!page)\w+, [^)]*\)/g)).toEqual(['signIn(elsewhere, "pflegeNord")']);
     expect(own).not.toMatch(/submitAndWait|clickAndSettle|guardedStored|\.fill\(/);
   });
 
@@ -114,5 +116,16 @@ describe("SIGN-IN-WAIT-F1 path 27: the global sign-out of `pflegeNord` disturbs 
     const said = own.indexOf('console.log(path27SignOutScopeLine("pflegeNord"))');
     expect(ok).toBeGreaterThan(0);
     expect(said, "logged once the route has accepted «Abmelden»").toBeGreaterThan(ok);
+  });
+
+  it("SIGNED-OUT-SAID (A5): the other device is checked only after a confirmed end, and an unconfirmed one is logged, not claimed", () => {
+    const own = body(SIGN_OUT);
+    const said = own.indexOf('console.log(path27SignOutScopeLine("pflegeNord"))');
+    const skip = own.indexOf("if (unconfirmed > 0) {");
+    const words = own.indexOf('elsewhere.getByRole("heading", { name: "Du bist abgemeldet" })');
+    expect(skip).toBeGreaterThan(said);
+    expect(words).toBeGreaterThan(skip);
+    expect(own.slice(skip, words)).toContain("signed-out words on the other device NOT checked");
+    expect(own).toContain("finally {\n    await other.close();");
   });
 });

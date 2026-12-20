@@ -1506,6 +1506,17 @@
       ]
     },
     {
+      "name": "public.team_client_overlaps",
+      "required": [
+        "STABLE SECURITY DEFINER",
+        "SET search_path TO ''",
+        "not private.access_ended((select auth.uid()))",
+        "private.is_org_member(t.organization_id) and private.is_team_member(t.id)",
+        "p_to - p_from <= 13",
+        "private.client_overlap_fact(v.case_id, v.visit_date, v.time_start, v.time_end, v.id)"
+      ]
+    },
+    {
       "name": "private.plan_night_propose",
       "required": [
         "SECURITY DEFINER",
@@ -1854,6 +1865,16 @@
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "private.observation_facts("
+      ]
+    },
+    {
+      "name": "public.field_look_back_seen",
+      "required": [
+        "STABLE SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.access_ended(v_user)",
+        "my_open_orgs(",
+        "h.nurse_id = v_user"
       ]
     },
     {

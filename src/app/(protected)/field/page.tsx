@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { getCountersignQueue, getDoorNotes, getSafetyAlertHistory, getSafetyAlerts, getFieldNotes, getFieldReports, getFieldVisits, getReturnedReports, getSinceLast, getTeamOpenReports, getOwnQualificationGaps, getOpenTeamOfferCount } from "@/features/field/queries";
+import { getCountersignQueue, getDoorNotes, getSafetyAlertHistory, getSafetyAlerts, getFieldNotes, getFieldReports, getFieldVisits, getReturnedReports, getSinceLast, getLookBackSeen, getTeamOpenReports, getOwnQualificationGaps, getOpenTeamOfferCount } from "@/features/field/queries";
 import { parseDayParam, parseMovedNotice, shiftDay, todayInZurich } from "@/features/field/rules";
 import { parseOverlapParam } from "@/features/visits/overlap-rules";
 import { PLAN_FLAG_LABEL } from "@/features/team/rules";
@@ -39,7 +39,7 @@ export default async function FieldPage({ searchParams }: PageProps<"/field">) {
   // SIG2-8: opened from the push message: record the tap (never display on the device).
   if (von === "push") await recordPushTap();
   const day = parseDayParam(datum, today);
-  const [visits, notes, reports, quality, qualityTypes, statusNotes, countersign, returned, cover, sinceLast, visitAlerts, absence, signals, doorNotes, safetyAlerts, alertHistory, teamOpenReports, unqualifiedTeams, assessments, teamOffers] = await Promise.all([
+  const [visits, notes, reports, quality, qualityTypes, statusNotes, countersign, returned, cover, sinceLast, lookBackSeen, visitAlerts, absence, signals, doorNotes, safetyAlerts, alertHistory, teamOpenReports, unqualifiedTeams, assessments, teamOffers] = await Promise.all([
     getFieldVisits(day),
     getFieldNotes(day),
     getFieldReports(day),
@@ -50,6 +50,8 @@ export default async function FieldPage({ searchParams }: PageProps<"/field">) {
     getReturnedReports(),
     getCover(),
     getSinceLast(day),
+    // LOOK-BACK-UNSEEN (ADR-283): what is already recorded as shown to her, so the closed section stays right after a reload.
+    getLookBackSeen(day),
     getTeamVisitAlerts(),
     getAbsenceView(day),
     getMySignals(),
@@ -80,6 +82,7 @@ export default async function FieldPage({ searchParams }: PageProps<"/field">) {
     getSinceLast(prevDay),
     getDoorNotes(prevDay),
     getSafetyAlertHistory(prevDay),
+    getLookBackSeen(prevDay),
   ]);
   const byVisit = (r: { visit_id: string | null }) => r.visit_id;
   // BK-f (0156): the one invoice line under a signed taken shift (display only; never blocks the card or the signature).
@@ -94,6 +97,11 @@ export default async function FieldPage({ searchParams }: PageProps<"/field">) {
   // FIELD-DEGRADE-1a: the cards whose look-back could not be read (a carried card reads the previous day).
   const sinceLastMissing = visits
     .filter((v) => v.case_id && (carried.has(v.visit_id) ? prev?.[4].unavailable === true : sinceLast.unavailable))
+    .map((v) => v.visit_id);
+  // LOOK-BACK-UNSEEN: the cards whose record of what was shown could not be read; they count every entry not hers as unseen.
+  // Not a box of its own: nothing is missing from her screen, the line only names more entries.
+  const lookBackSeenMissing = visits
+    .filter((v) => v.case_id && (carried.has(v.visit_id) ? prev?.[7].unavailable === true : lookBackSeen.unavailable))
     .map((v) => v.visit_id);
 
   // FIELD-DEGRADE-1b (ADR-272): what could not be read. Her day stays and the one box above her visits names all of it.
@@ -138,6 +146,8 @@ export default async function FieldPage({ searchParams }: PageProps<"/field">) {
       cover={cover}
       sinceLast={withCarriedRows(sinceLast.rows, prev?.[4].rows ?? [], carried, byVisit)}
       sinceLastMissing={sinceLastMissing}
+      lookBackSeen={withCarriedRows(lookBackSeen.rows, prev?.[7].rows ?? [], carried, byVisit)}
+      lookBackSeenMissing={lookBackSeenMissing}
       openFollowups={visitAlerts.rows.filter((a) => a.exception_type === "visit_interrupted")}
       // PERF1 (CGR-272): the hint list failed; the day view and its commands stay, one notice line replaces the list.
       notLoaded={notLoaded}

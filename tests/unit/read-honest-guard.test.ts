@@ -93,6 +93,7 @@ const ALLOWED: Record<Kind, Allowed> = {
     "ai#getVisitRecord": [2, `${REST}the line that a value came from an assistant is missing on /visits/[id] without a word; the second place is only the member number`],
     "cover#getCover": [1, "the sync of new offers; the read after it becomes null when it fails (FIELD-DEGRADE-1b)"],
     "field#getSinceLast": [1, "the function ends with unavailable(), and the card on /field says so (FIELD-DEGRADE-1a)"],
+    "field#getLookBackSeen": [1, "LOOK-BACK-UNSEEN (ADR-283): the function ends with unavailable(); the card then counts every entry not hers as unseen"],
     "operations#getOperationsDashboard": [1, "the sync of handled exceptions; the read after it throws when it fails"],
     "planning#getPlanStatus": [1, "the refresh of the series; the read after it throws when it fails"],
     "orders#loadClientOrders": [1, "the function ends with null and the list on /order says so (ORDER-F1)"],
@@ -103,6 +104,7 @@ const ALLOWED: Record<Kind, Allowed> = {
     "push#recordPushTap": [1, "a write without an answer for the page"],
     "signals#getSignalEvaluatorHealth": [2, "two log lines; the branch around them returns null"],
     "team#getTeamVisitAlerts": [3, "the function ends with unavailable(); the other two places count the failure"],
+    "team#getTeamClientOverlaps": [1, "SAVED-SAID (ADR-282): the catch logs and the function ends with return null (unread), never an empty list"],
   },
   null: {
     "assessment#getMyAssessmentsToConfirm": [1, "the box on /field names it (FIELD-DEGRADE-1b)"],

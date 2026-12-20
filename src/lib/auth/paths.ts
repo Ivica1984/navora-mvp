@@ -6,6 +6,12 @@
 const PUBLIC_PATHS: ReadonlySet<string> = new Set(["/login", "/sw.js", "/api/push/dispatch", "/api/version"]);
 
 export const LOGIN_PATH = "/login";
+/**
+ * SIGNED-OUT-SAID (ADR-278): /login after her session ended elsewhere (not after her own «Abmelden»). The page then says
+ * that she is signed out; the mark only chooses words and grants nothing.
+ */
+export const SIGNED_OUT_MARK = "abgemeldet";
+export const SIGNED_OUT_LOGIN_PATH = `${LOGIN_PATH}?${SIGNED_OUT_MARK}=1`;
 export const HOME_PATH = "/operations";
 /** The nurse's day view (F1). */
 export const FIELD_PATH = "/field";

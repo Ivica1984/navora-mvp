@@ -1,0 +1,10 @@
+// virtual: src/app/api/fixture/ignored/route.ts
+import { refuseWithoutSession } from "@/lib/http/json-question";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+export async function GET() {
+  const supabase = await createSupabaseServerClient();
+  await refuseWithoutSession(supabase, "fixture_read");
+  const { data } = await supabase.from("fixture").select("id");
+  return Response.json({ data });
+}

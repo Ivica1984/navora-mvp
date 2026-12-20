@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { takeSignal } from "@/features/signals/commands";
-import { loadCounts, oneRead, readCounts, readMySignals, type Shown } from "@/features/signals/signal-reads";
+import { NO_ANSWER, loadCounts, oneRead, readCounts, retryFailedCounts, readMySignals, type Shown } from "@/features/signals/signal-reads";
 import {
   SIGNAL_POLL_MS,
   reasonText,
@@ -25,10 +25,12 @@ import {
   onReadOk,
   onServerLoad,
   showsEmptyMarker,
+  signalsRetryFailedText,
   type BannerState,
   type SignalLoad,
 } from "@/features/signals/banner-state";
 import { useHydrated } from "@/lib/ui/use-hydrated";
+import { useLeaveSignedOut } from "@/lib/ui/leave-signed-out";
 
 // SIG1-3 / SIG1-4: P1 safety signals of the signed-in person at the top of /field, /team and OPS1, refreshed every
 // 30 s without a reload. "Ich übernehme" records who takes it; the signal stays open until its cause ends (CR-041).
@@ -45,20 +47,31 @@ import { useHydrated } from "@/lib/ui/use-hydrated";
 // with a «nicht aktuell» mark. State rows never become cards (banner-state.ts splits them off).
 // QUEUE-READ (ADR-273): the read is an ordinary request, so nothing she taps waits for it. Which answer counts when a read
 // and a page load cross is said in signal-reads.ts. After «Ich übernehme» a running read is dropped and asked again.
+// SIGNAL-READ-LIMIT (ADR-280): a read still open at the next tick is dropped, counted as failed (S-1) and asked anew, so
+// the banner is current again within one interval once the server answers, without a reload. «Erneut laden» always asks
+// at once (it drops a hanging read), stays focusable while it reads (aria-disabled, as NotLoaded), starts no second read
+// on a second tap, and when it fails again a line says so with the time (UXR-490). That line goes with the next good read.
 export default function SignalBanner({ initial, onRows, after = null }: { initial: SignalLoad; onRows?: (rows: SignalRow[]) => void; after?: ReactNode }) {
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
-  const [held, setHeld] = useState<{ banner: BannerState; shown: Shown }>(() => ({
+  const [held, setHeld] = useState<{ banner: BannerState; shown: Shown; retryFailedAt: number | null }>(() => ({
     banner: initialBannerState(initial, Date.now()),
     shown: { readAt: initial.readAt ?? null, loadedAt: performance.now() },
+    retryFailedAt: null,
   }));
   const state = held.banner;
-  const [signalRead] = useState(() => oneRead(readMySignals, (r, askedAt) => setHeld((h) => {
+  // SIGNED-OUT-SAID (ADR-278): her session has ended → /login says so, within one poll (30 s) of the end.
+  const leaveSignedOut = useLeaveSignedOut();
+  const [signalRead] = useState(() => oneRead(readMySignals, (r, askedAt) => {
+    if (!r.ok && r.signedOut) leaveSignedOut();
+    setHeld((h) => {
     if (!readCounts(h.shown, askedAt, r)) return h;
     if (!r.ok) return { ...h, banner: onReadFailed(h.banner) };
-    return { banner: onReadOk(r.rows, Date.now()), shown: { ...h.shown, readAt: r.readAt } };
-  })));
+    return { banner: onReadOk(r.rows, Date.now()), shown: { ...h.shown, readAt: r.readAt }, retryFailedAt: null };
+    });
+  }, NO_ANSWER));
   const [pending, setPending] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
+  const retryOpen = useRef(false); // a second tap while «Erneut laden» reads starts no second read
   const [error, setError] = useState<string | null>(null);
   const rows = state.rows;
 
@@ -69,15 +82,14 @@ export default function SignalBanner({ initial, onRows, after = null }: { initia
     setHeld((h) => {
       if (!loadCounts(h.shown, initial.readAt ?? null)) return h;
       const banner = onServerLoad(h.banner, initial, Date.now());
-      return initial.unavailable ? { ...h, banner } : { banner, shown: { readAt: initial.readAt ?? null, loadedAt: performance.now() } };
+      return initial.unavailable
+        ? { ...h, banner }
+        : { banner, shown: { readAt: initial.readAt ?? null, loadedAt: performance.now() }, retryFailedAt: null };
     });
   }
 
   useEffect(() => {
-    const id = setInterval(() => {
-      if (signalRead.isOpen()) setHeld((h) => ({ ...h, banner: onReadFailed(h.banner) }));
-      else void signalRead.read();
-    }, SIGNAL_POLL_MS);
+    const id = setInterval(() => { void signalRead.tick(); }, SIGNAL_POLL_MS);
     return () => {
       signalRead.drop();
       clearInterval(id);
@@ -101,30 +113,43 @@ export default function SignalBanner({ initial, onRows, after = null }: { initia
   }
 
   async function retry() {
-    if (signalRead.isOpen()) return;
+    if (retryOpen.current) return;
+    retryOpen.current = true;
     setRetrying(true);
-    await signalRead.read();
+    const askedAt = performance.now(); // read() asks at once; a page load after this time is newer than the retry
+    const answer = await signalRead.read();
+    retryOpen.current = false;
     setRetrying(false);
+    // null: another read took its place («Ich übernehme», the page went away); that read speaks for itself.
+    const at = Date.now();
+    setHeld((h) => (retryFailedCounts(h.shown, askedAt, answer) ? { ...h, retryFailedAt: at } : h));
   }
 
   const notice = bannerNotice(state);
   // SIG-RUN-ISOLATE-F1 (F2): the partial line uses the S-1 pattern (same place, colour and «Erneut laden»), its own test id.
   const noticeClass = "flex flex-wrap items-center gap-2 rounded-xl border-l-4 border-rose-700 bg-rose-50 p-3 font-semibold text-rose-900";
   const retryButton = (
-    <button type="button" onClick={retry} disabled={retrying}
-            className="min-h-11 rounded-lg border border-rose-800 px-3 font-bold text-rose-900 disabled:opacity-60">
+    <button type="button" onClick={retry} aria-disabled={retrying || undefined} aria-busy={retrying || undefined}
+            className="min-h-11 rounded-lg border border-rose-800 px-3 font-bold text-rose-900 aria-disabled:opacity-60">
       {SIGNALS_RETRY_LABEL}
     </button>
+  );
+  const retryFailed = held.retryFailedAt !== null && (
+    <span data-testid="safety-signals-retry-failed" className="basis-full font-normal">
+      {signalsRetryFailedText(held.retryFailedAt)}
+    </span>
   );
   const noticeLine = notice && (notice.status === "partial" ? (
     <div role="alert" data-testid="safety-signals-not-current" data-status={notice.status} className={noticeClass}>
       <span>{notice.text}</span>
       {retryButton}
+      {retryFailed}
     </div>
   ) : (
     <div role="alert" data-testid="safety-signals-unavailable" data-status={notice.status} className={noticeClass}>
       <span>{notice.text}</span>
       {retryButton}
+      {retryFailed}
     </div>
   ));
 

@@ -9,11 +9,13 @@ import {
   VISIT_ALERTS_UNAVAILABLE_MISSING, VISIT_ALERTS_UNAVAILABLE_NEXT, VISIT_ALERTS_UNAVAILABLE_NOTICE,
 } from "@/features/team/aux-list";
 import { zurichTime } from "./time";
-import { COUNTERSIGN_HEADING, RETURNED_HEADING, TEAM_OFFERS_HEADING } from "./todo";
+import { COUNTERSIGN_HEADING, TEAM_OFFERS_HEADING } from "./todo";
 
-/** The side lists of /field in the order of the page, each with the name it has there. */
+/** UXR-483 (FIELD-DEGRADE-1-F1): in the box the returned list says what was returned; its own heading stays «Zurückgegeben». */
+export const RETURNED_BOX_NAME = "Zurückgegebene Berichte";
+/** The side lists of /field in the order of the page, each with the name it has there (the returned list: UXR-483). */
 export const FIELD_LIST_NAME = {
-  returned: RETURNED_HEADING,
+  returned: RETURNED_BOX_NAME,
   countersign: COUNTERSIGN_HEADING,
   assessments: CONFIRM_TODO_LABEL,
   teamOffers: TEAM_OFFERS_HEADING,
@@ -27,7 +29,14 @@ export type FieldList = keyof typeof FIELD_LIST_NAME;
 export type FieldMissing = FieldList | "visitAlerts" | "safetyAlerts" | "sinceLast" | "colleagues" | "qualityTypes";
 
 export const FIELD_LISTS_HINT = "Hier können Punkte fehlen, die du noch erledigen musst.";
-export const ON_THE_CARD_HINT = "Das steht auch beim Einsatz.";
+/**
+ * CGR-402 (S2, PS-332; FIELD-DEGRADE-1-F1): an accepted cover stands only in «Übernahmen im Netzwerk», never among her
+ * visits, so when that list is missing a visit she took over may be missing from her day. Words of `uxa`; PROPOSED until
+ * `cra` confirms them in the gate window (brief B1).
+ */
+export const COVER_MISSING_HINT = "Auch ein Einsatz, den du übernommen hast, kann fehlen.";
+// UXR-483 (brief B3, default «drop»): «Das steht auch beim Einsatz.» is gone from the box. It stood twice and could be read as
+// if the safety notes stood at the visit. `uxa` may still choose «Beim Einsatz steht, was du tun kannst.» in the gate window.
 export const COLLEAGUES_NOT_LOADED = "Die Teammitglieder für «Ich kann nicht arbeiten» konnten nicht geladen werden.";
 export const COLLEAGUES_HINT = "Wenn du nicht arbeiten kannst, melde dich direkt bei deinem Team.";
 export const QUALITY_TYPES_NOT_LOADED = "Die Liste der Qualitätsereignisse konnte nicht geladen werden.";
@@ -36,22 +45,25 @@ export const QUALITY_TYPES_INSTEAD = "Ein Ereignis melden geht erst wieder, wenn
 
 /** UXR-482: she tapped «Erneut laden» and something is still missing. `at` is the instant the server read the page. */
 export const triedAgainText = (at: number) => `Um ${zurichTime(new Date(at).toISOString())} erneut versucht: Das fehlt weiterhin.`;
-/** UXR-482: where a part stands once it is there; null when it has no place of its own. An empty list has none either. */
-export const APPEARS_AT: Record<FieldMissing, string | null> = {
-  safetyAlerts: '[data-testid="safety-alerts"]',
-  visitAlerts: "#entscheid-offen",
-  sinceLast: '[data-testid="since-last"] > summary',
-  returned: "#zurueckgegeben",
-  countersign: "#gegenzeichnung",
-  assessments: '[data-testid="todo-assessment-confirm"]',
-  teamOffers: '[data-testid="todo-team-offers"]',
-  openVisits: '[data-testid="open-in-team"]',
-  cover: '[data-testid="cover"]',
-  teamOpenReports: '[data-testid="team-open-reports"]',
-  absences: '[data-testid="absence-list"]',
-  colleagues: '[data-testid="absence-open"]',
-  qualityTypes: null,
-};
+
+/**
+ * UXR-485 (FIELD-DEGRADE-1-F1): her tap on «Erneut laden», and the read that answered it. `answer` is the render marker of
+ * the first read after the tap (the instant the server read the page); `day` the day shown at the tap.
+ */
+export type ReadAgainTap = { marker: number | undefined; missing: readonly FieldMissing[]; day: string; answer?: number };
+/** The read now on screen is the one that answered her tap (not a later carried read, not another day). */
+export const answersTap = (tap: ReadAgainTap | null, marker: number | undefined, day: string): tap is ReadAgainTap & { answer: number } =>
+  tap !== null && tap.answer !== undefined && marker === tap.answer && day === tap.day;
+/**
+ * UXR-485: the line «erneut versucht» only in the read that answered her tap, on the day of the tap, and only when something
+ * that was missing at her tap is still missing (a list that failed for the first time is not «weiterhin» missing).
+ */
+export function triedAgainLine(tap: ReadAgainTap | null, marker: number | undefined, day: string, missing: readonly FieldMissing[]): string | null {
+  if (!answersTap(tap, marker, day)) return null;
+  return missing.some((m) => tap.missing.includes(m)) ? triedAgainText(tap.answer) : null;
+}
+/** UXR-484: after a good «Erneut laden» the focus goes to the first link under «Zu erledigen», otherwise to her first visit. */
+export const BACK_FOCUS_AT = ['[data-testid="todo-links"] a', 'ol[aria-label="Einsätze"] article'] as const;
 
 /** CGR-363: a visit of a case without any alert row. The database gives one row per category, also when nothing is recorded. */
 export const SAFETY_ALERTS_NOT_LOADED = "Die Sicherheitshinweise zu diesem Einsatz konnten nicht geladen werden.";
@@ -75,10 +87,10 @@ export function fieldNoticeLines(missing: readonly FieldMissing[]): NoticeLine[]
   const has = (m: FieldMissing) => missing.includes(m);
   const names = (Object.keys(FIELD_LIST_NAME) as FieldList[]).filter(has).map((k) => FIELD_LIST_NAME[k]);
   return [
-    ...(has("safetyAlerts") ? [{ text: SAFETY_ALERTS_BOX, hint: ON_THE_CARD_HINT }] : []),
+    ...(has("safetyAlerts") ? [{ text: SAFETY_ALERTS_BOX }] : []),
     ...(has("visitAlerts") ? [{ text: VISIT_ALERTS_UNAVAILABLE_NOTICE, hint: `${VISIT_ALERTS_UNAVAILABLE_MISSING} ${VISIT_ALERTS_UNAVAILABLE_NEXT}` }] : []),
-    ...(has("sinceLast") ? [{ text: SINCE_LAST_MISSING_TEXT, hint: ON_THE_CARD_HINT }] : []),
-    ...(names.length > 0 ? [{ text: `Nicht geladen: ${names.join(" · ")}`, hint: FIELD_LISTS_HINT }] : []),
+    ...(has("sinceLast") ? [{ text: SINCE_LAST_MISSING_TEXT }] : []),
+    ...(names.length > 0 ? [{ text: `Nicht geladen: ${names.join(" · ")}`, hint: has("cover") ? `${FIELD_LISTS_HINT} ${COVER_MISSING_HINT}` : FIELD_LISTS_HINT }] : []),
     ...(has("colleagues") ? [{ text: COLLEAGUES_NOT_LOADED, hint: COLLEAGUES_HINT }] : []),
     ...(has("qualityTypes") ? [{ text: QUALITY_TYPES_NOT_LOADED }] : []),
   ];

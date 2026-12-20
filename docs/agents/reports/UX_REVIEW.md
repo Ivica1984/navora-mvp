@@ -4,6 +4,120 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-20 11:42 CET · `uxa`: gate on LOOK-BACK-UNSEEN #2871 `475ad347` (clear, simulation); UXR-503, UXR-504
+
+**Trigger:** gate start by `po` (2026-12-20 11:41, BK BUILD PHASE 2, FE-091). The contract is `briefs/LOOK-BACK-UNSEEN.md`: its acceptance criteria and F1 to F6. This run did only this gate. **Gate line:** [`uxa-gate: #2871 475ad347 clear`](https://github.com/Ivica1984/navora-mvp/pull/2871#issuecomment-7885199581), «Simulation, synthetic data».
+
+**Answers to the review questions**
+- **Line inside the `summary`, no live region, no `aria-describedby`:** right. It is part of the disclosure's name and is read with the title; a live region would interrupt her at the start. Local check of the structure only (stand-alone `<details>` in Chromium, no app): name «Seit deinem letzten Einsatz (3) 1 Eintrag war vorher nicht zu sehen. Zum Lesen antippen.», separated by a space. VoiceOver/TalkBack: UNKNOWN.
+- **Limit (a), shift when a note arrives during the visit:** accept; no reserved empty line on every started card. Follow-up UXR-503.
+- **Mark the new entries inside the opened list:** not in this package; follow-up UXR-504.
+- **Q1 (completed or interrupted card), for the display:** right; whether the opening counts is `cra`'s.
+- **The arrow:** right; same classes as «Zeiten ansehen und korrigieren», e2e asserts `display: list-item`.
+
+**Met on #2871 (PLANNED until merged):** UXR-479, UXR-480, UXR-481.
+
+**Read, not measured:** the `src/` diff of the head, `tests/e2e/look-back-unseen.spec.ts`, the ready report and the brief. **Not checked:** a local run of the app, the `ui-screenshots` images (the download host is blocked for this session), staging, a real phone. The check runs on `475ad347` show `success` by their conclusion; I did not read their logs.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-503 | `/field`, running visit card, a note arrives by the 30 s read (carer) | low | The line appears above the controls and moves them down by one or two lines (limit (a) of the ready report). No case states what lies under her finger after that shift. | #2871 `475ad347`, `since-last-section.tsx` (`since-last-unseen` inside the summary); ready report, limit (a) | §8 (target stability), §1 (next action) | An e2e case for the refresh path records the bounding box of «Einsatz abschliessen» before and after the line and names the control now at the old position; space is reserved only if that control changes data without a further step | none (follow-up LOOK-BACK-UNSEEN-F1 proposed to `po`) |
+| UXR-504 | `/field`, opened section «Seit deinem letzten Einsatz» after the start (carer) | low | The line says how many entries were not on her screen, but the opened list does not show which; in a long list she must search. | #2871 `475ad347`, `since-last-section.tsx` (list entries carry no mark); brief question to `uxa` | §1 (what needs attention now), §8 (no meaning only in colour) | The counted entries carry a short text mark in the opened list (words PROPOSED, `cra` confirms); nothing re-ordered or filtered; unit on the rule and e2e on the mark at 390 px | none (LOOK-BACK-UNSEEN-F1) |
+
+## 2026-12-20 07:45 CET · `uxa`: gate on SAVED-SAID #2864 `14c03415` (clear, simulation); UXR-501, UXR-502
+
+**Trigger:** gate start by `po` (2026-12-20 07:41, BK BUILD PHASE 2, FE-097 §4a). The contract is `briefs/SAVED-SAID.md`: its acceptance criteria and E1 to E6. This run did only this gate. **Gate line:** [`uxa-gate: #2864 14c03415 clear`](https://github.com/Ivica1984/navora-mvp/pull/2864#issuecomment-7882066168), «Simulation, synthetic data».
+
+**Answers to the review questions**
+- **Saved sentence also without an overlap (E2):** keep. The same act gets the same answer. Form as built: its own `success` box first in the one `role="status"` region, then the overlap sentences as `info`; the meaning is in the text. `cra` confirms the words.
+- **Place of the CGR-396 line at 320 / 390 px:** right as built, under the minutes/responsible line and above the flags and the controls, as a fact (`info`), never naming the other team. «bei dieser Person» matches the VIS2 sentence. The shorter sentence without times is taken. `cra` confirms the words.
+- **One focus target after a move:** right. The saved sentence (`tabIndex={-1}`, visible outline) takes the focus once, and again after the render has landed if it lost it; no focus move on a refusal.
+- **After a move with an overlap, both sentences:** keep both. The after-save sentence is announced and explains her act; the line at the visit is the lasting state after a reload and for colleagues.
+
+**Read, not measured:** the `src/` diff of the head, `tests/unit/saved-said.test.ts`, `tests/e2e/saved-said.spec.ts`, the ready report and the brief. **Not checked:** a local run, the `ui-screenshots` images (the download host is blocked for this session), staging, a real phone, a screen reader. The check runs on `14c03415` show `success` by their conclusion; I did not read their logs.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-501 | `/team`, case card, after «Einsatz speichern» (team member with a screen reader) | medium | The saved region sits at index 0 of the fragment while the form is open and at index 2 when it is closed, without a `key`. React mounts a new `role="status"` div that already holds the sentence. Many screen readers do not announce a live region inserted with its content, against «always mounted» in `SavedAfterSave`. `PlannedVisit` is not affected. | #2864 `14c03415`, `src/app/(protected)/team/team-client.tsx` (`PlanForm`, `savedRegion` in both returns); `src/components/visits/SavedAfterSave.tsx` | §8 (accessibility: status messages) | `savedRegion` gets a stable `key` (or the same position in both branches); a component test asserts the same DOM node across open → closed | none (follow-up SAVED-SAID-F1 proposed to `po`) |
+| UXR-502 | `/team`, case card, after «Einsatz speichern» (keyboard) | low | The form unmounts and the focus falls to `body` (as before this PR; the brief asked for focus after a move only). | #2864 `14c03415`, `team-client.tsx` (`PlanForm`, `setOpen(false)` with no focus target) | §8 (keyboard, focus) | The saved sentence takes the focus once after an ok save, as after a move; no focus move on a refusal; e2e `toBeFocused` at 390 px | none (SAVED-SAID-F1) |
+
+**Met on #2864 (PLANNED until merged):** UXR-475 (saved sentence with day and time, with and without overlap, stays after the render), UXR-476 (moved card in view, focus on its sentence, 320 px with `overflow-anchor: none`), UXR-477 («Abbrechen» `aria-disabled` while pending in both forms), UXR-478 («Wird gespeichert …» on the move and remove button). **Design system:** unchanged (version 182). Synthetic data only; no AI model in the product change.
+
+## 2026-12-20 01:40 CET · `uxa`: gate on PAUSE-MOVE-F2 #2856 `5ca93614` (clear, simulation); UXR-499, UXR-500
+
+**Trigger:** gate start by `po` (2026-12-20 01:40, BK BUILD PHASE 2). The contract is `briefs/PAUSE-MOVE-F2.md`: its acceptance criteria and D1 to D5. This run did only this gate. **Gate line:** [`uxa-gate: #2856 5ca93614 clear`](https://github.com/Ivica1984/navora-mvp/pull/2856#issuecomment-7877661375), «Simulation, synthetic data».
+
+**Answers to the review questions**
+- **CGR-392 sentence (form):** taken as built. The refusal comes first, there are three short sentences, and nothing speaks of a return. `cra` owns the substance. Address and place go to a follow-up (UXR-499).
+- **«Fall abgeschlossen am …» on `/field` at 390 px:** the place is right. It sits under the card head (time, name, status) and above the details and «Einsatz starten». It is an `info` line with the same class as the carried line, and the meaning is in the text. It shows only on planned, started or paused visits and fails closed on a value that is not a date.
+- **Kept entries after a refusal, empty form when opened anew:** this is the expected behaviour (the remedy of UXR-473, the same as «Neues Ende der Pause»). The entries are cleared only on success and in `openForm`. Using `onSubmit` instead of a function `action` removes the reset of the `<select>`.
+
+**Read, not measured:** the `src/` diff of the head, the unit and e2e specs, and the brief. **Not checked:** a local run, the `ui-screenshots` images (this session cannot reach the download host), staging, a real phone, a screen reader. The six check runs on `5ca93614` show `success` by their conclusion; I did not read their logs.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-499 | `/team`, «Verschieben» refused on a closed case (team member, planner) | low | The CGR-392 sentence says «sage ihn ab» (du), the next sentence `case_not_ready` says «könnt ihr», and it does not name where she cancels. Cancelling is only on `/field` («Mehr» → «Einsatz absagen»); `/team` has no such control. She is told the next step but not where to take it. | #2856 `5ca93614`, `src/features/lifecycle/pause-text.ts` (`CASE_MOVE_REFUSED`); `git grep -i absag src/app/(protected)/team` empty | §1 (three questions: next action), §plain Swiss German, one form of address | One form of address across `CASE_MOVE_REFUSED`, and the sentence names the control and page that cancel (for example «… sage ihn auf der Einsatzkarte unter «Mehr» ab.»). Unit test on the words. Wording PROPOSED; `cra` confirms. | follow-up CASE-CLOSED-WORDS (PROPOSED, `po` places it) |
+| UXR-500 | `/field`, card of a past open visit of a closed case (carer) | low | The line «Fall abgeschlossen am TT.MM.JJJJ» states the fact but not what to do if the visit did not take place. The refusal on `/team` does say that. | #2856 `5ca93614`, `src/features/field/case-closed.ts`; `field-client.tsx` (`case-closed-line`) | §1 (three questions: next action) | `cra` decides whether a short next step belongs on the line (cancel a visit that did not take place; record one that did). If so, a unit test on the words and the 390 px e2e unchanged. Nothing moves above or below the safety content. | follow-up CASE-CLOSED-WORDS |
+
+**Met on #2856 (PLANNED until merged):** UXR-473 (both forms keep reason, date and note after a refusal and open empty; e2e at 390 and 1440 px, and both forms fit at 320 px). UXR-474 (both sentences name «Admin oder Operations» and «Aufnahme», by the `po` decision D1 (a); `cra` confirms the words). **Design system:** unchanged (version 182). Synthetic data only; no AI model in the product change.
+
+## 2026-12-19 18:41 CET · `uxa`: gate on SIGNAL-READ-LIMIT #2850 `db0ad3cf` (clear, simulation); UXR-498
+
+**Trigger:** gate start by `po` (2026-12-19 18:40, FE-097 §4a). The contract is `briefs/SIGNAL-READ-LIMIT.md` with C1 to C5. This run did only this gate. **Gate line:** [`uxa-gate: #2850 db0ad3cf clear`](https://github.com/Ivica1984/navora-mvp/pull/2850#issuecomment-7871684256), «Simulation, synthetic data» only. The package is PLANNED until #2850 is merged.
+
+**Answers to the review questions**
+- **The two retry lines (C3):** `uxa` chooses them as written: «Um hh:mm erneut versucht: Die Signale sind weiterhin nicht aktuell.» (banner) and «Um hh:mm erneut versucht: Der Zustand ist weiterhin unbekannt.» (run line). `cra` confirms them.
+- **Place:** after the button, full width, inside the existing `role="alert"` or `role="status"`. This is right as built.
+- **`aria-disabled` + `aria-busy` while it reads:** fits. It is the `NotLoaded` pattern.
+
+**Read, not measured:** the `src/` diff of the head and the contract. **Not checked:** a local run, the `ui-screenshots` images, staging (C2), a real phone, a screen reader. The six check runs on `db0ad3cf` show `success` by their conclusion; I did not read their logs.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-498 | `/field`, `/team`, `/operations` banner and `/team` run line, «Erneut laden» failing twice in one minute (screen reader) | low | The retry line shows only hh:mm. If a second retry fails in the same minute, the text stays the same and React does not change the DOM. The live region therefore says nothing after her tap. | #2850 `db0ad3cf`: `src/components/signals/SignalBanner.tsx` (`retryFailed` span), `src/components/signals/SignalRunLine.tsx` (`signal-run-line-retry-failed`) | §6 (a result is announced), §4 | Re-mount the line on every failed retry (for example a key on `retryFailedAt`). A unit or e2e check proves that a second failure in the same minute is announced again. | none (follow-up, not a merge condition) |
+
+**Met on #2850 (PLANNED until merged):** UXR-490 (the line after a failed retry, and the focus stays on the button). The two sentences are PROPOSED until `cra` confirms them. **Design system:** version 182. Synthetic data only; no AI model in the product change.
+
+## 2026-12-19 14:45 CET · `uxa`: gate on FIELD-DEGRADE-1-F1 #2842 `7fb5d5e4` (clear, simulation); UXR-496, UXR-497
+
+**Trigger:** gate start by `po` (2026-12-19 14:39, FE-097 §4a; contract `briefs/FIELD-DEGRADE-1-F1.md` with B1 to B4). This run did only this gate. **Gate line:** [`uxa-gate: #2842 7fb5d5e4 clear`](https://github.com/Ivica1984/navora-mvp/pull/2842#issuecomment-7868148778), «Simulation, synthetic data» only. The package is PLANNED until #2842 is merged.
+
+**Answers to the review questions**
+- **UXR-483 (B3):** `uxa` chooses the drop of «Das steht auch beim Einsatz.», as built. The card now carries its own box with «Frag im Zweifel im Team nach.» (UXR-487). `cra` confirms the safety content.
+- **«Erneut laden» above the lines:** right for sighted use at 390 and 320 px. For a screen reader the button comes before its reason (UXR-496, follow-up).
+- **Focus after a good reload:** the first link under «Zu erledigen», otherwise the first visit, is the right target. The page does not move after her own scroll.
+- **A kept row resolved by someone else:** a line is needed (UXR-497, follow-up KEPT-ROW-GONE).
+- **A chosen decision without a note:** counts as typed. The select opens on «– bitte wählen –».
+- FOLLOWUP-FORM-RESET (found by `eng`) is supported as a named follow-up with a red e2e first.
+
+**Read, not measured:** the product diff of the head and the contract. **Not checked:** a local run, the `ui-screenshots` images (the download host is blocked here), staging (B2), a real phone, a screen reader. CI run 50486362962 is green by its conclusion (e2e 502 passed as `eng` and `po` report it); I did not read its logs.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-496 | `/field`, box «nicht geladen» with several lists (carer, screen reader) | low | With `buttonFirst`, «Erneut laden» comes before the lines in reading and Tab order. A screen-reader user reaches the button without any word saying what failed. The live region announces only changes. | #2842 `7fb5d5e4`: `src/components/feedback/NotLoaded.tsx:50-51` (button before `role="status"`) | accessibility, focus and names (§6); three questions (§1) | `aria-describedby` on the button = the id of the lines. Component test: with `buttonFirst`, the accessible description of the button contains the first line. | none (low) |
+| UXR-497 | `/field`, a kept decision or alert note whose row was resolved by someone else (carer) | medium | When the list comes back without her row, the row and her typed text go without a word. FIELD-TEXT-KEEP deletes the text of a form that closes while the page stays. This was the same before #2842, which is why it is not a merge condition. | #2842 `7fb5d5e4`: `src/lib/ui/kept-rows.ts` (`keptRows` returns the read list as read); `field/field-client.tsx:197` | a view that could not be refreshed: text that cannot come back is named (§4, v177) | Item KEPT-ROW-GONE: at the place, a line «Das hat inzwischen jemand anders erfasst. Deine Eingabe wurde nicht gespeichert.» (PROPOSED; `cra` confirms). The line names the field and the visit time, never her text, and stays until she dismisses it. e2e: kept text, a second person resolves the row, the list comes back, and the line is there. | none (medium) |
+
+**Met on #2842 (PLANNED until merged):** UXR-483 (the drop, «Zurückgegebene Berichte», «Erneut laden» in the first view), UXR-484, UXR-485, UXR-486, UXR-487. The CGR-402 sentence is PROPOSED until `cra` confirms it (B1). **Design system:** version 181. Synthetic data only; no AI model in the product change.
+
+## 2026-12-19 05:40 CET · `uxa`: gate on SIGNED-OUT-SAID #2833 `ebba3b5f` (clear, simulation); UXR-494, UXR-495
+
+**Trigger:** gate start by `po` (2026-12-19 05:39, FE-097 §4a; contract `briefs/SIGNED-OUT-SAID.md` with A1 to A5). This run did only this gate. **Gate line:** [`uxa-gate: #2833 ebba3b5f clear`](https://github.com/Ivica1984/navora-mvp/pull/2833#issuecomment-7861006917), «Simulation, synthetic data» only. The package is PLANNED until #2833 is merged.
+
+**Answers to the review questions**
+- **`SIGNED_OUT_LINE`:** use a neutral line (UXR-494). The current example names a reason that is often not true.
+- **`SIGNED_OUT_UNSENT_KEPT` and «Dein Text ist wieder da. Er ist noch nicht gespeichert.» at 390 px:** clear as written. The missing words about a reload are UXR-495.
+- **Focus and 30 s:** focus on the `h2` «Du bist abgemeldet» is right. The 30 s worst case is acceptable for the simulation: it is within the 60 s of the contract and CGR-404.
+- **«Anmeldedienst nicht erreichbar»:** no separate line. The error page line with «Erneut laden» is enough.
+
+**Read, not measured:** the diff of the head and the contract. The page results come from the e2e log as `eng` reported it on #2833. **Not checked:** a local run, the `ui-screenshots` images (the download host is blocked here), whether the box and «Anmelden» both fit in the first view at 390 × 844 (UNKNOWN; by estimate the button is close to the fold), a phone waking from sleep, staging, a screen reader. CI: run 50436630319 is green by its conclusion; I did not read the logs.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-494 | `/login?abgemeldet=1` (everybody) | low | «Deine Sitzung ist beendet, zum Beispiel weil du dich auf einem anderen Gerät abgemeldet hast.» The proxy marks every request that had a session cookie, including a session that simply expired overnight. In that case the example is not true. «Sitzung» is jargon (see UXR-492). | #2833 `ebba3b5f`: `src/features/auth/signed-out-words.ts` `SIGNED_OUT_LINE`; `src/lib/supabase/proxy.ts` (`hadSession`) | true statements, plain language (§4); v179 rule «names no reason it does not know» | Line «Deine Anmeldung ist beendet. Melde dich wieder an, um weiterzuarbeiten.» (PROPOSED, `cra` confirms). Unit test on the constant. With SIGN-OUT-SCOPE. | none (low) |
+| UXR-495 | `/login` with held text; `(protected)/error.tsx` (carer) | low | Neither the `/login` box nor the error page says that a reload or a closed tab deletes the held text. On a phone, pull-to-refresh does that easily. «Erneut laden» on the new error page reloads the whole page and so deletes held `/field` text without a word. | #2833 `ebba3b5f`: `signed-out-words.ts` `SIGNED_OUT_UNSENT_KEPT`; `src/app/(protected)/error.tsx` → `StaleViewLine` (`window.location.reload()`) | what action to take next (§1); «A view that could not be refreshed» (§4) | Add to the `/login` box the clause of `UNSENT_HELD_TEXT` («… solange du diesen Tab nicht schliesst oder im Browser neu lädst»). On the error page, while text is held, name the field next to «Erneut laden». e2e: text held, error page, the line names the field. | none (low) |
+
+**Closed on #2833 (PLANNED until merged):** UXR-488 (the signed-out words in place of the client data) and UXR-489 (the unsent field is named, and the text comes back for the same person). Issue #2806 stays open for the `lca` question (A3). **Design system:** version 180, the rule «A page whose sign-in has ended» is PLANNED on #2833. Synthetic data only; no AI model in the product change.
+
 ## 2026-12-18 11:44 CET · `uxa`: gate on SIGN-IN-WAIT-F1 #2811 `b907c634` (clear, simulation); UXR-491 to UXR-493
 
 **Trigger:** gate start by `po` (2026-12-18 11:39, FE-091 point 2). This run did only this gate. **Gate line:** [`uxa-gate: #2811 b907c634 clear`](https://github.com/Ivica1984/navora-mvp/pull/2811#issuecomment-7838024914), «Simulation, synthetic data» only. The package is PLANNED until #2811 is merged.

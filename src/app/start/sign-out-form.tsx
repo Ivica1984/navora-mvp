@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { START_NOT_LOADED } from "@/features/auth/schema";
 import { LOGIN_PATH } from "@/lib/auth/paths";
+import { forgetOnSignOut } from "@/lib/ui/unsent-text";
 import { SIGN_OUT_CLIENT_LIMIT_MS, SIGN_OUT_FETCH_HEADER, SIGN_OUT_PATH } from "@/lib/auth/sign-out-rules";
 
 // SIGN-IN-WAIT-F1 (ADR-275, UXR-462): «Abmelden» on /start. Before the page's script has loaded, the browser sends the
@@ -20,6 +21,7 @@ export default function SignOutForm() {
     event.preventDefault();
     if (leaving.current) return; // a second tap sends nothing
     leaving.current = true;
+    forgetOnSignOut(); // SIGNED-OUT-SAID (ADR-278): what she typed goes before the request is sent
     setState("leaving");
     const stop = new AbortController();
     const timer = setTimeout(() => stop.abort(), SIGN_OUT_CLIENT_LIMIT_MS);

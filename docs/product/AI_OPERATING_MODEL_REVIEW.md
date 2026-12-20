@@ -1411,6 +1411,59 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** every gate (proxy, page, JSON question) uses one rule that tells a real end of the session from a service that did not answer, and fails closed in both. Any later assistant that holds a draft keeps it through an outage under the same rule and drops it on a change of person.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**A list a rule depends on lives as data, not in a report (`aia` 2026-12-18 14:25, review 194):**
+- **Read:** brief SMK-GO-ON asks for the path dependencies of the staging smoke as a list in the ready report (AUT-410, low, PROPOSED: one table in the test code, from which the skip and the report follow; a missing row counts as dependent).
+- **Control consequence:** any rule that a later agent or check relies on (which input a step needs, which field a draft may fill) is kept as versioned data next to the code that uses it and checked by a test for completeness, never only in prose. A missing entry fails closed.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0 (0 model call reservations on `navora-staging`, read by `eng` 2026-12-18).
+
+**One wording per state, one store per text (`aia` 2026-12-18 20:18, review 195):**
+- **Read:** briefs SIGNED-OUT-SAID and FIELD-DEGRADE-1-F1 (approved 2026-12-18 19:39, FE-170). AUT-411 (low, PROPOSED): `/login` names the unsent text with the existing `unsentLostText`, and an outage of the sign-in service reuses the no-connection words. AUT-412 (low, PROPOSED): the keep helper builds on `useLastLoaded`; one e2e where a sign-in again and a failed list meet.
+- **Control consequence:** where a later agent draft or a proposal must be shown as «not sent» or «not confirmed», it uses the one existing text and the one existing store for that state; a new state is added only when the person can do something different in it. AUT-409 is placed as a fix in SIGNED-OUT-SAID; `aia` gate (A2) checks the shared session rule and «a retryable error never grants access».
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**A refusal names what is missing, and whoever reopens can finish (`aia` 2026-12-19 02:19, review 196):**
+- **Read:** contract drafts SIGNAL-READ-LIMIT, PAUSE-MOVE-F2 and SAVED-SAID (`eng`, #2834). AUT-413 (medium, PROPOSED): a team may reopen its own case but cannot add the six entries that block it, and no Operations list shows such a case; the refusal should name the missing entries, and a team form for them should be queued with `lca`/`cra` deciding which entries stay with intake. AUT-414 (low, PROPOSED): the window of the new client-overlap read matches the cards it marks, or its limit is tested.
+- **Control consequence:** a refusal that a person must resolve names the missing input from the rule that refused (never a second copy), and the role that can resolve it is the one that acts, or a list shows the open item; any later agent proposal that is refused follows the same rule. Silence is never a statement: where a line marks some items, the items outside its window are named as a limit.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**A guard that carries an outage alone is kept by a test (`aia` 2026-12-19 08:18, review 197):**
+- **Read:** SIGNED-OUT-SAID on #2833 head `ebba3b5f` (`aia` gate clear). The proxy now lets a request on when the sign-in service does not answer (AUT-409 fix); the page, every JSON question and every command refuse it by one shared rule (`session-rule.ts`), and RLS stands behind them. AUT-415 (low, PROPOSED): one unit test lists every non-public JSON route and every exported command and requires the session check, so a later route cannot forget it.
+- **Control consequence:** when an outer guard is relaxed so that a short outage does not cost a person her work, each inner guard that now carries the case alone is listed and checked by a test, not only by reading. The same holds for a later agent endpoint: no agent route without the shared session rule and a listed test row.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**A keep rule lives in one place, held by a test (`aia` 2026-12-19 14:18, review 198):**
+- **Read:** FIELD-DEGRADE-1-F1 on #2842 head `7fb5d5e4`: one shared rule `useKeptRows` keeps only the rows she typed in while a later read of their list fails; a kept form cannot send until the list is read again. AUT-412 part 1 closed (one copy, a unit test forbids a third); part 2 (a sign-in again meets a failed list) open, low.
+- **Control consequence:** any later agent draft that waits for its source list behaves the same way: it stays with her text, says that sending waits, never shows an earlier value as current, and sends only on her own tap once the source is read again. One shared rule, one test that forbids a second copy.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**One fact, every screen that acts on it (`aia` 2026-12-19 20:18, review 199):**
+- **Read:** SIGNAL-READ-LIMIT delivered as reviewed (`3f5609d2`). PAUSE-MOVE-F2 in build (#2856, `233a6d35`): the carer's card says that a case is closed (CGR-394); the team's overdue row for the same visit does not (AUT-417, low, PROPOSED). AUT-413 stays open (the refusal names who acts, not which entries).
+- **Control consequence:** where a person and her team act on the same object, a state that changes the right action (closed, paused, not ready) is read from one source and shown on every screen that offers the action. A later agent proposal or draft about such an object carries that state from the same source, never a copy.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**Information instead of an approval (`aia` 2026-12-20 02:18, review 200):**
+- **Read:** PAUSE-MOVE-F2 merged (`5f3a63af`). CGR-409 (`cra`): an intake edit that empties a readiness entry leaves planned visits standing; remedy «names the planned visits (or waits for confirmation)». AUT-418 (medium, PROPOSED): store the edit, name the visits in its result and on the team's rows from the one readiness rule, keep the audit row; no confirmation step unless `cra` names a care reason. AUT-417 proposed into CASE-CLOSED-WORDS with UXR-499, UXR-500.
+- **Control consequence:** when a change by one role affects work another role has planned, the default is a fact shown where the other role acts, from the same rule, with an audit row; a confirmation step is added only with a named care reason. A later agent that detects such a consequence follows the same rule: it shows the fact to the team, it never asks a second role to approve and never changes the plan itself.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**A read that grows with history, not with its window (`aia` 2026-12-20 07:41, review 201):**
+- **Read:** SAVED-SAID #2864 (`14c03415`), `aia-gate` clear on E4: `team_client_overlaps` is one read per team per render, guards before the fact, no access check per row. Both index scans filter the date after the key, so the cost grows with visit history (AUT-419, low, into TEAM-OVERLAP-INDEX).
+- **Control consequence:** a read that runs on every render of a working screen is judged by how it grows with history, not only by its time on the CI seed; its plan is kept in a test's diagnostics, and an index is added only when a larger synthetic seed shows the growth. A later agent that reads the same facts (a planning proposal, an overlap hint) uses the same bounded read, never a scan of its own.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**One rule, both teams: no hand-over through a central role (`aia` 2026-12-20 08:18, review 202):**
+- **Read:** SAVED-SAID merged (`4abb52a3`). CGR-410 (`cra`, #2869): the overlap line without times has no next step; proposed minimum names a role that sees both visits. The fact is symmetric (one rule, both teams' rows). AUT-420 (medium, PROPOSED): the line says the other team sees the same overlap; the two teams clarify directly; a third role only with a care reason named by `clinical`.
+- **Control consequence:** when a deterministic rule shows the same fact to two teams, the default next step is the two teams, told that the other sees it; a central role is added only with a named care reason. A later agent that detects a conflict between teams shows it to both teams from the same rule; it never routes it to a dispatcher by default and never resolves it itself.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**A read that grows with history, second case (`aia` 2026-12-20 11:42, review 203):**
+- **Read:** LOOK-BACK-UNSEEN #2871 (`475ad347`), `aia-gate` clear on F4: `field_look_back_seen` is one read per render, guards once, no timer, and a failed read names more unseen entries, never «shown». Its index path (`handover_shown_nurse_case_idx`) reads all of her rows since 0238, so the control «a read that grows with history, not with its window» (AUT-419) now covers this read too: measured in TEAM-OVERLAP-INDEX; a bound on `created_at` only if the time grows.
+
+**A guard held by text is not held by order (`aia` 2026-12-20 17:42, review 204):**
+- **Read:** AUT-415 #2877 (`af05d43f`), `aia-gate` clear on the two lists. The three public routes and four exceptions are right to need no session. Rule 4 holds each public route's stated guard by its text, not by its position before the work (AUT-421, low, into GUARD-ORDER).
+- **Control consequence:** a test that keeps a guard asserts where the guard runs, not only that its name appears. The same holds for a later agent's stop rule or confirmation check: the test proves that the check runs before the effect.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1606,3 +1659,14 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-17 20:29 | `aia` | §12: added the control «what was not on her screen is not put away» (AUT-406). No agent added or removed |
 | 2026-12-18 02:20 | `aia` | §12: added the control «a sign-out ends what the person meant to end» (AUT-408). No agent added or removed |
 | 2026-12-18 08:19 | `aia` | §12: added the control «"not answered" is not "signed out", also at the first gate» (AUT-409). No agent added or removed |
+| 2026-12-18 14:25 | `aia` | §12: added the control «a list a rule depends on lives as data, not in a report» (AUT-410). No agent added or removed |
+| 2026-12-18 20:18 | `aia` | §12: added the control «one wording per state, one store per text» (AUT-411, AUT-412). No agent added or removed |
+| 2026-12-19 02:19 | `aia` | §12: added the control «a refusal names what is missing, and whoever reopens can finish» (AUT-413, AUT-414). No agent added or removed |
+| 2026-12-19 08:18 | `aia` | §12: added the control «a guard that carries an outage alone is kept by a test» (AUT-415). No agent added or removed |
+| 2026-12-19 14:18 | `aia` | §12: added the control «a keep rule lives in one place, held by a test» (AUT-412 part 1 closed). No agent added or removed |
+| 2026-12-19 20:18 | `aia` | §12: added the control «one fact, every screen that acts on it» (AUT-417). No agent added or removed |
+| 2026-12-20 02:18 | `aia` | §12: added the control «information instead of an approval» (AUT-418). No agent added or removed |
+| 2026-12-20 07:41 | `aia` | §12: added the control «a read that grows with history, not with its window» (AUT-419). No agent added or removed |
+| 2026-12-20 08:18 | `aia` | §12: added the control «one rule, both teams: no hand-over through a central role» (AUT-420). No agent added or removed |
+| 2026-12-20 11:42 | `aia` | §12: the AUT-419 control «a read that grows with history» extended to `field_look_back_seen` (LOOK-BACK-UNSEEN F4 gate). No agent added or removed |
+| 2026-12-20 17:42 | `aia` | §12: added the control «a guard held by text is not held by order» (AUT-421, AUT-415 gate). No agent added or removed |

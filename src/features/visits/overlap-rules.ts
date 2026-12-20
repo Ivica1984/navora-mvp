@@ -44,6 +44,45 @@ export function overlapNote(day: string, fact: OverlapFact, today: string): stri
     : `Bei dieser Person ist ${when} zu einer Zeit, die sich mit diesem Einsatz überschneidet, bereits ein Einsatz geplant.`;
 }
 
+// SAVED-SAID (UXR-475, ADR-282; words PROPOSED, `cra` confirms, `uxa` decides form) -------------------------------------
+
+/** The day as a name for «verschoben auf …»: «heute» or «Montag, 21.12.2026». */
+function dayName(day: string, today: string): string {
+  if (day === today) return "heute";
+  const [y, m, d] = day.split("-").map(Number);
+  const weekday = new Intl.DateTimeFormat("de-CH", { timeZone: "UTC", weekday: "long" }).format(new Date(Date.UTC(y, m - 1, d)));
+  return `${weekday}, ${shortDate(day)}`;
+}
+
+/**
+ * UXR-475 (PO E2): the sentence after every ok answer of «Einsatz speichern» («plan») or «Verschieben» («move»), with or
+ * without an overlap, built from the values she sent (not from a later read). It stands before any overlap sentence. With a
+ * day or time that is not well formed it still says that the visit is saved, without day and time (the same act always
+ * gets an answer). Display only.
+ */
+export function savedSentence(act: "plan" | "move", day: string, start: string, end: string, today: string): string {
+  const from = start.slice(0, 5);
+  const to = end.slice(0, 5);
+  const whole = DAY.test(day) && HHMM.test(from) && HHMM.test(to);
+  if (act === "move") return whole ? `Einsatz verschoben auf ${dayName(day, today)} ${from}–${to}.` : "Einsatz verschoben.";
+  if (!whole) return "Einsatz gespeichert.";
+  return `Einsatz gespeichert: ${day === today ? "heute" : `am ${dayName(day, today)}`} ${from}–${to}.`;
+}
+
+/**
+ * CGR-396 (ADR-282; words PROPOSED, `cra` confirms): the line at a planned visit of /team that overlaps another visit of
+ * the same client, from `team_client_overlaps`. With the times of a visit she may read, else without (the draft's «… zu einer
+ * überschneidenden Zeit.» said the overlap twice; `eng` proposes the shorter sentence, `uxa`/`cra` decide); never the other
+ * team, member or visit. Display only; nothing is refused.
+ */
+export function clientOverlapLine(fact: { timeStart: string | null; timeEnd: string | null }): string {
+  const from = hhmmOrNull(fact.timeStart);
+  const to = hhmmOrNull(fact.timeEnd);
+  return from && to
+    ? `Überschneidet sich mit einem anderen Einsatz bei dieser Person (${from}–${to}).`
+    : "Überschneidet sich mit einem anderen Einsatz bei dieser Person.";
+}
+
 /**
  * VIS2-5 (2): after a save, the server's own check is shown on the card only when it found an overlap the form did not
  * show (times edited before the answer arrived, or a visit added meanwhile). Never a refusal.

@@ -11,7 +11,7 @@ import { fieldStateKey, runFieldStep, type StepInterruption } from "@/features/f
 import InterruptedAlert from "./interrupted-alert";
 import { FORM_KEPT } from "@/features/team/section-reads";
 import { useHydrated } from "@/lib/ui/use-hydrated";
-import { useLastLoaded } from "@/lib/ui/use-last-loaded";
+import { useKeptRows } from "@/lib/ui/kept-rows";
 import { markCommittedWrite } from "@/lib/ui/committed-write";
 import { SavedActLine } from "@/components/feedback/PartNotLoaded";
 import { rememberingGuard, useSavedAct } from "@/lib/ui/saved-act";
@@ -26,11 +26,11 @@ import { UnsentForm, UnsentTextVisit, useUnsent, type Unsent } from "@/lib/ui/un
  * delete the text (FIELD-TEXT-KEEP deletes it when a form closes while the page stays). It cannot be sent meanwhile.
  */
 export default function CoverSection({ cover }: { cover: { offers: CoverOffer[]; mine: MyCover[] } | null }) {
-  const missing = cover === null;
-  const last = useLastLoaded(cover);
-  const [typing, setTyping] = useState<ReadonlySet<string>>(new Set());
+  // FIELD-DEGRADE-1-F1: the one shared rule «keep only the rows she typed in» (`src/lib/ui/kept-rows.ts`).
+  const kept = useKeptRows(cover ? cover.mine : null, (m) => m.visit_id);
+  const missing = kept.missing;
   const offers = cover?.offers ?? [];
-  const mine = cover ? cover.mine : (last?.mine ?? []).filter((m) => typing.has(m.visit_id));
+  const mine = kept.rows;
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const router = useRouter();
   const [pending, setPending] = useState<string | null>(null);
@@ -43,13 +43,7 @@ export default function CoverSection({ cover }: { cover: { offers: CoverOffer[];
   const guard = useWriteGuard({ holdsSection: true });
   const saved = useSavedAct(COVER_PLACE, missing);
   if (offers.length === 0 && mine.length === 0 && !interrupted && !guard.shown && !saved && !(missing && error)) return null;
-  const typed = (visitId: string, on: boolean) => setTyping((now) => {
-    if (now.has(visitId) === on) return now;
-    const next = new Set(now);
-    if (on) next.add(visitId);
-    else next.delete(visitId);
-    return next;
-  });
+  const typed = kept.typed;
   const stateKey = fieldStateKey(offers.map((o) => o.visit_id), mine.map((m) => m.visit_id));
   const hooks = (visitId: string) => ({
     setPending: (on: boolean) => setPending(on ? visitId : null),
