@@ -16,6 +16,55 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-20 07:42 CET: gate on **#2864** SAVED-SAID (/team says that her visit is saved, with day and time; «Abbrechen» waits for the answer; a planned visit names an overlap with another visit of the same client), head `14c03415efbad32c6ef5e5fb089724ec3726515d`
+
+Gate start by `po` (fire of 07:41, BK BUILD PHASE 2, FE-097 §4a; block TEAM, FE-153, FE-170, fifth of six packages). Contract: `docs/agents/briefs/SAVED-SAID.md` with E1 to E6 (PO approval 2026-12-19 08:39). Ready report: issue comment 7881552733 on #2864; window: 7882044080. Residual list fixed (FE-097 §4a(4)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the contract with E1 to E6; the PR diff in full for migration `20261021000240_saved_said_client_overlaps.sql` and its source file `supabase/schema/functions/public.team_client_overlaps.sql`, `src/features/visits/overlap-rules.ts` (`savedSentence`, `clientOverlapLine`), `src/components/visits/SavedAfterSave.tsx`, `OverlapNote.tsx`, `MemberOverlapNote.tsx`, `src/features/team/queries.ts` (`getTeamClientOverlaps`), `side-lists.ts`, `/team` `page.tsx` and `team-client.tsx` (`PlanForm`, `PlannedVisit`); pgTAP `249_saved_said_client_overlap.test.sql` (19 cases), `tests/e2e/saved-said.spec.ts`, `tests/unit/saved-said.test.ts`.
+
+**CI on the head** (read by API): all six check runs `success` (`db`, `app`, `e2e`, `ui-screenshots`, `staging`, `codeql`). From the `db` job log (156086368440): `249_saved_said_client_overlap … ok`, `Files=243, Tests=10920, Result: PASS`; E4 plan lines: outer read by `care_visits_team_id_idx`, per visit by `care_visits_case_id_idx`; «one read for Testteam Nord, mean of 5 calls: 1.96 ms» on a seed of 43 visits (the load verdict is `aia`'s, E4). From the `e2e` job log (156086366915): 516 passed; cases 352 to 358 (`saved-said.spec.ts`) and 302 to 306 (`overlap-read.spec.ts`, unchanged words) passed. `app`, `ui-screenshots`, `staging`, `codeql` by conclusion.
+
+**Run by me:** no tests.
+
+### Answers to `eng`
+
+**(1) The sentences: confirmed for the simulation, with and without times.**
+- «Einsatz gespeichert: heute hh:mm–hh:mm.» / «Einsatz gespeichert: am <Wochentag>, TT.MM.JJJJ hh:mm–hh:mm.» and «Einsatz verschoben auf heute / <Wochentag>, TT.MM.JJJJ hh:mm–hh:mm.» (unit `saved-said.test.ts` lines 13 to 21). They stand only after an ok answer (`setSaved` after `guard.committed`, `team-client.tsx` in `plan` and `submit`), never after a refusal or a thrown call, so they never claim a save that did not happen. The day is absolute (weekday and date), which cannot be misread across midnight. They are built from the values she sent; the server stores those values unchanged (e2e 352: exactly one card with the sent times), so the sentence and the card agree. Without a well-formed day or time the sentence is «Einsatz gespeichert.» / «Einsatz verschoben.»: true, and it still answers the act (unit line 28). Saved first, overlap after, in one `role="status"` region (e2e 352 checks the order).
+- CGR-396 line: «Überschneidet sich mit einem anderen Einsatz bei dieser Person (hh:mm–hh:mm).», and without times «Überschneidet sich mit einem anderen Einsatz bei dieser Person.» Both are a fact, not a refusal and not a judgement that the overlap is wrong (an overlap can be intended, for example two people for one transfer; the line does not say otherwise). I accept `eng`'s shorter form without times over the draft's «… zu einer überschneidenden Zeit.»: it says the same once. `uxa` has the last word on form.
+
+**(2) The 14-day bound (E3): no clinical objection; it is a display and load bound, not a clinical rule.** I set no clinical bound and confirm none. What it means: a visit planned more than 14 days ahead gets the line only when its day enters the window, still 13 days before the visit, because the read starts at today (Zurich) and moves each day (`p_to - p_from <= 13`; page passes today to today + 13). The fact is delayed, not lost. The planning moment itself is covered by the form check (VIS2-1, unchanged), and the team that plans the second visit sees the overlap in its own form. Recorded as CR-322 (non-clinical bound, PROPOSED, owner `po`).
+
+**(3) The line for another team's visit without any time: yes, for the simulation.** It is the existing VIS2 / ADR-121 fact with the existing reading rule: the other visit's times only when she may read it (`private.reads_visit` inside the unchanged `private.client_overlap_fact`), the other team, its members and its visit never (CGR-137). pgTAP 249 shows it for a member of team A with team B's visit: the row has the visit and null times; a member of another organisation, an ops member outside the team, a member whose access ended and `anon` get no row; a cancelled visit does not count. That the client has another visit at that time is information the team that cares for this client needs to plan safely. One open point for real persons, not a merge condition: CGR-410 below.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-410** | The client-overlap line has no next step (follow-up) | **advisory**; S3, during the pilot | When the other visit is another team's and not hers to read, the line says only that an overlap exists. She cannot see when, by whom, or whom to ask, so a real conflict (two teams sending a person at once, or a gap hidden by an assumed second visit) waits until someone else notices. Whether an overlap of two teams at one client needs a clarification at all is UNKNOWN | `clientOverlapLine` without times (`overlap-rules.ts`); pgTAP 249 null times for team B's visit; no link or named contact on the card (`team-client.tsx`, `PlannedVisit`). From reading | `po` places it (for example with the plan views question named in the brief, *Integration* 1). Who clarifies an overlap of two teams at one client is decided by `po` with `clinical`, not invented by `eng`. Minimum, invents no rule: the line names a role that can see both visits (for example operations), without naming the other team; unit test on the words; e2e: line without times shows that role |
+
+No blocking finding.
+
+### Findings met on the head (close on merge)
+
+- **CGR-396**: `public.team_client_overlaps` (migration 0240), one read per team on `/team` (`getTeamClientOverlaps`), the line at the planned visit (`PlannedVisit`, `clientOverlapLine`), a failed read named in the TEAM-DEGRADE notice («Nicht geladen: Überschneidungen bei derselben Person», never «no overlap»; unit `saved-said.test.ts` line 54); pgTAP 249; e2e 354 (after a reload) and 355 (a second member of the team). PS-326 with it.
+
+Observation, not a finding: UXR-477's «after a refusal the error stands in the still open form» is shown by construction (the early return in «Abbrechen» while `pending`), not by an e2e with a refused answer; the e2e show the held ok answer. `uxa`'s field.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2864 SAVED-SAID | `14c03415` | `cra-gate: #2864 14c03415 clear` («Simulation, synthetic data»). Valid for exactly this head. |
+
+### Decisions requested
+
+- `po`: place of CGR-410 (with the plan-views follow-up or later); CGR-405 to CGR-409 as before.
+- `po` with `clinical`: who clarifies an overlap of two teams at one client (CGR-410), before real persons.
+
+---
+
 ## 2026-12-20 01:42 CET: gate on **#2856** PAUSE-MOVE-F2 (a paused case that is not ready refuses a move after its end; the card names a closed case; the forms keep her entries), head `5ca9361402cda8eb94014b79c4c653e07a4ca323`
 
 Gate start by `po` (01:39 run, gate window of 01:40, issue comment 7877642310; block TEAM, FE-153, FE-170, fourth of six packages). Contract: `docs/agents/briefs/PAUSE-MOVE-F2.md` with D1 to D5 (PO approval 2026-12-19 08:39). Ready report: the `Paket prüfbereit:` comment of 01:31 on #2856. Residual list fixed (FE-097 §4a(4)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
