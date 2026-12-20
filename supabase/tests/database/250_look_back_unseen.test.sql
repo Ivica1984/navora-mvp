@@ -28,12 +28,12 @@ create function pg_temp.note(n integer, p_at timestamptz) returns void language 
           '00000000-0000-4000-a000-000000000208', '00000000-0000-4000-a000-000000000101',
           '00000000-0000-4000-a000-000000000906', p_at, 'Synthetisch: Notiz ' || n, true, gen_random_uuid())
 $$;
--- What the new read returns for visit p_visit as sorted entry ids; 'missing' when the function does not exist.
+-- What the new read returns for visit p_visit as sorted entry ids of the fixture; 'missing' when the function does not exist.
 create function pg_temp.seen(p_visit uuid) returns text language plpgsql as $$
 declare r text;
 begin
   execute format('select coalesce(string_agg(s.entry_id::text, '','' order by s.entry_id::text), '''')
-                    from public.field_look_back_seen(%L) s where s.visit_id = %L',
+                    from public.field_look_back_seen(%L) s where s.visit_id = %L and s.entry_id::text like ''fe51%%''',
                  (private.now() at time zone 'Europe/Zurich')::date, p_visit) into r;
   return r;
 exception when undefined_function then return 'missing';
@@ -79,7 +79,9 @@ insert into p select 'v2', array_agg(s.entry_id order by s.entry_id)
   from public.field_since_last((private.now() at time zone 'Europe/Zurich')::date) s
   where s.visit_id = pg_temp.visit(2) and s.entry_id is not null;
 reset role;
-select is((select ids from p where k = 'v2'), array[pg_temp.n(1), pg_temp.n(2)], '[control] her page lists notes 1 and 2');
+-- Only the fixture's notes are compared: the seed may add its own date-dependent entries to the same case.
+select is(array(select i from p, unnest(p.ids) i where p.k = 'v2' and i like 'fe51%' order by i), array[pg_temp.n(1), pg_temp.n(2)],
+          '[control] her page lists notes 1 and 2 of the fixture');
 select pg_temp.note(3, pg_temp.at('07:55'));
 select pg_temp.clock('08:00');
 set local role authenticated;
