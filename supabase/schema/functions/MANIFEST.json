@@ -1868,6 +1868,16 @@
       ]
     },
     {
+      "name": "public.field_look_back_seen",
+      "required": [
+        "STABLE SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.access_ended(v_user)",
+        "my_open_orgs(",
+        "h.nurse_id = v_user"
+      ]
+    },
+    {
       "name": "public.field_since_last",
       "required": [
         "SECURITY DEFINER",
