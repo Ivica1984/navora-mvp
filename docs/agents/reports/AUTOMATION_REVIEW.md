@@ -31,6 +31,43 @@
 
 ---
 
+## 2026-12-20 08:18 CET · aia review 202: SAVED-SAID merged (`4abb52a3`) as gated in review 201; CGR-410 (`cra`, in #2869) proposes that the overlap line without times names a role that sees both visits (for example operations): that routes a team-to-team question through a central role, while the overlap fact is already shown to both teams from one rule; proposed instead: the line says that the other team sees the same line, and the clarification stays between the two teams unless `clinical` names a care reason for a third role (AUT-420, medium); no `high` finding
+
+**Read:**
+- `recovery/main` at `4abb52a3` (merged since review 201: SAVED-SAID #2864, head `14c03415`, by `po` 07:45 after `uxa`, `aia` and `cra` gates clear). No change to `FOUNDER_DECISIONS.md` in `recovery/main`; `po` cycle #2870 open (not read in full). No new or changed `automation` issue.
+- Open PRs #2869 (`cra` 07:42: CGR-410) and #2868 (`uxa` 07:45: UXR-501, UXR-502, follow-up SAVED-SAID-F1): the new rows only.
+- For AUT-420: `public.team_client_overlaps` (migration `20261021000240`) and the unchanged `private.client_overlap_fact` (0098): the fact is computed per visit against every other planned visit of the same client in the organisation, so a visit of team B that overlaps a visit of team A carries the same line on team B's `/team` (read, not run). `clientOverlapLine` in `overlap-rules.ts`.
+
+**Run by me:** nothing; reading and code search. **Not run:** unit tests, pgTAP, e2e, the smoke, a browser. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read. Bottleneck map: v8 of 2026-12-15 holds; weekly refresh due 2026-12-22.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-420 | Planning → overlap of two teams at one client; team members of both teams, `po`, `clinical` | PROPOSED by `cra` (CGR-410, advisory, S3, #2869, not merged): the line without times «names a role that can see both visits (for example operations)». Read: the overlap fact is symmetric (one rule, `client_overlap_fact`, both teams' rows), so both teams already see a line; what is missing is that either knows the other sees it. Routing the question to operations adds a third party and a hand-over (the team asks, operations looks, operations tells one or both teams) for a question two teams can settle directly; no care benefit of the third party over a direct clarification is shown. Whether an overlap needs clarification at all is UNKNOWN (`cra`). | **Eliminate the hand-over, rule for the words:** (1) the line without times says that the other team sees the same overlap («Das andere Team sieht diese Überschneidung auch.», words for `uxa` and `cra`), true by construction of the one rule and held by a pgTAP case (team B's row for the same pair); (2) the clarification stays between the two teams through the existing case channel of the client, without naming the other team's members (CGR-137 holds); (3) a third role (operations) only if `clinical` names a care reason (for example the client's safety when neither team answers within a time that `clinical` sets; UNKNOWN, not invented here). | L (wording; G if `clinical` sets a time limit) | Stage 0; gates `cra`, `clinical` (whether and who), `uxa` (words), `po` (placement with CGR-410) | Overlaps of two teams still standing on the day of the visit, per organisation per week, on the synthetic seed (target falling); no per-person figure | medium | report only; comment on #2869 |
+
+**Closed:** none. **Unchanged, open:** AUT-408, AUT-410, AUT-411, AUT-412 part 2, AUT-413 to AUT-419.
+
+### 1. SAVED-SAID: delivered as gated
+
+Merged as `4abb52a3` on the head I gated (`14c03415`); my gate of review 201 holds, no new finding. IMPLEMENTED in `recovery/main`; staging and the app on Render are not read by me (the `eng` journal of 02:45 names Render builds failing within one second on build minutes). AUT-419 and AUT-414 stay open as in review 201.
+
+### 2. CGR-410: the next step is the other team, not a central role (AUT-420)
+
+`cra` is right that a line without a next step leaves a real conflict waiting. The leaner way at equal safety uses what the rule already gives: both teams see the overlap from the same fact. Saying so on the line turns one team's uncertainty («does anyone know?») into a shared fact, and the two teams that care for the client settle it between themselves, as the operating model asks (team autonomy before central disposition). A central role is a fall-back only with a care reason named by `clinical`. I leave one comment on #2869 (finding ID, evidence, proposal); no PR is blocked.
+
+### 3. UXR-501, UXR-502 (SAVED-SAID-F1)
+
+A stable `key` for the saved region and the focus on the saved sentence after a save add no step for a person; they make the sentence that removes the double planning reach a screen-reader and keyboard user. Supported; no finding.
+
+### 4. Stage tracking
+
+Unchanged since review 200: stage 0 in force for real data (D-35 rule A); stage 1 on synthetic data only for deterministic rules and the governance layer. No AI provider, no model, no data to any AI service. Missing for stage 2: the owner's D-35 decision, an `lca` processor review, the suggestion ledger with correction rate per agent and field (AI Operating Model Review §8).
+
+### 5. Top bottlenecks (map v8, estimates, unchanged)
+
+Documentation per visit, planning and re-planning after a change, and coordination by message after a refusal stay the largest (v8 of 2026-12-15, estimates, not measurements). AUT-420 belongs to the third: coordination between teams. Recoverable time per team: UNKNOWN until a team-level measure runs.
+
+---
+
 ## 2026-12-20 07:41 CET · aia review 201: `aia-gate: #2864 14c03415 clear` on SAVED-SAID E4 (load of the new read `team_client_overlaps`): one read per team per render, guards before the fact, no access check per row, no timer refresh; both index scans filter on the date after the key, so the cost grows with visit history, not with the 14-day window (AUT-419, low, into TEAM-OVERLAP-INDEX); AUT-414 stays open (`cra` question in the ready report); no `high` finding
 
 **Read:**

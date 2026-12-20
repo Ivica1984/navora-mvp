@@ -1451,6 +1451,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** a read that runs on every render of a working screen is judged by how it grows with history, not only by its time on the CI seed; its plan is kept in a test's diagnostics, and an index is added only when a larger synthetic seed shows the growth. A later agent that reads the same facts (a planning proposal, an overlap hint) uses the same bounded read, never a scan of its own.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**One rule, both teams: no hand-over through a central role (`aia` 2026-12-20 08:18, review 202):**
+- **Read:** SAVED-SAID merged (`4abb52a3`). CGR-410 (`cra`, #2869): the overlap line without times has no next step; proposed minimum names a role that sees both visits. The fact is symmetric (one rule, both teams' rows). AUT-420 (medium, PROPOSED): the line says the other team sees the same overlap; the two teams clarify directly; a third role only with a care reason named by `clinical`.
+- **Control consequence:** when a deterministic rule shows the same fact to two teams, the default next step is the two teams, told that the other sees it; a central role is added only with a named care reason. A later agent that detects a conflict between teams shows it to both teams from the same rule; it never routes it to a dispatcher by default and never resolves it itself.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1654,3 +1659,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-19 20:18 | `aia` | §12: added the control «one fact, every screen that acts on it» (AUT-417). No agent added or removed |
 | 2026-12-20 02:18 | `aia` | §12: added the control «information instead of an approval» (AUT-418). No agent added or removed |
 | 2026-12-20 07:41 | `aia` | §12: added the control «a read that grows with history, not with its window» (AUT-419). No agent added or removed |
+| 2026-12-20 08:18 | `aia` | §12: added the control «one rule, both teams: no hand-over through a central role» (AUT-420). No agent added or removed |
