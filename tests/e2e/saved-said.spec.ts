@@ -48,13 +48,15 @@ async function signIn(page: Page, width = 390, email = NURSE) {
   await expect(card(page)).toBeVisible();
 }
 
-async function fillPlan(page: Page, day: string, slot: { from: string; to: string }): Promise<Locator> {
+/** `read`: wait until the form's overlap check answered for these times (B0-3 part 3); false where the check is held on purpose. */
+async function fillPlan(page: Page, day: string, slot: { from: string; to: string }, read = true): Promise<Locator> {
   await card(page).getByRole("button", { name: "Einsatz planen" }).click();
   const form = planForm(page);
   await form.getByLabel("Datum").fill(day);
   await form.getByLabel("Von").fill(slot.from);
   await form.getByLabel("Bis").fill(slot.to);
   await form.getByLabel("A", { exact: true }).fill("25");
+  if (read) await expect(form.getByTestId("overlap-note")).toHaveAttribute("data-read", "yes");
   return form;
 }
 
@@ -87,8 +89,11 @@ test("UXR-475: after a save with an overlap she reads that her visit is saved, w
   await plan(page, DAY, FIRST);
   // The form's own check is held, so the form does not show the overlap; the server states it after the save (VIS2-5).
   await hold(page, isCheck, 60_000);
-  const form = await fillPlan(page, DAY, SECOND);
-  await form.getByRole("button", { name: "Einsatz speichern" }).click();
+  const form = await fillPlan(page, DAY, SECOND, false);
+  // On purpose before the check answered (it is held): the form shows no overlap, the server names it after the save.
+  await expect(form.getByTestId("overlap-note")).toHaveAttribute("data-read", "no");
+  const save = form.getByRole("button", { name: "Einsatz speichern" });
+  await save.click();
   await expect(items(page, `${SECOND.from}–${SECOND.to}`)).toHaveCount(1);
   await expect(card(page).getByTestId("write-committed")).toHaveCount(0); // the committed line has gone
   await expect(card(page).getByText(/bereits ein Einsatz geplant/)).toBeVisible(); // existing overlap sentence (control)
