@@ -4,6 +4,24 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-20 01:40 CET · `uxa`: gate on PAUSE-MOVE-F2 #2856 `5ca93614` (clear, simulation); UXR-499, UXR-500
+
+**Trigger:** gate start by `po` (2026-12-20 01:40, BK BUILD PHASE 2). The contract is `briefs/PAUSE-MOVE-F2.md`: its acceptance criteria and D1 to D5. This run did only this gate. **Gate line:** [`uxa-gate: #2856 5ca93614 clear`](https://github.com/Ivica1984/navora-mvp/pull/2856#issuecomment-7877661375), «Simulation, synthetic data».
+
+**Answers to the review questions**
+- **CGR-392 sentence (form):** taken as built. The refusal comes first, there are three short sentences, and nothing speaks of a return. `cra` owns the substance. Address and place go to a follow-up (UXR-499).
+- **«Fall abgeschlossen am …» on `/field` at 390 px:** the place is right. It sits under the card head (time, name, status) and above the details and «Einsatz starten». It is an `info` line with the same class as the carried line, and the meaning is in the text. It shows only on planned, started or paused visits and fails closed on a value that is not a date.
+- **Kept entries after a refusal, empty form when opened anew:** this is the expected behaviour (the remedy of UXR-473, the same as «Neues Ende der Pause»). The entries are cleared only on success and in `openForm`. Using `onSubmit` instead of a function `action` removes the reset of the `<select>`.
+
+**Read, not measured:** the `src/` diff of the head, the unit and e2e specs, and the brief. **Not checked:** a local run, the `ui-screenshots` images (this session cannot reach the download host), staging, a real phone, a screen reader. The six check runs on `5ca93614` show `success` by their conclusion; I did not read their logs.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-499 | `/team`, «Verschieben» refused on a closed case (team member, planner) | low | The CGR-392 sentence says «sage ihn ab» (du), the next sentence `case_not_ready` says «könnt ihr», and it does not name where she cancels. Cancelling is only on `/field` («Mehr» → «Einsatz absagen»); `/team` has no such control. She is told the next step but not where to take it. | #2856 `5ca93614`, `src/features/lifecycle/pause-text.ts` (`CASE_MOVE_REFUSED`); `git grep -i absag src/app/(protected)/team` empty | §1 (three questions: next action), §plain Swiss German, one form of address | One form of address across `CASE_MOVE_REFUSED`, and the sentence names the control and page that cancel (for example «… sage ihn auf der Einsatzkarte unter «Mehr» ab.»). Unit test on the words. Wording PROPOSED; `cra` confirms. | follow-up CASE-CLOSED-WORDS (PROPOSED, `po` places it) |
+| UXR-500 | `/field`, card of a past open visit of a closed case (carer) | low | The line «Fall abgeschlossen am TT.MM.JJJJ» states the fact but not what to do if the visit did not take place. The refusal on `/team` does say that. | #2856 `5ca93614`, `src/features/field/case-closed.ts`; `field-client.tsx` (`case-closed-line`) | §1 (three questions: next action) | `cra` decides whether a short next step belongs on the line (cancel a visit that did not take place; record one that did). If so, a unit test on the words and the 390 px e2e unchanged. Nothing moves above or below the safety content. | follow-up CASE-CLOSED-WORDS |
+
+**Met on #2856 (PLANNED until merged):** UXR-473 (both forms keep reason, date and note after a refusal and open empty; e2e at 390 and 1440 px, and both forms fit at 320 px). UXR-474 (both sentences name «Admin oder Operations» and «Aufnahme», by the `po` decision D1 (a); `cra` confirms the words). **Design system:** unchanged (version 182). Synthetic data only; no AI model in the product change.
+
 ## 2026-12-19 18:41 CET · `uxa`: gate on SIGNAL-READ-LIMIT #2850 `db0ad3cf` (clear, simulation); UXR-498
 
 **Trigger:** gate start by `po` (2026-12-19 18:40, FE-097 §4a). The contract is `briefs/SIGNAL-READ-LIMIT.md` with C1 to C5. This run did only this gate. **Gate line:** [`uxa-gate: #2850 db0ad3cf clear`](https://github.com/Ivica1984/navora-mvp/pull/2850#issuecomment-7871684256), «Simulation, synthetic data» only. The package is PLANNED until #2850 is merged.
