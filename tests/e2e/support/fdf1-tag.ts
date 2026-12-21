@@ -4,9 +4,18 @@
 // digits in a row, whatever the clock says; otherwise the client refuses the note and nothing is sent (a test fault, not
 // a product fault).
 
-/** The tag of one seeded case: its prefix and the run's milliseconds, unique per millisecond. */
+/**
+ * The tag of one seeded case: its prefix and the run's milliseconds written in base 26 with the letters a to z, so the
+ * tag is unique per millisecond and holds no digit at all (base 36 gives e.g. 1766301029901 → «mjfe1159»).
+ */
 export function runTag(prefix: string, now: number = Date.now()): string {
-  return `${prefix}${now.toString(36)}`;
+  let n = Math.floor(now);
+  let letters = "";
+  do {
+    letters = String.fromCharCode(97 + (n % 26)) + letters;
+    n = Math.floor(n / 26);
+  } while (n > 0);
+  return `${prefix}${letters}`;
 }
 
 /** The note typed on the access alert of case `name` (case l. 193 of the spec). */
