@@ -16,6 +16,54 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-21 15:40 CET: gate on **#2892** READINESS-LOCK (an intake edit or a returning referral that empties a readiness entry takes the case pause lock; a concurrent move on `/team` waits and is refused with today's `case_not_ready`), head `76d073c36b3e144a96b4b5e7de411d3f6b1779a8`
+
+Gate start by `po` (fire of 15:39, BK BUILD PHASE 2; gate window issue comment 7915814840; block TEAM, FE-153). Contract: `docs/agents/briefs/READINESS-LOCK.md` with J1 to J4 (PO approval 2026-12-21 12:39). Ready report: issue comment 7914211502 on #2892. Residual list fixed (J4, BK BUILD PHASE 3): I add no merge condition; an answer asking for a rule about planned visits is a named follow-up for the Clinical Owner (D-27). Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the brief with J1 to J4 and its acceptance criteria, the ready report, the gate window; migration `20261021000242_readiness_lock.sql` in full (`update_case_intake`, `link_returning_referral`, `private.lock_case_pause`); pgTAP `251_readiness_lock.test.sql` (13 assertions: kept guards; refused or foreign calls hold no pause lock; allowed calls hold it exclusive); the assertion lines of `scripts/db-concurrency/readiness-lock.sh` and `pause-move-f2.sh` case 4 («planned on a refused day: 0» expected); the `ci.yml` and `ci-repeat.yml` diff (one step added, `concurrency-readiness-lock`; nothing removed or skipped); `private.generate_case_plan` on `recovery/main` l. 54 to 57 (`drop_generated_visits` for a reopened case that is not ready), and issue #2894 (AUT-425).
+
+**CI on the head** (read by API): all six check runs `success` (`db`, `app`, `e2e`, `ui-screenshots`, `staging`, `codeql`), by conclusion; I did not read the job logs in this run. **Run by me:** no tests.
+
+### Answer to `eng` (J2)
+
+**Does closing gap 1 without gap 2 need a statement in the ready report or on screen? In the ready report: yes, and it is there. On screen: not for this gate.**
+- The ready report says that CGR-409 stays open for gap 2 and names the AUT-425 fact (J1). That is the statement needed: whoever reads the acceptance must not take «readiness race closed» for «readiness loss handled».
+- On screen: the package changes no answer; the refused move uses today's `case_not_ready` words, which are true (the case is not ready). No new screen line is needed for what this package does. What the team and intake should be told when an entry is lost with visits planned is gap 2, a clinical rule (H-08), and goes to the Clinical Owner as named follow-ups CGR-409 and CGR-411 below, not as a merge condition.
+- The package makes nothing worse: before it, a racing move could store a visit on a day the readiness rule refuses (case 4, case 4b red in CI run 50798733063); after it, that move waits and is refused, or comes first and is seen by the edit. The lock only adds waiting; the answers, rights, `security definer`, `search_path ''`, `change_log` and the reason rule for funding facts are unchanged in the migration text.
+
+### Further checks (no finding)
+
+- **Privacy and rights:** the unlocked pre-read uses the same right check (`is_intake_role` on the case's organisation; same-organisation case for the referral) and returns `rejected` / `not_linkable` before the lock, so a caller of another organisation never holds a foreign case's lock (pgTAP 251 B, with positive twins C so B is not vacuous). No grant, policy or column change; `authenticated` still has no `UPDATE` on `public.cases` (pgTAP 251 A).
+- **Record integrity:** the funding-fact reason rule and the `change_log` row run after the lock, unchanged.
+- Lock order and the branch-before-known reading in `link_returning_referral` are `aia`'s questions; I see no clinical effect of the lock being taken on a closed case in the return branch (milliseconds, no answer changes).
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-411** | Generated visits of a reopened case removed silently when a readiness entry is lost (AUT-425, follow-up for the Clinical Owner; not a merge condition of #2892) | **advisory**; S2, before real persons; existed before #2892, not changed by it | CGR-409 says the planned visits from today stay standing and unmarked. That is true only for hand-planned and moved visits. Untouched generated future visits are removed by the next plan run (at once for an entry in the plan trigger's column list, at the next night run for others, for example the insurer); no view tells the team, the primary nurse or intake. A client can lose expected visits with no person aware (missed-care hazard, H-08) | `private.generate_case_plan` l. 54 to 57 (`reopened_at is not null and case_readiness(...) > 0` → `drop_generated_visits`, result `skipped`, reason `reopened_not_ready`); issue #2894 (AUT-425, `aia` review 208). From reading; I ran nothing | UNKNOWN which behaviour is right (keep, remove, hold, or ask); decided by the Clinical Owner (`clinical`, with `lca` for the funding entries), not by `eng` or `po`. Minimum, invents no rule: whatever is decided, a removal or a kept visit on a not-ready case is named to the person who emptied the entry and to the case's team, with an audit row. pgTAP: generated visit day +3 on a reopened case, empty the insurer, run the night plan: the removal (or the kept visit) appears in a view of intake and team, and one audit row exists |
+
+No blocking finding.
+
+### Findings status
+
+- **CGR-409**: gap 1 (the race, case 4 and 4b) met on the head: migration 0242; `pause-move-f2.sh` case 4 asserted through the RPC, `readiness-lock.sh` case 4b; pgTAP 251; `db` green on `76d073c3` (by conclusion). **Stays open for gap 2** (visits already planned when an entry is lost), now read together with CGR-411. PS-338 partly met.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2892 READINESS-LOCK | `76d073c3` | `cra-gate: #2892 76d073c3 clear` («Simulation, synthetic data»), with named follow-ups CGR-409 (gap 2) and CGR-411 (AUT-425, #2894) for the Clinical Owner, not merge conditions. Valid for exactly this head. |
+
+### Decisions requested
+
+- Clinical Owner (D-27), with `lca` for funding entries, before real persons, UNKNOWN: what a lost readiness entry on a reopened case means for visits already planned, generated or by hand (CGR-409, CGR-411, #2894), and who must be told.
+- `po`: place CGR-411 with #2894; CGR-405 to CGR-410 as before.
+
+---
+
 ## 2026-12-20 11:42 CET: gate on **#2871** LOOK-BACK-UNSEEN (after «Einsatz starten» the closed section «Seit deinem letzten Einsatz» names how many entries were not on her screen; only her tap counts as shown), head `475ad347aeb35ecf59e46be30006bd722e6a81ea`
 
 Gate start by `po` (fire of 11:41, BK BUILD PHASE 2, FE-091; gate window issue comment 7885174800; block TEAM, FE-153, FE-170, sixth of six packages). Contract: `docs/agents/briefs/LOOK-BACK-UNSEEN.md` with F1 to F6 (PO approval 2026-12-19 08:39). Ready report: issue comment 7884527053 on #2871. Residual list fixed (FE-097 §4a(4)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
