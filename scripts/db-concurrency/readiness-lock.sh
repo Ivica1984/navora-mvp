@@ -32,6 +32,7 @@ clear_case() {
   psql_q <<SQL
 set session_replication_role = replica;
 delete from public.referral_links where organization_id = '$ORG';
+delete from public.matching_requests where organization_id = '$ORG';   -- opened by the intake edit when the case is ready
 delete from public.partner_requests where organization_id = '$ORG';
 delete from public.visit_plan_changes where case_id = '$C';
 delete from public.visit_status_notes where organization_id = '$ORG';
@@ -49,6 +50,8 @@ set session_replication_role = replica;
 delete from public.team_memberships where team_id = '$T';
 delete from public.teams where id = '$T';
 delete from public.organization_memberships where organization_id = '$ORG';
+delete from public.region_legacy_values where organization_id = '$ORG';   -- written by the region triggers of the fixture
+delete from public.regions where organization_id = '$ORG';
 delete from public.organizations where id = '$ORG';
 delete from auth.users where id in ('$M', '$I');
 delete from public.audit_events where occurred_at >= timestamptz '$START' and (organization_id = '$ORG' or actor_id in ('$M', '$I'));
