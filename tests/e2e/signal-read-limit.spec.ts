@@ -138,8 +138,12 @@ test.describe("SIGNAL-READ-LIMIT: a signal read without an answer is given up at
     const before = (await runLine.count()) === 0 ? null : await runLine.getAttribute("data-state");
     const dead = await line(page, RUN_STATE_PATH);
     dead.set("hold");
+    // SIGNAL-RETRY-FOCUS (scope 3): the banner's own read of tick 1 is answered before tick 2, so tick 2 cannot drop it
+    // and flip the banner while the focus is moved below (the race of the one red on `8fabcb77`).
+    const bannerAnswered = page.waitForResponse((r) => new URL(r.url()).pathname === SIGNALS_PATH, { timeout: 10_000 });
     await tick(page);
     await expect.poll(dead.asked).toBe(1);
+    await bannerAnswered;
     await expect(unknown, "one interval without an answer is not yet unknown").toHaveCount(0);
     await tick(page);
     await expect(unknown, "CGR-403: an empty line never stands for a read that hangs").toBeVisible({ timeout: 5_000 });
