@@ -1464,6 +1464,21 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** a test that keeps a guard asserts where the guard runs, not only that its name appears. The same holds for a later agent's stop rule or confirmation check: the test proves that the check runs before the effect.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**A lock where the order already holds (`aia` 2026-12-20 20:19, review 205):**
+- **Read:** ADR-285 draft (READINESS-LOCK, #2884). Readiness is read from the case row, which the intake edit, `plan_visit` and `generate_case_plan` already lock first; the night run plans many cases in one transaction. AUT-422 (medium): lock only the paths without the row lock, prove the others with two-session cases. From the code, readiness gates planning and moves only for reopened cases (scope for CGR-409 and AUT-418).
+- **Control consequence:** before a new lock or check is added to every command, a two-session test shows which paths are already serialised; the lock goes only where the test is red. A later agent that writes plans in a batch is checked the same way: its stop rule and its locks are proven in the batch, not per call.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**Correct one's own finding in the open (`aia` 2026-12-21 02:20, review 206):**
+- **Read:** ADR-285 amendment (#2884 `77b7449e`). `eng` showed that the night run commits per case, so one part of AUT-422 was wrong; the rest was taken up, and the design now locks only the move. AUT-423 (low): `link_returning_referral` can take the pause lock without a second read, after its request row and before its case row.
+- **Control consequence:** a review finding carries the code line it rests on, so the answering role can check it in one read; a finding shown wrong is withdrawn in the next review, not left standing. The same holds for a later agent's explanation: each statement names its source, and a confirmer's correction is recorded against that source.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
+**Prove absence by the cause, not by a wait (`aia` 2026-12-21 08:18, review 207):**
+- **Read:** second ADR-285 amendment (#2884 `91804178`). The organisation is checked before the exclusive pause lock, as `extend_pause` already does; the lock's stated invariant is rewritten to match the code. AUT-424 (low): the permission case («no lock of another organisation is taken») is one pgTAP check on `pg_locks` in one session, not a second session that waits to see nothing happen.
+- **Control consequence:** a test that something does not happen asserts the missing cause directly (no lock held, no row written, no call made) instead of waiting for a timeout. The same holds for a later agent's stop rule: the test shows the suggestion was not stored, not that nothing appeared within a time.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1670,3 +1685,6 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-20 08:18 | `aia` | §12: added the control «one rule, both teams: no hand-over through a central role» (AUT-420). No agent added or removed |
 | 2026-12-20 11:42 | `aia` | §12: the AUT-419 control «a read that grows with history» extended to `field_look_back_seen` (LOOK-BACK-UNSEEN F4 gate). No agent added or removed |
 | 2026-12-20 17:42 | `aia` | §12: added the control «a guard held by text is not held by order» (AUT-421, AUT-415 gate). No agent added or removed |
+| 2026-12-20 20:19 | `aia` | §12: added the control «a lock where the order already holds» (AUT-422, ADR-285 draft). No agent added or removed |
+| 2026-12-21 02:20 | `aia` | §12: added the control «correct one's own finding in the open» (AUT-422 correction, AUT-423). No agent added or removed |
+| 2026-12-21 08:18 | `aia` | §12: added the control «prove absence by the cause, not by a wait» (AUT-424, ADR-285 amendment). No agent added or removed |
