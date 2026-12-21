@@ -39,6 +39,16 @@ begin
     perform private.end_command('rejected');
     return jsonb_build_object('result', 'rejected');
   end if;
+  -- READINESS-LOCK (ADR-285, CGR-409 gap 1): resuming applies p_facts and may empty a readiness entry, so the earlier
+  -- case's pause lock (exclusive) is taken before its row, like extend_pause and close_case. Unlocked pre-read first:
+  -- a case of another organisation is never locked (AUT-424). Taken before the branch is known, so a concurrent
+  -- pause_case can not turn the case into a resumable one without this command waiting; the new case takes none.
+  perform 1 from public.cases where id = p_case_id and organization_id = req.organization_id;
+  if not found then
+    perform private.end_command('not_linkable');
+    return jsonb_build_object('result', 'not_linkable');
+  end if;
+  perform private.lock_case_pause(p_case_id, true);
   select * into prev from public.cases where id = p_case_id and organization_id = req.organization_id for update;
   v_kind := case when found then private.linkable_kind(prev.id, req.organization_id) end;
   if v_kind is null then

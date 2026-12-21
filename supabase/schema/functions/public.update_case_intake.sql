@@ -27,6 +27,17 @@ begin
     return jsonb_build_object('result', 'duplicate', 'case_id', p_case_id);
   end if;
 
+  -- READINESS-LOCK (ADR-285, CGR-409 gap 1): an edit may empty a readiness entry, so it takes the case pause lock
+  -- (exclusive) before the case row, like pause_case, extend_pause and close_case; a move of one of the case's visits
+  -- (reschedule_visit, shared) then waits and reads the new readiness, or comes first and is seen by this edit.
+  -- Unlocked pre-read first: a caller without the intake right on this case never holds its lock (AUT-424).
+  select * into c from public.cases where id = p_case_id;
+  if not found or not private.is_intake_role(c.organization_id) then
+    perform private.end_command('rejected');
+    return jsonb_build_object('result', 'rejected');
+  end if;
+  perform private.lock_case_pause(c.id, true);
+
   select * into c from public.cases where id = p_case_id for update;
   if not found or not private.is_intake_role(c.organization_id) then
     perform private.end_command('rejected');
