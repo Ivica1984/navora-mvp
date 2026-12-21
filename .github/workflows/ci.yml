@@ -215,8 +215,10 @@ jobs:
           # PAUSE-MOVE-F1 (CGR-391, migration 0237): a case is closed while one of its visits is moved to today, both orders; no planned visit stays.
           scripts/ci-step.sh concurrency-pause-move-f1 scripts/db-concurrency/pause-move-f1.sh
           # PAUSE-MOVE-F2 (CGR-393, migration 0239, ADR-281): a new end of the pause or intake adding an entry, crossing a move after the end of a
-          # reopened case that is not ready; the named window (intake empties an entry) is printed, not hidden.
+          # reopened case that is not ready; intake emptying an entry is asserted since READINESS-LOCK (ADR-285).
           scripts/ci-step.sh concurrency-pause-move-f2 scripts/db-concurrency/pause-move-f2.sh
+          # READINESS-LOCK (ADR-285, CGR-409 gap 1): a returning referral that resumes a case and empties an entry, crossing a move; the move waits.
+          scripts/ci-step.sh concurrency-readiness-lock scripts/db-concurrency/readiness-lock.sh
           # TEAM-AUTOPLAN-1 R2-L1 (ADR-249 amendment, migration 0210): a care plan save (PLAN2) racing a reschedule of a later visit.
           scripts/ci-step.sh concurrency-plan2-lock-order scripts/db-concurrency/plan2-member-lock-order.sh
           # TEAM-AUTOPLAN-1 R3 (ADR-249 (6), migration 0211): the night mode of the PLAN3 writer racing a member's request for the same team and day.

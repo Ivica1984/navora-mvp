@@ -8,11 +8,13 @@
 #   Case 3, entries added first: intake fills the missing entry (uncommitted) when she moves. The readiness writes take no
 #           lock of the pause, so the move reads the committed state, «not ready», and is refused (case_not_ready): the safe
 #           side.
-#   Case 4, the named window (ADR-281): the case is ready; intake empties an entry (uncommitted) when she moves. The move
-#           reads the committed state, «ready», and is stored, so the visit stands after the end on a case that is not ready
-#           once intake commits. The same window exists for an active case since PAUSE-MOVE-F1. It is printed with its
-#           outcome as evidence for the ready report and ADR-281 and does not fail the run (no lock outside this package,
-#           brief); only an error, a deadlock or an outcome other than «stored» or «refused» fails it.
+#   Case 4, the window of ADR-281, closed by READINESS-LOCK (ADR-285, CGR-409 gap 1): the case is ready; intake empties
+#           an entry through public.update_case_intake (uncommitted) when she moves. The edit now takes the pause lock
+#           (exclusive), so the move waits and is refused (case_not_ready). Before READINESS-LOCK the move read «ready» and
+#           was stored, so the visit stood after the end on a case that is not ready: that outcome now fails the run.
+#   Case 4r, the other order: the move comes first (stored, the case is ready), the edit waits for it and is stored; the
+#           visit then stands on a day the case refuses. That is gap 2 of CGR-409 (OPEN, Clinical Owner), not checked here.
+#   Cases 4 and 4r use scripts/db-concurrency/lib-hold.sh: no timing guess (the first session holds until it sees the second).
 # Invariant after cases 1 to 3: no planned visit of the case on a day the case refuses (inside the pause, or after it while
 # not ready); no deadlock. Usage: DB_URL=... pause-move-f2.sh
 set -euo pipefail
@@ -22,6 +24,10 @@ M=b2480000-0000-4000-a000-000000000001
 T=b2480000-0000-4000-a000-000000000011
 C=b2480000-0000-4000-c000-000000000001
 V1=b2480000-0000-4000-e000-000000000001
+I=b2480000-0000-4000-a000-000000000002   # intake (admin) member, READINESS-LOCK
+HOLD_MEMBER=$M; HOLD_INTAKE=$I
+# shellcheck source=lib-hold.sh
+. "$(dirname "$0")/lib-hold.sh"
 psql_q() { psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 "$@"; }
 q() { psql "$DB_URL" -X -At -v ON_ERROR_STOP=1 -c "$1"; }
 START=$(q "select clock_timestamp()")
@@ -34,13 +40,15 @@ delete from public.visit_plan_changes where case_id = '$C';
 delete from public.visit_status_notes where organization_id = '$ORG';
 delete from public.care_visits where case_id = '$C';
 delete from public.case_lifecycle_events where case_id = '$C';
+delete from public.change_log where entity_id = '$C';
+delete from public.case_tasks where case_id = '$C';
 delete from public.cases where id = '$C';
 delete from public.team_memberships where team_id = '$T';
 delete from public.teams where id = '$T';
 delete from public.organization_memberships where organization_id = '$ORG';
 delete from public.organizations where id = '$ORG';
-delete from auth.users where id = '$M';
-delete from public.audit_events where occurred_at >= timestamptz '$START' and (organization_id = '$ORG' or actor_id = '$M');
+delete from auth.users where id in ('$M', '$I');
+delete from public.audit_events where occurred_at >= timestamptz '$START' and (organization_id = '$ORG' or actor_id in ('$M', '$I'));
 SQL
 }
 trap 'cleanup; rm -rf "$tmp"' EXIT
@@ -49,7 +57,9 @@ cleanup
 psql_q <<SQL
 insert into public.organizations (id, name) values ('$ORG', 'Synth Org PAUSE-MOVE-F2');
 insert into auth.users (id, aud, role, email) values ('$M', 'authenticated', 'authenticated', 'pause-move-f2.fixture@navora.test');
+insert into auth.users (id, aud, role, email) values ('$I', 'authenticated', 'authenticated', 'pause-move-f2.intake@navora.test');
 insert into public.organization_memberships (organization_id, user_id, role) values ('$ORG', '$M', 'nurse');
+insert into public.organization_memberships (organization_id, user_id, role) values ('$ORG', '$I', 'admin');
 insert into public.teams (organization_id, id, name, region, status) values ('$ORG', '$T', 'Synth Team PAUSE-MOVE-F2', 'Basel', 'active');
 insert into public.team_memberships (team_id, user_id, qualification) values ('$T', '$M', 'registered_nurse');
 SQL
@@ -72,6 +82,8 @@ delete from public.visit_plan_changes where case_id = '$C';
 delete from public.visit_status_notes where organization_id = '$ORG';
 delete from public.care_visits where case_id = '$C';
 delete from public.case_lifecycle_events where case_id = '$C';
+delete from public.change_log where entity_id = '$C';
+delete from public.case_tasks where case_id = '$C';
 delete from public.cases where id = '$C';
 SQL
   psql_q <<SQL
@@ -131,14 +143,18 @@ fixture null; check "case 1 (new end of the pause, then a move after the old end
 fixture null; check "case 2 (move after the end, then a new end)" "$(both "$(move)" member "$(extend)" member)" "case_not_ready | ok"
 fixture null; check "case 3 (intake adds the missing entry, then a move after the end)" "$(both "$(fill)" intake "$(move)" member)" "filled | case_not_ready"
 
+# READINESS-LOCK: the edit through the RPC as the intake member, emptying the insurer.
+edit() { echo "select public.update_case_intake('$C', '{\"insurer_name\": \"\"}'::jsonb, gen_random_uuid(), 'Synthetischer Grund') ->> 'result'"; }
+
 fixture "'Synth Kasse'"
-got=$(both "$(empty)" intake "$(move)" member)
-case "$got" in
-  "emptied | stored")
-    echo "# case 4 (named window, ADR-281): intake empties an entry, then a move after the end: «$got»; the visit stands on day +3, planned on a refused day: $(refused_days)" ;;
-  "emptied | case_not_ready")
-    echo "# case 4 (named window, ADR-281): «$got»; the move waited for intake, the window did not open in this run" ;;
-  *)
-    echo "not ok - case 4 (named window): «$got»"; fail=1 ;;
-esac
+check "case 4 (intake empties an entry through update_case_intake, then a move after the end)" \
+      "$(hold_both "$(edit)" intake "$(move)" member pmf2_c4)" "ok | case_not_ready"
+
+fixture "'Synth Kasse'"
+got=$(hold_both "$(move)" member "$(edit)" intake pmf2_c4r)
+if [ "$got" = "stored | ok" ]; then
+  echo "ok - case 4r (move first, then the edit): $got (the visit stands on day +3: gap 2 of CGR-409, OPEN)"
+else
+  echo "not ok - case 4r (move first, then the edit): got «$got», expected «stored | ok»"; fail=1
+fi
 exit $fail
