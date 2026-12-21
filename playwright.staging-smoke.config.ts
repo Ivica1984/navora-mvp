@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { smokeGlobalTimeout } from "./tests/staging-smoke/go-on";
 import { stagingTarget } from "./tests/staging-smoke/target";
 
 // ADR-205: the founder's click paths against the real staging app (navora-staging), started by hand
@@ -20,6 +21,10 @@ export default defineConfig({
     : "list",
   outputDir: "test-results/staging-smoke",
   timeout: 180_000,
+  // SMK-GO-ON: the ledger of which path passed, failed or did not run, fresh per invocation (tests/staging-smoke/go-on.ts),
+  // and the end of the click paths at the job's own limit (SMOKE_PATHS_DEADLINE_MS from the workflow; none locally).
+  globalSetup: "./tests/staging-smoke/go-on-setup.ts",
+  globalTimeout: smokeGlobalTimeout(process.env, Date.now()),
   expect: { timeout: 20_000 },
   use: {
     baseURL: stagingTarget(process.env),

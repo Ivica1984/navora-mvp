@@ -192,6 +192,12 @@ jobs:
       contents: read
       actions: read       # read the `ci` run and its `staging` job on the merge commit
     steps:
+      # SMK-GO-ON: after a red path the others go on, so the paths can take longer than before. They stop at this job's
+      # own limit (90 = timeout-minutes above, which does not grow) less 180 s for the steps after them: Playwright's
+      # globalTimeout (playwright.staging-smoke.config.ts) ends the run red and names every path that did not run.
+      # First step, so the clock starts with the job. tests/unit/smk-go-on.test.ts holds 90 to timeout-minutes.
+      - name: Deadline of the click paths (job limit less 180 s for the steps after them)
+        run: echo "SMOKE_PATHS_DEADLINE_MS=$(( ( $(date +%s) + 90 * 60 - 180 ) * 1000 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
@@ -283,6 +289,10 @@ jobs:
           STAGING_SMOKE_PW_OPSBS: ${{ secrets.STAGING_SMOKE_PW_OPSBS }}
           STAGING_SMOKE_PW_ASSISTBS: ${{ secrets.STAGING_SMOKE_PW_ASSISTBS }}
         run: npx playwright test --config playwright.staging-smoke.config.ts ${GREP:+--grep "$GREP"} ${GREP_INVERT:+--grep-invert "$GREP_INVERT"}
+      # SMK-GO-ON: log only, by path: held back because a needed path failed, stopped at the job limit, never started.
+      - name: Paths not run or not finished (log only)
+        if: always() && (steps.paths.outcome == 'success' || steps.paths.outcome == 'failure')
+        run: node scripts/staging-smoke-go-on.mjs test-results/staging-smoke-ledger/paths.jsonl test-results/staging-smoke-report/report.json
       # ORDER-F1 (c) (STG-SMOKE-1-F1): on red, the screenshot of each failed test, so the cause of a red last step can be
       # read. PNG files only (a browser masks a password field); never a trace, a video or error-context.md, which may
       # hold typed field values (playwright.staging-smoke.config.ts). Uploaded before a rerun, which clears the folder.
@@ -328,6 +338,9 @@ jobs:
           STAGING_SMOKE_PW_OPSBS: ${{ secrets.STAGING_SMOKE_PW_OPSBS }}
           STAGING_SMOKE_PW_ASSISTBS: ${{ secrets.STAGING_SMOKE_PW_ASSISTBS }}
         run: npx playwright test --config playwright.staging-smoke.config.ts --last-failed ${GREP:+--grep "$GREP"} ${GREP_INVERT:+--grep-invert "$GREP_INVERT"}
+      - name: Rerun paths not run or not finished (log only)
+        if: always() && (steps.rerun.outcome == 'success' || steps.rerun.outcome == 'failure')
+        run: node scripts/staging-smoke-go-on.mjs test-results/staging-smoke-ledger/paths.jsonl test-results/staging-smoke-report/report.json
       - name: Screenshots of the failed rerun
         if: steps.rerun.outcome == 'failure'
         uses: actions/upload-artifact@v4
