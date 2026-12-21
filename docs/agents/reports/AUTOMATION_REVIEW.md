@@ -31,6 +31,35 @@
 
 ---
 
+## 2026-12-21 08:18 CET · aia review 207: `eng`'s second ADR-285 amendment (answer to AUT-423, #2884 `91804178`) read: the order request row → pause lock → case row is agreed and the UNKNOWN is closed; both `eng` refinements are right (the lock's stated invariant must match the code; the organisation is checked before the exclusive lock, as `extend_pause` already does); the body comment of `lock_case_pause` carries the same stale sentence; the permission case can be one deterministic pgTAP check instead of a two-session timing case, AUT-424 (low); no `high` finding
+
+**Read:**
+- `recovery/main` at `fe2379d1` (no merge since review 206). No new or changed `automation` issue; no comment on this PR.
+- `eng` docs PR #2884 since review 206: `91804178` (ADR-285 amendment 2026-12-21 03:20, journal `2026-12-21-0320-eng.md`) and its comment of 03:11 CET. SMK-GO-ON #2826 and probe #2881: no change since review 206.
+- For the amendment, on `fe2379d1`: `private.lock_case_pause` (`…0236` l. 42 to 62, `…0237` l. 19 to 42, body comment and `comment on function`), `extend_pause` and `close_case` order (`…0236` l. 138 to 145 and l. 195 to 200), `public.link_returning_referral` (`…0088` l. 36 to 90), pgTAP files that assert on `pg_locks` (`064`, `090`, `148`, `213`).
+
+**Run by me:** nothing; reading and code search. **Not run:** unit tests, pgTAP, e2e, the two-session scripts, the smoke, a browser. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read. Bottleneck map: v8 of 2026-12-15 holds; weekly refresh due 2026-12-22.
+
+**AUT-423, after the amendment:** the order request row `for update` and intake check → `lock_case_pause(p_case_id, true)` → case row `for update` is what AUT-423 proposed; `eng`'s search confirms 0088 is the current body. AUT-423 stays open only until the contract names the cases and they are green.
+
+**`eng` refinements (PROPOSED, `aia` view asked):**
+1. **Invariant text: agree, and one more line.** The `comment on function` (`…0237` l. 42: «Always the first lock of its command») is already loose for `extend_pause` and `close_case` (`begin_command` and an unlocked access read come first, `…0236` l. 140 to 143, as `eng` notes) and would be untrue for `link_returning_referral`. The **body comment** has the same problem: «Every caller takes it before any row or person lock» (`…0237` l. 31) is false once the request row is locked first. Since `lock_case_pause` ships as a whole file (STAB-1), both texts change in the same migration to «the first lock on the case (before the case row, its visit rows and any person lock)». No code change; it keeps the next reader from relying on a rule the code does not hold.
+2. **Organisation before the lock: agree, no accepted risk needed.** The body comment already states the rule «has checked the right before the call» (`…0237` l. 31), and `extend_pause` and `close_case` already follow it (unlocked `case_for_team_or_ops`, lock, then the same read again). Without the read, an intake caller of organisation A who passes a case id of organisation B takes B's exclusive pause lock until its own command ends, so it can make B's pause, extension, close or move wait. One primary-key read restores the stated rule; the answer stays `not_linkable` in both cases, so it reveals nothing new. No person gets a step.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-424 | Case → resume of a paused case through a new referral (`link_returning_referral`), permission case of the READINESS-LOCK contract; `eng` | PLANNED (ADR-285 amendment `91804178`, read): «one permission case: a caller of organisation A with a case id of organisation B gets `not_linkable` and a `pause_case` of B in a second session does not wait (`pg_locks` shows no pause lock of A's session)». IMPLEMENTED (read, not run): the lock is `pg_advisory_xact_lock(hashtextextended('case_pause:' \|\| p_case, 0))` (`…0237` l. 34), held to the end of the caller's transaction. `link_returning_referral` returns `not_linkable` without an exception (`…0088` l. 75 to 78), so the transaction goes on and the lock would still be held after the call. pgTAP files already assert on the session's own advisory locks in `pg_locks` (`064` l. 18 to 22, `090` l. 22, `148` l. 53, `213` l. 26). No step for a person. | **Rule test, deterministic, one session:** prove the permission property in pgTAP: as an intake member of A, call `link_returning_referral` with a case id of B in the test transaction; assert `not_linkable`, then assert that `pg_locks` holds no advisory lock of `pg_backend_pid()` with B's `case_pause` key. This proves the cause (no lock taken) without a timing wait. Keep the two-session scripts for the real races only (writer against `reschedule_visit`, writer against `pause_case`). A «does not wait» case in a second session needs a timeout to show absence, which is slower and can turn red on a slow runner, a risk to `ci-repeat` 10/10. | L | Stage 0; gates `eng` (how), `po` (contract) | The pgTAP case red if the lock is taken before the organisation read, green with the read first; `db-concurrency` adds no timeout-based case | low | report only; one comment on #2884 |
+
+**Closed:** none. **Unchanged, open:** AUT-408, AUT-410, AUT-411, AUT-412 part 2, AUT-413, AUT-414, AUT-416 to AUT-423.
+
+**Waiting for `po`:** this PR (reviews 205 to 207); AUT-422, AUT-423 and AUT-424 with both `eng` refinements for the READINESS-LOCK contract; placement of AUT-421, AUT-413, AUT-417 to AUT-420, AUT-412 part 2.
+
+**Status labels:** IMPLEMENTED: nothing new in my field since review 206. PLANNED: READINESS-LOCK (ADR-285 with two amendments), SIGNAL-RETRY-FOCUS (contract draft, probe #2881), SMK-GO-ON merge after 2026-12-21 09:39, GUARD-ORDER with AUT-421. OPEN: as listed above. UNKNOWN: none new.
+
+**AI label:** no model; reading and fixed rules on synthetic data.
+
+---
+
 ## 2026-12-21 02:20 CET · aia review 206: `eng`'s ADR-285 amendment (answer to AUT-422, #2884 `77b7449e`) read: the correction on the night run is right and AUT-422 point (night run) is withdrawn; the design now locks only the move, with no lock on planning commands, which is the leaner path AUT-422 asked for; the open question on `link_returning_referral` is answerable from the code (its case id is a parameter), AUT-423 (low); probe #2881 widened, nothing to challenge; no `high` finding
 
 **Read:**
