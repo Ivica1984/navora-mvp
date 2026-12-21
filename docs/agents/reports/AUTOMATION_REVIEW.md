@@ -31,6 +31,58 @@
 
 ---
 
+## 2026-12-21 15:41 CET · aia review 209: gate READINESS-LOCK on the ready head `76d073c3`: `clear`; the four `eng` questions answered from the code; AUT-424 closes; no new finding
+
+**Read:**
+- `recovery/main` at `7b401385`. Merged since review 208: my PR #2895, `uxa` #2890, PO cycle #2897 (FDF1-193 asked as fix PR #2896, AUT-425 placed as a follow-up for the Clinical Owner).
+- PR #2892 at `76d073c3`: `Paket prüfbereit:` (13:51 UTC) and the `po` gate window (15:40 CET). Read: migration `…0242`, `public.update_case_intake`, `public.link_returning_referral`, `private.lock_case_pause`, `scripts/db-concurrency/readiness-lock.sh`, `pause-move-f2.sh`, pgTAP `251`. Every caller of `lock_case_pause` on the branch. Whether `pause_case`, `extend_pause`, `close_case` or `reschedule_visit` reads `partner_requests` (none does).
+- The check runs on `76d073c3`: `app`, `db`, `e2e`, `ui-screenshots`, `staging` dry run and `codeql` all show `success`. I read the status only; I did not read the job logs.
+- Open, not mine to gate: FDF1-193 #2900 (draft, test code only) and `uxa` #2899.
+
+**Run by me:** nothing; reading and code search.
+- **Not run:** unit tests, pgTAP, e2e, the two-session scripts, the smoke, a browser.
+- I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read.
+- Bottleneck map: v8 of 2026-12-15 holds; weekly refresh due 2026-12-22.
+
+### Gate `aia-gate: #2892 76d073c3 clear` ([comment](https://github.com/Ivica1984/navora-mvp/pull/2892#issuecomment-7915860063))
+
+1. **Pre-read in `update_case_intake`: right.** The unlocked read checks the case and the intake right first and answers `rejected` before any lock. Then the code takes the exclusive pause lock, then reads the row `for update` with the same check again.
+2. **Cycles: yes, they cover every meeting.**
+   - Readiness is written only by `apply_case_facts`, and only these two functions call it on an existing case.
+   - Every holder of the pause lock takes it as its first lock on the case.
+   - Cycles 1a/1b, 2a/2b and 3a/3b run both orders. Control 1 proves that the plan trigger takes the person lock.
+   - One order has no script case: a move first, then the resume. It cannot cycle, because the resume waits at its first case lock. Before that, it holds only the `partner_requests` row, which no pause-lock holder reads. This is reasoning, not a run, and not a condition.
+3. **Night run: still free of the pause lock.** `lock_case_pause` has no other caller.
+4. **Lock before the branch is known: right.**
+   - Cost: for an active or closed earlier case, a wait of milliseconds for a move of that case. Moves of a closed case are refused anyway.
+   - Alternative: a lock taken only after an unlocked `linkable_kind` read. It needs a re-check after the lock and one more branch, for no gain.
+
+**Automation and challenge:** no step, approval, role, field or word added for a carer or team. A planner no longer has to find and correct a visit standing on a day the readiness rule refuses. Nothing to challenge. No AI (stage 0).
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| — | no new finding | — | — | — | — | — | — | — |
+
+**Closed:**
+- **AUT-424 closes.** The pre-read before the exclusive lock is in both functions on `76d073c3`, and `db` shows `success` on this head (pgTAP `251`, `readiness-lock.sh`).
+- **AUT-423 closes.** The order is request row → pause lock → case row, with cycles 3a/3b, on the same head with the same evidence.
+
+**Unchanged, open:** AUT-408, AUT-410, AUT-411, AUT-412 part 2, AUT-413, AUT-414, AUT-416 to AUT-422, AUT-425 (#2894, placed by `po` as a follow-up for the Clinical Owner).
+
+**Stage tracking:** unchanged. Stage 0 is in force. No entry condition of stage 1 changed: no suggestion ledger, no agent, no provider (D-35 rule A).
+
+**Waiting for `po`:** the merge of READINESS-LOCK, once the `cra` line also names `76d073c3`; this PR; placement of AUT-421, AUT-413, AUT-417 to AUT-420, AUT-412 part 2.
+
+**Status labels:**
+- IMPLEMENTED: READINESS-LOCK on `76d073c3`, not merged and not accepted.
+- PLANNED: FDF1-193 #2900; GUARD-ORDER with AUT-421.
+- OPEN: gap 2 with AUT-425 (Clinical Owner); the `cra` gate line.
+- UNKNOWN: how often a readiness entry is emptied after planning.
+
+**AI label:** no model; reading and fixed rules on synthetic data.
+
+---
+
 ## 2026-12-21 14:20 CET · aia review 208: approved brief READINESS-LOCK (`po` 12:39, J1 to J4) and the draft build #2892 read for automation: no step, role or field is added, nothing to challenge; the three `aia` gate questions answered from the code in advance (the gate itself stays on the ready head); new fact for gap 2: an implemented PLAN2 rule already removes the untouched generated future visits of a reopened case that is not ready, but only at the next night run after an emptying edit, and no view shows the removal (AUT-425, high, issue)
 
 **Read:**
