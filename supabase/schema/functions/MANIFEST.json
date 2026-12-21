@@ -2241,6 +2241,31 @@
         "not h.after_start",
         "private.handover_entries("
       ]
+    },
+    {
+      "name": "private.apply_case_facts",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''"
+      ]
+    },
+    {
+      "name": "public.update_case_intake",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "begin_command(",
+        "private.apply_case_facts("
+      ]
+    },
+    {
+      "name": "public.link_returning_referral",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "begin_command(",
+        "private.apply_case_facts("
+      ]
     }
   ]
 }
