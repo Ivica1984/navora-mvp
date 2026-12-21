@@ -63,6 +63,18 @@ async function staleWithFocus(page: Page) {
   return { signals, notice };
 }
 
+/** What the S-1 area shows while the read is current: the hidden empty marker, the open and the taken signals. The rows
+ *  depend on what earlier specs of the same serial run did with this seed account (a taken «Klientin öffnet nicht», for
+ *  example), so the case compares the area with its own state before the notice instead of assuming «no signals». */
+async function s1Area(page: Page) {
+  return {
+    section: await page.getByTestId("safety-signals").count(),
+    empty: await page.getByTestId("safety-signals-empty").count(),
+    open: await page.getByTestId("safety-signal").count(),
+    taken: await page.getByTestId("safety-signal-taken").count(),
+  };
+}
+
 const bodyHasFocus = (page: Page) => page.evaluate(() => document.activeElement === document.body || document.activeElement === null);
 
 test.describe("UXR-505: after a successful «Erneut laden» the focus lands on a named place, not on the page (390 px, keyboard)", () => {
@@ -71,6 +83,7 @@ test.describe("UXR-505: after a successful «Erneut laden» the focus lands on a
     await signIn(page, /\/field$/);
     await expect(page.getByRole("navigation", { name: "Tag wechseln" })).toBeVisible();
     await hydrated(page);
+    const before = await s1Area(page);
     const { signals, notice } = await staleWithFocus(page);
 
     signals.set("pass");
@@ -88,7 +101,7 @@ test.describe("UXR-505: after a successful «Erneut laden» the focus lands on a
     await page.keyboard.press("Tab");
     expect(await bodyHasFocus(page), "Tab reaches a control of the page").toBe(false);
     await expect(again, "the line goes once her focus leaves it").toHaveCount(0);
-    await expect(page.getByTestId("safety-signals-empty"), "S-1 marker as before: current, nothing open").toHaveCount(1);
+    await expect.poll(() => s1Area(page), { message: "S-1 area as before the notice (section, empty marker, open and taken rows)", timeout: 5_000 }).toEqual(before);
   });
 
   test("/team: same, with the run line in the section; the line stands in the notice's place", async ({ page }) => {
