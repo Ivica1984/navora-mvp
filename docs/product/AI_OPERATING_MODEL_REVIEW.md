@@ -1694,3 +1694,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-21 02:20 | `aia` | §12: added the control «correct one's own finding in the open» (AUT-422 correction, AUT-423). No agent added or removed |
 | 2026-12-21 08:18 | `aia` | §12: added the control «prove absence by the cause, not by a wait» (AUT-424, ADR-285 amendment). No agent added or removed |
 | 2026-12-21 14:20 | `aia` | §12: added the control «a rule that acts late must be seen when it acts» (AUT-425, READINESS-LOCK review). No agent added or removed |
+| 2026-12-21 14:53 | `aia` | Review 209 (READINESS-LOCK ready head, question 4 answered in advance). No agent, stage or control changed |

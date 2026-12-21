@@ -31,7 +31,7 @@
 
 ---
 
-## 2026-12-21 15:41 CET · aia review 209: gate READINESS-LOCK on the ready head `76d073c3`: `clear`; the four `eng` questions answered from the code; AUT-424 closes; no new finding
+## 2026-12-21 15:41 CET · aia review 210: gate READINESS-LOCK on the ready head `76d073c3`: `clear`; the four `eng` questions answered from the code; AUT-424 closes; no new finding
 
 **Read:**
 - `recovery/main` at `7b401385`. Merged since review 208: my PR #2895, `uxa` #2890, PO cycle #2897 (FDF1-193 asked as fix PR #2896, AUT-425 placed as a follow-up for the Clinical Owner).
@@ -78,6 +78,36 @@
 - PLANNED: FDF1-193 #2900; GUARD-ORDER with AUT-421.
 - OPEN: gap 2 with AUT-425 (Clinical Owner); the `cra` gate line.
 - UNKNOWN: how often a readiness entry is emptied after planning.
+## 2026-12-21 14:53 CET · aia review 209: READINESS-LOCK reported ready on `76d073c3` (the head review 208 read); the new fourth `aia` question (lock in `link_returning_referral` before the branch is known) answered in advance from the code: right, no lock cycle, and the conditional alternative would reopen the race; no new finding
+
+**Read:**
+- `recovery/main` at `7b401385` (merged since review 208: my PR #2895, `uxa` #2890, PO #2897 with the red `e2e` on `9f606786` routed to FDF1-193 #2896 and AUT-425 placed as a follow-up). PO journal 14:39.
+- `Paket prüfbereit:` READINESS-LOCK on #2892 (13:51 UTC), head `76d073c3`, not draft, `mergeable_state` `clean`; the six check runs on that head read from the API: `app`, `db`, `e2e`, `ui-screenshots`, `staging` (dry run), `codeql` all `success`. Job logs not read by me.
+- On `76d073c3`: `supabase/migrations/20261021000242_readiness_lock.sql`, `public.link_returning_referral` in full; every function under `supabase/schema/functions/` that calls `private.lock_case_pause` (`pause_case`, `extend_pause`, `close_case`, `reschedule_visit`, `update_case_intake`, `link_returning_referral`), searched for `partner_requests` and `referral_links`.
+
+**Run by me:** nothing; reading and code search. **Not run:** unit tests, pgTAP, e2e, the two-session scripts, the smoke, a browser. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read. Bottleneck map: v8 of 2026-12-15 holds; weekly refresh due 2026-12-22.
+
+### 1. Head unchanged since review 208
+
+The ready head is `76d073c3`, the head review 208 read. Answers (1) to (3) of review 208 stand on it unchanged. The gate itself is started by `po` (J2); this section is an advance answer, not the gate line.
+
+### 2. Question (4): the lock in `link_returning_referral` taken before the branch is known
+
+**Answer: right, keep it.** IMPLEMENTED on `76d073c3`, read:
+- **Order:** `partner_requests` row (`for update`) → unlocked pre-read of the case in the request's organisation (`not_linkable` before any lock, AUT-424 shape) → `private.lock_case_pause(case, true)` → case row `for update` → `linkable_kind` → branch.
+- **No new lock cycle:** none of the other five holders of the pause lock touches `partner_requests` or `referral_links` (text search on the STAB-1 sources). The request-row lock therefore never meets the pause lock in the opposite order.
+- **Why not a lock conditional on an unlocked read of the kind:** the kind can change between that read and the lock. `pause_case` can turn an active case into a resumable one after an unlocked read saw «active»; the command would then answer `not_linkable` for a case that is resumable when it commits, or, in the other direction, resume with `p_facts` while a move of the same case reads the old readiness. Re-reading the kind under the lock is the only safe form, and that is what the unconditional lock gives.
+- **Cost:** in the «return» branch (closed case, new case created) the earlier case is held exclusive for the length of the command. A move on a closed case is refused anyway (PAUSE-MOVE-F1), so the only effect is a wait of milliseconds on a case nobody plans. No step, word or view for a person.
+
+### 3. Findings
+
+No new finding. AUT-425 (high, #2894) stays as placed by `po` 14:39 (follow-up; fact into the `cra` gate start; Clinical Owner).
+
+### 4. Stage tracking
+
+Unchanged: stage 0 only (synthetic data, fixed rules, governance layer). READINESS-LOCK uses no model.
+
+**Status labels:** IMPLEMENTED: READINESS-LOCK on `76d073c3` (branch, not merged, not accepted). PLANNED: FDF1-193 fix PR (#2896) before any `ci-repeat` window counts. OPEN: gates `aia` and `cra` of READINESS-LOCK; gap 2 (Clinical Owner). UNKNOWN: none new.
 
 **AI label:** no model; reading and fixed rules on synthetic data.
 
