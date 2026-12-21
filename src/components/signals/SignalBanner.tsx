@@ -154,21 +154,17 @@ export default function SignalBanner({ initial, onRows, after = null }: { initia
   ));
 
   const { open, taken } = splitSignals(rows);
-  if (open.length === 0 && taken.length === 0) {
-    if (after && showsEmptyMarker(state)) {
-      return (
-        <>
-          <div data-testid="safety-signals-empty" hidden />
-          <section aria-label="Sicherheitssignale" data-testid="safety-signals" className="mb-4 grid gap-2 text-sm">{after}</section>
-        </>
-      );
-    }
-    if (showsEmptyMarker(state)) return <div data-testid="safety-signals-empty" hidden />;
-    return <section aria-label="Sicherheitssignale" data-testid="safety-signals" className="mb-4 grid gap-2 text-sm">{noticeLine}{after}</section>;
-  }
-
-  return (
-    <section aria-label="Sicherheitssignale" aria-live="polite" data-testid="safety-signals" className="mb-4 grid gap-2 text-sm">
+  // SIGNAL-RETRY-FOCUS (ADR-286): one stable tree in every state of the banner's own read. The root is always a Fragment
+  // [empty marker | nothing, section | nothing], and inside the section every part keeps its index (notice, open list,
+  // taken list, error, `after`), so a change between «current and empty», «nicht aktualisiert» and «signals listed»
+  // never re-mounts the `after` slot: «Erneut laden» of the team's run line keeps its element and her focus.
+  // What is on screen is unchanged: the empty marker and the section exactly as before; `aria-live` only while signals
+  // are listed; the error line only with signals (as before).
+  const listed = open.length > 0 || taken.length > 0;
+  const emptyMarker = !listed && showsEmptyMarker(state);
+  const showSection = listed || !emptyMarker || Boolean(after);
+  const section = showSection && (
+    <section aria-label="Sicherheitssignale" aria-live={listed ? "polite" : undefined} data-testid="safety-signals" className="mb-4 grid gap-2 text-sm">
       {noticeLine}
       {open.length > 0 && (
         <ol aria-label="Offene Sicherheitssignale" className="grid gap-2">
@@ -227,8 +223,14 @@ export default function SignalBanner({ initial, onRows, after = null }: { initia
           ))}
         </ul>
       )}
-      {error && <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>}
+      {listed && error && <p role="alert" data-testid="command-error" className="rounded-lg border border-rose-300 bg-rose-50 p-2 font-semibold text-rose-800">{error}</p>}
       {after}
     </section>
+  );
+  return (
+    <>
+      {emptyMarker && <div data-testid="safety-signals-empty" hidden />}
+      {section}
+    </>
   );
 }

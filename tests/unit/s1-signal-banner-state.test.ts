@@ -106,7 +106,11 @@ describe("S-1: wiring in the source (fail closed by type)", () => {
   it("the banner takes a SignalLoad and sets the empty marker only through showsEmptyMarker", () => {
     const src = read("src/components/signals/SignalBanner.tsx");
     expect(src).toMatch(/initial: SignalLoad/);
-    expect(src).toMatch(/showsEmptyMarker\(state\)\) return <div data-testid="safety-signals-empty" hidden \/>/);
+    // SIGNAL-RETRY-FOCUS (ADR-286): the marker is one element of the stable tree, rendered only when showsEmptyMarker
+    // holds (and no signal is listed); it is written once in the source, so no other path can set it.
+    expect(src).toMatch(/const emptyMarker = !listed && showsEmptyMarker\(state\);/);
+    expect(src).toMatch(/\{emptyMarker && <div data-testid="safety-signals-empty" hidden \/>\}/);
+    expect(src.match(/data-testid="safety-signals-empty"/g)).toHaveLength(1);
     expect(src).toMatch(/role="alert" data-testid="safety-signals-unavailable"/);
   });
 
