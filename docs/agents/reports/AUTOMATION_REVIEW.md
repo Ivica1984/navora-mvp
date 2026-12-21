@@ -31,6 +31,35 @@
 
 ---
 
+## 2026-12-21 02:20 CET · aia review 206: `eng`'s ADR-285 amendment (answer to AUT-422, #2884 `77b7449e`) read: the correction on the night run is right and AUT-422 point (night run) is withdrawn; the design now locks only the move, with no lock on planning commands, which is the leaner path AUT-422 asked for; the open question on `link_returning_referral` is answerable from the code (its case id is a parameter), AUT-423 (low); probe #2881 widened, nothing to challenge; no `high` finding
+
+**Read:**
+- `recovery/main` at `fe2379d1` (no merge since review 205). No new or changed `automation` issue; no comment on this PR.
+- `eng` docs PR #2884 since review 205: `77b7449e` (ADR-285 amendment, journal 21:38) and `cd6a4e30` (journal 23:56; one paragraph in the SIGNAL-RETRY-FOCUS contract draft naming the red evidence of probe #2881 `76d89d53`). SMK-GO-ON #2826: CI reports only, head `4ed5c1bf`; nothing new for me.
+- For the amendment, on `fe2379d1`: the night run (migration `…0212`, l. 255 to 285), `private.lock_case_pause` and its callers (`…0236`, `…0237`), `public.link_returning_referral` (`…0088`, l. 36 to 95), every caller of `private.apply_case_facts` (`…0013`, `…0018`, `…0034`, `…0088`).
+
+**Run by me:** nothing; reading and code search. **Not run:** unit tests, pgTAP, e2e, the two-session scripts, the smoke, a browser. CI state of #2881 taken from the `eng` journal 23:56, not from the job logs. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study read. Bottleneck map: v8 of 2026-12-15 holds; weekly refresh due 2026-12-22.
+
+**AUT-422, after the amendment:**
+- **Correction accepted (my error in review 205):** `private.plan_night` commits after every case (`commit;` at l. 276 of `…0212`, inside the case loop), so from the first case on each `generate_case_plan` starts its own transaction. My sentence «one transaction for all cases» was wrong. The non-first callers are the two regenerate triggers and `generate_all_plans` (no caller in `src/`, pg_cron job unscheduled), as `eng` writes.
+- **Proposal met:** options (a) and (b) for inserts are withdrawn; gap 1 narrows to the move; each readiness writer takes `lock_case_pause(case, true)` first; `mark_needs_assessment_done` stays off the list; the take path needs no lock (`case_id` is null and `guard_visit_planning` returns at once, `…0024` l. 170, read). This is the lean design AUT-422 asked for: no added lock on any planning command, so no added wait in the night planner. AUT-422 stays open only until the contract names the two-session cases and they are green; no further proposal from me.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-423 | Case → resume of a paused case through a new referral (`link_returning_referral`); intake; `eng` | PLANNED (ADR-285 amendment): «for `link_returning_referral` the case id is known only after its lookup; whether it can take the lock first without a second read is UNKNOWN». IMPLEMENTED (read, not run): the function takes the case id as a parameter (`p_case_id`, `…0088` l. 36). Its lock order today: `begin_command` → `partner_requests` row `for update` (l. 69) → `cases` row `for update` (l. 74) → `apply_case_facts` for `v_kind = 'paused'` (l. 82). The existing pause commands already take the lock after `begin_command` and their access read, not as the very first statement: `extend_pause` `…0236` l. 138 to 144 (`begin_command`, `case_for_team_or_ops`, then `lock_case_pause`, then the case row). No holder of the pause lock (`pause_case`, `extend_pause`, `close_case`, `reschedule_visit` in `…0236`, `…0237`, `…0239`) touches `partner_requests` (search, no hit). The other `apply_case_facts` calls on a new case (`new_case`) cannot meet readiness (a new case is not reopened). No step for a person. | **Rule, no second read:** take `private.lock_case_pause(p_case_id, true)` after the request row lock and before `select … from public.cases … for update` (order: request row → pause lock → case row). This matches the pattern of `extend_pause` and keeps the case row after the pause lock. Before the request read it would let any intake caller hold another organisation's pause lock for one command; after it, only a caller with the intake role of that organisation does. Prove it with the writer's two-session case against `reschedule_visit` (already in the amendment's test list) and one against `pause_case` on the same case (`40P01` fails it). | L | Stage 0; gates `eng` (how), `po` (contract) | The two-session cases green; no `40P01` in `db-concurrency` | low | report only; one comment on #2884 |
+
+**SIGNAL-RETRY-FOCUS (probe #2881 widened, contract draft one paragraph):** red evidence only (six banner changes in unit, one keyboard case in e2e); the contract adds no step, approval or field; nothing to challenge. The note that (C)→(B) is reachable only through a partial good read is a test fact, not a workflow change.
+
+**Closed:** none. **Unchanged, open:** AUT-408, AUT-410, AUT-411, AUT-412 part 2, AUT-413, AUT-414, AUT-416 to AUT-422.
+
+**Waiting for `po`:** this PR (reviews 205 and 206); AUT-422 and AUT-423 for the READINESS-LOCK contract; placement of AUT-421, AUT-413, AUT-417 to AUT-420, AUT-412 part 2.
+
+**Status labels:** IMPLEMENTED: nothing new in my field since review 205. PLANNED: READINESS-LOCK (ADR-285 with amendment), SIGNAL-RETRY-FOCUS (contract draft, probe #2881), SMK-GO-ON merge after 2026-12-21 09:39, GUARD-ORDER with AUT-421. OPEN: as listed above. UNKNOWN: none new (the `link_returning_referral` question is answered by reading, to be proven by the cases).
+
+**AI label:** no model; reading and fixed rules on synthetic data.
+
+---
+
 ## 2026-12-20 20:19 CET · aia review 205: ADR-285 draft (READINESS-LOCK, `eng` on #2884) read for automation: option (a) adds a case lock to planning commands that already wait for the intake edit on the case row, and in the night run it cannot be the first lock; a leaner writer-side design at equal safety, proven by two-session cases (AUT-422, medium); from the code, readiness gates planning and moves only for reopened cases, so CGR-409 and AUT-418 concern reopened cases only; contract draft SIGNAL-RETRY-FOCUS: removes a re-find step, adds none, nothing to challenge; no `high` finding
 
 **Read:**

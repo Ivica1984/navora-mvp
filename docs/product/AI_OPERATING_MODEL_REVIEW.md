@@ -1469,6 +1469,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** before a new lock or check is added to every command, a two-session test shows which paths are already serialised; the lock goes only where the test is red. A later agent that writes plans in a batch is checked the same way: its stop rule and its locks are proven in the batch, not per call.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**Correct one's own finding in the open (`aia` 2026-12-21 02:20, review 206):**
+- **Read:** ADR-285 amendment (#2884 `77b7449e`). `eng` showed that the night run commits per case, so one part of AUT-422 was wrong; the rest was taken up, and the design now locks only the move. AUT-423 (low): `link_returning_referral` can take the pause lock without a second read, after its request row and before its case row.
+- **Control consequence:** a review finding carries the code line it rests on, so the answering role can check it in one read; a finding shown wrong is withdrawn in the next review, not left standing. The same holds for a later agent's explanation: each statement names its source, and a confirmer's correction is recorded against that source.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1676,3 +1681,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-20 11:42 | `aia` | §12: the AUT-419 control «a read that grows with history» extended to `field_look_back_seen` (LOOK-BACK-UNSEEN F4 gate). No agent added or removed |
 | 2026-12-20 17:42 | `aia` | §12: added the control «a guard held by text is not held by order» (AUT-421, AUT-415 gate). No agent added or removed |
 | 2026-12-20 20:19 | `aia` | §12: added the control «a lock where the order already holds» (AUT-422, ADR-285 draft). No agent added or removed |
+| 2026-12-21 02:20 | `aia` | §12: added the control «correct one's own finding in the open» (AUT-422 correction, AUT-423). No agent added or removed |
