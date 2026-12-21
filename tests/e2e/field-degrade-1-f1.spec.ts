@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
+import { accessNoteText, caseName, runTag } from "./support/fdf1-tag";
 
 // FIELD-DEGRADE-1-F1 (brief docs/agents/briefs/FIELD-DEGRADE-1-F1.md, approved by `po` 2026-12-18 19:39; ADR-279), «Typed
 // text». The first two cases were shown RED on `recovery/main` on the probe #2835 (`eb9ca456`, `ci` 50441970146, e2e:
@@ -49,7 +50,7 @@ end $$`);
 
 /** Her own case with two planned visits today: `first` gets the typed text, `other` takes the step. */
 function seedCase(tag: string): { name: string; client: string } {
-  const name = `Testfall FDF1 ${tag}`;
+  const name = caseName(tag);
   const caseId = psql(`insert into public.cases (organization_id, created_at, name, first_name, last_name, region, plz,
       status, urgency, bedarf, care_needs, next_step, assigned_team, assigned_team_id, needs_assessment_done_at)
     values ('${ORG_S}', private.now() - interval '30 days', '${name}', 'Testfall', 'FDF1 ${tag}', 'Basel-Stadt', '4051',
@@ -132,7 +133,7 @@ test.describe("FIELD-DEGRADE-1-F1: typed text stays when its list cannot be read
 
   test("a decision typed in «Entscheid offen», then the follow-up list cannot be read: form and text stay, not sendable; back: one tap sends", async ({ page }) => {
     test.setTimeout(150_000);
-    const { name, client } = seedCase(`E${Date.now().toString(36)}`);
+    const { name, client } = seedCase(runTag("E"));
     const text = `Synthetisch: Angehörige informiert, Folgeeinsatz morgen (FDF1 ${name}).`;
     const stored = () => psql(`select count(*) from public.visit_status_notes where note = '${text}'`);
     await openField(page);
@@ -172,7 +173,7 @@ test.describe("FIELD-DEGRADE-1-F1: typed text stays when its list cannot be read
 
   test("nothing typed in the open decision form, then the follow-up list cannot be read: the form goes (no empty kept form)", async ({ page }) => {
     test.setTimeout(120_000);
-    const { name, client } = seedCase(`N${Date.now().toString(36)}`);
+    const { name, client } = seedCase(runTag("N"));
     await openField(page);
     const row = await endNotCompleted(page, name, client);
     await row.getByRole("button", { name: "Entscheid erfassen" }).click();
@@ -192,8 +193,8 @@ test.describe("FIELD-DEGRADE-1-F1: typed text stays when its list cannot be read
 
   test("a note typed on the access alert, then that visit's alerts cannot be read: form and text stay, not sendable; back: one tap sends", async ({ page }) => {
     test.setTimeout(150_000);
-    const { name } = seedCase(`A${Date.now().toString(36)}`);
-    const note = `Synthetisch: Schlüssel im Kasten links (FDF1 ${name}).`;
+    const { name } = seedCase(runTag("A"));
+    const note = accessNoteText(name);
     const stored = () => psql(`select count(*) from public.case_safety_alert_values where note = '${note}'`);
     await openField(page);
     const alert = firstOf(page, name).getByTestId("alert-access_arrangement");
@@ -256,7 +257,7 @@ test.describe("FIELD-DEGRADE-1-F1: after «Erneut laden» (390 px)", () => {
 
   test("UXR-484: back after her tap, with a link under «Zu erledigen»: the focus goes to that link", async ({ page }) => {
     test.setTimeout(150_000);
-    const { name, client } = seedCase(`F${Date.now().toString(36)}`);
+    const { name, client } = seedCase(runTag("F"));
     await openField(page);
     await endNotCompleted(page, name, client);
     breakCovers();
@@ -278,7 +279,7 @@ test.describe("FIELD-DEGRADE-1-F1: after «Erneut laden» (390 px)", () => {
 
   test("UXR-484: she scrolls on while «Erneut laden» reads: the page does not move when the box goes", async ({ page }) => {
     test.setTimeout(150_000);
-    const { name } = seedCase(`S${Date.now().toString(36)}`);
+    const { name } = seedCase(runTag("S"));
     await openField(page);
     await page.setViewportSize({ width: 390, height: 520 });
     breakCovers();
@@ -312,7 +313,7 @@ test.describe("FIELD-DEGRADE-1-F1: after «Erneut laden» (390 px)", () => {
 
   test("UXR-485: the line «erneut versucht» is for her tap only: on «Folgetag» it is gone", async ({ page }) => {
     test.setTimeout(120_000);
-    seedCase(`D${Date.now().toString(36)}`);
+    seedCase(runTag("D"));
     await openField(page);
     breakCovers();
     try {
@@ -333,7 +334,7 @@ test.describe("FIELD-DEGRADE-1-F1: after «Erneut laden» (390 px)", () => {
 
   test("UXR-486: only the hint list fails: a failed second try says so with the time and keeps the focus; back: the focus as in UXR-484", async ({ page }) => {
     test.setTimeout(120_000);
-    seedCase(`H${Date.now().toString(36)}`);
+    seedCase(runTag("H"));
     await openField(page);
     breakFollowups();
     try {
