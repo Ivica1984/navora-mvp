@@ -4,6 +4,24 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-21 12:41 CET · `uxa`: gate on SIGNAL-RETRY-FOCUS #2887 `b4ba7f72` (clear, simulation); UXR-505, UXR-506
+
+**Trigger:** gate start by `po` (2026-12-21 12:41, BK BUILD PHASE 2, FE-089/FE-091). The contract is `briefs/SIGNAL-RETRY-FOCUS.md`, with its acceptance criteria and H1 to H4. This run did only this gate. **Gate line:** [`uxa-gate: #2887 b4ba7f72 clear`](https://github.com/Ivica1984/navora-mvp/pull/2887#issuecomment-7910857801), «Simulation, synthetic data».
+
+**Answers to the review questions**
+- **(1) `aria-live="polite"` switched on the existing section when signals appear:** acceptable, and no regression in my reading. Before, a new live section was mounted together with its content, and that is also not announced reliably. A region that turns live and gets its content in the same render is just as unreliable, so the first signal is still *shown*, not reliably *announced*, which is what S-1 asks. A stronger announcement is follow-up UXR-506 (H4).
+- **(2) Run line (`role=status` / `role=alert`) as the last child inside the section:** keep it there. Moving it out would change the order on screen and the structure. Nesting is unchanged from state (C) before.
+- **(3) Focus stays on «Erneut laden», and a new signal does not move it:** right (WCAG 2.2 SC 3.2.2 *On Input*, 2.4.3 *Focus Order*: a change she did not ask for does not move her focus). The e2e proves (A)→(B)→(A) by keyboard at 390 px, counting requests; the unit covers all six changes.
+
+**Met on #2887 (PLANNED until merged):** the focus loss of the run line's «Erneut laden» during banner changes (brief, problem point 1).
+
+**Read, not measured:** the `src/` diff of the head, `tests/e2e/signal-retry-focus.spec.ts`, the brief. **Not checked:** the `ui-screenshots` images (the download host is blocked for this session), a local app run, a screen reader, staging, a real phone. The six check runs on `b4ba7f72` show `success` by their conclusion; I did not read their logs.
+
+| ID | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-505 | `/team`, `/field`, `/operations`, S-1 notice line «nicht aktualisiert» (all roles that see S-1) | medium | Pre-existing, not caused by #2887: when the banner's *own* «Erneut laden» inside the notice line succeeds, the notice line and the button holding the focus go away, so the focus falls to `<body>`. A keyboard or screen-reader user loses her place right after a successful retry. | #2887 `b4ba7f72`, `src/components/signals/SignalBanner.tsx` (`noticeLine` renders only while `bannerNotice(state)` is set; `retry()`) | §8 (keyboard, focus), §1 (next action) | After a successful banner retry, the focus moves to the `safety-signals` section (with `tabIndex=-1`) or to the next control. A Playwright case at 390 px: focus the banner's «Erneut laden», let the read pass, press Enter, then `expect(focused).not.toBe(body)`. How the result is announced (words) is for `cra` to confirm | none (follow-up proposed to `po`) |
+| UXR-506 | `/team`, `/field`, `/operations`, a safety signal arrives during the 30 s read (all roles that see S-1) | medium | The first signal that arrives on a screen that is already open is still not announced reliably. The section only turns `aria-live` in the same render that adds the list (before #2887 it was mounted new, which was also unreliable). A screen-reader user may only learn of it when she moves through the page. | #2887 `b4ba7f72`, `SignalBanner.tsx` (`aria-live={listed ? "polite" : undefined}`); brief, `uxa` question (1), H4 | §1 (what needs attention now), §8 (no meaning only by sight) | A live region that is always there (polite, empty until a signal arrives) carries one short sentence when the number of open signals rises. A unit (jsdom) checks that the region exists before the change and gets its text after it. `cra` confirms the words, and whether polite or assertive fits the urgency | none (H4 follow-up, proposed to `po`) |
+
 ## 2026-12-20 11:42 CET · `uxa`: gate on LOOK-BACK-UNSEEN #2871 `475ad347` (clear, simulation); UXR-503, UXR-504
 
 **Trigger:** gate start by `po` (2026-12-20 11:41, BK BUILD PHASE 2, FE-091). The contract is `briefs/LOOK-BACK-UNSEEN.md`: its acceptance criteria and F1 to F6. This run did only this gate. **Gate line:** [`uxa-gate: #2871 475ad347 clear`](https://github.com/Ivica1984/navora-mvp/pull/2871#issuecomment-7885199581), «Simulation, synthetic data».
