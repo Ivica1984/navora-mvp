@@ -1479,6 +1479,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** a test that something does not happen asserts the missing cause directly (no lock held, no row written, no call made) instead of waiting for a timeout. The same holds for a later agent's stop rule: the test shows the suggestion was not stored, not that nothing appeared within a time.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**A rule that acts late must be seen when it acts (`aia` 2026-12-21 14:20, review 208):**
+- **Read:** READINESS-LOCK brief (approved 12:39) and draft #2892. The brief adds no step and needs no AI. Gap 2 is not «nothing happens»: the PLAN2 rule already removes the untouched generated future visits of a reopened case that is not ready. After an emptying edit it does so only at the next night run, because no readiness column is a plan-trigger column. No view shows the removal (AUT-425, high, #2894).
+- **Control consequence:** a deterministic rule that removes or changes planned care shows its result where the team plans, at the time it acts, with its reason. Its timing does not depend on which field triggered it unless a stated reason says so. The same holds for any later proposer (PLAN3, the night run, an agent): a change that reaches the plan without a person's confirmation is shown, never only logged.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1688,3 +1693,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-20 20:19 | `aia` | §12: added the control «a lock where the order already holds» (AUT-422, ADR-285 draft). No agent added or removed |
 | 2026-12-21 02:20 | `aia` | §12: added the control «correct one's own finding in the open» (AUT-422 correction, AUT-423). No agent added or removed |
 | 2026-12-21 08:18 | `aia` | §12: added the control «prove absence by the cause, not by a wait» (AUT-424, ADR-285 amendment). No agent added or removed |
+| 2026-12-21 14:20 | `aia` | §12: added the control «a rule that acts late must be seen when it acts» (AUT-425, READINESS-LOCK review). No agent added or removed |
