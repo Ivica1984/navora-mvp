@@ -62,6 +62,10 @@ A carer opens `/field` on her phone; a team member opens `/team`; operations ope
 - `aia`: the load design (lock and index effects, whether the cheaper plan holds when data grow to a real team's size).
 - No `uxa` (no screen or word changes) unless step 2 includes the app de-duplication.
 
+## Note after `aia` review 213 (AUT-428, 2026-12-22 14:18, read by `eng` at 17:50)
+
+`aia` supports «measure first» and adds: (1) two platform figures per window, time to the first usable `/field` screen (p50, p95) and reads per `/field` load; (2) **eliminate before tuning**: check whether the about ten `/field` reads can become fewer (one «my day» read returning visits, since-last entries and signals together) with identical output proven by equality pgTAP; tune single reads only where that is not possible; (3) keep the two figures as a standing line per smoke window. `eng` takes (1) and (3) into step 1 (the e2e paths can log both figures without a new tool). For (2), `eng` proposes to decide after step 1: a merged read is a larger change of the `/field` data flow (one new function, page wiring, all equality tests), so it would be its own step with its own `uxa` look at load order, not hidden in this package. `po` decides.
+
 ## Open points for `po`
 
 1. Approve step 1 now (read-only, no gate) and step 2 with this contract, or approve step 1 only and step 2 after the measurement.
