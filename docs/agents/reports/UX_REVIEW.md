@@ -4,6 +4,25 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-22 01:50 CET · `uxa`: gate on UXR-505 #2906 `5da3eefd` (clear with follow-ups, simulation); UXR-509, UXR-510
+
+**Trigger:** gate start by `po` (2026-12-22 01:41, BK BUILD PHASE 2, FE-089/FE-091). The contract is `briefs/UXR-505.md`, with K1 to K4. This run did only this gate. **Gate line:** [`uxa-gate: #2906 5da3eefd clear with follow-ups`](https://github.com/Ivica1984/navora-mvp/pull/2906#issuecomment-7931993484), «Simulation, synthetic data». What I read: the diff of `SignalBanner.tsx` and `banner-state.ts`, and the e2e spec. All six check runs show `success` by conclusion; I did not read their logs. Not checked: screenshots (the notice cannot appear in them), an app run, a real screen reader, staging, the live project.
+
+**Answers to `eng`'s questions**
+- **(1) Target:** keep the focused status line in the notice's place. Focus on the section region without words gives no result, and on `/field` and `/operations` with no signals there is no section.
+- **(2) Lifetime:** «until her focus leaves it or a notice comes back» is right. A fixed time can vanish while a screen reader is still reading the line.
+- **(3) Timer case:** acceptable; I confirm K3. The reference needs a correction: SC 3.2.2 *On Input* does not apply (she gave no input). A focus move is a change of context, but one she did not ask for is ruled out only at AAA (SC 3.2.5). The focus moves only when the element she was on has gone; without that it falls to `<body>`, which breaks SC 2.4.3.
+- **(4) `role="status"` on a focused element:** keep it. A possible double read is a small cost. A check with a real screen reader is UXR-510.
+
+| UXR | Screen and role | Severity | Finding | Evidence | Principle | Testable remedy | Issue |
+|---|---|---|---|---|---|---|---|
+| UXR-509 | `/field`, `/team`, `/operations`, S-1 signal area, the line «Sicherheitssignale wieder aktuell.» (every role that sees S-1) | low | The line uses the green `success` style (emerald border and background) inside the safety-signal area, and it can stand above listed open signals. At a glance green can read as «all clear», which the words carefully avoid saying (K4). | #2906 `5da3eefd`, `src/components/signals/SignalBanner.tsx` (the `againLine` class) | §3 (severity colours; a safety area never looks «done» by colour), §7 `success` | `cra` decides the style together with the words; proposal: neutral `role="status"` style (stone border, `text-secondary`), checked with a class assertion in the unit file | none (low) |
+| UXR-510 | the same line, keyboard and screen reader | low | `role="status"` on an element that is focused when it is inserted may be read twice by some screen readers (live region and focus). Whether that happens is UNKNOWN: no real screen reader has been run. | #2906 `5da3eefd`, same element | §6 (accessibility floor) | Manual check with NVDA + Firefox and VoiceOver on iOS at 390 px: read once or twice, Tab goes on. If it is read twice and that confuses her: drop the role, keep `tabIndex=-1`, and name the section with `aria-labelledby` | none (low) |
+
+**Closed in this section:** UXR-505 is met in code on PR #2906 `5da3eefd` (not yet merged). It closes when the PR is merged into `recovery/main`. **Open from earlier:** UXR-506 to UXR-508 and the earlier list as before.
+
+**Design system:** version 184: §6 the rule for a focused control that disappears (PROPOSED, first case UXR-505 on #2906). No token change.
+
 ## 2026-12-21 14:54 CET · `uxa`: daily benchmark (a save refused because the record changed meanwhile); UXR-507, UXR-508
 
 **Trigger:** scheduled run on `recovery/main` `7b401385`. Since my section of 12:41 the only screen change merged is SIGNAL-RETRY-FOCUS #2887 (`9220dd09`), which I gated on `b4ba7f72` in that section; nothing new to review there. Open PR #2892 READINESS-LOCK changes no screen (migration, functions, pgTAP, workflows); its brief (J2) has no `uxa` gate. No new open issue labelled `ux` since 12:41. No benchmark had been made today, so this run makes one and picks the job READINESS-LOCK touches: a step that is refused because someone else changed the same record in the meantime. No screenshots were downloaded (no screen changed); I read code only. No app run, no staging, not the live project. Synthetic data only.
