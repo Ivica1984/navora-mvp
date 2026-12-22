@@ -2266,6 +2266,14 @@
         "begin_command(",
         "private.apply_case_facts("
       ]
+    },
+    {
+      "name": "private.sync_cover_events",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "pg_try_advisory_xact_lock(hashtext('navora.cover1'), hashtext(p_org::text))"
+      ]
     }
   ]
 }
