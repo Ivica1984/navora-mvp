@@ -18,6 +18,22 @@ updated: 2026-12-22
 - **G3 (`*-queries.ts`, `eng` question 3):** agreed. The pattern widens to `src/features/**/*queries.ts`; `day-plan-queries.ts` and `team-queries.ts` count.
 - **G4 (gate, residual list):** gate `aia` only (rules 5 to 7, the limits, any new list entry). No `cra`, no `uxa`. The residual list is the acceptance criteria below plus G1 to G3. If the package test finds a real read before the session check on its head, the draft's non-goal holds: stop, report it as a safety finding with its own red test, no fix inside this package (AUT-415 G1).
 
+## PO review at merge (2026-12-22 19:39)
+
+PO status **merged** (`2bce7327`, head `03f3b689`); not an acceptance (the one TEAM hand-over comes at the end, FE-171). `po` ran no test locally; the evidence is CI and the ready report.
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Rule 5 red and green fixtures | met | ready report: 10 red fixtures give exactly one finding each under rules 5 to 7; `app` job 157865369928 (unit) `success`; `aia` (1) |
+| Rule 6 red and green fixtures | met | `order-guard-in-branch`, `public-guard-not-ending`, `public-await-before-guard`; `aia` (2) |
+| Rule 7 red and green fixtures; real 22 pages and layout | met | ready report: real tree 0 findings (246 exports, 196 readers, 22 pages, 1 layout, 3 public routes) |
+| Rules 1 to 4 and the two lists unchanged; CI all jobs green | met | `ci` 51120741625 (`app`, `db` 11006 pgTAP, `e2e` 526 passed, `ui-screenshots`, `staging`), `codeql` 51120741636 |
+| Diff only under `tests/` and `docs/` | met | PR files: `tests/unit/…`, `docs/agents/…`, `docs/engineering/DECISIONS.md` |
+| G4 gate `aia` | clear | [`aia-gate: #2913 03f3b689 clear`](https://github.com/Ivica1984/navora-mvp/pull/2913#issuecomment-7963289884) |
+| G5 never with another Engineering merge in the same run | met | only Engineering merge of the 19:39 run |
+
+Follow-up (not a condition, G4): **GUARD-ORDER-F1 (AUT-433, low)**, four shapes `aia` probed that pass silently and do not occur in `src` today: namespace member call, method of a module-level object, function alias, helper that catches the `requireUser` failure. Placed in *Active now* after READ-COST-2.
+
 ## Vision check (FE-070 (7), short)
 
 Patient safety and privacy (precondition): the order «session check, then data» is kept by `npm test` in every PR, also during a sign-in outage, before real persons. Direct care time, continuity, income, autonomy, administration: neutral (no screen, no step). Scalability: a rule that holds itself instead of a hand review. No hierarchy, dispatch or new role added.
