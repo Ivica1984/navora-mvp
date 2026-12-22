@@ -4,6 +4,25 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2026-12-22 00:15 CET · `uxa`: daily benchmark (where the focus goes when the control she is on goes away); no new finding
+
+**Trigger:** scheduled run on `recovery/main` `a915cc94`. Since my section of 2026-12-21 14:54 no screen changed on `recovery/main`: READINESS-LOCK #2892 (`a0400f9d`) has no screen and no `uxa` gate; FDF1-193 #2900 (`300684bf`) changes only `tests/e2e`. The one open PR that changes a screen is UXR-505 #2906 (head `131ae4cb`, draft, no ready report, no gate start by `po`). I did **not** gate it; I read its `src/` diff only to aim this benchmark at its gate questions (1) to (3) (brief K2, K3). No new `ux` issue. FE-079 sign-off on #1279: given in an earlier run.
+
+**Benchmark (daily, 2026-12-22): where the focus goes when the control she is on goes away.** Read on 2026-12-22 through a summarising fetch tool: Adrian Roselli, «Where to Put Focus When Deleting a Thing» ([adrianroselli.com/2023/08/where-to-put-focus-when-deleting-a-thing.html](https://adrianroselli.com/2023/08/where-to-put-focus-when-deleting-a-thing.html)), and VA.gov Design System, «Focus management» ([design.va.gov/accessibility/focus-management](https://design.va.gov/accessibility/focus-management)). In my own words: (a) any defined target is better than none; the focus goes to the next logical place, and for a one-off item that goes away, to where she was; (b) if a message takes the place of what went, it stands in the same place, so the reading order does not jump (WCAG 1.3.2, 2.4.3); (c) VA advises moving focus only when needed, preferring a native control as the target, because some browser and screen-reader pairs read focus on a non-interactive element (`tabindex="-1"`) inconsistently, and it warns that a live region and a focus move on the same content can interrupt or repeat each other; (d) the focus ring must show for every input, not only through `:focus-visible`.
+
+**What Yunelora should adopt, and how it bears on UXR-505 (PLANNED code on draft #2906, read, not gated):**
+- (a), (b) are met by the draft: it moves the focus only when the focus was inside the notice line that went (it reads this when the line's ref detaches), and the new line takes the notice line's place and index (`SignalBanner.tsx` on `131ae4cb`, `noticeRef`, `{noticeLine || againLine}`); (d) is met (`focus:outline`, not `focus-visible`).
+- (c) is the open point for my gate: the status line is both `role="status"` (a live region) and the focused element, and on `/team` with listed signals it also sits inside the section with `aria-live="polite"`. Whether a screen reader then reads «Sicherheitssignale wieder aktuell.» once, twice or cut off is UNKNOWN; neither CI nor I can measure it (no screen reader in CI). In the gate I will ask for the reading to be stated as a limit in the ready report, or for one of the two mechanisms, not my preference of target (brief K2: a different preference is a follow-up, not a merge condition). The words stay `cra`'s (K4).
+- New PROPOSED §6 rule «When the control she is on goes away» (design system version 184).
+
+No finding is opened from this benchmark: the only case is a draft with no ready report, and K2 routes the question to my gate.
+
+**Closed in this section:** none. **Open from earlier:** UXR-505 (in build, #2906), UXR-506 (placement by `po`), UXR-507, UXR-508 and the earlier list as before.
+
+**Not checked:** the `ui-screenshots` images (no screen changed on `recovery/main`; the download host was blocked in earlier runs), a local app run, a screen reader, staging, the live project.
+
+**Design system:** version 184: §6 new PROPOSED rule «When the control she is on goes away» (from this benchmark). No token change.
+
 ## 2026-12-21 14:54 CET · `uxa`: daily benchmark (a save refused because the record changed meanwhile); UXR-507, UXR-508
 
 **Trigger:** scheduled run on `recovery/main` `7b401385`. Since my section of 12:41 the only screen change merged is SIGNAL-RETRY-FOCUS #2887 (`9220dd09`), which I gated on `b4ba7f72` in that section; nothing new to review there. Open PR #2892 READINESS-LOCK changes no screen (migration, functions, pgTAP, workflows); its brief (J2) has no `uxa` gate. No new open issue labelled `ux` since 12:41. No benchmark had been made today, so this run makes one and picks the job READINESS-LOCK touches: a step that is refused because someone else changed the same record in the meantime. No screenshots were downloaded (no screen changed); I read code only. No app run, no staging, not the live project. Synthetic data only.
