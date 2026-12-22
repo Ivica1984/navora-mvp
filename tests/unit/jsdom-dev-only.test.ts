@@ -39,6 +39,9 @@ describe("jsdom stays a pinned test-only dependency (ADR-286)", () => {
   it("only unit files that name it in their first line run in jsdom", () => {
     const named = files(join(ROOT, "tests", "unit")).filter((f) => /^\s*(\/\/|\*|\/\*\*?)\s*@vitest-environment\s+jsdom\b/m.test(readFileSync(f, "utf8")));
     for (const f of named) expect(readFileSync(f, "utf8").split("\n")[0], f).toBe("// @vitest-environment jsdom");
-    expect(named.map((f) => f.slice(ROOT.length + 1))).toEqual(["tests/unit/signal-retry-focus.test.ts"]);
+    expect(named.map((f) => f.slice(ROOT.length + 1))).toEqual([
+      "tests/unit/signal-retry-focus.test.ts",
+      "tests/unit/uxr-505-recovered-focus.test.ts", // UXR-505 (per file, as ADR-286)
+    ]);
   });
 });

@@ -39,6 +39,12 @@ export type NoticeStatus = Exclude<BannerStatus, "ok"> | "partial";
 export const SIGNALS_UNAVAILABLE_TEXT = "Sicherheitssignale konnten nicht geladen werden.";
 export const SIGNALS_STALE_TEXT = "Sicherheitssignale konnten nicht aktualisiert werden.";
 export const SIGNALS_RETRY_LABEL = "Erneut laden";
+/**
+ * UXR-505, words PROPOSED (`cra` confirms or replaces them, K4): the short status line that takes the place of the
+ * notice when it goes while her focus was in it. It says only that the signals are current again, never that there are
+ * none (the line also stands above listed cards).
+ */
+export const SIGNALS_CURRENT_AGAIN_TEXT = "Sicherheitssignale wieder aktuell.";
 /** SIG-RUN-ISOLATE-F1 F2, working wording (`uxa` decides): one organisation's evaluation failed in this read. */
 export const SIGNALS_PARTIAL_TEXT = "Sicherheitssignale konnten gerade nicht vollständig geprüft werden. Neue Signale können fehlen.";
 /** SIG-RUN-ISOLATE-F1 F2, working wording (`uxa` decides): the marker on a card of such an organisation. */

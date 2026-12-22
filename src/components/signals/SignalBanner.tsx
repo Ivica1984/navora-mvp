@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { takeSignal } from "@/features/signals/commands";
 import { NO_ANSWER, loadCounts, oneRead, readCounts, retryFailedCounts, readMySignals, type Shown } from "@/features/signals/signal-reads";
 import {
@@ -18,6 +18,7 @@ import {
 } from "@/features/signals/rules";
 import {
   SIGNAL_NOT_CURRENT_LABEL,
+  SIGNALS_CURRENT_AGAIN_TEXT,
   SIGNALS_RETRY_LABEL,
   bannerNotice,
   initialBannerState,
@@ -51,6 +52,10 @@ import { useLeaveSignedOut } from "@/lib/ui/leave-signed-out";
 // the banner is current again within one interval once the server answers, without a reload. «Erneut laden» always asks
 // at once (it drops a hanging read), stays focusable while it reads (aria-disabled, as NotLoaded), starts no second read
 // on a second tap, and when it fails again a line says so with the time (UXR-490). That line goes with the next good read.
+// UXR-505: when the notice line goes while her focus is inside it (her own «Erneut laden» succeeded, or the 30 s read
+// recovered while she was on the button), the focus goes to a short status line in the notice's place instead of
+// falling to <body>. It keys on «the focus was in the line when the line went», read when React detaches the line's ref
+// (before the node is removed), not on who asked. The line stays until her focus leaves it or a notice comes back.
 export default function SignalBanner({ initial, onRows, after = null }: { initial: SignalLoad; onRows?: (rows: SignalRow[]) => void; after?: ReactNode }) {
   const hydrated = useHydrated(); // TEAM-1-F3: write buttons not tappable before hydration
   const [held, setHeld] = useState<{ banner: BannerState; shown: Shown; retryFailedAt: number | null }>(() => ({
@@ -74,6 +79,22 @@ export default function SignalBanner({ initial, onRows, after = null }: { initia
   const retryOpen = useRef(false); // a second tap while «Erneut laden» reads starts no second read
   const [error, setError] = useState<string | null>(null);
   const rows = state.rows;
+
+  // UXR-505: the notice line reports, when React detaches it (before the node leaves the document), whether her focus was
+  // inside it; only then the status line comes. A notice that comes back takes the place again (the status line goes).
+  const [currentAgain, setCurrentAgain] = useState(false);
+  const noticeEl = useRef<HTMLDivElement | null>(null);
+  const noticeRef = useCallback((el: HTMLDivElement | null) => {
+    if (el) {
+      noticeEl.current = el;
+      setCurrentAgain(false);
+      return;
+    }
+    const gone = noticeEl.current;
+    noticeEl.current = null;
+    if (gone && gone.contains(document.activeElement)) setCurrentAgain(true);
+  }, []);
+  const againEl = useRef<HTMLDivElement | null>(null);
 
   // A server refresh (router.refresh after a command) brings a new read (derived during render, not in an effect).
   const [seen, setSeen] = useState(initial);
@@ -126,6 +147,11 @@ export default function SignalBanner({ initial, onRows, after = null }: { initia
   }
 
   const notice = bannerNotice(state);
+  const hasNotice = notice !== null;
+  const showAgain = currentAgain && !hasNotice;
+  useLayoutEffect(() => {
+    if (showAgain) againEl.current?.focus();
+  }, [showAgain]);
   // SIG-RUN-ISOLATE-F1 (F2): the partial line uses the S-1 pattern (same place, colour and «Erneut laden»), its own test id.
   const noticeClass = "flex flex-wrap items-center gap-2 rounded-xl border-l-4 border-rose-700 bg-rose-50 p-3 font-semibold text-rose-900";
   const retryButton = (
@@ -140,18 +166,27 @@ export default function SignalBanner({ initial, onRows, after = null }: { initia
     </span>
   );
   const noticeLine = notice && (notice.status === "partial" ? (
-    <div role="alert" data-testid="safety-signals-not-current" data-status={notice.status} className={noticeClass}>
+    <div key="notice" ref={noticeRef} role="alert" data-testid="safety-signals-not-current" data-status={notice.status} className={noticeClass}>
       <span>{notice.text}</span>
       {retryButton}
       {retryFailed}
     </div>
   ) : (
-    <div role="alert" data-testid="safety-signals-unavailable" data-status={notice.status} className={noticeClass}>
+    <div key="notice" ref={noticeRef} role="alert" data-testid="safety-signals-unavailable" data-status={notice.status} className={noticeClass}>
       <span>{notice.text}</span>
       {retryButton}
       {retryFailed}
     </div>
   ));
+  // UXR-505: in the notice's place (same child index, so `after` keeps its element). Focused once; it goes when her focus
+  // leaves it (not when the whole window loses focus: then the element is still the active one).
+  const againLine = showAgain && (
+    <div key="again" ref={againEl} role="status" tabIndex={-1} data-testid="safety-signals-current-again"
+         onBlur={(e) => { if (document.activeElement !== e.currentTarget) setCurrentAgain(false); }}
+         className="rounded-xl border-l-4 border-emerald-700 bg-emerald-50 p-3 font-semibold text-emerald-900 focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-emerald-800">
+      {SIGNALS_CURRENT_AGAIN_TEXT}
+    </div>
+  );
 
   const { open, taken } = splitSignals(rows);
   // SIGNAL-RETRY-FOCUS (ADR-286): one stable tree in every state of the banner's own read. The root is always a Fragment
@@ -162,10 +197,10 @@ export default function SignalBanner({ initial, onRows, after = null }: { initia
   // are listed; the error line only with signals (as before).
   const listed = open.length > 0 || taken.length > 0;
   const emptyMarker = !listed && showsEmptyMarker(state);
-  const showSection = listed || !emptyMarker || Boolean(after);
+  const showSection = listed || !emptyMarker || Boolean(after) || showAgain; // UXR-505: the section holds the line
   const section = showSection && (
     <section aria-label="Sicherheitssignale" aria-live={listed ? "polite" : undefined} data-testid="safety-signals" className="mb-4 grid gap-2 text-sm">
-      {noticeLine}
+      {noticeLine || againLine}
       {open.length > 0 && (
         <ol aria-label="Offene Sicherheitssignale" className="grid gap-2">
           {open.map((s) => (
