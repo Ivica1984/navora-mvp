@@ -45,12 +45,26 @@ from pg_stat_activity where usename in ('authenticator','authenticated') group b
 select now() at time zone 'Europe/Zurich' as at, a.pid, a.wait_event_type, a.wait_event,
        left(regexp_replace(a.query, '\s+', ' ', 'g'), 80) as q,
        pg_blocking_pids(a.pid) as blockers,
+       (select string_agg(left(regexp_replace(b.query, '\s+', ' ', 'g'), 80), '; ')
+          from pg_stat_activity b where b.pid = any(pg_blocking_pids(a.pid))) as blocker_q,
        round(extract(epoch from now() - a.query_start)::numeric, 2) as secs
 from pg_stat_activity a
 where cardinality(pg_blocking_pids(a.pid)) > 0;
 ```
 
-Dry run on `navora-staging` at 20:10 (quiet, outside the window): runs, 0 blocked backends; migration level `20261021000242`. Reading: rows whose `blockers` run `sync_cover_offers` or `refresh_team_plans` during paths 23 to 26 mean the writes add lock waits (AUT-431 then goes with READ-COST-2: a page open should only read, cover freshness not worse, `cra`); no rows means the writes cost only their own time from section 1. Nothing is written, reset or set by this query.
+Dry run on `navora-staging` at 20:10 (quiet, outside the window): runs, 0 blocked backends; migration level `20261021000242`. The `blocker_q` column (AUT-434 point 1, added 21:11) names what the blockers run in the same sample, because at a 10 s rhythm a blocker pid is usually gone by the next read; dry run 21:11: runs, 0 rows. Reading: rows whose `blocker_q` shows `sync_cover_offers` (or `sync_all_cover_events`) or `refresh_team_plans` during paths 23 to 26 mean the writes add lock waits (AUT-431 then goes with READ-COST-2: a page open should only read, cover freshness not worse, `cra`); a `sync_cover_offers` blocked by another `sync_cover_offers` counts the same as a read blocked by it (AUT-434 point 2); no rows means the writes cost only their own time from section 1. Nothing is written, reset or set by this query.
+
+**Where a wait could come from (AUT-434 point 2, read from the code, `…000029` lines 81 to 107, unchanged by any later migration):** under MVCC the plain `/field` reads do not wait on these inserts. A wait needs two writers on the same key: two `/field` opens of one organisation (or one open and the cron job) both inserting the same visit's «expired» row, where the second waits on `transactionid` at the `on conflict do nothing` of the partial unique index `cover_events_one_expiry`. The «offered» insert has no unique index since `…000029` (only a `not exists` guard), so it never waits, but two concurrent runs may both write it (AUT-434b, follow-up, not part of this kit).
+
+**State on `navora-staging` (read-only, 2026-12-22 21:10 to 21:12):**
+
+| Read | Result | Meaning for the window |
+|---|---|---|
+| `cover_settings` | 1 row, `cover_enabled` false; `cover_events` 0 rows | `private.cover_open_visits` returns nothing while cover is off, so on every `/field` open `sync_cover_offers` inserts 0 rows and the expiry insert finds no «offered» row. The wait of point 2 **cannot occur on staging as configured**; a 2a row naming `sync_cover_offers` as blocker is then not expected. Its cost in the window is its own call time (section 1). |
+| `cron.job` (AUT-434 point 3) | `navora-cover1-events` `*/10 * * * *`, active (`select private.sync_all_cover_events()`); also `navora-sig1-signals` and `navora-bk-c2-lapse` every minute, `navora-plan-night` 01:15 | The page-open sync only adds freshness of up to 10 minutes over the job; that is the input `cra` needs if READ-COST-2 proposes dropping it from the page open (no change here). The two per-minute jobs run inside the window too and are named so a 2a row with `evaluate_all_signals` or `lapse_unacknowledged_takes` as blocker is not misread. |
+| `cron.job_run_details`, job 2, last 3 days | 432 runs, 431 succeeded, p50 46 ms, p95 85 ms, max 10,165 ms; one `job startup timeout` at 2026-12-22 08:50 (inside the smoke window) | The job body is cheap with cover off; the one startup timeout at 08:50 is a sign of a busy host in the window (cron could not get a worker), consistent with the queue reading of section 5, UNKNOWN until the window figures. |
+
+AUT-434b quick read: 0 «offered» rows, so there is nothing to count on staging; the double-row question needs the red two-session probe (cover switched on inside the test database only), not a staging read.
 
 **Mapping to `aia`'s step-2 criteria (AUT-430, not yet confirmed by `po`):** criterion (1) «choose by shape» is answered by section 2 plus section 3 (`ANALYZE` body time against window mean); a read goes to step 2 only when its body time explains most of its window mean. Criteria (2) and (3) (scaled synthetic seed, write cost of each new index) apply in step 2 and are not part of this measurement.
 
@@ -83,6 +97,6 @@ On a quiet host (2026-12-15, [FIELD_LOAD_COST](FIELD_LOAD_COST_2026-12-15.md)) `
 
 ## Status labels
 
-- IMPLEMENTED: snapshot query tested on `navora-staging`; `EXPLAIN` template checked; static request count; lock-wait sample (section 2a) dry-run on `navora-staging` 2026-12-22 20:10.
+- IMPLEMENTED: snapshot query tested on `navora-staging`; `EXPLAIN` template checked; static request count; lock-wait sample (section 2a) dry-run on `navora-staging` 2026-12-22 20:10, with the `blocker_q` column again at 21:11; AUT-434 points 1 to 3 in section 2a (cron job read; cover switched off on staging, 0 cover events).
 - PLANNED: step 1 in the window of 2026-12-23 (snapshots, concurrency sample, `EXPLAIN (ANALYZE, BUFFERS)` of the three costliest reads, p50/p95 to the first usable `/field` screen from the smoke log), figures on #2923.
 - UNKNOWN: whether the stall is queue- or plan-shaped; the PostgREST pool size on the free compute.
