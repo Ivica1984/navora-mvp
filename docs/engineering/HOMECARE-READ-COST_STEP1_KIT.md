@@ -37,6 +37,23 @@ from pg_stat_activity where usename in ('authenticator','authenticated') group b
 
 `max_connections` on `navora-staging` is 60; `authenticator` and `authenticated` both carry `statement_timeout=8s` (read 19:11). If `active` sits near the PostgREST pool size with waits on `LWLock`/`IO`/`CPU` while each read's body is cheap, the stall is load-shaped, not plan-shaped.
 
+## 2a. Lock-wait sample for the two writes on page open (AUT-431, added 2026-12-22 20:12, read-only)
+
+`aia` AUT-431 names two writes inside read pages: `sync_cover_offers` on every `/field` open (organisation-wide `insert … select` into `cover_events`) and `refresh_team_plans` on the first `/team` open of the day (plan generation per case). Section 1 already ranks both by time; whether they make other reads **wait** is not visible there. Same 10 s rhythm as section 2, in the same window:
+
+```sql
+select now() at time zone 'Europe/Zurich' as at, a.pid, a.wait_event_type, a.wait_event,
+       left(regexp_replace(a.query, '\s+', ' ', 'g'), 80) as q,
+       pg_blocking_pids(a.pid) as blockers,
+       round(extract(epoch from now() - a.query_start)::numeric, 2) as secs
+from pg_stat_activity a
+where cardinality(pg_blocking_pids(a.pid)) > 0;
+```
+
+Dry run on `navora-staging` at 20:10 (quiet, outside the window): runs, 0 blocked backends; migration level `20261021000242`. Reading: rows whose `blockers` run `sync_cover_offers` or `refresh_team_plans` during paths 23 to 26 mean the writes add lock waits (AUT-431 then goes with READ-COST-2: a page open should only read, cover freshness not worse, `cra`); no rows means the writes cost only their own time from section 1. Nothing is written, reset or set by this query.
+
+**Mapping to `aia`'s step-2 criteria (AUT-430, not yet confirmed by `po`):** criterion (1) «choose by shape» is answered by section 2 plus section 3 (`ANALYZE` body time against window mean); a read goes to step 2 only when its body time explains most of its window mean. Criteria (2) and (3) (scaled synthetic seed, write cost of each new index) apply in step 2 and are not part of this measurement.
+
 ## 3. `EXPLAIN` template (M2; checked with a plain `EXPLAIN` on `field_visits`)
 
 ```sql
@@ -66,6 +83,6 @@ On a quiet host (2026-12-15, [FIELD_LOAD_COST](FIELD_LOAD_COST_2026-12-15.md)) `
 
 ## Status labels
 
-- IMPLEMENTED: snapshot query tested on `navora-staging`; `EXPLAIN` template checked; static request count.
+- IMPLEMENTED: snapshot query tested on `navora-staging`; `EXPLAIN` template checked; static request count; lock-wait sample (section 2a) dry-run on `navora-staging` 2026-12-22 20:10.
 - PLANNED: step 1 in the window of 2026-12-23 (snapshots, concurrency sample, `EXPLAIN (ANALYZE, BUFFERS)` of the three costliest reads, p50/p95 to the first usable `/field` screen from the smoke log), figures on #2923.
 - UNKNOWN: whether the stall is queue- or plan-shaped; the PostgREST pool size on the free compute.
