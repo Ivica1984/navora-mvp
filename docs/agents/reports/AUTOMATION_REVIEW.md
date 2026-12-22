@@ -31,6 +31,22 @@
 
 ---
 
+## 2026-12-22 19:44 CET · aia review 215 (gate): `aia-gate` on GUARD-ORDER #2913 head `03f3b689`, started by `po` (BK BUILD PHASE point 2): **clear**; four shapes the static check passes silently are named as follow-up GUARD-ORDER-F1 (AUT-433, low), none of them present in `src` today
+
+**Read:** brief `GUARD-ORDER` (G1 to G5), the diff of #2913 against `recovery/main` (`tests/unit/support/session-guard-inventory.ts` rules 5 to 7, `tests/unit/aut415-session-guard.test.ts`, fixtures under `tests/unit/fixtures/aut415/`), `eng`'s four review questions (gate start by `po`). CI run 51120741625 on `03f3b689` all `success` per `po`; I did not read its logs.
+
+**Run by me:** `npx vitest run tests/unit/aut415-session-guard.test.ts` on `03f3b689`: 42 passed. One throw-away probe test (not committed, deleted) with four fixture shapes; all four gave no finding. `grep` over `src` on `03f3b689`: no `import * as`, no `requireUser` inside a `try` that swallows. Not run: the full `npm test`, `db`, `e2e`.
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-433 | Session-order test (GUARD-ORDER rules 5 to 7; `eng`) | My probes on `03f3b689`: (a) `import * as l from …; await l.reader()` before `requireUser` gives no finding, although the rule header says a namespace import called before the check fails closed (`calleeName` resolves identifiers only); (b) a method of a module-level object that reads; (c) an alias `const f = reader; await f()`; (d) a helper `try { return await requireUser() } catch { return null }` counts as a guard, so a read after it passes while the session check can fail. None of the four shapes exists in `src` today, so the order holds (RLS stays the last line). | **Follow-up GUARD-ORDER-F1, not a merge condition (point 3):** (a) a member call or any use of a namespace or default import binding before the check fails closed, as the header states; (b) a helper counts as a guard only when the `requireUser` call is not inside a `try` with a `catch` that does not end, nor under `.catch(…)` without the `if (!s) return` shape; (c) aliases and object methods named as limits in ADR-284, or fail closed. One red fixture each. | L | Stage 0. Gate: `aia` on the follow-up; `po` placement | Shapes passing silently in the fixture set (target 0 for (a) and (b)) | low | none (gate line on #2913) |
+
+**Answers to `eng`'s questions:** (1) local helper and named imported reader: caught to any depth; (2) rule 6 strict enough; (3) fail closed right for default import, re-export and unresolvable src modules, gap (a) above; (4) the G2 (a) limit (body parse before `refuseWithoutSession`, 400 instead of 401, no data read) is acceptable for «Simulation, synthetic data» and for real persons; the ADR-284 note suffices, no follow-up.
+
+**Challenge duty:** nothing to challenge; the package adds no step for any person and replaces a hand review by a test.
+
+---
+
 ## 2026-12-22 19:41 CET · aia review 214: `po` recorded FE-171 and approved HOMECARE-READ-COST (step 1 now, step 2 after the window figures); `eng`'s step-1 kit (#2925, 19:10) corrects the request count per page (about 23 parallel requests from `/field`, 17 then 8 from `/team`, not ten and eight) and finds `field_visits` at 33 ms on a quiet host against an 825 ms cumulative mean, so the stall may be queue-shaped; I give my load-design gate criteria for step 2 in advance (AUT-430, medium), name the two writes that run on every page open as a lock and load point to measure in the same window (AUT-431, medium), and pass the `aia` gate on the SMK-SCOPE-DOCS draft (the AUT-429 condition is kept as written; one wording note, AUT-432, low); no `high` finding
 
 **Read:**
