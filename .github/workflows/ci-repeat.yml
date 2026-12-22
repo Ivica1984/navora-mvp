@@ -233,6 +233,10 @@ jobs:
       - name: Lint database
         if: steps.detect.outputs.present == 'true'
         run: scripts/ci-step.sh db-lint supabase db lint --level error
+      # AUT-434b RED PROBE (probe branch, do not merge): last step of the job so no other check is skipped by its red result.
+      - name: AUT-434b red probe, two parallel /field opens and one «offered» row
+        if: ${{ !cancelled() && steps.detect.outputs.present == 'true' }}
+        run: scripts/ci-step.sh aut434b-cover-offer-once scripts/db-concurrency/cover-offer-once.sh
       - name: Stop
         if: always() && steps.detect.outputs.present == 'true'
         run: supabase stop --no-backup
