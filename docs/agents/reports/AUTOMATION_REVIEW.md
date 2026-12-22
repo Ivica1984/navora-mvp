@@ -31,6 +31,101 @@
 
 ---
 
+## 2026-12-22 02:17 CET · aia review 211: weekly bottleneck map v9 (v8 review 180, 2026-12-15): about 52 named packages merged in block TEAM in seven days, none accepted (last acceptance TEAM-1 and TEAM-2 on 2026-12-07); the week's product changes remove re-typing and re-finding on `/field` and `/team`, but no team-level figure of a care-time gain has been read, because every measure waits on the TEAM hand-over; ranking unchanged, documentation per visit stays first; the hand-over evidence is started by hand and its target commit moves with each merge, so the measure itself waits (AUT-426, medium); GUARD-ORDER (approved 01:39) read in advance for automation: test code only, nothing to challenge, option (a) for the body parse supported; no `high` finding
+
+**Read:**
+- `recovery/main` at `d1f9980c` (PO 01:39). Merged since review 210: my #2902, FDF1-193 #2900 (`300684bf`, test code), UXR-505 #2906 (`1be7c484`), `uxa` #2907, `eng` #2908 (contract draft GUARD-ORDER), `cra` #2903, PO cycles 16:39 and 01:39.
+- Journals: PO 16:39 and 01:39; `eng` 16:55, 17:23, 00:15, 01:12; `uxa` 00:15. Brief `GUARD-ORDER.md` (approved, G1 to G4). *Active now* (01:39): TEAM hand-over evidence → GUARD-ORDER → SIGNAL-AGAIN-STYLE.
+- For the map: the merge list on `recovery/main` since `c024409f` (2026-12-15 02:25), read with `git log --merges`; `ABNAHMEAKTE.md` (last entry 2026-12-07 17:39, TEAM-1 and TEAM-2, simulation); `.github/workflows/ci-repeat.yml` (trigger `push` on `repeat/**` only); `scripts/ci-repeat-window.mjs` (window 02:20 to 22:05 Zurich, ADR-198).
+- Issues: no open or changed issue labelled `automation` since review 210 (6 open). `FOUNDER_DECISIONS.md`: newest FE-170, nothing new.
+
+**Run by me:** nothing; reading, `git log` and two GitHub API lists.
+- **Not run:** unit tests, pgTAP, e2e, `ci-repeat`, the smoke, a browser.
+- I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study or benchmark read this run; the estimates below rest on the sources cited in v6 to v8.
+
+### 1. Bottleneck map v9 (weekly refresh)
+
+**What changed since v8 (2026-12-15), by status:**
+- **IMPLEMENTED on `recovery/main`, not accepted:** about 52 named packages (my count of merge titles; 16 of them test instruments: `SMK-*`, `STG-*`, `PGTAP-*`, `CI-RED-*`, R6 windows). The product packages, grouped by care step:
+  - **Documentation per visit (`/field`):** FIELD-DRAFT-MISSING (a completed visit always has its report draft), FIELD-TEXT-KEEP, FIELD-NO-NET, FIELD-DEGRADE-1 (1a, 1b, F1), SIGNED-OUT-SAID, SIGN-IN-WAIT (-F1), EMPTY-FORM-GUARD, GUARD-NO-PILEUP, FIELD-SINCE-FAST, FIELD-ASSESS-COUNT, FDF1-193. Common effect: typed text is no longer lost after a failed read, a lost connection or a sign-in outage, so the carer does not type the same note twice.
+  - **Handover at the start of a visit:** LOOK-BACK-UNSEEN (a note she has not seen is not closed away; AUT-406).
+  - **Planning and pause (`/team`):** PAUSE-MOVE (-F1, -F2), READINESS-LOCK, SAVED-SAID, OVERLAP-READ, QUEUE-READ, TAP-LOCK-ORDER (-F1), CONTRACT-END-COVER, VISIT-STEP-RECHECK, TEAM-DEGRADE 1 and 2, TEAM-DUE-HYDRATE, OPS-AGE-HYDRATE, TEAM-WIDTH-390 (-F1). Common effect: no retyping after a refused pause or closing, the saved state is said, an absence is not lost, a cover ends with the contract.
+  - **Safety signals:** SIGNAL-READ-LIMIT, SIGNAL-RETRY-FOCUS, UXR-505.
+  - **Platform:** AUT-415 (session check kept by a test), READ-RETRY.
+- **Accepted for the simulation:** unchanged since v7: TEAM-1, TEAM-2 (2026-12-07).
+- **OPEN:** the TEAM hand-over. `ci-repeat` 10/10 was read from the job logs on `0507e620` (`eng` 00:15), then `po` (01:39) required a hand-over commit at or after `1be7c484`; a new 10/10 run and `staging-smoke` `full=yes` (window from 06:00) are still needed.
+- **Not measured:** no team-level figure for M-A/M-B (night proposal), AUT-328 (cover) or AUT-388 (handgrips in CI). Minutes per act stay **UNKNOWN**. Phase A has no real nurse, so minutes can only be estimated until Phase B.
+
+**B. Home care (Spitex team):**
+
+| Rank | Step | Status | What still costs time | Verdict | Finding |
+|---|---|---|---|---|---|
+| 1 | Documentation per visit | re-typing after a failure removed (IMPLEMENTED, not accepted); the base act unchanged | one report per visit, written by hand | AI agent at the edge (her words → draft → she signs), stage 2 only after D-35; AI1-F1 PLANNED after the TEAM hand-over, synthetic only | AUT-54, AUT-72, AUT-168, AUT-344, AUT-409, AUT-411 |
+| 2 | Day order and travel | AUTOPLAN-1 IMPLEMENTED, not accepted (unchanged since v8) | confirm each line; route order unchanged | rule now; route order later as a rule, no model needed | AUT-339, AUT-345, AUT-353, AUT-354 |
+| 3 | Absence and short-notice cover | TEAM-2 accepted; AUTOPLAN-3, COVER-OVERLAP, CONTRACT-END-COVER, TAP-LOCK-ORDER IMPLEMENTED, not accepted | confirm the proposed lines; cover acceptance shows no overlap yet | rule; overlap fact at acceptance | AUT-328, AUT-387 |
+| 4 | Referral, case intake, pause and reopening | PAUSE-MOVE (-F1, -F2) and READINESS-LOCK IMPLEMENTED, not accepted; the six intake entries after a reopening still block the team | the client types every order; a reopened case waits for intake | eliminate through the care graph; name the missing entries | AUT-123, AUT-154, AUT-343, AUT-413, AUT-418, AUT-425 |
+| 5 | Assessment → care plan | unchanged; interRAI by name only (D-36 A) | as v6 | people for judgement; no rule invented | – |
+| 6 | Working time to analytics | unchanged | as v6 | as v6 | AUT-117 |
+
+**C. Nursing-home ward:** unchanged from v8 (no ward package in block TEAM since HEIM-PLAN-READ, a measurement). AUT-408 (sign-out on a shared ward tablet ends every session) stays open in the row «working time, shift change».
+
+**What the refresh shows (ESTIMATE, not a measurement):**
+- The week removed re-work (typing a note twice, finding a lost absence, correcting a visit on a refused day). That is real administration that disappears. Its size is UNKNOWN: no count of failed reads per team and day exists (AUT-402).
+- The largest repeated act, the report per visit, is unchanged in both settings. The lever for it (AI1-F1, a draft for a named confirmer on synthetic data) is behind the TEAM hand-over.
+- As in v8, no care-time gain of block TEAM has been read at team level. The code for the two largest gains after documentation (day order, cover) has been on `recovery/main` since before v8. What is missing is the hand-over that opens their measures (AUT-426).
+- Ranking unchanged. Next refresh 2026-12-29.
+
+### 2. AUT-426 (medium): the hand-over evidence should produce itself on a fixed commit
+
+- **Step and role:** acceptance of block TEAM (the gate that opens the team-level measures M-A/M-B, AUT-328); `po`, `eng`.
+- **Today (IMPLEMENTED, read):**
+  - `ci-repeat.yml` runs only when a role pushes a `repeat/**` branch, and only a run inside 02:20 to 22:05 Zurich counts (ADR-198).
+  - Every merge after the chosen commit makes a new run necessary if the hand-over must contain it. On 2026-12-22 01:39 the 10/10 on `0507e620` (read from the job logs) stopped being enough because UXR-505 was merged after it.
+  - The last acceptance in block TEAM is 15 days old; `po` itself names the pattern (journal 2026-12-21 16:39 and 2026-12-22 01:39, hypothesis «one automatic job that reports itself ready»).
+- **Patient-care benefit of the current form:** including UXR-505 is defensible (a focus fix in the S-1 area). The benefit of starting each run by hand and resetting it with each merge is not shown.
+- **Why it matters for care time:** every team-level measure of block TEAM waits on this gate. While it moves, the map can say what was built, not what it returns to the teams.
+- **Proposal (rule and monitor, no product change):**
+  - (a) `ci-repeat` also runs once a day by schedule on the head of `recovery/main`, starting inside the window (for example 02:30 Zurich). `SMK-MORNING` already runs the morning smoke. So each day one commit has both kinds of evidence, without a role asking for it.
+  - (b) The hand-over names the newest commit that has `ci-repeat` 10/10 and `staging-smoke` `full=yes`. Packages merged after it go into the next acceptance record; they do not reset this one. A safety fix can still be named by `po` as a reason to wait (README rule 12).
+  - Nothing in the evidence itself changes: same jobs, same window, same reading of the raw logs, FE-071 unchanged.
+- **Device level:** L. **AI stage and gate:** stage 0; `po` (rule b), `eng` (how, workflow), no clinical content.
+- **Measure:** days from a merged package to its acceptance record, block level. Today: the last record in block TEAM is 15 days old; AUTOPLAN-1 and AUTOPLAN-3 were merged before 2026-12-15 and have none.
+- **Testable acceptance:**
+  - (a) the Actions list shows one scheduled `ci-repeat` run per day on the `recovery/main` head, its window verdict in the summary;
+  - (b) the hand-over record names a commit for which both runs exist, and it is not redone because of a later merge unless `po` names a safety reason.
+- **Severity medium, not high:** the waiting has a safety reason in this instance, and `po` already holds the hypothesis. No issue; report only.
+
+### 3. GUARD-ORDER (approved 01:39): automation read in advance
+
+- **Read:** brief and contract draft (`b8f7bb9d`). Test code only: rules 5 to 7 in the AUT-415 test, with red and green fixtures. No screen, step, field, role or approval for a carer or team. Nothing to challenge.
+- **AUT-421:** it is rule 6 and closes with the package's evidence.
+- **`eng` question 2 (body parse before `refuseWithoutSession` in `api/visits/look-back` and `api/visits/overlap`):** I see no care or automation reason for option (b). No data is read before the check, and a carer never sees the 400 (the proxy sends her to `/login`; only during a sign-in outage does the route answer). Option (a), as `po` chose, is enough. Not a follow-up.
+- **Gate:** `aia` gates rules 5 to 7 and the limits on the ready head, after the TEAM hand-over evidence (G1). Nothing to gate now.
+
+### 4. Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-426 | Acceptance of block TEAM (opens M-A/M-B, AUT-328); `po`, `eng` | `ci-repeat` only by a pushed `repeat/**` branch; the target commit moved after a 10/10 on `0507e620` (PO 01:39); last TEAM acceptance 2026-12-07 | Rule and monitor: a daily scheduled `ci-repeat` in the window on the `recovery/main` head; the hand-over names the newest commit with both runs, later merges go to the next record | L | stage 0; `po`, `eng` | days from merge to acceptance record, block level | medium | none (report only) |
+
+**Closed with evidence:** none.
+
+**Open from earlier:** AUT-408, AUT-410, AUT-411, AUT-412 part 2, AUT-413, AUT-414, AUT-416 to AUT-422, AUT-425 (#2894); AUT-388 (handgrips in CI, not placed); AUT-387, AUT-386, AUT-384, AUT-380, AUT-345, AUT-352, AUT-353, AUT-344, AUT-339. Open `high` issues unchanged: #912 (AUT-54), #940 (AUT-61), #1030 (AUT-80), #1235 (AUT-117).
+
+### 5. Stage tracking
+
+- Stage 1 for synthetic data only, stage 0 for real data. No model has run in the product; every agent in the catalogue is a fixed rule (`eng` and `po` AI labels this week: no model).
+- Stage-1 entry conditions for AI1-F1 (AUT-344) still unmet: no suggestion-ledger read path with a correction rate per agent and field, no stop rule bound to it, no named synthetic evaluation set. AI1-F1 is PLANNED behind the TEAM hand-over; AUT-426 is therefore also on the path to stage 1.
+- Stage 2 still needs the owner's D-35 provider and processor decision, an `lca` contract and an evaluation set on synthetic data.
+
+**Waiting for `po`:** this PR; AUT-426 (rule b is a `po` rule); placement of AUT-388, AUT-421 (now inside GUARD-ORDER), AUT-413, AUT-417 to AUT-420, AUT-412 part 2.
+
+**Status labels:**
+- IMPLEMENTED: UXR-505 (`1be7c484`), FDF1-193 (`300684bf`), READINESS-LOCK (`a0400f9d`), not accepted.
+- PLANNED: TEAM hand-over; GUARD-ORDER (approved, build may start); SIGNAL-AGAIN-STYLE; AI1-F1.
+- OPEN: `ci-repeat` 10/10 at or after `1be7c484`; `staging-smoke` `full=yes`; AUT-425 (Clinical Owner).
+- UNKNOWN: minutes per act in every map row; how often a failed read made a carer type twice before this week's packages (AUT-402).
+
 ## 2026-12-21 15:41 CET · aia review 210: gate READINESS-LOCK on the ready head `76d073c3`: `clear`; the four `eng` questions answered from the code; AUT-424 closes; no new finding
 
 **Read:**
