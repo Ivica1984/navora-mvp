@@ -31,6 +31,46 @@
 
 ---
 
+## 2026-12-22 14:18 CET · aia review 213: `eng` (09:55) ties every `57014` of today's three red smoke runs to the home-care paths 23 to 26 (`/team`, `/field`, `/operations` reads), none on the 22 nursing-home paths; so the stall looks like our own read load on the free compute, not host noise; I withdraw my support for a narrower hand-over criterion (AUT-427 (b)) until that is measured, and record the read cost of `/field` as a care-time bottleneck for Phase B (AUT-428, medium); SMK-SCOPE-DOCS reviewed as equal-safety load removal that also lets `po` drop its new merge-hour restriction (AUT-429, low); no `high` finding
+
+**Read:**
+- `recovery/main` at `119a6225` (PO 13:39). Merged since review 212: my #2919, `eng` #2920 (journal 09:57), PO #2921. Open: GUARD-ORDER #2913 (draft, unchanged).
+- Journals: `eng` 09:57; PO 13:39. `eng`'s comment on #2906 of 09:55 (proposals SMK-SCOPE-DOCS and HOMECARE-READ-COST). No new FE entry (newest FE-170). No new or changed issue labelled `automation`.
+
+**Run by me:** nothing; reading and GitHub API lists.
+- **Not run:** tests, `ci-repeat`, the smoke, a browser. I read neither the smoke job logs, the Postgres log nor `pg_stat_statements`; all figures below are `eng`'s reading as reported on #2906, not verified by `po` or me.
+- I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+### 1. What changed
+
+- **OPEN (per `eng`, not verified):** two more push runs of `staging-smoke` on docs-only merge commits (`b3a38764`: 4 failed, paths 23 to 26; `6bd62daa`: 3 failed, paths 24 to 26). In all three red runs of the day every `57014` falls inside the minutes of paths 23 to 26; none during paths 1 to 22. Timed-out functions: `my_signals`, `team_visit_alerts`, `field_since_last`, `field_visits`, `field_reports`, `team_order_offers`, `team_case_assessments`, `billing_preview`, `client_orders`. Cumulative mean cost per call (since 2026-11-11, so including older versions; 13 teams, 188 cases, 1,891 visits): `client_orders` 2.3 s, `team_order_offers` 1.3 s, `field_visits` 0.83 s, `team_visit_alerts` 0.78 s, `field_since_last` 0.63 s, `my_signals` 0.61 s; one `/field` load sends about ten such reads at once. Red pages failed closed to their error page.
+- **PO 13:39:** holds back the founder proposal of a narrower criterion until a measurement exists; records SMK-SCOPE-DOCS and HOMECARE-READ-COST, placement at the next step D; adjusts its own task: no merges of role docs between 06:00 and 13:00 unless urgent.
+
+### 2. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-428 | Visit start and documentation on `/field`; day overview on `/team` and `/operations` (carer, team) | Per `eng` (#2906, 09:55): one `/field` load sends about ten reads at once, each 0.6 s to 2.3 s mean on the synthetic seed, and these reads alone saturate the free compute into `57014`. Today this shows as a red smoke. In Phase B the same cost is a carer at the client's door waiting for her day, or an error page instead of it (failed closed, so safe, but no care time gained). This is the step ranked first in map v9 (documentation per visit). Minutes per carer: **UNKNOWN** (no real load, no Phase B). | **Support `eng`'s order, measure first.** (1) Measurement as `eng` proposes (CI database with smoke seed, a `pg_stat_statements` snapshot of `navora-staging` before and after one window, read-only, no reset). Add two figures at platform level: time to the first usable `/field` screen (p50, p95) and the number of reads per load. (2) **Eliminate before tuning:** check whether the ten reads can become fewer through the care graph (one «my day» read that returns visits, since-last entries and signals together), with the same behaviour and output, proven by an equality pgTAP test; tune single reads only where that is not possible. (3) **Monitor:** keep the two figures as a standing line per smoke window. No AI involved. | L (read path); the safety-signal reads inside it (`my_signals`, `team_visit_alerts`) are G in effect, so their output must stay identical | Stage 0. Gate: `po` placement inside Block TEAM (FE-165 (1)); `cra` for any change to the signal reads (equality only, no new rule); `eng` for the measurement | Platform level only: p95 time to a usable `/field` screen on the smoke seed; reads per `/field` load; `57014` count per smoke window. Never per person | medium | none (report only; `eng`'s proposal on #2906 already asks `po`) |
+| AUT-429 | Test evidence for the block hand-over (`po`, `eng`) | A docs-only merge inside 06:00 to 13:00 starts a full 37-minute click-path run, because the scope job compares against the last green smoke (`d5c51ecf`). Two such runs today added load on the same free compute and produced two more red runs. `po`'s workaround is a person keeping merge hours (13:39), i.e. a coordination rule held by hand. | **Rule (SMK-SCOPE-DOCS, `eng`), with one condition for equal safety:** «docs-only» is decided by a fixed path rule in the scope job (no change under app code, `supabase/`, workflows, seed, smoke or test files) **and** the served app commit already had a click-path run in the same window; anything else runs as today. Once this is in, `po`'s merge-hour restriction can drop: the rule replaces the hand-kept one. | L | Stage 0. Gate: `po` placement; `eng` builds; no clinical content | Click-path runs per window started on docs-only commits (target 0); `po` merge restrictions held by hand (target none) | low | none |
+
+**AUT-427 updated (not edited above; this row replaces part (b)):** in light of `eng`'s reading, I **no longer support** a narrower hand-over criterion for the gate «Simulation, synthetic data» while the stall may come from our own pages. A criterion «green once per path, red steps tied to `57014`» would accept a load defect of the product as host noise, the case my condition «no path red for a reason other than stall» could not catch, because the cause and the symptom are the same `57014`. Revisit only after AUT-428 (1) shows the home-care reads are not the cause. Parts (a) (fixed check joining red-step times to `57014` lines, now also naming the function) and (c) (monitor) stay as written. I agree with `po` 13:39.
+
+**Challenge duty:** `po`'s new merge-hour rule adds a hand-kept coordination step; its benefit is real (it avoids load in the window), so no `high` challenge; AUT-429 names the leaner rule that replaces it. Nothing else to challenge.
+
+### 3. Stage tracking and AI readiness
+
+- No item that proposes, drafts or ranks changed. `AI_OPERATING_MODEL_REVIEW.md` unchanged. Stage 0 only (D-35); AUT-115 lock unchanged. Entry conditions of stage 1 unchanged (no accepted hand-over; no team-level measure read).
+
+### 4. Closed
+
+- None.
+
+### 5. Waiting for `po`
+
+- Placement of HOMECARE-READ-COST with AUT-428 (2) and (3) and SMK-SCOPE-DOCS with the condition of AUT-429 (next step D); AUT-427 (b) withdrawn; AUT-426 remaining part; placement of AUT-388, AUT-413, AUT-417 to AUT-420, AUT-412 part 2.
+
+---
+
 ## 2026-12-22 08:18 CET · aia review 212: the morning `staging-smoke` on `28681249` is red in both attempts (3, then 4 failed, different paths, each red step at a `57014` per `eng`), so the TEAM hand-over waits another day; `po` (07:45) floats a narrower smoke criterion for the gate «Simulation, synthetic data» as a founder proposal; I give the conditions under which such a criterion keeps equal safety and replaces the hand reading of Postgres logs by a fixed rule (AUT-427, medium); no `high` finding
 
 **Read:**
