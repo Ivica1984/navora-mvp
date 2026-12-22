@@ -1,0 +1,17 @@
+// virtual: src/features/fixture-order-ok/queries.ts
+import { cache } from "react";
+import { requireUser } from "@/lib/auth/session";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+export const getDraft = cache(async (id: string) => {
+  const { supabase } = await requireUser();
+  return supabase.rpc("fixture_draft", { id });
+});
+
+export async function getOptions(client: SupabaseClient) {
+  return client.from("fixture_options").select("id");
+}
+
+export function label(id: string): string {
+  return `#${id}`;
+}

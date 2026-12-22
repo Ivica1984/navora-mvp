@@ -1,0 +1,4 @@
+// virtual: src/lib/fixture/load.ts
+export default async function loadAll() {
+  return [];
+}

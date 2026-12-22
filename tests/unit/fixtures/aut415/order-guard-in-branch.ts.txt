@@ -1,0 +1,10 @@
+// virtual: src/features/fixture-branch/queries.ts
+import { requireUser } from "@/lib/auth/session";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+// GUARD-ORDER rule 5 red (e): the check runs only on one path; the read runs on both.
+export async function getMaybe(strict: boolean) {
+  if (strict) await requireUser();
+  const client = await createSupabaseServerClient();
+  return client.rpc("fixture_read");
+}
