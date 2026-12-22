@@ -1,0 +1,12 @@
+// virtual: src/features/fixture-opaque/commands.ts
+"use server";
+
+import { requireUser } from "@/lib/auth/session";
+import loadAll from "@/lib/fixture/load";
+
+// GUARD-ORDER rule 5 red (f): a default import cannot be followed; called before the check it fails closed.
+export async function opaqueEarly() {
+  const all = await loadAll();
+  const { supabase } = await requireUser();
+  return supabase.rpc("fixture_write", { all });
+}
