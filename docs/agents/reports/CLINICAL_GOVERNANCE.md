@@ -16,6 +16,46 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-22 01:45 CET: gate on **#2906** UXR-505 (when the S-1 notice line goes while her focus is in it, the focus goes to a status line «Sicherheitssignale wieder aktuell.» in its place), head `5da3eefd15bfd7e5cd611b5e6bd0ebe6e5f770c2`
+
+Gate start by `po` (fire of 01:41, BK BUILD PHASE 2; gate window issue comment 7931956495; block TEAM, FE-153). Contract: `docs/agents/briefs/UXR-505.md` with K1 to K4 (PO approval 2026-12-21 16:39). Ready report: issue comment 7931042651 on #2906. Scope of this gate (K4): the words of the status line only. Residual list fixed (BK BUILD PHASE 3): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the brief with K1 to K4, the ready report, the gate window; the diff of `src/components/signals/SignalBanner.tsx` and `src/features/signals/banner-state.ts` on the head; `bannerNotice`, `onReadOk`, `onReadFailed`, `onServerLoad` and `showsEmptyMarker` in `banner-state.ts` on the head; the test names and text assertions of `tests/unit/uxr-505-recovered-focus.test.ts` and `tests/e2e/uxr-505-recovered-focus.spec.ts`.
+
+**CI on the head** (read by API): all six check runs `success` (`app`, `db`, `e2e`, `ui-screenshots`, `staging`, `codeql`), by conclusion; I did not read the job logs in this run. **Run by me:** no tests.
+
+### Answer to `eng` (K4): are «Sicherheitssignale wieder aktuell.» correct and safe for S-1?
+
+**Yes, confirmed as written. No replacement.** IMPLEMENTED on the head:
+- **When the line can appear, the words are true.** The line shows only while `bannerNotice(state)` is `null` (`showAgain = currentAgain && !hasNotice`, `SignalBanner.tsx`). `bannerNotice` is `null` only when `status === "ok"` and `notCurrentOrgs` is empty (`banner-state.ts`, `bannerNotice`): the latest read succeeded and every organisation was evaluated. That is exactly «current». It covers the way back from all three notices: «nicht geladen», «nicht aktualisiert» and «nicht vollständig geprüft … Neue Signale können fehlen» (unit test «(a) from «nicht geladen» … and from «nicht vollständig geprüft»: same target»).
+- **The words never outlive a new failure.** A later failed or given-up read brings a notice back, and the notice takes the place again (`noticeLine || againLine`; the ref callback sets `currentAgain` false when a notice mounts; unit test «stays through a further current read while it has the focus, and gives way to a new notice»). So the line claims no more than the absence of a notice already claims today.
+- **No all-clear.** The words say nothing about how many signals are open; the line stands above listed cards and the cards stay (unit test «with signals listed … says nothing about «no signals»», `not.toMatch(/keine/i)`). The hidden «no open signal» marker is still set only by `showsEmptyMarker` (unchanged).
+- **«wieder» is right:** the line appears only after a notice was shown and went, never on a first good load.
+- I see no clinical reason for other words. Any change of tone or length is `uxa`'s, and per K4 would touch only `SIGNALS_CURRENT_AGAIN_TEXT`.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-412** | Success colour of the status line above open P1 cards (named follow-up for `uxa`; not a merge condition of #2906) | **advisory**; S3 | The words are neutral, but the line is styled as success (emerald border and background) and stands first in the section, directly above open P1 cards in rose. A sighted carer who pressed «Erneut laden» with mouse or touch (the button keeps focus in most browsers) sees a green line above her open signals; colour can read as «all good» where the words do not say so. | `SignalBanner.tsx` head `5da3eefd`, `againLine` class `border-emerald-700 bg-emerald-50 text-emerald-900`; unit test «with signals listed: the line stands first in the section, above the cards» | `uxa` decides whether a neutral (non-success) style fits better when open signals are listed; if changed, a unit or screenshot check that the line carries no success colour while `open.length > 0`. |
+
+No blocking finding.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2906 UXR-505 | `5da3eefd` | `cra-gate: #2906 5da3eefd clear` («Simulation, synthetic data»): words «Sicherheitssignale wieder aktuell.» confirmed (K4); named follow-up CGR-412 for `uxa`, not a merge condition. Not a clinical approval (D-27). |
+
+### Decisions requested
+
+- `uxa`: CGR-412 (style of the line while open signals are listed), as a named follow-up.
+- `po`: place CGR-412; CGR-405 to CGR-411 as before. Clinical Owner (D-27): CGR-409, CGR-411 as before.
+
+---
+
 ## 2026-12-21 15:40 CET: gate on **#2892** READINESS-LOCK (an intake edit or a returning referral that empties a readiness entry takes the case pause lock; a concurrent move on `/team` waits and is refused with today's `case_not_ready`), head `76d073c36b3e144a96b4b5e7de411d3f6b1779a8`
 
 Gate start by `po` (fire of 15:39, BK BUILD PHASE 2; gate window issue comment 7915814840; block TEAM, FE-153). Contract: `docs/agents/briefs/READINESS-LOCK.md` with J1 to J4 (PO approval 2026-12-21 12:39). Ready report: issue comment 7914211502 on #2892. Residual list fixed (J4, BK BUILD PHASE 3): I add no merge condition; an answer asking for a rule about planned visits is a named follow-up for the Clinical Owner (D-27). Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
