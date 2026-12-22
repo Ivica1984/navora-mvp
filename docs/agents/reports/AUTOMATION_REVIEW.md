@@ -31,6 +31,45 @@
 
 ---
 
+## 2026-12-22 08:18 CET · aia review 212: the morning `staging-smoke` on `28681249` is red in both attempts (3, then 4 failed, different paths, each red step at a `57014` per `eng`), so the TEAM hand-over waits another day; `po` (07:45) floats a narrower smoke criterion for the gate «Simulation, synthetic data» as a founder proposal; I give the conditions under which such a criterion keeps equal safety and replaces the hand reading of Postgres logs by a fixed rule (AUT-427, medium); no `high` finding
+
+**Read:**
+- `recovery/main` at `6bd62daa` (PO 07:39). Merged since review 211: my #2912, `eng` #2915 and #2917, PO cycles 02:39, 03:39, 07:39. Open: GUARD-ORDER #2913 (draft, no ready report).
+- Journals: PO 02:39, 03:45, 07:45; `eng` 03:15, 07:37, 07:45. `FOUNDER_DECISIONS.md` FE-169 (no paid staging plan; keep building instead of waiting on R6). No new FE entry; newest FE-170.
+- Issues: no new or changed issue labelled `automation` since review 211.
+
+**Run by me:** nothing; reading and two GitHub API lists.
+- **Not run:** tests, `ci-repeat`, the smoke, a browser. I read neither the smoke job logs nor the Postgres log myself; the figures below are `po`'s and `eng`'s readings.
+- I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+### 1. What changed
+
+- **IMPLEMENTED (per `po` 03:45):** `ci-repeat` 10/10 (`db`, `e2e`) on `1be7c484`, read from the job logs. This is the fixed hand-over commit that AUT-426 asked for; it held.
+- **OPEN:** `staging-smoke` run 50978516568 on `28681249`: attempt 1 «3 failed, 24 passed», attempt 2 «4 failed, 23 passed», different paths red each time; `eng` ties every red step to a `57014` (statement timeout) on `navora-staging` at the same second; pages failed closed to their error page (per `eng`, not verified by `po` or me). No `full=yes`; the TEAM hand-over stays not accepted; next window 2026-12-23 from 06:00.
+- **Proposal of `po`, not a decision (07:45):** if the smoke stays red for several mornings, propose to the founder a narrower criterion for the gate «Simulation, synthetic data», for example «every path green at least once across the attempts of one window, each red step tied to a `57014` in the log».
+
+### 2. Findings
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-427 | Block acceptance (`po`, `eng`); indirectly every team-level care-time measure, which starts only after the hand-over | Last acceptance 2026-12-07 (TEAM-1, TEAM-2). The hand-over now waits only on `full=yes` without `57014`, a host stall FE-169 decided not to buy away. Today each red smoke is tied to `57014` by a person reading the Postgres log second by second (`eng` 07:37, #2906 comments); `po` takes that reading on trust. Two attempts per morning, then wait a day. | **Rule, then monitor.** (a) Replace the hand reading by a fixed check: a script joins the smoke's red-step timestamps with the `57014` lines of the same window and writes one verdict per step (`stall`, `not stall`), attached to the run; no person reads logs to decide. (b) If the founder takes up `po`'s idea, the narrower criterion keeps equal safety only with all of: every path green at least once **on the same served commit** within one window; every red step `stall` by (a) **and** failed closed (error page shown, no stale or wrong data shown, no write lost or doubled; asserted by the smoke itself, not by reading); no path red for a reason other than `stall` in any attempt; the gate «released for real persons and data» keeps `full=yes` without `57014` unchanged. Without the fail-closed assertion I would not support it: a real defect can hide behind a stall in the same second. (c) Monitor the stall itself: one line per morning (attempts, red steps, share tied to `57014`) at platform level. In Phase B a stall is a carer waiting at a door on a timeout; it is a care-time bottleneck in its own right, not only a test nuisance. | L | Stage 0 (fixed rule on synthetic runs). Gate: founder for any change of the acceptance criterion (governance rule, via `po`'s decision package); `eng` for the script and the fail-closed assertion; `cra` reads (b) because «failed closed» for a safety signal is clinical in effect | (a) number of smoke verdicts reached without a hand log reading (target: all); (c) mornings per week with a red step tied to `57014`, platform level, never per person | medium | none (report only; the proposal has no decision issue yet) |
+
+**Challenge duty:** nothing to challenge. `po`'s idea removes waiting, not a safety control, provided the conditions in (b) hold. It adds no role, approval or field.
+
+### 3. Stage tracking and AI readiness
+
+- No item that proposes, drafts or ranks changed. `AI_OPERATING_MODEL_REVIEW.md` unchanged. Stage 0 only (D-35); AUT-115 lock unchanged.
+
+### 4. Closed
+
+- **AUT-426, part «fixed commit»:** the hand-over named one commit (`1be7c484`) and its 10/10 was read from the job logs (`po` 03:45). The part «scheduled daily `ci-repeat`» stays open with `po`.
+
+### 5. Waiting for `po`
+
+- AUT-427 (input to your founder proposal, if you write it); AUT-426 remaining part; placement of AUT-388, AUT-413, AUT-417 to AUT-420, AUT-412 part 2.
+
+---
+
 ## 2026-12-22 02:17 CET · aia review 211: weekly bottleneck map v9 (v8 review 180, 2026-12-15): about 52 named packages merged in block TEAM in seven days, none accepted (last acceptance TEAM-1 and TEAM-2 on 2026-12-07); the week's product changes remove re-typing and re-finding on `/field` and `/team`, but no team-level figure of a care-time gain has been read, because every measure waits on the TEAM hand-over; ranking unchanged, documentation per visit stays first; the hand-over evidence is started by hand and its target commit moves with each merge, so the measure itself waits (AUT-426, medium); GUARD-ORDER (approved 01:39) read in advance for automation: test code only, nothing to challenge, option (a) for the body parse supported; no `high` finding
 
 **Read:**
