@@ -1,0 +1,16 @@
+// virtual: src/app/api/fixture/public/route.ts
+import { timingSafeEqual } from "node:crypto";
+import { dispatchAll } from "@/lib/fixture/dispatch";
+
+function authorised(header: string | null): boolean {
+  const given = Buffer.from(header ?? "");
+  return timingSafeEqual(given, given);
+}
+
+// GUARD-ORDER rule 6 red (AUT-421): the bearer check only logs; it never ends the handler.
+export async function POST(request: Request): Promise<Response> {
+  if (!authorised(request.headers.get("authorization"))) {
+    console.warn("unauthorised");
+  }
+  return Response.json(await dispatchAll());
+}
