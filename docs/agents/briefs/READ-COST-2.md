@@ -31,11 +31,13 @@ More direct care time: her day loads at the door instead of a timeout (shown tod
 
 | Criterion | Result | Evidence |
 |---|---|---|
-| Red unit first (in flight > *K* on today's code) | OPEN | |
-| Limiter unit tests (order, ≤ *K*, isolation, safety first, *K* = 1, *K* > n) | OPEN | |
-| P2 negative test (queued read not «unavailable» for waiting) | OPEN | |
-| Regression e2e (FIELD-DEGRADE-1, -F1, TEAM-DEGRADE, SIGNAL-READ-LIMIT, SAVED-SAID) and AUT-415 guard | OPEN | |
-| Gates `aia`, `cra` | OPEN | |
-| First window after merge (`57014`, pool samples) | OPEN | |
+| Red unit first (in flight > *K* on today's code) | met | `tests/unit/read-cost-2-loaders.test.ts` red on `45e61ce4` (commit `29a1e694`, local, `eng`): «expected 21 to be ≤ 4» (`/field`), 16 (`/team`); ready report on #2942 |
+| Limiter unit tests (order, ≤ *K*, isolation, safety first, *K* = 1, *K* > n) | met | `read-cost-2-bounded-all.test.ts` (16 cases) and `read-cost-2-loaders.test.ts` (3) in `app` job 158483380779 (303 files, 3,888 tests), `ci` 51303237746 on `a3ee2c3b` |
+| P2 negative test (queued read not «unavailable» for waiting) | met | P2 case in `read-cost-2-bounded-all.test.ts`, same job |
+| Regression e2e (FIELD-DEGRADE-1, -F1, TEAM-DEGRADE, SIGNAL-READ-LIMIT, SAVED-SAID) and AUT-415 guard | met | `e2e` job 158483381434: 526 passed; AUT-415 guard inside `npm test`; `db` 158483381410 `Files=245, Tests=11016` PASS |
+| Gates `aia`, `cra` | met | [`aia-gate` clear](https://github.com/Ivica1984/navora-mvp/pull/2942#issuecomment-7989480838) (AUT-437 medium), [`cra-gate` clear](https://github.com/Ivica1984/navora-mvp/pull/2942#issuecomment-7989496564) (CGR-414, CGR-415 S2); both started by `po` 11:40 (FE-091 note (er)) |
+| First window after merge (`57014`, pool samples) | OPEN | first smoke window after `0b54887d` (P6); not claimed before |
+
+**PO review 2026-12-23 11:39 run:** merged as `0b54887d` (head `a3ee2c3b`), [merge record](https://github.com/Ivica1984/navora-mvp/pull/2942#issuecomment-7989568298). PO status: **merged, not accepted** (FE-171: one TEAM hand-over). Follow-ups named, no merge condition: AUT-437 (bound counts read functions, not requests; `getTakeInvoiceStates` outside the limiter), CGR-414 (`/team` start order: signal run state, outside-watched, GP notices, successor items before offers and invoices; second group: client overlaps and leaver reports first), CGR-415 (page renders once after all reads: measure p95/max time to first render and `NOT_REPEATED` reads in the P6 window). Placed as **READ-COST-2-F1** (see *Active now* 11:39).
 
 PO did not run tests locally; evidence comes from CI job logs.
