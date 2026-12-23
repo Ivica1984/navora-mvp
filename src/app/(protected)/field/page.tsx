@@ -16,7 +16,7 @@ import { carriedVisitIds, withCarriedRows } from "@/features/field/carried";
 import { visitsWithoutAlerts, type FieldMissing } from "@/features/field/not-loaded";
 import { getTakeInvoiceStates } from "@/features/invoices/queries";
 import { requireUser } from "@/lib/auth/session";
-import { boundedAll } from "@/lib/bounded-all";
+import { boundedAll, PAGE_READS_AT_ONCE } from "@/lib/bounded-all";
 import FieldClient from "./field-client";
 import { HydrationGate } from "@/components/layout/hydration-gate";
 
@@ -69,7 +69,7 @@ export default async function FieldPage({ searchParams }: PageProps<"/field">) {
     () => getMyAssessmentsToConfirm(),
     // BD / UXR-155 (ADR-179): referrals waiting for her teams' decision; the number only, the decision stays on /team.
     () => getOpenTeamOfferCount(),
-  ]);
+  ], PAGE_READS_AT_ONCE, { page: "field", group: "1" });
 
   // BK-e1c (C1, ADR-203 (22)): a running night visit of the previous day is on this day's list (field_visits, 0149);
   // its notes, report, quality events, status notes, door facts, since-last and alert history are dated by its own day,
@@ -87,7 +87,7 @@ export default async function FieldPage({ searchParams }: PageProps<"/field">) {
     () => getDoorNotes(prevDay),
     () => getSafetyAlertHistory(prevDay),
     () => getLookBackSeen(prevDay),
-  ]);
+  ], PAGE_READS_AT_ONCE, { page: "field", group: "carried" });
   const byVisit = (r: { visit_id: string | null }) => r.visit_id;
   // BK-f (0156): the one invoice line under a signed taken shift (display only; never blocks the card or the signature).
   const allReports = withCarriedRows(reports, prev?.[1] ?? [], carried, byVisit);

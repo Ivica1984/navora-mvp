@@ -21,11 +21,30 @@ export type LogFields = {
   /** Number of items, never their content. */
   count?: number;
   durationMs?: number;
+  // READ-COST-2-F1a (`page.reads_settled`, ADR-290): which page open and which read group; fixed values only, so no id
+  // or name can ever land here (anything else is dropped).
+  page?: (typeof READ_PAGES)[number];
+  group?: (typeof READ_GROUPS)[number];
+  /** Reads in the group, the bound they ran under, and how many answered with their fallback or rejected. Counts only. */
+  reads?: number;
+  limit?: number;
+  unavailable?: number;
+  /** Server-side read times in whole ms: a lower bound of the time until she sees anything, never «what she sees» (Q1). */
+  total_ms?: number;
+  longest_wait_ms?: number;
+  slowest_ms?: number;
 };
+
+export const READ_PAGES = ["field", "team"] as const;
+export const READ_GROUPS = ["1", "2", "carried", "invoice"] as const;
 
 const SAFE_TOKEN = /^[A-Za-z0-9_.:/-]{1,64}$/;
 const REDACTED = "[redacted]";
-const ALLOWED_KEYS = ["code", "status", "op", "count", "durationMs"] as const;
+const ALLOWED_KEYS = [
+  "code", "status", "op", "count", "durationMs",
+  "page", "group", "reads", "limit", "total_ms", "longest_wait_ms", "slowest_ms", "unavailable",
+] as const;
+const ENUM_KEYS: Partial<Record<(typeof ALLOWED_KEYS)[number], readonly string[]>> = { page: READ_PAGES, group: READ_GROUPS };
 
 function safeToken(value: unknown): string | undefined {
   if (value === undefined || value === null || value === "") return undefined;
@@ -41,10 +60,13 @@ export function sanitizeFields(fields: Record<string, unknown> = {}): LogFields 
   const out: LogFields = {};
   for (const key of ALLOWED_KEYS) {
     const value = fields[key];
-    if (key === "code" || key === "op") {
+    const allowed = ENUM_KEYS[key];
+    if (allowed) {
+      if (typeof value === "string" && allowed.includes(value)) (out as Record<string, unknown>)[key] = value;
+    } else if (key === "code" || key === "op") {
       const token = safeToken(value);
       if (token !== undefined) out[key] = token;
-    } else {
+    } else if (key !== "page" && key !== "group") {
       const n = safeNumber(value);
       if (n !== undefined) out[key] = n;
     }

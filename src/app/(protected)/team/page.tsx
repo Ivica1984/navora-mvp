@@ -15,7 +15,7 @@ import { getOpenSuggestionCount, getTeamLookbackStops, toTeamLookbackStops } fro
 import { getTeamShiftOffers } from "@/features/orders/team-queries";
 import { getMyTeamInvoiceDrafts, getMyTeamPrices } from "@/features/invoices/queries";
 import type { SideList } from "@/features/team/side-lists";
-import { boundedAll } from "@/lib/bounded-all";
+import { boundedAll, PAGE_READS_AT_ONCE } from "@/lib/bounded-all";
 import TeamClient from "./team-client";
 import { HydrationGate } from "@/components/layout/hydration-gate";
 import { instantNow } from "@/features/field/time";
@@ -58,7 +58,7 @@ export default async function TeamPage() {
     () => getTeamCaseAssessments(),
     () => getAssessmentInstruments(),
     () => getMySignalRunState(), // SIG-RUN-HEALTH (A5): the team's own evaluator line
-  ]);
+  ], PAGE_READS_AT_ONCE, { page: "team", group: "1" });
   // PLAN3-12 (ADR-148): the count on the "Vorschläge" link, from the proposals of the teams in the caller's own case list.
   // PLAN3-11 (ADR-149): the stops with open look-back lines of the caller's own teams.
   // BK-c2 (ADR-200): the shift-order offers of the caller's teams.
@@ -73,7 +73,7 @@ export default async function TeamPage() {
     () => getMyTeamInvoiceDrafts(),
     () => getMyTeamPrices(),
     () => getTeamClientOverlaps(cases.map((c) => c.team_id), today, shiftDay(today, 13)),
-  ]);
+  ], PAGE_READS_AT_ONCE, { page: "team", group: "2" });
   // TEAM-DEGRADE 1 (UXR-450, ADR-265): a side list that could not be read is named in one notice, never left out silently.
   const missingLists: SideList[] = [
     ...(lookbackStops === null ? ["lookback" as const] : []),
