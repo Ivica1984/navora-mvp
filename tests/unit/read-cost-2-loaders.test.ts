@@ -84,3 +84,29 @@ describe("READ-COST-2: one page open no longer fills the pool by itself", () => 
     expect(new Set(started.slice(1, 4))).toEqual(new Set(["getTeamVisitAlerts", "getMySignals", "getTeamCases"]));
   });
 });
+
+// READ-COST-2-F1a (scope 4, Q1, Q3): each page open logs one `page.reads_settled` line per read group, platform level.
+describe("READ-COST-2-F1a: each page open says how long its reads waited", () => {
+  const settledLines = (spy: { mock: { calls: unknown[][] } }) =>
+    spy.mock.calls.map((c) => JSON.parse(String(c[0]))).filter((l) => l.event === "page.reads_settled");
+
+  it("/field: one line for the day's reads, page field, group 1, 21 reads, limit K", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    await FieldPage({ searchParams: Promise.resolve({}) } as never);
+    const out = settledLines(info);
+    info.mockRestore();
+    // No carried night visit in the stubs, so no «carried» group.
+    expect(out.map((l) => [l.page, l.group, l.reads, l.limit])).toEqual([["field", "1", 21, PAGE_READS_AT_ONCE]]);
+  });
+
+  it("/team: one line per group, 16 then 7 reads", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    await TeamPage();
+    const out = settledLines(info);
+    info.mockRestore();
+    expect(out.map((l) => [l.page, l.group, l.reads, l.limit])).toEqual([
+      ["team", "1", 16, PAGE_READS_AT_ONCE],
+      ["team", "2", 7, PAGE_READS_AT_ONCE],
+    ]);
+  });
+});
