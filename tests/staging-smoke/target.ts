@@ -6,6 +6,7 @@
 
 import { ASSESSMENT_MINUTES, CARE_MINUTES, LAST_SLOT_END_MINUTE, durchgangSlots, hhmm, zurichDay, zurichMinuteOfDay, type DurchgangSlots, type Slot } from "../e2e/support/durchgang-time";
 import { TAKE_HEADING } from "@/features/field/heading";
+import { formatDayLabel } from "@/features/field/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { OFFER_TAKEN_LINE } from "@/lib/ui/stale-view-text";
 
@@ -1018,7 +1019,15 @@ export type Path23Leftover = { client: string; run: number; today: boolean };
 
 /** The key `path23Names` wrote into a client's name; null for every other name. */
 function path23Key(cardName: string): { client: string; key: [number, number, number] } | null {
-  const m = /^Fall (Test Teamablauf([a-j]+))$/.exec(cardName);
+  return runKeyOf("Teamablauf", cardName);
+}
+
+/**
+ * The key (run, attempt, Zurich minute) that path23Names, path25Names or path26Names wrote into a client's name after
+ * `word`; null for every other name. SMK-RESIDUE-2526: path 23's reader, with the path's own word as a parameter.
+ */
+function runKeyOf(word: "Teamablauf" | "Wochenvorschlag" | "Abwesenheitsvorschlag", cardName: string): { client: string; key: [number, number, number] } | null {
+  const m = new RegExp(`^Fall (Test ${word}([a-j]+))$`).exec(cardName);
   if (!m) return null;
   const digits = m[2].replace(/[a-j]/g, (c) => String(c.charCodeAt(0) - 97));
   const parts = /^([1-9]\d*)([1-9])(\d{4})$/.exec(digits); // run, attempt, Zurich minute of the day
@@ -1143,7 +1152,8 @@ export const PATH25_WINDOW_REFUSAL =
   "staging-smoke path 25: Vorbedingung fehlt: zu nahe an Mitternacht (the needs-assessment visit and its time corrections must stay on one Zurich day)";
 
 /**
- * TEAM-AUTOPLAN-1 R7: the visit path 25 leaves open for the week proposal: day +2, 13:00–13:30, 30 minutes of
+ * TEAM-AUTOPLAN-1 R7: the visit path 25 leaves open for the week proposal: day +2 (SMK-RESIDUE-2526: the first day 2–7
+ * ahead whose slot is free, flowFreeDay), 13:00–13:30, 30 minutes of
  * category C, nobody responsible («Team (noch niemand)»). 13:00 keeps it clear of path 24's 12:00 slot and of a night
  * take; synthetic test values, no care rule. The case is closed at the end, which cancels it (0031).
  */
@@ -1200,6 +1210,130 @@ export function isPath26AbsenceText(text: string): boolean {
 
 /** TEAM-AUTOPLAN-3 R6/R7: the proposal line the /field dialog shows after a proposal run that wrote lines. */
 export const AFTER_ABSENCE_PROPOSED = /^Vorschlag erstellt für \d+ (Einsatz|Einsätze), \d+ ohne Vorschlag \(nächste 7 Tage\)\.$/;
+
+// ── SMK-RESIDUE-2526 (`po` 2026-12-23 20:39, brief docs/agents/briefs/SMK-RESIDUE-2526.md (a) to (c), R1 to R4) ──────────
+// Paths 25 and 26 that stop leave their case open with a planned visit in their slot; the next run plans into the same
+// slot, the day proposal refuses with `overlap` (the double-booking rule working) and the path fails again. Test code
+// only: these helpers choose which of the path's own earlier cases to close, which day is free, and what is logged.
+// No name of a person is ever logged (R2, AUT-438); counts and fixed texts only.
+
+export type FlowPath = 25 | 26;
+const FLOW_WORD: Readonly<Record<FlowPath, "Wochenvorschlag" | "Abwesenheitsvorschlag">> = { 25: "Wochenvorschlag", 26: "Abwesenheitsvorschlag" };
+/** (a): at most this many leftover cases per path and run, oldest first; the rest waits for the next run (logged). */
+export const FLOW_LEFTOVER_MAX = 8;
+/** (a): no further case is closed once the clean-up has used this much time (as PATH23_LEFTOVER_BUDGET_MS). */
+export const FLOW_LEFTOVER_BUDGET_MS = 90_000;
+
+/**
+ * (a): the cases of /team that an earlier run of the same path left open: exactly the name path25Names or path26Names
+ * gives, with a key (run, attempt, minute) before this run's own key. Any other name, a later key, a key that cannot be
+ * read and the cases of the other paths stay untouched. Oldest first, at most FLOW_LEFTOVER_MAX.
+ */
+export function flowLeftovers(path: FlowPath, cards: readonly TeamCaseCard[], own: { last: string }): { close: { client: string; run: number }[]; found: number } {
+  const word = FLOW_WORD[path];
+  const mine = runKeyOf(word, `Fall Test ${own.last}`)?.key;
+  if (!mine) return { close: [], found: 0 }; // no readable key of its own (not in a workflow run): nothing is closed
+  const compare = (a: readonly number[], b: readonly number[]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+  const found = cards.flatMap((card) => {
+    const read = runKeyOf(word, card.name);
+    return read && compare(read.key, mine) < 0 ? [read] : [];
+  }).sort((a, b) => compare(a.key, b.key));
+  return { close: found.slice(0, FLOW_LEFTOVER_MAX).map(({ client, key }) => ({ client, run: key[0] })), found: found.length };
+}
+
+/** «Freitag, 25. Dezember 2026 13:00–13:30 · Geplant» of a /team visit line → minutes and status; null otherwise. */
+function teamVisitLine(line: string, dayLabel: string): { from: number; to: number; open: boolean } | null {
+  const text = line.trim();
+  if (!text.startsWith(`${dayLabel} `)) return null;
+  const m = /^(\d{2}):(\d{2})–(\d{2}):(\d{2}) · (.+)$/.exec(text.slice(dayLabel.length + 1));
+  if (!m) return null;
+  const status = m[5].trim();
+  return { from: Number(m[1]) * 60 + Number(m[2]), to: Number(m[3]) * 60 + Number(m[4]), open: !FIELD_FINAL_STATUS.some((s) => status === s) };
+}
+
+const slotMinutes = (slot: { from: string; to: string }) => {
+  const [fh, fm] = slot.from.split(":").map(Number);
+  const [th, tm] = slot.to.split(":").map(Number);
+  return { from: fh * 60 + fm, to: th * 60 + tm };
+};
+
+/** (b): open team visits of the /team page that lie in the slot on that day (any case, any person; a count only). */
+export function slotOpenVisits(cards: readonly TeamCaseCard[], dayLabel: string, slot: { from: string; to: string }): number {
+  const s = slotMinutes(slot);
+  return cards.reduce((n, card) => n + card.visits.filter((line) => {
+    const v = teamVisitLine(line, dayLabel);
+    return v !== null && v.open && v.from < s.to && v.to > s.from;
+  }).length, 0);
+}
+
+/** Paths 25 and 26: the candidate days, 2 to 7 days ahead (path 26's window, path26Days; path 25 used day +2 only). */
+export function flowDays(nowMs: number): string[] {
+  return path26Days(nowMs);
+}
+
+/**
+ * (b) and R3: the first candidate day on which no open team visit lies in the slot, with the count for every day passed
+ * over (logged, so a later day is never chosen silently). null when every day is busy: the path then fails with
+ * residueNotCleaned (R3), never a quiet move further out.
+ */
+export function flowFreeDay(cards: readonly TeamCaseCard[], days: readonly string[], slot: { from: string; to: string }): { day: string | null; passed: { day: string; open: number }[] } {
+  const passed: { day: string; open: number }[] = [];
+  for (const day of days) {
+    const open = slotOpenVisits(cards, formatDayLabel(day), slot);
+    if (open === 0) return { day, passed };
+    passed.push({ day, open });
+  }
+  return { day: null, passed };
+}
+
+/** R3: the named failure when no candidate day is free after the clean-up (counts only, no names). */
+export function residueNotCleaned(path: FlowPath, slot: { from: string; to: string }, passed: readonly { day: string; open: number }[]): string {
+  const days = passed.map((p) => `${p.day}: ${p.open}`).join(", ");
+  return `staging-smoke path ${path}: residue not cleaned: every day 2 to 7 days ahead has an open team visit at ${slot.from}–${slot.to} (${days}); the path does not move further out`;
+}
+
+/** R2: the count part of a `[smoke-residue]` line (numbers and milliseconds only, never a name or an id). */
+export function residueCounts(r: { closed: number; found: number; ms: number }): string {
+  return `${r.closed} of ${r.found} closed in ${r.ms} ms, ${r.found - r.closed} left`;
+}
+
+/**
+ * (c) (AUT-438): what the day list says about the path's slot before the path asserts «one proposed line»: the reason
+ * text of the run's own line(s) (fixed texts of day-plan-labels.ts, no name), and counts of the slot: lines, lines with
+ * a colleague proposed, lines «kein Vorschlag», overlap notes, and the open team visits counted before the path planned.
+ */
+export type DayPlanSlotFacts = { reasons: readonly string[]; lines: number; proposed: number; noProposal: number; overlaps: number; openBefore: number };
+export function dayPlanReasonLine(path: FlowPath, slot: { from: string; to: string }, f: DayPlanSlotFacts): string {
+  const reason = f.reasons.length === 0 ? "(no line of this run in the slot)" : f.reasons.map((r) => `«${r}»`).join(", ");
+  return `[smoke-note] path ${path}: day-plan-reason ${reason}; slot ${slot.from}–${slot.to}: ${f.lines} line(s), ${f.proposed} proposed, ${f.noProposal} «kein Vorschlag», ${f.overlaps} overlap note(s); open team visits in the slot before planning: ${f.openBefore}`;
+}
+
+/**
+ * R1: the case a path 25 or 26 run created and has not closed yet. The path records it once its case is open and clears
+ * it once its own closing has landed; an afterEach hook closes what is still recorded, also after a failed assertion or a
+ * time-out (Playwright 1.64 runs afterEach in its own time slot after the test body, also after a time-out; a `finally`
+ * inside the body does not run on a time-out, because the body's promise is abandoned, not rejected).
+ */
+export type OwnCases = Map<FlowPath, string>;
+
+/**
+ * R1 and R2: takes the path's recorded case (so a late body step can not close it a second time), closes it with
+ * `close` and returns the `[smoke-residue]` line: a count (0 or 1), or FAILED with the first line of the reason. Never
+ * throws: a clean-up failure must not hide the path's own verdict; the next run's (a) finds the case.
+ */
+export async function ownCaseCleanUp(path: FlowPath, own: OwnCases, close: (client: string) => Promise<boolean>): Promise<string> {
+  const client = own.get(path);
+  own.delete(path);
+  if (client === undefined) return `[smoke-residue] path ${path}: own clean-up: 0 case(s) to close`;
+  const started = Date.now();
+  try {
+    const closed = await close(client);
+    return `[smoke-residue] path ${path}: own clean-up: ${closed ? 1 : 0} case(s) closed in ${Date.now() - started} ms${closed ? "" : " (not on her /team list: closed already, or never taken by the team)"}`;
+  } catch (failed) {
+    const reason = (failed instanceof Error ? failed.message : String(failed)).split("\n")[0];
+    return `[smoke-residue] path ${path}: own clean-up FAILED after ${Date.now() - started} ms: ${reason}; the next run's clean-up closes it`;
+  }
+}
 
 /**
  * STG-SMK-GUARD (PO amendment 2026-12-10 04:39, brief docs/agents/briefs/FIELD-57014.md; `eng` proposal on #2395).
