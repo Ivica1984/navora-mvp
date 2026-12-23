@@ -15,6 +15,7 @@ import { getOpenSuggestionCount, getTeamLookbackStops, toTeamLookbackStops } fro
 import { getTeamShiftOffers } from "@/features/orders/team-queries";
 import { getMyTeamInvoiceDrafts, getMyTeamPrices } from "@/features/invoices/queries";
 import type { SideList } from "@/features/team/side-lists";
+import { boundedAll } from "@/lib/bounded-all";
 import TeamClient from "./team-client";
 import { HydrationGate } from "@/components/layout/hydration-gate";
 import { instantNow } from "@/features/field/time";
@@ -38,23 +39,25 @@ export default async function TeamPage() {
   // ADM2-12 / ADM2-15: colleagues whose contract ends in the next 14 days (registered nurses) and open responsibilities of
   // a person whose access ended.
   // ASM1 (0100): the assessment records of the team's cases and the organisation's instrument list.
-  const [offers, cases, continuity, billing, lifecycle, visitAlerts, signals, gpNotices, pushStatus, outsideWatched, admissions, leavers, successorItems, assessments, instruments, runState] = await Promise.all([
-    getTeamOffers(),
-    getTeamCases(),
-    getContinuity(month),
-    getBillingPreview(month),
-    getCaseLifecycle(),
-    getTeamVisitAlerts(),
-    getMySignals(),
-    getGpNotices(),
-    getTeamPushStatus(),
-    getVisitsOutsideWatchedHours(true),
-    getMyTeamAdmissions(),
-    getContractEndHandover(),
-    getSuccessorItems(),
-    getTeamCaseAssessments(),
-    getAssessmentInstruments(),
-    getMySignalRunState(), // SIG-RUN-HEALTH (A5): the team's own evaluator line
+  // READ-COST-2 (ADR-290): the same reads, at most PAGE_READS_AT_ONCE in flight; the safety-first group starts first (a
+  // start order, not a clinical rule; P3). Every read still runs with its own fallback and time limit (P2).
+  const [visitAlerts, signals, cases, offers, continuity, billing, lifecycle, gpNotices, pushStatus, outsideWatched, admissions, leavers, successorItems, assessments, instruments, runState] = await boundedAll([
+    () => getTeamVisitAlerts(),
+    () => getMySignals(),
+    () => getTeamCases(),
+    () => getTeamOffers(),
+    () => getContinuity(month),
+    () => getBillingPreview(month),
+    () => getCaseLifecycle(),
+    () => getGpNotices(),
+    () => getTeamPushStatus(),
+    () => getVisitsOutsideWatchedHours(true),
+    () => getMyTeamAdmissions(),
+    () => getContractEndHandover(),
+    () => getSuccessorItems(),
+    () => getTeamCaseAssessments(),
+    () => getAssessmentInstruments(),
+    () => getMySignalRunState(), // SIG-RUN-HEALTH (A5): the team's own evaluator line
   ]);
   // PLAN3-12 (ADR-148): the count on the "Vorschläge" link, from the proposals of the teams in the caller's own case list.
   // PLAN3-11 (ADR-149): the stops with open look-back lines of the caller's own teams.
@@ -62,14 +65,14 @@ export default async function TeamPage() {
   // BK-f (0156): the invoice drafts of the caller's teams, built from signed take reports.
   // SAVED-SAID (CGR-396, ADR-282): the planned visits of the next 14 days that overlap another visit of the same client.
   const today = todayInZurich();
-  const [leaverReports, openSuggestions, lookbackStops, shiftOffers, invoiceDrafts, teamPrices, clientOverlaps] = await Promise.all([
-    getLeaverOpenReports(leavers ?? []),
-    getOpenSuggestionCount(cases.map((c) => c.team_id)),
-    getTeamLookbackStops(),
-    getTeamShiftOffers(),
-    getMyTeamInvoiceDrafts(),
-    getMyTeamPrices(),
-    getTeamClientOverlaps(cases.map((c) => c.team_id), today, shiftDay(today, 13)),
+  const [leaverReports, openSuggestions, lookbackStops, shiftOffers, invoiceDrafts, teamPrices, clientOverlaps] = await boundedAll([
+    () => getLeaverOpenReports(leavers ?? []),
+    () => getOpenSuggestionCount(cases.map((c) => c.team_id)),
+    () => getTeamLookbackStops(),
+    () => getTeamShiftOffers(),
+    () => getMyTeamInvoiceDrafts(),
+    () => getMyTeamPrices(),
+    () => getTeamClientOverlaps(cases.map((c) => c.team_id), today, shiftDay(today, 13)),
   ]);
   // TEAM-DEGRADE 1 (UXR-450, ADR-265): a side list that could not be read is named in one notice, never left out silently.
   const missingLists: SideList[] = [

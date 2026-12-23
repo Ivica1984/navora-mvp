@@ -16,6 +16,7 @@ import { carriedVisitIds, withCarriedRows } from "@/features/field/carried";
 import { visitsWithoutAlerts, type FieldMissing } from "@/features/field/not-loaded";
 import { getTakeInvoiceStates } from "@/features/invoices/queries";
 import { requireUser } from "@/lib/auth/session";
+import { boundedAll } from "@/lib/bounded-all";
 import FieldClient from "./field-client";
 import { HydrationGate } from "@/components/layout/hydration-gate";
 
@@ -39,32 +40,35 @@ export default async function FieldPage({ searchParams }: PageProps<"/field">) {
   // SIG2-8: opened from the push message: record the tap (never display on the device).
   if (von === "push") await recordPushTap();
   const day = parseDayParam(datum, today);
-  const [visits, notes, reports, quality, qualityTypes, statusNotes, countersign, returned, cover, sinceLast, lookBackSeen, visitAlerts, absence, signals, doorNotes, safetyAlerts, alertHistory, teamOpenReports, unqualifiedTeams, assessments, teamOffers] = await Promise.all([
-    getFieldVisits(day),
-    getFieldNotes(day),
-    getFieldReports(day),
-    getFieldQuality(day),
-    getQualityEventTypes(),
-    getVisitStatusNotes(day),
-    getCountersignQueue(),
-    getReturnedReports(),
-    getCover(),
-    getSinceLast(day),
+  // READ-COST-2 (ADR-290): the same reads, at most PAGE_READS_AT_ONCE in flight, so one open no longer fills the database
+  // pool by itself. The safety-first group starts first (a start order, not a clinical rule; P3); every read still runs
+  // and keeps its own fallback, and its own time limit starts only when it starts (P2).
+  const [visits, safetyAlerts, doorNotes, signals, visitAlerts, notes, reports, quality, qualityTypes, statusNotes, countersign, returned, cover, sinceLast, lookBackSeen, absence, alertHistory, teamOpenReports, unqualifiedTeams, assessments, teamOffers] = await boundedAll([
+    () => getFieldVisits(day),
+    () => getSafetyAlerts(day),
+    () => getDoorNotes(day),
+    () => getMySignals(),
+    () => getTeamVisitAlerts(),
+    () => getFieldNotes(day),
+    () => getFieldReports(day),
+    () => getFieldQuality(day),
+    () => getQualityEventTypes(),
+    () => getVisitStatusNotes(day),
+    () => getCountersignQueue(),
+    () => getReturnedReports(),
+    () => getCover(),
+    () => getSinceLast(day),
     // LOOK-BACK-UNSEEN (ADR-283): what is already recorded as shown to her, so the closed section stays right after a reload.
-    getLookBackSeen(day),
-    getTeamVisitAlerts(),
-    getAbsenceView(day),
-    getMySignals(),
-    getDoorNotes(day),
-    getSafetyAlerts(day),
-    getSafetyAlertHistory(day),
-    getTeamOpenReports(),
+    () => getLookBackSeen(day),
+    () => getAbsenceView(day),
+    () => getSafetyAlertHistory(day),
+    () => getTeamOpenReports(),
     // UX2-22 (ADR-124): her own membership rows only; the teams where her qualification is not yet recorded.
-    getOwnQualificationGaps(),
+    () => getOwnQualificationGaps(),
     // ASM1-C1 (UXR-59): the assessment records that name her and wait for her confirmation.
-    getMyAssessmentsToConfirm(),
+    () => getMyAssessmentsToConfirm(),
     // BD / UXR-155 (ADR-179): referrals waiting for her teams' decision; the number only, the decision stays on /team.
-    getOpenTeamOfferCount(),
+    () => getOpenTeamOfferCount(),
   ]);
 
   // BK-e1c (C1, ADR-203 (22)): a running night visit of the previous day is on this day's list (field_visits, 0149);
@@ -74,15 +78,15 @@ export default async function FieldPage({ searchParams }: PageProps<"/field">) {
   const carried = carriedVisitIds(visits);
   const carriedCases = new Set(visits.filter((v) => carried.has(v.visit_id) && v.case_id).map((v) => v.case_id as string));
   const prevDay = shiftDay(day, -1);
-  const prev = carried.size === 0 ? null : await Promise.all([
-    getFieldNotes(prevDay),
-    getFieldReports(prevDay),
-    getFieldQuality(prevDay),
-    getVisitStatusNotes(prevDay),
-    getSinceLast(prevDay),
-    getDoorNotes(prevDay),
-    getSafetyAlertHistory(prevDay),
-    getLookBackSeen(prevDay),
+  const prev = carried.size === 0 ? null : await boundedAll([
+    () => getFieldNotes(prevDay),
+    () => getFieldReports(prevDay),
+    () => getFieldQuality(prevDay),
+    () => getVisitStatusNotes(prevDay),
+    () => getSinceLast(prevDay),
+    () => getDoorNotes(prevDay),
+    () => getSafetyAlertHistory(prevDay),
+    () => getLookBackSeen(prevDay),
   ]);
   const byVisit = (r: { visit_id: string | null }) => r.visit_id;
   // BK-f (0156): the one invoice line under a signed taken shift (display only; never blocks the card or the signature).
