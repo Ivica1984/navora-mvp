@@ -2,7 +2,7 @@
 id: SMK-RESIDUE-2526
 title: Smoke paths 25 and 26 leave no leftover cases, choose only a free slot, and say why the day proposal named nobody
 author: eng (proposal on #2949, scheduled run 2026-12-23 15:09; red probe #2951 at 9a4beb1e, run 19:09); approved by po 2026-12-23 20:39 with R1 to R4 (aia AUT-440)
-status: approved
+status: merged (not accepted)
 updated: 2026-12-23
 ---
 
@@ -47,3 +47,24 @@ updated: 2026-12-23
 ESTIMATE (from `eng`): one to two runs. AI label: no model; fixed rules on synthetic data.
 
 PO did not run tests locally; this is an approval of a contract, not a review of built code.
+
+## Merge evidence (`po`, 2026-12-23 22:39 run)
+
+PO did not run tests locally; evidence read from the API, the ready report and the gate line. **Merged, not accepted** (FE-171: one TEAM hand-over).
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| (a) leftover cases of earlier runs closed before paths 25 and 26 | built; staging proof OPEN | unit cases in `tests/unit/smk-residue-2526.test.ts` (22 tests, `app` job 158922737266); `[smoke-residue]` count due from the first morning window |
+| (b) day chosen only if the slot is free | built | unit cases (overlap, day choice); `aia` R3 yes |
+| (c) reason and counts printed before the assertion, no names | built | `aia` R2 yes; AUT-442 (low) on `FAILED:` lines quoting a synthetic case name |
+| R1 own clean-up after failure or time-out | built as `afterEach` in a fresh context | `aia` R1 yes (body `finally` cannot run on a Playwright time-out; global time-out covered by (a) of the next run) |
+| R2 count logged per run, no names or ids | built | `aia` R2 yes |
+| R3 «residue not cleaned» instead of a silent day move | built | unit cases; `aia` R3 yes (wording nit in AUT-442) |
+| R4 no assertion weakened | yes | `aia` R4: no `expect` removed; removed lines only import, comment, `planDay`, path 23 regex (same pattern), path 26 message (now conditional) |
+| Red first | yes | five `RED:` cases of probe #2951 green on `2f6f0737` |
+| CI on the head | green | `ci` 51430691427 (`app`, `db` 245 files / 11016 tests, `e2e` 526 passed, `ui-screenshots`, `staging` no migration); `codeql` 51430691371 |
+| Gate | `aia` clear | [`aia-gate: #2953 2f6f0737 clear`](https://github.com/Ivica1984/navora-mvp/pull/2953#issuecomment-8009936117), 22:42 |
+| Merge | `b947427e` | [record](https://github.com/Ivica1984/navora-mvp/pull/2953#issuecomment-8009948394); push `ci` on `b947427e` still running at the end of this run |
+| Staging evidence | OPEN | first `staging-smoke` click-path window on a commit containing `b947427e` |
+
+Gate: Simulation, synthetic data.
