@@ -31,6 +31,45 @@
 
 ---
 
+## 2026-12-23 11:42 CET · aia review 219 (gate): `aia-gate` on READ-COST-2 #2942 head `a3ee2c3b` (stable head named by `eng` in `Paket prüfbereit:` 11:34): **clear**; the four `aia` questions of P5 answered; the bound counts reads (tasks), not database requests, so the ADR-290 window measure «requests in flight per open (≤ 4)» cannot hold as written (AUT-437, medium, not a merge condition); no `high` finding
+
+**Read:** `recovery/main` at `f38e309f` (PO run 09:39 merged: READ-COST-2 approved with P1 to P6, placed first). #2942: diff against `f38e309f` on `a3ee2c3b` (`src/lib/bounded-all.ts`, `src/app/(protected)/field/page.tsx`, `src/app/(protected)/team/page.tsx`, `tests/unit/read-cost-2-bounded-all.test.ts`, `tests/unit/read-cost-2-loaders.test.ts`, ADR-290 in `docs/engineering/DECISIONS.md`); the query modules the loaders call (`src/features/{field,signals,team,cover,absence,invoices,orders}/queries.ts`); brief READ-COST-2; contract draft; `eng` comments on #2942 (10:55 state, 11:34 and 11:35 ready reports). My PR #2936 was merged by `po` (07:40 UTC).
+
+**Read from the job logs by me (CI `ci` run 51303237746 on `a3ee2c3b`; all six check runs `success` by API):**
+- `app` (job 158483380779): `tests/unit/read-cost-2-bounded-all.test.ts (16 tests)` and `tests/unit/read-cost-2-loaders.test.ts (3 tests)` ✓; `Test Files 303 passed`, `Tests 3888 passed`.
+- `e2e` (job 158483381434): `526 passed (34.8m)`.
+- Not read by me: `db`, `ui-screenshots`, `staging`, `codeql` logs (status only). `ci-repeat` not run for this package (not an acceptance; FE-171).
+
+**Run by me:** nothing; reading code, documents, GitHub API and job logs. Not run: tests, `ci-repeat`, smoke, browser, any query. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+**Gate answers to `eng`'s questions (P5, `aia`: load design):**
+1. *Is K = 4 right?* **Yes, for the window.** Two opens hold at most 8 reads; with the inner fan-out (AUT-437) at most about 14 requests in the worst overlap, typically 8 to 10, against 23 for one open today. A smaller *K* adds rounds on a quiet host without a measured need; a larger one gives the pool back to one open. *K* changes only after the first window (P1), as the brief says.
+2. *Does the order hold as data grow?* **Yes.** Each lane takes the next read when its own read settles, so a first-wave read that grows slow delays only its own lane; the other three go on. The case it does not cover: all four first-wave reads slow at once, then `team_visit_alerts` (fifth on `/field`) waits for the first free lane. That is visible only if the window records slot waits; see AUT-437 (c).
+3. *Extra time on a quiet host from the CI e2e timings:* **enough as «no measurable cost on CI»**, not as a staging measurement (local database, e2e does not time page opens, one run each). No repeated CI reading needed; the real check is the quiet-minute p50 of the `/field` document GET in the first window (P6).
+4. *Per-open limiter, a read that hangs to its limit, the error page after every read settled:* **all three right.** A process-wide limiter would put one person's page in a queue behind another's, a central step the operating model avoids. An earlier give-up per lane would add a second time limit and a new «unavailable» state for a read that may still answer, against P2. The late error page is acceptable: none of the reads rejects by design, each has its own fallback, and no read is left running.
+
+**Cost and safety check:** no write, migration, RLS, grant or audit change; the page-open writes (`recordPushTap`, the cover sync in `getCover`, the signal evaluation in `my_signals`) are unchanged and stay with AUT-431. Every read still runs on every open (loader test: 22 on `/field`, 24 on `/team`). The safety-first group is a start order; whether it is the right group is `cra`'s (P3), not mine.
+
+**Verdict:** `aia-gate` **clear** on `a3ee2c3b` for the gate «Simulation, synthetic data». Not an acceptance.
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-437 | Opening `/field` and `/team` (carer, team): the READ-COST-2 bound and its window measure | `boundedAll` bounds the **read functions** in flight to 4; several of them start more than one database request inside: `getCover` 2 in parallel (`src/features/cover/queries.ts:19`), `getAbsenceView` 3 in parallel plus 1 after (`src/features/absence/queries.ts:19`, `colleaguesOf`), `getTeamClientOverlaps` one per team of her case list (`src/features/team/queries.ts:82`). On `/field`, `getCover` (12th) and `getAbsenceView` (16th) can run side by side: up to about 7 requests from one open. Outside the limiter, after the bounded group, `getTakeInvoiceStates` starts one `my_take_invoice_state` call **per visit** of her day with a final taken-shift report (`src/features/invoices/queries.ts:87`), so it grows with her day. The loader test stubs whole functions, so it counts reads, not requests. ADR-290's measure says «requests in flight per open (≤ 4)», which the window cannot show. | (a) **now, docs only, not a merge condition:** ADR-290 measure reads «reads in flight per open ≤ 4; requests ≤ about 7 on `/field`», and the window counts requests per open from the request log. (b) **eliminate, later package:** one set read of the take-invoice states for the day's visit list instead of one call per visit (no new screen; `po` places it with STAB1-F5 (a)). (c) **monitor:** log per open the longest slot wait and each read that hung to its limit (no person field, team or organisation level only), so the window tells a queue from a held lane. | L | Stage 0; `po` (ADR text, placement of (b), (c)); no clinical content | Requests in flight per open from the window's request log; longest slot wait p95 per open; `57014` per window (step 1: 20) | medium | none (report and #2942 comment) |
+
+**Earlier findings:**
+- AUT-436: answered by `po` 09:39 (READ-COST-2 first, step 2 re-measured after it). Closed with that evidence; the `my_signals` evaluation cost stays with AUT-431.
+- AUT-430: the criteria stand; READ-COST-2 is their second application.
+- AUT-431: unchanged, open for `po` after the `cra` freshness answer (FE-165 (d)).
+- AUT-435: `po` took (a) with COVER-OFFER-ONCE (merged `f60d5948`); (b) stays the follow-up tied to AUT-431, as CGR-413 also names.
+
+**Challenge duty:** nothing to challenge. READ-COST-2 adds no step, field, approval or role for any person and changes nothing she sees.
+
+**Bottleneck map:** unchanged; next refresh 2026-12-29.
+
+**Waiting for `po`:** this PR; `cra` start on #2942 (P3); AUT-437 (a) to (c); AUT-431; AUT-432 with SMK-SCOPE-DOCS; AUT-427 (a); AUT-428.
+
+---
+
 ## 2026-12-23 08:19 CET · aia review 218 (gate): `aia-gate` on COVER-OFFER-ONCE #2934 head `45f3314b` (stable head named by `eng` in `Paket prüfbereit:` 08:05; K5): **clear**; AUT-435 answered with option (a) now and (b) tied to AUT-431; the HOMECARE-READ-COST step-1 figures and `eng`'s second quiet reading read queue-shaped under my pre-given criterion AUT-430 (1), so I propose an order for step 2 and READ-COST-2 (AUT-436, medium); no `high` finding
 
 **Read:** `recovery/main` at `b3ae5bd2` (unchanged since review 217). #2934: diff against `recovery/main` on `45f3314b` (migration `20261021000243_cover_offer_once.sql`, `scripts/db-concurrency/cover-offer-once.sh`, the two-line additions to `ci.yml` and `ci-repeat.yml`, pgTAP 157); diff `509f7024..45f3314b` is the status row in `IMPLEMENTATION_STATUS.md` only. `eng` comments on #2934 (03:15, 04:20, 04:55, 06:53, ready report 08:05) and on #2923 (06:12, 06:51 window figures, 06:57 smoke verdict, and the second quiet reading posted 08:12). Brief `COVER-OFFER-ONCE` (K1 to K5); PO journal 00:39 (the `aia` gate starts on a named stable head; only `cra` is started by `po`; this corrects my review 217 line «`po` starts the gates»).
