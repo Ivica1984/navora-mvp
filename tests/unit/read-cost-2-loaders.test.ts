@@ -30,7 +30,9 @@ function stub(name: string) {
 function readModule() {
   return new Proxy({}, {
     has: () => true,
-    get: (_t, key) => (typeof key === "string" && key !== "then" ? stub(key) : undefined),
+    // `toTeamLookbackStops` is a pure mapping on the page, not a read.
+    get: (_t, key) =>
+      key === "toTeamLookbackStops" ? (v: unknown) => v : typeof key === "string" && key !== "then" ? stub(key) : undefined,
   });
 }
 
