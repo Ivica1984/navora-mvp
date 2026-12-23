@@ -12,7 +12,7 @@ import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift as openShiftUntimed, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRows, path1Mode, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, PATH23_LIMIT_MS, path23Timeout, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, GUARD_LOOK_MS, awaitGuardedStored, awaitOfferTaken, correctionShown, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, teamFlowBusyFromFieldCards, path23CareBusyFromFieldCards, path23Slots, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine, path27SignOutScopeLine, tokenHeaderLine } from "./target";
+import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRows, path1Mode, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, PATH23_LIMIT_MS, path23Timeout, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, type FlowPath, type OwnCases, flowLeftovers, flowDays, flowFreeDay, slotOpenVisits, residueNotCleaned, residueCounts, dayPlanReasonLine, ownCaseCleanUp, FLOW_LEFTOVER_BUDGET_MS, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, GUARD_LOOK_MS, awaitGuardedStored, awaitOfferTaken, correctionShown, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, teamFlowBusyFromFieldCards, path23CareBusyFromFieldCards, path23Slots, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine, path27SignOutScopeLine, tokenHeaderLine } from "./target";
 import { appendLedger, gate, pathLabel } from "./go-on";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
@@ -2348,7 +2348,8 @@ test("path 24: the care assistant's absence releases her visit into «Offen im T
 // ── Path 25 (TEAM-AUTOPLAN-1 R7, brief docs/agents/briefs/TEAM-AUTOPLAN-1.md R5–R7; contract input §5; block TEAM) ────
 // «Wochenvorschlag liegt am Morgen bereit» on navora-staging: Operations of org S opens its own case (path 23's intake
 // steps, own names) → the Basel nurse takes it and runs the needs-assessment visit today (a care visit needs it first)
-// → she plans a category-C visit for the day after tomorrow 13:00–13:30 for the team, nobody responsible (day +2, not
+// → she plans a category-C visit 13:00–13:30 for the team, nobody responsible, on the first day 2–7 days ahead whose slot
+// holds no open team visit (SMK-RESIDUE-2526 (b); until then always day +2; day +2, not
 // +1 as contract input §5 said: as path 24, it keeps OPS1's 24-hour uncovered rule and a late-cancellation exception at
 // the clean-up out of the run; the week strip covers +1..+7, so the proof is the same) → on /team/tagesplan she
 // reads the state line of last night's run (read-only: «Vorschlag von heute Nacht, hh:mm» or «Heute Nacht nicht
@@ -2359,6 +2360,113 @@ test("path 24: the care assistant's absence releases her visit into «Offen im T
 // run: one closed case with one signed assessment visit and one cancelled visit, the run's ledger rows and one member
 // row of team_plan_night_runs (all synthetic, org S). AI label: fixed rules only (PLAN3 one writer, QUAL1 PROPOSED);
 // no model. Synthetic data only; D-35 rule A unchanged.
+// ── SMK-RESIDUE-2526 (`po` 2026-12-23 20:39, brief docs/agents/briefs/SMK-RESIDUE-2526.md (a) to (c), R1 to R4) ─────────
+// Paths 25 and 26 close the cases their own aborted earlier runs left open before they plan (a), plan only into a day
+// whose slot holds no open team visit (b), print the day list's reason line and the slot's counts before they assert
+// (c), and close the case they created in an afterEach step, also after a failed assertion or a time-out (R1). Every
+// clean-up logs a count, never a name (R2); no free day fails «residue not cleaned» (R3); no assertion changes (R4).
+// Writes only through the app (as path 23's clean-up), audited like every closure. Test code only.
+
+/** R1: the case of the running path 25 or 26 that the path has not closed itself yet. */
+const ownCases: OwnCases = new Map();
+
+/** The case cards of the Basel nurse's /team page (name and visit lines), as path 23's clean-up reads them. */
+async function teamCaseCards(page: Page): Promise<TeamCaseCard[]> {
+  return page.locator('article[aria-label^="Fall "]').evaluateAll((articles) => articles.map((a) => ({
+    name: a.getAttribute("aria-label") ?? "",
+    visits: Array.from(a.querySelectorAll('ul[aria-label="Geplante Einsätze"] > li')).map((li) => li.querySelector("p")?.textContent ?? ""),
+  })));
+}
+
+/** Closes one case of her /team page with «Fall abschliessen» (as closePath23Leftovers); false when it is not listed. */
+async function closeTeamCase(page: Page, path: FlowPath, client: string, why: string): Promise<boolean> {
+  const card = page.getByRole("article", { name: `Fall ${client}`, exact: true });
+  if ((await card.count()) === 0) return false;
+  const lifecycle = card.getByTestId("case-lifecycle");
+  await clickAndSettle(page, lifecycle.getByRole("button", { name: "Fall abschliessen" }));
+  const form = lifecycle.getByRole("form", { name: "Fall abschliessen" });
+  await form.locator("select[name=code]").selectOption("other");
+  await form.locator("input[name=note]").fill(`${why} (staging-smoke Pfad ${path})`);
+  await clickAndSettle(page, form.getByRole("button", { name: "Abschliessen" }), `path ${path} close leftover case`);
+  await guardedStored(page, `path ${path} close leftover case`, async () => (await card.count()) === 0, lifecycle.getByTestId("command-error"));
+  await expect(card, `path ${path} clean-up: the case left her active list`).toHaveCount(0);
+  return true;
+}
+
+/**
+ * (a): the Basel nurse closes the cases earlier runs of this path left open (flowLeftovers chooses), within
+ * FLOW_LEFTOVER_BUDGET_MS; then her /team cards are read again for (b). A failure of the clean-up is named in the result
+ * (and logged by the path), never thrown: (b) and R3 then decide with what is really on the page.
+ */
+async function closeFlowLeftovers(page: Page, path: FlowPath, own: { last: string }): Promise<{ closed: number; found: number; ms: number; failed: string | null; cards: TeamCaseCard[] }> {
+  const started = Date.now();
+  let closed = 0;
+  let found = 0;
+  let failed: string | null = null;
+  page.setDefaultTimeout(20_000); // a missing button must not use up the whole path (the config sets no action limit)
+  try {
+    await signIn(page, "pflegeBs");
+    await gotoChecked(page, "/team");
+    await expect(page.getByRole("region", { name: "Abrechnungsvorschau" }), `path ${path} leftovers: her /team page is read`).toBeVisible();
+    const pick = flowLeftovers(path, await teamCaseCards(page), own);
+    found = pick.found;
+    for (const { client } of pick.close) {
+      if (Date.now() - started > FLOW_LEFTOVER_BUDGET_MS) break;
+      if (await closeTeamCase(page, path, client, "Rest eines abgebrochenen Testlaufs")) closed += 1;
+    }
+    if (closed > 0) await gotoChecked(page, "/team");
+    await expect(page.getByRole("region", { name: "Abrechnungsvorschau" }), `path ${path} leftovers: her /team page is read again`).toBeVisible();
+    return { closed, found, ms: Date.now() - started, failed, cards: await teamCaseCards(page) };
+  } catch (error) {
+    failed = (error instanceof Error ? error.message : String(error)).split("\n")[0];
+    // What the page shows now still decides (b): an unreadable page gives no cards, so no day counts as checked free.
+    const cards = await teamCaseCards(page).catch(() => [] as TeamCaseCard[]);
+    return { closed, found, ms: Date.now() - started, failed, cards };
+  } finally {
+    page.setDefaultTimeout(0); // the config's value again
+  }
+}
+
+/**
+ * (c) (AUT-438): before «one proposed line» is asserted, the reason text of the run's own line(s) in the slot and the
+ * slot's counts on the day list are printed (fixed texts and counts only; no member name is read).
+ */
+async function dayPlanReasonLog(page: Page, path: FlowPath, slot: { from: string; to: string }, last: string, openBefore: number) {
+  const inSlot = page.getByTestId("day-plan-line").filter({ hasText: `${slot.from}–${slot.to}` });
+  const lines = await inSlot.count();
+  const proposed = await inSlot.filter({ has: page.getByTestId("day-plan-qual-label") }).count();
+  const reasons = (await inSlot.filter({ hasText: last }).getByTestId("day-plan-reason").allTextContents()).map((t) => t.trim());
+  const overlaps = await page.getByTestId("day-plan-overlap").filter({ hasText: new RegExp(`^${slot.from}`) }).count();
+  console.log(dayPlanReasonLine(path, slot, { reasons, lines, proposed, noProposal: lines - proposed, overlaps, openBefore }));
+}
+
+/** R1: the case of an unfinished path 25 or 26 is closed in a fresh browser context of its own (the body's page may still be busy). */
+async function closeOwnCase(page: Page, path: FlowPath, client: string): Promise<boolean> {
+  await signIn(page, "pflegeBs");
+  await gotoChecked(page, "/team");
+  await expect(page.getByRole("region", { name: "Abrechnungsvorschau" }), `path ${path} own clean-up: her /team page is read`).toBeVisible();
+  return closeTeamCase(page, path, client, "Eigener Testfall nach Abbruch");
+}
+
+test.afterEach(async ({ browser }, info) => {
+  const match = /^path (25|26):/.exec(info.title);
+  if (!match) return;
+  const path = Number(match[1]) as FlowPath;
+  if (!ownCases.has(path)) {
+    console.log(await ownCaseCleanUp(path, ownCases, async () => false));
+    return;
+  }
+  const context = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: { width: 390, height: 844 } });
+  try {
+    const page = await context.newPage();
+    page.setDefaultTimeout(20_000);
+    page.setDefaultNavigationTimeout(90_000);
+    console.log(await ownCaseCleanUp(path, ownCases, (client) => closeOwnCase(page, path, client)));
+  } finally {
+    await context.close().catch(() => undefined);
+  }
+});
+
 test("path 25: the team proposes the week now, reads the day's open line on the week strip and confirms it on the day list; then the case is closed (390 px)", async ({ page }) => {
   test.setTimeout(600_000);
   if (durchgangSlots() === null) throw new Error(PATH25_WINDOW_REFUSAL);
@@ -2369,11 +2477,22 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   console.log(`[smoke-action] path 25: assessment ${assessment.from}–${assessment.to}`);
   const today = zurichDay();
   const tomorrow = zurichDay(Date.now(), 1);
-  const planDay = zurichDay(Date.now(), 2);
   const { ops } = teamFlow();
   const { title, first, last } = path25Names(Number(process.env.GITHUB_RUN_NUMBER ?? 0), Number(process.env.GITHUB_RUN_ATTEMPT ?? 1), Date.now());
   const client = `${first} ${last}`;
   const slot = PATH25_SLOT;
+
+  // ── SMK-RESIDUE-2526 (a), (b), R3: leftover cases of earlier path-25 runs are closed; the day is the first of 2–7 days
+  // ahead whose slot holds no open team visit (every day passed over is logged); none free fails «residue not cleaned».
+  const residue = await closeFlowLeftovers(page, 25, { last });
+  console.log(`[smoke-residue] path 25: leftover cases ${residueCounts(residue)}${residue.failed ? `; clean-up FAILED: ${residue.failed}` : ""}`);
+  test.setTimeout(600_000 + residue.ms); // the clean-up has its own time, as path 23's; the path keeps its 10 minutes
+  const free = flowFreeDay(residue.cards, flowDays(Date.now()), slot);
+  for (const { day: busyDay, open } of free.passed) console.log(`[smoke-residue] path 25: ${busyDay} passed over, ${open} open team visit(s) at ${slot.from}–${slot.to}`);
+  if (free.day === null) throw new Error(residueNotCleaned(25, slot, free.passed));
+  const planDay = free.day;
+  const openBefore = slotOpenVisits(residue.cards, formatDayLabel(planDay), slot);
+  console.log(`[smoke-action] path 25: care visit on ${planDay} ${slot.from}–${slot.to}`);
 
   // ── Operations of org S records the referral and opens the case (as path 23, desktop). ───────────────────────────
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -2404,6 +2523,7 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   await request.getByRole("checkbox").check();
   await clickAndSettle(page, request.getByRole("button", { name: "Fall eröffnen" }), "open case");
   await expect(request, "path 25: the referral became a case").toHaveCount(0);
+  ownCases.set(25, client); // R1: from here on the afterEach step closes the case if the path does not
 
   // ── The Basel nurse takes the case and runs the needs-assessment visit today (390 px). ─────────────────────────────
   await page.setViewportSize({ width: 390, height: 844 });
@@ -2467,6 +2587,7 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   await clickAndSettle(page, day);
   await waitForURLChecked(page, new RegExp(`datum=${planDay}`));
   const line = page.getByTestId("day-plan-line").filter({ hasText: `${slot.from}–${slot.to}` }).filter({ hasText: last });
+  await dayPlanReasonLog(page, 25, slot, last, openBefore); // (c) AUT-438: why, before the assertion; no names
   await expect(line, "path 25: the visit has one proposed line").toHaveCount(1);
   await expect(line.getByTestId("day-plan-qual-label"), "path 25: someone is proposed (not «kein Vorschlag»)")
     .toHaveText("Qualifikation geprüft nach Kategorie, nicht nach Tätigkeit");
@@ -2544,6 +2665,7 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   await clickAndSettle(page, close.getByRole("button", { name: "Abschliessen" }), "close case");
   await guardedStored(page, "path 25 close case", async () => (await teamCase.count()) === 0);
   await expect(teamCase, "path 25: the case left her active list").toHaveCount(0);
+  ownCases.delete(25); // R1: closed by the path itself
   await expect(page.getByRole("article", { name: `Abgeschlossen ${client}` })).toBeVisible();
 });
 
@@ -2597,6 +2719,11 @@ test("path 26: the care assistant's absence releases her visit, the dialog names
   const client = `${first} ${last}`;
   const slot = PATH26_SLOT;
 
+  // ── SMK-RESIDUE-2526 (a): leftover cases of earlier path-26 runs are closed before anything is planned. ─────────────
+  const residue = await closeFlowLeftovers(page, 26, { last });
+  console.log(`[smoke-residue] path 26: leftover cases ${residueCounts(residue)}${residue.failed ? `; clean-up FAILED: ${residue.failed}` : ""}`);
+  test.setTimeout(600_000 + residue.ms); // the clean-up has its own time, as path 23's; the path keeps its 10 minutes
+
   // ── Operations of org S records the referral and opens the case (as path 23, desktop). ───────────────────────────
   await page.setViewportSize({ width: 1280, height: 900 });
   await signInAs(page, ops);
@@ -2626,6 +2753,7 @@ test("path 26: the care assistant's absence releases her visit, the dialog names
   await request.getByRole("checkbox").check();
   await clickAndSettle(page, request.getByRole("button", { name: "Fall eröffnen" }), "open case");
   await expect(request, "path 26: the referral became a case").toHaveCount(0);
+  ownCases.set(26, client); // R1: from here on the afterEach step closes the case if the path does not
 
   // ── Residue of an aborted earlier run: the care assistant's absences of this path's time are withdrawn first. ──────
   await page.setViewportSize({ width: 390, height: 844 });
@@ -2664,13 +2792,24 @@ test("path 26: the care assistant's absence releases her visit, the dialog names
 
   // ── The day of the released visit: the first of 2–7 days ahead on which the nurse holds no take. ─────────────────
   let day: string | null = null;
+  const passed: { day: string; open: number }[] = [];
   for (const candidate of path26Days(Date.now())) {
+    // SMK-RESIDUE-2526 (b): a day with an open team visit in the slot is passed over, and logged (never silently).
+    const open = slotOpenVisits(residue.cards, formatDayLabel(candidate), PATH26_SLOT);
+    if (open > 0) {
+      passed.push({ day: candidate, open });
+      console.log(`[smoke-residue] path 26: ${candidate} passed over, ${open} open team visit(s) at ${slot.from}–${slot.to}`);
+      continue;
+    }
     await gotoChecked(page, `/field?datum=${candidate}`);
     await expect(page.getByTestId("tab-bar")).toBeVisible();
     const takes = page.getByRole("article").filter({ has: page.getByRole("heading", { level: 2, name: TAKE_HEADING }) });
     if ((await takes.count()) === 0) { day = candidate; break; }
   }
-  if (day === null) throw new Error("path 26: the nurse holds a take on every day 2–7 days ahead; no day for the released visit");
+  // R3: a day lost to residue in the slot fails «residue not cleaned»; only takes on every day keep the old message.
+  if (day === null) throw new Error(passed.length > 0 ? residueNotCleaned(26, slot, passed) : "path 26: the nurse holds a take on every day 2–7 days ahead; no day for the released visit");
+  const openBefore = slotOpenVisits(residue.cards, formatDayLabel(day), slot);
+  console.log(`[smoke-action] path 26: care-assistant visit on ${day} ${slot.from}–${slot.to}`);
 
   // ── She plans the category-C visit for that day with the care assistant responsible. ────────────────────────────
   await gotoChecked(page, "/team");
@@ -2725,6 +2864,7 @@ test("path 26: the care assistant's absence releases her visit, the dialog names
   await clickAndSettle(page, strip.locator(`[data-testid="week-strip-day"][data-date="${day}"]`));
   await waitForURLChecked(page, new RegExp(`datum=${day}`));
   const line = page.getByTestId("day-plan-line").filter({ hasText: `${slot.from}–${slot.to}` }).filter({ hasText: last });
+  await dayPlanReasonLog(page, 26, slot, last, openBefore); // (c) AUT-438: why, before the assertion; no names
   await expect(line, "path 26: the released visit has one proposed line").toHaveCount(1);
   await expect(line.getByTestId("day-plan-qual-label"), "path 26: a colleague is named (not «kein Vorschlag»)")
     .toHaveText("Qualifikation geprüft nach Kategorie, nicht nach Tätigkeit");
@@ -2746,6 +2886,7 @@ test("path 26: the care assistant's absence releases her visit, the dialog names
   await clickAndSettle(page, close.getByRole("button", { name: "Abschliessen" }), "close case");
   await guardedStored(page, "path 26 close case", async () => (await teamCase.count()) === 0);
   await expect(teamCase, "path 26: the case left her active list").toHaveCount(0);
+  ownCases.delete(26); // R1: closed by the path itself
   await expect(page.getByRole("article", { name: `Abgeschlossen ${client}` })).toBeVisible();
   await gotoChecked(page, `/field?datum=${day}`);
   await expect(cardOf(page).getByTestId("visit-status").filter({ hasText: /^Geplant$/ }), "path 26: no planned visit of the run is left").toHaveCount(0);
