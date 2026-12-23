@@ -16,6 +16,56 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-23 11:45 CET: gate on **#2942** READ-COST-2 (`/field` and `/team` run their database reads at most 4 at a time, a safety-first group first; ADR-290), head `a3ee2c3b1e71821d1827423cbf9bf2013fd66577`
+
+Gate start by `po` under FE-089 (2) and PO_MERGE_PROCESS §4a (2026-12-23 11:4x CET). Block TEAM (FE-153, FE-171). Contract: `docs/agents/briefs/READ-COST-2.md` with P1 to P6 (PO approval 2026-12-23 09:39). Ready report: `Paket prüfbereit:` comments of `eng` on #2942 (10:34 and 10:35 UTC). Question to `cra` (P3): is the safety-first group right; what must never wait behind a list of offers, invoices or assessments? Residual list fixed (P1 to P6 and the draft's tests; FE-089 (3)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the brief (P1 to P6); the diff of the head against `recovery/main` (`src/lib/bounded-all.ts`, `src/app/(protected)/field/page.tsx`, `src/app/(protected)/team/page.tsx`, the two unit test files, ADR-290 in `docs/engineering/DECISIONS.md`); the doc comments of the reads that moved (`getMySignals`, `getMySignalRunState`, `getVisitsOutsideWatchedHours`, `getSuccessorItems`, `getTeamClientOverlaps`, `getAbsenceView`, `getVisitStatusNotes`, `getSinceLast`, `getCover`); `src/lib/supabase/read-retry.ts` (READ-RETRY window).
+
+**CI on the head** (read by API): all six check runs `success` (`app`, `db`, `e2e`, `ui-screenshots`, `staging`, `codeql`). Job logs not read by me this run; the job IDs and counts are from the ready report of `eng`. **Run by me:** no tests.
+
+### What changed (IMPLEMENTED on the head)
+
+- `boundedAll(tasks, K)` with `PAGE_READS_AT_ONCE = 4`: the same reads, each passed as a function, at most 4 in flight per page open, results in task order; a rejection is passed on only after every task settled. No read dropped, skipped or cached; no migration, function, RLS, grant, word or screen change.
+- No clinical, tariff, LTCF, interRAI, PAG or MQI rule added or changed. The start order is a technical order, not a clinical rule (P3); recorded as CR-327.
+- The page still renders once, after every read has settled (server component awaits all; ready report «the page renders once, complete, as today»). So the start order decides which read is likelier to get a database connection under contention; it does not decide what she sees first.
+
+### Answer to P3 (safety-first group)
+
+**`/field`: yes, the group is right.** `field_visits` (her day), `field_safety_alerts`, `field_door_notes`, `my_signals` (open P1 safety signals, S-1) start first; `team_visit_alerts` (team visit alerts) fifth, when the first lane frees. **Nothing safety-relevant on `/field` waits behind offers, invoices or assessments:** `getMyAssessmentsToConfirm` and `getOpenTeamOfferCount` are the last two reads; the invoice line (`getTakeInvoiceStates`) runs after both groups, as before. Advisory only (CGR-414 (b)): in the second wave, the continuity reads `getSinceLast` (what changed since the last visit), `getVisitStatusNotes` (reasons and no-show outcomes), `getCover` (cover offers for open visits) and `getAbsenceView` could start before the documentation queues (`getFieldQuality`, `getQualityEventTypes`, `getCountersignQueue`, `getReturnedReports`).
+
+**`/team`: the first three are right, the rest of the order is not safety-first (CGR-414 (a)).** The fourth slot of the first wave goes to `getTeamOffers` (a list of offers). Behind it, and behind `getContinuity`, `getBillingPreview` (billing) and `getCaseLifecycle`, come reads that carry safety or continuity meaning: `getGpNotices` (8th), `getVisitsOutsideWatchedHours` (10th), `getSuccessorItems` (13th: open cases that still name a person whose access ended) and `getMySignalRunState` (16th and last: whether the signal evaluator runs; «Status unbekannt» when unread, so the team cannot tell «no signal» from «no evaluation»). In the second group, `getTeamClientOverlaps` (SAVED-SAID, CGR-396: two visits of one client overlap) is the last of 7, behind `getMyTeamInvoiceDrafts` and `getMyTeamPrices` (invoices). Every one of these reads still runs and has its own visible fallback (TEAM-DEGRADE 1, SIG-RUN-HEALTH «Status unbekannt»), so no list reads as empty: this is not a defect of the agreed flow and **not a merge condition**. It is exactly the case P3 asks about, so it is a named follow-up.
+
+**Optional question (`my_signals` freshness, AUT-431, FE-165 (d)):** not answered in this run; stays UNKNOWN, owner `cra`.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-414** | Start order of the reads on `/team` (and, lower priority, the second wave of `/field`) (named follow-up for `po`; not a merge condition of #2942) | **advisory**; S2 | (a) `/team`: the offers list takes the 4th slot of the first wave; the signal evaluator state, GP notices, visits outside watched hours and successor items start behind offers, continuity, billing preview and lifecycle; the client overlap list starts behind invoice drafts and prices. Under contention the later reads are the likelier ones to show «konnte nicht geladen werden». (b) `/field`: the continuity reads of the second wave start behind the documentation queues. All fallbacks are visible; nothing is dropped. | `src/app/(protected)/team/page.tsx` on `a3ee2c3b` (first `boundedAll`, order `getTeamVisitAlerts`, `getMySignals`, `getTeamCases`, `getTeamOffers`, …, `getMySignalRunState` last; second `boundedAll`, `getTeamClientOverlaps` last); `src/app/(protected)/field/page.tsx` (first `boundedAll`, positions 6 to 16) | `/team` first group: `getTeamVisitAlerts`, `getMySignals`, `getMySignalRunState`, `getTeamCases`, then `getVisitsOutsideWatchedHours`, `getGpNotices`, `getSuccessorItems`, `getContractEndHandover`, then the rest (offers, continuity, billing preview, lifecycle, admissions, assessments, instruments, push status). Second group: `getTeamClientOverlaps` and `getLeaverOpenReports` before invoice drafts, prices and shift offers. `/field` (b): `getSinceLast`, `getVisitStatusNotes`, `getCover`, `getAbsenceView` before the quality and countersign reads. Extend `read-cost-2-loaders.test.ts` to assert these reads start before any offer, billing, invoice or price read. Order only; same reads, same fallbacks. |
+| **CGR-415** | Time until she sees anything under a stall (named follow-up for `po` and `aia`; measured in the P6 window) | **advisory**; S2 | The safety-first order protects whether a safety read gets a connection, not when she sees it: the page renders once after all reads settled. If reads hang to their limit, `/field` now needs several rounds (21 reads in lanes of 4, then 8 carried-day reads) instead of one, so a safety alert that was read in the first round reaches her screen only after the slowest lane; the ready report states «several rounds of 8 s instead of one». Also: the READ-RETRY window (10 s) is shared per render and starts with the first lost connection, so a queued read whose connection is lost after that window is not repeated and shows its fallback partly because it waited (edge of P2). Size of both effects: UNKNOWN until measured. | `src/lib/bounded-all.ts` (lanes, settle-all); `field/page.tsx` (two `boundedAll` groups awaited before render); `src/lib/supabase/read-retry.ts` (`REPEAT_WINDOW_MS`, shared `windowEnd`); ready report «Known limits» | In the first smoke window after the merge (P6) report for `/field` and `/team`: p95 and maximum time to the first rendered page (AUT-428 metric), against the step-1 baseline, and the count of `db.no_answer` `NOT_REPEATED` on page reads. If the maximum exceeds the baseline, a follow-up design (a page deadline after which unread lists show their fallback, or rendering the first group first; option 3 needs `uxa`) with a unit test «a safety alert read in the first wave is on the page within the limit even if a later read hangs». |
+
+No blocking finding.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2942 READ-COST-2 | `a3ee2c3b` | `cra-gate: #2942 a3ee2c3b clear` («Simulation, synthetic data»): `/field` safety-first group right; `/team` order named as follow-up CGR-414; time-to-screen under a stall named as CGR-415 (with `aia`); neither is a merge condition. Not a clinical approval (D-27). |
+
+### Decisions requested
+
+- `po`: place CGR-414 (start order, small follow-up) and CGR-415 (measure in the P6 window, with `aia`); CGR-405 to CGR-413 as before.
+- Clinical Owner (D-27): CGR-409, CGR-411 as before. Nothing new.
+
+### Findings closed
+
+None.
+
+---
+
 ## 2026-12-23 08:41 CET: gate on **#2934** COVER-OFFER-ONCE (AUT-434b: two `/field` opens record a visit only once as «offered»; non-blocking per-organisation try-lock at the top of `private.sync_cover_events`), head `45f3314be26dc1197a2caf4c92c5f94dda45ed92`
 
 Gate start by `po` under FE-089 (2) and PO_MERGE_PROCESS §4a (2026-12-23 08:4x CET). Block TEAM (FE-153, FE-171), founder order FE-172 (#2933). Contract: `docs/agents/briefs/COVER-OFFER-ONCE.md` with K1 to K5 (PO approval 2026-12-23 00:39). Ready report: `Paket prüfbereit:` comment of `eng` on #2934 (08:05). `aia-gate` clear on the same head (review 218). Residual list fixed (K1 to K5; FE-089 (3)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
