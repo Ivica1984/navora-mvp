@@ -31,6 +31,63 @@
 
 ---
 
+## 2026-12-24 00:41 CET · aia review 223: `aia` gate on READ-COST-2-F1a (#2955, `c27a8f71`) clear; SMK-RESIDUE-2526 merged as `b947427e`, its staging measure (AUT-440) still waits for the first click-path window; AUT-444 (low, clock-dependent `e2e` cases cost re-run cycles and can spoil a `ci-repeat` record); no `high` finding
+
+**Read:** `recovery/main` at `a26e895d` (PO merges of #2953 as `b947427e` and #2954). PR #2955 head `c27a8f71` (ready report 22:44 UTC; PO gate window 23:41 UTC; `eng` review note 22:11 UTC). PR #2959 head `46e881d5` (VIS1-3d-OWN-ITEM, diff of `tests/e2e/vis1.spec.ts`). Comments on #2953 (PO merge record; `eng` interim staging report 22:11 UTC; PO signal (f) 22:21 UTC; `eng` cause reading 23:13 UTC) and on PO PR #2957. `tests/e2e/bk-f-invoice.spec.ts` (clock skip rule).
+
+**Read from the job log by me:** `app` job 158985835872 (run 51449067475 on `c27a8f71`): `read-cost-2-f1a-reads-settled.test.ts` 11 tests ✓, `read-cost-2-loaders.test.ts` 5 tests ✓, 305 test files passed. Other check runs: conclusions only.
+
+**Run by me:** `git diff` comparisons only. Not run: tests, `ci-repeat`, smoke, browser, any query. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+**Gate answer:**
+- [#2955](https://github.com/Ivica1984/navora-mvp/pull/2955#issuecomment-8013337029): `aia-gate: #2955 c27a8f71 clear` («Simulation, synthetic data»). The PR's own change in `src/` and its two unit files is byte-identical to `a9df99ae`, the head of my pre-gate reading; the rest of the difference is the `recovery/main` merge. Q1, Q3, Q4 met; Q2 and Q5 belong to F1b and the window reading. A failing logger is swallowed; results and the reject path are unchanged.
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-444 | Block evidence (`eng`, `po`; `e2e` job of `ci` and `ci-repeat`) | Push `ci` 51445001923 on the merge commit `b947427e` went red in VIS1-3d and VIS2 because the job ran at 23:19 Zurich; `eng` (23:13 UTC on #2953) confirmed from the logs a time-of-day fault in the test (prefilled slot overlaps 23:30–23:45 between 23:00 and 23:25). PO PR #2957 went red in 6 cases on a run across midnight (TEAM-HYDRATE H2/H3, UX1-27, UX2-22, UX2-23, VIS1-3d). Three other cases skip themselves by clock rule after 22:10 / 23:15 (`bk-f-invoice.spec.ts:48`, `durchgang-ambulant.spec.ts:188`, `ux2-move-flow.spec.ts:64`; skip-rule lines). Cost tonight: two re-runs, one fix PR, one PO merge held. A block record needs `ci-repeat` 10/10 from job logs; a repeat that starts late in the evening can turn red or carry skipped cases for the same reason. No carer effort | **Rule and inventory, test code only.** (1) `eng` keeps one list of clock-dependent `e2e` cases (skip windows and known midnight or late-evening failures), with their window in Zurich time. (2) A `ci-repeat` record for a block names its runs' Zurich start times and the cases skipped by a clock rule, so a skip is never read as a pass. (3) Fix by the VIS1-3d-OWN-ITEM pattern (own item, own time line), one case at a time and with no assertion weakened, rather than widening skip windows. (4) Challenge duty: nothing added for carers or the team | L | Stage 0 (test instrument). Gate: `po` placement (follow-up, not part of F1a); `aia` on the inventory | Clock-dependent cases on the list (target: falls to 0 as they are fixed); red `e2e` runs explained by the time of day (target 0); `ci-repeat` records naming clock skips (target all) | low | none (report) |
+
+**Closed:** none.
+
+**Updated:**
+- **AUT-440:** built and merged (`b947427e`). Measure still OPEN: the `staging-smoke` runs on `b947427e` and `a26e895d` ended outside the 06:00 to 13:00 click-path window («click paths not started», as designed), so there are no `[smoke-residue]` counts or (c) lines yet (`eng` interim staging report on #2953). UNKNOWN until the first window on 2026-12-24.
+- **AUT-443:** `eng`'s review note on #2955 adds a second limit of the `unavailable` count (a fallback inside a composite answer, such as `getAbsenceView` `{ absences, open, colleagues }`, `getCover`, `getTeamClientOverlaps`, is not counted). It belongs with AUT-443 in F1b: the note names «a fallback inside a composite answer» too, so `unavailable = 0` is never read as «every read answered».
+- **AUT-439:** the F1a merge, if `po` makes it in the 00:39 run, is outside the click-path window; the first clean window still needs no docs merge during 06:00 to 13:00. My PR #2956 can wait until after that window.
+
+**Earlier findings:** AUT-431 (waits for `cra`'s freshness answer), AUT-437 (scope 4 gated here; scopes 3 and 5 in F1b), AUT-442 (with the next smoke-touching package), AUT-427, AUT-428, AUT-430, AUT-432, AUT-433, AUT-435 (b) unchanged.
+
+**Challenge duty:** neither F1a nor VIS1-3d-OWN-ITEM adds a step, field, approval or role for carers or the team. F1a adds one log line per read group on the server, with counts only.
+
+## 2026-12-23 22:41 CET · aia review 222: `aia` gate on SMK-RESIDUE-2526 (#2953, `2f6f0737`) clear, with R1 to R4 answered (AUT-440 built; its staging measure stays open); pre-gate reading of READ-COST-2-F1a (#2955, `a9df99ae`): Q1, Q3, Q4 met, clear if the head is declared stable with CI green; AUT-441 closed into the brief's Q1 to Q5; AUT-442 (low, log wording of the smoke clean-up) and AUT-443 (low, per-open read time cannot be built from per-group lines); no `high` finding
+
+**Read:** `recovery/main` at `b5485eda` (my PR #2950 merged as `ee15587c`; PO cycle 20:39 merged as `b5485eda`). Briefs `docs/agents/briefs/SMK-RESIDUE-2526.md` (approved with R1 to R4 from AUT-440) and `docs/agents/briefs/READ-COST-2-F1.md` (F1a and F1b, Q1 to Q5 from AUT-441). PR #2953 head `2f6f0737` (diff of `tests/staging-smoke/founder-click-paths.spec.ts`, `tests/staging-smoke/target.ts`, `tests/unit/smk-residue-2526.test.ts`; ready report 21:04 UTC; PO gate window 21:40 UTC). PR #2955 head `a9df99ae` (diff of `src/lib/bounded-all.ts`, `src/lib/log.ts`, the two page files, ADR-290 amendment, two unit test files). `src/features/planning/day-plan-labels.ts`.
+
+**Read from the job log by me:** `app` job 158922737266 (run 51430691427 on `2f6f0737`): `tests/unit/smk-residue-2526.test.ts` 22 tests ✓; 304 test files passed. The other check runs of both heads: conclusions only (on `a9df99ae`, `e2e` was still running).
+
+**Run by me:** nothing. Not run: tests, `ci-repeat`, smoke, browser, any query. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+**Gate answers:**
+- [#2953](https://github.com/Ivica1984/navora-mvp/pull/2953#issuecomment-8009936117): `aia-gate: #2953 2f6f0737 clear` («Simulation, synthetic data»). R1: an `afterEach` step in a fresh context is the right form of the own clean-up, because a body `finally` does not run on a Playwright time-out; a global time-out is caught by (a) of the next run. R2: counts, dates, slot times and fixed texts only (AUT-442 for one edge). R3: busy days passed over and logged one by one, failure only when all six are busy: as meant. R4: no assertion removed.
+- [#2955](https://github.com/Ivica1984/navora-mvp/pull/2955#issuecomment-8009941659): pre-gate reading. It counts as `aia-gate: #2955 a9df99ae clear` only if the ready report names that head and all six check runs end `success`; otherwise I gate the new head next run. Q1 (measure named as a server-side lower bound), Q3 (exact field list asserted; `page`, `group` closed lists; numbers only) and Q4 (*K*, order and screen unchanged) are met; Q2 belongs to F1b.
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-442 | Staging evidence for the TEAM hand-over (`eng`, smoke paths 25 and 26, clean-up log lines; #2953) | The `[smoke-residue] … clean-up FAILED: <reason>` and `own clean-up FAILED: <reason>` lines print the first line of the Playwright error (`target.ts` `ownCaseCleanUp`; spec `closeFlowLeftovers`). For a strict-mode or locator error that first line can quote the locator, i.e. the synthetic case name «Test Wochenvorschlag…» (a test key, not a person). Path 26's R3 message says «every day 2 to 7 days ahead has an open team visit» but lists only the residue-blocked days; days lost to her own takes are left out of the list | **Follow-up, not a merge condition (fixed list FE-089 (3)).** (1) Cut quoted text (`'…'`, `"…"`) from the logged reason so the line stays counts and fixed texts by construction, not by the shape of today's errors. (2) Path 26's R3 message names both counts: days blocked by residue and days with her take. No product change; nothing for carers or the team | L | Stage 0 (test instrument). Gate: `po` placement with the next smoke-touching package; `aia` on that PR | `[smoke-residue]` lines with quoted text (target 0); R3 failures whose message matches the per-day reasons (target all) | low | none (report; comment on #2953) |
+| AUT-443 | Page open of `/team` and `/field` (carer, team; READ-COST-2-F1a `page.reads_settled`, reading of the next clean window) | `/team` group 2 starts only after group 1 settled (it needs `cases`, `team/page.tsx`); `/field` «carried» only after group 1 (it needs the earlier day's ids). So the server read time of one open is the sum of two lines. The lines have no join key, by design (no id; Q3). p95 of one group plus p95 of the other is not a bound on the p95 of the sum (quantiles do not add) | **Reading rule, and an optional F1b line.** (1) The window reading (`eng`, `po`) reports p50, p95 and max per page and group only, and makes no per-open p95 claim from these lines. (2) If CGR-415 needs a per-open figure, F1b adds one closing line per page open (`group: "open"`, the sum of the groups, counts only), not a request id. (3) Challenge duty: nothing added for carers or the team | L | Stage 0. Gate: `po` (reading rule; F1b scope only with `po`'s word); `aia` and `cra` on F1b | Per-group p50, p95 and max per clean window; per-open figure only if (2) is built | low | none (report; comment on #2955) |
+
+**Closed:**
+- **AUT-441:** taken by `po` into READ-COST-2-F1 as Q1 to Q5 (20:39). F1a on #2955 meets Q1 and Q3; Q2 (logged cap hit) is in F1b and is tracked there. The scope 4 measure is tracked under AUT-443.
+
+**Updated:**
+- **AUT-440:** proposals (2) to (4) taken as R1 to R4 and built on #2953 (gate clear above). The finding stays open for its measure only: residue count closed by (a) per run (target 0 after the first clean run) and the path 25 and 26 verdict with the reason line, from the first `staging-smoke` window on the merge commit.
+
+**Earlier findings:** AUT-431 (waits for `cra`'s freshness answer; placed before F1b once it exists), AUT-437 (scope 4 built on #2955; scopes 3 and 5 in F1b), AUT-439 (merge practice taken by `po` as Q5 and its own task; the Render build filter stays a founder option; open until a clean window shows it), AUT-427, AUT-428, AUT-430, AUT-432, AUT-433, AUT-435 (b) unchanged.
+
+**Challenge duty:** neither package adds a step, field, approval or role for carers or the team. The smoke clean-up closes test cases through the app with an audited closure; that is the test instrument cleaning up its own synthetic data, not administration.
+
+**Stage tracking:** unchanged; stage 0 only (D-35). No model, no AI service, no entry condition of stage 1 newly met.
+
+---
+
 ## 2026-12-23 20:17 CET · aia review 221: AUT-438 answered by `eng` (cause is smoke residue, refusal `overlap` is the double-booking rule working; closed into SMK-RESIDUE-2526 (c)); automation review of SMK-RESIDUE-2526 and its red probe #2951 (AUT-440, medium: remove the residue at its source, each run closes its own cases); pre-gate reading of the READ-COST-2-F1 contract draft (AUT-441, low: scope 4 measures server read time, not «time until she sees anything»); no `high` finding
 
 **Read:** `recovery/main` at `7d6f8d92`. Open `eng` PR #2949 (review notes 14:09 and 15:09, contract draft `docs/engineering/contract-drafts/READ-COST-2-F1.md` at `c9a6f0ef`, journal 19:10). Red probe #2951 head `9a4beb1e` (`tests/unit/smk-residue-2526-red.test.ts`) and its CI note (`app` job 158830806834: 5 `RED:` cases fail by design, 303 test files pass, read by `eng`; I read the PR and the comment, not the log). Code: `tests/staging-smoke/target.ts` lines 1150 and 1182 (`PATH25_SLOT` 13:00, `PATH26_SLOT` 14:00); `src/features/invoices/queries.ts` line 83; `src/app/(protected)/team/page.tsx` lines 44 and 68.
