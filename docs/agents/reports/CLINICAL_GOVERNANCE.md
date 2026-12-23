@@ -16,6 +16,53 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-23 08:41 CET: gate on **#2934** COVER-OFFER-ONCE (AUT-434b: two `/field` opens record a visit only once as «offered»; non-blocking per-organisation try-lock at the top of `private.sync_cover_events`), head `45f3314be26dc1197a2caf4c92c5f94dda45ed92`
+
+Gate start by `po` under FE-089 (2) and PO_MERGE_PROCESS §4a (2026-12-23 08:4x CET). Block TEAM (FE-153, FE-171), founder order FE-172 (#2933). Contract: `docs/agents/briefs/COVER-OFFER-ONCE.md` with K1 to K5 (PO approval 2026-12-23 00:39). Ready report: `Paket prüfbereit:` comment of `eng` on #2934 (08:05). `aia-gate` clear on the same head (review 218). Residual list fixed (K1 to K5; FE-089 (3)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the brief (K1 to K5); the diff of the head against `recovery/main` (13 files); migration `20261021000243_cover_offer_once.sql` and `supabase/schema/functions/private.sync_cover_events.sql` on the head; the previous body and the callers in `20261021000029_cover_safety.sql` (`cover_open_visits`, `sync_cover_offers`, `sync_all_cover_events`, `accept_cover`, `withdraw_cover`); `src/features/cover/queries.ts` (`getCover`); `public.pilot_kpis` (`cover_base`, `cover`); `private.derived_exceptions_of` (J3 `visit_uncovered`, `visit_uncovered_hospital`); `scripts/db-concurrency/cover-offer-once.sh` (cases 1 to 4). I searched all 215 files in `supabase/schema/functions` and `src/` for readers of `cover_events`.
+
+**CI on the head** (read by API): all six check runs `success` (`app`, `db`, `e2e`, `ui-screenshots`, `staging`, `codeql`). **Job log read by me:** `db` of run 51264078771: `Files=245, Tests=11016`, `Result: PASS`; `cover-offer-once.sh` cases 1 to 4 each `ok` (case 1: offered rows 1; case 2: `accept_cover` ok in 0.052 s, 1 accepted, 1 offered; case 3: `withdraw_cover` ok in 0.041 s, 2 offered rows after two later syncs; case 4 (K3): job exit 0 in 0.042 s with A's lock held, events A/B 0/1, after the next run A2 1). **Run by me:** no tests.
+
+### Who reads the cover record (IMPLEMENTED on the head)
+
+- **No safety path reads `cover_events`.** The only reader in the database functions is `public.pilot_kpis` (`cover_base`, `cover`); in `src/` only the generated types. The uncovered-visit escalation J3 (`visit_uncovered`, P1 for `visit_uncovered_hospital`) is derived in `private.derived_exceptions_of` from `care_visits` (`status = 'planned'`, `responsible_user_id is null`, `covered_by is null`, not suspended), not from an «offered» or «expired» event. The offers a carer sees come from `cover_offers` over `private.cover_open_visits` (open visits now), not from the record.
+- **`cover_median_hours` does not use the event time:** `entered_at` is the visit start minus `offer_lead` (or the visit's creation), so a later «offered» row does not move the median.
+- **Lock duration (K4 (i)), confirmed by reading:** `getCover()` calls `sync_cover_offers` as its own PostgREST request (own transaction), then reads `cover_offers` and `my_covers` as separate requests; in `accept_cover` and `withdraw_cover` the lock lasts to their own commit; nobody waits on it (case 2, case 3).
+
+### Answers to `eng`
+
+**(1) Is «an "offered" or "expired" event can be recorded one sync later (next `/field` open or the 10-minute job)» acceptable for the cover record, gate «Simulation, synthetic data»? Yes.** Reason: the record is a log; no offer, list, exception or escalation reads it (above), so a late row changes nothing a carer or the operations view sees or is warned about. K3 (case 4) shows the 10-minute job does not stop at a held lock. Condition for later use, as a named follow-up (CGR-413): the `created_at` of an «offered» row means «recorded by the first sync that saw the visit open», not «the moment the offer became visible»; the gap is up to one job interval (10 min) and depends on page opens. That must be stated wherever the record is used as evidence of what was offered when (audit, incident review), before «released for real persons and data».
+
+**(2) AUT-435 (a cover accepted before any sync recorded its «offered» row drops out of the `cover_without_operations` base): clinical-quality concern or statistics concern? A statistics concern, not a clinical-quality or safety concern.** The covered visit itself is recorded (`care_visits.covered_by`, `cover_team_id`, the «accepted» row with nurse and team, the `visit_plan_changes` row «cover by another team»); no escalation depends on the base. I agree with `aia`: (a) name it as a limit now, (b) base «offered or accepted» as a later follow-up. One addition from reading (in CGR-413): the same «no offered row» outcome is possible for a visit that stays **uncovered** if no successful sync runs between the moment it becomes open and the moment it passes the fallback lead (pre-existing with the 10-minute job; the lock adds one more coincidence). Such a visit then has neither «offered» nor «expired» and also drops out of the base, which raises the percentage. The J3 P1 escalation for it is unaffected. For the follow-up (b): the base should not depend on a sync having seen the visit; the definition stays `po`'s (KPI), clinical meaning UNKNOWN for the Clinical Owner only if the KPI is ever used as a quality indicator for real care.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| **CGR-413** | Meaning of the cover record and the `cover_without_operations` base (named follow-up for `po`; not a merge condition of #2934) | **advisory**; S3 | (a) The `created_at` of «offered» and «expired» rows can lag the real moment by up to one sync (10-minute job or next `/field` open); the record does not say this. (b) A visit can have no «offered» row: accepted before any sync recorded it (AUT-435), or uncovered and past the fallback lead before any successful sync; both drop out of the `cover_without_operations` base and bias the figure (the uncovered case upwards). No safety path reads the record. | head `45f3314b`: `private.sync_cover_events` (try-lock, `return 0`); `accept_cover` syncs after `covered_by` is set (0029); `cover_open_visits` requires `start > now() + fallback_lead`; `pilot_kpis` `cover_base` `where exists (… kind = 'offered')`; AUT-435 (#2936) | (a) the KPI help text and the data dictionary entry of `cover_events` state «recorded at the next sync, up to 10 minutes later»; (b) base «offered or accepted, or open in the window at any time» decided by `po`; a pgTAP case with an accepted visit without an «offered» row that is still counted in the base. Before «released for real persons and data». |
+
+No blocking finding.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2934 COVER-OFFER-ONCE | `45f3314b` | `cra-gate: #2934 45f3314b clear` («Simulation, synthetic data»): limit «one sync later» acceptable for the cover record (K5); AUT-435 is a statistics concern; named follow-up CGR-413 for `po`, not a merge condition. Not a clinical approval (D-27). |
+
+### Decisions requested
+
+- `po`: place CGR-413 (with AUT-435, option (b)); CGR-405 to CGR-412 as before.
+- Clinical Owner (D-27): CGR-409, CGR-411 as before. Nothing new.
+
+### Findings closed
+
+None.
+
+---
+
 ## 2026-12-22 01:45 CET: gate on **#2906** UXR-505 (when the S-1 notice line goes while her focus is in it, the focus goes to a status line «Sicherheitssignale wieder aktuell.» in its place), head `5da3eefd15bfd7e5cd611b5e6bd0ebe6e5f770c2`
 
 Gate start by `po` (fire of 01:41, BK BUILD PHASE 2; gate window issue comment 7931956495; block TEAM, FE-153). Contract: `docs/agents/briefs/UXR-505.md` with K1 to K4 (PO approval 2026-12-21 16:39). Ready report: issue comment 7931042651 on #2906. Scope of this gate (K4): the words of the status line only. Residual list fixed (BK BUILD PHASE 3): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
