@@ -29,6 +29,13 @@ Inputs: `eng` step-1 figures ([06:51](https://github.com/Ivica1984/navora-mvp/is
 - **N4:** READ-COST-2 (fewer requests per `/field` load, M4) stays PLANNED and is not moved ahead now; its weight is higher after the window (pool of 11, about 23 requests per open). `eng` may draft its contract in parallel (FE-138 (6)); `po` decides its placement when step 2 is ready-reported or the repeated reading shows no read slow in a quiet minute, whichever comes first.
 - **N5:** step 2 uses ADR-289 (ADR-288 is COVER-OFFER-ONCE). Gates as in M6, unchanged.
 
+## PO placement under N4 (2026-12-23 09:39)
+
+Input: `eng`'s [repeated quiet-minute reading](https://github.com/Ivica1984/navora-mvp/issues/2923#issuecomment-7985042849) (09:10 to 09:12, one method under N2, whole calls, read-only, synthetic member, no smoke running). Quiet ÷ window mean: `my_team_invoice_drafts` about 0.50, `team_case_assessments` 0.23, `team_order_offers` 0.20, `team_visit_alerts` 0.10, `my_signals` 0.13, `field_since_last` 0.08, the rest lower. Final list under N2: **empty** (the case «no read slow in a quiet minute» of N4). PO did not run the reading itself.
+
+- **N6 (placement):** option (a) of `eng`: **READ-COST-2 first** ([brief](READ-COST-2.md), approved in the same run). Step 2 is **not started**; it is re-measured with the N2 method in the first smoke window after READ-COST-2 is merged, and enters build only if a read is then slow in a quiet minute. Option (b) (`my_team_invoice_drafts`, `team_case_assessments`) is not taken: those reads are outside N1, about 0.50 is not «most» under AUT-430 (1), and they are `/team` lists, not the carer's day. Option (c) is not taken: it builds against the rule for at most about 10 % of two reads' window time.
+- **N7:** ADR-289 stays reserved for step 2. N3 (per-call signal evaluation to `cra`) and AUT-431 are unchanged and stay a separate package after the `cra` freshness answer (FE-165 (d)).
+
 ## Vision check (FE-070 (7), short)
 
 More direct care time: a carer at the door gets her day instead of a timeout (Phase B; today only the smoke). Continuity: the same lists and signals, nothing dropped. Income and team autonomy: no paid plan (FE-169), no central step added. Administration: none added. Safety: equality pgTAP on the signal reads, `cra` gate; a failed read still fails closed. Scalability: the cost per team member falls, the measurement says by how much. No AI.
