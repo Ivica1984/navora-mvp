@@ -140,17 +140,24 @@ SQL
 holder=$!
 sleep 0.4
 # The job as the cron runs it (cron.schedule … 'select private.sync_all_cover_events()', database owner).
+# Its return value is the sum over all organisations; the events it writes are read per organisation (seq above
+# this mark), so the evidence line reads the same at any hour: B's share may include synthetic seed visits of B
+# that happen to be in the offer window, A's share must be 0 for every visit of A, not only VISIT_A2.
+job_seq=$(count "select coalesce(max(seq), 0) from public.cover_events")
 t0=$(date +%s.%N)
 job_out=$(psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 -c "select private.sync_all_cover_events()" 2>&1) && job_rc=0 || job_rc=$?
 secs=$(awk -v a="$(date +%s.%N)" -v b="$t0" 'BEGIN { printf "%.3f", a - b }')
 a_held=$(offered_v "$VISIT_A2"); b_held=$(offered_v "$VISIT_B")
+a_job=$(count "select count(*) from public.cover_events where seq > $job_seq and organization_id = '$ORG'")
+b_job=$(count "select count(*) from public.cover_events where seq > $job_seq and organization_id = '$ORG_B'")
+other_job=$(count "select count(*) from public.cover_events where seq > $job_seq and organization_id not in ('$ORG', '$ORG_B')")
 wait "$holder"
 psql_q -c "select private.sync_all_cover_events()" > /dev/null   # the next run, lock gone
 a_after=$(offered_v "$VISIT_A2"); b_after=$(offered_v "$VISIT_B")
-echo "case 4: job exit $job_rc in ${secs}s while A's lock was held (out: $job_out); offered A2/B during: $a_held/$b_held; after the next run: $a_after/$b_after"
-if [ "$job_rc" = "0" ] && [ "$a_held" = "0" ] && [ "$b_held" = "1" ] && [ "$a_after" = "1" ] && [ "$b_after" = "1" ] \
+echo "case 4: job exit $job_rc in ${secs}s while A's lock was held (sum over organisations: $job_out; events by organisation A/B/other: $a_job/$b_job/$other_job); offered A2/B during: $a_held/$b_held; after the next run: $a_after/$b_after"
+if [ "$job_rc" = "0" ] && [ "$a_held" = "0" ] && [ "$a_job" = "0" ] && [ "$b_held" = "1" ] && [ "$b_job" -ge 1 ] && [ "$a_after" = "1" ] && [ "$b_after" = "1" ] \
    && awk -v s="$secs" 'BEGIN { exit !(s < 1.2) }'; then
   echo "ok - with A's lock held the 10-minute job does not wait or fail, records 0 for A and still records B; the next run records A once"
-else echo "not ok - job with A's lock held (expected exit 0, < 1.2 s, A2 0 then 1, B 1 then 1)"; fail=1; fi
+else echo "not ok - job with A's lock held (expected exit 0, < 1.2 s, no event of A during, A2 0 then 1, B 1 then 1)"; fail=1; fi
 
 exit $fail
