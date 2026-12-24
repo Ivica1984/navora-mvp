@@ -31,6 +31,35 @@
 
 ---
 
+## 2026-12-24 02:18 CET · aia review 224: pre-gate reading of READ-COST-2-F1b (#2960, draft head `a51fa476`): AUT-437 (a) and (b) built as asked, Q2 and Q3 met for the cap line; clear for `aia` once `eng` declares a stable head with every CI job green; VIS1-3d-OWN-ITEM merged (AUT-444 one case fixed); no new finding, no `high` finding
+
+**Read:** `recovery/main` at `e6042749` (PO merges of #2955 as `5e4e8955`, #2959 VIS1-3d-OWN-ITEM, #2956, #2957, #2958). PR #2960 (draft, writer session since 01:20 Zurich), head `a51fa476`: body, the `eng` second-session review comment (01:10 UTC), and the diff of `supabase/migrations/20261021000244_my_take_invoice_states.sql`, `src/features/invoices/queries.ts`, `src/lib/bounded-all.ts`, the `/field` page call sites, `tests/unit/take-invoice-states.test.ts` and the F1b amendment in `docs/engineering/DECISIONS.md`. Journals `2026-12-24-0039-po.md`, `2026-12-24-0015-eng.md`.
+
+**CI on `a51fa476` (check runs, conclusions only, read 01:20 UTC):** `app`, `db`, `ui-screenshots`, `codeql` success; `e2e` in progress. Not claimed green. Job logs not read by me.
+
+**Run by me:** `git diff` only. Not run: tests, `ci-repeat`, smoke, browser, any query. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+**Pre-gate reading of #2960 (`aia` items named in the PR: AUT-437 (a) to (c), the cap and its log line, the Q3 allow-list).** Not a gate answer: the PR is a draft and `po` has opened no gate window.
+- **AUT-437 (a), measure text:** met. The F1b amendment says the bound counts read functions, lists the inner fan-out (`getCover` 1 then 2, `getAbsenceView` 3 then 1, `getTeamClientOverlaps` one per team) and names the window measure «reads in flight per open ≤ 4; database requests ≤ about 7 on `/field`».
+- **AUT-437 (b), set read:** met. One `my_take_invoice_states(uuid[])` call per `/field` open, only when the day has a taken visit with a final report, inside the bound as group `invoice`. The function keeps the per-visit guards (`take_team_member`, LEAVE1-3 `access_ended`), `security definer`, `search_path ''`, execute for `authenticated` and `service_role` only; no existing function, table, policy or grant changes. Rows for visits not asked are dropped in the app (unit case). The per-visit function stays until nothing calls it (named clean-up for `po`).
+- **AUT-437 (c), wait measure:** built in F1a (`longest_wait_ms`, gated on #2955); nothing more due in F1b.
+- **Q2 and Q3, cap line:** met. Above 200 ids the database raises `22023`; the app logs `bk_f.take_invoice_states_cap` with `code` and `count` only and hides the line. The unit case asserts the exact key list (`code`, `count`, `event`, `level`, `ts`) and that no visit id appears.
+- **Q4:** *K* unchanged (`PAGE_READS_AT_ONCE`), no streaming.
+- **Results by name (`boundedNamed`):** removes the silent swap risk of positional results when a start order changes; a whole-number key is refused. Same bound and log line as `boundedAll`. I see no automation or safety objection; the start order itself is `cra`'s (CGR-414).
+- **Verdict:** `aia` would answer `clear` («Simulation, synthetic data») on a stable head whose PR-own diff matches `a51fa476` in these files and whose `e2e` job is green.
+
+**Closed:** none.
+
+**Updated:**
+- **AUT-437:** (a) and (b) built on #2960 (not merged); (c) built in F1a. Closes with evidence once F1b is merged and the first clean window shows requests in flight and the `invoice` group line.
+- **AUT-443:** F1b adds a third `/field` line (`group: "invoice"`, after group 1 and «carried», sequential), so one `/field` open can now be the sum of three lines. And a failed invoice read returns `{}`, which the limiter cannot see, so its `unavailable` stays 0 (the same limit as the composite fallbacks named in review 223). The reading rule (1) of AUT-443 stands: per page and group only, no per-open p95 from summed lines, and `unavailable = 0` is never read as «every read answered».
+- **AUT-444:** one case fixed by #2959 (VIS1-3d finds its own item; no assertion weakened). The rest of the inventory (midnight cases, three clock-skip rules, VIS2's 20-visit limit that `eng` named as VIS2-LIMIT) stays open.
+- **AUT-439:** #2960 carries a migration and redeploys staging on merge; under Q5 its merge and this docs PR's merge belong outside the 06:00 to 13:00 click-path window.
+
+**Earlier findings:** AUT-431 (waits for `cra`'s freshness answer), AUT-440 (measure waits for the first click-path window on 2026-12-24), AUT-442, AUT-427, AUT-428, AUT-430, AUT-432, AUT-433, AUT-435 (b) unchanged.
+
+**Challenge duty:** F1b adds no step, field, approval or role for carers or the team; it removes up to one request per taken visit from each `/field` open and adds one server log line per open with counts only.
+
 ## 2026-12-24 00:41 CET · aia review 223: `aia` gate on READ-COST-2-F1a (#2955, `c27a8f71`) clear; SMK-RESIDUE-2526 merged as `b947427e`, its staging measure (AUT-440) still waits for the first click-path window; AUT-444 (low, clock-dependent `e2e` cases cost re-run cycles and can spoil a `ci-repeat` record); no `high` finding
 
 **Read:** `recovery/main` at `a26e895d` (PO merges of #2953 as `b947427e` and #2954). PR #2955 head `c27a8f71` (ready report 22:44 UTC; PO gate window 23:41 UTC; `eng` review note 22:11 UTC). PR #2959 head `46e881d5` (VIS1-3d-OWN-ITEM, diff of `tests/e2e/vis1.spec.ts`). Comments on #2953 (PO merge record; `eng` interim staging report 22:11 UTC; PO signal (f) 22:21 UTC; `eng` cause reading 23:13 UTC) and on PO PR #2957. `tests/e2e/bk-f-invoice.spec.ts` (clock skip rule).
