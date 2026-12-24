@@ -169,17 +169,18 @@ set local request.jwt.claims to '{"sub":"$CLIENT","role":"authenticated"}';
 set local role authenticated;
 select coalesce(r ->> 'result', '?') || coalesce(' ' || (r -> 'problems')::text, '') from generate_series(1, $DAYS) d, generate_series(1, $MEMBERS) m,
   lateral public.confirm_client_order('$ACC', ((now() + make_interval(days => d + 1)) at time zone 'Europe/Zurich')::date,
-    time '08:00', time '12:00', '4102', 'fage_efz', array['C1'], array['C1'], null, gen_random_uuid()) r;
+    time '06:00' + make_interval(mins => 10 * m), time '10:00' + make_interval(mins => 10 * m), '4102', 'fage_efz', array['C1'], array['C1'], null, gen_random_uuid()) r;
 commit;
 SQL
 sort /tmp/rc3-confirm.txt | uniq -c
 qa -c "select format('orders of the fixture account: %s rows, %s distinct starts, %s per start at most', count(*),
               count(distinct starts_at), max(c)) from (select starts_at, count(*) over (partition by starts_at) c
               from public.partner_requests where client_account_id = '$ACC') x"
-# Orders by start, member = position within its start: one take per member and start, so no member overlaps herself.
+# The start depends on m, so the lateral call runs once per (d, m) (run 1: a call without m was materialised per d).
+# Member n takes the n-th order of each Zurich day: one take per member and day, so no member overlaps herself.
 qa > /tmp/rc3-map.txt <<SQL
 select m, id from (
-  select id, row_number() over (partition by starts_at order by id) m
+  select id, row_number() over (partition by (starts_at at time zone 'Europe/Zurich')::date order by starts_at, id) m
   from public.partner_requests where client_account_id = '$ACC') x where m <= $MEMBERS order by m, id;
 SQL
 echo "take map lines: $(wc -l < /tmp/rc3-map.txt)"
