@@ -222,6 +222,14 @@ jobs:
       - name: pgTAP 080 SIG1 lock race reproduced (B0-4)
         if: steps.detect.outputs.present == 'true'
         run: scripts/ci-step.sh b0-4-sig1-lock-race scripts/db-flaky/b0-4-sig1-lock-race.sh
+      # READ-COST-3 step 2, attribution probe P0 (b) (`aia` AUT-446): pg_stat_statements.track = all in ONE session of the
+      # CI database (never on navora-staging), at the seed volume and at about 1,000 live takes in one organisation; ranks
+      # the statements inside the functions that lead the staging snapshot S0. Probe branch only; measures, asserts nothing.
+      - name: READ-COST-3 attribution probe (probe branch only)
+        if: steps.detect.outputs.present == 'true' && github.event_name == 'pull_request' && startsWith(github.head_ref, 'probe/read-cost-3-attribution')
+        env:
+          ADMIN_URL: postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres
+        run: scripts/ci-step.sh read-cost-3-attribution scripts/db-probe/read-cost-3-attribution.sh
       - name: Generated types match the migrations (T14)
         if: steps.detect.outputs.present == 'true'
         run: |
