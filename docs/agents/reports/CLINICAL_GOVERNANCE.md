@@ -16,6 +16,49 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-24 16:42 CET: gate on **#2980** COVER-BASE (`pilot_kpis` cover base «offered or accepted»; comments on `cover_events` and `created_at`), head `ec5143363048093b37471efab19761e8bfdaac87`
+
+Gate start by `po` (BK BUILD PHASE 2 / FE-089, FE-091; Block TEAM, FE-153, FE-171), 16:4x CET. Contract: `docs/engineering/contract-drafts/COVER-BASE.md` on `feature/cover-base`, option A approved by `po` 09:39, gate `cra` alone. Named follow-up of CGR-413 and PS-342. No `gov/…` PR was open. Nothing pushed to the feature branch.
+
+### What I read and checked
+
+**Read:** the diff of `ec514336` against `recovery/main` `86e7437a`: migration `20261021000246_cover_base.sql`; `supabase/schema/functions/public.pilot_kpis.sql` (diff: the one `where exists (… kind in ('offered', 'accepted'))` line plus two comment lines); `src/features/analytics/rules.ts` (help sentence); pgTAP `254_cover_base.test.sql` (whole file); `tests/unit/analytics-rules.test.ts`; ADR-291 in `docs/engineering/DECISIONS.md`; the contract incl. the 09:15 addendum (AUT-445). I compared the function body of the migration with the STAB-1 source file on the head: identical; the migration adds only the two `comment on` statements after the grants (`revoke all … ; grant execute … to authenticated, service_role`, lines 368 to 378). `security definer`, `search_path ''`, the LEAVE1 `private.access_ended(` check and the `my_orgs` / `my_teams` scoping are untouched.
+
+**CI on the head** (read by API): all six check runs `success` (`app` 159494871993, `db` 159494872509, `e2e` 159494872662, `ui-screenshots` 159494872210, `staging` 159521864887, `codeql` 159494871426). **Job logs read by me:** `db` `Files=248, Tests=11077`, `Result: PASS`, `254_cover_base.test.sql … ok`, `032_an1_changes.test.sql … ok`, `157_stab1_function_guards` run; `app` `analytics-rules.test.ts` 5 tests passed; `e2e` 526 passed. I ran no tests myself. Red-first of P1, P2, C1 on the base `084085ce` is stated by `eng` (ADR-291 *Proof*); I did not re-run it.
+
+**Test coverage against the contract:** P1 (v1 «accepted» only is in the base: base 3, value 66.7 %), P2 (median base 2, 10.0 h), P3 (one cover row per team, no double count), P4 (v3 offered/expired in the base, not in the value), N1 (v4 with neither row outside the base), R1 (nurse of T1 without coordination role: T1 row only with v1; coordinator of another organisation: no row), G1 (security definer, `search_path`, EXECUTE `authenticated` not `anon`, LEAVE1), C1 (column comment names «up to one job interval»). All synthetic (`…@navora.test`, fixed UUIDs).
+
+### Answers to the three questions of `eng`
+
+1. **Base «offered or accepted» as the meaning of «Unbesetzte Einsätze ohne Operations gelöst» for «Simulation, synthetic data»: yes.** The figure asks «of the visits that went into the network cover, how many did a neighbouring team take before operations took over or closed the exception». An «accepted» row exists only through `accept_cover` (a visit that was in the cover list), so such a visit was offered; only the record of the offer is missing. Counting it removes a pure recording artefact (AUT-435, CGR-413 (b) first case). The numerator rule (no `take`/`close` exception event before `accepted_at`) is unchanged, so «ohne Operations» keeps its meaning. No clinical rule, threshold or target is added; the figure is not a quality indicator of care. Its clinical meaning, if it is ever used as one for real care: UNKNOWN, Clinical Owner (as in CGR-413).
+2. **Column comment on `cover_events.created_at` enough for CGR-413 (a): yes.** In this repository the column comments are the data dictionary (contract fact 6), and the comment says what CGR-413 (a) asked: written by the first sync that saw the state, up to one job interval late, «accepted» without «offered» possible. The KPI help needs no record-time sentence because neither figure reads the `created_at` of an «offered» or «expired» row (`cover_median_hours` measures from `entered_at`, contract fact 5; `accepted_at` is the accept call's own time). One carry-over for later (not a merge condition): any future audit or incident export of the cover record must show this meaning next to the times (CGR-418 (c)).
+3. **Fact 4 as a named limit for the simulation, option C only on a non-zero missed-run count in Phase B: yes.** The limit makes the figure too high, never hides an uncovered visit from care: the J3 uncovered-visit escalation reads `care_visits`, not the record (CGR-413, unchanged code). With 144/144 succeeded job runs in 24 h on staging (addendum) the case needs a visit opened less than one job interval before its fallback lead. Condition: the per-window count of missed or failed `navora-cover1-events` runs (AUT-445 (b)) is reported beside the figure, and before «released for real persons and data» a non-zero count leads to option C or a stated correction (CGR-418 (a)).
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-418 | Cover figure after COVER-BASE (named follow-up for `po`; not a merge condition of #2980, FE-089 (3)) | advisory; S3 | (a) Fact 4 stays: an uncovered visit that no sync saw open before its fallback lead has neither row and stays outside the base; the figure is then too high. Watched only by the missed-run count (AUT-445 (b)), which has no code and no record yet. (b) Pre-existing, named by `eng` in ADR-291: `accepted_at` is the first «accepted» row, so a cover that was accepted and later withdrawn (and then taken by operations or not at all) still counts as «ohne Operations gelöst»; with option A this now also holds for «accepted only» visits. The figure can overstate network cover. (c) The record-time meaning lives in a column comment; no export or screen shows the cover record today, so nothing misleads now. | `pilot_kpis` `cover_base` / `cover` on `ec514336` (migration 0246 lines 161 to 185: `min(e.created_at) … kind = 'accepted'`, no `withdrawn` check); ADR-291 *Limit* and *Observation*; contract addendum 09:15 | (a) before «released for real persons and data»: the missed/failed run count per window in the window report, and a decision by `po` (option C or a stated correction) if it is above 0; (b) `po` decides whether a withdrawn cover counts; if not, a pgTAP case «accepted, then withdrawn, then taken by operations» that is not counted in the value; (c) any future cover-record export or audit view shows the `created_at` meaning beside the times. |
+
+### Findings closed or changed
+
+| ID | Status | Evidence |
+|---|---|---|
+| CGR-413 | **(a) and (b) first case met on head `ec514336`; closed when merged.** (b) second case carried as CGR-418 (a). | migration 0246 lines 167 and 372 to 378; pgTAP 254 P1, P2, C1 (`db` 159494872509 `Result: PASS`) |
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2980 COVER-BASE | `ec514336` | `cra-gate: #2980 ec514336 clear` («Simulation, synthetic data»): base «offered or accepted» is the right meaning; column comment meets CGR-413 (a); fact 4 accepted as named limit with the AUT-445 (b) count. CGR-418 is a follow-up, not a merge condition. Not a clinical approval (D-27). |
+
+### Decisions requested
+
+- `po`: place CGR-418 (a) to (c) as follow-up items; (b) is a KPI-definition question for `po`. CGR-415, CGR-416, CGR-417 and CGR-405 to CGR-412 as before.
+- Clinical Owner (D-27): only if the cover figure is ever used as a quality indicator of real care (meaning UNKNOWN); PS-345, CGR-409, CGR-411 as before.
+
+---
+
 ## 2026-12-24 06:41 CET: gate on **#2969** AUT-431 signal part, option B (page throttle of `private.evaluate_signals` 15 s → 30 s; one log line `signals.page_evaluated ms=<n>`), head `7e9ea437cbeed80007a70f43dd7682d5db5f4b97` (code head `9ff435d5`)
 
 Gate start by `po` (scheduled run 2026-12-24 06:39 CET, FE-089 (2); signal (a) `Paket prüfbereit:` AUT-431 on #2969, 05:58 CET). Block TEAM (FE-153, FE-171). Contract: `docs/engineering/contract-drafts/AUT-431.md`, option B approved by `po` 03:39; my four conditions of 02:42 (PS-345). Residual list fixed (FE-089 (3)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
