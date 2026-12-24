@@ -55,3 +55,27 @@ PO did not run tests locally; evidence read from the API, the ready report, the 
 | Known limits | named | `unavailable` is a lower bound (composite answers, empty-list fallbacks); AUT-443 per-open closing line; invoice-state read outside the bound until F1b |
 
 Gate: Simulation, synthetic data.
+
+## Merge evidence F1b (`po`, 2026-12-24 02:39 run)
+
+PO did not run tests locally; evidence read from the API, the ready report, the migration, the file list and the gate lines. **Merged, not accepted** (FE-171: one TEAM hand-over).
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Scope 1: `/team` start order per CGR-414 (a) | met | `cra` question 1 yes; `tests/unit/read-cost-2-loaders.test.ts` lines 137, 147 (per `cra`) |
+| Scope 2: `/field` start order per CGR-414 (b) | met | `cra` question 2 yes (five safety reads first, then continuity incl. `getLookBackSeen`, then quality and countersign); test line 152 |
+| Scope 3: set read `my_take_invoice_states(uuid[])` inside the bound, same guards incl. LEAVE1-3 | met | migration `20261021000244` (one new function, `security definer`, `search_path ''`, revoke all, execute `authenticated`, `service_role`); pgTAP 252 B10, B11; `cra` question 3 yes; `aia` question 2 yes |
+| Scope 5: ADR-290 amendment (reads vs. requests, fan-out per read) | met | `docs/engineering/DECISIONS.md`; `aia` question 1 yes |
+| Q1 measure named as server-side lower bound | met (F1a) | unchanged |
+| Q2 cap hit visible | met | `22023` above 200 ids; `bk_f.take_invoice_states_cap` line; `tests/unit/take-invoice-states.test.ts`; `aia` question 3 yes |
+| Q3 exact field allow-list | met | cap line fields `code`, `count` only, asserted |
+| Q4 no *K* or streaming change | met | *K* = 4 |
+| Q5 clean window | OPEN | staging evidence from the first morning window without a deploy during the click paths |
+| Results by name | met | `boundedNamed` in `src/lib/bounded-all.ts`, refuses whole-number names before any read starts; `aia` question 4 yes |
+| Red first | yes | `29f70934` 8 red locally (per `eng`); `ci` 51470707621 `app` red |
+| CI on the head | green | `ci` 51476465831 (`app` 306 files / 3937 tests, `db` 246 files / 11045 tests, `e2e` 525 passed / 1 clock-skipped, `ui-screenshots`, `staging` dry run would push 0244); `codeql` success |
+| Gates | `cra` clear, `aia` clear | [`cra-gate`](https://github.com/Ivica1984/navora-mvp/pull/2960#issuecomment-8016471189) 02:43, [`aia-gate`](https://github.com/Ivica1984/navora-mvp/pull/2960#issuecomment-8016439240) 02:42 |
+| Merge | `1b1d92b8` | [record](https://github.com/Ivica1984/navora-mvp/pull/2960#issuecomment-8016575272); push `ci` 51485588479 on `1b1d92b8` `success`; `staging` job 159126941335 applied 0244 to `navora-staging` |
+| Known limits | named | fifth continuity read `getLookBackSeen` (accepted); `plpgsql` instead of `sql`; `my_take_invoice_state` kept (later clean-up); `unavailable` is a lower bound (AUT-443); `/field` can emit three settled lines per open |
+
+Gate: Simulation, synthetic data.
