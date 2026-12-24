@@ -75,7 +75,7 @@ PO did not run tests locally; evidence read from the API, the ready report, the 
 | Red first | yes | `29f70934` 8 red locally (per `eng`); `ci` 51470707621 `app` red |
 | CI on the head | green | `ci` 51476465831 (`app` 306 files / 3937 tests, `db` 246 files / 11045 tests, `e2e` 525 passed / 1 clock-skipped, `ui-screenshots`, `staging` dry run would push 0244); `codeql` success |
 | Gates | `cra` clear, `aia` clear | [`cra-gate`](https://github.com/Ivica1984/navora-mvp/pull/2960#issuecomment-8016471189) 02:43, [`aia-gate`](https://github.com/Ivica1984/navora-mvp/pull/2960#issuecomment-8016439240) 02:42 |
-| Merge | `1b1d92b8` | [record](https://github.com/Ivica1984/navora-mvp/pull/2960#issuecomment-8016575272); push `ci` and `staging` job on `1b1d92b8` running at the end of this run |
+| Merge | `1b1d92b8` | [record](https://github.com/Ivica1984/navora-mvp/pull/2960#issuecomment-8016575272); push `ci` 51485588479 on `1b1d92b8` `success`; `staging` job 159126941335 applied 0244 to `navora-staging` |
 | Known limits | named | fifth continuity read `getLookBackSeen` (accepted); `plpgsql` instead of `sql`; `my_take_invoice_state` kept (later clean-up); `unavailable` is a lower bound (AUT-443); `/field` can emit three settled lines per open |
 
 Gate: Simulation, synthetic data.
