@@ -25,6 +25,12 @@ describe("analytics rules (AN1)", () => {
     expect(formatKpi("absence_taken_by_known_share", "66.7")).toMatch(/^66[.,]7 %$/);
   });
 
+  it("names the base of the cover figure (COVER-BASE, po 2026-12-24 09:39 Q2)", () => {
+    expect(KPI.cover_without_operations.definition).toContain(
+      "Basis: Einsätze, die im Netzwerk angeboten oder von einem Nachbarteam übernommen wurden.",
+    );
+  });
+
   it("formats values with their unit and never invents a figure", () => {
     expect(formatKpi("care_share_in_visits", 75)).toBe("75 %");
     expect(formatKpi("care_share_in_visits", "62.5")).toMatch(/^62[.,]5 %$/);

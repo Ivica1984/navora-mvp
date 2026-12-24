@@ -128,7 +128,7 @@ export const KPI: Record<string, KpiDefinition> = {
   },
   cover_without_operations: {
     label: "Unbesetzte Einsätze ohne Operations gelöst", unit: "%",
-    definition: "Anteil der im Netzwerk angebotenen Einsätze, die Pflegende aus Nachbarteams übernommen haben.",
+    definition: "Anteil der im Netzwerk angebotenen Einsätze, die Pflegende aus Nachbarteams übernommen haben. Basis: Einsätze, die im Netzwerk angeboten oder von einem Nachbarteam übernommen wurden.",
     source: "Übernahmen COVER1",
   },
   cover_median_hours: {
