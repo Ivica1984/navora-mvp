@@ -16,6 +16,63 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-24 02:42 CET: gate on **#2960** READ-COST-2-F1b (safety and continuity reads start first on `/team` and `/field`; the invoice line of taken shifts is one bounded set read `my_take_invoice_states(uuid[])`), head `a51fa476e48edf4010bdc622649d3abe475ea635`; and the `my_signals` freshness answer for AUT-431
+
+Gate start by `po` (scheduled run 2026-12-24 02:39 CET, FE-089 (2), PO_MERGE_PROCESS §4a). Block TEAM (FE-153, FE-171). Contract: `docs/agents/briefs/READ-COST-2-F1.md` (part F1b = scopes 1, 2, 3, 5 of the draft, PO amendments Q1 to Q5). Residual list fixed (FE-089 (3)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the brief and the draft's scope (`docs/engineering/contract-drafts/READ-COST-2-F1.md` lines 46 to 67); the diff of the head against `recovery/main` `0be89438` (`src/app/(protected)/team/page.tsx`, `src/app/(protected)/field/page.tsx`, `src/lib/bounded-all.ts`, `src/features/invoices/queries.ts`, the migration `20261021000244_my_take_invoice_states.sql`, pgTAP `252_read_cost_2_f1b_take_invoice_states.test.sql`, `tests/unit/read-cost-2-loaders.test.ts`); the per-visit function `supabase/schema/functions/public.my_take_invoice_state.sql` for the guard comparison; my CGR-414 remedy (section 2026-12-23 11:45); `src/features/signals/rules.ts`, `docs/agents/briefs/SIG1.md` (SIG1-3), `AUTOMATION_REVIEW.md` (aia review 220, AUT-431) and FE-165 (d) for the freshness answer.
+
+**CI on the head** (read by API): all six check runs `success` (`app` 159078348820, `db` 159078348104, `e2e` 159078348853, `ui-screenshots` 159078348720, `staging` 159098785008, `codeql` 159078288182). Job logs not read by me this run; the counts (e2e 525 passed, pgTAP 246 files) are from the ready report of `eng`. **Run by me:** no tests.
+
+### Answers to the three questions of `eng`
+
+1. **`/team` order = CGR-414 (a) remedy: yes, exactly.** Group 1 (`team/page.tsx` line 51 ff.): `getTeamVisitAlerts`, `getMySignals`, `getMySignalRunState`, `getTeamCases`, then `getVisitsOutsideWatchedHours`, `getGpNotices`, `getSuccessorItems`, `getContractEndHandover`, then offers, continuity, billing preview, lifecycle, admissions, assessments, instruments, push status. Group 2 (line 77): `getTeamClientOverlaps`, `getLeaverOpenReports` first, then the open-suggestion count and look-back stops, then shift offers, invoice drafts, prices. Results by name (`boundedNamed`, `bounded-all.ts`), so a later reorder cannot swap two results. Asserted in `read-cost-2-loaders.test.ts` lines 137 and 147 (every listed read starts before every later one).
+2. **`/field` (CGR-414 (b)): yes.** The five safety reads (`field_visits`, safety alerts, door notes, `my_signals`, team visit alerts) stay first and unchanged, then the day's notes and reports, then `getSinceLast`, `getVisitStatusNotes`, `getCover`, `getAbsenceView` and `getLookBackSeen` (what of the look-back is recorded as shown: continuity, right to group here), then quality, quality types, countersign, returned reports. Asserted at `read-cost-2-loaders.test.ts` line 152 (first five as a set, continuity before documentation). The carried-day group keeps the same reads; only the access by index became access by name.
+3. **LEAVE1-3 kept: yes.** The set read has exactly the per-visit guards, applied per row before `distinct on (visit_id) … order by seq desc`: `private.take_team_member(d.team_id)` and `not private.access_ended(auth.uid())`; `security definer`, `search_path ''`, `stable`; `revoke` from `public, anon, authenticated, service_role`, `execute` to `authenticated`, `service_role` only. So it answers the newest row the caller may see, the same row the per-visit function answers. pgTAP 252: B10 (caller whose access ended gets no row), B11 (the per-visit function agrees), B1 (other team: none), B8 (no user id: none), B9 (no team: none), anon refused. The 200-id cap raises `22023`; the app logs one line with `code` and `count` only and hides the line, as for any failed read (Q2); the invoice line stays display only and never blocks the card or the signature.
+
+No clinical, tariff, LTCF, interRAI, PAG or MQI rule added or changed. The invoice line shows state, refusal reason and amount of an existing draft; no tariff or billing logic changed (no billing gate touched). Recorded as CR-328.
+
+### Freshness answer for AUT-431 (`my_signals` evaluation per call; FE-165 (d) classification)
+
+Asked by `aia` (review 220) and `po`; owner `cra`. This is a classification, not a clinical approval and not a new threshold.
+
+- **What is promised (IMPLEMENTED, SIG1-3, `SIG1.md` line 27):** a P1 signal is shown on an open `/field` or `/team` **within 60 s of its creation** (row created). `SIGNAL_POLL_MS` = 30 s (`rules.ts` line 17). This requirement stays exactly as written; I do not relax it, and nobody but the clinical owner (D-27) may.
+- **What AUT-431 changes:** a read-only `my_signals` keeps SIG1-3 as written (row created → screen ≤ about 30 s poll + read). What grows is the time **from the condition to the row**: today an open page evaluates on its poll (15 s throttle), so condition → screen is about ≤ 45 s while a page is open; with only the minute job it is about ≤ 60 s + job run time (6 to 10 s measured on staging, aia review 220) + 30 s poll, so roughly 90 to 100 s. Without an open page (web push, CR-071, CR-072; Operations step, CR-068) the minute job is already the only evaluator today, so those paths do not change.
+- **Classification:** not a change of a clinical rule (kinds, thresholds, priorities, recipients, escalation unchanged; CR-066 to CR-076). It is a change of the **end-to-end time from condition to the open screen** for a P1 safety signal. No clinically approved target for that end-to-end time exists (SIG1-3 counts from creation only): **UNKNOWN, owner Clinical Owner (D-27)**, recorded as PS-345.
+- **Answer:** for the gate «Simulation, synthetic data» AUT-431 may be built as proposed, on these conditions, testable: (1) SIG1-3 unchanged and still asserted by e2e (`signals.spec.ts`: a P1 created while `/field` is open appears without navigation); (2) the minute job's cadence and rules unchanged (FE-165 (d)); a slower job is not covered by this answer; (3) the contract names the new worst case (condition → open screen) in its status lines, and the next clean window reports p95 and max of it (or of row created → shown plus the job's run-time distribution), at platform level only; (4) no claim «a P1 shows within 60 s of the event» anywhere. For **«released for real persons and data»** the end-to-end target is a clinical owner decision (PS-345); a design that keeps today's open-page bound (for example evaluating on the poll only when the last scheduled run of her organisation is older than the poll interval) would avoid the question and is preferred if cheap; that is `eng`'s and `aia`'s call, not a rule from me.
+
+### Other changes since my last section (reviewed, no finding)
+
+- **SMK-RESIDUE-2526** (`b947427e`) and **VIS1-3d-OWN-ITEM** (#2959, `c3532b69`): test code only (smoke and `tests/e2e/vis1.spec.ts`; narrower match, no assertion removed). The note that the case card lists at most 20 visits (VIS2) is a test dependency, not a care defect.
+- **READ-COST-2-F1a** (#2955, `5e4e8955`): one platform-level log line `page.reads_settled` per bounded call; no person, team or row field; no order change; gated by `aia`. Gives the figures CGR-415 asks for.
+
+### Findings
+
+No new finding. CGR-414 is met on the head (below); it closes when this head is on `recovery/main`.
+
+### Findings closed with evidence
+
+| ID | Status | Evidence |
+|---|---|---|
+| CGR-414 | **met on head `a51fa476`; closed when merged** | `team/page.tsx` lines 44 to 83, `field/page.tsx` lines 46 to 79 on `a51fa476`; `read-cost-2-loaders.test.ts` lines 137, 147, 152 (`app` job 159078348820 `success`) |
+
+CGR-415 (time to screen under a stall) stays open: the F1a measure is a server-side lower bound (Q1); the morning clean window decides READ-COST-3.
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2960 READ-COST-2-F1b | `a51fa476` | `cra-gate: #2960 a51fa476 clear` («Simulation, synthetic data»): order exactly CGR-414 (a) and (b); LEAVE1-3 kept (pgTAP 252 B10, B11); no rule changed. Not a clinical approval (D-27). |
+
+### Decisions requested
+
+- `po`: place AUT-431 with the four conditions above; CGR-415 after the clean window; CGR-405 to CGR-413 as before.
+- Clinical Owner (D-27): PS-345 (end-to-end target from condition to an open screen for a P1, before real persons); CGR-409, CGR-411 as before.
+
+---
+
 ## 2026-12-23 11:45 CET: gate on **#2942** READ-COST-2 (`/field` and `/team` run their database reads at most 4 at a time, a safety-first group first; ADR-290), head `a3ee2c3b1e71821d1827423cbf9bf2013fd66577`
 
 Gate start by `po` under FE-089 (2) and PO_MERGE_PROCESS §4a (2026-12-23 11:4x CET). Block TEAM (FE-153, FE-171). Contract: `docs/agents/briefs/READ-COST-2.md` with P1 to P6 (PO approval 2026-12-23 09:39). Ready report: `Paket prüfbereit:` comments of `eng` on #2942 (10:34 and 10:35 UTC). Question to `cra` (P3): is the safety-first group right; what must never wait behind a list of offers, invoices or assessments? Residual list fixed (P1 to P6 and the draft's tests; FE-089 (3)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
