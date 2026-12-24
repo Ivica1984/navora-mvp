@@ -16,6 +16,44 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-24 06:41 CET: gate on **#2969** AUT-431 signal part, option B (page throttle of `private.evaluate_signals` 15 s → 30 s; one log line `signals.page_evaluated ms=<n>`), head `7e9ea437cbeed80007a70f43dd7682d5db5f4b97` (code head `9ff435d5`)
+
+Gate start by `po` (scheduled run 2026-12-24 06:39 CET, FE-089 (2); signal (a) `Paket prüfbereit:` AUT-431 on #2969, 05:58 CET). Block TEAM (FE-153, FE-171). Contract: `docs/engineering/contract-drafts/AUT-431.md`, option B approved by `po` 03:39; my four conditions of 02:42 (PS-345). Residual list fixed (FE-089 (3)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
+
+### What I read and ran
+
+**Read:** the diff of `7e9ea437` against `recovery/main` `ea540965`: migration `20261021000245_aut431_signal_page_throttle.sql` (complete `create or replace` from the STAB-1 source), `supabase/schema/functions/private.evaluate_signals.sql` (diff: only the 30 s interval, `t0`, and the `raise log` under `if not p_force`), pgTAP `253_aut431_signal_page_throttle.test.sql` (17 assertions: page path 20 s and 29 s skip, 30 s, 31 s, 5 min evaluate; forced path always evaluates; try-lock before the throttle; `security definer`, `search_path ''`, no grant; `my_signals` unchanged with LEAVE1-3 first), the four comment changes (`rules.ts`, `route.ts`, `signal-reads.ts`, `banner-state.ts`), `public.my_signals` (evaluate, then read in the same call), `tests/e2e/signals.spec.ts`.
+
+**CI on the head** (read by API): all six check runs `success` (`app` 159177355943, `db` 159177355643, `e2e` 159177356133, `ui-screenshots` 159177355914, `staging` 159197467971, `codeql` 159177355527). **Job logs read by me:** `e2e`: `signals.spec.ts:21:5` «a no-show reaches an open /field without navigation …(SIG1-3, SIG1-4)» ✓ (1.1 min), 526 passed; `db`: `253_aut431_signal_page_throttle.test.sql … ok`, Files=247, `Result: PASS`. **Run by me:** no tests.
+
+### Answers to the three questions of `eng`
+
+- **(a) ≤ about 60 s + E against ≤ about 45 s + E: acceptable for «Simulation, synthetic data».** No signal kind, threshold, priority, recipient, escalation, job or cadence changes (migration diff; pgTAP 253 C, D); SIG1-3 (row created → open screen at the next poll) is kept. The open-page bound stays below the minute-job-only design I classified at 02:42 (about 90 to 100 s). One tail to name (CGR-417, advisory): a poll that arrives while another session's evaluation holds the try-lock returns without the not-yet-committed row and shows it one poll later, so the rare maximum is about 90 s + E (today about 75 s + E). The clean-window measure (condition 3) must report max, not only p95. **Before real persons** PS-345 stays a clinical owner decision (D-27); unchanged.
+- **(b) SIG1-3 e2e green on the head: yes, enough for condition 1.** `signals.spec.ts:21` passed in `e2e` 159177356133 on `7e9ea437` (and on the code head per `eng`); the test's budget `WITHIN = 75_000` covers the new bound.
+- **(c) Condition 4: yes.** `rules.ts` names «condition → open screen about ≤ 60 s + evaluation time (estimate, measured on staging)» and SIG1-3 as «≤ 30 s after the row is created»; `route.ts` and `signal-reads.ts` say 30 s; `banner-state.ts` «a new P1 row shows at the next poll». None claims «within 60 s of the event». Two test texts still carry the old wording (CGR-416, advisory, follow-up).
+
+Privacy: the log line carries whole milliseconds only, at LOG level (server log, not sent to a client); no person, team, organisation or signal field. Forced (job) runs log nothing. No clinical, tariff, LTCF, interRAI, PAG or MQI rule added or changed; recorded as CR-329.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-416 | #2969 AUT-431 | advisory (S3), follow-up item | Two test texts keep the pre-AUT-431 wording: the e2e comment «(SIG1-3: within 60 s); allow for the server's 15-s throttle» and the unit test name «polls often enough to show a new P1 within 60 seconds». Not a behaviour defect; a reader may take 15 s or «60 s» as the end-to-end bound | `tests/e2e/signals.spec.ts` line 10; `tests/unit/signals-rules.test.ts` line 36 on `7e9ea437` | in a later item: both texts name SIG1-3 as «row created → next poll» and the 30 s throttle; a grep for `15-s throttle` in `tests/` finds nothing |
+| CGR-417 | #2969 AUT-431, PS-345 | advisory (S2 before real persons), follow-up item | The status line «about ≤ 60 s + E» omits the lock-overlap tail: a poll that meets a concurrent evaluation (`pg_try_advisory_xact_lock` fails → `return 0`) reads without the uncommitted row; it shows one poll later (about ≤ 90 s + E) | `private.evaluate_signals.sql` lines 21, 25 to 28 on `7e9ea437`; `public.my_signals` evaluates then reads in one call | the clean-window report of condition 3 gives p95 **and** max of condition (or row created) → shown, plus page evaluation ms from `signals.page_evaluated`; the contract's status line names the tail |
+
+### Gate status
+
+| Item | Head | Status |
+|---|---|---|
+| #2969 AUT-431 signal part (option B) | `7e9ea437` | `cra-gate: #2969 7e9ea437 clear` («Simulation, synthetic data»): conditions 1 to 4 met (e2e SIG1-3 green; job and cadence untouched; worst case named; no «60 s from the event» claim). CGR-416, CGR-417 are follow-up items, no merge condition (FE-089 (3)). Not a clinical approval (D-27). |
+
+### Decisions requested
+
+- `po`: place CGR-416 and CGR-417 as follow-up items (CGR-417 with the clean-window measure of condition 3); CGR-415 after the clean window; CGR-405 to CGR-413 as before.
+- Clinical Owner (D-27): PS-345 (end-to-end target, before real persons); CGR-409, CGR-411 as before.
+
+---
+
 ## 2026-12-24 02:42 CET: gate on **#2960** READ-COST-2-F1b (safety and continuity reads start first on `/team` and `/field`; the invoice line of taken shifts is one bounded set read `my_take_invoice_states(uuid[])`), head `a51fa476e48edf4010bdc622649d3abe475ea635`; and the `my_signals` freshness answer for AUT-431
 
 Gate start by `po` (scheduled run 2026-12-24 02:39 CET, FE-089 (2), PO_MERGE_PROCESS §4a). Block TEAM (FE-153, FE-171). Contract: `docs/agents/briefs/READ-COST-2-F1.md` (part F1b = scopes 1, 2, 3, 5 of the draft, PO amendments Q1 to Q5). Residual list fixed (FE-089 (3)): I add no merge condition. Gate: «Simulation, synthetic data». Not a clinical approval for real care (D-27).
