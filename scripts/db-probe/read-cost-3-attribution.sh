@@ -206,6 +206,8 @@ echo "== volume B: nested plans over 50 ms (auto_explain, this session only)"
   echo "set auto_explain.log_analyze = on; set auto_explain.log_buffers = on; set auto_explain.log_level = notice;"
   echo "set client_min_messages = notice;"
   as_user "$(mid 1)" "select count(*) from public.field_visits(current_date);"
+  # Run 4: M1 stayed under 50 ms; the 960,000-block reader is the seed nurse (no take visit, 0 rows).
+  as_user "$RN" "select count(*) from public.field_visits(current_date);"
   as_user "$CLIENT" "select count(*) from public.client_orders();"
 } | psql "$ADMIN_URL" -X -q -At -v ON_ERROR_STOP=0 2>&1 | sed -E 's/^psql:<stdin>:[0-9]+: //' \
   | grep -vE '^(NOTICE:  )?(Query Text|Query Parameters)' | cut -c1-220 | head -220 || true
