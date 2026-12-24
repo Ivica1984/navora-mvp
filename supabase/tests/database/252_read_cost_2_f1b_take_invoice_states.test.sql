@@ -14,8 +14,10 @@ select plan(17);
 
 create function pg_temp.v(n text) returns uuid language sql immutable as $$ select ('00000000-0000-4000-a252-0000000000' || n)::uuid $$;
 create function pg_temp.u(n text) returns uuid language sql immutable as $$ select ('00000000-0000-4000-a000-000000000' || n)::uuid $$;
+-- An empty uid means: authenticated, but no `sub` claim at all (auth.uid() is null).
 create function pg_temp.act_as(uid text) returns void language sql as $$
-  select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  select set_config('request.jwt.claims', case when uid = '' then json_build_object('role', 'authenticated')
+                                               else json_build_object('sub', uid, 'role', 'authenticated') end::text, true);
   select set_config('request.jwt.claim.sub', uid, true);
 $$;
 create function pg_temp.as_owner() returns void language sql as $$
