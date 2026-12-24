@@ -211,6 +211,11 @@ test.describe("VIS1 at 390 × 844", () => {
   // (that file runs before this one: one worker, files in name order).
   test("VIS1-3d: the release of a moved visit is shown on /field", async ({ page }) => {
     const day = zurichDay(11);
+    // VIS1-3d-OWN-ITEM: this visit's own list item, found by its own time line («<year> 23:30–23:45 ·»), never by the
+    // bare times: the overlap note of another Testfall 08 visit names them too («… (23:30–23:45).»). Between 23:00 and
+    // 23:25 Zurich the first test of this file moves its visit to a slot overlapping 23:30–23:45, and the bare filter
+    // then matched two items (strict-mode violation; e2e 158971793873 and 158972728065, 2026-12-23 23:19 / 23:21).
+    const ownItem = /\d{4} 23:30–23:45 · /;
     await signIn(page, "pflege.test@navora.test");
     await page.goto("/team");
     const caseCard = page.getByRole("article", { name: /Fall Testfall 08/ });
@@ -222,7 +227,7 @@ test.describe("VIS1 at 390 × 844", () => {
     await planForm.getByLabel("A", { exact: true }).fill("15");
     await planForm.locator("select[name=responsible]").selectOption("00000000-0000-4000-a000-000000000906");
     await planForm.getByRole("button", { name: "Einsatz speichern" }).click();
-    await expect(caseCard.getByRole("list", { name: "Geplante Einsätze" })).toContainText("23:30–23:45");
+    await expect(caseCard.getByRole("list", { name: "Geplante Einsätze" })).toContainText(ownItem);
 
     await page.goto(`/field?datum=${day}`);
     const card = page.getByRole("article", { name: /23:30 – 23:45, Testfall 08/ });
@@ -257,11 +262,11 @@ test.describe("VIS1 at 390 × 844", () => {
     // specs' screens as a signal; the team removes it with a reason (existing J3 route).
     await page.goto("/team");
     const upcoming = page.getByRole("article", { name: /Fall Testfall 08/ }).getByRole("list", { name: "Geplante Einsätze" });
-    const item = upcoming.getByRole("listitem").filter({ hasText: "23:30–23:45" });
+    const item = upcoming.getByRole("listitem").filter({ hasText: ownItem });
     await item.getByRole("button", { name: "Entfernen" }).click();
     const remove = item.getByRole("form", { name: "Einsatz entfernen" });
     await remove.getByLabel("Grund").fill("Synthetisch: Testeinsatz entfernt");
     await remove.getByRole("button", { name: "Entfernen" }).click();
-    await expect(upcoming.getByRole("listitem").filter({ hasText: "23:30–23:45" })).toHaveCount(0);
+    await expect(upcoming.getByRole("listitem").filter({ hasText: ownItem })).toHaveCount(0);
   });
 });
