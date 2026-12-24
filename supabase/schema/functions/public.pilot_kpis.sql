@@ -139,13 +139,15 @@ with params as (
   ),
   -- COVER1: offered visits covered by a neighbouring team before anyone in a coordination role took over or
   -- closed the visit's exception; time from entering the offer window (not from a page load) to acceptance.
+  -- COVER-BASE (0246): the base is every visit with an «offered» or an «accepted» row, so a visit taken before any
+  -- cover sync saw it open is counted (AUT-435). A visit no sync saw open and nobody took has neither row (a limit).
   cover_base as (
     select v.id, v.organization_id, v.team_id,
            (select min(e.created_at) from public.cover_events e where e.visit_id = v.id and e.kind = 'accepted') as accepted_at,
            greatest(private.visit_start_at(v.visit_date, v.time_start) - (select w.offer_lead from private.cover_window(v.organization_id) w),
                     v.created_at) as entered_at
     from visits v
-    where exists (select 1 from public.cover_events e where e.visit_id = v.id and e.kind = 'offered')
+    where exists (select 1 from public.cover_events e where e.visit_id = v.id and e.kind in ('offered', 'accepted'))
   ),
   cover as (
     select b.organization_id, b.team_id, 'cover_without_operations' as kpi,
