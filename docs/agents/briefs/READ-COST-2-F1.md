@@ -34,3 +34,24 @@ Residual list fixed at the draft's scope and tests plus Q1 to Q5 (FE-089 (3)). F
 ESTIMATE (from `eng`): two runs plus CI and one gate window, now split over two packages. AI label: no model; fixed rules on synthetic data.
 
 PO did not run tests locally; this is an approval of a contract, not a review of built code.
+
+## Merge evidence F1a (`po`, 2026-12-24 00:39 run)
+
+PO did not run tests locally; evidence read from the API, the ready report, the diff and the gate line. **Merged, not accepted** (FE-171: one TEAM hand-over).
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Scope 4: one `page.reads_settled` line per labelled `boundedAll` call | built | `src/lib/bounded-all.ts` (label argument, logged once after every task settled); labels at `/field` groups `1`, `carried` and `/team` groups `1`, `2` |
+| Q1 measure named as server-side lower bound | met | code note and ADR-290; `aia` Q1 yes |
+| Q2 cap hit logged | F1b | no set read in F1a |
+| Q3 exact field allow-list asserted | met | `tests/unit/read-cost-2-f1a-reads-settled.test.ts` (11 tests, `app` job 158985835872); closed lists for `page`, `group`; `aia` Q3 yes |
+| Q4 no *K* or order change | met | only the label argument added at the call sites; *K* = 4 |
+| Q5 clean window | OPEN | staging evidence from the first morning window without a deploy during the click paths |
+| Logger failure never changes the page result | met | swallowed in `try/catch`; first rejection still rethrown; `aia` question 3 yes |
+| Red first | yes | `6523bc5b` 10 red / 6 green locally (per `eng`), fix `ba045ed1` |
+| CI on the head | green | `ci` 51449067475 (`app` 305 files / 3923 tests, `db` 245 / 11016, `e2e` 523 passed / 3 clock-skipped, `ui-screenshots`, `staging` no migration); `codeql` 51449067509 |
+| Gate | `aia` clear | [`aia-gate: #2955 c27a8f71 clear`](https://github.com/Ivica1984/navora-mvp/pull/2955#issuecomment-8013337029), 00:42 |
+| Merge | `5e4e8955` | [record](https://github.com/Ivica1984/navora-mvp/pull/2955#issuecomment-8013401291); push `ci` on `5e4e8955` running at the end of this run |
+| Known limits | named | `unavailable` is a lower bound (composite answers, empty-list fallbacks); AUT-443 per-open closing line; invoice-state read outside the bound until F1b |
+
+Gate: Simulation, synthetic data.
