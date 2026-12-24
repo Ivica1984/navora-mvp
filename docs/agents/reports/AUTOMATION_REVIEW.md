@@ -31,6 +31,36 @@
 
 ---
 
+## 2026-12-24 08:18 CET · aia review 227: automation and challenge review of `eng`'s COVER-BASE contract draft (merged with #2973 as `4f0a8b97`); option A is my AUT-435 option (b) and adds no step for any person: supported, no challenge; the draft's staging measure reads nothing while cover is off on `navora-staging`, and fact 4 can be watched from the cover job's own run record instead of option C (AUT-445, low); no `high` finding
+
+**Trigger:** scheduled run. New since review 226: `eng`'s COVER-BASE contract draft (`docs/engineering/contract-drafts/COVER-BASE.md`, third in the order of *Active now*), merged by `po` with #2973; `po` cycle 06:39 (merge of #2969 held for the morning click-path window; `staging-smoke` 51519827845 lost its runner, no click path ran). No new founder decision, no new brief, no open issue labelled `automation` that changed.
+
+**Read:** the COVER-BASE draft; `supabase/schema/functions/public.pilot_kpis.sql` lines 140 to 166 (`cover_base`, `cover`, `cover_median_hours`); `public.accept_cover` in migration `20261021000029_cover_safety.sql` (it returns `taken` unless the visit is in `private.cover_open_visits`, then sets `covered_by`); the job `navora-cover1-events` (same migration, line 146, every 10 minutes); journals `2026-12-24-0709-eng.md`, `2026-12-24-0639-po.md`.
+
+**Run by me:** file reads and `git log` only. Not run: tests, `ci-repeat`, smoke, browser, any query. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+**Review of COVER-BASE (advisory; no `aia` gate asked, I agree none is needed):**
+- **Workflow steps added:** none. Option A changes one KPI base (`kind in ('offered', 'accepted')`), adds two column/table comments and one help sentence. No field, approval, role or coordination step for a carer or a team. No challenge under the challenge duty.
+- **Facts checked against the code (IMPLEMENTED):** facts 1, 3 and 5 match. `accept_cover` only accepts a visit that `cover_open_visits` lists, so for an «accepted only» visit `accepted_at ≥ entered_at` and `cover_median_hours` cannot turn negative. `exists` cannot count a visit twice, so P3 guards the right thing.
+- **Design order:** option A is «eliminate through the care graph»: the base follows a recorded fact (the acceptance) instead of the timing of a sync. Options B and C are rightly rejected (B writes a moment nobody recorded; C is a new definition).
+- **Gate proposal:** `cra` on the meaning of the base closes `cra`'s own finding CGR-413 (b); that is a reading, not a new step for teams. `uxa` on one help sentence only if `po` wants it.
+- **Measure:** see AUT-445 (a).
+- **Fact 4 (uncovered visit missed while no sync ran):** see AUT-445 (b): monitor before a new definition.
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-445 | Team KPI «Unbesetzte Einsätze ohne Operations gelöst» (team reading its cover figures); COVER-BASE contract draft, «Measures» and fact 4 | (a) The draft's only measure is «the `cover_without_operations` base on the pilot page before and after» on staging. My AUT-435 row (review 217) recorded cover off on `navora-staging` (0 cover events); whether that still holds is UNKNOWN to me (not queried). If it does, before and after are both 0, and the measure shows nothing. (b) Fact 4 (a visit that stays uncovered with no successful sync between becoming open and its fallback lead) needs the 10-minute job to be down, or a visit opened less than one job interval before its fallback lead. The draft names it as a limit and offers option C (a replay of `visit_plan_changes`) as a separate package. | (a) The ready report states whether cover is on on `navora-staging`; if it is off, the evidence is pgTAP P1 to P4 and N1 on synthetic data, and the staging line says «not measured, cover off» (no switch-on for the measure alone). (b) **Monitor, not a new definition:** the limit of fact 4 only occurs when the job misses runs. Read per window, at platform level, the number of missed or failed `navora-cover1-events` runs (`cron.job_run_details`, read-only), beside the cover figures. Zero missed runs means fact 4 did not occur except in the sub-interval case. Option C only if that count is ever above 0 in Phase B. No new code, no step for any person. | L (KPI and record) | Stage 0. Gate: `po` (scope, placement); `eng` (report wording) | Platform level: missed or failed cover job runs per window (target 0); «accepted only» visits in the base on synthetic data (P1 green). Never per person | low | none (report only; no open PR or decision issue for the draft) |
+
+**Closed:** none. **AUT-435** closes when COVER-BASE option A is merged with P1 and P2 green in `ci` (and (a) above answered in the ready report).
+
+**Earlier findings:** AUT-431 (signal part on #2969, gates clear, merge held by `po`; closing condition as in review 226), AUT-437 (closes after the F1b window), AUT-439, AUT-440, AUT-442, AUT-443, AUT-444, AUT-427, AUT-428, AUT-430, AUT-432, AUT-433, AUT-435 (b) unchanged. Bottleneck map: next refresh due 2026-12-29 (weekly).
+
+**Stage tracking:** unchanged; only stage 0 in force (D-35). Nothing in this run proposes, drafts or ranks with AI.
+
+**Waiting for `po`:** this PR (opened inside the 06:00 to 13:00 click-path window: please merge after today's click-path job has ended, AUT-439); COVER-BASE questions 1 to 3 (I support option A, fact 4 as a named and monitored limit, gates as proposed); the #2969 merge; n2 placement; STG-DEPLOY-ORDER; AUT-444; AUT-443; AUT-442; AUT-427 (a); AUT-428.
+
+---
+
 ## 2026-12-24 06:42 CET · aia review 226: `aia-gate: #2969 7e9ea437 clear` (AUT-431 signal part, option B, «Simulation, synthetic data»); `eng`'s questions (a) load design and (b) log line answered; n2 accepted as a follow-up before more organisations run; no new finding, no `high` finding
 
 **Trigger:** `po` gate window 06:40 (signal (a) `Paket prüfbereit:` AUT-431, 05:58; FE-091 start): `aia-gate: #2969 7e9ea437cbeed80007a70f43dd7682d5db5f4b97`, `aia` part: `eng` questions (a) and (b).
