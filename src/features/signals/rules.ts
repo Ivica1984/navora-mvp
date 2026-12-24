@@ -13,7 +13,11 @@ export const SIGNAL_TEXT: Record<string, string> = {
   take_member_dropped: "Übernommene Schicht: Person fällt aus",
 };
 
-/** Polling interval: a new P1 shows within 60 s (SIG1-3); the server throttles evaluation to once per 15 s. */
+/**
+ * Polling interval (SIG1-3: a P1 row shows on an open page at the next poll, ≤ 30 s after the row is created).
+ * AUT-431 (migration 0245): a page call evaluates an organisation only when its last evaluation (page or minute job) is
+ * at least this interval old. Condition → open screen about ≤ 60 s + evaluation time (estimate, measured on staging).
+ */
 export const SIGNAL_POLL_MS = 30_000;
 
 export const TAKE_MESSAGES: Record<string, string> = {

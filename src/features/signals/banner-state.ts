@@ -2,7 +2,7 @@
 // darf die ganze Seite der Pflegekraft nicht mitreissen»): the P1 safety signals are never dropped silently.
 // Before S-1, a failed `my_signals` read gave the banner an empty list, so the page looked exactly like «no open P1
 // signal», and a failed 30 s poll left the cards as they were with no mark. That also broke the SIG1-3 promise that a
-// new P1 shows within 60 s, without anyone seeing it.
+// new P1 row shows at the next poll, without anyone seeing it.
 // The banner now knows three states: `ok` (the last read succeeded), `unavailable` (no read has succeeded on this page
 // yet, so nothing is known) and `stale` (an earlier read succeeded, the latest did not: the last known cards stay and
 // are marked as not current). The banner is fail-visible, not fail-hard: the page and its visit commands stay usable.

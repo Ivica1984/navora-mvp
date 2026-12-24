@@ -14,14 +14,20 @@ declare
   untaken record;
   fresh_ids uuid[];
   cur     private.sig1_current_signal[];
+  t0      timestamptz;
 begin
   if p_org is null then return 0; end if;
   -- One evaluation per organisation at a time; a concurrent one has the same result, so skip instead of waiting.
   if not pg_try_advisory_xact_lock(hashtext('navora.sig1'), hashtext(p_org::text)) then return 0; end if;
+  -- AUT-431 (option B, po 2026-12-24 03:39): a page open or poll evaluates only when the organisation's last evaluation
+  -- (page or minute job) is at least one poll interval (30 s, SIGNAL_POLL_MS) old. While the minute job runs, at most
+  -- one page evaluation per organisation and minute, however many tabs are open; when the job stops, pages still
+  -- evaluate (fallback, no single point of failure). Condition -> open screen about <= 60 s + evaluation time (estimate).
   if not p_force and exists (select 1 from private.signal_evaluations e
-                             where e.organization_id = p_org and e.evaluated_at > private.now() - interval '15 seconds') then
+                             where e.organization_id = p_org and e.evaluated_at > private.now() - interval '30 seconds') then
     return 0;
   end if;
+  t0 := clock_timestamp();
   insert into private.signal_evaluations (organization_id, evaluated_at) values (p_org, private.now())
   on conflict (organization_id) do update set evaluated_at = excluded.evaluated_at;
   -- System writes: no command, no key (audit records actor null).
@@ -92,6 +98,12 @@ begin
   n := n + private.outside_after_evaluate(p_org);
 
   perform set_config('navora.command', '', true);
+  -- AUT-431 scope 4: one platform-level server log line per page evaluation (one line = one organisation evaluated by
+  -- a page open or poll), whole ms of the evaluation only; no person, team, organisation or signal field. LOG level:
+  -- server log only, never sent to the client. The minute job's run time is in cron.job_run_details.
+  if not p_force then
+    raise log 'signals.page_evaluated ms=%', floor(extract(epoch from clock_timestamp() - t0) * 1000)::bigint;
+  end if;
   return n;
 end;
 $function$;
