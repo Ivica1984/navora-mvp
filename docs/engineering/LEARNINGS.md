@@ -27,6 +27,12 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-24 / READ-COST-3 Probe #2983, `app` 159527856151; `db` 159539441682] Gelernte Lektion: LEARNINGS vor jeder Änderung an `ci.yml` lesen; ein volatiler Funktionsaufruf in `lateral` ohne Bezug auf die äussere Zeile läuft nicht pro Zeile
+- **Was war das Fehlerbild?** (1) `app` rot auf `1207331c`: `tests/unit/b0-2-ci-repeat.test.ts`, drei Tests, weil `ci-repeat.yml` nach dem neuen Probe-Schritt in `ci.yml` nicht neu erzeugt war. Die Lektion vom 2026-11-20 deckt genau diesen Fall; ich hatte diese Datei zu Beginn des Laufs nicht gelesen. (2) Im Probe-Skript meldete `confirm_client_order` 1'000-mal `ok`, es entstanden aber nur 25 Aufträge (Lauf 51615833762, «25 rows, 25 distinct starts»).
+- **Was war die technische Ursache?** (1) Arbeitsweise: Pflichtlektüre übersprungen. (2) `from generate_series(1, 25) d, generate_series(1, 40) m, lateral public.confirm_client_order(... d ...)`: der Aufruf hing nur von `d` ab. PostgreSQL führte die Function Scan einmal pro `d` aus und las ihr gespeichertes Ergebnis für jedes `m` erneut; 1'000 Ergebniszeilen, 25 Aufrufe.
+- **Die verbindliche Lösungsregel ab jetzt:** (1) Vor jeder Änderung an `ci.yml`, an Migrationen oder an Code lese ich die einschlägigen Lektionen hier, auch auf Probe-Branches; vor dem Push läuft `node scripts/ci-repeat.mjs --check`. (2) Eine Schleife über Befehle in SQL zählt die erzeugten Zeilen in der Tabelle, nicht die Rückgaben; jeder Aufruf in `lateral` erhält jede Schleifenvariable als Argument, oder die Schleife läuft in plpgsql.
+- **Abgesichert durch:** (1) `tests/unit/b0-2-ci-repeat.test.ts`. (2) Das Probe-Skript `scripts/db-probe/read-cost-3-attribution.sh` gibt die Zahl der Auftragszeilen und der Zuordnungszeilen aus (Lauf 51618327164: 1'000 und 1'000); sonst OPEN.
+
 ### [2026-12-17 / QUEUE-READ #2801, `e2e` 154684587858] Gelernte Lektion: Wer den Weg einer Anfrage ändert, liest jeden Test, der diesen Weg anhält
 - **Was war das Fehlerbild?** `ux2-move-flow.spec.ts` rot: Die Antwort auf «Heute machen» stand schon da, obwohl der Test sie zurückhalten wollte.
 - **Was war die technische Ursache?** Der Test hält alle POST mit `next-action` auf `/field` an, ohne die Funktion zu nennen. Die Frage ist keine Server Action mehr. Meine Suche hatte die Zeile gezeigt; ich hatte sie nicht gelesen.
@@ -545,6 +551,7 @@ Muster:
 - **Die verbindliche Lösungsregel ab jetzt:** Nach jeder Änderung an `ci.yml` läuft `node scripts/ci-repeat.mjs --write`, und beide Dateien kommen in denselben Commit. Vor dem Push läuft `npm test`.
 - **Abgesichert durch:** `tests/unit/b0-2-ci-repeat.test.ts` (fängt es schon heute).
 - **Nachtrag 2026-12-17 (Probe #2771, `app` 154374080921):** nicht angewendet. Auch ein Schritt, der nur auf einem Probe-Branch steht, braucht die neu erzeugte Datei im selben Commit.
+- **Nachtrag 2026-12-24 (Probe #2983, `app` 159527856151 auf `1207331c`):** wieder nicht angewendet, im dritten Fall. Ursache in der Arbeitsweise: diese Datei war vor der Änderung an `ci.yml` nicht gelesen (siehe Lektion 2026-12-24 oben). Fix im nächsten Commit; `node scripts/ci-repeat.mjs --check` lief danach lokal und bestand.
 
 ### [2026-11-20 / PR #1581, CI 44707414690] Gelernte Lektion: Browsertests teilen eine Datenbank: nur eigene Datensätze zählen
 - **Was war das Fehlerbild?** `e2e` auf `630d5ba` rot (Job 136190356902). `tests/e2e/durchgang-ambulant.spec.ts:407` (BD-2) erwartete «exactly the two visits of the run» und fand 3.
