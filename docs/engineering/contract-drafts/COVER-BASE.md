@@ -80,3 +80,13 @@ One package, about 2 to 3 hourly runs to a ready report, CI included.
 3. Gates as proposed?
 
 AI label: no model; fixed rules on synthetic data.
+
+## Addendum 2026-12-24 09:15 CET (`eng`): staging facts for AUT-445
+
+Read-only on `navora-staging` (one `select`, nothing written; `yunelora-prod` not touched), 09:14 CET:
+
+- `public.cover_events`: **0 rows** of any kind. So AUT-445 (a) holds: the «before and after» staging measure in *Measures* would read 0 and 0 and show nothing. IMPLEMENTED (fact read).
+- `cron.job` `navora-cover1-events`: present, `*/10 * * * *`, `active = true`. `cron.job_run_details` last 24 h: **144 runs, all `succeeded`**, last start 09:10:00 CET. So for that day fact 4 could only occur in the sub-interval case (a visit opened less than 10 minutes before its fallback lead). IMPLEMENTED (fact read).
+- Why there are no events (no uncovered visit in the offer window on the seed, or cover not switched on for the seed organisations): UNKNOWN; not queried further, it does not change the scope.
+
+**Change to the draft (proposal, `po` decides with the contract):** *Measures* becomes: (1) evidence of the base change rests on pgTAP (the P and N cases); the ready report says «not measured on staging, 0 cover events» while that holds, with no switch-on for the measure alone (AUT-445 (a)); (2) per window, at platform level, the count of missed or failed `navora-cover1-events` runs from `cron.job_run_details` beside the cover figures, target 0 (AUT-445 (b)); option C only if that count is ever above 0 in Phase B. No new code for either.
