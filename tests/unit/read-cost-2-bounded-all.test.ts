@@ -1,6 +1,6 @@
 // READ-COST-2 (brief docs/agents/briefs/READ-COST-2.md, ADR-290): the limiter itself. Fixed, checkable rule; no AI.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { boundedAll, PAGE_READS_AT_ONCE } from "@/lib/bounded-all";
+import { boundedAll, boundedNamed, PAGE_READS_AT_ONCE } from "@/lib/bounded-all";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -110,5 +110,44 @@ describe("boundedAll", () => {
     await vi.advanceTimersByTimeAsync(200);
     const out = await run;
     expect(out.map((r) => r.unavailable)).toEqual(Array.from({ length: PAGE_READS_AT_ONCE + 1 }, () => false));
+  });
+});
+
+// READ-COST-2-F1b (scope 1): named reads, so a reorder of the start order can never swap two results silently.
+describe("READ-COST-2-F1b: boundedNamed", () => {
+  it("starts the reads in the written order, keeps the bound, and returns each result under its own name", async () => {
+    const c = counter();
+    const out = await boundedNamed({
+      alerts: c.task("alerts", "A", 3),
+      signals: c.task("signals", "S", 1),
+      cases: c.task("cases", ["c"], 2),
+      offers: c.task("offers", null, 1),
+      prices: c.task("prices", 7, 1),
+    }, 2);
+    expect(c.log).toEqual(["alerts", "signals", "cases", "offers", "prices"]);
+    expect(c.max()).toBe(2);
+    expect(out).toEqual({ alerts: "A", signals: "S", cases: ["c"], offers: null, prices: 7 });
+  });
+
+  it("the same reads in another order give the same result per name", async () => {
+    const c = counter();
+    const out = await boundedNamed({ prices: c.task("prices", 7), alerts: c.task("alerts", "A") }, 1);
+    expect(c.log).toEqual(["prices", "alerts"]);
+    expect(out.alerts).toBe("A");
+    expect(out.prices).toBe(7);
+  });
+
+  it("refuses a whole-number name (JavaScript would start it first)", async () => {
+    await expect(boundedNamed({ a: async () => 1, 2: async () => 2 })).rejects.toThrow(RangeError);
+  });
+
+  it("rejects with the first rejection only after every read settled, like boundedAll", async () => {
+    const c = counter();
+    const p = boundedNamed({
+      bad: async () => { throw new Error("first"); },
+      good: c.task("good", 1, 2),
+    }, 1);
+    await expect(p).rejects.toThrow("first");
+    expect(c.log).toEqual(["good"]);
   });
 });

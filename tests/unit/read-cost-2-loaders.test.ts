@@ -74,8 +74,9 @@ describe("READ-COST-2: one page open no longer fills the pool by itself", () => 
   it("/field: never more than K reads at once, every read still runs, the safety-first group starts first", async () => {
     await FieldPage({ searchParams: Promise.resolve({}) } as never);
     expect(maxInFlight).toBeLessThanOrEqual(PAGE_READS_AT_ONCE);
-    // 21 reads of the day plus the invoice-state read; no read is dropped (P2).
-    expect(started).toHaveLength(22);
+    // 21 reads of the day; no read is dropped (P2). No taken visit with a final report in the stubs, so no invoice-state
+    // read (READ-COST-2-F1b: it never sent a request for an empty list; now it is not called at all).
+    expect(started).toHaveLength(21);
     expect(new Set(started.slice(0, 5))).toEqual(
       new Set(["getFieldVisits", "getSafetyAlerts", "getDoorNotes", "getMySignals", "getTeamVisitAlerts"]),
     );
@@ -87,7 +88,10 @@ describe("READ-COST-2: one page open no longer fills the pool by itself", () => 
     // The plan refresh, then 16 reads, then 7 (P2: none dropped).
     expect(started).toHaveLength(24);
     expect(started[0]).toBe("getPlanStatus");
-    expect(new Set(started.slice(1, 4))).toEqual(new Set(["getTeamVisitAlerts", "getMySignals", "getTeamCases"]));
+    // READ-COST-2-F1b (CGR-414 (a)): the first wave is visit alerts, signals, the evaluator's run state and cases.
+    expect(new Set(started.slice(1, 5))).toEqual(
+      new Set(["getTeamVisitAlerts", "getMySignals", "getMySignalRunState", "getTeamCases"]),
+    );
   });
 });
 

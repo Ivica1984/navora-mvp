@@ -79,22 +79,31 @@ export async function getClientInvoices(): Promise<ClientInvoiceRow[]> {
   return (data ?? []) as ClientInvoiceRow[];
 }
 
-/** /field: the newest invoice row per taken-shift visit (only visits whose report is final are asked). */
+/** READ-COST-2-F1b (Q2): the most visits one set read takes; the same number as the guard in `my_take_invoice_states`. */
+export const TAKE_INVOICE_STATES_CAP = 200;
+
+/**
+ * /field: the newest invoice row per taken-shift visit (only visits whose report is final are asked).
+ * READ-COST-2-F1b (AUT-437 (b), ADR-290): one set read `my_take_invoice_states(uuid[])` for all of them, not one request
+ * per visit; the page runs it inside the bound. Display only: a failed read hides the line, it never blocks the card or
+ * the signature. Above the cap the database refuses with 22023; then one platform-level line with the count only (Q2)
+ * and the line stays hidden, as for any failed read.
+ */
 export async function getTakeInvoiceStates(visitIds: string[]): Promise<Record<string, TakeInvoiceState>> {
   if (visitIds.length === 0) return {};
   const { supabase } = await requireUser();
+  const { data, error } = await (supabase.rpc as unknown as Rpc)("my_take_invoice_states", { p_visit_ids: visitIds });
+  if (error) {
+    const code = (error as { code?: unknown }).code;
+    if (code === "22023") logEvent("warn", "bk_f.take_invoice_states_cap", { code: "22023", count: visitIds.length });
+    else logEvent("warn", "bk_f.take_invoice_state_failed", errorFields(error));
+    return {};
+  }
+  const asked = new Set(visitIds);
   const out: Record<string, TakeInvoiceState> = {};
-  await Promise.all(
-    visitIds.map(async (id) => {
-      const { data, error } = await (supabase.rpc as unknown as Rpc)("my_take_invoice_state", { p_visit_id: id });
-      if (error) {
-        // Display only: a failed read hides the line, it never blocks the card or the signature.
-        logEvent("warn", "bk_f.take_invoice_state_failed", errorFields(error));
-        return;
-      }
-      const row = ((data ?? []) as TakeInvoiceState[])[0];
-      if (row) out[id] = row;
-    }),
-  );
+  for (const row of (data ?? []) as (TakeInvoiceState & { visit_id: string })[]) {
+    if (!asked.has(row.visit_id)) continue;
+    out[row.visit_id] = { state: row.state, refusal_reason: row.refusal_reason, amount_chf: row.amount_chf };
+  }
   return out;
 }

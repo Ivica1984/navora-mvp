@@ -88,3 +88,23 @@ export async function boundedAll<const T extends readonly Task[]>(
   if (firstError) throw (firstError as { error: unknown }).error;
   return results as Results<T>;
 }
+
+type NamedResults<T extends Record<string, Task>> = { -readonly [K in keyof T]: Awaited<ReturnType<T[K]>> };
+
+/**
+ * READ-COST-2-F1b (scope 1): `boundedAll` over named reads. The reads start in the order the names are written (object
+ * key order; a name must not be a whole number, which JavaScript would sort first, so the function refuses it), and each
+ * result comes back under its own name, so a later change of the start order can never swap two results silently.
+ * Same bound, same rules 1 to 4, same `page.reads_settled` line as `boundedAll`.
+ */
+export async function boundedNamed<const T extends Record<string, Task>>(
+  tasks: T,
+  limit: number = PAGE_READS_AT_ONCE,
+  label?: ReadsLabel,
+): Promise<NamedResults<T>> {
+  const names = Object.keys(tasks);
+  const numeric = names.find((n) => /^(0|[1-9]\d*)$/.test(n));
+  if (numeric !== undefined) throw new RangeError(`boundedNamed: a read name must not be a whole number, got ${numeric}`);
+  const values = await boundedAll(names.map((n) => tasks[n]), limit, label);
+  return Object.fromEntries(names.map((n, i) => [n, values[i]])) as NamedResults<T>;
+}
