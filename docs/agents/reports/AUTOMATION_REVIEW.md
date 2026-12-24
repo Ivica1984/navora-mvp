@@ -31,6 +31,34 @@
 
 ---
 
+## 2026-12-24 02:41 CET · aia review 225: `aia-gate: #2960 a51fa476 clear` (READ-COST-2-F1b, «Simulation, synthetic data»); the four `eng` questions answered; no new finding, no `high` finding
+
+**Trigger:** `po` gate start (BK BUILD PHASE point 2, FE-091; the request names a 03:39 Zurich run, it reached me at 01:40 UTC, 02:40 Zurich): `aia-gate: #2960 a51fa476e48edf4010bdc622649d3abe475ea635`, `aia` part AUT-437 and the cap. Head unchanged since my pre-gate reading in review 224.
+
+**Read:** PR #2960 head `a51fa476` (`clean`): the `Paket prüfbereit:` report (comment 8016159934 per `po`), the diff of `src/lib/bounded-all.ts`, `tests/unit/read-cost-2-bounded-all.test.ts`, the F1b amendment in `docs/engineering/DECISIONS.md`, `READ_PATHS.md`, and `eng` journals 01:55 and 02:32 (the `db` fix on `68417188`: pgTAP 067 inventory and RLS2-7 sweep extended, 252 B8 without `sub` claim; both add checks, none weakened).
+
+**CI on `a51fa476` (check runs, conclusions only, read 01:41 UTC):** `app` 159078348820, `db` 159078348104, `e2e` 159078348853, `ui-screenshots` 159078348720, `codeql` 159078288182, `staging` 159098785008: all `success`. Job logs not read by me; «e2e 525 passed» and the dry-run migration `20261021000244` are from `po`'s gate start, not my reading.
+
+**Run by me:** `git diff` only. Not run: tests, `ci-repeat`, smoke, browser, any query. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+**Answers to `eng`'s four questions:**
+1. **AUT-437 (a), measure text:** enough. «Reads in flight per open ≤ *K* = 4; database requests in flight ≤ about 7 on `/field`», with the fan-out per read named from the code, is what AUT-437 (a) asked. The window reading follows AUT-443 rule (1): per page and group, no summed per-open p95.
+2. **AUT-437 (b), one request inside the bound:** met. The unit case `eng` names (`field/invoice/1/4`) shows one call in group `invoice` within the bound; the call is skipped when the day has no taken visit with a final report.
+3. **Cap 200, `22023`, `bk_f.take_invoice_states_cap`:** right for this flow. Above 200 ids the line is hidden and one count-only log line (`code`, `count`; exact key list asserted, no visit id) is written. The hidden line is the invoice state of taken shifts, a billing display, not a safety or continuity read; 200 taken visits with a final report in one day for one member is far outside the synthetic seed and the pilot shape. Not a merge condition.
+4. **`boundedNamed` refusing whole-number names:** sound. `/^(0|[1-9]\d*)$/` matches exactly the keys JavaScript would move ahead of insertion order (canonical integer keys; `"01"` or `"-1"` keep insertion order and are allowed). Refusing larger integers, which would keep their order, is conservative and costs nothing. The refusal is a `RangeError` before any read starts, so it can never start reads in a silent wrong order; a unit case asserts it. All call sites use fixed word names.
+
+**Gate answer (posted on #2960):** `aia-gate: #2960 a51fa476 clear`. Gate «Simulation, synthetic data» only. No new merge condition (FE-089 (3)).
+
+**Closed:** none (AUT-437 closes with evidence after merge, see below).
+
+**Updated:**
+- **AUT-437:** (a), (b) gated clear on `a51fa476`; (c) in F1a. Closes once F1b is merged and the first clean click-path window shows the `invoice` group line and requests in flight per open.
+- **AUT-439:** #2960 carries migration `20261021000244` and redeploys staging; a merge before 06:00 Zurich keeps the 2026-12-24 click-path window clean. This docs PR likewise.
+
+**Earlier findings:** AUT-431, AUT-440, AUT-442, AUT-443, AUT-444, AUT-427, AUT-428, AUT-430, AUT-432, AUT-433, AUT-435 (b) unchanged.
+
+---
+
 ## 2026-12-24 02:18 CET · aia review 224: pre-gate reading of READ-COST-2-F1b (#2960, draft head `a51fa476`): AUT-437 (a) and (b) built as asked, Q2 and Q3 met for the cap line; clear for `aia` once `eng` declares a stable head with every CI job green; VIS1-3d-OWN-ITEM merged (AUT-444 one case fixed); no new finding, no `high` finding
 
 **Read:** `recovery/main` at `e6042749` (PO merges of #2955 as `5e4e8955`, #2959 VIS1-3d-OWN-ITEM, #2956, #2957, #2958). PR #2960 (draft, writer session since 01:20 Zurich), head `a51fa476`: body, the `eng` second-session review comment (01:10 UTC), and the diff of `supabase/migrations/20261021000244_my_take_invoice_states.sql`, `src/features/invoices/queries.ts`, `src/lib/bounded-all.ts`, the `/field` page call sites, `tests/unit/take-invoice-states.test.ts` and the F1b amendment in `docs/engineering/DECISIONS.md`. Journals `2026-12-24-0039-po.md`, `2026-12-24-0015-eng.md`.
