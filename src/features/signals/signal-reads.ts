@@ -2,7 +2,7 @@
 // Until now both were server actions. Next.js sends one at a time, so they held back what she taps, and by the same
 // queue an old answer could never arrive after a new one. Outside the queue the order has to be said:
 //   1. One open read per page part (`oneRead`). A new one drops the one before; a dropped one changes nothing here.
-//      On the server it may still finish; the database evaluates an organisation at most once in 15 s.
+//      On the server it may still finish; the database evaluates an organisation at most once in 30 s (AUT-431).
 //   2. The page itself also brings the signals, with every save and every reload. Of a read and a page load that were
 //      under way at the same time, the one the server began later counts (`readCounts`, `loadCounts`).
 // The stamps come from the server's clock and are compared only for such a pair. If that clock is ever wrong, one answer
