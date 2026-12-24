@@ -173,12 +173,16 @@ select coalesce(r ->> 'result', '?') || coalesce(' ' || (r -> 'problems')::text,
 commit;
 SQL
 sort /tmp/rc3-confirm.txt | uniq -c
-# The n-th order of each day goes to member n: one take per member and day, so no member overlaps herself.
+qa -c "select format('orders of the fixture account: %s rows, %s distinct starts, %s per start at most', count(*),
+              count(distinct starts_at), max(c)) from (select starts_at, count(*) over (partition by starts_at) c
+              from public.partner_requests where client_account_id = '$ACC') x"
+# Orders by start, member = position within its start: one take per member and start, so no member overlaps herself.
 qa > /tmp/rc3-map.txt <<SQL
 select m, id from (
-  select id, row_number() over (partition by starts_at::date order by id) m
+  select id, row_number() over (partition by starts_at order by id) m
   from public.partner_requests where client_account_id = '$ACC') x where m <= $MEMBERS order by m, id;
 SQL
+echo "take map lines: $(wc -l < /tmp/rc3-map.txt)"
 : > /tmp/rc3-take.sql
 while read -r line; do
   n="${line%%|*}"; o="${line##*|}"
