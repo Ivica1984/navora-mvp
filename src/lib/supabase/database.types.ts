@@ -3886,6 +3886,11 @@ isOneToOne: false
               "amount_chf": number,"refusal_reason": string,"state": string
             }[]
                            },
+"my_take_invoice_states":
+{ Args: { "p_visit_ids": (string)[] }; Returns: {
+              "amount_chf": number,"refusal_reason": string,"state": string,"visit_id": string
+            }[]
+                           },
 "my_team_invoice_drafts":
 { Args: Record<PropertyKey, never>; Returns: {
               "amount_chf": number,"client_name": string,"created_at": string,"currency": string,"id": string,"ordered_minutes": number,"price_per_hour": number,"recorded_minutes": number,"refusal_reason": string,"report_id": string,"report_version": number,"sent_at": string,"state": string,"team_id": string,"team_name": string,"visit_date": string,"void_reason": string,"voided_at": string
