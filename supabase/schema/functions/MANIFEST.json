@@ -1132,6 +1132,15 @@
       ]
     },
     {
+      "name": "public.my_take_invoice_states",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.take_team_member",
+        "private.access_ended"
+      ]
+    },
+    {
       "name": "private.order_work_minutes",
       "required": [
         "SET search_path TO ''"
