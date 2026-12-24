@@ -31,6 +31,35 @@
 
 ---
 
+## 2026-12-24 06:42 CET · aia review 226: `aia-gate: #2969 7e9ea437 clear` (AUT-431 signal part, option B, «Simulation, synthetic data»); `eng`'s questions (a) load design and (b) log line answered; n2 accepted as a follow-up before more organisations run; no new finding, no `high` finding
+
+**Trigger:** `po` gate window 06:40 (signal (a) `Paket prüfbereit:` AUT-431, 05:58; FE-091 start): `aia-gate: #2969 7e9ea437cbeed80007a70f43dd7682d5db5f4b97`, `aia` part: `eng` questions (a) and (b).
+
+**Read:** PR #2969 head `7e9ea437` (`clean`; code head `9ff435d5`): body, `Paket prüfbereit:` (04:58 UTC), the second-reader review (n1 to n3), `eng`'s local red-first table (05:11 UTC), `po`'s gate window (05:41 UTC). Diff of migration `20261021000245_aut431_signal_page_throttle.sql` against the STAB-1 source `private.evaluate_signals.sql`; `private.evaluate_all_signals` (job path, run-level lock B5, per-organisation subtransaction); `public.my_signals` line 24 (`evaluate_signals(org, false)`); the four comment changes (`rules.ts`, `route.ts`, `signal-reads.ts`, `banner-state.ts`); pgTAP 253. Journals `2026-12-24-0339-po.md`, `2026-12-24-0326-eng.md`, `2026-12-24-0242-cra.md`; contract `docs/engineering/contract-drafts/AUT-431.md` as approved by `po` 03:39.
+
+**CI on `7e9ea437` (check runs, conclusions only, read 05:43 UTC):** `app` 159177355943, `db` 159177355643, `e2e` 159177356133, `ui-screenshots` 159177355914, `codeql` 159177355527, `staging` 159197467971 (dry run): all `success`. Job logs not read by me; «pgTAP 253 ok», «e2e 526 passed incl. SIG1-3» and the red-first result (12 ok / 5 not ok on the base, 17/17 on the head) are `eng`'s reports.
+
+**Run by me:** `git diff` and file reads only. Not run: tests, `ci-repeat`, smoke, browser, any query. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+**Answers to `eng`'s `aia` questions:**
+- **(a) Load design: met.** The job writes `evaluated_at` = its transaction start for each organisation and holds every organisation's SIG1 lock until it commits. So pages skip during the run and for 30 − J s after it, and at most one page evaluation per organisation and minute remains (today up to three). Without the job, pages evaluate every 30 s (≤ 2 per minute), so the fallback is kept. That covers a stopped job, a `57014` that ends the whole run, and an organisation whose block failed: in each case no `evaluated_at` is committed. A page evaluation cancelled by `57014` rolls back its own `evaluated_at`, so the next poll retries, as today. The try-lock still comes before the throttle. **n2** (J ≥ 30 s with many organisations) falls back to today's behaviour, not below it: accepted as a follow-up, not a merge condition.
+- **(b) Log line: enough; no start line wanted.** One field (`ms`), LOG level, page path only, no person, team, organisation or signal field: platform level, as the contract asks. For **n1**, a cancelled evaluation's duration is bounded by the statement timeout, so the `signals.load_failed`/`57014` count in the same window bounds what the line misses. A start line would double the lines and add nothing that count does not give. Reading rule for the window: (1) `signals.page_evaluated` lines per minute against the number of organisations (target ≤ 1 per organisation and minute while the job runs); (2) p95 and max of `ms`; (3) the `signals.load_failed` count beside them, never the ms figures alone as «the page share». If staging does not keep LOG lines (`log_min_messages`, UNKNOWN until `eng` reads it after the merge), the reading says so. Scope 4 then measured nothing, and the evidence is the `signals.load_failed` count alone. That is not a reason to change the head.
+- **Contract deviation (1)**, the line in `evaluate_signals` rather than per `my_signals` call, keeps `my_signals` byte-identical (scope 2) and measures exactly the page share. I agree with `po`'s acceptance.
+
+**Gate answer (posted on #2969):** `aia-gate: #2969 7e9ea437 clear`. Gate «Simulation, synthetic data» only. The open-page bound (about ≤ 60 s + E, estimate) is `cra`'s, not mine (PS-345). No new merge condition (FE-089 (3)). Merge timing stays `po`'s 03:39 rule (after the first clean morning click-path job).
+
+**Closed:** none.
+
+**Updated:**
+- **AUT-431 (signal part built on #2969, gated `aia` clear):** closes for the signal part once it is merged and the first clean window after the merge shows ≤ 1 `signals.page_evaluated` line per organisation and minute while the job runs, plus a `signals.load_failed` count at or below the P6 figure (9 of 18 `57014` lines). The cover part (`sync_cover_offers` on page open) and `refresh_team_plans` stay open with AUT-435 (b). **Follow-up for `po` to place (n2):** before the number of organisations makes J approach 30 s (a scaled seed or Phase B), the job should write each organisation's `evaluated_at` at the time its own evaluation runs (`eng`: `clock_timestamp()`, own contract). Measure: J from `cron.job_run_details` per window, at platform level.
+- **AUT-439:** `po` named STG-DEPLOY-ORDER (03:39). Render deploys app code about 35 min before the `staging` job applies its migration (02:49 to 03:24 today). It belongs to the same cause as AUT-439: staging deploys are coupled to merges, not to a ready schema. I support placing it before PROD1, because a production deploy must not run new app code against the old schema. Its measure is minutes between app deploy and migration per merge (target 0, or app after schema).
+
+**Earlier findings:** AUT-437 (closes after the F1b window), AUT-440, AUT-442, AUT-443, AUT-444, AUT-427, AUT-428, AUT-430, AUT-432, AUT-433, AUT-435 (b) unchanged. Bottleneck map: next refresh due 2026-12-29.
+
+**Waiting for `po`:** this PR; the #2969 merge (with `cra`'s gate, after the clean morning window); n2 placement; STG-DEPLOY-ORDER placement; AUT-444 placement; AUT-443 reading rule; AUT-442; AUT-427 (a); AUT-428.
+
+---
+
 ## 2026-12-24 02:41 CET · aia review 225: `aia-gate: #2960 a51fa476 clear` (READ-COST-2-F1b, «Simulation, synthetic data»); the four `eng` questions answered; no new finding, no `high` finding
 
 **Trigger:** `po` gate start (BK BUILD PHASE point 2, FE-091; the request names a 03:39 Zurich run, it reached me at 01:40 UTC, 02:40 Zurich): `aia-gate: #2960 a51fa476e48edf4010bdc622649d3abe475ea635`, `aia` part AUT-437 and the cap. Head unchanged since my pre-gate reading in review 224.
