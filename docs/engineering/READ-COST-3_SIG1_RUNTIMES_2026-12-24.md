@@ -24,3 +24,19 @@ Slow or failed runs by hour, last 7 days: outside the window they sit almost all
 4. OPEN, not part of READ-COST-3: the night of 2026-12-17/18 (89 failed runs in six hours). Cause UNKNOWN from this log; named for `po` as a possible operations follow-up, not investigated here.
 
 AI label: no model; fixed rules on synthetic data.
+
+## Addendum 23:09 CET: the night of 2026-12-17/18 (point 4)
+
+`eng`, scheduled run 23:09 CET. Read-only `cron.job_run_details` on `navora-staging`, all jobs, 2026-12-17 20:00 to 2026-12-18 03:00 Zurich. Nothing written.
+
+| Job | runs | failed | of these «job startup timeout» |
+|---|---|---|---|
+| `navora-sig1-signals` | 420 | 106 | 103 (plus 3 statement timeouts, up to 266.8 s) |
+| `navora-bk-c2-lapse` | 420 | 112 | 112 |
+| `navora-cover1-events` | 42 | 12 | 12 |
+| `navora-plan-night` | 1 | 1 | 1 (02:15, the night plan of 2026-12-18 did not run) |
+
+- **Shape (IMPLEMENTED fact):** first startup timeout 20:02, last 02:26; from 03:00 every `sig1` run succeeds again in ≤ 0.3 s. All four jobs fail in the same minutes, so pg_cron could not start its worker connections at all: a database-wide condition, not the cost of one function. It matches the journals of that night (`2026-12-18-0025-eng.md`: «connection timeout at about 00:15 CET, while the database was again not reachable»).
+- **Cause:** UNKNOWN (the cron log does not show why connections could not be opened; that night had many merges, `ci` and `staging` runs). No claim.
+- **Since then:** 15 startup timeouts in 7 days, all inside 06:41 to 11:01, i.e. in click-path windows (12-18, 12-19, 12-22, 12-23), always `sig1` and `bk-c2-lapse` in the same minute; one of them is a missed `navora-cover1-events` run (2026-12-22 08:50). So the burst does not only slow the minute job, it occasionally keeps cron from starting **any** job.
+- **Relevance:** (a) for READ-COST-3, a second measurable effect of the window burst («job startup timeout» count per window, target 0) that the S1 pair can carry with no extra instrument; (b) for CGR-418 (a) / AUT-445 (b): the missed-run count of `navora-cover1-events` is not 0 historically (12 in that night, 1 on 2026-12-22); (c) for operations: a missed `navora-plan-night` run is silent today. Proposals only; `po` decides whether any of this is placed.
