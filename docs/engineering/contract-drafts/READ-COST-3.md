@@ -3,7 +3,7 @@ id: READ-COST-3
 title: The smoke's own leftovers stop slowing everyone's pages, and her day list and safety alerts keep reaching her screen in a read storm
 author: eng (contract draft for po; scheduled run 2026-12-24 19:09 Europe/Zurich)
 status: draft          # po approves, amends or rejects; no feature code before approval
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # READ-COST-3: contract draft of `eng`
@@ -63,6 +63,8 @@ Inputs: step 1 [`READ-COST-3_MEASURE_2026-12-24.md`](../READ-COST-3_MEASURE_2026
 - **Minute job at pilot-like volume (AUT-446):** if the S1 baseline still gives `evaluate_all_signals` a large share, probe #2983 gets a volume C with the staging shape of fact 3 (past, released and unacknowledged takes across several organisations) before any change of the job. Which share counts as «large» is `po`'s call; I propose «the largest single statement of the window».
 - **Her own write (AUT-447, proposal):** per window, the count of refused writes by `op` (`command.failed`, `start_visit` separately) from the app log, beside the `57014` count. Target named by `po`; no new code path.
 - Window report also gives p95 and max of the `/field` group 1 `page.reads_settled` line (READ-COST-2-F1a), before and after.
+- **Cron health line (AUT-450, `aia` review 230):** per window one line, read-only from `cron.job_run_details`: the «job startup timeout» count per job (target 0) and «`navora-plan-night` ran yes/no». No new page, alert or step for anyone.
+- **S1 for the 25 December window is in progress under step 2:** pre-window snapshot S1a taken 03:10 CET ([`READ-COST-3_S1A_2026-12-25.md`](../READ-COST-3_S1A_2026-12-25.md); quiet time S0 → S1a: 93.5 % `evaluate_all_signals` at about 311 ms per run, no page read), S1b after 13:00. Question 3 below is therefore narrowed to the after-build pair.
 
 ## Migration and staging effect
 
@@ -82,7 +84,7 @@ S1 baseline: the next window (25 December). Scope 1 and 3 with tests: about 3 to
 
 1. Scope A + D (+ B or not)? C and E as later follow-ups after S1?
 2. Residue: R1, R2 or R3, and who carries it out (`eng` through a decided action, or the founder)?
-3. May `eng` take the S1 baseline pair (read-only snapshots before and after the 25 December window) now, before approval?
+3. ~~May `eng` take the S1 baseline pair now?~~ The baseline runs under step 2 (S1a 03:10, S1b after 13:00 on 25 December). Remaining question: may `eng` take the after-build pair the same way once scope 1 to 3 are on staging?
 4. The bound: does `po` want a number in the contract now, or the window figures after the build first (my proposal: figures first, then `cra` names the bound)?
 
 ## Status labels
