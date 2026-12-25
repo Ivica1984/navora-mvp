@@ -64,6 +64,7 @@ Inputs: step 1 [`READ-COST-3_MEASURE_2026-12-24.md`](../READ-COST-3_MEASURE_2026
 - **Her own write (AUT-447, proposal):** per window, the count of refused writes by `op` (`command.failed`, `start_visit` separately) from the app log, beside the `57014` count. Target named by `po`; no new code path.
 - Window report also gives p95 and max of the `/field` group 1 `page.reads_settled` line (READ-COST-2-F1a), before and after.
 - **Cron health line (AUT-450, `aia` review 230):** per window one line, read-only from `cron.job_run_details`: the «job startup timeout» count per job (target 0) and «`navora-plan-night` ran yes/no». No new page, alert or step for anyone.
+- **Load line (AUT-451, `aia` review 231):** every window record opens with one line «load: `staging-smoke` run id(s) with click paths started, or none (quiet baseline)». A window without click-path load is a baseline only: no evidence for the bound, for closing AUT-450 or for READ-COST-3 acceptance. No new code, no step for anyone.
 - **S1 for the 25 December window is in progress under step 2:** pre-window snapshot S1a taken 03:10 CET ([`READ-COST-3_S1A_2026-12-25.md`](../READ-COST-3_S1A_2026-12-25.md); quiet time S0 → S1a: 93.5 % `evaluate_all_signals` at about 311 ms per run, no page read), S1b after 13:00. Question 3 below is therefore narrowed to the after-build pair.
 
 ## Migration and staging effect
