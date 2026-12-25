@@ -23,6 +23,13 @@ declare
   -- STG-DB-57014 (ADR-243 (2)): the rule codes of every shown assignment, keyed by assignment id, from one set-based
   -- reading (private.institution_rule_breaches_set) instead of one reading per assignment.
   v_rules jsonb := '{}'::jsonb;
+  -- READ-COST-3 scope 3 (design D, the FIELD-57014d D2 (b) pattern of public.client_orders): the qualification facts the
+  -- cover of the cells' external orders reads (the evidence rows of every member holding a live take of an active gap
+  -- order of this home in the range, a superset of the takers the cover reads, and the matrix version), read ONCE per
+  -- call and handed to private.order_client_state_on; before, its step read them again for every cell with an order.
+  -- Same snapshot (this function is STABLE), same rule, same rows. Never returned.
+  v_ev public.member_qualification_evidence[];
+  v_ver text;
 begin
   -- LEAVE1-3: is_institution_member is false for a person whose access ended.
   if p_institution_id is null
@@ -40,6 +47,8 @@ begin
     return jsonb_build_object('result', 'invalid', 'problems', jsonb_build_array('range_not_valid'));
   end if;
   select * into inst from public.institutions where id = p_institution_id;
+  v_ev := private.institution_plan_cover_facts(inst.id, p_from, p_to);
+  v_ver := private.qual_matrix_version();
   -- STG-DB-57014: exactly the assignments the cells below list (stations and shift types of this home, v_station,
   -- the range), all in one reading under this function's snapshot. A staff member never sees rule codes (HEIM-ACL),
   -- so none are read for her. Every listed assignment has its key; a missing key would show as JSON null, never as
@@ -218,7 +227,8 @@ begin
                  cs.cover_state, cs.cover_detail, cs.latest_cover_at
           from public.institution_gap_orders g
           left join public.partner_requests pr on pr.id = g.order_id
-          left join lateral private.order_client_state(g.order_id, private.now()) cs on g.order_id is not null
+          -- READ-COST-3 scope 3: the same rule on the facts read once above (private.order_client_state passes null).
+          left join lateral private.order_client_state_on(g.order_id, private.now(), v_ev, v_ver) cs on g.order_id is not null
           where g.station_id = s.id and g.shift_type_id = t.id and g.work_date = d.d::date
             and g.state in ('prepared', 'sent')
         ) go on true
