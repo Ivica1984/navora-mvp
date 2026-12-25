@@ -20,7 +20,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(23);
+select plan(24);
 
 set local statement_timeout = '300s';
 
@@ -708,9 +708,29 @@ select is((select count(*)::int from ocs_cmp where new_ is distinct from old_), 
 select ok(exists (select 1 from ocs_cmp where st = 'covered') and exists (select 1 from ocs_cmp where st = 'open')
           and exists (select 1 from ocs_cmp where st = 'withdrawn'),
           'positive control: the wrapper path reads covered, open and withdrawn');
-select ok(pg_get_functiondef('public.institution_plan(uuid, date, date)'::regprocedure) like '%private.order_client_state(g.order_id, private.now())%'
-          and pg_get_functiondef('public.institution_plan(uuid, date, date)'::regprocedure) not like '%order_client_state_on%',
-          'catalogue: institution_plan() reaches the cover rule through the wrapper private.order_client_state (path compared above)');
+-- READ-COST-3 scope 3 (migration 20261021000247): institution_plan() now takes the array path, as the pin above asked:
+-- private.order_client_state_on on the facts read once per call (private.institution_plan_cover_facts: member_qual_rows
+-- over every live taker of the home's active gap orders, and qual_matrix_version). Compared here again against the frozen
+-- copy for the same orders and moments, with the facts of every live taker of the fixture orders (the helper's shape;
+-- its member choice on real gap orders is compared end to end in pgTAP 255 E1), and the new path pinned.
+create temp table ocs_arr as
+select p.id as order_id, at_,
+       array(select row(s.*)::text from private.order_client_state_on(p.id, at_,
+               private.member_qual_rows(array(select distinct k.member_id from public.order_takes k
+                                              where k.released_at is null
+                                                and (k.order_id = pg_temp.oid('f')
+                                                     or k.order_id in (select pg_temp.fo(g) from generate_series(1, 30) g)))),
+               private.qual_matrix_version()) s) as new_,
+       array(select row(s.*)::text from d2_old.order_client_state(p.id, at_) s) as old_
+from public.partner_requests p,
+     unnest(array[private.now(), timestamptz '2026-12-06 12:00:00+01', timestamptz '2026-12-30 12:00:00+01']) at_
+where p.id = pg_temp.oid('f') or p.id in (select pg_temp.fo(g) from generate_series(1, 30) g);
+select is((select count(*)::int from ocs_arr where new_ is distinct from old_), 0,
+          '(3b) READ-COST-3: order_client_state_on on facts read once (institution_plan path) = frozen copy for every order and moment');
+select ok(pg_get_functiondef('public.institution_plan(uuid, date, date)'::regprocedure) like '%private.order_client_state_on(g.order_id, private.now(), v_ev, v_ver)%'
+          and pg_get_functiondef('public.institution_plan(uuid, date, date)'::regprocedure) like '%private.institution_plan_cover_facts(inst.id, p_from, p_to)%'
+          and pg_get_functiondef('public.institution_plan(uuid, date, date)'::regprocedure) not like '%private.order_client_state(g.order_id%',
+          'catalogue: institution_plan() reaches the cover rule through order_client_state_on on facts read once (path compared above)');
 
 -- (4) CGR-356, AUT-383 -----------------------------------------------------------------------------------------------------------
 create temp table ttc as select * from public.team_take_candidates() where false;
