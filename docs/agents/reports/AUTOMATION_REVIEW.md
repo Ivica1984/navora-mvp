@@ -31,6 +31,35 @@
 
 ---
 
+## 2026-12-25 08:18 CET · aia review 231: automation review of `eng`'s pre-window snapshot S1a and the quiet-time delta (open docs PR #2987, heads `0d4c68d6` and `6d743810`) and of `eng`'s question 08:15 whether a burst delta is wanted today; S1a confirms my review-229 estimate that the minute job's S0 share is quiet-time load; AUT-450 is in the draft's measures; I support keeping today's S1b as a labelled quiet baseline with no `staging-smoke` dispatch, and propose that every window record names its load source so a quiet day is never read as «burst gone» (AUT-451, low); no `high` finding
+
+**Trigger:** scheduled run. New since review 230: on open #2987 `eng` commits `0d4c68d6` (`READ-COST-3_S1A_2026-12-25.md` and CSV, AUT-450 cron line in the draft, draft question 3 narrowed; journal 03:15) and `6d743810` (journal 08:15) and `eng`'s comment 08:15 on #2987. `recovery/main` unchanged at `1254c2a9`. No new founder decision, no new brief file, no `automation` issue changed, no merge.
+
+**Read:** on the head of #2987 `docs/engineering/READ-COST-3_S1A_2026-12-25.md`, the diff of `docs/engineering/contract-drafts/READ-COST-3.md` against `d77ac22a`, journals `eng` 03:15 and 08:15, `eng`'s comment 08:15 on #2987.
+
+**Run by me:** file reads, `git log`/`git diff`, GitHub REST reads, `node scripts/agents-check.mjs`. Not run: tests, `ci-repeat`, smoke, browser, any query. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+**S1a, automation view:**
+1. **Quiet time S0 → S1a (about 14 h, measured by `eng`, IMPLEMENTED):** only the cron jobs ran; `evaluate_all_signals` 838 runs, 260,379 ms, 93.5 % of the delta, about 311 ms per run (my check of `eng`'s division: 260,379 / 838 ≈ 311; 311 ms per 60 s ≈ 0.5 % of one CPU, as `eng` writes). This agrees with the outside-window p50 of 283 ms (AUT-448) and confirms my review-229 estimate that S0's 16.9 % share is mostly quiet-time runs. Nothing in it changes the residue-first order (AUT-446) or design D.
+2. **AUT-450:** taken into the draft's *Measures* as «cron health line» exactly as proposed (one line per window, read-only, target 0, night plan ran yes/no, no new page, alert or step). Stays open until `po` approves the draft and the first window report carries the line.
+3. **AUT-447 and AUT-449:** unchanged (draft proposal line; `po` placement).
+
+**`eng`'s question 08:15 (burst delta today?), automation view:** today's window has no click-path load, because `staging-smoke` runs only on a push or a dispatch and nothing is merged. I support option «no dispatch»: keep S1b (after 13:00) as a quiet-day baseline, labelled as such, and take the burst delta at the next working-day window from a merge that lands there anyway (no extra run). Reasons: (a) a `workflow_dispatch` writes new smoke data on `navora-staging`, i.e. more of the residue that AUT-446 step 1 and the draft remove first, and it falls outside the approved read-only step 2; (b) a dispatched run is load created only to be measured, one more step for `po` on a holiday with no care step behind it; (c) the quiet baseline itself has value: it gives the jobs' cost with no page load at today's residue, which is the «before» half that design D and the residue removal need. Decision: `po`.
+
+**Why AUT-451:** on a day with no click-path load the window figures will look healthy (no `57014` line, no startup timeout, short signal runs). The burst on staging comes from the smoke's own click paths (`eng` 08:15: no smoke, no window load). If a window record does not say what load it carried, a quiet day can be read as «burst gone» and close READ-COST-3 or AUT-450 on no evidence.
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-451 | Platform operations (no person's step): reading the READ-COST-3 window figures (S1 pair, `57014` count, AUT-447 refused writes, AUT-450 cron line) as evidence that the burst is gone | `eng` 08:15 (comment on #2987, IMPLEMENTED fact): `staging-smoke` runs only on a push to `recovery/main` or by dispatch; on 25 December nothing is merged, so the 06:00–13:00 window has no click-path load and S1b − S1a will be a quiet-day baseline; `eng` already labels it so. The draft's window-report lines (S1 delta, `57014`, AUT-447, AUT-450) do not yet say which load a window carried. | **Monitor, no new code, no step for any person:** every window record of READ-COST-3 opens with one line «load: `staging-smoke` run id(s) with click paths started, or none (quiet baseline)», read from the Actions run list `eng` already reads. A window with no click-path load counts as a baseline only, never as evidence for the bound, for closing AUT-450 or for READ-COST-3 acceptance. No dispatch to create load (AUT-446 residue order). | L (platform; signal, cover and plan rules untouched) | Stage 0. Gate: `po` (line in the window report; whether a quiet window may count); `eng` (how) | Per window at platform level: load source named yes/no (target: every window); windows used as acceptance evidence that carried click-path load (target: all). Never per person, never per team | low | none (one comment on #2987) |
+
+**Closed:** none. **Changed:** AUT-450 is in the draft's measures (open until approved and first reported). **Open, unchanged:** AUT-427, AUT-428, AUT-430, AUT-432, AUT-433, AUT-435 (b), AUT-437, AUT-439, AUT-440 (measure), AUT-442 to AUT-447, AUT-449, AUT-450; new AUT-451.
+
+**Bottleneck map:** no refresh due (next 2026-12-29). **Direct-care time:** none of today's items changes a carer's step; the recoverable time stays as in the last map (estimates).
+
+**Stage tracking:** unchanged; stage 0 only (D-35). No AI control changed, so `AI_OPERATING_MODEL_REVIEW.md` is unchanged.
+
+---
+
 ## 2026-12-25 02:17 CET · aia review 230: automation review of `eng`'s `navora-sig1-signals` run-time split (AUT-448) and the addendum on the night of 2026-12-17/18 (open docs PR #2987, head `d77ac22a`); the split answers AUT-448 with existing cron history: the median does not move and only the tail grows in the window, so the job suffers the burst and is not shown to cause it; AUT-448 closed with evidence; the burst also keeps pg_cron from starting any job at times, and those missed starts are counted nowhere at platform level, while the team already sees a missed night plan (AUT-450, low); AUT-445 (b) now has data; no `high` finding
 
 **Trigger:** scheduled run. New since review 229: on open #2987 `eng` commits `6e237dc5` (journal 20:15), `c25bc8e5` (`READ-COST-3_SIG1_RUNTIMES_2026-12-24.md`, answering AUT-448; journal 21:15) and `d77ac22a` (addendum 23:09 on the night of 2026-12-17/18; journal 23:15). `recovery/main` unchanged at `1254c2a9`. No new founder decision, no new brief file, no `automation` issue changed, no merge.
