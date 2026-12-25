@@ -83,6 +83,18 @@ function seed() {
     commit;`);
 }
 
+/** Seconds left until midnight Europe/Zurich (a day has 86400 s there at midnight: DST changes are at 02:00 and 03:00). */
+function secondsToZurichMidnight(now = new Date()): number {
+  const [h, m, sec] = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Zurich", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  }).format(now).split(":").map(Number);
+  return 86_400 - (h * 3_600 + m * 60 + sec);
+}
+// The visit is dated by the Zurich day of the seed and /field shows that day only, so seed and both page opens must share
+// one day. The test needs at most the held read's limit (< 60 s) plus a few page opens; with less than this margin left,
+// it waits until just after midnight and then seeds (no skip; review note of 2026-12-25 19:15 on #2996).
+const DAY_MARGIN_S = 180;
+
 async function ready(page: Page) {
   await expect(page.getByTestId("hydration-gate").or(page.getByTestId("route-error"))).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("route-error")).toHaveCount(0);
@@ -92,11 +104,14 @@ const boxOf = (page: Page) => page.getByTestId("field-not-loaded");
 const cardOf = (page: Page) => page.getByRole("article", { name: new RegExp(`${VISIT.start} – ${VISIT.end}`) });
 
 test.describe("READ-COST-3 / CGR-415: her safety alert reaches /field within the limit while a later read hangs (390 px)", () => {
-  test.beforeAll(() => seed());
   test.afterAll(() => releaseRead());
 
   test("a later read is held past the database limit: the page opens within the limit, her alert shows, the box names the held list", async ({ page }) => {
-    test.setTimeout(120_000);
+    const left = secondsToZurichMidnight();
+    const wait = left < DAY_MARGIN_S ? (left + 5) * 1_000 : 0;
+    test.setTimeout(120_000 + wait);
+    if (wait > 0) await new Promise((done) => setTimeout(done, wait));
+    seed();
     const limit = statementLimitMs();
     expect(limit, "the `authenticated` role has its own statement time limit (the per-read limit of /field)").not.toBeNull();
     expect(limit!, "the limit is shorter than the held read (60 s)").toBeLessThan(60_000);
