@@ -31,6 +31,14 @@ In the morning click-path windows the home-care paths 23 to 26 lose her day list
 - **Q10 (scope-1 reading, `eng` build note 2026-12-25 16:15):** product rules forbid undoing most smoke rows (no un-take of a self-named take, UXR-221; no withdrawal of a covered gap order, HD.md §3; CGR-234 (c)). **Yes** to reading (i) to (iii): (i) clean up in `finally` what the app allows, without working against the anchor re-use of FIELD-57014c-C3; (ii) every order a path creates starts within **N = 14 days** of the run, pinned by a unit case (path 6 moves to a near week; equal coverage is part of the `cra` gate); (iii) rows kept by product rule are named in `[smoke-residue]` lines; a failed clean-up (also `57014`) logs «residue not cleaned» with the count and does not change the path's own verdict (as SMK-RESIDUE-2526 R3). No new product command (un-take, client cancellation). PO reading of FE-173 (1): the founder's goal «the smoke's leftovers stop growing what every read touches» is met by bounded creation plus R1; literal clean-up of taken or covered rows is impossible under the product rules. Reported to the founder; not a change of the decision.
 - **Named follow-ups (not conditions):** AUT-452 (a) one read-only residue count per window; AUT-453 writer line «finished for this run»; **CI-E2E-DAY-GUARD** (`scripts/ci-e2e-day-guard.sh` assumes about 4 min from seed to end, the `e2e` job takes about 36 min; pre-existing, `eng` 2026-12-25 21:55).
 
+## PO amendment (2026-12-26 12:39, first window after the merge)
+
+- **Window:** `staging-smoke` 51927799259 on `5357a397`, click-path job 160568330388 (11:19 to 12:09 Zurich), 24 passed, 3 failed (paths 5, 24, 25); clean for deploys and migrations ([`eng` record](https://github.com/Ivica1984/navora-mvp/pull/2996#issuecomment-8091553232), [S2 pair](https://github.com/Ivica1984/navora-mvp/pull/2996#issuecomment-8091598593)).
+- **Reading:** Q8 met in this window (0 `start_visit` refused by `57014`). The goal (her day list and alerts reach her screen in a read storm) is **not shown**: one `57014` burst of 25 lines, `/field` lost once (path 24), one `plan_visit` write refused and failed closed (path 25, linked by timing). One window against one: no claim either way. Path 5 red for the known residue reason until R1 runs (founder secret).
+- **Q3:** the S2 record is a partial after-build pair (S2a 1 min 41 s into the paths); a full pair follows in the next working-day click-path window after a code merge. Q7 not triggered (minute job 4.2 %); C not ranked high (`client_orders` 3.2 %).
+- **SMK-PATH5-R1** (`eng` proposal) is the R1 post-merge step of Q9, not a new package.
+- **Named follow-up, not placed:** READ-COST-4 candidate, the safety reads `team_visit_alerts` (about 1.47 s per call) and `my_signals` (about 1.17 s) under click-path load, and who makes the 784 `institution_plan` calls (UNKNOWN). Weighed at the next prioritisation with the full pair; not a condition of this package.
+
 ## Ready report, gates and residual list
 
 - `Paket prüfbereit:` in the FE-105/FE-095 format on a stable head with all six check runs green; the PR shows the `institution_plan` diff against its previous definition (STAB-1 source) and the record of the R1 action (or `eng`'s stop question).
@@ -45,6 +53,13 @@ More direct care time: her day list at the door instead of a timeout (shown on s
 
 | Criterion | Result | Evidence |
 |---|---|---|
-| | | |
+| Ready report in FE-105/FE-095 format on a stable head, six check runs green | met | [`Paket prüfbereit:`](https://github.com/Ivica1984/navora-mvp/pull/2996#issuecomment-8088121674) 2026-12-26 08:57, head `328ca148`; `ci` 51914476255 (app, db, e2e, ui-screenshots, staging dry run) and `codeql` `success` (conclusions read by `po`) |
+| Scope 3 (D): plan reads the facts once per call, cells unchanged | met for the gate | migration `20261021000247`; pgTAP 255 E1/E2, 147, 157, 234 in `db` 160507056451; [`cra-gate` clear](https://github.com/Ivica1984/navora-mvp/pull/2996#issuecomment-8088927127) question 1 |
+| CGR-415 test: her alert on the page within the limit + 10 s while a later read is held | test element met; measure OPEN | `read-cost-3-alert-first.spec.ts` in `e2e` 160507056510; p95/max figures from the first loaded window (`cra` question 4) |
+| Scope 1 (Q10): every created order within N = 14 days, path 6 +8..+14 withdrawn in `afterEach`, `[smoke-residue]` lines | met as built | unit `read-cost-3-smoke-window.test.ts`; [`aia-gate` clear](https://github.com/Ivica1984/navora-mvp/pull/2996#issuecomment-8088898746) questions 1 and 4; path 6 acceptable for the simulation (`cra` question 3) |
+| R1 (Q9): one script through `staging-accounts`, secret-gated, nothing deleted, logged | built; run OPEN | `scripts/staging/accounts-create-r1.sql`, lock test (10) in `db`; founder secret `STAGING_SMOKE_PW_KUNDE2BS` not set, R1 run is a logged post-merge step; coverage proof on the fresh home CGR-419 |
+| Merge | merged, not accepted | `1d8ba3f0` (2026-12-26 09:4x, [record](https://github.com/Ivica1984/navora-mvp/pull/2996#issuecomment-8088940032)); push `ci` 51923507404 `success`; `staging` job 160549046668 applied `20261021000247` to `navora-staging` (log read by `po`) |
+| S1 pair, Q6 load line, Q8 `start_visit` refusals, bound (Q4) | Q6 and Q8 met in window 1; pair partial; bound OPEN | window 51927799259 (job 160568330388, «24 passed, 3 failed», log read by `po`); 0 `start_visit` refusals; S2 pair partial (S2a late); `cra` bound waits for its next gate start; inputs to the TEAM hand-over, not merge conditions |
+| Goal: her `/field` and alerts survive a read storm | not shown in window 1 | 25 `57014` lines 11:40 to 11:53, path 24 `/field` lost, path 25 `plan_visit` refused (fail-closed); acceptance OPEN (R1 run, full pair, bound, `ci-repeat`) |
 
 `po` runs no test locally; evidence is read from CI job logs.
