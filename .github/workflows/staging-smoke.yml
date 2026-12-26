@@ -297,6 +297,12 @@ jobs:
       - name: Paths not run or not finished (log only)
         if: always() && (steps.paths.outcome == 'success' || steps.paths.outcome == 'failure')
         run: node scripts/staging-smoke-go-on.mjs test-results/staging-smoke-ledger/paths.jsonl test-results/staging-smoke-report/report.json
+      # AUT-427 (a) (TEAM-FOLLOWUPS): one stall verdict per red click-path test of the first run (before a rerun replaces the report), joined with 57014 lines of the window.
+      # Log only: it never decides the job. No 57014 source in CI yet (OPEN), so the verdicts say «unknown» and why.
+      - name: 57014 join of red click paths (log only)
+        if: always() && (steps.paths.outcome == 'success' || steps.paths.outcome == 'failure')
+        continue-on-error: true
+        run: node scripts/staging-smoke-stall.mjs test-results/staging-smoke-report/report.json
       # ORDER-F1 (c) (STG-SMOKE-1-F1): on red, the screenshot of each failed test, so the cause of a red last step can be
       # read. PNG files only (a browser masks a password field); never a trace, a video or error-context.md, which may
       # hold typed field values (playwright.staging-smoke.config.ts). Uploaded before a rerun, which clears the folder.
