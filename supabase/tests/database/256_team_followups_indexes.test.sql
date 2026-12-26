@@ -60,7 +60,10 @@ select ok(pg_temp.plan_of($q$select x.id from public.care_visits x
           'AUT-419: the team window read uses (team_id, visit_date)');
 select ok(pg_temp.plan_of($q$select x.id from public.care_visits x
             where x.team_id = '00000000-0000-4000-a000-000000000101'
-              and x.visit_date between current_date and current_date + 13$q$) like '%visit_date >= CURRENT_DATE%',
+              and x.visit_date between current_date and current_date + 13$q$) ~ '"(Index|Recheck) Cond": "[^"]*visit_date >= CURRENT_DATE'
+          and pg_temp.plan_of($q$select x.id from public.care_visits x
+            where x.team_id = '00000000-0000-4000-a000-000000000101'
+              and x.visit_date between current_date and current_date + 13$q$) not like '%"Filter"%visit_date%',
           'AUT-419: the date bound is an index condition, not a filter after the key');
 select ok(pg_temp.plan_of($q$select x.id from public.care_visits x
             where x.case_id = '00000000-0000-4000-a000-000000000208' and x.visit_date = current_date$q$) like '%care_visits_case_date_idx%',
