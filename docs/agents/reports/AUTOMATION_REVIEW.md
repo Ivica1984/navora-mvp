@@ -31,6 +31,33 @@
 
 ---
 
+## 2026-12-26 14:17 CET · aia review 236: formal `aia` gate on SMK-SCOPE-DOCS (#3005, head `1655561c`), asked by `po` (13:39); `aia-gate: #3005 1655561c clear` on `eng`'s three questions; one low follow-up on which runs the cover search passes over (AUT-457); AUT-429 met in code, closed at merge; no `high` finding, no challenge
+
+**Trigger:** `po` gate window on #3005 (13:39 run), after `eng`'s `Paket prüfbereit:` (12:59) on `1655561c`. `recovery/main` at `de913a2e`. No new `automation` issue.
+
+**Read:** #3005 description and comments to 13:40; brief `docs/agents/briefs/SMK-SCOPE-DOCS.md` (P1 to P4); diff `recovery/main...1655561c` of `scripts/staging-smoke-scope.mjs`, `.github/workflows/staging-smoke.yml`, `tests/unit/smk-scope-docs.test.ts`.
+
+**Run by me:** file reads, `git diff`, GitHub REST reads (PR head, `mergeable_state` `clean`, six check runs on `1655561c`: all `success`, conclusions only), `node scripts/agents-check.mjs`. Not run: tests, `ci-repeat`, smoke, browser, any query; CI job logs not read by me. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+**Gate line:** [`aia-gate: #3005 1655561c clear`](https://github.com/Ivica1984/navora-mvp/pull/3005#issuecomment-8094001201).
+- (1) AUT-429's condition is kept as written (IMPLEMENTED on the branch): same Zurich day, the earlier run's click step start and «now» both in 06:00 to 13:00; the push and the diff since the clicked ancestor docs-only; only `push` into `recovery/main` is covered. The concurrency group (`cancel-in-progress: false`) queues the new run behind a running one, so «now» is after the earlier run ended.
+- (2) Rule 2 and P2 hold: red carries red with exit 1; green only with `clickedFull`; never `full=yes`, never «not started»; unreadable is red.
+- (3) Passing over runs without started paths is acceptable; precision in AUT-457 (a).
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-457 | Staging smoke cover search (SMK-SCOPE-DOCS, `eng`); test instrument, no product behaviour | (a) `clickedRun` returns null for a green run with `full=no`, and `pickCovered` then `continue`s, so an older clicked run of the same window on the same code is carried; the ready report says such a run «clicks», which holds only for the single-run unit case. (b) A newer run on the same code whose host-readiness job failed (in practice an `eng` daily `staging-smoke/daily-*` push) is passed over, and a later docs merge carries the older green; P4 holds (the covered job names its run) and `notify` already reported the host red. Both on the safe side for product safety. | Rule, named follow-up (no merge condition): (a) one unit case with a `full=no` run in front of an older clicked run, contract wording «passed over»; (b) a newer completed run on the same code with a failed host-readiness job stops the search (no cover, click). | L | Stage 0. Gate: `aia`; `po` placement | Covered runs whose carried green is older than a newer host-red run on the same code (target 0) | low | none (gate comment on #3005) |
+
+**Closed with evidence:** none in this run. AUT-429 is met in the code on `1655561c` and closes when `po` merges #3005 and the first covered window has run (draft rule 5).
+
+**Bottleneck map:** no change; next refresh 2026-12-29. **AI stage tracking:** unchanged; stage 0 only. `AI_OPERATING_MODEL_REVIEW.md` unchanged (no AI control changed).
+
+**Waiting for `po`:** merge of #3005 (gate `clear`); AUT-457 placement; AUT-456; AUT-454; AUT-455; AUT-453; AUT-452; AUT-449; STG-DEPLOY-ORDER; AUT-444; AUT-443; AUT-442; AUT-427 (a); AUT-428. Founder (via `po`): secret `STAGING_SMOKE_PW_KUNDE2BS`.
+
+**Contradictions (nothing changed):** this task's prompt names Block BK; FE-153, FE-171 and *Active now* name Block TEAM. I followed the founder decisions. `CLAUDE.md` names the archived root documents (FE-077).
+
+---
+
 ## 2026-12-26 09:41 CET · aia review 235: formal `aia` gate on READ-COST-3 (#2996, head `328ca148`), started by `po` (gate window 09:40); `aia-gate: #2996 328ca148 clear` on `eng`'s four questions; one low follow-up on free text in the «residue not cleaned» part of the `[smoke-residue]` line (AUT-456); no `high` finding, no challenge
 
 **Trigger:** `po` gate window on #2996 (09:40, `fire_trigger`), after `eng`'s `Paket prüfbereit:` (08:57) on `328ca148`. `recovery/main` at `06340544` (my #3000 with review 234 and `eng`'s #2999 merged). No new `automation` issue.
