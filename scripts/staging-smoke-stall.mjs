@@ -107,4 +107,12 @@ function main(args) {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main(process.argv.slice(2));
+// Log only: whatever happens here, the step never fails the job (no continue-on-error needed, STG-SMOKE-3 catalogue).
+if (import.meta.url === `file://${process.argv[1]}`) {
+  try {
+    main(process.argv.slice(2));
+  } catch {
+    process.stdout.write("57014 join (log only): not computed (unexpected input).\n");
+  }
+  process.exitCode = 0;
+}

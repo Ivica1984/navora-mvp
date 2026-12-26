@@ -13,32 +13,13 @@ vi.mock("next/link", () => ({ default: ({ children }: { children: ReactNode }) =
 vi.mock("@/features/signals/commands", () => ({ takeSignal: async () => ({ ok: true }) }));
 
 import SignalBanner from "@/components/signals/SignalBanner";
-import { SIGNALS_CURRENT_AGAIN_TEXT } from "@/features/signals/banner-state";
 import { SIGNAL_POLL_MS, type SignalRow } from "@/features/signals/rules";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-// Synthetic rows (no real person, no real organisation).
-const SIGNAL: SignalRow = {
-  signal_id: "00000000-0000-4000-8000-0000000005a1",
-  signal_kind: "visit_overdue",
-  visit_id: "00000000-0000-4000-8000-0000000005b1",
-  visit_date: "2026-10-26",
-  time_start: "21:00:00",
-  team_name: "Testteam Nord",
-  reason: "",
-  delivered_at: "2026-10-26T20:05:00Z",
-  taken_by_me: false,
-  taken_by_name: null,
-  taken_at: null,
-  organization_id: "00000000-0000-4000-8000-0000000005c1",
-} as SignalRow;
-const STATE_ROW_ONLY = [{ signal_id: null, organization_id: "00000000-0000-4000-8000-0000000005c1" }] as unknown as SignalRow[];
 
 type Answer = { rows: SignalRow[] } | "fail";
 const CURRENT_EMPTY: Answer = { rows: [] };
-const CURRENT_LISTED: Answer = { rows: [SIGNAL] };
-const PARTIAL: Answer = { rows: STATE_ROW_ONLY };
 
 let host: HTMLDivElement;
 let elsewhere: HTMLButtonElement;
@@ -68,12 +49,10 @@ afterEach(() => {
 });
 
 const current = { rows: [], unavailable: false, notCurrentOrgs: [], readAt: Date.now() };
-const unavailable = { rows: [], unavailable: true, notCurrentOrgs: [] };
 
 const notice = () => host.querySelector<HTMLElement>('[data-testid="safety-signals-unavailable"], [data-testid="safety-signals-not-current"]');
 const noticeRetry = () => notice()?.querySelector<HTMLButtonElement>("button") ?? null;
 const againLine = () => host.querySelector<HTMLElement>('[data-testid="safety-signals-current-again"]');
-const runRetry = () => host.querySelector<HTMLButtonElement>('[data-testid="run-retry"]');
 
 async function settle() {
   await act(async () => { await Promise.resolve(); });
@@ -94,7 +73,7 @@ async function pressRetry(next: Answer) {
   await settle();
 }
 
-async function render(initial: typeof current | typeof unavailable, after?: ReactNode) {
+async function render(initial: typeof current, after?: ReactNode) {
   await act(async () => { root.render(createElement(SignalBanner, { initial, after })); });
 }
 

@@ -202,7 +202,8 @@ function ClosedCase({ item, unavailable }: { item: CaseLifecycle; unavailable: b
         <form method="post" onSubmit={async (e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
-          if (guard.blocked || pending) return; // AUT-363: the stored act is not shown yet; nothing is sent again
+          if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
+          if (pending) return; // REOPEN-FORM-KEEP: a second submit while the first runs sends nothing
           setPending(true);
           setError(null);
           const tap = guard.tap();

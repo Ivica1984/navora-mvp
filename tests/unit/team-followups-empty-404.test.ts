@@ -12,7 +12,6 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => cookieJar, set: () => undefined }) }));
 
 const SECRET = "Synthetischer Klient 4711";
-const PARAM = "2026-12-15";
 let server: Server;
 let requests: number;
 let answer: (res: ServerResponse) => void;
@@ -20,11 +19,6 @@ let lines: Record<string, unknown>[];
 
 const whole = (status: number, body: string, type = "application/json") => (res: ServerResponse) =>
   void res.writeHead(status, { "content-type": type }).end(body);
-/** Headers and a part of the body arrive, then the connection is cut. */
-const cut = (status: number) => (res: ServerResponse) => {
-  res.writeHead(status, { "content-type": "application/json", "content-length": "5000" });
-  res.write(`[{"name":"${SECRET}"`, () => setTimeout(() => res.socket?.destroy(), 20));
-};
 
 beforeEach(async () => {
   requests = 0;

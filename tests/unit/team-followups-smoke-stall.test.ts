@@ -35,13 +35,13 @@ describe("AUT-427 (a): 57014 join of red click paths", () => {
       JSON.stringify({ at: "2026-12-26T10:05:00.000Z", code: "57014" }), // outside both windows
       JSON.stringify({ at: "2026-12-26T10:11:59.000Z", code: "42501" }), // another code is ignored
     ].join("\n"));
-    expect(stallVerdicts(redSteps(report), lines).map((v) => v.verdict)).toEqual(["stall", "not stall"]);
+    expect(stallVerdicts(redSteps(report), lines).map((v: { verdict: string }) => v.verdict)).toEqual(["stall", "not stall"]);
   });
 
   it("no source, or a broken one: every red step is «unknown», never «not stall»", () => {
     expect(stallLines(null)).toBeNull();
     expect(stallLines('{"at": "2026-12-26T10:01:00Z", "code": "57014"}\nbroken')).toBeNull();
-    expect(stallVerdicts(redSteps(report), null).map((v) => v.verdict)).toEqual(["unknown", "unknown"]);
+    expect(stallVerdicts(redSteps(report), null).map((v: { verdict: string }) => v.verdict)).toEqual(["unknown", "unknown"]);
     expect(summaryText(stallVerdicts(redSteps(report), null), false)).toMatch(/no 57014 source in CI/);
   });
 
@@ -51,10 +51,10 @@ describe("AUT-427 (a): 57014 join of red click paths", () => {
     expect(text).not.toMatch(/carer opens|synthetic|day proposal/);
   });
 
-  it("the workflow step is log only and reads the first run's report before a rerun", () => {
+  it("the workflow step is log only (the script never exits non-zero) and reads the first run's report before a rerun", () => {
     const wf = readFileSync(".github/workflows/staging-smoke.yml", "utf8");
     const step = wf.slice(wf.indexOf("- name: 57014 join of red click paths (log only)"));
-    expect(step).toMatch(/^- name: 57014 join[^\n]*\n\s+if:[^\n]*\n\s+continue-on-error: true\n\s+run: node scripts\/staging-smoke-stall\.mjs/);
+    expect(step).toMatch(/^- name: 57014 join[^\n]*\n\s+if:[^\n]*\n\s+run: node scripts\/staging-smoke-stall\.mjs/);
     expect(wf.indexOf("57014 join of red click paths")).toBeLessThan(wf.indexOf("Rerun the failed click paths once"));
     expect(wf.slice(wf.indexOf("- name: Staging smoke verdict"), wf.indexOf("- name: Staging smoke verdict") + 900)).not.toMatch(/stall/i);
   });

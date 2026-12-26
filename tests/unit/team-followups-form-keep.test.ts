@@ -17,7 +17,7 @@ vi.mock("@/features/lifecycle/commands", () => ({
   reopenCase: (...a: unknown[]) => (reopenCase as (...x: unknown[]) => unknown)(...a),
   closeCase: async () => ({ ok: true }), extendPause: async () => ({ ok: true }), pauseCase: async () => ({ ok: true }), resumeCase: async () => ({ ok: true }),
 }));
-const linkReturningReferral = vi.fn(async (_x: { caseId: string }) => ({ ok: false, error: "Synthetische Ablehnung." }));
+const linkReturningReferral = vi.fn(async (x: { caseId: string }) => x &&  ({ ok: false, error: "Synthetische Ablehnung." }));
 const convertPartnerRequest = vi.fn(async () => ({ ok: false, error: "Synthetische Ablehnung." }));
 vi.mock("@/features/intake/commands", () => ({
   linkReturningReferral: (x: { caseId: string }) => linkReturningReferral(x),

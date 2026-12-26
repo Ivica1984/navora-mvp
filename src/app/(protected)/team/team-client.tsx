@@ -1093,7 +1093,7 @@ function CarePlan({ caseId, items, assessment = null, assessmentUnavailable = fa
   );
 }
 
-export function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessmentDone: boolean; members: Member[] }) {
+function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessmentDone: boolean; members: Member[] }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1522,3 +1522,6 @@ function TeamLookback({ stops }: { stops: TeamLookbackStop[] }) {
     </section>
   );
 }
+
+/** SAVED-SAID-F1: exported for its component test only (tests/unit/team-followups-saved-said-f1.test.ts). */
+export { PlanForm };
