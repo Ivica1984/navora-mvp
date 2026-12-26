@@ -60,7 +60,10 @@ export default function InterruptionFollowupForm({ visitId, label = "Entscheid e
     );
   }
   return (
-    <UnsentForm place={place} field="Notiz zum Entscheid" action={submit} onTyped={onTyped} aria-label="Entscheid zur noch fälligen Pflege" className="grid gap-2 text-sm">
+    // FOLLOWUP-FORM-RESET (TEAM-FOLLOWUPS): onSubmit, not a function `action`. React reset the form after its action
+    // returned, so after a refusal (or a missing note) the chosen decision and her note were gone from the screen.
+    <UnsentForm place={place} field="Notiz zum Entscheid" method="post"
+      onSubmit={(e) => { e.preventDefault(); if (!pending) void submit(new FormData(e.currentTarget)); }} onTyped={onTyped} aria-label="Entscheid zur noch fälligen Pflege" className="grid gap-2 text-sm">
       {kept && <p id={keptId} data-testid="form-kept" className="font-semibold text-amber-900">{FORM_KEPT}</p>}
       <p className="text-xs text-amber-900">{FOLLOWUP_NOTICE}</p>
       <label className="grid gap-1">
