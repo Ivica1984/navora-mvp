@@ -108,6 +108,9 @@ describe("SIGNAL-AGAIN-STYLE (UXR-509): the «wieder aktuell» line is neutral",
 
 describe("UXR-498: a second failed retry in the same minute is announced again", () => {
   it("S-1 banner: the «Erneut laden fehlgeschlagen» line is a new node after the second failure, same text", async () => {
+    // AUT-459: the fake Date starts at the real clock; started at hh:mm:25 (about 5 s of every minute) the two presses
+    // fell into two minutes and the hh:mm control failed. Pinned to the start of a minute, so «same minute» holds.
+    vi.setSystemTime(new Date("2026-12-26T09:00:00Z"));
     await staleWithFocus();
     await pressRetry("fail");
     const first = host.querySelector('[data-testid="safety-signals-retry-failed"]');
@@ -122,6 +125,9 @@ describe("UXR-498: a second failed retry in the same minute is announced again",
   });
 
   it("/team run line: the failed line is a new node per failure, same text", async () => {
+    // AUT-459: the fake Date starts at the real clock; started at hh:mm:25 (about 5 s of every minute) the two presses
+    // fell into two minutes and the hh:mm control failed. Pinned to the start of a minute, so «same minute» holds.
+    vi.setSystemTime(new Date("2026-12-26T09:00:00Z"));
     const line = { kind: "unknown" as const, text: "Status unbekannt.", consequence: null };
     const view = (at: number) => createElement(SignalRunLineView, {
       line, onRetry: () => undefined, retrying: false, retryFailed: "Erneut laden um 07:12 fehlgeschlagen.", retryFailedAt: at,
