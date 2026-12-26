@@ -115,6 +115,37 @@ export function smokeAccounts(env: Env): Record<Role, { email: string; password:
 }
 
 /**
+ * READ-COST-3 R1 (brief READ-COST-3.md Q2 and Q9, `po` 2026-12-26 06:39): the smoke's fresh synthetic client and home
+ * lead, created by the `staging-accounts` workflow (scripts/staging/accounts-create-r1.sql) only when the founder has set
+ * STAGING_SMOKE_PW_KUNDE2BS. The paths that place orders or plan the home sign in with it instead of kundebs.test, so no
+ * read of theirs touches kundebs.test's older rows (nothing is deleted). Paths 19 to 22 stay on kundebs.test: the station
+ * accounts and their accesses belong to its home «Testheim Rhein»; paths 23, 24 and 27 do not read the client's orders.
+ * Without the secret every path stays on kundebs.test (no red smoke because a secret is missing; Q9 (b)).
+ */
+export const R1_CLIENT_EMAIL = "kunde2bs.test@navora.test";
+export const R1_PASSWORD_VAR = "STAGING_SMOKE_PW_KUNDE2BS";
+export const R1_PATHS: readonly number[] = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18]);
+
+/** The R1 client account, or null when its secret is not set (never throws for it; never prints the value). */
+export function r1Client(env: Env): { email: string; password: string } | null {
+  const password = (env[R1_PASSWORD_VAR] ?? "").trim();
+  return password ? { email: R1_CLIENT_EMAIL, password } : null;
+}
+
+/** True when the test titled `title` («path N: …») signs in as the R1 client instead of kundebs.test. */
+export function usesR1Client(title: string, r1Present: boolean): boolean {
+  const m = /^path (\d+):/.exec(title);
+  return r1Present && m !== null && R1_PATHS.includes(Number(m[1]));
+}
+
+/** One log line per run that says which client account the order and plan paths use (addresses only, synthetic). */
+export function r1AccountLine(r1Present: boolean): string {
+  return r1Present
+    ? `[smoke-account] R1: ${R1_CLIENT_EMAIL} in use for paths ${R1_PATHS.join(", ")}; ${SMOKE_EMAILS.kunde} for the others`
+    : `[smoke-account] R1 secret not set, ${SMOKE_EMAILS.kunde} in use`;
+}
+
+/**
  * Run-number offsets (from today, Europe/Zurich). Since the #1642 follow-up only path 4 uses `day` (its week of its
  * own); paths 1 and 2 take the first day free of client orders from 40 and 75 (`freeDayOffset`), because a run-number
  * window repeats after 30 runs and a re-run keeps the run number.

@@ -15,6 +15,8 @@
 #       e-mail held by another account creates nothing; with it both accounts exist with exactly that password
 #   (9) STG-CEC-ADMIN: accounts-create-cec.sql writes the same rows for kolleginbs.test as the seed, changes nothing when
 #       run again, refuses an organisation that is not a simulation, and leaves an existing account as it is
+#   (10) READ-COST-3 R1: kunde2bs.test, its client account and home are created only with STAGING_SMOKE_PW_KUNDE2BS,
+#       accept exactly that password, are written once, and wrong preconditions are refused
 # (1)–(3) set ACCOUNTS_LOCK_LOCAL_SEED=true: in the local seed every account, the smoke accounts included, has the seed
 # password, which navora-staging no longer has for the keep-list.
 # Usage: DB_URL=... accounts-lock-test.sh
@@ -174,6 +176,68 @@ refused() { # $1 statement that spoils the precondition, $2 expected message
 refused "update public.organizations set simulation = false where id = '00000000-0000-4000-b000-000000000019'" 'not a simulation'
 refused "update auth.users set email = 'adminbs.test@navora.test' where email = 'admin.test@navora.test'" 'belongs to another account'
 echo "accounts-lock-test (9) ok: same rows as the seed, a second run changes nothing, wrong preconditions are refused"
+
+# (10) READ-COST-3 R1: kunde2bs.test with its client account and home exists only with its secret, with exactly that
+# password; the create file alone writes the rows once, a second run changes nothing, wrong preconditions are refused.
+[ "$(psql "$DB_URL" -X -At -c "select count(*) from auth.users where email = 'kunde2bs.test@navora.test'")" = 0 ] \
+  || fail "(10) kunde2bs.test already exists before the test"
+cat > "$tmp/verify10.sql" <<'SQL'
+\getenv exp_kunde2bs ACCOUNTS_LOCK_EXPECT_KUNDE2BS
+select count(*) = 1 and bool_and(encrypted_password = extensions.crypt(:'exp_kunde2bs', encrypted_password)) as v_exact
+  from auth.users where email = 'kunde2bs.test@navora.test' \gset
+select (select count(*) from public.client_account_members m join public.client_accounts c on c.id = m.client_account_id
+         where m.user_id = u.id and c.client_kind = 'home' and c.organization_id = '00000000-0000-4000-b000-000000000019') as v_client,
+       (select string_agg(im.role || '@' || i.simulation || '@' || (i.id = c.institution_id), ',')
+          from public.institution_members im join public.institutions i on i.id = im.institution_id
+          join public.client_accounts c on c.id = '00000000-0000-4000-a000-0000000003d1'
+         where im.user_id = u.id) as v_home,
+       (select count(*) from public.client_shift_plans where client_account_id = '00000000-0000-4000-a000-0000000003d1') as v_plans,
+       (select count(*) from public.organization_memberships where user_id = u.id) as v_org
+  from auth.users u where u.email = 'kunde2bs.test@navora.test' \gset
+\echo 'accounts-lock-verify: r1 exact=' :v_exact ' client=' :v_client ' home=' :v_home ' plans=' :v_plans ' org=' :v_org
+SQL
+pw10="ci-$(openssl rand -hex 8) a'b\\c:d\$e\"f"
+out="$(DB_URL="$DB_URL" ACCOUNTS_LOCK_LOCAL_SEED=true APPLY=false STAGING_SMOKE_PW_KUNDE2BS="$pw10" \
+  ACCOUNTS_LOCK_VERIFY_SQL="$tmp/verify10.sql" ACCOUNTS_LOCK_EXPECT_KUNDE2BS="$pw10" "$HERE/accounts-lock.sh")" \
+  || fail "(10) dry run with the kunde2bs secret failed"
+grep -Eq '^ *kunde2bs\.test +\| new +\|.*\| own password *$' <<<"$out" || fail "(10) kunde2bs.test is not created with its own password"
+grep -q 'accounts-lock-verify: r1 exact= t  client= 1  home= lead@true@true  plans= 3  org= 0' <<<"$out" \
+  || fail "(10) wrong password, client account or home ($(grep 'accounts-lock-verify:' <<<"$out" || echo 'no verify line'))"
+out="$(DB_URL="$DB_URL" ACCOUNTS_LOCK_LOCAL_SEED=true APPLY=false STAGING_SMOKE_PW_KUNDE2BS= "$HERE/accounts-lock.sh")" \
+  || fail "(10) dry run without the kunde2bs secret failed"
+if grep -q 'kunde2bs\.test' <<<"$out"; then fail "(10) kunde2bs.test is created without its secret"; fi
+if out="$(DB_URL="$DB_URL" ACCOUNTS_LOCK_LOCAL_SEED=true APPLY=true STAGING_SMOKE_PW_KUNDE2BS="ci-12345678" "$HERE/accounts-lock.sh" 2>&1)"; then
+  fail "(10) an 11-character kunde2bs secret was accepted"
+fi
+grep -q 'the kunde2bs secret is shorter than 12 characters' <<<"$out" || fail "(10) refused, but not by the length check"
+cat > "$tmp/create10.sql" <<'SQL'
+\set ON_ERROR_STOP on
+\set QUIET on
+\pset tuples_only on
+begin;
+\i :create_sql
+select 'no_password=' || bool_and(encrypted_password = '') from auth.users where email = 'kunde2bs.test@navora.test';
+create temp table counts as select (select count(*) from auth.users) u, (select count(*) from public.client_accounts) c,
+  (select count(*) from public.institutions) i, (select count(*) from public.institution_members) m, (select count(*) from public.client_shift_plans) p;
+\i :create_sql
+select 'second_run_unchanged=' || (k = row((select count(*) from auth.users), (select count(*) from public.client_accounts),
+  (select count(*) from public.institutions), (select count(*) from public.institution_members), (select count(*) from public.client_shift_plans))::record) from counts k;
+rollback;
+SQL
+create_r1="$(cd "$HERE" && pwd)/accounts-create-r1.sql"
+out="$(psql "$DB_URL" -X -v create_sql="$create_r1" -f "$tmp/create10.sql")" || fail "(10) the create file failed"
+for want in no_password=true second_run_unchanged=true; do
+  grep -q "$want" <<<"$out" || fail "(10) expected $want, got: $(tr -s ' \n' ' ' <<<"$out")"
+done
+refused_r1() { # $1 statement that spoils the precondition, $2 expected message
+  local o
+  if o="$(psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c 'begin' -c "$1" -f "$create_r1" 2>&1)"; then fail "(10) not refused: $2"; fi
+  grep -q "$2" <<<"$o" || fail "(10) refused for another reason than «$2»: $o"
+}
+refused_r1 "update public.organizations set simulation = false where id = '00000000-0000-4000-b000-000000000019'" 'not a simulation'
+refused_r1 "update auth.users set email = 'kunde2bs.test@navora.test' where email = 'admin.test@navora.test'" 'belongs to another account'
+refused_r1 "insert into public.institutions (id, display_name, kind, simulation) values ('00000000-0000-4000-a000-0000000004d1', 'Belegt (synthetisch)', 'home', true)" 'already used'
+echo "accounts-lock-test (10) ok: kunde2bs.test, its client account and home only with the secret; once; wrong preconditions refused"
 
 after="$(psql "$DB_URL" -X -At -c "$STATE")"
 [ "$before" = "$after" ] || fail "(5) database changed: before $before, after $after (banned/seed/sessions/tokens/users/memberships)"

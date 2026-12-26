@@ -6,6 +6,11 @@ import {
   assertCreateWithinWindow,
   orderResidueLine,
   path6Day,
+  R1_CLIENT_EMAIL,
+  R1_PATHS,
+  r1AccountLine,
+  r1Client,
+  usesR1Client,
   type GapCell,
 } from "../staging-smoke/target";
 import { zurichDay } from "../e2e/support/durchgang-time";
@@ -85,5 +90,28 @@ describe("READ-COST-3 scope 1: the [smoke-residue] line of an order path (Q10 (i
   it("has one fixed text per reason (no free text, no name, no id)", () => {
     expect(Object.keys(KEPT_REASON).sort()).toEqual(["covered", "open", "sent", "taken", "worked"]);
     for (const text of Object.values(KEPT_REASON)) expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/);
+  });
+});
+
+describe("READ-COST-3 R1: the fresh smoke client (Q9 (b))", () => {
+  it("is used only when its secret is set; the value is trimmed as for the other accounts", () => {
+    expect(r1Client({})).toBeNull();
+    expect(r1Client({ STAGING_SMOKE_PW_KUNDE2BS: "   " })).toBeNull();
+    expect(r1Client({ STAGING_SMOKE_PW_KUNDE2BS: " synthetic-value-1 " })).toEqual({ email: R1_CLIENT_EMAIL, password: "synthetic-value-1" });
+  });
+
+  it("switches the order and plan paths, never 19 to 22 (station accounts of Testheim Rhein) nor 23, 24, 27", () => {
+    for (const p of [1, 2, 3, 5, 6, 9]) expect(R1_PATHS).toContain(p);
+    for (const p of [19, 20, 21, 22, 23, 24, 25, 26, 27]) expect(R1_PATHS).not.toContain(p);
+    expect(usesR1Client("path 6: the home orders a gap externally and withdraws it", true)).toBe(true);
+    expect(usesR1Client("path 21: station lead of Rhein 1 sees only Rhein 1", true)).toBe(false);
+    expect(usesR1Client("path 1: client orders", false)).toBe(false);
+    expect(usesR1Client("staging is up and each demo account can sign in", true)).toBe(false);
+    expect(usesR1Client("path 10x: no such path", true)).toBe(false);
+  });
+
+  it("logs one line naming the account in use, never a password", () => {
+    expect(r1AccountLine(false)).toBe("[smoke-account] R1 secret not set, kundebs.test@navora.test in use");
+    expect(r1AccountLine(true)).toMatch(/^\[smoke-account\] R1: kunde2bs\.test@navora\.test in use for paths 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, .*; kundebs\.test@navora\.test for the others$/);
   });
 });
