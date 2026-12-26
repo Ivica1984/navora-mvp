@@ -1093,7 +1093,7 @@ function CarePlan({ caseId, items, assessment = null, assessmentUnavailable = fa
   );
 }
 
-function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessmentDone: boolean; members: Member[] }) {
+export function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessmentDone: boolean; members: Member[] }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1115,6 +1115,20 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
   const [memberAfter, setMemberAfter] = useState<string | null>(null);
   // SAVED-SAID (UXR-475): the saved sentence with day and time, from the values she sent; it stays until she opens the form.
   const [saved, setSaved] = useState<string | null>(null);
+  // SAVED-SAID-F1 (UXR-502): after an ok save the form goes; the saved sentence takes the focus once (as after a move),
+  // so the keyboard focus does not fall to <body>. Never on a refusal (the open form keeps her focus).
+  const savedRef = useRef<HTMLParagraphElement>(null);
+  const focusAfterSave = useRef(false);
+  useEffect(() => {
+    if (!focusAfterSave.current || open || !saved) return;
+    const frame = requestAnimationFrame(() => {
+      const el = savedRef.current;
+      if (!el) return;
+      focusAfterSave.current = false;
+      if (document.activeElement !== el) el.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [saved, open]);
 
   async function plan(form: FormData) {
     if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
@@ -1156,12 +1170,15 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
     setSaved(savedSentence("plan", savedDay, savedStart, savedEnd, today));
     setAfter(overlapNote(savedDay, overlapAfterSave(shown, result.overlap), today));
     setMemberAfter(memberOverlapNote(memberOverlapAfterSave(memberShown, result.memberOverlap), overlapMember(members, responsible)));
+    focusAfterSave.current = true;
     setOpen(false);
   }
 
   // SAVED-SAID (UXR-475): one region, always mounted: saved sentence first, then the overlap sentences.
+  // SAVED-SAID-F1 (UXR-501): the region keeps one position (slot 2 of the fragment, open or closed), so React keeps the
+  // same `role="status"` node and the sentence is announced as a change, not inserted with its content.
   const savedRegion = (
-    <SavedAfterSave saved={open ? null : saved}>
+    <SavedAfterSave key="saved-region" saved={open ? null : saved} sentenceRef={savedRef}>
       {!open && <OverlapAfterSave note={after} region={false} />}
       {!open && <MemberOverlapAfterSave note={memberAfter} region={false} />}
     </SavedAfterSave>
@@ -1182,6 +1199,8 @@ function PlanForm({ caseId, assessmentDone, members }: { caseId: string; assessm
 
   return (
     <>
+    {null /* slot 0 (WriteCommittedLine when closed) */}
+    {null /* slot 1 (Flags when closed) */}
     {savedRegion}
     {/* HD-3s-F2-F1 (CGR-289 (c)): onSubmit, not a form action, so a rejection keeps what the lead entered (a React form
         action resets the inputs to their defaults after it returns); she then changes only the person or the time. */}
