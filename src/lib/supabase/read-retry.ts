@@ -1,5 +1,5 @@
 import { logEvent } from "@/lib/log";
-import { logAnswerWithoutCode } from "./answer-log";
+import { failEmpty404, logAnswerWithoutCode } from "./answer-log";
 import { REPEATABLE_READS } from "./repeatable-reads";
 
 // READ-RETRY (ADR-253): one lost connection while a page loads must not show an error page.
@@ -22,6 +22,8 @@ export const REPEAT_PAUSE_MS = 250;
 export const REPEAT_WINDOW_MS = 10_000;
 
 const RPC_PATH = /\/rest\/v1\/rpc\/([a-z0-9_]+)$/;
+const REST_PATH = /\/rest\/v1\//;
+const urlOf = (input: RequestInfo | URL): string => (input instanceof Request ? input.url : String(input));
 
 function rpcName(input: RequestInfo | URL, init?: RequestInit): string | null {
   if (init?.method !== "POST" || input instanceof Request) return null;
@@ -34,7 +36,7 @@ export function createReadRetryFetch(send: typeof fetch = (input, init) => fetch
 
   return async (input, init) => {
     const op = rpcName(input, init);
-    if (op === null) return send(input, init);
+    if (op === null) return REST_PATH.test(urlOf(input)) ? failEmpty404(await send(input, init)) : send(input, init); // EMPTY-404
 
     const start = Date.now();
     try {
