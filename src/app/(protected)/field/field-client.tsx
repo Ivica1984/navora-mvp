@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { afterCompleteHref, carriedLine } from "@/features/field/carried";
-import { caseClosedLine } from "@/features/field/case-closed";
+import { caseClosedLine, caseClosedNextStep } from "@/features/field/case-closed";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { departVisit, pauseVisit, resumeVisit, startVisit } from "@/features/visits/commands";
@@ -591,6 +591,7 @@ function VisitCard({
   // UX2-22 (ADR-124): no control the database refuses her for a missing qualification (ADM2-16, 0094).
   const actions = visit.suspended ? [] : actionsForMember(fieldActionsOn(visit.status, visit.visit_date, today), visit.team_id, unqualifiedTeams);
   const closedLine = caseClosedLine(visit.case_closed_on, visit.status);
+  const closedNext = caseClosedNextStep(closedLine, moreItems.includes("cancel"));
   const canMove = canMoveToToday(visit.status, visit.suspended, visit.visit_date, today, visit.from_take === true);
   const time = slotText(visit.time_start, visit.time_end);
   // BK-e1 / UXR-190 (ADR-202 (1)): a postcode without a street says so in text, not by colour alone.
@@ -710,6 +711,10 @@ function VisitCard({
         <p data-testid="case-closed-line" data-tone="info" className="mt-2 text-sm font-semibold text-stone-800">
           {closedLine}
         </p>
+      )}
+      {closedNext && (
+        // CASE-CLOSED-WORDS (UXR-500): what to do if the visit did not take place; only where «Einsatz absagen» is offered.
+        <p data-testid="case-closed-next" className="text-sm text-stone-800">{closedNext}</p>
       )}
       {visit.carried_from_previous_day === true && (
         // BK-e1c / UXR-248, CGR-257: the running night visit of the previous day on this day, in text (`info`).
