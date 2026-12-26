@@ -26,13 +26,18 @@ export function casePausedMoveText(expectedEnd: unknown, endPassed: unknown, toT
  */
 export const MISSING_ENTRIES_NEXT_STEP = "Admin oder Operations ergänzen sie auf der Seite «Aufnahme».";
 
+/** CASE-CLOSED-WORDS: the page whose visit card cancels a visit (PAGE_LABEL.field). */
+export const CANCEL_PAGE = "Mein Tag";
+
 /**
  * PAUSE-MOVE-F1 (CGR-391, migration 0237): no move to today or later on a closed case, or on a reopened one that is not ready.
  * PAUSE-MOVE-F2: `case_not_ready` also on a paused case after its expected end (CGR-393, migration 0239); `case_closed` is the
  * neutral sentence of the `cra` gate comment on #2772 (CGR-392; also right after a death; PROPOSED, `uxa` has the last word).
  */
 export const CASE_MOVE_REFUSED: Record<string, string> = {
-  case_closed: "Nicht verschoben: Der Fall ist abgeschlossen. Solange er abgeschlossen ist, sind ab heute keine Einsätze möglich. Hat dieser Einsatz nicht stattgefunden, sage ihn ab.",
+  // CASE-CLOSED-WORDS (UXR-499, TEAM-FOLLOWUPS): one form of address («ihr», as `case_not_ready`), and the sentence names
+  // the page and the control that cancel (/team has none). Words PROPOSED, `cra` confirms (also after a death).
+  case_closed: `Nicht verschoben: Der Fall ist abgeschlossen. Solange er abgeschlossen ist, sind ab heute keine Einsätze möglich. Hat dieser Einsatz nicht stattgefunden, sagt ihn in «${CANCEL_PAGE}» auf der Einsatzkarte unter «Mehr» → «Einsatz absagen» ab.`,
   case_not_ready: `Nicht verschoben: Nach der Wiedereröffnung fehlen im Fall noch Angaben. ${MISSING_ENTRIES_NEXT_STEP} Danach könnt ihr den Einsatz verschieben.`,
 };
 

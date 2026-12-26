@@ -68,12 +68,15 @@ export function useSignalRunState(initial: TeamRunState[] | null, renderedAt: nu
   }, [stateRead]);
 
   const retryFailed = held.retryFailedAt === null ? null : runStateRetryFailedText(clockTime(held.retryFailedAt));
-  return { line: teamRunLine(held.rows), retry, retrying, retryFailed };
+  return { line: teamRunLine(held.rows), retry, retrying, retryFailed, retryFailedAt: held.retryFailedAt };
 }
 
 /** A6: amber `attention` with ⚠ and the word, role=status (announced once on change); «läuft nicht» keeps role=alert. */
-export function SignalRunLineView({ line, onRetry, retrying, retryFailed = null }: {
+export function SignalRunLineView({ line, onRetry, retrying, retryFailed = null, retryFailedAt = null }: {
   line: TeamRunLine; onRetry: () => void; retrying: boolean;
+  /** UXR-498: the time of the failed retry; a new key per failure re-mounts the line so a second failure in the same
+   *  minute (same hh:mm text) is announced again. */
+  retryFailedAt?: number | null;
   /** SIGNAL-READ-LIMIT (UXR-490): «Erneut laden» failed again, with the time; shown only with «Status unbekannt». */
   retryFailed?: string | null;
 }) {
@@ -95,7 +98,7 @@ export function SignalRunLineView({ line, onRetry, retrying, retryFailed = null 
         </button>
       )}
       {line.kind === "unknown" && retryFailed && (
-        <p data-testid="signal-run-line-retry-failed" className="basis-full">{retryFailed}</p>
+        <p key={retryFailedAt ?? "retry-failed"} data-testid="signal-run-line-retry-failed" className="basis-full">{retryFailed}</p>
       )}
     </div>
   );

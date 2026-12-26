@@ -29,6 +29,17 @@ export function typedRows<T>(now: ReadonlyMap<string, T>, key: string, on: boole
   return new Map(now).set(key, row);
 }
 
+/**
+ * KEPT-ROW-GONE (UXR-497, CGR-407; TEAM-FOLLOWUPS): pure. After a good read, the rows she was typing in that the read no
+ * longer holds (someone else settled them meanwhile). A row whose own send is on its way is never «gone» (her own save
+ * may bring the new list before its answer). Order: as she began typing.
+ */
+export function goneRows<T>(read: readonly T[] | null, typing: ReadonlyMap<string, T>, sending: ReadonlySet<string>, keyOf: (row: T) => string): readonly T[] {
+  if (read === null || typing.size === 0) return [];
+  const present = new Set(read.map(keyOf));
+  return Array.from(typing.entries()).filter(([key]) => !present.has(key) && !sending.has(key)).map(([, row]) => row);
+}
+
 export type KeptRows<T> = {
   /** What the list shows: the read rows, or while the read fails the rows she typed in. */
   rows: readonly T[];
@@ -36,6 +47,11 @@ export type KeptRows<T> = {
   missing: boolean;
   /** Her form at `key` has (on) or no longer has (off) text of hers: after a send or «Abbrechen» it is off. */
   typed: (key: string, on: boolean) => void;
+  /** KEPT-ROW-GONE: her form at `key` is sending (on) or has its answer (off). */
+  sending: (key: string, on: boolean) => void;
+  /** KEPT-ROW-GONE: rows she typed in that a good read no longer holds; each stays until she dismisses it. */
+  gone: readonly T[];
+  dismiss: (key: string) => void;
 };
 
 export function useKeptRows<T>(read: readonly T[] | null, keyOf: (row: T) => string): KeptRows<T> {
@@ -50,5 +66,31 @@ export function useKeptRows<T>(read: readonly T[] | null, keyOf: (row: T) => str
     const row = shown?.find((r) => keyRule(r) === key);
     setTyping((now) => typedRows(now, key, on, row));
   }, []);
-  return { rows: keptRows(read, typing), missing: read === null, typed };
+  const [sendingKeys, setSendingKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const sending = useCallback((key: string, on: boolean) => {
+    setSendingKeys((now) => {
+      if (now.has(key) === on) return now;
+      const next = new Set(now);
+      if (on) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }, []);
+  // KEPT-ROW-GONE: a good read without her row moves the row from «typing» to «gone» (adjusted during render, so the
+  // line is in the same commit as the list that no longer holds the row; no effect and no extra render pass).
+  const [gone, setGone] = useState<readonly T[]>([]);
+  const newlyGone = goneRows(read, typing, sendingKeys, keyOf);
+  if (newlyGone.length > 0) {
+    const goneKeys = new Set(newlyGone.map(keyOf));
+    setTyping((now) => {
+      const next = new Map(now);
+      for (const key of goneKeys) next.delete(key);
+      return next;
+    });
+    setGone((now) => [...now.filter((r) => !goneKeys.has(keyOf(r))), ...newlyGone]);
+  }
+  const dismiss = useCallback((key: string) => {
+    setGone((now) => now.filter((r) => seen.current.keyOf(r) !== key));
+  }, []);
+  return { rows: keptRows(read, typing), missing: read === null, typed, sending, gone, dismiss };
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useId, useTransition } from "react";
 import { usePageRead } from "@/lib/ui/page-read";
 
 /** One line of the notice: what is missing, and where useful a second, lighter sentence that says what that means. */
@@ -31,9 +31,12 @@ export default function NotLoaded({ lines, testId, reload = true, onReload, onTa
   const router = useRouter();
   const page = usePageRead(); // FIELD-NO-NET: on /field only once Yunelora answers; null on every other page
   const [pending, startTransition] = useTransition();
+  const linesId = useId();
   if (lines.length === 0) return null;
   const button = reload && (
-    <button type="button" aria-disabled={pending || undefined} aria-busy={pending || undefined}
+    // UXR-496 (TEAM-FOLLOWUPS): the button's accessible description is the lines, so a screen reader that reaches
+    // «Erneut laden» first (`buttonFirst`) hears what failed; the lines stay the live region.
+    <button type="button" aria-describedby={linesId} aria-disabled={pending || undefined} aria-busy={pending || undefined}
       onClick={() => {
         if (pending) return;
         onTap?.();
@@ -48,7 +51,7 @@ export default function NotLoaded({ lines, testId, reload = true, onReload, onTa
   return (
     <div data-testid={testId} data-tone="warning" className="grid justify-items-start gap-2 rounded-xl border border-amber-600 bg-amber-50 p-3 text-sm text-amber-900">
       {buttonFirst && button}
-      <div role="status" className="grid gap-1">
+      <div id={linesId} role="status" className="grid gap-1">
         {lines.map((l) => (typeof l === "string" ? { text: l } : l) as NoticeLine).map((line) => (
           <div key={line.text}>
             <p className="font-semibold">{line.text}</p>

@@ -5,8 +5,9 @@ import { INTAKE_PAGE_ROLES, PAGE_LABEL } from "@/lib/auth/nav";
 
 describe("PAUSE-MOVE-F2 words", () => {
   it("CGR-392: a closed case speaks of no return and names what to do with a visit that did not take place", () => {
+    // CASE-CLOSED-WORDS (UXR-499): the same sentence in one form of address («ihr»), naming where to cancel.
     expect(CASE_MOVE_REFUSED.case_closed).toBe(
-      "Nicht verschoben: Der Fall ist abgeschlossen. Solange er abgeschlossen ist, sind ab heute keine Einsätze möglich. Hat dieser Einsatz nicht stattgefunden, sage ihn ab.",
+      "Nicht verschoben: Der Fall ist abgeschlossen. Solange er abgeschlossen ist, sind ab heute keine Einsätze möglich. Hat dieser Einsatz nicht stattgefunden, sagt ihn in «Mein Tag» auf der Einsatzkarte unter «Mehr» → «Einsatz absagen» ab.",
     );
     expect(CASE_MOVE_REFUSED.case_closed).not.toMatch(/wieder betreut|eröffne/);
   });

@@ -235,7 +235,7 @@ function NewRequestForm({ organizationId, regions }: { organizationId: string; r
   );
 }
 
-function RequestCard({ request, linkable }: { request: OpenPartnerRequest; linkable: LinkableCase[] }) {
+export function RequestCard({ request, linkable }: { request: OpenPartnerRequest; linkable: LinkableCase[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -299,7 +299,11 @@ function RequestCard({ request, linkable }: { request: OpenPartnerRequest; linka
           Prüfen und in Fall überführen
         </button>
       ) : (
-        <form action={convert} className="mt-3 grid gap-2 rounded-xl bg-stone-50 p-3">
+        // INTAKE-LINK-RESET (TEAM-FOLLOWUPS): onSubmit, not a function `action`. React reset the form after a refused
+        // convert: the select showed «Nein, neue Klient:in» while its state kept the earlier case, so the next submit
+        // would have linked (or resumed) a case she no longer saw chosen. Now the form keeps what she entered and the
+        // select always shows the case that will be linked.
+        <form method="post" onSubmit={(e) => { e.preventDefault(); if (!pending) void convert(new FormData(e.currentTarget)); }} className="mt-3 grid gap-2 rounded-xl bg-stone-50 p-3">
           {linkable.length > 0 && (
             <fieldset className="grid gap-2 rounded-xl border border-stone-200 bg-white p-3">
               <legend className="px-1 text-sm font-bold">Rückkehrende Klient:in?</legend>

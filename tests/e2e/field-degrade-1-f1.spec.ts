@@ -221,7 +221,7 @@ test.describe("FIELD-DEGRADE-1-F1: typed text stays when its list cannot be read
       await expect(kept.getByRole("button", { name: "Speichern" }), "not sendable while the alerts are missing").toBeDisabled();
       await expect(kept).toContainText(FORM_KEPT);
       // The kept row does not show an earlier value as the current one.
-      await expect(firstOf(page, name).getByTestId("alert-access_arrangement").getByTestId("alert-value")).not.toHaveText("nicht erfasst");
+      await expect(firstOf(page, name).getByTestId("alert-access_arrangement").getByTestId("alert-value")).toHaveText("nicht geladen"); // CGR-408: asserted positively
       await forcedSubmitSendsNothing(page, kept);
       expect(stored(), "nothing was sent").toBe("0");
     } finally {

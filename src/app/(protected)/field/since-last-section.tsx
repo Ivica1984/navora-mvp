@@ -4,7 +4,7 @@ import {
   entryQualificationMissing, ruleText, sourceText, type SinceLast,
 } from "@/features/handover/rules";
 import { reportLookBackOpened, reportsOpening, seenKey } from "@/features/handover/look-back-opened";
-import { unseenEntries, unseenLine, type LookBackState } from "@/features/handover/look-back-unseen";
+import { UNSEEN_ENTRY_MARK, unseenEntries, unseenLine, unseenMarks, type LookBackState } from "@/features/handover/look-back-unseen";
 import { QUALIFICATION_NOT_RECORDED_TEXT } from "@/features/field/authorship";
 import { PartNotLoadedBox } from "@/components/feedback/PartNotLoaded";
 
@@ -65,11 +65,15 @@ function SinceLastList({ visitId, block, visitStatus, onShown, known }: {
   // LOOK-BACK-UNSEEN: what she opened after the start on this page. It is on her screen, so the line goes at once; the
   // record follows the answer of the report as before (a lost answer brings the line back after a reload: the safe side).
   const [openedAfter, setOpenedAfter] = useState<ReadonlySet<string>>(() => new Set());
+  // LOOK-BACK-UNSEEN-F1 (UXR-504): what the line counted when she opened the list; those entries carry the mark.
+  const [marked, setMarked] = useState<ReadonlySet<string>>(() => new Set());
+  const unseenNow = useRef<readonly string[]>([]);
   const shown = () => {
     if (!details.current?.open) return;
     const ids = key === "" ? [] : key.split("\n");
     if (beforeStart) onShown(ids);
     else if (afterStart) {
+      setMarked((prev) => unseenMarks(prev, unseenNow.current));
       setOpenedAfter((prev) => (ids.every((id) => prev.has(id)) ? prev : new Set([...prev, ...ids])));
     }
     if (afterStart && reported.current !== key) {
@@ -79,14 +83,6 @@ function SinceLastList({ visitId, block, visitStatus, onShown, known }: {
       });
     }
   };
-  const shownRef = useRef(shown);
-  useEffect(() => {
-    shownRef.current = shown;
-  });
-  // A list that changes while the section is open is on the screen as well.
-  useEffect(() => {
-    shownRef.current();
-  }, [key, visitStatus]);
   const count = block.entries.length;
   // Only after a start of hers (or when the record could not be read: then she is told rather than not). Before the start
   // the section is open and the start itself records what stood on her screen.
@@ -95,6 +91,18 @@ function SinceLastList({ visitId, block, visitStatus, onShown, known }: {
         known.atStart?.state ?? "unknown")
     : [];
   const line = unseenLine(unseen.length);
+  // Declared before the effect below, so a list change reads the count of this render.
+  useEffect(() => {
+    unseenNow.current = unseen;
+  });
+  const shownRef = useRef(shown);
+  useEffect(() => {
+    shownRef.current = shown;
+  });
+  // A list that changes while the section is open is on the screen as well.
+  useEffect(() => {
+    shownRef.current();
+  }, [key, visitStatus]);
   return (
     <details
       ref={details}
@@ -121,6 +129,11 @@ function SinceLastList({ visitId, block, visitStatus, onShown, known }: {
             const source = sourceText(entry.sourceVisitDate, entry.sourceVisitStart);
             return (
               <li key={entry.id} data-kind={entry.kind} className="border-t border-amber-900/10 pt-2 first:border-t-0 first:pt-0">
+                {marked.has(entry.id) && (
+                  <p data-testid="since-last-unseen-mark" className="text-xs font-semibold text-amber-950">
+                    <span className="rounded border border-amber-900 px-1.5 py-0.5">{UNSEEN_ENTRY_MARK}</span>
+                  </p>
+                )}
                 {entry.missed && <p data-testid="since-last-missed" className="text-xs font-semibold text-amber-900">{MISSED_ENTRY_TEXT}</p>}
                 <p className="font-semibold">{ENTRY_TITLE[entry.kind] ?? entry.kind}</p>
                 {entryLines(entry.kind, entry.detail).map((line, i) => (

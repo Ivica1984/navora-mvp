@@ -17,6 +17,7 @@ import {
   type SignalRow,
 } from "@/features/signals/rules";
 import {
+  AGAIN_LINE_CLASS,
   SIGNAL_NOT_CURRENT_LABEL,
   SIGNALS_CURRENT_AGAIN_TEXT,
   SIGNALS_RETRY_LABEL,
@@ -160,8 +161,10 @@ export default function SignalBanner({ initial, onRows, after = null }: { initia
       {SIGNALS_RETRY_LABEL}
     </button>
   );
+  // UXR-498 (TEAM-FOLLOWUPS): a key per failed retry re-mounts the line, so a second failure in the same minute (same
+  // hh:mm text) is a new node inside the alert and is announced again instead of an unchanged DOM.
   const retryFailed = held.retryFailedAt !== null && (
-    <span data-testid="safety-signals-retry-failed" className="basis-full font-normal">
+    <span key={held.retryFailedAt} data-testid="safety-signals-retry-failed" className="basis-full font-normal">
       {signalsRetryFailedText(held.retryFailedAt)}
     </span>
   );
@@ -178,12 +181,14 @@ export default function SignalBanner({ initial, onRows, after = null }: { initia
       {retryFailed}
     </div>
   ));
+  // SIGNAL-AGAIN-STYLE (UXR-509, TEAM-FOLLOWUPS): the line is neutral (stone border, secondary text), never the green
+  // `success` style: inside the safety area green could read as «all clear», which the words do not say (K4).
   // UXR-505: in the notice's place (same child index, so `after` keeps its element). Focused once; it goes when her focus
   // leaves it (not when the whole window loses focus: then the element is still the active one).
   const againLine = showAgain && (
     <div key="again" ref={againEl} role="status" tabIndex={-1} data-testid="safety-signals-current-again"
          onBlur={(e) => { if (document.activeElement !== e.currentTarget) setCurrentAgain(false); }}
-         className="rounded-xl border-l-4 border-emerald-700 bg-emerald-50 p-3 font-semibold text-emerald-900 focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-emerald-800">
+         className={AGAIN_LINE_CLASS}>
       {SIGNALS_CURRENT_AGAIN_TEXT}
     </div>
   );

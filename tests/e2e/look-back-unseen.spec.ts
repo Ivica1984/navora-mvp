@@ -110,9 +110,13 @@ async function startAfter(page: Page, s: Slot, before: () => void, arrived: stri
   await card.getByRole("button", { name: "Einsatz starten" }).click();
   await expect(card.getByTestId("visit-status")).toHaveText("Gestartet");
   await expect(section).not.toHaveAttribute("open", "");
+  // LOOK-BACK-UNSEEN-F1 (UXR-503): where «Einsatz abschliessen» stood before the later note arrived, if it had not yet.
+  const doneBefore = (await section.getByText(ANY_LINE).count()) === 0
+    ? await card.getByRole("button", { name: "Einsatz abschliessen" }).boundingBox()
+    : null;
   // The next read after the start brings the later note into the closed section (text is in the DOM while closed).
   await expect(section).toContainText(arrived);
-  return { card, section };
+  return { card, section, doneBefore };
 }
 
 test.describe("LOOK-BACK-UNSEEN: after the start the closed section says what was not on her screen (390 px)", () => {
@@ -120,10 +124,25 @@ test.describe("LOOK-BACK-UNSEEN: after the start the closed section says what wa
 
   test("AUT-406 / UXR-479 [red]: a colleague's note added after loading is named under the closed title; only her tap counts", async ({ page }) => {
     const s = SLOTS.added;
-    const { section } = await startAfter(page, s, () => note(s, laterNote(s.k), COLLEAGUE_ID, "Synthetisch: LBU1 kam später"), "Synthetisch: LBU1 kam später");
+    const { section, doneBefore } = await startAfter(page, s, () => note(s, laterNote(s.k), COLLEAGUE_ID, "Synthetisch: LBU1 kam später"), "Synthetisch: LBU1 kam später");
     expect(recorded(s, laterNote(s.k)), "[control] the start did not record the later note").toBe(false);
     const line = section.getByText(ONE_LINE);
     await expect(line, "[red] the line stands under the closed title").toBeVisible();
+    // LOOK-BACK-UNSEEN-F1 (UXR-503, TEAM-FOLLOWUPS): when the line arrived by a later read, it moved the controls down.
+    // Name what now stands under her finger at the old place of «Einsatz abschliessen»; it must not be another button
+    // that writes (then space would have to be reserved). Recorded as an annotation for the `uxa` gate.
+    if (doneBefore) {
+      const x = doneBefore.x + doneBefore.width / 2;
+      const y = doneBefore.y + doneBefore.height / 2;
+      const under = await page.evaluate(([px, py]) => {
+        const el = document.elementFromPoint(px, py)?.closest("button, a, summary, input, select, textarea");
+        return el ? { tag: el.tagName.toLowerCase(), name: (el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 80) } : null;
+      }, [x, y] as const);
+      const movedBy = ((await cardOf(page, s).getByRole("button", { name: "Einsatz abschliessen" }).boundingBox())?.y ?? doneBefore.y) - doneBefore.y;
+      test.info().annotations.push({ type: "UXR-503", description: `moved by ${Math.round(movedBy)} px; under the old place: ${under ? `${under.tag} «${under.name}»` : "no control"}` });
+      const writesInOneTap = under?.tag === "button" && under.name !== "Einsatz abschliessen";
+      expect(writesInOneTap, `UXR-503: another button under her finger: ${JSON.stringify(under)}`).toBe(false);
+    }
     // The buttons of the running visit come with the line in the same render, and nothing moves them after it.
     const done = cardOf(page, s).getByRole("button", { name: "Einsatz abschliessen" });
     const first = await done.boundingBox();

@@ -11,3 +11,14 @@ export function caseClosedLine(caseClosedOn: unknown, status: string | null | un
   if (!OPEN.has(status ?? "")) return null;
   return `Fall abgeschlossen am ${caseClosedOn.split("-").reverse().join(".")}`;
 }
+
+/**
+ * CASE-CLOSED-WORDS (UXR-500; TEAM-FOLLOWUPS): the next step under the closing line, only where the card offers
+ * «Einsatz absagen» (never on a take visit, BK-7, or a started visit). Recording stays possible as before.
+ * Words PROPOSED by `uxa`; `cra` decides whether the step belongs on the line (also after a death).
+ */
+export const CASE_CLOSED_NEXT_STEP = "Hat dieser Einsatz nicht stattgefunden, sage ihn unter «Mehr» → «Einsatz absagen» ab.";
+
+export function caseClosedNextStep(line: string | null, cancelOffered: boolean): string | null {
+  return line && cancelOffered ? CASE_CLOSED_NEXT_STEP : null;
+}

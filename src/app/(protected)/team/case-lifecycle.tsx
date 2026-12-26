@@ -197,9 +197,15 @@ function ClosedCase({ item, unavailable }: { item: CaseLifecycle; unavailable: b
       {!open ? (
         <button type="button" onClick={() => setOpen(true)} disabled={guard.blocked} aria-describedby={guard.describedBy} className="mt-1 min-h-11 px-1 font-semibold underline underline-offset-4 disabled:opacity-60">Wiedereröffnen</button>
       ) : (
-        <form action={async (f) => {
+        // REOPEN-FORM-KEEP (TEAM-FOLLOWUPS): onSubmit, not a function `action`: React resets a form after its action
+        // returns, so after a refusal her «Begründung» was gone (same fault as UXR-473). Now a refusal keeps it.
+        <form method="post" onSubmit={async (e) => {
+          e.preventDefault();
+          const f = new FormData(e.currentTarget);
           if (guard.blocked) return; // AUT-363: the stored act is not shown yet; nothing is sent again
+          if (pending) return; // REOPEN-FORM-KEEP: a second submit while the first runs sends nothing
           setPending(true);
+          setError(null);
           const tap = guard.tap();
           const result = await reopenCase({ caseId: item.case_id, reason: String(f.get("reason") ?? ""), idempotencyKey: crypto.randomUUID() });
           setPending(false);

@@ -12,7 +12,7 @@ import { UnsentForm, useUnsent } from "@/lib/ui/unsent-text";
  * CSR1 / CGR-25: the one decision that ends the signal of a visit ended as not completed. Used on /field, /team and
  * /operations (team members and coordination roles; the database checks who may). PROVISIONAL until D-31.
  */
-export default function InterruptionFollowupForm({ visitId, label = "Entscheid erfassen", place = "followup", kept = false, onTyped }: {
+export default function InterruptionFollowupForm({ visitId, label = "Entscheid erfassen", place = "followup", kept = false, onTyped, onSending }: {
   visitId: string; label?: string;
   /** FIELD-TEXT-KEEP: /field offers this form at two places of one visit; unsent text comes back to its own. */
   place?: string;
@@ -20,6 +20,8 @@ export default function InterruptionFollowupForm({ visitId, label = "Entscheid e
   kept?: boolean;
   /** FIELD-DEGRADE-1-F1: whether she has typed in this form (`useKeptRows`). */
   onTyped?: (on: boolean) => void;
+  /** KEPT-ROW-GONE: her save is on its way (on) or answered (off), so her own save never reads as «someone else». */
+  onSending?: (on: boolean) => void;
 }) {
   const unsent = useUnsent();
   const [open, setOpen] = useState(() => unsent.held(place) !== null);
@@ -40,12 +42,21 @@ export default function InterruptionFollowupForm({ visitId, label = "Entscheid e
     setPending(true);
     setError(null);
     const tap = guard.tap();
-    const result = await unsent.send(place, () => recordInterruptionFollowup({ visitId, decision, note, idempotencyKey: crypto.randomUUID() }));
-    setPending(false);
-    if (!result.ok) return setError(result.error ?? "Konnte nicht gespeichert werden.");
+    onSending?.(true);
+    let result: Awaited<ReturnType<typeof recordInterruptionFollowup>>;
+    try {
+      result = await unsent.send(place, () => recordInterruptionFollowup({ visitId, decision, note, idempotencyKey: crypto.randomUUID() }));
+    } finally {
+      setPending(false);
+    }
+    if (!result.ok) {
+      onSending?.(false);
+      return setError(result.error ?? "Konnte nicht gespeichert werden.");
+    }
     guard.committed(tap, WRITE_ACT.interruptionFollowup);
     setOpen(false);
     onTyped?.(false);
+    onSending?.(false);
   }
 
   if (!open) {
@@ -60,7 +71,10 @@ export default function InterruptionFollowupForm({ visitId, label = "Entscheid e
     );
   }
   return (
-    <UnsentForm place={place} field="Notiz zum Entscheid" action={submit} onTyped={onTyped} aria-label="Entscheid zur noch fälligen Pflege" className="grid gap-2 text-sm">
+    // FOLLOWUP-FORM-RESET (TEAM-FOLLOWUPS): onSubmit, not a function `action`. React reset the form after its action
+    // returned, so after a refusal (or a missing note) the chosen decision and her note were gone from the screen.
+    <UnsentForm place={place} field="Notiz zum Entscheid" method="post"
+      onSubmit={(e) => { e.preventDefault(); if (!pending) void submit(new FormData(e.currentTarget)); }} onTyped={onTyped} aria-label="Entscheid zur noch fälligen Pflege" className="grid gap-2 text-sm">
       {kept && <p id={keptId} data-testid="form-kept" className="font-semibold text-amber-900">{FORM_KEPT}</p>}
       <p className="text-xs text-amber-900">{FOLLOWUP_NOTICE}</p>
       <label className="grid gap-1">

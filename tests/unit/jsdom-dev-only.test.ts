@@ -41,6 +41,15 @@ describe("jsdom stays a pinned test-only dependency (ADR-286)", () => {
     for (const f of named) expect(readFileSync(f, "utf8").split("\n")[0], f).toBe("// @vitest-environment jsdom");
     expect(named.map((f) => f.slice(ROOT.length + 1))).toEqual([
       "tests/unit/signal-retry-focus.test.ts",
+      // TEAM-FOLLOWUPS (founder order #3011): component tests of the follow-ups, each named in its first line (ADR-286).
+      "tests/unit/team-followups-followup-form.test.ts",
+      "tests/unit/team-followups-form-keep.test.ts",
+      "tests/unit/team-followups-kept-alert.test.ts",
+      "tests/unit/team-followups-kept-row-gone.test.ts",
+      "tests/unit/team-followups-look-back-mark.test.ts",
+      "tests/unit/team-followups-saved-said-f1.test.ts",
+      "tests/unit/team-followups-signal.test.ts",
+      "tests/unit/team-followups-signed-out-words.test.ts",
       "tests/unit/uxr-505-recovered-focus.test.ts", // UXR-505 (per file, as ADR-286)
     ]);
   });

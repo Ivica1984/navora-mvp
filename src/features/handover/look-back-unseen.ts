@@ -58,3 +58,19 @@ export function keptAtStart(answer: { ok: boolean } | null | undefined, sent: Se
   if (!sent) return { state: "unknown", seen: new Set() };
   return { state: sent.state, seen: new Set(sent.state === "loaded" ? sent.seen : []) };
 }
+
+/**
+ * LOOK-BACK-UNSEEN-F1 (UXR-504; TEAM-FOLLOWUPS): the short text mark on each counted entry in the opened list, so she
+ * finds them without searching. A word, not only a colour (§8); nothing is re-ordered or filtered. Words PROPOSED by
+ * `uxa`, `cra` confirms.
+ */
+export const UNSEEN_ENTRY_MARK = "Vorher nicht zu sehen";
+
+/**
+ * Pure: the entries to mark. `marked` holds what was counted when she opened the list (opening empties the count at
+ * once, so the mark keeps what the line had counted); `unseen` is what counts now. The mark stays for this page.
+ */
+export function unseenMarks(marked: ReadonlySet<string>, unseen: readonly string[]): ReadonlySet<string> {
+  if (unseen.every((id) => marked.has(id))) return marked;
+  return new Set([...marked, ...unseen]);
+}
