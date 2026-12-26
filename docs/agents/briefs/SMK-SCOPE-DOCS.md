@@ -35,6 +35,14 @@ Direct care time, continuity, income, autonomy: unchanged (no product behaviour)
 
 | Criterion | Result | Evidence |
 |---|---|---|
-| | | |
+| Ready report FE-105/FE-095 on a stable head, six check runs green | met | [ready report](https://github.com/Ivica1984/navora-mvp/pull/3005) on `1655561c`, 12:59; check runs `app`, `db`, `e2e`, `ui-screenshots`, `staging` dry run, `codeql` all `success` (API, 14:4x) |
+| Rules 1 to 4, P2 (carried red stays red, never `full=yes`) | met per gate | [`aia-gate: #3005 1655561c clear`](https://github.com/Ivica1984/navora-mvp/pull/3005), 14:17 (questions 1 to 3 answered yes / acceptable); unit file `tests/unit/smk-scope-docs.test.ts` in the green `app` job |
+| `.github/` change weakens no check | met | diff only adds 26 lines (job `covered`: `contents: read`, no secret, no `continue-on-error`, 5 min) |
+| No migration, no personal data | met | five files; no `supabase/` file |
+| P3 (problem still held on current code) | met | `eng` P3 comment on #3005 (three clicks of the same code this morning) |
+| P4 / rule 1 in a real morning window | OPEN | first docs-only merge inside a 06:00 to 13:00 window after `9e608b9e`; `eng` reports `covered=<run id>` or a full click |
+| `ci` on merge commit `9e608b9e`; `ci-repeat` 10/10 | `ci` met, `ci-repeat` OPEN | acceptance after the P4 proof |
+
+**PO status 2026-12-26 14:39: merged, not accepted** (merge commit `9e608b9e`, head `1655561c`, [record](https://github.com/Ivica1984/navora-mvp/pull/3005#issuecomment-8094417708)). Follow-up named, not placed: AUT-457 (a) (low). The hand-kept merge hours (AUT-429) stay until the first window proof; dropping them is `po`'s decision then (P4).
 
 `po` runs no test locally; evidence is read from CI job logs.
