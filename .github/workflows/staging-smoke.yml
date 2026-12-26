@@ -164,6 +164,9 @@ jobs:
     outputs:
       run: ${{ steps.scope.outputs.run }}
       hours: ${{ steps.scope.outputs.hours }}   # SMK-MORNING: open | closed
+      covered: ${{ steps.scope.outputs.covered }}                   # SMK-SCOPE-DOCS: run id, or empty
+      covered_sha: ${{ steps.scope.outputs.covered_sha }}
+      covered_verdict: ${{ steps.scope.outputs.covered_verdict }}   # green | red
     steps:
       - uses: actions/checkout@v5
         with:
@@ -465,3 +468,26 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/staging-smoke-hours.mjs closed
+
+  # SMK-SCOPE-DOCS (brief docs/agents/briefs/SMK-SCOPE-DOCS.md, approved by `po` 2026-12-26 09:39 with P1 to P4): a
+  # docs-only merge in the morning window whose app code was already clicked in that window starts no second click-path
+  # run (scripts/staging-smoke-scope.mjs, pickCovered; any doubt clicks as today). This job repeats the verdict of that
+  # earlier run in its own words: green only if every path ran green there, red if its click paths were red (exit 1).
+  # It never claims full=yes for this commit and is no evidence of its own (P4). It holds no secret and writes no
+  # comment (the covered run already reported its red). Its name must not start with «staging smoke».
+  covered:
+    name: click paths already ran this window on the same code
+    needs: [scope]
+    if: needs.scope.outputs.covered != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - name: Verdict of the run that clicked this app code
+        env:
+          COVERED_RUN: ${{ needs.scope.outputs.covered }}
+          COVERED_SHA: ${{ needs.scope.outputs.covered_sha }}
+          COVERED_VERDICT: ${{ needs.scope.outputs.covered_verdict }}
+        run: node scripts/staging-smoke-scope.mjs covered
