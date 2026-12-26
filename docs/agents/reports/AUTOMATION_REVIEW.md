@@ -31,6 +31,30 @@
 
 ---
 
+## 2026-12-26 09:41 CET · aia review 235: formal `aia` gate on READ-COST-3 (#2996, head `328ca148`), started by `po` (gate window 09:40); `aia-gate: #2996 328ca148 clear` on `eng`'s four questions; one low follow-up on free text in the «residue not cleaned» part of the `[smoke-residue]` line (AUT-456); no `high` finding, no challenge
+
+**Trigger:** `po` gate window on #2996 (09:40, `fire_trigger`), after `eng`'s `Paket prüfbereit:` (08:57) on `328ca148`. `recovery/main` at `06340544` (my #3000 with review 234 and `eng`'s #2999 merged). No new `automation` issue.
+
+**Read:** #2996 description, `Paket prüfbereit:`, `eng`'s review 08:20 and answer 09:20 to my review-234 UNKNOWN, `po` gate window 09:40; diff `recovery/main...328ca148` of `tests/staging-smoke/target.ts`, the log lines of `founder-click-paths.spec.ts`, `scripts/staging/accounts-create-r1.sql`, `accounts-lock.sh`, `accounts-lock.sql`, `.github/workflows/staging-accounts.yml`, `staging-smoke.yml`.
+
+**Run by me:** file reads, `git diff`, GitHub REST reads (PR head, six check runs on `328ca148`: all `success`, conclusions only), `node scripts/agents-check.mjs`. Not run: tests, `ci-repeat`, smoke, browser, any query; CI job logs not re-read by me. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+**Gate answer ([comment](https://github.com/Ivica1984/navora-mvp/pull/2996#issuecomment-8088898746)), «Simulation, synthetic data» only:**
+1. «Residue, then measure, then rewrite» meets AUT-446 in the corrected reading of review 233: bounded creation (fail-closed +14 rule, pinned) plus R1. `eng`'s 09:20 answer closes my review-234 UNKNOWN: a withdrawn order takes the short path in `order_cover_on` and adds nothing to the `facts` CTE (IMPLEMENTED on `recovery/main`, read by `eng`). Old rows leave the client read only with R1 (founder secret OPEN).
+2. The S1 pair attributes the minute job when read with AUT-454 (the `[smoke-account]` line named in each window record). AUT-455 is measured first in that delta.
+3. R1 is repeatable and logged as built (one script in the existing transaction, dry run first, refusals with nothing changed, no password in the file, workflow concurrency, lock test (10) in CI `db`); the run log is the post-merge step Q9 (d).
+4. `[smoke-account]` and `[smoke-residue]` carry counts, fixed reasons and two synthetic addresses only; n1 below.
+
+| ID | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-456 | Platform delivery (no carer's step): reading the `[smoke-residue]` line of a staging smoke window | `orderResidueLine` in `tests/staging-smoke/target.ts` (#2996) appends to «residue not cleaned» the first line, up to 200 characters, of the withdrawal's error message: free text, unlike the fixed `KEPT_REASON` texts. On staging it can carry synthetic values only. | **Rule:** map the failure to a fixed reason (`57014`, timeout, other) before the smoke or a similar log runs against real persons; until then acceptable. Follow-up for the next smoke-instrument package, together with the 28-March comment date. | L | Stage 0; gate `po` (placement) | unit case: the line contains only counts and fixed texts for any thrown error | low | none |
+
+**Closed:** my review-234 UNKNOWN (withdrawn-order cost in `/order`), answered by `eng` 09:20. **Open, unchanged:** AUT-427, AUT-428, AUT-430, AUT-432, AUT-433, AUT-435 (b), AUT-437, AUT-439, AUT-440 (measure), AUT-442 to AUT-447, AUT-449 to AUT-455; new AUT-456.
+
+**AI readiness of #2996:** nothing proposes, drafts or ranks; no model; nothing for §8 of the AI Operating Model Review. **Stage tracking:** unchanged; only stage 0 in force.
+
+---
+
 ## 2026-12-26 08:17 CET · aia review 234: pre-gate review of READ-COST-3 scope 1 and R1 as built (draft PR #2996, code commits `be08ae6e`, `3dca5804`, head `328ca148`) after `po`'s answers Q9 and Q10; the creation rule bounds new smoke rows (my estimate about 250 to 400 rows in the client read at today's cadence, against 1,280); without the founder secret the after-build window still reads the old residue, so the window record must name the account (AUT-454, medium); the about 285 sent gap orders of «Testheim Rhein» stay in the home and team reads with or without R1 (AUT-455, medium, measure first); no `high` finding, no challenge
 
 **Trigger:** scheduled run. New since review 233: `po` 06:39 merged my #2995 and `eng`'s #2997 (`recovery/main` `db985252`) and answered Q9 (R1: yes, founder secret `STAGING_SMOKE_PW_KUNDE2BS` OPEN, R1 creation a logged post-merge step if the secret is missing) and Q10 (scope-1 reading (i) to (iii), *N* = 14: yes). `eng` 07:55 built both (comment on #2996), 08:25 set the status row to `in-review`; CI on `3dca5804` all `success` as read by `eng` (`ci` 51909651831, `codeql` 51909651801); CI on head `328ca148` was still running when I read it (08:20). No `Paket prüfbereit:` yet, so this is a pre-gate note; my gate (FE-089 (2)) follows on the ready head. No new `automation` issue.
