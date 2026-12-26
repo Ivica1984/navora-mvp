@@ -90,6 +90,8 @@ import VisitLifecycle from "./visit-lifecycle";
 import CardHead, { CARD_BADGE_CLASS } from "@/components/layout/CardHead";
 import InterruptionFollowupForm from "@/components/lifecycle/InterruptionFollowupForm";
 import { useKeptRows } from "@/lib/ui/kept-rows";
+import { keptRowGoneLine } from "@/features/field/kept-row-gone";
+import { UNSENT_DISMISS_LABEL } from "@/features/field/unsent-text";
 import FieldNotLoaded from "./field-not-loaded";
 import { PartNotLoadedBox } from "@/components/feedback/PartNotLoaded";
 import { SAFETY_ALERTS_HINT, SAFETY_ALERTS_NOT_LOADED, type FieldMissing } from "@/features/field/not-loaded";
@@ -377,6 +379,20 @@ export default function FieldClient({ day, person, renderedAt, isToday, today: t
             ))}
           </ol>
         )}
+        {followups.gone.length > 0 && (
+          // KEPT-ROW-GONE (UXR-497, CGR-407): her decision row was settled by someone else while she typed; the line
+          // stands where the list is and stays until she dismisses it. Never her text.
+          <div role="alert" data-testid="kept-row-gone" className="mb-4 grid gap-2 rounded-xl border border-amber-800 bg-amber-50 p-3 text-sm font-semibold text-stone-900">
+            {followups.gone.map((a) => (
+              <div key={a.exception_key} className="grid gap-2">
+                <p>{keptRowGoneLine("Notiz zum Entscheid", `${a.client_name ?? "Klient:in"} · ${a.detail ?? ""}`)}</p>
+                <button type="button" onClick={() => followups.dismiss(a.exception_key)} className="min-h-11 rounded-lg border border-stone-400 bg-white font-semibold">
+                  {UNSENT_DISMISS_LABEL}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
         {followups.rows.length > 0 && (
           // CSR1 / CGR-25: an interrupted visit keeps a signal until a person decides about the care still due.
           // FIELD-DEGRADE-1-F1: while the list cannot be read only the rows with her text stay; the heading has no number
@@ -389,7 +405,7 @@ export default function FieldClient({ day, person, renderedAt, isToday, today: t
                   <p>{a.client_name ?? "Klient:in"} · {a.detail} · {a.team_name}</p>
                   <UnsentTextVisit visit={a.visit_id} when={a.detail ?? ""}>
                     <InterruptionFollowupForm visitId={a.visit_id} place="followup-list" kept={followups.missing}
-                      onTyped={(on) => followups.typed(a.exception_key, on)} />
+                      onTyped={(on) => followups.typed(a.exception_key, on)} onSending={(on) => followups.sending(a.exception_key, on)} />
                   </UnsentTextVisit>
                 </li>
               ))}
