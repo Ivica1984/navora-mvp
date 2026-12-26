@@ -45,6 +45,12 @@ More direct care time: her day list at the door instead of a timeout (shown on s
 
 | Criterion | Result | Evidence |
 |---|---|---|
-| | | |
+| Ready report in FE-105/FE-095 format on a stable head, six check runs green | met | [`Paket prüfbereit:`](https://github.com/Ivica1984/navora-mvp/pull/2996#issuecomment-8088121674) 2026-12-26 08:57, head `328ca148`; `ci` 51914476255 (app, db, e2e, ui-screenshots, staging dry run) and `codeql` `success` (conclusions read by `po`) |
+| Scope 3 (D): plan reads the facts once per call, cells unchanged | met for the gate | migration `20261021000247`; pgTAP 255 E1/E2, 147, 157, 234 in `db` 160507056451; [`cra-gate` clear](https://github.com/Ivica1984/navora-mvp/pull/2996#issuecomment-8088927127) question 1 |
+| CGR-415 test: her alert on the page within the limit + 10 s while a later read is held | test element met; measure OPEN | `read-cost-3-alert-first.spec.ts` in `e2e` 160507056510; p95/max figures from the first loaded window (`cra` question 4) |
+| Scope 1 (Q10): every created order within N = 14 days, path 6 +8..+14 withdrawn in `afterEach`, `[smoke-residue]` lines | met as built | unit `read-cost-3-smoke-window.test.ts`; [`aia-gate` clear](https://github.com/Ivica1984/navora-mvp/pull/2996#issuecomment-8088898746) questions 1 and 4; path 6 acceptable for the simulation (`cra` question 3) |
+| R1 (Q9): one script through `staging-accounts`, secret-gated, nothing deleted, logged | built; run OPEN | `scripts/staging/accounts-create-r1.sql`, lock test (10) in `db`; founder secret `STAGING_SMOKE_PW_KUNDE2BS` not set, R1 run is a logged post-merge step; coverage proof on the fresh home CGR-419 |
+| Merge | merged, not accepted | `1d8ba3f0` (2026-12-26 09:4x, [record](https://github.com/Ivica1984/navora-mvp/pull/2996#issuecomment-8088940032)); push `ci` 51923507404 `success`; `staging` job 160549046668 applied `20261021000247` to `navora-staging` (log read by `po`) |
+| S1 pair, Q6 load line, Q8 `start_visit` refusals, bound (Q4) | OPEN | first working-day click-path window after the merge; inputs to the TEAM hand-over, not merge conditions |
 
 `po` runs no test locally; evidence is read from CI job logs.
