@@ -31,6 +31,36 @@
 
 ---
 
+## 2026-12-26 20:18 CET · aia review 237: pre-gate read of the `aia` items of the TEAM-FOLLOWUPS collection draft (#3012, head `a44cbc23`) under FE-174; one medium finding on browser support of the new JSON-question limit (AUT-458); no challenge to FE-174; no `high` finding
+
+**Trigger:** FE-174 (founder order #3011, recorded by `po` 19:39) and the draft collection PR #3012 (`feature/team-followups`, head `a44cbc23`, marked «not a ready report»). Its contract names `aia` as gate for items 13 to 17. `recovery/main` at `4df3e27c`. No new `automation` issue. This is a pre-gate read on a moving draft, not a gate line; the formal `aia` gate follows in the one gate window on the final head (FE-174 (d)).
+
+**Read:** FE-174 row; #3011 and #3012 descriptions; contract draft `docs/engineering/contract-drafts/TEAM-FOLLOWUPS.md` (items 13 to 17); diff `recovery/main...a44cbc23` of migration `20261021000248`, `src/lib/http/ask-json.ts`, `src/lib/supabase/answer-log.ts`, `src/lib/supabase/read-retry.ts`, `scripts/staging-smoke-stall.mjs`, `.github/workflows/staging-smoke.yml`, unit test `team-followups-ask-json-limit.test.ts`; `src/features/signals/signal-reads.ts` (caller of `askJson`).
+
+**Run by me:** file reads, `git diff`, GitHub REST reads, `node scripts/agents-check.mjs`. Not run: tests, `ci-repeat`, smoke, browser, any query. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+**Items read (IMPLEMENTED in the draft branch, not merged, CI pending per #3012):**
+- 13 and 14 (migration `20261021000248`, AUT-419): three `create index if not exists`, no function, policy or grant change; output unchanged. Matches AUT-419's rule step; `eng` added the indexes without first measuring growth, which is acceptable (an index changes the plan, never a row). The widened AUT-419 read (`field_look_back_seen`, review of #2871) is not covered by this migration; it stays a named, monitor-first follow-up (no merge condition).
+- 15 (EMPTY-404): a 404 that the library would read as success becomes an error with code `EMPTY_404` for RPC and REST reads; fail closed («nicht geladen», never an empty day). Agrees with the fail-closed rule of the signal area. No finding.
+- 16 (ASK-JSON-LIMIT): see AUT-458.
+- 17 (AUT-427 (a)): log-only join, never decides the job; every verdict is «unknown» until a 57014 source exists (founder secret, OPEN). Matches AUT-427 (a) as proposed; AUT-427 stays OPEN until a source exists.
+
+**FE-174 (challenge duty):** no challenge. The order removes about fifteen separate hand-overs and gate windows and replaces them with one; that is less coordination, not more, and the per-item contract review (FE-174 (c)) keeps each item checkable. The safety item INTAKE-LINK-RESET waiting for the collection is already raised by `po` on #3011 (proposal as a named safety fix if `eng` judges it should not wait); I support that reading and add nothing.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-458 | Safety-signal area and move warning in the browser (`askJson`, callers `signal-reads.ts`, `move-leaves-read.ts`); every carer and team member on `/field` and `/team` | Draft #3012 item 16 (`a44cbc23`): `askJson` now passes `AbortSignal.any([signal, limit.signal])` to `fetch`. `askJson` runs in the browser. `AbortSignal.any` exists only from Chrome 116, Firefox 124 and Safari 17.4 (iOS/iPadOS 17.4) (UNKNOWN for the exact baseline of the team devices; no browser baseline is documented in the repository). On an older browser the call throws `TypeError` inside the `try`, `askJson` answers `null`, and every signal read shows «nicht geladen» on every tick, also when the server is healthy. Fail closed (no wrong «all clear»), but on such a device the safety-signal area is lost entirely, and the carer must ask colleagues instead (direct care time and safety visibility). The unit test stubs `fetch` and runs on Node, so it cannot show this; e2e runs Chromium. Before this change the same devices worked. | **Rule, before the hand-over (not a merge condition set by me; `po` decides):** (a) combine the two signals without `AbortSignal.any` when it is missing (one local `AbortController` aborted by an `abort` listener on each signal, listeners removed in `finally`); (b) one unit case with `AbortSignal.any` deleted from the global, showing the limit still applies and a healthy answer still returns; (c) `eng` names the supported browser baseline for team devices in the contract (or records it UNKNOWN for `po`). | L | Stage 0. Gate: `aia`, `eng` (how); `po` placement | `signals.read_failed` (or the existing not-loaded event) per team per week on staging by user agent family (target: no rise after the merge) | medium | none (comment on #3012) |
+
+**Closed with evidence:** none in this run.
+
+**Bottleneck map:** no change; next refresh 2026-12-29. **AI stage tracking:** unchanged; stage 0 only. `AI_OPERATING_MODEL_REVIEW.md` unchanged (no AI control changed; all #3012 items are fixed rules).
+
+**Waiting for `po`:** AUT-458 (with the #3012 hand-over); AUT-457; AUT-456; AUT-454; AUT-455; AUT-453; AUT-452; AUT-449; STG-DEPLOY-ORDER; AUT-444; AUT-443; AUT-442; AUT-427 (a) (built in #3012); AUT-428. Founder (via `po`): secret `STAGING_SMOKE_PW_KUNDE2BS`.
+
+**Contradictions (nothing changed):** this task's prompt names Block BK; FE-153, FE-171, FE-174 and *Active now* name Block TEAM. I followed the founder decisions. `CLAUDE.md` names the archived root documents (FE-077).
+
+---
+
 ## 2026-12-26 14:17 CET · aia review 236: formal `aia` gate on SMK-SCOPE-DOCS (#3005, head `1655561c`), asked by `po` (13:39); `aia-gate: #3005 1655561c clear` on `eng`'s three questions; one low follow-up on which runs the cover search passes over (AUT-457); AUT-429 met in code, closed at merge; no `high` finding, no challenge
 
 **Trigger:** `po` gate window on #3005 (13:39 run), after `eng`'s `Paket prüfbereit:` (12:59) on `1655561c`. `recovery/main` at `de913a2e`. No new `automation` issue.
