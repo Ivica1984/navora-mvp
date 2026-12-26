@@ -1,0 +1,13 @@
+// virtual: src/lib/fixture/load.ts
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+async function inner() {
+  const client = await createSupabaseServerClient();
+  return client.rpc("fixture_read");
+}
+
+// Reads two calls deep, with no session check of its own.
+export async function loadUnchecked(): Promise<unknown[]> {
+  const { data } = await inner();
+  return (data as unknown[]) ?? [];
+}
