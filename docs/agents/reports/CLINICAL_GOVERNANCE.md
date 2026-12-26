@@ -16,6 +16,62 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-26 09:42 CET: gate on **#2996** READ-COST-3 (home plan reads the cover facts once per call; smoke creation window N = 14; path 6 near week; R1 fresh smoke client), head `328ca14882fcec864c510af0854e702728b9952a`
+
+Gate start by `po` (BK BUILD PHASE 2 / FE-089; Block TEAM, FE-153, FE-171), 09:4x CET. Contract: `docs/agents/briefs/READ-COST-3.md` (Q1 to Q8, Q9, Q10; FE-173). Gate «Simulation, synthetic data». No `gov/…` PR was open. Nothing pushed to the feature branch. Since my 2026-12-24 16:42 section only #2980 (gated then) changed code on `recovery/main`; the rest were docs and review PRs.
+
+### What I read and checked
+
+**Read:** the diff of `328ca148` against `recovery/main` `db985252`: migration `20261021000247_read_cost_3_institution_plan.sql` (whole file); `public.institution_plan.sql` (diff: two declarations, one read of the facts, one call changed from `private.order_client_state` to `private.order_client_state_on(…, v_ev, v_ver)`); the new `private.institution_plan_cover_facts.sql`; on the head the unchanged bodies of `private.order_client_state`, `private.order_client_state_on`, `private.order_cover_on`, `private.order_member_step_on` and `private.member_qual_rows`; pgTAP `255_read_cost_3_plan_facts_once.test.sql` (whole file); e2e `read-cost-3-alert-first.spec.ts`; the smoke diff of `founder-click-paths.spec.ts` (paths 1, 2, 3, 5, 6, 9, `signIn`, `afterEach`) and `target.ts` (`SMOKE_CREATE_WINDOW_DAYS`, `assertCreateWithinWindow`, `path6Day`, `R1_PATHS`, `usesR1Client`); `scripts/staging/accounts-create-r1.sql`; the ready report (issue comment 8088121674).
+
+**CI on the head** (read by API): six of six check runs `success` (`app` 160507056435, `db` 160507056451, `e2e` 160507056510, `ui-screenshots` 160507056194, `staging` 160519668533 dry run, `codeql` 160507055475); PR mergeable `clean`. **Job logs read by me:** `db` `Files=249, Tests=11110`, `Result: PASS`; `147_bk_c_privacy_criteria … ok`, `234_field_57014d_d2_equality_frozen … ok`, `157_stab1_function_guards` and `255_read_cost_3_plan_facts_once` run in that passing set; 255's diag: «12 order cells … order_cover_on 12, order_member_step_on 8, member_qual_rows 1, qual_matrix_version 1». `e2e` `527 passed`, including `read-cost-3-alert-first.spec.ts:109 ✓ (15.8 s)`. I ran no tests myself. Red-first of E2 on `3d8a9877` is `eng`'s statement; I did not re-run it.
+
+### Answers to the four questions of `eng`
+
+1. **Design D keeps every cell of the home plan the same: yes (IMPLEMENTED on the head; code and test).**
+   - *Same rule:* `order_client_state` is a wrapper of `order_client_state_on(…, null, null)`; the only use of the facts is in `order_member_step_on`: `ev := coalesce(p_ev, private.member_qual_rows(array[p_user_id]))`. Grade, activity and expiry checks then filter `ev` by organisation, user and requirement exactly as before. The contract, absence, visit-overlap, other-take and «Ich kann nicht» steps are untouched (contracts still `null` → read per member).
+   - *Superset:* the cover reads at most one take per order, `released_at is null`, of an order joined through a gap order with `state in ('prepared','sent')`, on a station and shift type of this home, a date in `p_from..p_to`. The helper reads every `member_id` of a live take of a gap order with `institution_id = p_institution_id`, same states and dates. The composite foreign keys `(station_id, institution_id)` and `(shift_type_id, institution_id)` of `institution_gap_orders` (migration 0162, lines 53 and 54) make «station of this home» imply `institution_id` = this home. So every taker the cells read is in the array; a station-scoped reader (HEIM-ACL) only reads fewer cells from the same superset. `member_qual_rows` reads all organisations of those users, as the per-step read did.
+   - *Fail direction if the superset were ever wrong:* a taker missing from a non-null array has no evidence rows → grade step fails (1) → the safety net reads «no longer covered» or «not covered», never «covered». A wrong fact set cannot turn a gap into a falsely staffed cell; the error direction is safe (H-71/H-72 kind of hazard not opened).
+   - *Same snapshot:* both functions are `STABLE`; the facts and the cells are read in one call.
+   - *Test:* pgTAP 255 E1 compares, for every order cell, `cover_state`, `cover_detail` and `latest_cover_at` with the unchanged per-order `private.order_client_state(order, now)` at two clocks (16 and 24 Nov) and two ranges; the fixture reaches `covered`, `no_longer_covered/no_offer_open` (her grade evidence ran out, the case where the handed-in facts decide), `open`, `open/awaiting_acknowledgement`, `withdrawn` and `not_covered/started`. R1 in 255: the viewer reads the same cells; LEAVE1-3 rejects her after her access ended. 234 unchanged and green. G1: security definer, stable, `search_path ''`, `jit off`, EXECUTE `authenticated`/`service_role` only, the helper executable by no app role.
+   - Not tested, by construction equal: a station-lead reading (superset argument above) and a taker with evidence in a second organisation (`member_qual_rows` reads all). No finding; named for completeness.
+2. **R1 keeps the smoke's coverage of her day list, alerts and «Einsatz starten»: yes for this merge; the proof on the fresh home is a post-merge observation (CGR-419, advisory).**
+   - Paths 23 to 26 (team flow: her day list, delegation, absence, «Einsatz starten») are not in `R1_PATHS` (`target.ts` line 127: 1 to 9, 11 to 18) and keep their accounts. The nurse side of paths 1, 2, 3, 5, 9 (`pflegeBs`: take, «Übernommen» card on `/field`, path 3's worked shift and signed report) is unchanged; only the client or home sign-in switches. The smoke diff changes no assertion (residue bookkeeping and the window check only).
+   - Without the founder's secret `STAGING_SMOKE_PW_KUNDE2BS` (OPEN) nothing is created and every path stays on `kundebs.test`, so today's coverage is identical.
+   - With the secret, paths 5, 6 and 9 need station «Rhein 2» with Früh/Spät cells on a home that `accounts-create-r1.sql` creates without stations or staff. The ready report says the paths load the synthetic example on an empty home; I did not see this proven on staging. CGR-419 names the first window evidence.
+3. **Path 6 in +8..+14, offered for seconds, then withdrawn: acceptable for «Simulation, synthetic data».**
+   - The order is offered to matching synthetic teams for the seconds between «Senden» and «Zurückziehen», as it was a year ahead before. The near date does not change what the product does with it. `cover_events` and `pilot_kpis` cover figures read `care_visits`, not `partner_requests`, so the KPI of CGR-418 is not touched. It is the Spät cell (14:30), not a Früh cell of path 5 or the split of path 9, so the nurse's text-matched take of those paths cannot pick it.
+   - The rare case of a synthetic team taking it in those seconds: withdrawal of a covered order is refused (HD.md §3), so the path fails named and `afterEach` logs «residue not cleaned». No uncovered gap is hidden from the home; it stays a covered synthetic order.
+   - Before real persons or a shared staging with real carers, a smoke must not send live offers to people who could act on them. That is already true of D-1/D-35 (synthetic only); no new finding.
+4. **The bound (Q4): I name it after the window figures, not now.** Inputs I will need from the first click-path window after the merge: for `/field` and `/team`, p95 and **max** time to the first rendered page, the count of `NOT_REPEATED` page reads, and the S1 pair. The alert-first e2e (limit + 10 s on CI) is a regression guard, not the bound. CGR-415 stays open for the staging measure; its test element («a safety alert read in the first wave is on the page within the limit even if a later read hangs») is IMPLEMENTED on the head (`read-cost-3-alert-first.spec.ts` line 109, green in `e2e` 160507056510).
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-419 | #2996 READ-COST-3 R1 | advisory (S3), follow-up item | R1's coverage of the home paths on the fresh simulation home is shown only by the ready report's statement: «Testheim Rhein R1» is created without stations or staff, and paths 5, 6, 9 need «Rhein 2» Früh/Spät cells. Nothing changes until the founder's secret is set | `scripts/staging/accounts-create-r1.sql` (no stations, no staff); `target.ts` line 127 `R1_PATHS`; ready report «Known limits» | in the first click-path window after the secret is set: the `[smoke-account] R1` line, paths 1, 2, 3, 5, 6, 9 green with the same assertions on `kunde2bs.test`, paths 23 to 26 green on their own accounts, recorded on #2996 or its follow-up; any red path goes back to `kundebs.test` (the way back named in the report) |
+
+No blocking finding. No new merge condition (FE-089 (3)).
+
+### Findings status
+
+- **CGR-415** (advisory, S2): the test element is IMPLEMENTED on the head (above). The staging measure stays open (p95 and max time to first render, `NOT_REPEATED` count) in the first window after the merge; then I name the bound (Q4). Not closed.
+- **CGR-414 to CGR-418, CGR-405 to CGR-412:** unchanged since my last section.
+
+### Gate status
+
+| Item | Head | Gate |
+|---|---|---|
+| #2996 READ-COST-3 | `328ca148` | `cra-gate: #2996 328ca148 clear` («Simulation, synthetic data»; full sha `328ca14882fcec864c510af0854e702728b9952a`): D keeps every plan cell the same (code reasoning above, pgTAP 255 E1, 234 green); R1 coverage equal today, proof on the fresh home is CGR-419 (follow-up); path 6 accepted; the bound follows the figures. Not a clinical approval (D-27). |
+
+### Decisions requested
+
+- `po`: place CGR-419 with the R1 post-merge record (Q9 (d)); CGR-415 measure in the first click-path window after the merge; CGR-414, CGR-416 to CGR-418, CGR-405 to CGR-412 as before.
+- Founder: secret `STAGING_SMOKE_PW_KUNDE2BS` (OPEN; not a merge condition).
+- Clinical Owner (D-27): PS-345; CGR-409, CGR-411; unchanged.
+
+---
+
 ## 2026-12-24 16:42 CET: gate on **#2980** COVER-BASE (`pilot_kpis` cover base «offered or accepted»; comments on `cover_events` and `created_at`), head `ec5143363048093b37471efab19761e8bfdaac87`
 
 Gate start by `po` (BK BUILD PHASE 2 / FE-089, FE-091; Block TEAM, FE-153, FE-171), 16:4x CET. Contract: `docs/engineering/contract-drafts/COVER-BASE.md` on `feature/cover-base`, option A approved by `po` 09:39, gate `cra` alone. Named follow-up of CGR-413 and PS-342. No `gov/…` PR was open. Nothing pushed to the feature branch.
