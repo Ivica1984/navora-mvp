@@ -45,6 +45,11 @@ export const SIGNALS_RETRY_LABEL = "Erneut laden";
  * none (the line also stands above listed cards).
  */
 export const SIGNALS_CURRENT_AGAIN_TEXT = "Sicherheitssignale wieder aktuell.";
+/** SIGNAL-AGAIN-STYLE (UXR-509): neutral status style (stone border, secondary text) inside the safety area; no green
+ *  `success` colour, which could read as «all clear». The focus outline stays visible (stone, 2 px). PROPOSED by `uxa`,
+ *  `cra` confirms the style together with the words. */
+export const AGAIN_LINE_CLASS =
+  "rounded-xl border-l-4 border-stone-500 bg-white p-3 font-semibold text-secondary focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-stone-700";
 /** SIG-RUN-ISOLATE-F1 F2, working wording (`uxa` decides): one organisation's evaluation failed in this read. */
 export const SIGNALS_PARTIAL_TEXT = "Sicherheitssignale konnten gerade nicht vollständig geprüft werden. Neue Signale können fehlen.";
 /** SIG-RUN-ISOLATE-F1 F2, working wording (`uxa` decides): the marker on a card of such an organisation. */
