@@ -31,6 +31,33 @@
 
 ---
 
+## 2026-12-26 22:40 CET · aia review 238: formal `aia` gate on TEAM-FOLLOWUPS (#3012, head `25a6ec8c`), started by `po` (gate window 22:40); `aia-gate: #3012 25a6ec8c clear` on `eng`'s three questions; AUT-458 fixed on this head; one low follow-up on the 57014 join window and source coverage (AUT-460); no `high` finding, no challenge
+
+**Trigger:** `po` gate window on #3012 (22:40), after `eng`'s new `Paket prüfbereit:` on `25a6ec8c` (22:23). `recovery/main` at `8fd7f509`. No new `automation` issue.
+
+**Read:** #3012 comments from 19:12 to 22:40 (ready reports, `eng` reviews 21:09 and 22:09, PO decision 21:39, gate window 22:40); diff `recovery/main...25a6ec8c` of migration `20261021000248`, `supabase/tests/database/256_team_followups_indexes.test.sql`, `src/lib/supabase/answer-log.ts`, `src/lib/supabase/read-retry.ts`, `src/lib/http/ask-json.ts`, `scripts/staging-smoke-stall.mjs`, `.github/workflows/staging-smoke.yml`; `src/lib/supabase/server.ts`, `proxy.ts`, `src/app/auth/sign-out/route.ts`, `src/features/push/dispatch.ts`; `team_client_overlaps` (0240); `private.now()` and `private.at_zurich` (0067); `playwright.staging-smoke.config.ts` (test timeout 180 s).
+
+**Run by me:** file reads, `git diff`, GitHub REST reads (PR head, `mergeable_state` `clean`, six check runs on `25a6ec8c`: all `success`, conclusions only), `node scripts/agents-check.mjs`. Not run: tests, `ci-repeat`, smoke, browser, any query; CI job logs not read by me. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+**Gate line:** [`aia-gate: #3012 25a6ec8c clear`](https://github.com/Ivica1984/navora-mvp/pull/3012#issuecomment-8103964743).
+- (1) Indexes and pgTAP 256: a plan proof is enough for the simulation gate (output unchanged by assertion (3); way back trivial). The test plans hand-written shapes; the real body of `team_client_overlaps` has the same shape, and its date bound can be an index condition (`private.now()` `stable`, `private.at_zurich` `immutable`). Staging read time after the merge: AUT-419 measure, PLANNED. Widened AUT-419 (`field_look_back_seen`): not covered, monitor-first follow-up as before.
+- (2) AUT-427 (a): acceptable as log only; precision in AUT-460.
+- (3) EMPTY-404: covers every request of the page server client; browser reads already fail closed in `askJson`. `push/dispatch.ts` is outside, but an empty 404 there leaves the rows pending (delay, no loss). No finding.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-460 | Staging smoke 57014 join (AUT-427 (a), `scripts/staging-smoke-stall.mjs`); test instrument, no product behaviour; read by `eng` and `po` after a red click path | IMPLEMENTED on `25a6ec8c`, inert today (no 57014 source, every verdict «unknown»). (a) A stall counts only within the last 60 s before the red test's end (`STALL_WINDOW_MS`), while a click-path test may run up to 180 s (`playwright.staging-smoke.config.ts`); a 57014 earlier in the same test gives «not stall». (b) A readable but empty source file gives `[]`, so every red step reads «not stall»; a log read that wrote nothing would look like evidence of no stall. Both only once a source is wired. | Rule, named follow-up with the 57014 source (no merge condition): (a) window from the failed result's `startTime` to end + 5 s (or the verdict words «no 57014 in the last 60 s»); (b) the source names the time span it covers, and «not stall» only when that span holds the test window, else «unknown»; one unit case each. | L | Stage 0. Gate: `aia`; `eng` (how); `po` placement | Red click paths whose verdict is «not stall» while a 57014 lies inside the test's own run time (target 0, checked once on the first runs with a source) | low | none (gate comment on #3012) |
+
+**Closed with evidence:** **AUT-458** fixed on `25a6ec8c` (`7a691c1a`: one local `AbortController`, listeners removed in `finally`, red-first unit case 5 of 6 red on `a44cbc23`; `app` check run `success` on `25a6ec8c`, conclusion read, job log not read by me); closes for the record at the merge of #3012. AUT-459 was numbered by `eng` (21:21) and placed by `po`; fixed in the same commit; not my row, recorded here so the numbering stays unique.
+
+**Bottleneck map:** no change; next refresh 2026-12-29. **AI stage tracking:** unchanged; stage 0 only. `AI_OPERATING_MODEL_REVIEW.md` unchanged (no AI control changed; all #3012 items are fixed rules and test instruments).
+
+**Waiting for `po`:** merge of #3012 after the `uxa` and `cra` gate lines (mine is `clear`); AUT-460 placement (with the 57014 source); DEVICE-BASELINE (`po`, PLANNED); AUT-457; AUT-456; AUT-454; AUT-455; AUT-453; AUT-452; AUT-449; STG-DEPLOY-ORDER; AUT-444; AUT-443; AUT-442; AUT-427 (a) source; AUT-428. Founder (via `po`): secret `STAGING_SMOKE_PW_KUNDE2BS`; log access for a 57014 source.
+
+**Contradictions (nothing changed):** this task's prompt names Block BK; FE-153, FE-171, FE-174 and *Active now* name Block TEAM. I followed the founder decisions. `CLAUDE.md` names the archived root documents (FE-077).
+
+---
+
 ## 2026-12-26 20:18 CET · aia review 237: pre-gate read of the `aia` items of the TEAM-FOLLOWUPS collection draft (#3012, head `a44cbc23`) under FE-174; one medium finding on browser support of the new JSON-question limit (AUT-458); no challenge to FE-174; no `high` finding
 
 **Trigger:** FE-174 (founder order #3011, recorded by `po` 19:39) and the draft collection PR #3012 (`feature/team-followups`, head `a44cbc23`, marked «not a ready report»). Its contract names `aia` as gate for items 13 to 17. `recovery/main` at `4df3e27c`. No new `automation` issue. This is a pre-gate read on a moving draft, not a gate line; the formal `aia` gate follows in the one gate window on the final head (FE-174 (d)).
