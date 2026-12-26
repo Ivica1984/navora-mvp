@@ -115,6 +115,37 @@ export function smokeAccounts(env: Env): Record<Role, { email: string; password:
 }
 
 /**
+ * READ-COST-3 R1 (brief READ-COST-3.md Q2 and Q9, `po` 2026-12-26 06:39): the smoke's fresh synthetic client and home
+ * lead, created by the `staging-accounts` workflow (scripts/staging/accounts-create-r1.sql) only when the founder has set
+ * STAGING_SMOKE_PW_KUNDE2BS. The paths that place orders or plan the home sign in with it instead of kundebs.test, so no
+ * read of theirs touches kundebs.test's older rows (nothing is deleted). Paths 19 to 22 stay on kundebs.test: the station
+ * accounts and their accesses belong to its home «Testheim Rhein»; paths 23, 24 and 27 do not read the client's orders.
+ * Without the secret every path stays on kundebs.test (no red smoke because a secret is missing; Q9 (b)).
+ */
+export const R1_CLIENT_EMAIL = "kunde2bs.test@navora.test";
+export const R1_PASSWORD_VAR = "STAGING_SMOKE_PW_KUNDE2BS";
+export const R1_PATHS: readonly number[] = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18]);
+
+/** The R1 client account, or null when its secret is not set (never throws for it; never prints the value). */
+export function r1Client(env: Env): { email: string; password: string } | null {
+  const password = (env[R1_PASSWORD_VAR] ?? "").trim();
+  return password ? { email: R1_CLIENT_EMAIL, password } : null;
+}
+
+/** True when the test titled `title` («path N: …») signs in as the R1 client instead of kundebs.test. */
+export function usesR1Client(title: string, r1Present: boolean): boolean {
+  const m = /^path (\d+):/.exec(title);
+  return r1Present && m !== null && R1_PATHS.includes(Number(m[1]));
+}
+
+/** One log line per run that says which client account the order and plan paths use (addresses only, synthetic). */
+export function r1AccountLine(r1Present: boolean): string {
+  return r1Present
+    ? `[smoke-account] R1: ${R1_CLIENT_EMAIL} in use for paths ${R1_PATHS.join(", ")}; ${SMOKE_EMAILS.kunde} for the others`
+    : `[smoke-account] R1 secret not set, ${SMOKE_EMAILS.kunde} in use`;
+}
+
+/**
  * Run-number offsets (from today, Europe/Zurich). Since the #1642 follow-up only path 4 uses `day` (its week of its
  * own); paths 1 and 2 take the first day free of client orders from 40 and 75 (`freeDayOffset`), because a run-number
  * window repeats after 30 runs and a re-run keeps the run number.
@@ -276,6 +307,73 @@ export function orderDaysQuery(fromMs: number, toMs: number): string {
 /** The instants of the Zurich days [fromDay, toDay) (toDay exclusive), for `orderDaysQuery`. */
 export function zurichDayWindow(fromDay: string, toDay: string): { fromMs: number; toMs: number } {
   return { fromMs: Math.min(...zurichInstants(fromDay, 0)), toMs: Math.max(...zurichInstants(toDay, 0)) };
+}
+
+/**
+ * READ-COST-3 scope 1 (brief Q10 (ii), `po` 2026-12-26 06:39): every order a smoke path creates starts within this many
+ * days of the run (Zurich calendar days, today = 0). `client_orders()` reads every row until 30 days after its end, so a
+ * row created far ahead stays in every /order read for months; a row created within N days leaves the read at most
+ * N + 30 days after it was written. Pinned by tests/unit/read-cost-3-smoke-window.test.ts.
+ */
+export const SMOKE_CREATE_WINDOW_DAYS = 14;
+
+/** Throws (fail closed, nothing is created) when `day` (YYYY-MM-DD) lies before today or after today + N (Zurich). */
+export function assertCreateWithinWindow(nowMs: number, day: string, path: number | string): void {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new RangeError("assertCreateWithinWindow: day must be YYYY-MM-DD");
+  const last = zurichDay(nowMs, SMOKE_CREATE_WINDOW_DAYS);
+  if (day < zurichDay(nowMs) || day > last) {
+    throw new Error(`staging-smoke path ${path}: READ-COST-3: ${day} lies outside today..+${SMOKE_CREATE_WINDOW_DAYS} (${last}); nothing is ordered`);
+  }
+}
+
+/**
+ * READ-COST-3 path 6: its late-shift gap order lies in days +8..+N. Paths 1 and 2 use day +1 (and its night), path 3
+ * today, paths 5 and 9 start at +4 and take the first gap free of any client order: a withdrawn path-6 order still
+ * counts as a client order on its day (`client_order_days`), so path 6 keeps clear of the days the others need first.
+ */
+export const PATH6_FIRST_OFFSET = 8;
+
+/** Path 6: the first Rhein 2 Spät cell (in date order) that is a gap without an order and lies in +8..+N, else null. */
+export function path6Day(cells: readonly GapCell[], nowMs: number): string | null {
+  const first = zurichDay(nowMs, PATH6_FIRST_OFFSET);
+  const last = zurichDay(nowMs, SMOKE_CREATE_WINDOW_DAYS);
+  const hit = [...cells]
+    .filter((c) => c.date >= first && c.date <= last && c.status === "gap" && !c.order)
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
+  return hit ? hit.date : null;
+}
+
+/**
+ * READ-COST-3 scope 1 (brief Q10 (iii)): why a row the path created stays. The product rules allow no un-take of a
+ * self-named take (UXR-221) and no withdrawal of a covered gap order (HD.md §3, CGR-234 (c)); a sent, untaken gap order
+ * of paths 5 and 9 is kept for its anchor's next run (FIELD-57014c-C3), never withdrawn.
+ */
+export const KEPT_REASON = Object.freeze({
+  taken: "taken by her, no un-take, UXR-221",
+  worked: "taken, worked and invoiced, no un-take, UXR-221",
+  covered: "covered gap order, no withdrawal of a covered order, HD.md §3",
+  sent: "sent, not taken: the anchor's next run takes it, FIELD-57014c-C3",
+  open: "placed, not taken: no client cancellation, HD.md §3",
+} as const);
+export type KeptReason = keyof typeof KEPT_REASON;
+
+/**
+ * READ-COST-3 scope 1: the `[smoke-residue]` line of an order path, written in `finally` (counts and fixed texts only,
+ * never a name or an id, as SMK-RESIDUE-2526 R2). `kept` names a row the product rules keep; `withdrawn` a row this run
+ * cleaned up; `failed` a clean-up that did not succeed («residue not cleaned», with the count). Never throws.
+ */
+export function orderResidueLine(
+  path: number,
+  r: { created: number; kept?: { count: number; reason: KeptReason }; withdrawn?: number; failed?: { count: number; reason: string } },
+): string {
+  const parts = [`${r.created} order(s) created`];
+  if (r.kept && r.kept.count > 0) parts.push(`${r.kept.count} kept (${KEPT_REASON[r.kept.reason]})`);
+  if (r.withdrawn) parts.push(`${r.withdrawn} withdrawn (read until 30 days after its end)`);
+  if (r.failed && r.failed.count > 0) {
+    const reason = (r.failed.reason.split("\n")[0] ?? "").slice(0, 200);
+    parts.push(`residue not cleaned: ${r.failed.count} sent order(s) not withdrawn: ${reason}`);
+  }
+  return `[smoke-residue] path ${path}: ${parts.join("; ")}`;
 }
 
 /** The days answer of GET /api/order/days, checked: an array of YYYY-MM-DD strings, else it throws (fail closed). */

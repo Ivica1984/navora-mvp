@@ -281,6 +281,7 @@ jobs:
           GREP: ${{ steps.select.outputs.grep }}
           GREP_INVERT: ${{ steps.pre.outputs.grep_invert }}
           STAGING_SMOKE_PW_KUNDEBS: ${{ secrets.STAGING_SMOKE_PW_KUNDEBS }}
+          STAGING_SMOKE_PW_KUNDE2BS: ${{ secrets.STAGING_SMOKE_PW_KUNDE2BS }}
           STAGING_SMOKE_PW_PFLEGEBS: ${{ secrets.STAGING_SMOKE_PW_PFLEGEBS }}
           STAGING_SMOKE_PW_PFLEGE: ${{ secrets.STAGING_SMOKE_PW_PFLEGE }}
           STAGING_SMOKE_PW_STATIONSLEITUNG: ${{ secrets.STAGING_SMOKE_PW_STATIONSLEITUNG }}
@@ -330,6 +331,7 @@ jobs:
           GREP: ${{ steps.select.outputs.grep }}
           GREP_INVERT: ${{ steps.pre.outputs.grep_invert }}
           STAGING_SMOKE_PW_KUNDEBS: ${{ secrets.STAGING_SMOKE_PW_KUNDEBS }}
+          STAGING_SMOKE_PW_KUNDE2BS: ${{ secrets.STAGING_SMOKE_PW_KUNDE2BS }}
           STAGING_SMOKE_PW_PFLEGEBS: ${{ secrets.STAGING_SMOKE_PW_PFLEGEBS }}
           STAGING_SMOKE_PW_PFLEGE: ${{ secrets.STAGING_SMOKE_PW_PFLEGE }}
           STAGING_SMOKE_PW_STATIONSLEITUNG: ${{ secrets.STAGING_SMOKE_PW_STATIONSLEITUNG }}

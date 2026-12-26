@@ -432,7 +432,9 @@
         "institution_my_station",
         "v_station is null or s.id = v_station",
         "not v_staff_role",
-        "'order', case when v_staff_role then null else c.gap_order end"
+        "'order', case when v_staff_role then null else c.gap_order end",
+        "institution_plan_cover_facts(inst.id, p_from, p_to)",
+        "order_client_state_on(g.order_id, private.now(), v_ev, v_ver)"
       ]
     },
     {
@@ -2282,6 +2284,16 @@
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "pg_try_advisory_xact_lock(hashtext('navora.cover1'), hashtext(p_org::text))"
+      ]
+    },
+    {
+      "name": "private.institution_plan_cover_facts",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.member_qual_rows(",
+        "k.released_at is null",
+        "g.state in ('prepared', 'sent')"
       ]
     }
   ]
