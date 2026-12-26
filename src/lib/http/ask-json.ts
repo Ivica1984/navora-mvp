@@ -22,13 +22,20 @@ export function isSignedOut(answer: unknown): answer is typeof SIGNED_OUT {
  */
 export const ASK_JSON_LIMIT_MS = 30_000;
 
+// AUT-458: the request gets ONE local signal, aborted by the limit or by the caller's signal. No `AbortSignal.any`:
+// it is missing before Safari/iOS 17.4, Firefox 124 and Chrome 116, and there it would throw inside the `try`, so every
+// question (every safety-signal read) would answer null on a healthy server. Listeners are removed in `finally`.
+
 export async function askJson(
   path: string,
   body: Record<string, unknown>,
   signal: AbortSignal,
 ): Promise<Record<string, unknown> | typeof SIGNED_OUT | null> {
   const limit = new AbortController();
-  const timer = setTimeout(() => limit.abort(), ASK_JSON_LIMIT_MS);
+  const stop = () => limit.abort();
+  const timer = setTimeout(stop, ASK_JSON_LIMIT_MS);
+  if (signal.aborted) stop();
+  else signal.addEventListener("abort", stop, { once: true });
   try {
     const res = await fetch(path, {
       method: "POST",
@@ -37,7 +44,7 @@ export async function askJson(
       cache: "no-store",
       // Signed out meanwhile: the proxy answers with the way to /login. Not followed: it is no answer to this question.
       redirect: "manual",
-      signal: AbortSignal.any([signal, limit.signal]),
+      signal: limit.signal,
     });
     if (res.status === 401 || res.type === "opaqueredirect") return SIGNED_OUT;
     if (!res.ok) return null;
@@ -47,5 +54,6 @@ export async function askJson(
     return null;
   } finally {
     clearTimeout(timer);
+    signal.removeEventListener("abort", stop);
   }
 }
