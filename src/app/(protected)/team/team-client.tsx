@@ -1525,3 +1525,6 @@ function TeamLookback({ stops }: { stops: TeamLookbackStop[] }) {
 
 /** SAVED-SAID-F1: exported for its component test only (tests/unit/team-followups-saved-said-f1.test.ts). */
 export { PlanForm };
+
+/** probe/form-keep-retire-red (do not merge): exported for the red probe tests/unit/form-keep-retire-red.test.ts only. */
+export { CarePlan };
