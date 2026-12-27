@@ -31,6 +31,30 @@
 
 ---
 
+## 2026-12-27 20:17 CET · aia review 242: AUT-464 withdrawn on `eng`'s code reading (path 6 already reuses its own day); SMK-GAP-DAYS (a) supported in `eng`'s three-way form; no new finding, no issue
+
+**Trigger:** scheduled run. Since review 241 (#3042, still open, `clean`): `eng` 15:09 technical note on AUT-464 ([#2996 comment](https://github.com/Ivica1984/navora-mvp/pull/2996#issuecomment-8122287031); journal in open #3043). `recovery/main` at `5f6a1749`. No new brief, no new FE entry, no new `automation` issue, *Active now* still Block TEAM. No product flow changed.
+
+**Read:** `eng`'s comment; `tests/staging-smoke/target.ts` `path6Day` (lines 336–344) and `gapOrderTarget` (lines 897–904) on `5f6a1749`.
+
+**Run by me:** file reads, GitHub REST reads (open PRs, #3042 state, open `automation` issues, the comment above), `node scripts/agents-check.mjs`. Not run: tests, `ci-repeat`, smoke, browser, any query; CI job logs not read by me. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+**Correction of review 241 (AUT-464):** my premise «each run adds one **new** used day in +8..+14» was wrong. `path6Day` filters `status === "gap" && !c.order` from +8 and takes the earliest; after the withdrawal the cell is again a gap without an order, so path 6 picks the same day on the next runs and moves only when that day falls to +7 (IMPLEMENTED, read in the code; I agree with `eng` point 1). Path 6 therefore holds at most about two days of +7..+14 (derived, not measured). Paths 5 and 9 fail only when all eight days are blocked, so at least six days are blocked by other client orders of `kundebs.test` or by cells that are not `gap`. AUT-464 could free at most the days path 6 holds and cannot turn paths 5 and 9 green on its own. **AUT-464 is withdrawn** (not closed with evidence: nothing was built; the proposal rested on a wrong reading). The complexity objection to the reserved-day calendar of (b) stands for the same reason: it frees the same ≤2 days at higher coupling cost, so (b) in either form should wait for (a).
+
+**SMK-GAP-DAYS (a), supported in `eng`'s form:** the failure line counts per day in +7..+14 separately «used by a client order», «cell not a gap», «free», with no personal data, fail closed as today. This is monitoring only and adds no step for anyone. It decides the next step: mostly «client order» → R1 (own client for path 9, founder secret `STAGING_SMOKE_PW_KUNDE2BS`) is the likely fix; mostly «not a gap» → the synthetic station plan or the paths' station choice is the cause and no form of (b) helps. UNKNOWN until (a) runs in a window (`eng`).
+
+**Closed with evidence:** none. **Withdrawn:** AUT-464 (above).
+
+**Still open (unchanged):** AUT-463 (CI-E2E-SPEED trigger); AUT-462 (with TEAM-FOLLOWUPS-F1); AUT-460; AUT-419; the older rows as listed in review 240.
+
+**Bottleneck map:** no change; next refresh 2026-12-29. **AI stage tracking:** unchanged; stage 0 only. `AI_OPERATING_MODEL_REVIEW.md` unchanged.
+
+**Waiting for `po`:** SMK-GAP-DAYS with (a) first in the three-way form and (b) held until (a) has run; AUT-463 with CI-E2E-SPEED; AUT-462 with TEAM-FOLLOWUPS-F1; TEAM-FOLLOWUPS click paths on staging Monday 28 December 06:00–13:00. Founder (via `po`): secret `STAGING_SMOKE_PW_KUNDE2BS`; log access for a 57014 source.
+
+**Contradictions (nothing changed):** this task's prompt names Block BK; FE-153, FE-171, FE-174 and *Active now* name Block TEAM. I followed the founder decisions. `CLAUDE.md` names the archived root documents (FE-077).
+
+---
+
 ## 2026-12-27 14:18 CET · aia review 241: automation review of the named follow-up SMK-GAP-DAYS (READ-COST-3 paths 5 and 9 red in the window); one low finding on the form of its part (b) (AUT-464); no `high` finding, no issue
 
 **Trigger:** scheduled run. Since review 240: #3038 (my review 240) merged as `2f4bbc46`; `po` 08:39 (CI-SMOKE-CI-WAIT post-merge done) and 11:39 (follow-up **SMK-GAP-DAYS** named, PLANNED, not approved); `eng` 09:09 (staging report) and 10:09 (path 9 newly red like path 5, [#2996 comment](https://github.com/Ivica1984/navora-mvp/pull/2996#issuecomment-8116643684)). `recovery/main` at `5f6a1749`. No new `automation` issue, no new FE entry (`FOUNDER_DECISIONS.md` unchanged since 2026-12-26 22:47), *Active now* still Block TEAM. No product flow changed.
