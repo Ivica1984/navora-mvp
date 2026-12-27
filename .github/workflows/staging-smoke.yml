@@ -51,7 +51,11 @@ jobs:
     needs: [scope]
     if: needs.scope.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 95   # after a merge up to 50 min for `ci` and 20 min for Render, then at most 15 min of waiting
+    # CI-SMOKE-CI-WAIT (ADR-293): after a merge the wait for `ci` is read from ci.yml (160 min today), then up to 20 min
+    # for Render, then at most 15 min for a ready host. tests/unit/ci-smoke-ci-wait.test.ts holds this limit above the
+    # sum plus setup; before: 95 (50 min for `ci`). The click-path job below needs this job, so its own repeat of the
+    # wait returns at once and its limit (90, the paths' deadline) stays as it is.
+    timeout-minutes: 210
     outputs:
       ready: ${{ steps.check.outputs.ready }}           # yes | no (empty = job output missing = not ready)
       clean: ${{ steps.check.outputs.clean }}
@@ -181,7 +185,7 @@ jobs:
     needs: [scope, host-ready]   # SMK-HOST-READY: the paths start only on a ready host (ready=yes)
     if: needs.scope.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 90   # after a merge: up to 50 min for `ci`, up to 20 min for Render, then the click paths
+    timeout-minutes: 90   # after a merge: the `ci` and Render wait already passed in `host-ready` (returns at once here), then the click paths
     outputs:
       verdict: ${{ steps.verdict.outputs.state }}            # green | green-selected | red | precondition-missing | not-run-window | host-not-ready | not-run-hours
       full: ${{ steps.verdict.outputs.full }}                 # SMK-WINDOW (ii): yes only when every path ran and is green
