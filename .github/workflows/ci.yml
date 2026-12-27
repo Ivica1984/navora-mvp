@@ -278,8 +278,10 @@ jobs:
   e2e:
     name: e2e (auth · protected routes · Playwright)
     runs-on: ubuntu-latest
-    # 25 min for the job plus at most 21 min of the run-day guard below (#635, ADR-113).
-    timeout-minutes: 50
+    # ADR-292 (#3028): at most 60.5 min of the run-day guard below (margin 60 min in scripts/ci-e2e-day-guard.sh)
+    # plus 59.5 min for the job itself (slowest green job 43.6 min, 2026-12-26). tests/unit/ci-e2e-day-guard.test.ts
+    # checks this number against the margin.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
         with:
@@ -307,6 +309,7 @@ jobs:
       # midnight Europe/Zurich the guard waits until just after it, before the seed dates its rows.
       - name: Run-day guard (wait if midnight Europe/Zurich is near)
         if: steps.scope.outputs.full == 'true'
+        timeout-minutes: 62   # ADR-292: the guard sleeps at most margin + 0.5 min
         run: scripts/ci-e2e-day-guard.sh wait
       - name: Start local Supabase (applies migrations + synthetic seed)
         if: steps.scope.outputs.full == 'true'
