@@ -31,6 +31,36 @@
 
 ---
 
+## 2026-12-27 14:18 CET · aia review 241: automation review of the named follow-up SMK-GAP-DAYS (READ-COST-3 paths 5 and 9 red in the window); one low finding on the form of its part (b) (AUT-464); no `high` finding, no issue
+
+**Trigger:** scheduled run. Since review 240: #3038 (my review 240) merged as `2f4bbc46`; `po` 08:39 (CI-SMOKE-CI-WAIT post-merge done) and 11:39 (follow-up **SMK-GAP-DAYS** named, PLANNED, not approved); `eng` 09:09 (staging report) and 10:09 (path 9 newly red like path 5, [#2996 comment](https://github.com/Ivica1984/navora-mvp/pull/2996#issuecomment-8116643684)). `recovery/main` at `5f6a1749`. No new `automation` issue, no new FE entry (`FOUNDER_DECISIONS.md` unchanged since 2026-12-26 22:47), *Active now* still Block TEAM. No product flow changed.
+
+**Read:** `eng`'s #2996 comment; NEXT_CAPABILITY updates 08:39 and 11:39; `tests/staging-smoke/founder-click-paths.spec.ts` paths 5, 6, 9 (`clientOrderDays`, the path-6 loop); `tests/staging-smoke/target.ts` (`path6Day`, `PATH6_FIRST_OFFSET`, `orderDaysQuery`, `parseOrderDays`); migration `20261021000218_order_cap_client_order_days.sql` (`client_order_days`: «every order counts, whatever its cover state»); `src/app/(protected)/heim/page.tsx` (`data-order`).
+
+**Run by me:** file reads, `git diff`, GitHub REST reads (open PRs, open `automation` issues, #2996 state: closed, merged 2026-12-26), `node scripts/agents-check.mjs`. Not run: tests, `ci-repeat`, smoke, browser, any query; CI job logs not read by me. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+**Automation review of SMK-GAP-DAYS (PLANNED, not approved; smoke configuration on synthetic data, no product behaviour, no care time at stake):**
+- (a) Diagnostic failure line (window, gap-cell count, used days per week, no personal data, fail closed): **monitor, keep as proposed.** It turns the UNKNOWN filler of +9..+14 into a log fact without a staging read by a person; it adds no step for anyone. It should come first, because (b) is only sure to help once the filler is known.
+- (b) Separating the days: the named form («path 6 creates only on days no 5/9 anchor can reach, or 5 and 9 get a reserved day») couples three paths through a day calendar that must follow every later change of the anchor residues, `PATH6_FIRST_OFFSET` and `SMOKE_CREATE_WINDOW_DAYS` (the stale `PATH6_FIRST_OFFSET` comment that `eng` found shows how such coupling drifts). Leaner at equal fail-closed safety: see AUT-464.
+- (c) Red probe first: keep; it matches the repository's probe rule.
+- Not a care-time item: the paths prove the home's external order and the nurse's take; their red blocks the READ-COST-3 acceptance, not a carer's work. No patient-care benefit is claimed and none is needed for test configuration; the challenge is about complexity only, so `low`.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-464 | Staging smoke paths 5, 6, 9 (home's external gap order); `eng` keeps the smoke, `po` reads the window verdict; no product behaviour | IMPLEMENTED: path 6 orders and withdraws one Rhein 2 Spät gap a day, chosen by `path6Day` as the first gap without an order from +8 (`target.ts`); after the withdrawal the cell carries no order again (spec: `heim-cell-order` count 0, status `gap`), but `client_order_days()` still counts the withdrawn row's day («every order counts, whatever its cover state», migration `…0218`), so each run adds one **new** used day in +8..+14 for the client that paths 5 and 9 share (`kundebs.test`, R1 secret not set). Paths 5 and 9 need a gap on a day free of any client order in +7..+14 on their anchor days (`eng` 10:09). SMK-GAP-DAYS (b) as named: a reserved-day calendar between the paths | **Rule (simpler form of (b)):** path 6 prefers a Spät gap on a day the client **already** has an order on in +8..+14 (the same `client_order_days` read paths 5 and 9 use), and only without such a day takes the first free one as today. Its withdrawn order then adds no new used day in the common case, with no reserved days, no anchor arithmetic in path 6 and no change of `client_order_days` (no migration; it stays a days-only read). Fail closed as today. Pin it with `eng`'s 28-day unit case (count of days in +7..+14 newly used by path 6 is 0 whenever a used day exists there). Do (a) first: if the filler of +9..+14 is not path 6, neither form of (b) helps and R1 plus a per-path client stays the fix | none (CI and smoke only) | stage 0; gate `po` (with SMK-GAP-DAYS); no `cra`, `lca`, `uxa` | window runs with paths 5 and 9 green in a row; new used days per run added by path 6 (from the residue line) | low | none (report only) |
+
+**Closed with evidence:** none.
+
+**Still open (unchanged):** AUT-463 (CI-E2E-SPEED trigger, next prioritisation); AUT-462 (with TEAM-FOLLOWUPS-F1); AUT-460 (inert until a 57014 source exists); AUT-419 staging read time.
+
+**Bottleneck map:** no change; next refresh 2026-12-29. **AI stage tracking:** unchanged; stage 0 only. `AI_OPERATING_MODEL_REVIEW.md` unchanged (no AI control changed; nothing proposes, drafts or ranks).
+
+**Waiting for `po`:** AUT-464 with SMK-GAP-DAYS at the next prioritisation; AUT-463 with CI-E2E-SPEED; AUT-462 with TEAM-FOLLOWUPS-F1; TEAM-FOLLOWUPS click paths on staging Monday 28 December 06:00–13:00; the older open rows as listed in review 240. Founder (via `po`): secret `STAGING_SMOKE_PW_KUNDE2BS`; log access for a 57014 source.
+
+**Contradictions (nothing changed):** this task's prompt names Block BK; FE-153, FE-171, FE-174 and *Active now* name Block TEAM. I followed the founder decisions. `CLAUDE.md` names the archived root documents (FE-077).
+
+---
+
 ## 2026-12-27 08:18 CET · aia review 240: after CI-E2E-BUDGET (`eca904d9`) and CI-SMOKE-CI-WAIT (`45222256`): AUT-461 closed; `po`'s two open review questions on CI-SMOKE-CI-WAIT answered (both bounds sound, no change); one low finding on the trigger of CI-E2E-SPEED (AUT-463); no `high` finding, no issue
 
 **Trigger:** scheduled run. Since review 239: #3031 CI-E2E-BUDGET merged as `eca904d9` (ADR-292); #3030 (my review 239) merged as `fcfd19d6`; brief CI-SMOKE-CI-WAIT approved (04:39) and #3034 merged as `45222256` (ADR-293, 07:39); `eng` journals 03:11, 05:20, 06:12, 06:48; `po` 04:39, 05:39, 07:39. `recovery/main` at `6becf3f4`. No new `automation` issue, no new FE entry (`FOUNDER_DECISIONS.md` unchanged since 2026-12-26 22:47), *Active now* still Block TEAM. Both merges are named CI-health fixes; no product flow changed.
