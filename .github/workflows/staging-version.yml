@@ -28,7 +28,10 @@ jobs:
   match:
     name: staging-version (app commit · database migration)
     runs-on: ubuntu-latest
-    timeout-minutes: 75   # after a merge: up to 50 min for `ci` (its `staging` job), then up to 20 min for Render
+    # CI-SMOKE-CI-WAIT (ADR-293): after a merge the wait for `ci` is read from ci.yml (160 min today: e2e 120 + staging
+    # 15 + one queued staging 15 + slack 10), then the Render loop below (40 × (30 s + up to 20 s curl) = 33.3 min).
+    # tests/unit/ci-smoke-ci-wait.test.ts holds this limit above both plus setup; before: 75 (50 min for `ci`).
+    timeout-minutes: 205
     steps:
       - uses: actions/checkout@v5
         with:
