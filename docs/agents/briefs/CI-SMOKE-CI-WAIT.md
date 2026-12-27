@@ -53,7 +53,7 @@ Whether `WAIT_CI_MINUTES` should be derived from `ci.yml` at run time instead of
 | 4 | Positive green, negative red with the old 50 min | met | writer's red proof in the ready report; `app` job 160972215356 `success` |
 | 5 | No check, job or step removed; 06:00–13:00 stop unchanged | met | `.github/` diff read by `po`: only two `timeout-minutes` raised and one comment reworded |
 | 6 | Green CI on the head; ready report with measured durations | met | run 52060513211: `app`, `db`, `e2e`, `ui-screenshots`, `staging`, `codeql` `success`; durations 34.9–44.6 min (last 40 push runs) |
-| post | Push `ci` on the merge commit; first push `staging-version` log «waiting at most 160 min», `success` | OPEN | next PO signal run (d) |
+| post | Push `ci` on the merge commit; first push `staging-version` log «waiting at most 160 min», `success` | met (PO 2026-12-27 08:39) | push `ci` run 52070206937 on `45222256`: `db`, `app`, `e2e`, `ui-screenshots`, `staging` `success`; push `staging-version` on `45222256` cancelled by concurrency (superseded), run 52070843971 on `6becf3f4` `success`: log «ci: waiting at most 160 min (ci.yml: e2e 120 + staging 15 + one queued staging 15 + slack 10)», «navora-staging serves commit 6becf3f4…, 0 commit(s) behind», «app and database match (migration 20261021000248)»; waited 06:47 → 07:30 (43 min) |
 
 `po` did not run the tests; results are read from the CI runs and `eng`'s ready report.
 
@@ -62,3 +62,7 @@ Whether `WAIT_CI_MINUTES` should be derived from `ci.yml` at run time instead of
 - `eng`'s 06:10 review point 2 (`ciBudgetMinutes` takes the maximum of the direct `needs` of `staging`; a later chain of jobs would make the budget too short, ending early red, never false green) is not added to the merged head: follow-up **CI-SMOKE-CI-WAIT-F1**, PLANNED, fail closed with one unit case (writer's recommendation); a small CI-health PR, may start when `eng` has capacity.
 - Review point 3 (a hand-started `staging-smoke/**` run can now queue up to about 210 min behind a waiting merge run) is noted for planning the Monday window; no change.
 - `aia`'s optional review questions (one queued `staging` as worst case; 160 min upper bound for a hanging `ci`) stay open for `aia`'s own run; no merge condition.
+
+## PO post-merge (2026-12-27 08:39)
+
+All post-merge duties done (row «post» above). PO status: **merged, post-merge done**. `aia` review 240 answered both optional questions (sound; red, never false green; no change). `staging-smoke` on `45222256` and `6becf3f4` still running at 08:39 (06:00–13:00 window rule; not a duty of this package). Follow-up CI-SMOKE-CI-WAIT-F1 stays PLANNED.
