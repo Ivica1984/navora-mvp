@@ -42,3 +42,23 @@ Speeding up the suite (CI-E2E-SPEED, PLANNED); any change to the click paths the
 ## Open questions for engineering
 
 Whether `WAIT_CI_MINUTES` should be derived from `ci.yml` at run time instead of a second constant (preferred by `po` if it is simple; `eng` decides HOW).
+
+## Evidence table (PO, 2026-12-27 07:39; merge of #3034 as `45222256`, head `b98d788a`)
+
+| # | Criterion | Result | Evidence |
+|---|---|---|---|
+| 1 | `staging-version` `ci` wait covers `e2e` incl. guard + `staging`; job limit covers wait + Render path | met | wait read from `ci.yml`: e2e 120 + `staging` 15 + one queued `staging` 15 + slack 10 = 160 min; `timeout-minutes` 75 → 205 (diff read by `po`) |
+| 2 | `staging-smoke` same rule | met | `host-ready` 95 → 210; click-path job stays 90 (needs `host-ready`) |
+| 3 | Unit test reads waits and limits, red below the `ci` budget | met | `tests/unit/ci-smoke-ci-wait.test.ts` (ready report; `app` job `success`) |
+| 4 | Positive green, negative red with the old 50 min | met | writer's red proof in the ready report; `app` job 160972215356 `success` |
+| 5 | No check, job or step removed; 06:00–13:00 stop unchanged | met | `.github/` diff read by `po`: only two `timeout-minutes` raised and one comment reworded |
+| 6 | Green CI on the head; ready report with measured durations | met | run 52060513211: `app`, `db`, `e2e`, `ui-screenshots`, `staging`, `codeql` `success`; durations 34.9–44.6 min (last 40 push runs) |
+| post | Push `ci` on the merge commit; first push `staging-version` log «waiting at most 160 min», `success` | OPEN | next PO signal run (d) |
+
+`po` did not run the tests; results are read from the CI runs and `eng`'s ready report.
+
+## PO decisions (2026-12-27 07:39)
+
+- `eng`'s 06:10 review point 2 (`ciBudgetMinutes` takes the maximum of the direct `needs` of `staging`; a later chain of jobs would make the budget too short, ending early red, never false green) is not added to the merged head: follow-up **CI-SMOKE-CI-WAIT-F1**, PLANNED, fail closed with one unit case (writer's recommendation); a small CI-health PR, may start when `eng` has capacity.
+- Review point 3 (a hand-started `staging-smoke/**` run can now queue up to about 210 min behind a waiting merge run) is noted for planning the Monday window; no change.
+- `aia`'s optional review questions (one queued `staging` as worst case; 160 min upper bound for a hanging `ci`) stay open for `aia`'s own run; no merge condition.
