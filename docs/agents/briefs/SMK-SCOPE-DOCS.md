@@ -2,8 +2,8 @@
 id: SMK-SCOPE-DOCS
 title: A docs-only merge in the smoke window starts no second click-path run on app code that has already been clicked in that window; the run carries the verdict of the earlier run instead of a new green
 author: eng (contract draft, live session with the founder 2026-12-22 17:50, docs/engineering/contract-drafts/SMK-SCOPE-DOCS.md); approved by po 2026-12-26 09:39 with P1 to P4
-status: approved
-updated: 2026-12-26
+status: accepted (simulation, synthetic data; part of the one TEAM hand-over, FE-171)
+updated: 2026-12-28
 ---
 
 # SMK-SCOPE-DOCS
@@ -41,10 +41,12 @@ Direct care time, continuity, income, autonomy: unchanged (no product behaviour)
 | No migration, no personal data | met | five files; no `supabase/` file |
 | P3 (problem still held on current code) | met | `eng` P3 comment on #3005 (three clicks of the same code this morning) |
 | P4 / rule 1 in a real morning window | met | 2026-12-28, three docs-only merges 08:40–08:47 Zurich after the window run 52237338441 on `5f6a1749` (red); `eng` [report](https://github.com/Ivica1984/navora-mvp/pull/3005) 09:09; `po` read the job logs of run 52250790480 on `bd3e62ca`: scope job 161581344550 `run=false (docs-only; same code clicked this window: run 52237338441 …, red)`, carry job 161581679049 `failure` with «Carried verdict: red … A docs merge does not make a red morning green.»; «full evidence» skipped (no `full=yes`). Runs 52249887366 (`364fc530`) and 52249923905 (`1adddde0`) by `eng`'s reading, same result; P4: none of them is READ-COST-3 window evidence |
-| `ci` on merge commit `9e608b9e`; `ci-repeat` 10/10 | `ci` met, `ci-repeat` running | `repeat/smk-scope-docs-bd3e62c` on `bd3e62ca` (contains `9e608b9e`, push `ci` `success`), run 52258803433, pushed by `po` 09:41 inside the ADR-198 window; 10/10 read from the job logs in the next signal run |
+| `ci` on merge commit `9e608b9e`; `ci-repeat` 10/10 | met | `ci-repeat` [52258803433](https://github.com/Ivica1984/navora-mvp/actions/runs/52258803433) on `bd3e62ca` (contains `9e608b9e`; branch `repeat/smk-scope-docs-bd3e62c`), first attempt, 22/22 jobs `success`, window verdict job 161629903531 «Inside the e2e acceptance window: start 2026-12-28 09:41, end 2026-12-28 10:25 (Europe/Zurich)». All 20 raw logs read by `po`: `db` ×10 «Files=250, Tests=11120», «Result: PASS» (the indented `not ok 6–11` lines are the expected-red «before #922» guard of B0-4, reported as `ok - before #922: red as on f5f5e09`); `e2e` ×10 «527 passed», no failed, flaky or skipped line |
 
 **PO status 2026-12-26 14:39: merged, not accepted** (merge commit `9e608b9e`, head `1655561c`, [record](https://github.com/Ivica1984/navora-mvp/pull/3005#issuecomment-8094417708)). Follow-up named, not placed: AUT-457 (a) (low). The hand-kept merge hours (AUT-429) stay until the first window proof; dropping them is `po`'s decision then (P4).
 
 **PO status 2026-12-28 09:39: merged, window proof met, not accepted** (acceptance after `ci-repeat` 10/10 on `bd3e62ca`, gate «Simulation, synthetic data»). **Hand-kept merge hours (AUT-429) end now** (draft rule 5, P4: `po`'s decision): a docs-only merge in the window no longer starts a second click-path run on clicked code, and a carried red stays red. Where rule 1 does not hold (served code not yet clicked in that window, any doubt), the smoke clicks as before. Observation of `eng` (no second bot comment «staging-smoke not green» on a carried red) is accepted as intended: the red stays visible as `failure` of the run and in the first run's comment.
+
+**PO status 2026-12-28 10:39: accepted** for the simulation (gate «Simulation, synthetic data»; no release for real persons and data) on the named integrated commit `bd3e62ca` (contains merge `9e608b9e`). CI test instrument only: nothing new for client, team or carer to operate on staging. The package evidence goes into the one Block TEAM acceptance record in `docs/product/ABNAHMEAKTE.md` (FE-171); no separate block record. Known limits: AUT-457 (a) (low, named, not placed); a carried red has no second bot comment (accepted as intended).
 
 `po` runs no test locally; evidence is read from CI job logs.
