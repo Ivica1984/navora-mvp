@@ -12,7 +12,7 @@ import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift as openShiftUntimed, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRows, path1Mode, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, PATH23_LIMIT_MS, path23Timeout, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, type FlowPath, type OwnCases, flowLeftovers, flowDays, flowFreeDay, slotOpenVisits, residueNotCleaned, residueCounts, dayPlanReasonLine, ownCaseCleanUp, FLOW_LEFTOVER_BUDGET_MS, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, GUARD_LOOK_MS, awaitGuardedStored, awaitOfferTaken, correctionShown, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, teamFlowBusyFromFieldCards, isFieldTakeCardName, liveTakeOnDay, path23CareBusyFromFieldCards, path23Slots, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine, path27SignOutScopeLine, tokenHeaderLine, SMOKE_CREATE_WINDOW_DAYS, assertCreateWithinWindow, path6Day, PATH6_FIRST_OFFSET, orderResidueLine, type KeptReason, r1Client, usesR1Client, r1AccountLine } from "./target";
+import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRows, path1Mode, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, PATH23_LIMIT_MS, path23Timeout, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, type FlowPath, type OwnCases, flowLeftovers, flowDays, flowFreeDay, slotOpenVisits, residueNotCleaned, residueCounts, dayPlanReasonLine, ownCaseCleanUp, FLOW_LEFTOVER_BUDGET_MS, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, GUARD_LOOK_MS, awaitGuardedStored, awaitOfferTaken, correctionShown, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, teamFlowBusyFromFieldCards, isFieldTakeCardName, liveTakeOnDay, path2NightCards, path23CareBusyFromFieldCards, path23Slots, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine, path27SignOutScopeLine, tokenHeaderLine, SMOKE_CREATE_WINDOW_DAYS, assertCreateWithinWindow, path6Day, PATH6_FIRST_OFFSET, orderResidueLine, type KeptReason, r1Client, usesR1Client, r1AccountLine } from "./target";
 import { appendLedger, gate, pathLabel } from "./go-on";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
@@ -608,9 +608,26 @@ test("path 2: a 22:00–07:00 night taken by the nurse is one «Übernommene Sch
   }
 
   await gotoChecked(page, `/field?datum=${day}`);
+  // SMK-GAP-DAYS step 1b (AUT-466): an ended take card «Nicht mehr deine Schicht» (CGR-242, a released take kept on her
+  // day) is not counted (`path2NightCards`); every other «22:00 – 07:00» article is. Still exactly one, and its level-2
+  // heading must read TAKE_HEADING; polled like the former toHaveCount / toHaveText pair.
   const cards = page.getByRole("article", { name: /22:00 – 07:00/ });
-  await expect(cards).toHaveCount(1);
-  await expect(cards.first().getByRole("heading", { level: 2 })).toHaveText(TAKE_HEADING);
+  let endedLogged = false;
+  const nightHeadings = async () => {
+    const facts = await cards.evaluateAll((articles) => articles.map((a) => ({
+      name: a.getAttribute("aria-label") ?? "",
+      status: a.querySelector('[data-testid="visit-status"]')?.textContent ?? "",
+      responsible: "du",
+      heading: (a.querySelector('h2, [role="heading"][aria-level="2"]')?.textContent ?? "").replace(/\s+/g, " ").trim(),
+    })));
+    const counted = new Set(path2NightCards(facts));
+    if (counted.size < facts.length && !endedLogged) {
+      endedLogged = true;
+      console.log(`[smoke-action] path 2: ${facts.length - counted.size} ended night take card(s) on ${day} not counted`);
+    }
+    return facts.filter((f) => counted.has(f)).map((f) => f.heading);
+  };
+  await expect.poll(nightHeadings, { message: "path 2: exactly one live «22:00 – 07:00» card, a take card" }).toEqual([TAKE_HEADING]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 

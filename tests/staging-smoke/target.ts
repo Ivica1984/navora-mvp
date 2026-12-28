@@ -639,6 +639,17 @@ export function liveTakeOnDay(cards: readonly FieldCardFacts[]): boolean {
 }
 
 /**
+ * SMK-GAP-DAYS step 1b (brief docs/agents/briefs/SMK-GAP-DAYS.md, PO amendment 2026-12-28 14:39; `aia` AUT-466): the
+ * articles path 2 counts among the «22:00 – 07:00» cards of her /field day. Only an ended take card (a take card whose
+ * status is exactly TAKE_ENDED_STATUS, the compare of `liveTakeOnDay`) is left out; an unknown or empty status reads as
+ * live, and a non-take card always counts. So «exactly one, and it is a take card» still fails on a second live card
+ * or a client visit at that time. Fixed rule; no AI.
+ */
+export function path2NightCards(cards: readonly FieldCardFacts[]): FieldCardFacts[] {
+  return cards.filter((c) => !(FIELD_TAKE_CARD.test(c.name) && c.status.trim() === TAKE_ENDED_STATUS));
+}
+
+/**
  * SMK-P23-FINISHED (R6 window 36, staging-smoke 49738717140): what the day proposal counts as busy for her today. It
  * counts every visit of hers that is not cancelled, finished ones included (`private.plan3_lines`), by its planned times.
  * An earlier run's finished care visit 12:10-12:40 therefore blocked this run's care visit at the same time: it was
