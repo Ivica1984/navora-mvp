@@ -174,6 +174,15 @@ Updated by `csa` 2026-10-27 13:55 CET. Month 0 = the partner's letter of intent 
 | **AI path** | AI1-F1 not in the written order after TEAM (*Active now* 2026-12-14 17:39); FE-166 (c) keeps `eng` inside TEAM. M4 (2026-12-18) passes without a model step. | `csa`: AI1-F1 written into the order with a position and a target week, or a Friday-report line that M9 passes without a measured AI step (STR-69, FE-091 (5)) | H-1 and H-4 reach the Phase B decision without a model measurement |
 | **Founder decision channel** | FE-166, FE-167 relayed by `eng`, not heard by `po` | one confirmation line in the next Friday report (STR-67) | none for patients; auditability of the record |
 
+**Update `csa` 2026-12-28 18:39 CET (FE-168 to FE-174; STR-70 to STR-74).** Rows above are kept as written; where they conflict, this update wins.
+
+| Track | Change | When it must happen | Cost of each month of delay |
+|---|---|---|---|
+| **Delivery (block TEAM)** | Build list closed: FE-170 six packages and the 16 follow-ups of FE-174 (one PR #3012) merged, IMPLEMENTED, not accepted. Left: SMK-GAP-DAYS window evidence, TEAM-FOLLOWUPS staging verification, READ-COST-3 R1 (founder secret), one acceptance record. Cause of the morning stalls narrowed to our own smoke backlog and per-row reads (READ-COST-3); FE-169: no paid staging plan for now. | `csa`: TEAM acceptance record by M5 (2027-01-15), with a closing line for new findings (STR-70) | `csa` estimate: each week past M5 eats the margin before BK-g's latest start 2027-02-15 (STR-52) and M9 2027-03-12 |
+| **AI path** | AI1-F1 target «first week after the TEAM hand-over» (PO answer to STR-69, 2026-12-14); the hand-over moved three times; 0 model calls on staging (KW 52). | `csa`: a calendar week, at the latest KW 4 (2027-01-18); if TEAM is not accepted by then, a founder package «AI1-F1 before BK-g, or M9 without a measured AI step» (STR-71) | H-1 and H-4 reach the Phase B decision without a model measurement |
+| **Phase B readiness (volume)** | The stall was a data-volume effect; no test runs at the data volume of a real home | `csa`: one synthetic volume measurement at the Phase B home's size before Phase B (STR-72; figures UNKNOWN until the home is known) | the first real ward may meet the same morning stall |
+| **Staging cost (FE-165, FE-169)** | Answered for now: no larger paid plan; STR-60 and STR-68 closed | returns only with new measurements (PO, KW 52 §3) | none now |
+
 ## 5 Business model hypotheses (OPEN)
 
 Each hypothesis names the evidence it needs. `csa` sets no price and no amount.
@@ -237,6 +246,12 @@ Each hypothesis names the evidence it needs. `csa` sets no price and no amount.
 
 **Status note 2026-12-14:** no change to BM-1 to BM-22. No amount in this file is a price, fee, wage or hosting proposal.
 
+| # | Hypothesis | Status | Evidence needed | Source of evidence |
+|---|---|---|---|---|
+| BM-24 | (2026-12-28) In a nursing home, the B2B suite is worth more to the home when the ward team plans its own shifts and the management coaches, as in the Tubbe model (benchmark §7), than when the suite only speeds up a central planner; today `/heim` keeps planning confirmation with the home's authority (answer to question 13), so this is the O-5 question in money terms | hypothesis, `csa`; no amount | planning minutes per ward-week and staff turnover in the Phase B home, with and without ward-team planning | Phase B; UNKNOWN until then |
+
+**Status note 2026-12-28:** no change to BM-1 to BM-23. No amount in this file is a price, fee, wage or hosting proposal.
+
 ## 6 Open strategic questions for `csa`
 
 1. **How fast can the pilot move from the partner (B) to a team-owned provider (C) without a gap in licence or admission?** *Partial answer, 2026-10-27:* not by a licence transfer, which `lca` reads as impossible (D-12 note 3); only by a new licence and a new OKP admission, two procedures of about 8 weeks each, plus each client's consent to move. Earliest admission about month 4-5 if the file is complete at month 0; latest safe file date about month 7 for the 12-month sunset (§4). What is still unknown is written as STR-15.
@@ -286,7 +301,24 @@ Each hypothesis names the evidence it needs. `csa` sets no price and no amount.
 
 25. **New 2026-12-14:** can the platform fee alone fund the shared services a network of self-organised teams needs (coaching, exchange, rule set), or does the network need a second source? OPEN; evidence in Phase B (BM-23). *Partial evidence:* the German network project BooST (benchmark §7) ended with its grant and returned unused funds.
 
+*Update to question 24 (2026-12-28):* **answered for now** by FE-169 (no larger paid staging plan; build on). The cause was narrowed inside the code and our own test data (READ-COST-3, FE-173); `csa`'s STR-68 inference «app-side packages may not help» was wrong (STR-72). The question returns only with new measurements.
+
+26. **New 2026-12-28:** at which data volume (residents, shifts per day, months of history, orders) will the Phase B home run, and has Yunelora been measured at that volume on synthetic data before the first real ward? OPEN; `po`, `eng`; figures UNKNOWN until the home is known (STR-72).
+
 ## 7 Benchmarks (one per `csa` run, newest first)
+
+### 2026-12-28 · The Tubbe model (Sweden; pilots in Belgian care homes)
+
+**What it is (my words, from the sources):** a participative way of running nursing homes that began in the municipality of Tjörn in Sweden. Residents take part in planning and running their own living conditions; the home is described as run by the residents with the support of the staff, «not the other way round». Staff share in decisions and management works as a coach, in a deliberately flat structure. The Swedish rationale was a shortage of nurses: give good care with the staff available by drawing on the residents themselves. In Belgium, six care homes started a Tubbe pilot in 2017; an evaluation of the first one and a half years reported more satisfaction and more say for residents and a closer bond with carers, with a large part of the staff agreeing. A new assessment of its potential impact runs 2025–2027 (VUB and University of Liège, funded by the King Baudouin Foundation); no results yet.
+
+**Sources:** AGE Platform Europe, «Tubbemoddelen: Innovative participative management model in Swedish nursing homes» (2018-06-25), https://age-platform.eu/tubbemoddelen-innovative-participative-management-model-in-swedish-nursing-homes; King Baudouin Foundation, «Naar meer relatiegerichte zorg in Belgische woonzorgorganisaties» (2019), https://kbs-frb.be/nl/Activities/Publications/2019/20191810avc; BRISPO (VUB), «Assessment of the potential impact of the Tubbe approach in elderly care and support» (2025–2027), https://brispo.research.vub.be/en/assessment-of-the-potential-impact-of-the-tubbe-approach-in-elderly-care-and-support (all read 2026-12-28 through page summaries; full reports not read).
+
+**Where Yunelora must exceed it:**
+1. **Measured, not reported.** The Belgian evaluation reports satisfaction; none of the pages read gives staffing, planning time or quality figures. Yunelora's nursing-home case (BM-24) needs planning minutes per ward-week and turnover, per ward, never per person.
+2. **The resident's voice as data, not as a meeting.** Tubbe uses residents' participation as a principle. Yunelora can carry a resident's stated preferences into the ward plan as a fact the team sees, without a new committee or approval step; what may be recorded and who may see it is for `lca` and `cra` (UNKNOWN to `csa`).
+3. **Management as coach, in software.** Today `/heim` keeps planning confirmation with the home's authority (answer to question 13). Tubbe shows the other cut working in practice; O-5 (FD-25) decides which one Phase B tests, and `csa` asks that D-42 names it (STR-28). The product should make both cuts possible without a rebuild.
+4. **Shortage as the reason, relief as the proof.** Tubbe was born from too few nurses. Yunelora's claim is the same (H-1, more direct care time); it must show which administrative steps disappear for a ward team, and the AI step that would remove more is still without a calendar week (STR-71).
+
 
 ### 2026-12-14 · BooST, «Netzwerk Selbstorganisierte Pflegeteams» (Germany; final report to the Federal Ministry of Health)
 
