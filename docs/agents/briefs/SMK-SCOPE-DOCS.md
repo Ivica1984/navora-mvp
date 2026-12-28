@@ -40,9 +40,11 @@ Direct care time, continuity, income, autonomy: unchanged (no product behaviour)
 | `.github/` change weakens no check | met | diff only adds 26 lines (job `covered`: `contents: read`, no secret, no `continue-on-error`, 5 min) |
 | No migration, no personal data | met | five files; no `supabase/` file |
 | P3 (problem still held on current code) | met | `eng` P3 comment on #3005 (three clicks of the same code this morning) |
-| P4 / rule 1 in a real morning window | OPEN | first docs-only merge inside a 06:00 to 13:00 window after `9e608b9e`; `eng` reports `covered=<run id>` or a full click |
-| `ci` on merge commit `9e608b9e`; `ci-repeat` 10/10 | `ci` met, `ci-repeat` OPEN | acceptance after the P4 proof |
+| P4 / rule 1 in a real morning window | met | 2026-12-28, three docs-only merges 08:40–08:47 Zurich after the window run 52237338441 on `5f6a1749` (red); `eng` [report](https://github.com/Ivica1984/navora-mvp/pull/3005) 09:09; `po` read the job logs of run 52250790480 on `bd3e62ca`: scope job 161581344550 `run=false (docs-only; same code clicked this window: run 52237338441 …, red)`, carry job 161581679049 `failure` with «Carried verdict: red … A docs merge does not make a red morning green.»; «full evidence» skipped (no `full=yes`). Runs 52249887366 (`364fc530`) and 52249923905 (`1adddde0`) by `eng`'s reading, same result; P4: none of them is READ-COST-3 window evidence |
+| `ci` on merge commit `9e608b9e`; `ci-repeat` 10/10 | `ci` met, `ci-repeat` running | `repeat/smk-scope-docs-bd3e62c` on `bd3e62ca` (contains `9e608b9e`, push `ci` `success`), run 52258803433, pushed by `po` 09:41 inside the ADR-198 window; 10/10 read from the job logs in the next signal run |
 
 **PO status 2026-12-26 14:39: merged, not accepted** (merge commit `9e608b9e`, head `1655561c`, [record](https://github.com/Ivica1984/navora-mvp/pull/3005#issuecomment-8094417708)). Follow-up named, not placed: AUT-457 (a) (low). The hand-kept merge hours (AUT-429) stay until the first window proof; dropping them is `po`'s decision then (P4).
+
+**PO status 2026-12-28 09:39: merged, window proof met, not accepted** (acceptance after `ci-repeat` 10/10 on `bd3e62ca`, gate «Simulation, synthetic data»). **Hand-kept merge hours (AUT-429) end now** (draft rule 5, P4: `po`'s decision): a docs-only merge in the window no longer starts a second click-path run on clicked code, and a carried red stays red. Where rule 1 does not hold (served code not yet clicked in that window, any doubt), the smoke clicks as before. Observation of `eng` (no second bot comment «staging-smoke not green» on a carried red) is accepted as intended: the red stays visible as `failure` of the run and in the first run's comment.
 
 `po` runs no test locally; evidence is read from CI job logs.
