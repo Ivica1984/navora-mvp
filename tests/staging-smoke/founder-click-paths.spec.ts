@@ -12,7 +12,7 @@ import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift as openShiftUntimed, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRows, path1Mode, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, PATH23_LIMIT_MS, path23Timeout, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, type FlowPath, type OwnCases, flowLeftovers, flowDays, flowFreeDay, slotOpenVisits, residueNotCleaned, residueCounts, dayPlanReasonLine, ownCaseCleanUp, FLOW_LEFTOVER_BUDGET_MS, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, GUARD_LOOK_MS, awaitGuardedStored, awaitOfferTaken, correctionShown, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, teamFlowBusyFromFieldCards, path23CareBusyFromFieldCards, path23Slots, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine, path27SignOutScopeLine, tokenHeaderLine, SMOKE_CREATE_WINDOW_DAYS, assertCreateWithinWindow, path6Day, PATH6_FIRST_OFFSET, orderResidueLine, type KeptReason, r1Client, usesR1Client, r1AccountLine } from "./target";
+import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRows, path1Mode, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, PATH23_LIMIT_MS, path23Timeout, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, type FlowPath, type OwnCases, flowLeftovers, flowDays, flowFreeDay, slotOpenVisits, residueNotCleaned, residueCounts, dayPlanReasonLine, ownCaseCleanUp, FLOW_LEFTOVER_BUDGET_MS, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, GUARD_LOOK_MS, awaitGuardedStored, awaitOfferTaken, correctionShown, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, teamFlowBusyFromFieldCards, isFieldTakeCardName, liveTakeOnDay, path23CareBusyFromFieldCards, path23Slots, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine, path27SignOutScopeLine, tokenHeaderLine, SMOKE_CREATE_WINDOW_DAYS, assertCreateWithinWindow, path6Day, PATH6_FIRST_OFFSET, orderResidueLine, type KeptReason, r1Client, usesR1Client, r1AccountLine } from "./target";
 import { appendLedger, gate, pathLabel } from "./go-on";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
@@ -419,6 +419,24 @@ async function nurseBusyOn(page: Page, day: string, path = "path 3", busyOf: (ca
   const busy = busyOf(cards);
   console.log(`[smoke-action] ${path}: ${cards.length} /field cards of ${day}, ${busy.length} busy for her`);
   return busy;
+}
+
+/**
+ * SMK-GAP-DAYS step 1 (B′): the take cards on the /field day the page shows (every article with the heading
+ * TAKE_HEADING, as the day loops of paths 24 and 26 counted before), with name and status for `liveTakeOnDay`. Fails
+ * closed: a take card whose accessible name does not read as a take card stops the path, so a live take is never read
+ * as free by a changed label.
+ */
+async function takeCardsOn(page: Page, day: string, path: string): Promise<FieldCardFacts[]> {
+  const takes = page.getByRole("article").filter({ has: page.getByRole("heading", { level: 2, name: TAKE_HEADING }) });
+  const cards = await takes.evaluateAll((articles) => articles.map((a) => ({
+    name: a.getAttribute("aria-label") ?? "",
+    status: a.querySelector('[data-testid="visit-status"]')?.textContent ?? "",
+    responsible: "du",
+  })));
+  const unread = cards.find((c) => !isFieldTakeCardName(c.name));
+  if (unread) throw new Error(`${path}: cannot read the take card «${unread.name}» on ${day}; no day for the released visit is chosen`);
+  return cards;
 }
 
 async function takeAsHerself(page: Page, when: string) {
@@ -2339,13 +2357,13 @@ test("path 24: the care assistant's absence releases her visit into «Offen im T
   await expect(plan, "path 24: the assessment visit is saved").toHaveCount(0);
   await path23Visit(page, assessment, client, CORRECTION_BACK.assessment, "Abklärungsbesuch", "Bericht abgeschlossen", 24);
 
-  // ── The day of the released visit: the first of 2–12 days ahead on which the nurse holds no take (member_take_window).
+  // ── The day of the released visit: the first of 2–12 days ahead on which the nurse holds no live take
+  // (member_take_window; SMK-GAP-DAYS: an ended take card «Nicht mehr deine Schicht» is not a live take, liveTakeOnDay).
   let day: string | null = null;
   for (const candidate of path24Days(Date.now())) {
     await gotoChecked(page, `/field?datum=${candidate}`);
     await expect(page.getByTestId("tab-bar")).toBeVisible();
-    const takes = page.getByRole("article").filter({ has: page.getByRole("heading", { level: 2, name: TAKE_HEADING }) });
-    if ((await takes.count()) === 0) { day = candidate; break; }
+    if (!liveTakeOnDay(await takeCardsOn(page, candidate, "path 24"))) { day = candidate; break; }
   }
   if (day === null) throw new Error("path 24: the nurse holds a take on every day 2–12 days ahead; no day for the released visit");
 
@@ -2892,7 +2910,8 @@ test("path 26: the care assistant's absence releases her visit, the dialog names
   }
   await expect(switchState).toContainText("Tagesvorschlag eingeschaltet");
 
-  // ── The day of the released visit: the first of 2–7 days ahead on which the nurse holds no take. ─────────────────
+  // ── The day of the released visit: the first of 2–7 days ahead on which the nurse holds no live take
+  // (member_take_window; SMK-GAP-DAYS: an ended take card «Nicht mehr deine Schicht» is not a live take, liveTakeOnDay).
   let day: string | null = null;
   const passed: { day: string; open: number }[] = [];
   for (const candidate of path26Days(Date.now())) {
@@ -2905,8 +2924,7 @@ test("path 26: the care assistant's absence releases her visit, the dialog names
     }
     await gotoChecked(page, `/field?datum=${candidate}`);
     await expect(page.getByTestId("tab-bar")).toBeVisible();
-    const takes = page.getByRole("article").filter({ has: page.getByRole("heading", { level: 2, name: TAKE_HEADING }) });
-    if ((await takes.count()) === 0) { day = candidate; break; }
+    if (!liveTakeOnDay(await takeCardsOn(page, candidate, "path 26"))) { day = candidate; break; }
   }
   // R3: a day lost to residue in the slot fails «residue not cleaned»; only takes on every day keep the old message.
   if (day === null) throw new Error(passed.length > 0 ? residueNotCleaned(26, slot, passed) : "path 26: the nurse holds a take on every day 2–7 days ahead; no day for the released visit");

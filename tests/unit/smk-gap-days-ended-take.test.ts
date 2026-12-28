@@ -6,20 +6,20 @@ import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import * as target from "../staging-smoke/target";
 import type { FieldCardFacts } from "../staging-smoke/target";
 
-// PROBE, do not merge. SMK-GAP-DAYS (B′) (PLANNED, not approved; `eng` count on #3012, 2026-12-28 11:12; AUT-465: red
-// probe first). Staging case: daily window run 52237338441 (job 161538910812), paths 24 and 26 red before any action
-// with «the nurse holds a take on every day 2–12 (2–7) days ahead». The read-only count on `navora-staging` showed one
-// live take in +2..+14 (30.12.) and, from 31.12., one cancelled visit per day whose take was released (`withdrawn`).
-// `/field` keeps such a card with the heading «Übernommene Schicht» and the status «Nicht mehr deine Schicht»
-// (TAKE_ENDED_STATUS, CGR-242). The day loops of paths 24 and 26 count every card with TAKE_HEADING, ended ones too,
-// although their own comment names `member_take_window` (live takes only). Path 23's busy reading already drops ended
-// takes (`path23BusyFromFieldCards`), and the spec drops them at its take-card filter (line ~1297).
-// Expected red on `recovery/main` 7640fd52: no helper `liveTakeOnDay`, and both day loops lack the filter.
-// The fix keeps the whole-day rule (a day with any LIVE take is skipped); no assertion is weakened. Fixed rule; no AI.
+// SMK-GAP-DAYS step 1 (B′) (brief docs/agents/briefs/SMK-GAP-DAYS.md; PO 2026-12-28 12:39; red probe #3051 at
+// 3444ef60, 7 of 7 red on recovery/main 7640fd52). Staging case: daily window run 52237338441 (job 161538910812), paths
+// 24 and 26 red before any action with «the nurse holds a take on every day 2–12 (2–7) days ahead». The read-only count
+// on `navora-staging` (eng 2026-12-28 11:12 on #3012) showed no live take on +3..+14 and, from 31.12., one cancelled
+// visit per day whose take was released (`withdrawn`). `/field` keeps such a card with the heading «Übernommene
+// Schicht» and the status «Nicht mehr deine Schicht» (TAKE_ENDED_STATUS, CGR-242). The day loops of paths 24 and 26
+// counted every card with TAKE_HEADING, ended ones too, although their comment names `member_take_window` (live takes
+// only). The fix keeps the whole-day rule (a day with any LIVE take is skipped); no assertion is weakened. Fixed rule;
+// no AI.
 
 const card = (status: string, name = `Einsatz 07:00 – 15:00, ${TAKE_HEADING}`): FieldCardFacts => ({ name, status, responsible: "du" });
 
 type LiveTakeOnDay = (cards: readonly FieldCardFacts[]) => boolean;
+// Read through an optional cast so that the probe commit (before the helper existed) failed per case, not at compile time.
 const liveTakeOnDay = (target as unknown as { liveTakeOnDay?: LiveTakeOnDay }).liveTakeOnDay;
 
 describe("SMK-GAP-DAYS (B′): a released take does not make her day busy for paths 24 and 26", () => {
@@ -38,6 +38,13 @@ describe("SMK-GAP-DAYS (B′): a released take does not make her day busy for pa
 
   it("an ended take next to a live take keeps the day busy", () => {
     expect(liveTakeOnDay?.([card(TAKE_ENDED_STATUS), card("Geplant", `Einsatz 16:00 – 20:00, ${TAKE_HEADING}`)])).toBe(true);
+  });
+
+  it("a take card sharing its slot («, 1 von 2 zu dieser Zeit») is still read as a take", () => {
+    const shared = `Einsatz 07:00 – 15:00, ${TAKE_HEADING}, 1 von 2 zu dieser Zeit`;
+    expect(target.isFieldTakeCardName(shared)).toBe(true);
+    expect(liveTakeOnDay?.([card("Geplant", shared)])).toBe(true);
+    expect(target.isFieldTakeCardName("Einsatz 09:00 – 09:30, Kundin S.")).toBe(false);
   });
 
   it("a day without take cards is free (client visits are not takes)", () => {

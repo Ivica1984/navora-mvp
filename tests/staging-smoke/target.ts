@@ -621,6 +621,23 @@ export function teamFlowBusyFromFieldCards(cards: readonly FieldCardFacts[]): Bu
   return [...path23BusyFromFieldCards(cards), ...splitTakeBusyFromFieldCards(cards)];
 }
 
+/** True when `name` is a take card's accessible name («Einsatz <time>, Übernommene Schicht[, i von n zu dieser Zeit]»). */
+export function isFieldTakeCardName(name: string): boolean {
+  return FIELD_TAKE_CARD.test(name);
+}
+
+/**
+ * SMK-GAP-DAYS step 1 (B′) (brief docs/agents/briefs/SMK-GAP-DAYS.md; PO 2026-12-28 12:39; red probe #3051): the day
+ * rule of paths 24 and 26. A day is busy for her when she holds a LIVE take on it (`member_take_window` counts live
+ * takes only). A take card whose status is TAKE_ENDED_STATUS («Nicht mehr deine Schicht», CGR-242: kept on her day after
+ * the take was released) does not make the day busy; the same filter as the spec's take-card filter (R6 fix) and
+ * `path23BusyFromFieldCards`. One live take card keeps the day busy whatever else is on it (whole-day rule kept).
+ * Client visits are not takes. Fixed rule; no AI.
+ */
+export function liveTakeOnDay(cards: readonly FieldCardFacts[]): boolean {
+  return cards.some((c) => FIELD_TAKE_CARD.test(c.name) && c.status.trim() !== TAKE_ENDED_STATUS);
+}
+
 /**
  * SMK-P23-FINISHED (R6 window 36, staging-smoke 49738717140): what the day proposal counts as busy for her today. It
  * counts every visit of hers that is not cancelled, finished ones included (`private.plan3_lines`), by its planned times.
