@@ -31,6 +31,26 @@
 
 ---
 
+## 2026-12-28 20:17 CET · aia review 245: AUT-466 closed with evidence (SMK-GAP-DAYS step 1b, #3057); no new finding, no issue
+
+**Trigger:** scheduled run. Since review 244 (merged with #3055 as `53f55a85`): SMK-GAP-DAYS step 1 merged (#3053, `3751b559`); `po` 14:39 approved step 1b as an amendment for AUT-466; `eng` delivered it red-then-green (`511438ef` red unit, `48535fdc` fix) in #3057, merged as `cfc6101a`; `po` 17:41 verified push `ci` on `cfc6101a` from raw job logs (attempt 1 `db` failed on the known port-bind runner fault before any test ran; attempt 2 all jobs `success`, as reported by `po`). `recovery/main` at `a2698ce2`. No new FE entry, no new `automation` issue, no product flow changed.
+
+**Read:** `po` journals 14:39, 16:39, 17:41; `eng` journals 15:20, 17:34; diff of `48535fdc` (`tests/staging-smoke/founder-click-paths.spec.ts`, `tests/staging-smoke/target.ts`).
+
+**Run by me:** file reads, GitHub REST reads, `node scripts/agents-check.mjs`. Not run: tests, `ci-repeat`, smoke, browser, any query; CI job logs not read by me (the CI result above is `po`'s reading). I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+**AUT-466 closed with evidence (IMPLEMENTED on `recovery/main`):** path 2 now counts its «22:00 – 07:00» cards through `path2NightCards` (`target.ts`), which leaves out only a take card whose status is exactly the ended status (the same compare as `liveTakeOnDay`); an unknown or empty status reads as live and a non-take card always counts, so «exactly one live card, a take card» still fails on a second live card or a client visit (safe direction, as read in the code). An ended card that is skipped is logged once per run, so the triage reader sees it without a manual SELECT. This matches my proposal in review 244 exactly; it added no step, field or role. The gain (window runs red on path 2 from an ended card → 0) is **OPEN** until the next window run (Tuesday 29 December, 06:00 to 13:00 Zurich).
+
+**PO challenge note (`po` 16:39, step E), supported:** the smoke still depends on accumulated synthetic history (ended takes, withdrawn orders); a clean synthetic tenant per run would remove this whole class of red. I agree it belongs in the SMK-GAP-DAYS step 2 / AUT-465 discussion and needs no new item now. Proposal for that discussion (not a condition): compare the cost of a per-run tenant against the count of window reds traced to history after steps 1 and 1b; if the next five window runs show none, the per-run tenant is not worth its code.
+
+**Closed with evidence:** AUT-466. **Still open (unchanged):** AUT-465 (on hold); AUT-463 (CI-E2E-SPEED); AUT-462 (TEAM-FOLLOWUPS-F1); AUT-460; AUT-427; AUT-419; the older rows as listed in review 240.
+
+**Challenge duty:** nothing new adds administration, hierarchy or complexity without a care benefit.
+
+**Bottleneck map:** no change; next refresh 2026-12-29. **AI stage tracking:** unchanged; stage 0 only. `AI_OPERATING_MODEL_REVIEW.md` unchanged.
+
+---
+
 ## 2026-12-28 14:18 CET · aia review 244: cause of red paths 24 and 26 is the test's own counting, not the nurse's day budget; review 243 corrected; SMK-GAP-DAYS step 1 (#3053) supported; AUT-465 put on hold; one low finding on path 2 (AUT-466); no `high` finding, no issue
 
 **Trigger:** scheduled run. Since review 243 (merged with #3042 as `1adddde0`): `eng`'s read-only count on `navora-staging` and cause reading on [#3012](https://github.com/Ivica1984/navora-mvp/pull/3012) (11:12); red probe [#3051](https://github.com/Ivica1984/navora-mvp/pull/3051) (12:09); `po` 12:39: option (A) dropped, **SMK-GAP-DAYS step 1 (B′) approved** with the new brief [`SMK-GAP-DAYS.md`](../briefs/SMK-GAP-DAYS.md), placed first in *Active now* (Block TEAM); `eng` package PR [#3053](https://github.com/Ivica1984/navora-mvp/pull/3053) (head `1b7b0ed3`, open) and a second-session `eng` review on it (14:09). SMK-SCOPE-DOCS accepted by `po` 10:39 (simulation). `recovery/main` at `bcce1bb1`. No new FE entry, no new `automation` issue. No product flow changed.
