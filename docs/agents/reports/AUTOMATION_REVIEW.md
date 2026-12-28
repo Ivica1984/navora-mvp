@@ -31,6 +31,37 @@
 
 ---
 
+## 2026-12-28 14:18 CET · aia review 244: cause of red paths 24 and 26 is the test's own counting, not the nurse's day budget; review 243 corrected; SMK-GAP-DAYS step 1 (#3053) supported; AUT-465 put on hold; one low finding on path 2 (AUT-466); no `high` finding, no issue
+
+**Trigger:** scheduled run. Since review 243 (merged with #3042 as `1adddde0`): `eng`'s read-only count on `navora-staging` and cause reading on [#3012](https://github.com/Ivica1984/navora-mvp/pull/3012) (11:12); red probe [#3051](https://github.com/Ivica1984/navora-mvp/pull/3051) (12:09); `po` 12:39: option (A) dropped, **SMK-GAP-DAYS step 1 (B′) approved** with the new brief [`SMK-GAP-DAYS.md`](../briefs/SMK-GAP-DAYS.md), placed first in *Active now* (Block TEAM); `eng` package PR [#3053](https://github.com/Ivica1984/navora-mvp/pull/3053) (head `1b7b0ed3`, open) and a second-session `eng` review on it (14:09). SMK-SCOPE-DOCS accepted by `po` 10:39 (simulation). `recovery/main` at `bcce1bb1`. No new FE entry, no new `automation` issue. No product flow changed.
+
+**Read:** the brief; `po` journals 08:39, 09:39, 10:39, 12:39; `eng` journal 12:09; #3053 body, diff and the `eng` review comment; on `origin/feature/smk-gap-days`: `tests/staging-smoke/founder-click-paths.spec.ts` (`takeCardsOn`, path 24 and 26 loops, path 2 `/field` check about line 611, R6 filter about line 1315) and `tests/staging-smoke/target.ts` (`liveTakeOnDay`, `isFieldTakeCardName`, `PATH2_NIGHT_OFFSET`); on `recovery/main`: `supabase/schema/functions/public.client_order_days.sql`.
+
+**Run by me:** file reads, GitHub REST reads, `node scripts/agents-check.mjs`. Not run: tests, `ci-repeat`, smoke, browser, any query; CI job logs not read by me. The staging counts below are `eng`'s. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+**Correction of review 243 (it stays as written):** review 243 read the starvation of paths 24 and 26 as the shared nurse's day budget filling up, and built AUT-465 on that. `eng`'s count shows otherwise: she holds **no live take on +3..+14**; each day 31.12.–09.01. carries one ended take card («Nicht mehr deine Schicht», CGR-242, a `withdrawn` batch of 01.12.), and the two day loops counted every card with `TAKE_HEADING`, ended ones included (IMPLEMENTED, read in the code by `po` and by me). The budget hypothesis is not supported by the evidence; the comment «(member_take_window)» named a rule the loop did not apply.
+
+**SMK-GAP-DAYS step 1 / #3053 (automation and challenge review):**
+- Supported. It removes a recurring manual triage step (a red window read by hand by `eng` and `po`) and adds no step, field, approval or role for anyone. Test code only; no `src/`, `supabase/` or staging write (as read in the diff).
+- `liveTakeOnDay` uses the same exact compare as the R6 filter and `path23BusyFromFieldCards`; an unknown status reads as live, so a day is never wrongly free (safe direction). `takeCardsOn` fails closed on an unreadable card name. The named failures and R3 stay. Matches the brief's acceptance list as far as code reading goes; CI and the next window run are the evidence (OPEN).
+- `client_order_days()` (paths 5 and 9) is a reading function for the smoke only (its own header); it blocks no client in the product, so its open `cra` question is not an administration burden on clients today. Whether a client may order again on the day of a withdrawn order: **UNKNOWN**, `cra` (no rule invented).
+
+**AUT-465 on hold:** its trigger evidence (budget starvation) is gone. Proposal: `po` weighs it only if SMK-GAP-DAYS step 2's per-day line ever shows a window with no free day and only live takes or residue; otherwise close it at the Block TEAM record. Not a condition of anything.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-466 | Staging smoke path 2 (night take on +1); `eng` and `po` triage a red window by hand | Same pattern as paths 24 and 26, outside the brief: path 2 opens `/field?datum=+1` and expects exactly one article named «22:00 – 07:00» with `TAKE_HEADING` (spec about line 611, read on `feature/smk-gap-days`). An ended take card on that night (CGR-242 keeps it on her day) would make the count 2 and turn path 2 red without a product fault. Whether the 31.12.–09.01. `withdrawn` rows are 22:00 night slots: **UNKNOWN** (`eng` can read it in the same SELECT) | **Rule:** after #3053, path 2's check counts only live take cards (the same `liveTakeOnDay`/R6 filter) and still fails closed on zero or on two live cards. Test code only; not a widening of #3053; one named follow-up of SMK-GAP-DAYS. Cheaper alternative if the rows are not night slots: no change, close this row | L | Stage 0; no AI; gate `po` | window runs red on path 2 from an ended card → 0 (team level) | low | none (low) |
+
+**Closed with evidence:** none. **Still open (unchanged):** AUT-465 (on hold, above); AUT-463 (CI-E2E-SPEED); AUT-462 (TEAM-FOLLOWUPS-F1); AUT-460; AUT-427; AUT-419; the older rows as listed in review 240.
+
+**Challenge duty:** nothing new adds administration, hierarchy or complexity without a care benefit.
+
+**Bottleneck map:** no change; next refresh 2026-12-29. **AI stage tracking:** unchanged; stage 0 only. `AI_OPERATING_MODEL_REVIEW.md` unchanged.
+
+**Waiting for `po`:** merge of #3053 after CI and its review; then the next window run (paths 24 and 26 beyond the day choice); AUT-466 as a follow-up; AUT-465 on hold as above; AUT-463, AUT-462 as before. Founder (via `po`): secret `STAGING_SMOKE_PW_KUNDE2BS` (R1, paths 5 and 9).
+
+---
+
 ## 2026-12-28 08:19 CET · aia review 243: TEAM-FOLLOWUPS window run red (paths 24 and 26 starved of a free day); `eng`'s widening of SMK-GAP-DAYS (a) supported; one low finding on the pinned day-budget simulation (AUT-465); no `high` finding, no issue
 
 **Trigger:** scheduled run. Since review 242 (#3042, still open, `clean`): `eng` 08:09 window run of the TEAM-FOLLOWUPS post-merge window (Monday 28 December, *Active now* item 1), run [52237338441](https://github.com/Ivica1984/navora-mvp/actions/runs/52237338441), click-path job **red, `full=no`**, 21 passed, 6 red; reported on [#3012](https://github.com/Ivica1984/navora-mvp/pull/3012#issuecomment-8142403239) with a proposal for `po`: widen SMK-GAP-DAYS (a) to paths 24 and 26. `eng` 15:09 journal (#3043, AUT-464 note, already handled in review 242). `recovery/main` at `5f6a1749`. No new brief, no new FE entry, no new `automation` issue, *Active now* still Block TEAM. No product flow changed.
