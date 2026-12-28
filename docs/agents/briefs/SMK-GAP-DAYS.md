@@ -56,6 +56,7 @@ AI label: a fixed, checkable test rule, with no model connected. Synthetic data 
 | Named failures stay (no skip, no green) | met | both `throw` lines and R3 unchanged in the diff (second `eng` session, `po` read) |
 | Steps, limits, window rule, verdicts, R6 unchanged; comment matches | met | diff changes only the two day checks and their comments |
 | Only test files change, no staging write | met | 5 files: `tests/` and `eng` docs; no `src/`, `supabase/`, migration or secret |
+| Push `ci` on the merge commit | met | run [52306995664](https://github.com/Ivica1984/navora-mvp/actions/runs/52306995664) on `3751b559`: `db`, `app`, `e2e`, `ui-screenshots`, `staging` `success` (job list read by `po`, 2026-12-28 15:39); `staging-version` 52308447687 on `ede696cf` (contains `3751b559`): «navora-staging serves commit ede696cf…», «app and database match (migration 20261021000248)»; no migration in this package |
 | Evidence after the merge on `navora-staging` | OPEN | next daily `staging-smoke` window run on a commit that contains `3751b559` |
 
 PO status: **merged, not accepted.** Acceptance goes into the one Block TEAM acceptance record (FE-171) after `ci` green and `ci-repeat` 10/10 on an integrated commit.
