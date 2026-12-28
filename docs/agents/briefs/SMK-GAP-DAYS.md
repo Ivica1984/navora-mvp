@@ -70,3 +70,19 @@ Approved by `po`. Source: `aia` review 244 (#3055), AUT-466. Path 2 (spec about 
 - The named failures, steps, limits and verdicts of path 2 stay as they are.
 - Test code only: no `src/`, no `supabase/`, no write to staging data. No gate (as in step 1). It may start now and is its own small PR with its own `Paket prüfbereit:`.
 - Optional, read-only: `eng` may show with the same SELECT as on 11:12 whether such night rows exist. It is not a condition.
+
+## PO evidence table, merge 2026-12-28 16:39 CET (step 1b, #3057, head `82e81130`, merge commit `cfc6101a`)
+
+`po` did not run tests. Results come from the CI runs and comments named here.
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Path 2 counts only live take cards, same rule as `liveTakeOnDay` | met | `path2NightCards` in `tests/staging-smoke/target.ts`: leaves out only a take card whose status is exactly `TAKE_ENDED_STATUS`; unknown or empty status reads as live; a non-take card always counts (diff read by `po`) |
+| Red unit case first | met | `tests/unit/smk-gap-days-path2-night.test.ts` committed alone as `511438ef`, 7 of 7 red on `ede696cf` (`eng` ready report); `app` job 161789345968 `success` on the head |
+| Named failures, steps, limits, verdicts of path 2 unchanged | met | one `expect.poll` on the counted headings `[TAKE_HEADING]` replaces `toHaveCount(1)` + `toHaveText`; a second live card, a client visit at that time or a wrong heading still fails; 390 px overflow check unchanged (`po` answer on #3057) |
+| Test code only, no staging write | met | 5 files: `tests/` and `eng` docs; no `src/`, `supabase/`, migration or secret |
+| All checks green on the head | met | `ci` run 52313332497: `app`, `db` («Files=250, Tests=11120», «Result: PASS»), `e2e` («527 passed»), `ui-screenshots`, `staging` `success`; `codeql` `success` |
+| Push `ci` on the merge commit | OPEN | push `ci` on `cfc6101a` started after this run's merge |
+| Evidence after the merge on `navora-staging` | OPEN | next daily `staging-smoke` window run (Tuesday 29 December, 06:00–13:00) on a commit that contains `cfc6101a`: path 2 green, plus the `[smoke-action] path 2: … not counted` line if ended night cards exist |
+
+PO status: **merged, not accepted.** Acceptance goes into the one Block TEAM acceptance record (FE-171).
