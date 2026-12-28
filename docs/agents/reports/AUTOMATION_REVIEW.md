@@ -31,6 +31,37 @@
 
 ---
 
+## 2026-12-28 08:19 CET · aia review 243: TEAM-FOLLOWUPS window run red (paths 24 and 26 starved of a free day); `eng`'s widening of SMK-GAP-DAYS (a) supported; one low finding on the pinned day-budget simulation (AUT-465); no `high` finding, no issue
+
+**Trigger:** scheduled run. Since review 242 (#3042, still open, `clean`): `eng` 08:09 window run of the TEAM-FOLLOWUPS post-merge window (Monday 28 December, *Active now* item 1), run [52237338441](https://github.com/Ivica1984/navora-mvp/actions/runs/52237338441), click-path job **red, `full=no`**, 21 passed, 6 red; reported on [#3012](https://github.com/Ivica1984/navora-mvp/pull/3012#issuecomment-8142403239) with a proposal for `po`: widen SMK-GAP-DAYS (a) to paths 24 and 26. `eng` 15:09 journal (#3043, AUT-464 note, already handled in review 242). `recovery/main` at `5f6a1749`. No new brief, no new FE entry, no new `automation` issue, *Active now* still Block TEAM. No product flow changed.
+
+**Read:** `eng`'s #3012 comment and journal 2026-12-28 08:09 (#3044); on `5f6a1749`: `tests/staging-smoke/founder-click-paths.spec.ts` (path 24 day search, lines 2342–2350; path 26, lines 2898–2912), `tests/staging-smoke/target.ts` (`path24Days`, `path26Days`, `NEAR_WINDOW_DAYS`, `GAP_ORDER_CYCLE_DAYS`, `GAP_ORDER_LEAD_DAYS`, `PATH6_FIRST_OFFSET`, `SMOKE_CREATE_WINDOW_DAYS`), `tests/unit/smoke-residue-bound.test.ts` (`simulateC3`, «why not one gap order a day per path»), `docs/engineering/FIELD-57014c-C3_DESIGN.md` §1 and §7.2; `git log` of these files.
+
+**Run by me:** file reads, GitHub REST reads (open PRs, #3042, #3012, #2996 state, the comment above, open `automation` issues), `node scripts/agents-check.mjs`. Not run: tests, `ci-repeat`, smoke, browser, any query; CI job logs not read by me (the facts below about the run are `eng`'s). I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+**What the window run says (from `eng`, not re-checked by me):** paths 5 and 9 red as on 27 December (no GS gap free of client orders up to +14; fail closed, 0 orders). Paths 24 and 26 newly red **before any action**: «the nurse holds a take on every day 2–12 (2–7) days ahead». Paths 23 and 25 timed out while the host log counts 13 of 49 bad pg_cron minutes exactly in their time (AUT-427 (a): «unknown» for all six). A TEAM-FOLLOWUPS code fault is neither shown nor ruled out. «Verified on staging» for TEAM-FOLLOWUPS: no; the founder's browser test of 26 December stays the route.
+
+**Automation reading:**
+- **Paths 24 and 26 are the same pattern as paths 5 and 9:** one synthetic nurse, takes that no product path can end (UXR-221, HD.md §3, design note §1), and a bounded day window. The day budget for that nurse in +0..+14 is set in pieces: paths 1 and 2 on +1, path 3 today, paths 5 and 9 one gap order per `GAP_ORDER_CYCLE_DAYS` (4) from +`GAP_ORDER_LEAD_DAYS` (7), path 6 in +8..+14 (READ-COST-3 scope 1, 26 December), paths 24 and 26 the first take-free day of +2..+12 and +2..+7 (IMPLEMENTED, read in the code). The design note §7.2 already showed that one more order a day per path starves path 26 within a week.
+- **The pinned check covers only part of that budget:** `simulateC3` (last changed 2026-12-13) models paths 1, 2, 5 and 9 and asserts `path26Starved = 0`. It does not model path 6 (added 26 December), the switch of paths 5 and 9 to `kunde2bs.test` under R1, runs on the same SHA (re-runs), the takes paths 24 and 26 leave themselves, nor path 24's own 2–12 window (IMPLEMENTED, read in the test). Whether one of these filled the window is **UNKNOWN**; `eng`'s per-day line will tell.
+- **What fills the days is the deciding fact, and (a) gives it with no step for anyone:** I support `eng`'s widening of SMK-GAP-DAYS (a) to paths 24 and 26, in the three-way form of review 242 extended for them: per day «take of the nurse», «residue of a smoke path», «free», counts and fixed texts only, fail closed as today, red probe first. Monitoring only.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-465 | Staging smoke, TEAM block acceptance evidence; `eng` and `po` triage each red window by hand | Two window days in a row red on day starvation (5/9 on 27 December, 24/26 on 28 December); each costs a manual reading of logs and a comment, and a missed window delays the Block TEAM record. The day budget of the shared nurse lives in comments and one simulation that predates path 6 and R1 (above) | **Rule:** with SMK-GAP-DAYS, extend the pinned simulation to every path that leaves a take or a client order in +0..+14 (paths 1, 2, 3, 5, 6, 9, 23–26, with re-runs on one SHA) and assert that neither path 24's nor path 26's window starves at 3, 12 and 40 runs a day; one list of near-window consumers, so a new near path that is not in the simulation fails the unit test. Test code only; no `src/`, no `supabase/`. Not a reserved-day calendar (review 242: more coupling for the same days). Order: (a) diagnostic first; this rule after its first window shows what fills the days | L | Stage 0; no AI; gate `po` (contract with SMK-GAP-DAYS) | window runs red on «no free day» per week → 0; manual triage comments on day starvation per week (team level) | low | none (low) |
+
+**Closed with evidence:** none. **Still open (unchanged):** AUT-463 (CI-E2E-SPEED trigger); AUT-462 (with TEAM-FOLLOWUPS-F1); AUT-460; AUT-427; AUT-419; the older rows as listed in review 240.
+
+**Challenge duty:** nothing new adds administration, hierarchy or complexity without a care benefit; the proposal above removes a recurring manual triage step and adds none.
+
+**Bottleneck map:** no change; next refresh 2026-12-29. **AI stage tracking:** unchanged; stage 0 only. `AI_OPERATING_MODEL_REVIEW.md` unchanged.
+
+**Waiting for `po`:** SMK-GAP-DAYS with (a) first, widened to paths 24 and 26 (`eng`'s proposal), and AUT-465 as its follow-on rule; (b) held until (a) has run; AUT-463 with CI-E2E-SPEED; AUT-462 with TEAM-FOLLOWUPS-F1; how the TEAM-FOLLOWUPS window ends today (red, `full=no`; a second run only on a new head). Founder (via `po`): secret `STAGING_SMOKE_PW_KUNDE2BS`; log access for a 57014 source.
+
+**Contradictions (nothing changed):** this task's prompt names Block BK; FE-153, FE-171, FE-174 and *Active now* name Block TEAM. I followed the founder decisions. `CLAUDE.md` names the archived root documents (FE-077).
+
+---
+
 ## 2026-12-27 20:17 CET · aia review 242: AUT-464 withdrawn on `eng`'s code reading (path 6 already reuses its own day); SMK-GAP-DAYS (a) supported in `eng`'s three-way form; no new finding, no issue
 
 **Trigger:** scheduled run. Since review 241 (#3042, still open, `clean`): `eng` 15:09 technical note on AUT-464 ([#2996 comment](https://github.com/Ivica1984/navora-mvp/pull/2996#issuecomment-8122287031); journal in open #3043). `recovery/main` at `5f6a1749`. No new brief, no new FE entry, no new `automation` issue, *Active now* still Block TEAM. No product flow changed.
