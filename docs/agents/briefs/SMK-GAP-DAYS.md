@@ -43,3 +43,29 @@ Since about 26.12. the daily staging smoke has been red at paths 24 and 26 befor
 Nothing changes for clients, teams or carers. The benefit is an honest staging signal: the TEAM-FOLLOWUPS click paths can be verified on staging again, and a red smoke points to the product or the host, not to the test's own counting.
 
 AI label: a fixed, checkable test rule, with no model connected. Synthetic data only. Way back: revert the commit.
+
+## PO evidence table, merge 2026-12-28 14:39 CET (#3053, head `1b7b0ed3`, merge commit `3751b559`)
+
+`po` did not run tests. Results come from the CI runs and comments named here.
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Red probe first, cases green in the package | met | probe #3051 (`3444ef60`) merged into the branch unchanged; 7 of 7 red on `7640fd52`, 8 of 8 green on the head (`eng` ready report); `app` job 161742548516 `success` |
+| Day loops count only live takes, one shared helper | met | `liveTakeOnDay` in `tests/staging-smoke/target.ts`, used by paths 24 and 26 through `takeCardsOn` (diff read by `po`) |
+| A live take still makes the day busy (live + ended = busy) | met | unit file `tests/unit/smk-gap-days-ended-take.test.ts`; an unknown status reads as live |
+| Named failures stay (no skip, no green) | met | both `throw` lines and R3 unchanged in the diff (second `eng` session, `po` read) |
+| Steps, limits, window rule, verdicts, R6 unchanged; comment matches | met | diff changes only the two day checks and their comments |
+| Only test files change, no staging write | met | 5 files: `tests/` and `eng` docs; no `src/`, `supabase/`, migration or secret |
+| Evidence after the merge on `navora-staging` | OPEN | next daily `staging-smoke` window run on a commit that contains `3751b559` |
+
+PO status: **merged, not accepted.** Acceptance goes into the one Block TEAM acceptance record (FE-171) after `ci` green and `ci-repeat` 10/10 on an integrated commit.
+
+## PO amendment 2026-12-28 14:39 CET: step 1b (path 2, AUT-466)
+
+Approved by `po`. Source: `aia` review 244 (#3055), AUT-466. Path 2 (spec about line 611) expects exactly one «22:00 – 07:00» article on `/field?datum=+1`, and it would also count an ended take card «Nicht mehr deine Schicht». Whether the 31.12.–09.01. `withdrawn` rows include 22:00 night slots is UNKNOWN.
+
+- Path 2 counts only live take cards, with the same rule as `liveTakeOnDay` (exact compare with `TAKE_ENDED_STATUS`; an unknown status reads as live).
+- A red unit case comes first: one ended night card and no live card means no live night article. One live card and one ended card means exactly one live article.
+- The named failures, steps, limits and verdicts of path 2 stay as they are.
+- Test code only: no `src/`, no `supabase/`, no write to staging data. No gate (as in step 1). It may start now and is its own small PR with its own `Paket prüfbereit:`.
+- Optional, read-only: `eng` may show with the same SELECT as on 11:12 whether such night rows exist. It is not a condition.
