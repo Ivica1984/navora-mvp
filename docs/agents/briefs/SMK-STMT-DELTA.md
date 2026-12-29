@@ -68,3 +68,19 @@ None. A deterministic measurement for a human decision on the next fix. No model
 Direct care time and continuity: a team's absence proposal must arrive in the minutes the team uses the system; this names what blocks it instead of guessing. Safety: no rule changed. Scalability: the same measurement will show load at ward size. Income, autonomy, administration, revenue: unchanged. Gate: «Simulation, synthetic data».
 
 AI label: no model; fixed log; synthetic data only. Way back: remove the step.
+
+## Merge (PO, 2026-12-29 18:39 CET)
+
+Merged by `po` as `0eb8381c` from #3082, head `f6adb578` ([merge record](https://github.com/Ivica1984/navora-mvp/pull/3082#issuecomment-8194330793)). `po` read the check runs, the workflow diff and the script; `po` did not run tests.
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Two read-only snapshots per window run, no reset, no write | met in code | `STMT_QUERY` starts `begin transaction read only;`, SELECT only; script refuses `…_reset(`; snapshot 1 at the end of `host-ready`, snapshot 2 at the start of `host-after` |
+| Delta of the top statements (≥ 15) with calls, total, mean, max, rows, hits, reads; masked text, no parameter values | met in code | top 20; «max since entry» (no window maximum in `pg_stat_statements`); labels masked in `parseSnapshot` before anything is written; low masking gap for `E'…'` escapes → SMK-STMT-DELTA-F1 |
+| Window named; `track = top` and cancelled-call note | met in code | report line and note in `formatReport` |
+| Log only; a failed read is a notice | met in code | script always exits 0; `check` and `window` exit codes unchanged; artifact steps `continue-on-error` |
+| Unreadable view: one line, no grant | met in code | notice names `pg_read_all_stats`; no grant in the diff |
+| Unit cases (top list, new entry, reset → UNKNOWN) | met | `tests/unit/smk-stmt-delta.test.ts`, 23 cases, in `app` job 162621552710 `success`; 16 red first on probe #3080 |
+| Evidence after the merge | OPEN | window run of 30.12., top list reported by `eng` on #3066 |
+
+Snapshot points and top 20 accepted by `po` (answers to `eng`'s review questions). PO status: merged, not accepted.
