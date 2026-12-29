@@ -1,0 +1,75 @@
+---
+id: READ-COST-PAA
+title: The proposal after an absence reads each member's own checks once, not once per visit
+author: po (from eng's red probe #3066 and review of direction 1, 2026-12-29)
+status: approved
+updated: 2026-12-29
+---
+
+# READ-COST-PAA: the proposal after an absence reads each member's own checks once, not once per visit
+
+Step 1 approved by `po` on 2026-12-29 at 10:39 CET. It follows the red probe [#3066](https://github.com/Ivica1984/navora-mvp/pull/3066) (`eng`, 09:58, head `8b7d2132`) and `eng`'s review of direction 1 (10:20). It belongs to Block TEAM (FE-153, FE-171, FE-174). Gates: **`cra`** and **`aia`**, on a stable final head with all CI jobs green (gate start under BK BUILD PHASE 2; same gates as READ-COST-3 and the C4 pattern). No `uxa` (no screen, word or order changes). No `lca`.
+
+## Problem
+
+After an absence is recorded, `propose_after_absence` proposes who takes the released visits. On staging it has timed out seven times since 24.12. (`command.failed op=propose_after_absence code=57014`), and smoke path 26 of TEAM-FOLLOWUPS failed on it on 29.12. (run 52462184038).
+
+`eng`'s probe on the CI database (raw `db` logs of run 52483778425, job 162364763796; `po` read `eng`'s report, not the logs):
+- 12 members × 42 released visits (504 pairs): 925–1,626 ms per call. Not red.
+- 40 members × 84 released visits (3,360 pairs): **9,904–10,979 ms. Red**, above the 8 s `statement_timeout` of `authenticated`, with no concurrent load.
+- Over 90 % of the time is in `plan3_lines`: `qual_may_perform_in` (3,360 calls, 6,907 ms) and `may_perform_visit` (3,360 calls, 3,169 ms). Orders and takes do not move the time.
+
+CONFIRMED on CI: a team of about 40 members, the size of a simulated nursing-home ward (Phase A, FE-031), gets no proposal after an absence. That is a function defect in the agreed absence flow, not only a smoke problem. UNKNOWN: whether the staging smoke team has that many pairs, so the staging 57014 lines are PLAUSIBLY own cost, not proven.
+
+## Users and journey step
+
+Team members of a self-organised team and of a simulated nursing-home ward; step Planning (absence → replacement proposal → human confirmation).
+
+## Outcome
+
+After an absence, a large team still gets its replacement proposal within the statement limit, with exactly the same proposal lines as today.
+
+## Acceptance criteria
+
+- [ ] **Red first:** the probe's scaled case (40 members, 84 released visits) goes into the package as a CI measurement and is red on the base.
+- [ ] `private.plan3_lines` reads, once per member and call instead of once per member × visit pair: `may_perform_visit(p_team, member, 0, false)`, `adm2_in_contract(org, member, date)` and `open := not private.access_ended(member)`; the loop calls `qual_may_perform_in_on(v.id, p_team, member, open)` (the FIELD-57014c-C4 contract: the caller's LEAVE1 answer, read in the same `STABLE` call). QUAL1-10 keeps its one rule body and its evaluation order.
+- [ ] Whole-file `create or replace` of `plan3_lines` from its source file in `supabase/schema/functions/`; `security definer`, `search_path = ''`, grants and revokes kept (STAB1 catalogue line 157).
+- [ ] **Equality pgTAP:** old (frozen copy) and new `plan3_lines` give the same rows on the scaled fixture, including one member with an ended access (LEAVE1), one outside her contract (ADM2), one without the qualification for one visit (QUAL1-10) and one already busy in the window. Negative case: none of these four is ever proposed.
+- [ ] The confirmation path is unchanged: `confirm_suggestion` → `aig1_apply` → `aig1_apply_visit_responsible` still re-checks QUAL1-10 and ADM2 on the locked visit row; a pgTAP case shows an access end committed after the proposal is refused at confirmation.
+- [ ] **Measurement:** the scaled case is reported before and after on the same CI run. Target ≤ 4,000 ms per call (the probe's line, half the limit). If step 1 alone does not reach it, `eng` reports the figure on the PR before the ready report and `po` decides whether a partial step merges; the target is not lowered silently.
+- [ ] No change to which days or teams `propose_after_absence` runs for (direction 2 is not part of this step).
+- [ ] Synthetic data only; nothing on `navora-staging` is written outside the `staging` job's migration; `yunelora-prod` not touched.
+- [ ] Evidence after the merge: `staging` job applies the migration to `navora-staging`; then the next daily window run shows path 26 past «the proposal ran», or a named later step that `eng` classifies.
+
+## Rules and their input class
+
+No rule is added or changed. QUAL1-10, LEAVE1, ADM2 and the member take window keep their bodies; only how often the member-level facts are read changes (*visit/schedule fact* and recorded qualification facts, evaluated as today).
+
+## AI leverage
+
+No AI leverage: this is a read-cost change of a fixed, checkable proposal rule. The proposal stays a proposal; a team member reviews and confirms it (human decides). No model connected.
+
+## Integration (FE-136)
+
+1. Views: unchanged (the proposal shown after an absence is the same).
+2. Shared records: reads the same facts; writes the same proposal lines.
+3. Downstream: confirmation path unchanged.
+4. Notifications and audit: unchanged.
+5. Guards: QUAL1-10, LEAVE1, ADM2 at proposal and again at confirmation on the locked row.
+6. Staging path: smoke path 26 (absence → proposal → confirmation).
+
+## Out of scope (named, not conditions)
+
+- **Direction 2** (run `plan3_propose` only for the days with a released visit): changes which other lines are rewritten, so it is a product and `aia` question. **Not approved.** Question to `aia` at its next review: does a day-limited re-proposal keep the team's other open proposals correct?
+- A cache of QUAL1-10 per (member, activity set): needs `cra`'s view of the rule's evaluation order. Not approved.
+- The path-26 `failed`-state diagnostic line (needs `uxa`).
+
+## Read-only count named (for the cause on staging)
+
+`eng` may count on `navora-staging`, with read-only SELECTs on the synthetic smoke accounts only: the member count of the team path 26 uses and its released or open visits per day +1..+7, so the member × visit pairs of one `propose_after_absence` call. No write, no delete, no `yunelora-prod`. Report on #3066. This tells whether step 1 also explains the staging timeouts; it is not a merge condition.
+
+## Vision check (FE-070 (7), short)
+
+Continuity and team autonomy: a team replaces an absent colleague itself, also at ward size, without a central dispatcher. Direct care time: no lost minutes on a proposal that never comes. Safety: no rule changed, guards re-checked at confirmation. Scalability: cost per call no longer grows with members × visits for the member-level checks. Income, administration, revenue: unchanged. Gate: «Simulation, synthetic data».
+
+AI label: fixed, checkable rules; no model connected; synthetic data only. Way back: a migration restoring the previous `plan3_lines` file.
