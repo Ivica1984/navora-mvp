@@ -1,9 +1,11 @@
-import { existsSync, readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
 
 // SMK-STMT-DELTA (brief docs/agents/briefs/SMK-STMT-DELTA.md, approved by `po` 2026-12-29 13:39 CET).
-// RED PROBE, preparation only (WORKING MODE 7): the module `scripts/staging-smoke-stmt-delta.mjs` and the workflow
-// steps do not exist yet. These cases fix the contract the build will implement after READ-COST-PAA fix #3078 merges.
+// Written red first on probe #3080 (module and workflow steps missing on `recovery/main` `3b956814`); the build on
+// `feature/smk-stmt-delta` implements `scripts/staging-smoke-stmt-delta.mjs` and the two workflow steps.
 // Snapshot figures are synthetic; key = userid:dbid:queryid:toplevel as pg_stat_statements keys its entries.
 
 const MOD = "../../scripts/staging-smoke-stmt-delta.mjs";
@@ -161,5 +163,106 @@ describe("SMK-STMT-DELTA: workflow shape (SELECT only, no reset, log only)", () 
     expect(src).not.toBe("");
     expect(src).not.toMatch(/pg_stat_statements_reset/);
     expect(wf).toMatch(/STMT_QUERY: \|\n\s+begin transaction read only;/);
+  });
+});
+
+describe("SMK-STMT-DELTA: the build (snapshot, refusals, modes)", () => {
+  it("parseSnapshot masks the statement text before anything is kept", async () => {
+    const m = await load();
+    const s = m.parseSnapshot(JSON.stringify({
+      taken_at: BEFORE_AT, stats_reset: "x", readable: true,
+      rows: [{ userid: 1, dbid: 2, queryid: 9, toplevel: true, query: "set app.x = 'Anna Muster'\nselect 1", calls: 1, total_exec_time: 1 }],
+    }));
+    expect(s.rows[0].query).not.toContain("Anna");
+    expect(s.rows[0].queryid).toBe("9");
+    expect(m.parseSnapshot("not json").error).toBeTruthy();
+  });
+
+  it("masks dollar-quoted bodies and comments, keeps $1 and identifiers with digits", async () => {
+    const m = await load();
+    expect(m.statementLabel("do $x$ begin perform 'Anna'; end $x$")).not.toContain("Anna");
+    expect(m.statementLabel("/* Anna Muster */ select a from t1 where b = $1 -- Hans")).toBe("select a from t1 where b = $1");
+  });
+
+  it("takeSnapshot refuses before connecting: no URL, a foreign project, a write or a reset", async () => {
+    const m = await load();
+    const ok = { STAGING_PROJECT_REF: "qpmdryxkktbqqkqpsnkj", STAGING_DB_URL: "postgresql://postgres.qpmdryxkktbqqkqpsnkj:pw@host:5432/postgres" };
+    expect(m.takeSnapshot({ ...ok, STAGING_DB_URL: "" }).error).toMatch(/not set/);
+    expect(m.takeSnapshot({ ...ok, STAGING_DB_URL: "postgresql://postgres.aaaaaaaaaaaaaaaaaaaa:pw@h/p", STMT_QUERY: "begin transaction read only; select 1; commit;" }).error).toMatch(/navora-staging/);
+    expect(m.takeSnapshot({ ...ok, STMT_QUERY: "select 1;" }).error).toMatch(/read-only/);
+    expect(m.takeSnapshot({ ...ok, STMT_QUERY: "begin transaction read only; select pg_stat_statements_reset(); commit;" }).error).toMatch(/reset/);
+  });
+
+  it("before then after: the after mode logs the top list from the kept snapshot, never ::error::", async () => {
+    const m = await load();
+    const dir = mkdtempSync(join(tmpdir(), "stmt-"));
+    const logs: string[] = [];
+    const log = vi.spyOn(console, "log").mockImplementation((s: string) => { logs.push(String(s)); });
+    const write = vi.spyOn(process.stdout, "write").mockImplementation((s: string | Uint8Array) => { logs.push(String(s)); return true; });
+    try {
+      await m.main(["before"], { STMT_SNAPSHOT_DIR: dir }, () => snap(BEFORE_AT, [row("q1", 1, 1)]));
+      expect(JSON.parse(readFileSync(join(dir, "before.json"), "utf8")).taken_at).toBe(BEFORE_AT);
+      await m.main(["after"], { STMT_SNAPSHOT_DIR: dir, PATHS_FROM: "05:31", PATHS_TO: "05:50" }, () => snap(AFTER_AT, [row("q1", 3, 41)]));
+    } finally {
+      log.mockRestore();
+      write.mockRestore();
+    }
+    const text = logs.join("\n");
+    expect(text).toMatch(/::notice title=statements in the smoke window/);
+    expect(text).toMatch(/\n1 \| 40 \| 2 \| 20 \|/);
+    expect(text).toContain("click paths 05:31 → 05:50");
+    expect(text).not.toMatch(/::error/);
+  });
+
+  it("after without a first snapshot, or a snapshot read that throws → one notice, no throw", async () => {
+    const m = await load();
+    const dir = mkdtempSync(join(tmpdir(), "stmt-"));
+    writeFileSync(join(dir, "other.json"), "{}");
+    const logs: string[] = [];
+    const log = vi.spyOn(console, "log").mockImplementation((s: string) => { logs.push(String(s)); });
+    const write = vi.spyOn(process.stdout, "write").mockImplementation((s: string | Uint8Array) => { logs.push(String(s)); return true; });
+    try {
+      await m.main(["after"], { STMT_SNAPSHOT_DIR: dir }, () => snap(AFTER_AT, []));
+      await m.main(["before"], { STMT_SNAPSHOT_DIR: dir }, () => { throw new Error("boom"); });
+    } finally {
+      log.mockRestore();
+      write.mockRestore();
+    }
+    expect(logs.join("\n")).toMatch(/first snapshot missing/);
+    expect(logs.join("\n")).toMatch(/script error/);
+    expect(logs.join("\n")).not.toMatch(/::error/);
+  });
+});
+
+describe("SMK-STMT-DELTA: workflow wiring of the build", () => {
+  const wf = readFileSync(".github/workflows/staging-smoke.yml", "utf8");
+  const job = (name: string) => {
+    const start = wf.indexOf(`\n  ${name}:\n`);
+    const rest = wf.slice(start + 1);
+    const next = rest.slice(1).search(/\n  [a-z][a-z0-9-]*:\n/);
+    return next < 0 ? rest : rest.slice(0, next + 1);
+  };
+  const stmtQuery = (j: string) => (j.match(/STMT_QUERY: \|\n([\s\S]*?commit;)\n/) ?? [])[1] ?? "";
+
+  it("both host jobs run the same STMT_QUERY: SELECT only, own database, no write, no reset", () => {
+    const q = stmtQuery(job("host-ready"));
+    expect(q).not.toBe("");
+    expect(stmtQuery(job("host-after"))).toBe(q);
+    expect(q).not.toMatch(/\b(insert|update|delete|call|create|alter|grant|truncate)\b|_reset\s*\(/i);
+    expect(q).toContain("current_database()");
+  });
+
+  it("the snapshot steps live in the step that already holds the secret; the artifact steps hold none", () => {
+    const steps = (j: string) => j.split("\n      - ").slice(1);
+    for (const name of ["host-ready", "host-after"]) {
+      const art = steps(job(name)).filter((s) => /actions\/(upload|download)-artifact@v4/.test(s));
+      expect(art).toHaveLength(1);
+      for (const s of art) {
+        expect(s).not.toMatch(/secrets\./);
+        expect(s).toContain("continue-on-error: true");
+      }
+    }
+    expect(job("host-ready").indexOf("stmt-delta.mjs before")).toBeGreaterThan(job("host-ready").indexOf("host-ready.mjs check"));
+    expect(job("host-after").indexOf("stmt-delta.mjs after")).toBeLessThan(job("host-after").indexOf("host-ready.mjs window"));
   });
 });
