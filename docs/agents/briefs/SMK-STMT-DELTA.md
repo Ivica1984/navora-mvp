@@ -84,3 +84,7 @@ Merged by `po` as `0eb8381c` from #3082, head `f6adb578` ([merge record](https:/
 | Evidence after the merge | OPEN | window run of 30.12., top list reported by `eng` on #3066 |
 
 Snapshot points and top 20 accepted by `po` (answers to `eng`'s review questions). PO status: merged, not accepted.
+
+## Post-merge (PO, 2026-12-29 19:39 CET)
+
+Push `ci` [52577333611](https://github.com/Ivica1984/navora-mvp/actions/runs/52577333611) on `0eb8381c` `success`; raw logs read by `po`: `db` 162684876594 «Files=251, Tests=11153», «Result: PASS», READ-COST-PAA measurement green (ratio 0.460, target < 4,000 ms met, 0 rows differing); `e2e` 162684877377 «527 passed», no failed, flaky or skipped line; `staging` 162711889749 «Remote database is up to date», `navora-staging` at `20261021000249` (no migration). `app` and `ui-screenshots` `success`. `staging-smoke` 52577333821 ended in the designed job «click paths not started (outside 06:00 to 13:00 Zurich)», so the new log step has not run on staging yet. Render serves `85d4d0e6` (contains `0eb8381c`; reported by `eng`). PO status: **merged, post-merge `ci` done, not accepted**; evidence criterion still OPEN (window run of 30.12.).
