@@ -266,3 +266,40 @@ describe("SMK-STMT-DELTA: workflow wiring of the build", () => {
     expect(job("host-after").indexOf("stmt-delta.mjs after")).toBeLessThan(job("host-after").indexOf("host-ready.mjs window"));
   });
 });
+
+// SMK-STMT-DELTA-F1 (PLANNED, not approved; follow-up named by `po` 2026-12-29 18:39 CET, AUT-470 low).
+// Red probe on `probe/smk-stmt-delta-f1-red` (do not merge): an E'…' string with a backslash-escaped quote ends the
+// mask early, so text after the escape reaches the log. Synthetic names only. A rerun of `host-ready` uploads the
+// same artifact name again; without `overwrite: true` that upload fails and `host-after` reads the first attempt.
+describe("SMK-STMT-DELTA-F1: E'…' escapes and the rerun artifact (red probe)", () => {
+  it("E'…' with a backslash-escaped quote is masked to its real end", async () => {
+    const m = await load();
+    const label = m.statementLabel("select a from t where note = E'Anna\\'s Muster' and b = $1");
+    expect(label).not.toContain("Muster");
+    expect(label).toBe("select a from t where note = ? and b = $1");
+  });
+
+  it("an escaped quote right after E' does not unmask the next literal", async () => {
+    const m = await load();
+    const label = m.statementLabel("select E'\\'', 'Hans Beispiel' from t");
+    expect(label).not.toContain("Hans");
+    expect(label).toBe("select ?, ? from t");
+  });
+
+  it("guard (green today): an escaped backslash before the closing quote still ends the literal there", async () => {
+    const m = await load();
+    expect(m.statementLabel("select a from t where p = E'x\\\\' or q = 'Hans'")).toBe("select a from t where p = ? or q = ?");
+  });
+
+  it("guard (green today): a plain '…' literal keeps backslashes as text (standard_conforming_strings on)", async () => {
+    const m = await load();
+    expect(m.statementLabel("select a from t where p = 'C:\\' or q = 'Hans'")).toBe("select a from t where p = ? or q = ?");
+  });
+
+  it("the snapshot artifact upload overwrites on a rerun of host-ready", () => {
+    const wf = readFileSync(join(__dirname, "../../.github/workflows/staging-smoke.yml"), "utf8");
+    const upload = wf.split("\n      - ").find((s) => s.includes("name: stmt-delta-before"));
+    expect(upload, "upload step of stmt-delta-before").toBeDefined();
+    expect(upload).toMatch(/\n\s+overwrite: true\b/);
+  });
+});
