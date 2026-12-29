@@ -46,6 +46,10 @@ jobs:
   # window). The job sits first in this file on purpose: the wiring tests read the scope, smoke and notify jobs as text
   # slices that must stay free of secrets. After a merge it first waits for the migrations and Render (the click-path
   # job repeats that wait; then it returns at once), so the readiness check is as close to the paths as possible.
+  # SMK-STMT-DELTA (brief docs/agents/briefs/SMK-STMT-DELTA.md): the same step then takes the first pg_stat_statements
+  # snapshot (STMT_QUERY, read-only, SELECT only, never a reset; scripts/staging-smoke-stmt-delta.mjs, always exits 0)
+  # and the next step keeps it for host-after as a one-day artifact (entry key, counters, masked first line of the
+  # normalised statement; no parameter values, no table data). That step holds no secret.
   host-ready:
     name: host readiness (pg_cron on navora-staging)
     needs: [scope]
@@ -86,6 +90,25 @@ jobs:
         env:
           STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
           STAGING_PROJECT_REF: qpmdryxkktbqqkqpsnkj
+          STMT_QUERY: |
+            begin transaction read only;
+            select json_build_object(
+              'taken_at', to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+              'readable', pg_has_role(current_user, 'pg_read_all_stats', 'member'),
+              'stats_reset', (select to_char(i.stats_reset at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') from extensions.pg_stat_statements_info i),
+              'dealloc', (select i.dealloc from extensions.pg_stat_statements_info i),
+              'rows', coalesce((
+                select json_agg(json_build_object('userid', s.userid::bigint, 'dbid', s.dbid::bigint, 'queryid', s.queryid::text,
+                                                  'toplevel', s.toplevel, 'role', r.rolname, 'query', left(s.query, 400),
+                                                  'calls', s.calls, 'total_exec_time', round(s.total_exec_time::numeric, 3),
+                                                  'max_exec_time', round(s.max_exec_time::numeric, 3), 'rows', s.rows,
+                                                  'shared_blks_hit', s.shared_blks_hit, 'shared_blks_read', s.shared_blks_read))
+                from extensions.pg_stat_statements s
+                left join pg_roles r on r.oid = s.userid
+                where s.dbid = (select oid from pg_database where datname = current_database()) and s.queryid is not null
+              ), '[]'::json)
+            );
+            commit;
           HOST_QUERY: |
             begin transaction read only;
             with j as (
@@ -103,12 +126,25 @@ jobs:
               ), '[]'::json)
             );
             commit;
-        run: node scripts/staging-smoke-host-ready.mjs check
+        run: |
+          node scripts/staging-smoke-host-ready.mjs check
+          node scripts/staging-smoke-stmt-delta.mjs before || echo "::notice title=statements in the smoke window (log only)::first snapshot not taken"
+      - name: Keep the first statement snapshot for host-after (key, counters, masked first line; no table data)
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: stmt-delta-before
+          path: stmt-delta/before.json
+          retention-days: 1
+          if-no-files-found: ignore
 
   # SMK-HOST-READY, log only: after the click paths, the same read-only query names the bad pg_cron minutes between the
   # readiness check and the paths and during the paths. It changes no verdict (a red path inside a bad minute stays
   # red; re-reading such reds would change the R6 criterion, founder question FE-165 (b)). Same secret rules as above.
   # SMK-HOST-LAG: it reads twice, 2 minutes apart, and also judges the minute the paths ended in and the one after it.
+  # SMK-STMT-DELTA: first the second pg_stat_statements snapshot and its difference to host-ready's (top statements of
+  # the window by total time, log only, a failed read is a notice), then the pg_cron minutes.
   host-after:
     name: host minutes during the click paths (log only)
     needs: [host-ready, smoke]
@@ -128,13 +164,38 @@ jobs:
             echo "::error title=host minutes::commit $GITHUB_SHA is not on recovery/main"
             exit 1
           fi
-      - name: Bad pg_cron minutes during the click paths (read-only, log only)
+      - name: First statement snapshot from host-ready (SMK-STMT-DELTA, log only)
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: stmt-delta-before
+          path: stmt-delta
+      - name: Statements and bad pg_cron minutes during the click paths (read-only, log only)
         env:
           STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
           STAGING_PROJECT_REF: qpmdryxkktbqqkqpsnkj
           HOST_CHECKED_AT: ${{ needs.host-ready.outputs.checked_at }}
           PATHS_FROM: ${{ needs.smoke.outputs.paths_from }}
           PATHS_TO: ${{ needs.smoke.outputs.paths_to }}
+          STMT_QUERY: |
+            begin transaction read only;
+            select json_build_object(
+              'taken_at', to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+              'readable', pg_has_role(current_user, 'pg_read_all_stats', 'member'),
+              'stats_reset', (select to_char(i.stats_reset at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') from extensions.pg_stat_statements_info i),
+              'dealloc', (select i.dealloc from extensions.pg_stat_statements_info i),
+              'rows', coalesce((
+                select json_agg(json_build_object('userid', s.userid::bigint, 'dbid', s.dbid::bigint, 'queryid', s.queryid::text,
+                                                  'toplevel', s.toplevel, 'role', r.rolname, 'query', left(s.query, 400),
+                                                  'calls', s.calls, 'total_exec_time', round(s.total_exec_time::numeric, 3),
+                                                  'max_exec_time', round(s.max_exec_time::numeric, 3), 'rows', s.rows,
+                                                  'shared_blks_hit', s.shared_blks_hit, 'shared_blks_read', s.shared_blks_read))
+                from extensions.pg_stat_statements s
+                left join pg_roles r on r.oid = s.userid
+                where s.dbid = (select oid from pg_database where datname = current_database()) and s.queryid is not null
+              ), '[]'::json)
+            );
+            commit;
           HOST_QUERY: |
             begin transaction read only;
             with j as (
@@ -152,7 +213,9 @@ jobs:
               ), '[]'::json)
             );
             commit;
-        run: node scripts/staging-smoke-host-ready.mjs window
+        run: |
+          node scripts/staging-smoke-stmt-delta.mjs after || echo "::notice title=statements in the smoke window (log only)::not read"
+          node scripts/staging-smoke-host-ready.mjs window
 
   # STAB1-F2 (PERF1 scope (4)): a docs-only merge into recovery/main starts no click paths (scripts/staging-smoke-scope.mjs;
   # any doubt runs them). Manual starts and `staging-smoke/**` pushes always run.
