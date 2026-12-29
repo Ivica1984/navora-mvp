@@ -114,3 +114,8 @@ PO status: **merged, changes-requested** (red merge-commit check; fix #3078 in b
 
 PO status: **merged, post-merge `ci` on `1c12cc44` pending** at the end of this run. Green → the red on `bb533779` is closed and READ-COST-PAA step 1 goes into the Block TEAM acceptance record after `ci-repeat` 10/10 on an integrated commit; path 26 at the next daily window run stays OPEN. Red → `changes-requested`, `eng` fixes forward.
 
+## Post-merge `ci` of the fix forward (PO, 2026-12-29 16:39)
+
+Push `ci` run 52543675594 on `1c12cc44`: all five jobs `success` (raw logs read by `po`): `db` 162567704365 «Files=251, Tests=11153», «Result: PASS»; measurement step «green: previous body 5038-5170 ms; current body 2355-2414 ms per call; ratio 0.479 (red at >= 0.6); limit 8000 ms; target < 4000 ms met; rows differing: 0»; `e2e` 162567704456 «527 passed (40.3m)», no failed or flaky line; `staging` 162596047581 «Remote database is up to date», notice «migrations applied to navora-staging at 1c12cc44» (no migration in #3078; `navora-staging` stays at `20261021000249`). The «not ok» lines in the B0-4 step are the deliberate «before #922» reproduction of that step, not a failure. `eng`'s staging report: [#3078](https://github.com/Ivica1984/navora-mvp/pull/3078#issuecomment-8190580629) (nothing new to operate; CI instrument). The red merge-commit check of `bb533779` is closed.
+
+PO status: **merged, post-merge `ci` done, not accepted.** Acceptance in the one Block TEAM acceptance record (FE-171) after `ci-repeat` 10/10 on an integrated commit; path 26 at the next daily window run (30.12., 06:00–13:00 Zurich) stays OPEN.
