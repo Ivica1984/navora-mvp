@@ -11,6 +11,11 @@
 --   (b) its LEAVE1-3 check and its row query see the same snapshot. In a plpgsql function that holds only while the
 --       function is not VOLATILE (a non-volatile function takes no new snapshot per statement).      -> STABLE assertion
 --   (c) nobody outside the owner can call the `_on` bodies directly with `true`.
+-- READ-COST-PAA step 1 (po 2026-12-29 10:39, migration 20261021000249; gate question to `cra` on #3069): a second
+-- caller, private.plan3_lines, passes its OWN LEAVE1 answer `opn[i]` (not a constant true) for each team member. Its
+-- conditions are pinned below as for team_open_visits: (a') it passes exactly `opn[i]`, read as
+-- `not private.access_ended(mem[i])` in the same call before the loop, and the call is reached only after the
+-- `not_active` branch (which already refuses an ended access); (b') plan3_lines is STABLE (one snapshot); (c) unchanged.
 -- Write paths and the backstop pass `null` through the old-name wrappers and keep the full check.
 --
 -- How (a) is checked: every call `qual_may_perform_in_on(` / `may_perform_visit_on(` in the source of every function
@@ -21,7 +26,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(13);
+select plan(16);
 
 create function pg_temp.p_open_calls()
 returns table(fn text, args text, last_arg text)
@@ -48,8 +53,9 @@ $$;
 -- (a) CGR-358: the calling convention ----------------------------------------------------------------------------------
 select results_eq(
   $$ select fn, last_arg from pg_temp.p_open_calls() where last_arg <> 'null' order by fn, last_arg $$,
-  $$ values ('private.qual_may_perform_in_on'::text, 'p_open'::text), ('public.team_open_visits', 'true') $$,
-  'CGR-358: only team_open_visits passes a non-null p_open (true); only the _on body passes p_open on; every other caller passes null');
+  $$ values ('private.plan3_lines'::text, 'opn[i]'::text), ('private.qual_may_perform_in_on', 'p_open'),
+            ('public.team_open_visits', 'true') $$,
+  'CGR-358: only team_open_visits passes a non-null p_open (true) and plan3_lines its own LEAVE1 answer (opn[i], READ-COST-PAA); only the _on body passes p_open on; every other caller passes null');
 
 select is(pg_temp.raw_call_count(), (select count(*)::int from pg_temp.p_open_calls()),
   'CGR-358 control: the parser read every qual_may_perform_in_on( / may_perform_visit_on( call (none escapes the check)');
@@ -81,6 +87,19 @@ select ok((select strpos(s, 'if private.access_ended((select auth.uid())) then r
                     and strpos(s, 'private.qual_may_perform_in_on(') - 1
            from (select prosrc as s from pg_proc where oid = 'public.team_open_visits(date)'::regprocedure) x),
   'CGR-358: the LEAVE1-3 early return comes before the p_open = true call in team_open_visits');
+
+-- (a') READ-COST-PAA: plan3_lines passes the LEAVE1 answer it read itself, per member, in the same call.
+select is((select args from pg_temp.p_open_calls() where fn = 'private.plan3_lines'),
+  'v.id, p_team, mem[i], opn[i]',
+  'READ-COST-PAA: plan3_lines passes opn[i] only, for the member mem[i] of its own loop');
+select ok((select strpos(s, 'opn[i] := not private.access_ended(mem[i]);') between 1
+                    and strpos(s, 'when not may[i] or not ctr[i] then ''not_active''') - 1
+               and strpos(s, 'when not may[i] or not ctr[i] then ''not_active''') between 1
+                    and strpos(s, 'private.qual_may_perform_in_on(') - 1
+           from (select prosrc as s from pg_proc where oid = 'private.plan3_lines(uuid, date, boolean)'::regprocedure) x),
+  'READ-COST-PAA: opn[i] is read as not access_ended(mem[i]) before the loop, and the not_active branch comes before the call');
+select is((select provolatile::text from pg_proc where oid = 'private.plan3_lines(uuid, date, boolean)'::regprocedure), 's',
+  'READ-COST-PAA: plan3_lines stays STABLE: opn[i] and the rows are read in one snapshot');
 
 -- (b) STABLE assertion -------------------------------------------------------------------------------------------------
 select is((select provolatile::text from pg_proc where oid = 'public.team_open_visits(date)'::regprocedure), 's',

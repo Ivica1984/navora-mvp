@@ -1214,7 +1214,12 @@
         "needs_rn",
         "absent",
         "plan3_other_team_busy",
-        "member_take_window(mem[i], rng, v.order_take_id)"
+        "member_take_window(mem[i], rng, v.order_take_id)",
+        "may[i] := private.may_perform_visit(p_team, mem[i], 0, false)",
+        "ctr[i] := private.adm2_in_contract(org, mem[i], p_date)",
+        "opn[i] := not private.access_ended(mem[i])",
+        "when not may[i] or not ctr[i] then 'not_active'",
+        "private.qual_may_perform_in_on(v.id, p_team, mem[i], opn[i])"
       ]
     },
     {

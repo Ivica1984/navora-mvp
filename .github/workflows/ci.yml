@@ -258,6 +258,15 @@ jobs:
       - name: pgTAP 080 SIG1 lock race reproduced (B0-4)
         if: steps.detect.outputs.present == 'true'
         run: scripts/ci-step.sh b0-4-sig1-lock-race scripts/db-flaky/b0-4-sig1-lock-race.sh
+      # READ-COST-PAA step 1 (po 2026-12-29 10:39; probe #3066): propose_after_absence for 40 members x 84 released visits,
+      # timed with the previous plan3_lines (frozen in pgTAP 257, installed in a rolled-back transaction) and the current
+      # one in the same run, plus row equality of both bodies per day. Red when a current call takes >= 4,000 ms (the
+      # brief's target) or a row differs. CI database only; synthetic fixture, removed on exit.
+      - name: READ-COST-PAA measurement, previous and current plan3_lines
+        if: steps.detect.outputs.present == 'true'
+        env:
+          ADMIN_URL: postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres
+        run: scripts/ci-step.sh read-cost-paa-measure scripts/db-measure/read-cost-paa.sh
       - name: Generated types match the migrations (T14)
         if: steps.detect.outputs.present == 'true'
         run: |

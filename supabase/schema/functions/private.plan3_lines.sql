@@ -14,6 +14,9 @@ declare
   mem   uuid[];
   lod   integer[] := '{}';
   bus   tstzmultirange[] := '{}';
+  may   boolean[] := '{}';
+  ctr   boolean[] := '{}';
+  opn   boolean[] := '{}';
   v     public.care_visits%rowtype;
   pn    uuid;
   dp    uuid;
@@ -39,6 +42,14 @@ begin
                where x.team_id = p_team and x.visit_date = p_date and x.status <> 'cancelled'
                  and x.responsible_user_id = mem[i] and not private.plan3_visit_open_run(x, p_include_assigned))
               + private.plan3_other_team_busy(org, mem[i], p_date, p_team);
+    -- READ-COST-PAA step 1 (po 2026-12-29 10:39): her member-level facts, read ONCE per member and call, not once per
+    -- member x visit pair. None depends on the visit: every visit of the loop below has visit_date = p_date, and this
+    -- STABLE call reads one snapshot. may: J3 with LEAVE1-14 and ADM2-6 (no minutes, no assessment); ctr: ADM2 contract
+    -- on the day; opn: her LEAVE1 answer, handed to the one QUAL1-10 body (FIELD-57014c-C4 contract: read by the caller
+    -- in the same statement). The confirmation path (aig1_apply_visit_responsible) re-checks on the locked visit row.
+    may[i] := private.may_perform_visit(p_team, mem[i], 0, false);
+    ctr[i] := private.adm2_in_contract(org, mem[i], p_date);
+    opn[i] := not private.access_ended(mem[i]);
   end loop;
 
   for v in
@@ -51,9 +62,8 @@ begin
     cands := '[]'::jsonb;
     for i in 1 .. cardinality(mem) loop
       f := case
-        when not private.may_perform_visit(p_team, mem[i], 0, false)
-             or not private.adm2_in_contract(org, mem[i], v.visit_date) then 'not_active'
-        when not private.qual_may_perform_in(v.id, p_team, mem[i]) /* QUAL1-10 */ then 'needs_rn'
+        when not may[i] or not ctr[i] then 'not_active'
+        when not private.qual_may_perform_in_on(v.id, p_team, mem[i], opn[i]) /* QUAL1-10 */ then 'needs_rn'
         when private.member_absent_during(p_team, mem[i], lower(rng), upper(rng)) then 'absent'
         when bus[i] && rng then 'overlap'
         -- HD-3s-F2-F1-F1 (`cra` CGR-291, ADR-230): the window of her live take counts as busy, pause included, through
