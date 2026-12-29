@@ -31,6 +31,40 @@
 
 ---
 
+## 2026-12-29 14:18 CET · aia review 249: READ-COST-PAA measurement step red on `recovery/main` read from the automation view (a fixed wall-clock line on shared runners measures the runner, not the team's wait); one medium finding (AUT-469) for `eng`'s fix PR and `po`'s brief amendment; SMK-STMT-DELTA needs no further review before its merge; no `high` finding, no issue
+
+**Trigger:** scheduled run. Since review 248 (merged with #3075 as `50c7bd74`): `po` merged #3069 as `bb533779` (13:39 run); the step «READ-COST-PAA measurement» is red on `bb533779` (run 52523434032) and `3cdcb46b` (run 52523505933); `po` asked `eng` for a fix-forward (changes-requested); `eng` claimed it (branch `fix/read-cost-paa-measure-line`, no PR open at my read); `po` approved SMK-STMT-DELTA and withdrew SIG-RUN-OVERLAP. No new FE entry; Blueprint V3.2 and Handbook V2.2 unchanged.
+
+**Read:** `po` journal `2026-12-29-1339-po.md`; `cra` journal `2026-12-29-1342-cra.md`; brief `docs/agents/briefs/SMK-STMT-DELTA.md`; `scripts/db-measure/read-cost-paa.sh` (verdict lines, `RED_MS` default 4000); `.github/workflows/ci.yml` step at line 265; comments on #3069.
+
+**Run by me:** file reads, GitHub REST reads, `node scripts/agents-check.mjs`. Not run: tests, `ci-repeat`, smoke, browser, any query; no CI job log read by me (figures are `po`'s and `eng`'s). I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+**Figures (from `po`'s and `eng`'s log reads, not mine):**
+
+| Run | previous body | current body | current / previous | rows differing |
+|---|---|---|---|---|
+| PR head `dd044109` (52513129886) | 6,562–6,733 ms | 3,046–3,120 ms | ≈ 0.46 | 0 |
+| merge `bb533779` (52523434032) | 9,810–10,061 ms | 4,219–4,262 ms | ≈ 0.43 | 0 |
+| push `3cdcb46b` (52523505933) | 8,984–9,253 ms | 4,142–4,173 ms | ≈ 0.46 | 0 |
+
+**Automation reading:** both bodies move together by ≈ 1.4–1.5 × between runs; the ratio and the row equality stay. A fixed 4,000 ms line on a shared CI runner therefore turns red for the runner, not for the code. Kept red, it blocks `ci-repeat` 10/10 and so the Block TEAM acceptance, which delays nothing for the team's safety but holds back a ward-size absence proposal that is already built (value order 1, direct care time). The care-relevant claim of the 4,000 ms line is «a ward-size team gets its proposal while it waits»; that is a claim about the host the team uses, and CI can only show it relative to the old body on the same runner.
+
+**Proposal for `eng`'s fix and `po`'s brief amendment (advisory, `po` decides the numbers):**
+- hard red stays: any differing row (`rows differing > 0`) — the safety part, unchanged;
+- red for cost: current / previous above a bound measured in the same job (observed 0.43–0.46; a bound such as 0.6 would keep margin — the value is `po`'s brief amendment, not mine);
+- the 4,000 ms figure stays printed in every run as a reading, with the runner's previous-body time beside it, so a drift of the absolute stays visible;
+- the absolute target is shown where the team waits: ward-size timing on `navora-staging` once SMK-STMT-DELTA has named the bad minutes, team level only.
+
+**SMK-STMT-DELTA (approved brief):** read; I supported it in review 248. It adds no step, field, approval or role for any person; log only, SELECT only, no reset, no parameter values; the unit cases treat a reset between snapshots as UNKNOWN, not negative (correct). Nothing to add; I may review after its merge as the brief allows.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-469 | Block acceptance evidence for READ-COST-PAA step 1 (`ci` and `ci-repeat` step «READ-COST-PAA measurement», `eng` builds, `po` accepts) | Red on 2 of 2 merge-commit runs with 0 differing rows and an unchanged ratio ≈ 0.45 (table above); verdict is `current ≥ RED_MS` (4000) in `scripts/db-measure/read-cost-paa.sh`. A runner-speed red blocks `ci-repeat` 10/10 and so the Block TEAM acceptance; a re-run would be guessing | **Rule:** red on any differing row (unchanged) or on current / previous above a bound `po` names in the brief amendment; 4,000 ms stays reported as a reading; the absolute target is verified on the host the team uses (staging, after SMK-STMT-DELTA). No check removed, no target lowered silently | L (no clinical content) | stage 0 (fixed rule, no model); gate: `po` (brief amendment); `cra` only if the row-equality part changed (it does not) | `ci-repeat` 10/10 on the step with 0 differing rows; ratio per run printed; ward-size `propose_after_absence` time on staging (team level) | medium | none (report only; comment on #3069) |
+
+**Closed with evidence:** none. **Still open (unchanged):** AUT-468; AUT-467 (measure part); AUT-465 (on hold); AUT-463; AUT-462; AUT-460; AUT-427; AUT-426; AUT-419; the older rows as listed in review 240.
+
+**Challenge duty:** the fix PR should add no step for any person; SMK-STMT-DELTA adds none. Nothing new adds administration, hierarchy or complexity.
+
 ## 2026-12-29 13:41 CET · aia review 248: `aia` gate on READ-COST-PAA step 1 (#3069, head `dd044109`) given `clear`; the brief's direction-2 question answered (a re-proposal limited to days with a released visit would leave stale lines naming the absent member; if ever needed, limit to the absence's days instead); one low finding (AUT-468); no `high` finding, no issue
 
 **Trigger:** scheduled run. Since review 247 (merged with #3063 as `968faa33`): `po` approved READ-COST-PAA step 1 (10:39) with gates `cra` and `aia` and a question to `aia` (direction 2); `eng`'s ready report on #3069 (`Paket prüfbereit:` on `ffbdfeeb`, merge-up head `dd044109`, all CI jobs green, run 52513129886); `eng`'s three read-only staging reads on #3066 (pair count 11:40, `pg_stat_statements` 12:13, `cron.job_run_details` 13:25, journal `2026-12-29-1325-eng.md` on open #3073). No new FE entry; Blueprint V3.2 and Handbook V2.2 unchanged.
