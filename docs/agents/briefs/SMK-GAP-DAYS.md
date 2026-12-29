@@ -86,3 +86,15 @@ Approved by `po`. Source: `aia` review 244 (#3055), AUT-466. Path 2 (spec about 
 | Evidence after the merge on `navora-staging` | OPEN | next daily `staging-smoke` window run (Tuesday 29 December, 06:00–13:00) on a commit that contains `cfc6101a`: path 2 green, plus the `[smoke-action] path 2: … not counted` line if ended night cards exist |
 
 PO status: **merged, not accepted.** Acceptance goes into the one Block TEAM acceptance record (FE-171).
+
+## PO evidence, window run 2026-12-29 08:39 CET (run 52462184038 on `a2698ce2`, contains `3751b559` and `cfc6101a`)
+
+`po` read the raw log of job 162293921773; `po` did not run tests.
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Step 1: paths 24 and 26 beyond the day choice, or a named later step classified by `eng` | met | path 24: «17 /field cards of 2026-12-29, 4 busy for her», assessment 07:45–08:30 planned, fails at «Abklärungsbesuch Einsatz starten: guard reload /field» (`route-error`, 57014 burst, `eng` CONFIRMED from Render logs); path 26: day chosen, assessment and care-assistant visit done, fails at «the proposal ran» (`absence-proposal` `not_run` after `command.failed op=propose_after_absence code=57014`, `eng` CONFIRMED) |
+| Step 1b: path 2 green | met | path 2 ✓ (40.5 s), «night 2026-12-30 22:00–07:00 created … offset 1 of at most 7»; no `not counted` line (no ended night card present; filter not exercised on staging, covered by unit case) |
+
+PO status: **merged, window evidence met, not accepted.** Acceptance goes into the one Block TEAM acceptance record (FE-171). Follow-up READ-COST-PAA (PLANNED, not approved) is not a condition of this item.
+
