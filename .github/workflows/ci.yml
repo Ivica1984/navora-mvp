@@ -258,6 +258,14 @@ jobs:
       - name: pgTAP 080 SIG1 lock race reproduced (B0-4)
         if: steps.detect.outputs.present == 'true'
         run: scripts/ci-step.sh b0-4-sig1-lock-race scripts/db-flaky/b0-4-sig1-lock-race.sh
+      # READ-COST-PAA probe (PO 2026-12-29 08:39; PLANNED, probe PR allowed, do not merge): times propose_after_absence
+      # on the CI database at three synthetic volumes and ranks its inner statements (pg_stat_statements.track = all in
+      # its own sessions only; never on navora-staging). Probe branch only; red when one call takes >= RED_MS.
+      - name: READ-COST-PAA probe (probe branch only)
+        if: steps.detect.outputs.present == 'true' && github.event_name == 'pull_request' && startsWith(github.head_ref, 'probe/read-cost-paa')
+        env:
+          ADMIN_URL: postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres
+        run: scripts/ci-step.sh read-cost-paa scripts/db-probe/read-cost-paa.sh
       - name: Generated types match the migrations (T14)
         if: steps.detect.outputs.present == 'true'
         run: |
