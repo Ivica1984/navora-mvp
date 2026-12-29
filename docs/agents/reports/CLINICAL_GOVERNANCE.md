@@ -16,6 +16,48 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2026-12-29 13:42 CET: gate on **#3069** READ-COST-PAA step 1 (the proposal after an absence reads each member's own checks once per call), head `dd044109904b51cf261c84bfb4722c0f60c4a76e`
+
+Gate start by `po` (scheduled run 13:39 Europe/Zurich, FE-089 (2) / FE-097 gate window). Brief: `docs/agents/briefs/READ-COST-PAA.md` (step 1, approved by `po` 2026-12-29 10:39; nine acceptance criteria are the fixed residual list). Block TEAM (FE-153, FE-171, FE-174). Gate «Simulation, synthetic data». No `gov/…` PR was open. Nothing pushed to the feature branch. Rule FE-089 (3): no new merge condition.
+
+### What I read and checked
+
+**Read on the head:** `supabase/schema/functions/private.plan3_lines.sql` (whole) and its diff against `recovery/main` `677c13fa`; migration `20261021000249_read_cost_paa_plan3_lines.sql` (whole-file `create or replace`, `revoke`, `comment` only); `private.qual_may_perform_in_on.sql`, `private.qual_may_perform_in.sql`, `private.may_perform_visit.sql`; `private.adm2_in_contract`, `private.adm2_contract`, `private.access_ended` (latest bodies, migration `20261021000092`); pgTAP 257 (new, 25 tests), the diff of pgTAP 237 (CGR-358, 13 → 16) and pgTAP 157 (STAB1, 5 new string pins). `dd044109` against `ffbdfeeb`: no diff under `supabase/` (merge-up; only journals and status docs), confirmed by `git diff`.
+
+**CI on the head** (read by API): six of six check runs `success` (`app` 162463603045, `db` 162463603590, `e2e` 162463603600, `ui-screenshots` 162463603516, `codeql` 162463602705, `staging` 162487107783 dry run); PR mergeable `clean`. **`db` job log read by me** (162463603590): `Files=251, Tests=11153`, `All tests successful`, `Result: PASS`; `237_team_acc_p_open_convention … ok`, `257_read_cost_paa_member_facts_once … ok` with diag «one call, day +1 (12 lines): adm2_in_contract 40, may_perform_visit 40, qual_may_perform_in 0, qual_may_perform_in_on 456»; step «read-cost-paa measurement»: `green: previous body: 6562-6733 ms; current body: 3046-3120 ms per call (target < 4000 ms); rows differing: 0`. The `not ok` lines in the same log belong to the deliberate before-fix runs of the B0-4 SIG1 lock-race diagnostic (`scripts/db-flaky/b0-4-sig1-lock-race.sh`), not to this change. I ran no tests. Red-first (run 52499860496, pgTAP 257 tests 16–18 red on the base) is `eng`'s statement; I did not read that log.
+
+### Answers to the three questions of `eng`
+
+1. **`adm2_in_contract` also for members whose `may_perform_visit` is false: sound.** It is a `STABLE` SQL read with no write and no raise: `adm2_contract` ends in `order by e.seq desc limit 1`, so the scalar subquery cannot return more than one row, and a null user, date or organisation gives `true`, as before. Its value is used only in `when not may[i] or not ctr[i] then 'not_active'`, so for a member with `may[i] = false` the line stays `not_active` whatever it returns. PostgreSQL does not promise short-circuit evaluation of `or` in any case, so the old code gave no ordering guarantee that is now lost. `adm2_in_contract(org, mem[i], p_date)` equals the old `v.visit_date` argument because the visit loop selects only `visit_date = p_date`. IMPLEMENTED; pgTAP 257 E1 (equality old vs new, days +1..+7 and +1 with «auch zugewiesene») and N2 (m38 outside her contract never proposed), green.
+2. **CGR-358 extension in pgTAP 237: accepted.** The second non-null `p_open` caller passes its own per-member LEAVE1 answer `opn[i] := not private.access_ended(mem[i])`, read in the same `STABLE` call (one snapshot), and pinned by argument list (`v.id, p_team, mem[i], opn[i]`), source order (read before the loop; `not_active` before the call) and `provolatile = 's'`. Two properties make it safe beyond what `team_open_visits` needs: (a) `may[i]` already applies LEAVE1-14 itself (`may_perform_visit` → `may_perform_visit_on(…, null)`), so a member with an ended access is `not_active` and never reaches the QUAL1-10 call; (b) if she did, `opn[i] = false` makes `coalesce(p_open, …)` false, so the value can only refuse, never grant (no override of the rule). The parser control (every `_on(` call is seen) is unchanged, so a third caller with a non-null `p_open` still turns 237 red. IMPLEMENTED; pgTAP 237 (16 tests), green. PS-288 stays closed.
+3. **QUAL1-10 evaluation order: untouched.** The diff replaces the expressions of the first two `case` branches only; the order `not_active` → `needs_rn` (QUAL1-10, still per visit through the one body `qual_may_perform_in_on`, visit-dependent `qual_check`/`may_perform_visit_on` with the visit's B minutes and assessment flag) → `absent` (`member_absent_during`, per visit range) → `overlap` (`bus[i] && rng`) → take window (`member_take_window`, CGR-291) is textually unchanged, as are `plan3_choose`, the known-visits count and the load/busy updates. pgTAP 157 pins the new strings next to the kept ones.
+
+**Confirmation path:** unchanged; pgTAP 257 C1 shows an access end committed after the proposal is refused at `confirm_suggestion` (`not_qualified`, re-check on the locked visit row in `aig1_apply_visit_responsible`), visit stays unassigned. Green.
+
+**Cost:** current body 3,046–3,120 ms per call at 40 × 84 on this CI run, under the 4,000 ms target (margin about 22 %), previous body 6,562–6,733 ms on the same run. Equality covered on both branches: J3 (pgTAP 257, Testorganisation A) and simulation QUAL1-8 (measurement step, 0 differing rows over 7 days).
+
+### Findings
+
+No new finding. No hard-coded rule is added or changed (CR-333 records the read-once change for traceability). The remaining per-pair cost inside `qual_check` and a QUAL1-10 cache stay out of scope (brief); a cache would need its own review of the rule's inputs per (member, activity set) before any approval (UNKNOWN; owner `po`, then `cra`).
+
+### Gate status
+
+| Item | Head | Gate |
+|---|---|---|
+| #3069 READ-COST-PAA step 1 | `dd044109` | `cra-gate: #3069 dd044109 clear` |
+
+Clear for the simulation with synthetic data. Not a clinical approval (D-27); the qualification matrix stays PROPOSED. The staging 57014 on path 26 is not explained by this change (`po` 11:39, `eng` count); post-merge evidence (staging migration, next window run) stays with `po` and is not part of this gate.
+
+### Decisions requested
+
+None new. Open as before: `po` places CGR-420, CGR-421, the rest of CGR-407; Clinical Owner (D-27): cancel reason for a closed case or death, PS-345.
+
+### Findings closed
+
+None.
+
+---
+
 ## 2026-12-26 22:42 CET: gate on **#3012** TEAM-FOLLOWUPS (the remaining Block TEAM follow-ups in one branch, founder order #3011, FE-174), head `25a6ec8ce410790641309df5fab5afe6a54fe9e7`
 
 Gate start by `po` (BK BUILD PHASE 2, FE-097 §4a one window; PO run 22:39 CET). Contract: `docs/engineering/contract-drafts/TEAM-FOLLOWUPS.md` (17 rows = 15 founder packages) and the PO residual list of 21:39 (AUT-458, AUT-459). Gate «Simulation, synthetic data». No `gov/…` PR was open. Nothing pushed to the feature branch. Rule FE-089 (3) / §4a (4): no new merge condition; findings go to named follow-up items.
