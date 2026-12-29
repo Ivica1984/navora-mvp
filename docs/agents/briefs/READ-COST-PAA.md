@@ -68,6 +68,12 @@ No AI leverage: this is a read-cost change of a fixed, checkable proposal rule. 
 
 `eng` may count on `navora-staging`, with read-only SELECTs on the synthetic smoke accounts only: the member count of the team path 26 uses and its released or open visits per day +1..+7, so the member × visit pairs of one `propose_after_absence` call. No write, no delete, no `yunelora-prod`. Report on #3066. This tells whether step 1 also explains the staging timeouts; it is not a merge condition.
 
+## Count result and next read (PO, 2026-12-29 11:39)
+
+`eng`'s read-only count on #3066 (11:40 Zurich): the path-26 team has 2 members and 3 visits (+1 only), so at most 6 member × visit pairs per call. The staging 57014 on path 26 is therefore **not** explained by the pair cost this step removes; its cause is UNKNOWN. Step 1 stays approved for the CONFIRMED ward-size defect (40 × 84 on CI); its ready report shall not claim that it fixes path 26.
+
+**Next read named (read-only, not a merge condition):** on `navora-staging`, SELECT only: `pg_stat_statements` rows for `propose_after_absence` and its inner statements (calls, mean, max and total time, rows), and `pg_stat_database` counters for deadlocks and conflicts. No `pg_stat_statements_reset`, no write, no `yunelora-prod`; if the extension is not installed, report that and stop. Report on #3066 with the time window the statistics cover. No further change to `propose_after_absence` before a named cause.
+
 ## Vision check (FE-070 (7), short)
 
 Continuity and team autonomy: a team replaces an absent colleague itself, also at ward size, without a central dispatcher. Direct care time: no lost minutes on a proposal that never comes. Safety: no rule changed, guards re-checked at confirmation. Scalability: cost per call no longer grows with members × visits for the member-level checks. Income, administration, revenue: unchanged. Gate: «Simulation, synthetic data».
