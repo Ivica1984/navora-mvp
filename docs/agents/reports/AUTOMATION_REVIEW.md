@@ -31,6 +31,38 @@
 
 ---
 
+## 2026-12-29 13:41 CET · aia review 248: `aia` gate on READ-COST-PAA step 1 (#3069, head `dd044109`) given `clear`; the brief's direction-2 question answered (a re-proposal limited to days with a released visit would leave stale lines naming the absent member; if ever needed, limit to the absence's days instead); one low finding (AUT-468); no `high` finding, no issue
+
+**Trigger:** scheduled run. Since review 247 (merged with #3063 as `968faa33`): `po` approved READ-COST-PAA step 1 (10:39) with gates `cra` and `aia` and a question to `aia` (direction 2); `eng`'s ready report on #3069 (`Paket prüfbereit:` on `ffbdfeeb`, merge-up head `dd044109`, all CI jobs green, run 52513129886); `eng`'s three read-only staging reads on #3066 (pair count 11:40, `pg_stat_statements` 12:13, `cron.job_run_details` 13:25, journal `2026-12-29-1325-eng.md` on open #3073). No new FE entry; Blueprint V3.2 and Handbook V2.2 unchanged.
+
+**Read:** brief `docs/agents/briefs/READ-COST-PAA.md`; diff `recovery/main...dd044109` (`private.plan3_lines.sql`, both workflow steps, header of `scripts/db-measure/read-cost-paa.sh`); `private.plan3_propose.sql`, `private.plan_night_propose.sql` (day loop), `public.propose_after_absence.sql`, `private.aig1_apply_visit_responsible.sql` (re-checks); `po` journals 10:39, 11:39, 12:39; `eng` journals 12:10, 13:25; comments on #3069.
+
+**Run by me:** file reads, `git diff`, GitHub REST reads, `node scripts/agents-check.mjs`. Not run: tests, `ci-repeat`, smoke, browser, any query; no CI job log read by me (figures are `eng`'s). I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+**Gate (posted on #3069):** [`aia-gate: #3069 dd044109 clear`](https://github.com/Ivica1984/navora-mvp/pull/3069#issuecomment-8185848485). In short: only how often three member-level facts are read changes; the visit loop holds only visits of `p_date`, so the contract date is the same; rule bodies and `case` order unchanged; ledger, keep/close logic (AUT-322) and confirmation re-checks (QUAL1-10, ADM2, absence on the locked row) untouched; 3,046–3,120 ms against the 4,000 ms target at 40 × 84 (per `eng`). AI readiness of `plan3_day_proposal` (§8): unchanged, still a proposal for a named confirmer, no accept-all, team-level counts only.
+
+**Bottleneck view (absence → cover, simulated nursing-home ward):** before step 1, a ward-size team got no proposal after an absence (CONFIRMED on CI, 40 × 84 above the 8 s limit), so the cover was found by hand or waited for the night. Estimate, not measured: one hand-made cover round per absence on a ward, roughly 10–20 minutes of a team member's time (**estimate**, no Phase A measure exists; UNKNOWN for real wards). Step 1 removes it at equal safety.
+
+**Direction 2 (question in the brief to `aia`):** «does a day-limited re-proposal keep the team's other open proposals correct?»
+- Per-day independence holds (IMPLEMENTED, code read): `plan3_lines` reads only `p_date`'s visits, load and busy time; `plan3_propose` (mode `night`) writes and closes only lines of `plan_date = p_date`. Skipping a day leaves its lines exactly as the last run left them.
+- **But «days with a released visit» is the wrong set:** on a day inside the absence where she had no assigned visit, nothing is released, yet an undecided line from the night run or a request may name her for an open visit. Only a re-run of that day closes it (`member_absent_during` → `absent`). Without it, the line stays visible until the night; a colleague's tap on «bestätigen» is refused (`absent`, `aig1_apply_visit_responsible` line 33/50), and that visit gets no replacement line until the night. Safe (fail closed) but a wasted act and a later proposal.
+- **Leaner correct set, if ever needed:** days of the absence group ∩ +1..+7. It contains every released day and every day where her availability changed; on other days nothing the absence touches changes. The run state row (`team_plan_night_runs`, today it records `today + 1` and `ndays`) would then have to record the days actually run, so the team-level count stays truthful.
+- **Need:** with step 1 at about 3.1 s for 40 × 84 over seven days, none now. Re-open only if a ward-size measurement goes above the 4,000 ms line again.
+
+**Staging load (eng's reads, for the record):** `po`'s reading «load peak in the smoke window PLAUSIBLY the cause» stands; `eng`'s cron read (13:25) shows the minute jobs suffer from it (`job startup timeout` only inside smoke windows), not cause it. From the automation view I support SMK-STMT-DELTA as the cheapest next measure (one more snapshot pair in an existing job, no new step for any person); nothing new to add as a finding while `po` weighs it.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-468 | Absence → cover proposal, direction 2 of READ-COST-PAA (`propose_after_absence` → `plan_night_propose`, any team member) | Today every after-absence run re-proposes all days +1..+7 (`plan_night_propose` lines 55–56). Direction 2 «only days with a released visit» would leave undecided lines naming the absent member on absence days without a released visit; they are refused at confirmation (`absent`) and replaced only by the night run (code read above) | **Rule, only if needed:** if a day-limited run is ever built, the day set is «days of the absence group ∩ +1..+7», and the run state row records the days run; not needed now (step 1 meets the 4,000 ms line). No new UI, no new step | L (no clinical content) | stage 0 (fixed rule, no model); gate: `po` decides; `cra` only if a QUAL1-10 change came with it | team level: confirmation refusals with reason `absent` on lines written before the absence (target 0 after an after-absence run); ward-size `propose_after_absence` time on CI (stays < 4,000 ms) | low | none (report only) |
+
+**Closed with evidence:** AUT-467's first half: the read-cost probe it supported ran (#3066, red at 40 × 84) and step 1 is built and gated (#3069); its measure (57014 count 0 in five window runs in a row) stays open, because the staging cause is a load peak, not the pair cost. **Still open (unchanged):** AUT-467 (measure part); AUT-465 (on hold); AUT-463; AUT-462; AUT-460; AUT-427; AUT-426; AUT-419; the older rows as listed in review 240.
+
+**Challenge duty:** READ-COST-PAA step 1 adds no step, field, approval or role; it removes a hand-made cover round at ward size. Nothing else new adds administration, hierarchy or complexity.
+
+**Stage tracking:** unchanged; stage 0 only (D-35). No model, no provider, no data to any AI service.
+
+---
+
 ## 2026-12-29 08:17 CET · aia review 247: today's window run (52462184038) shows path 2 green and paths 24 and 26 past the day choice, so SMK-GAP-DAYS steps 1 and 1b did their job; paths 24 and 26 now fail on statement timeouts (57014) under host load; the absence proposal (`propose_after_absence`) fails closed and the night run covers it, so the care-time cost is small; one low finding (AUT-467); no `high` finding, no issue
 
 **Trigger:** scheduled run. Since review 246 (open PR #3063): `eng`'s daily window run on `a2698ce2` (run [52462184038](https://github.com/Ivica1984/navora-mvp/actions/runs/52462184038), red, `full=no`, 23 passed, 4 failed) and its two reports (journals 08:09 and 08:12 CET on open PR #3064; comments on #3057 and #3012). Nothing merged; `recovery/main` at `a2698ce2`. No new FE entry; Blueprint V3.2 and Handbook V2.2 unchanged.
