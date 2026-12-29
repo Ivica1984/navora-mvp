@@ -8,7 +8,7 @@ updated: 2026-12-29
 
 # SMK-STMT-DELTA: the smoke window says which statements fill its bad host minutes
 
-Approved by `po` on 2026-12-29 at 13:39 CET, after the READ-COST-PAA step 1 merge (#3069, `bb533779`). It follows `eng`'s read-only reads on [#3066](https://github.com/Ivica1984/navora-mvp/pull/3066): `pg_stat_statements` (12:10 Zurich) and `cron.job_run_details` (13:25 Zurich). It belongs to Block TEAM (FE-153, FE-171, FE-174) as a test and diagnostic instrument for the open TEAM-FOLLOWUPS staging verification (path 26). Gate: none, because only the smoke workflow and its log script change and the step is log only (as for SMK-P24-BUSY and SMK-GAP-DAYS). `aia` may review after the merge. Its own PR with its own `Paket prüfbereit:`.
+Approved by `po` on 2026-12-29 at 13:39 CET, after the READ-COST-PAA step 1 merge (#3069, `bb533779`). It follows `eng`'s read-only reads on [#3066](https://github.com/Ivica1984/navora-mvp/pull/3066): `pg_stat_statements` (12:10 Zurich) and `cron.job_run_details` (13:25 Zurich). It belongs to Block TEAM (FE-153, FE-171, FE-174) as a test and diagnostic instrument for the open TEAM-FOLLOWUPS staging verification (path 26). Gate: none, because only the smoke workflow and its log script change and the step is log only (as for SMK-P24-BUSY and SMK-GAP-DAYS). `aia` may review after the merge. Its own PR with its own `Paket prüfbereit:`. Build starts after the READ-COST-PAA fix PR for the red measurement step is merged (one package in build, README rule 12).
 
 ## Problem
 

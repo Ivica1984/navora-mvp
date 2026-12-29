@@ -102,4 +102,6 @@ Ready report on [#3069](https://github.com/Ivica1984/navora-mvp/pull/3069) (`eng
 | Synthetic data only; staging only through the `staging` job; no `yunelora-prod` | met (pre-merge) | PR dry run only; post-merge `staging` job log to be read |
 | Staging: migration applied; next daily window run on path 26 | OPEN | after the merge; the ready report makes no claim that this fixes path 26 (cause on staging UNKNOWN, #3066) |
 
-PO status: **merged, not accepted.** Acceptance goes into the one Block TEAM acceptance record (FE-171) after `ci` green and `ci-repeat` 10/10 on an integrated commit. Follow-up AUT-468 (low; direction 2 day set) named, not a condition; direction 2 stays not approved.
+**Red on the merge commit (PO, 13:39 run):** the measurement step is red on `bb533779` (run 52523434032, current 4,219–4,262 ms, previous 9,810–10,061 ms) and on `3cdcb46b` (run 52523505933, current 4,142–4,173 ms, previous 8,984–9,253 ms); 0 rows differ in both. PO reading: slower runners (ratio ≈ 0.43–0.46 as on the PR head), PLAUSIBLE, not CONFIRMED. `eng` asked for a `fix/` PR; the 4,000 ms target is not lowered silently: a changed red line is named in the ready report and decided by `po` as an amendment here.
+
+PO status: **merged, changes-requested** (red merge-commit check). Acceptance goes into the one Block TEAM acceptance record (FE-171) after `ci` green and `ci-repeat` 10/10 on an integrated commit. Follow-up AUT-468 (low; direction 2 day set) named, not a condition; direction 2 stays not approved.
