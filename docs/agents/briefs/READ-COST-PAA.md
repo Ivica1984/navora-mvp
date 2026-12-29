@@ -85,3 +85,23 @@ No AI leverage: this is a read-cost change of a fixed, checkable proposal rule. 
 Continuity and team autonomy: a team replaces an absent colleague itself, also at ward size, without a central dispatcher. Direct care time: no lost minutes on a proposal that never comes. Safety: no rule changed, guards re-checked at confirmation. Scalability: cost per call no longer grows with members × visits for the member-level checks. Income, administration, revenue: unchanged. Gate: «Simulation, synthetic data».
 
 AI label: fixed, checkable rules; no model connected; synthetic data only. Way back: a migration restoring the previous `plan3_lines` file.
+
+## Step 1 merged (PO, 2026-12-29 13:39)
+
+Ready report on [#3069](https://github.com/Ivica1984/navora-mvp/pull/3069) (`eng`, 12:45, head `ffbdfeeb`); merge-up to `dd044109` for a journal path conflict, no code, migration or test diff (`eng`, 12:50); CI on `dd044109` all jobs green (run 52513129886, 13:27). Gate window on `dd044109`: `aia` `clear` (review 248 and in-window line), `cra` `clear` (no new finding; CR-333 registered, #3074). Merged as `bb533779`. `po` read the diff and `eng`'s and the gates' reports; `po` did not run tests.
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Red first: scaled case red on the base | met | `db` job 162418694257 on `b0f7b9c6`: pgTAP 257 tests 16–18 red (456 / 480 / 468 calls, want 0 / 40 / 40) |
+| Member-level reads once per member; `qual_may_perform_in_on(…, opn[i])` | met | diff of `supabase/schema/functions/private.plan3_lines.sql` (three arrays filled in the member loop); pgTAP 257 E2 counts 0 / 40 / 40 |
+| Whole-file `create or replace`; definer, `search_path`, grants kept | met | migration `20261021000249`; pgTAP 157 regenerated; MANIFEST strings |
+| Equality pgTAP incl. ended access, out of contract, unqualified, busy; negatives | met | pgTAP 257 E1, N1–N4; measurement step 0 differing rows |
+| Confirmation path unchanged; late access end refused at confirmation | met | pgTAP 257 C1; `aia` and `cra` read `aig1_apply_visit_responsible` |
+| Measurement ≤ 4,000 ms, before and after in the same run | met | `db` log on `dd044109`: previous 6,562–6,733 ms, current 3,046–3,120 ms |
+| No change to the days or teams `propose_after_absence` runs for | met | diff touches `plan3_lines` only |
+| Synthetic data only; staging only through the `staging` job; no `yunelora-prod` | met (pre-merge) | PR dry run only; post-merge `staging` job log to be read |
+| Staging: migration applied; next daily window run on path 26 | OPEN | after the merge; the ready report makes no claim that this fixes path 26 (cause on staging UNKNOWN, #3066) |
+
+**Red on the merge commit (PO, 13:39 run):** the measurement step is red on `bb533779` (run 52523434032, current 4,219–4,262 ms, previous 9,810–10,061 ms) and on `3cdcb46b` (run 52523505933, current 4,142–4,173 ms, previous 8,984–9,253 ms); 0 rows differ in both. PO reading: slower runners (ratio ≈ 0.43–0.46 as on the PR head), PLAUSIBLE, not CONFIRMED. `eng` asked for a `fix/` PR; the 4,000 ms target is not lowered silently: a changed red line is named in the ready report and decided by `po` as an amendment here.
+
+PO status: **merged, changes-requested** (red merge-commit check). Acceptance goes into the one Block TEAM acceptance record (FE-171) after `ci` green and `ci-repeat` 10/10 on an integrated commit. Follow-up AUT-468 (low; direction 2 day set) named, not a condition; direction 2 stays not approved.
