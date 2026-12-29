@@ -31,6 +31,63 @@
 
 ---
 
+## 2026-12-29 02:17 CET · aia review 246: weekly bottleneck map v10 (v9 review 211, 2026-12-22): in seven days about 14 named packages merged in block TEAM (8 product, 6 test or CI instruments), one accepted (SMK-SCOPE-DOCS, a CI instrument, 2026-12-28); the week's product work shortens her wait at the door (READ-COST-2, READ-COST-3) and removes re-work after a refused form (TEAM-FOLLOWUPS), but no team-level care-time figure has been read; ranking unchanged, documentation per visit stays first; AUT-426 still not adopted and now 22 days since the last TEAM acceptance (`csa` STR-71 reaches the same point from the AI path); no new finding, no `high` finding, no issue
+
+**Trigger:** scheduled run; weekly map refresh due 2026-12-29 (review 211). Since review 245 (open PR #3063): nothing merged; `csa` weekly review open as #3062 (STR-70 to STR-74). `recovery/main` at `a2698ce2`. No new FE entry (newest FE-174, 2026-12-26); Blueprint V3.2 and Handbook V2.2 unchanged since 2026-12-20 (`git log`), so no sign-off renewal is due. No new or changed issue labelled `automation` (6 open: #912, #940, #1030, #1235, #2626, #2894).
+
+**Read:** `git log --merges d1f9980c..a2698ce2` (155 merge commits, most role docs); *Active now* 2026-12-26 21:39 to 2026-12-28 16:39; `IMPLEMENTATION_STATUS.md` rows COVER-OFFER-ONCE, READ-COST-2, READ-COST-2-F1, COVER-BASE, READ-COST-3, TEAM-FOLLOWUPS, SMK-RESIDUE-2526; `ABNAHMEAKTE.md` change log (last block record 2026-12-07, TEAM-1 and TEAM-2); `.github/workflows/ci-repeat.yml` (still `push` on `repeat/**` only); `csa` journal 2026-12-28 18:39 on #3062.
+
+**Run by me:** file reads, `git log`, GitHub REST reads, `node scripts/agents-check.mjs`. Not run: unit tests, pgTAP, e2e, `ci-repeat`, the smoke, a browser, any query; no CI job log read by me. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data. No study or benchmark read this run; the minute estimates rest on the sources cited in v6 to v8.
+
+### 1. Bottleneck map v10 (weekly refresh)
+
+**What changed since v9 (2026-12-22), by status:**
+- **IMPLEMENTED on `recovery/main`, not accepted (product, 8):**
+  - **Visit start, her day at the door (`/field`, `/team`):** READ-COST-2 with F1a and F1b (at most four reads at once per page open, the safety group first), READ-COST-3 (home plan and smoke read cost). Effect: less waiting before «Einsatz starten» in a busy window. Size of the gain: **UNKNOWN** until the after-build window pair (PLANNED); before it, review 228 recorded up to 33 to 35 s of waiting per `/field` open in a burst window on staging (measured by `eng`, not by me).
+  - **Planning, follow-ups and intake (`/team`, `/intake`):** TEAM-FOLLOWUPS (15 founder packages in one PR, `5b49f42a`), among them REOPEN-FORM-KEEP, FOLLOWUP-FORM-RESET, INTAKE-LINK-RESET, KEPT-ROW-GONE, SAVED-SAID-F1. Effect: after a refused form she does not type her input again, and the screen says what was saved. Its three demo click paths have **not** run on staging yet (OPEN, window run 2026-12-29).
+  - **Cover:** COVER-OFFER-ONCE (a visit is «offered» once, AUT-434b), COVER-BASE (the cover figures count a visit taken before the sync saw it, AUT-435). Effect: the team's cover figure is right; no act changes for a carer.
+  - **Safety signals:** AUT-431 signal part (option B). No act for a carer; fewer false «nicht geladen».
+- **IMPLEMENTED, test or CI instruments (6):** GUARD-ORDER, SMK-RESIDUE-2526, SMK-SCOPE-DOCS, CI-E2E-BUDGET, CI-SMOKE-CI-WAIT, SMK-GAP-DAYS steps 1 and 1b. Since 2026-12-26 22:39 every merged package but TEAM-FOLLOWUPS itself is an instrument that serves the staging proof of what is already built.
+- **Accepted for the simulation:** SMK-SCOPE-DOCS (2026-12-28 10:39, `po`, CI instrument; evidence goes into the one Block TEAM record, FE-171). Block TEAM record: still only TEAM-1 and TEAM-2 (2026-12-07).
+- **OPEN:** TEAM-FOLLOWUPS staging verification → READ-COST-3 acceptance steps (R1) → Block TEAM acceptance record (order of *Active now*, 16:39).
+- **Not measured:** no team-level figure for M-A/M-B (night proposal), AUT-328 (cover), AUT-388 (handgrips in CI) or the READ-COST after-build pair. Minutes per act stay **UNKNOWN**; Phase A has no real nurse.
+
+**B. Home care (Spitex team):**
+
+| Rank | Step | Status | What still costs time | Verdict | Finding |
+|---|---|---|---|---|---|
+| 1 | Documentation per visit | unchanged since v9 (re-typing after a failure removed, IMPLEMENTED, not accepted) | one report per visit, written by hand | AI agent at the edge (her words → draft → she signs), stage 2 only after D-35; AI1-F1 PLANNED after the TEAM hand-over, synthetic only | AUT-54, AUT-72, AUT-168, AUT-344, AUT-409, AUT-411 |
+| 2 | Visit start and day order | READ-COST-2/-3 IMPLEMENTED, not accepted; AUTOPLAN-1 as v9 | waiting at the door in a burst (staging); confirm each line; route order unchanged | rule; route order later as a rule, no model needed | AUT-339, AUT-345, AUT-353, AUT-354, AUT-447 |
+| 3 | Absence and short-notice cover | as v9, plus COVER-OFFER-ONCE and COVER-BASE (figures right, no act removed) | confirm the proposed lines | rule; overlap fact at acceptance | AUT-328, AUT-387, AUT-389 |
+| 4 | Referral, case intake, pause and reopening | REOPEN-FORM-KEEP and INTAKE-LINK-RESET IMPLEMENTED, not accepted, not run on staging; the intake entries after a reopening still block the team (owner-waiting: AUT-425, TEAM-READINESS-EDIT) | the client types every order; a reopened case waits for intake | eliminate through the care graph; name the missing entries | AUT-123, AUT-154, AUT-343, AUT-413, AUT-418, AUT-425 |
+| 5 | Assessment → care plan | unchanged; interRAI by name only (D-36 A) | as v6 | people for judgement; no rule invented | – |
+| 6 | Working time to analytics | unchanged | as v6 | as v6 | AUT-117 |
+
+**C. Nursing-home ward:** unchanged since v8 (no ward package in block TEAM). AUT-408 (sign-out on a shared ward tablet) stays open in the row «working time, shift change».
+
+**What the refresh shows (ESTIMATE, not a measurement):**
+- The product work of the week touches rank 2 (her wait at the door) and rank 4 (re-work after a refused form). Both remove administration that is real but small per act; their size is UNKNOWN until staging measures run.
+- The largest repeated act, the report per visit, is unchanged in both settings for the third week; its lever (AI1-F1) waits on the Block TEAM record.
+- The work of the last three days is almost all test instruments for the staging proof. That is the right order under FE-071 (prove before accepting), and it shows where the time now goes: proving, not building.
+- Ranking unchanged. Next refresh 2027-01-05.
+
+### 2. AUT-426 (medium) restated with the new measure
+
+- **Still not adopted:** `ci-repeat.yml` runs only on a pushed `repeat/**` branch (read this run). No role has answered AUT-426 in a journal since review 211 (my search of `po` journals 2026-12-23 to 2026-12-28).
+- **Measure now:** 22 days since the last Block TEAM record (2026-12-07). AUTOPLAN-1, AUTOPLAN-3, READ-COST-2 and TEAM-FOLLOWUPS have none.
+- **Corroborated from strategy:** `csa` STR-71 (#3062, open) finds that the AI1-F1 date is tied to a moving hand-over. AUT-426 (b), «the record names the newest commit with both runs; later merges go into the next record», is a lean answer to both points. It changes no evidence rule (FE-071 unchanged).
+- **Severity stays medium:** the current waiting has a stated reason (the staging proof of TEAM-FOLLOWUPS), and `po` holds its order. No issue; for the next prioritisation.
+
+### 3. AI stage tracking
+
+Unchanged: only stage 0 in force (D-35 rule A). Entry conditions of stage 1 (AI1-F1 on synthetic data): agent catalogue and controls defined (IMPLEMENTED in `AI_OPERATING_MODEL_REVIEW.md`); suggestion ledger, provenance per value, named confirmer, stop rule for the draft agent (PLANNED, in the AI1-F1 brief); Block TEAM record (OPEN); owner stage decision (OPEN, D-35). No provider chosen, no data moved. `AI_OPERATING_MODEL_REVIEW.md` unchanged.
+
+### 4. Findings
+
+No new finding. **Closed:** none (AUT-466 closed in review 245). **Still open:** AUT-426 (medium, restated above); AUT-465 (on hold); AUT-463; AUT-462; AUT-460; AUT-427; AUT-419; the older rows as listed in review 240. **Challenge duty:** nothing merged in the week adds an approval, role, field or coordination step for a carer or team.
+
+---
+
 ## 2026-12-28 20:17 CET · aia review 245: AUT-466 closed with evidence (SMK-GAP-DAYS step 1b, #3057); no new finding, no issue
 
 **Trigger:** scheduled run. Since review 244 (merged with #3055 as `53f55a85`): SMK-GAP-DAYS step 1 merged (#3053, `3751b559`); `po` 14:39 approved step 1b as an amendment for AUT-466; `eng` delivered it red-then-green (`511438ef` red unit, `48535fdc` fix) in #3057, merged as `cfc6101a`; `po` 17:41 verified push `ci` on `cfc6101a` from raw job logs (attempt 1 `db` failed on the known port-bind runner fault before any test ran; attempt 2 all jobs `success`, as reported by `po`). `recovery/main` at `a2698ce2`. No new FE entry, no new `automation` issue, no product flow changed.
