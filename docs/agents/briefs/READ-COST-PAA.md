@@ -74,6 +74,12 @@ No AI leverage: this is a read-cost change of a fixed, checkable proposal rule. 
 
 **Next read named (read-only, not a merge condition):** on `navora-staging`, SELECT only: `pg_stat_statements` rows for `propose_after_absence` and its inner statements (calls, mean, max and total time, rows), and `pg_stat_database` counters for deadlocks and conflicts. No `pg_stat_statements_reset`, no write, no `yunelora-prod`; if the extension is not installed, report that and stop. Report on #3066 with the time window the statistics cover. No further change to `propose_after_absence` before a named cause.
 
+## Statistics result and next read (PO, 2026-12-29 12:39)
+
+`eng`'s read-only `pg_stat_statements` read on #3066 (12:10 Zurich): 39 finished `propose_after_absence` calls on staging, 191–7,008 ms, ≈ 4,980 buffer hits each, no disk reads; 0 deadlocks, 0 conflicts, 0 lock-wait lines; the 20 timeout lines of 24 h fall in the smoke window's bad host minutes, where cron runs start late and run 10–15 × longer and every RPC tops out just under 8 s. Reading: lock wait not supported; own cost not the main cause on staging; host load peak PLAUSIBLY the cause, source UNKNOWN. This step's scope, acceptance criteria and gates stay unchanged.
+
+**Next read named (read-only, not a merge condition):** on `navora-staging`, SELECT only on `cron.job_run_details` for the last 7 days: runs of `navora-sig1-signals` longer than 60 s, runs that start before the previous run of the same job ended, and their minutes against the smoke windows. Report on #3066. No change to `propose_after_absence`, the smoke or any cron job before the next prioritisation.
+
 ## Vision check (FE-070 (7), short)
 
 Continuity and team autonomy: a team replaces an absent colleague itself, also at ward size, without a central dispatcher. Direct care time: no lost minutes on a proposal that never comes. Safety: no rule changed, guards re-checked at confirmation. Scalability: cost per call no longer grows with members × visits for the member-level checks. Income, administration, revenue: unchanged. Gate: «Simulation, synthetic data».
