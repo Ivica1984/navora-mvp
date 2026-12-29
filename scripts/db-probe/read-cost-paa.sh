@@ -115,15 +115,20 @@ select (jsonb_populate_record(k, jsonb_build_object('id', '$CASE', 'organization
 from public.cases k where k.id = '$SRC_CASE';
 insert into public.care_plan_items (organization_id, case_id, team_id, service, category, planned_minutes, frequency, review_date,
                                     created_by, freq_times, freq_period, freq_weekdays, window_start, window_end)
-select '$ORG', '$CASE', '$T1', 'Körperpflege', 'A', 30, 'täglich', (private.at_zurich(private.now()))::date + 30, '$M1',
+select '$ORG', '$CASE', '$T1', 'Körperpflege', 'C', 30, 'täglich', (private.at_zurich(private.now()))::date + 30, '$M1',
        1, 'day', null, time '06:00' + make_interval(mins => 60 * (s - 1)), time '06:30' + make_interval(mins => 60 * (s - 1))
 from generate_series(1, $SLOTS) s;
 select private.generate_case_plan('$CASE', private.plan_system_actor());
 insert into public.team_day_proposal_settings (organization_id, team_id, enabled, switched_on_at)
 values ('$ORG', '$T1', true, private.now());
 SQL
-qa -c "select format('fixture visits +1..+7: %s (M1 responsible: %s)', count(*), count(*) filter (where responsible_user_id = '$M1'))
+qa -c "select format('fixture visits +1..+7: %s (M1 responsible: %s, open: %s, other: %s)', count(*), count(*) filter (where responsible_user_id = '$M1'),
+              count(*) filter (where responsible_user_id is null), count(*) filter (where responsible_user_id <> '$M1'))
        from public.care_visits where case_id = '$CASE' and visit_date between (private.at_zurich(private.now()))::date + 1 and (private.at_zurich(private.now()))::date + 7"
+
+n_m1=$(qa -c "select count(*) from public.care_visits where case_id = '$CASE' and responsible_user_id = '$M1'
+               and visit_date between (private.at_zurich(private.now()))::date + 1 and (private.at_zurich(private.now()))::date + 7")
+[ "$n_m1" -gt 0 ] || { echo "fixture: M1 holds no visit in +1..+7, so an absence releases nothing (named, never silent)"; exit 2; }
 
 measure() {  # $1 label, $2 repetition → one absence, one timed propose_after_absence, one withdrawal
   local label="$1" rep="$2" grp ms res
@@ -158,7 +163,8 @@ SQL
     qa -c "select format('lines of this run by outcome: %s', coalesce(string_agg(x, ', '), 'none')) from (
              select coalesce(dl.not_found_reason, 'named') || '=' || count(*) x from public.day_plan_lines dl
              join public.member_absences a on a.absence_group = '$grp'
-             where dl.team_id = '$T1' and dl.created_at >= a.created_at group by 1 order by 1) y"
+             where dl.team_id = '$T1' and dl.created_at >= a.created_at
+             group by coalesce(dl.not_found_reason, 'named') order by coalesce(dl.not_found_reason, 'named')) y"
   fi
   qa -c "select id from public.member_absences where absence_group = '$grp' and team_id = '$T1'" | while read -r aid; do
     as_user "$M1" "select public.change_absence('$aid', true, null, null, gen_random_uuid()) ->> 'result';" \
