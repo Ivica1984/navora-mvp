@@ -266,6 +266,17 @@ jobs:
         env:
           ADMIN_URL: postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres
         run: scripts/ci-step.sh read-cost-paa scripts/db-probe/read-cost-paa.sh
+      # Run 2 (9aa4587f): about 950 ms at A, B and C alike, carried by the per-member QUAL1-10 check (504 pairs of member
+      # and visit). This second step scales only the pairs (40 members x 12 daily slots = 3,360), no orders.
+      - name: READ-COST-PAA probe, scaled team (probe branch only)
+        if: steps.detect.outputs.present == 'true' && github.event_name == 'pull_request' && startsWith(github.head_ref, 'probe/read-cost-paa')
+        env:
+          ADMIN_URL: postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres
+          MEMBERS: '40'
+          SLOTS: '12'
+          DAYS: '1'
+          EXTRA: '1'
+        run: scripts/ci-step.sh read-cost-paa-scaled scripts/db-probe/read-cost-paa.sh
       - name: Generated types match the migrations (T14)
         if: steps.detect.outputs.present == 'true'
         run: |
