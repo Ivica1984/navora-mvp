@@ -822,43 +822,88 @@ export function path1Band(nowMs: number): { day: string; fromMs: number; toMs: n
 export type OrderRowFacts = { id: string | null; text: string };
 export type BandHit = { id: string; start: string };
 
+/** The rows of the path-1 band of one day: path 1's own 10-minute orders and the other orders lying in the band. */
+export type BandRead = { hits: BandHit[]; foreign: string[] };
+
+const WEEKDAY = "(?:Mo|Di|Mi|Do|Fr|Sa|So)";
+
 /**
- * C3-b path 1: the /order rows whose order starts on `day` (dd.mm.yyyy HH:MM –) inside the path-1 band (07:00 to
- * 21:50). Path 2 starts at 22:00, path 3 uses today, paths 5 and 9 start at +4 or later, so on day +1 only path 1 lies
- * there. `client_orders()` lists running and upcoming orders first by start ascending, so a day +1 row is shown even
- * at the API row cap (only today's orders come before it).
+ * C3-b path 1 (SMK-P1-BAND): the /order rows of `day` read against the path-1 band (07:00 to 22:00), from the order
+ * sentence «… Do 31.12.2026 07:00 – Do 31.12.2026 15:30 (8 Std. 30 Min.) · …» (`private.client_order_check`; a split
+ * shift reads «07:00 – 11:30 und 16:00 – 20:00», `private.order_split_sentence`). Path 1 only ever orders one slot of
+ * SLOT_MINUTES, so a row is path 1's (`hits`) only when it starts 07:00 to 21:50 on `day` and ends on the same day at
+ * start + SLOT_MINUTES. Every other row starting on `day` whose window touches the band (a home's gap order of the same
+ * client that has aged onto day +1, as on 30.12.) is `foreign`: named, never taken for path 1's order. A row of `day`
+ * whose end cannot be read, or a path-1 row without `data-order-id`, fails named; nothing is ordered.
  */
-export function path1BandRows(rows: readonly OrderRowFacts[], day: string): BandHit[] {
+export function path1BandRead(rows: readonly OrderRowFacts[], day: string): BandRead {
   const date = day.split("-").reverse().join(".");
-  const hits: BandHit[] = [];
+  const dateRe = date.replace(/\./g, "\\.");
+  const read: BandRead = { hits: [], foreign: [] };
   for (const r of rows) {
-    const m = new RegExp(`(?:^|\\D)${date.replace(/\./g, "\\.")} (\\d{2}):(\\d{2}) –`).exec(r.text);
+    const m = new RegExp(`(?:^|\\D)${dateRe} (\\d{2}):(\\d{2}) –`).exec(r.text);
     if (!m) continue;
-    const minute = Number(m[1]) * 60 + Number(m[2]);
-    if (minute < PATH1_FIRST_MINUTE || minute + SLOT_MINUTES > PATH1_LAST_END) continue;
-    if (!r.id) throw new Error(`staging-smoke path 1: C3-b: a row of ${day} ${m[1]}:${m[2]} has no data-order-id; nothing is ordered`);
-    hits.push({ id: r.id, start: `${m[1]}:${m[2]}` });
+    const start = Number(m[1]) * 60 + Number(m[2]);
+    const rest = r.text.slice(m.index + m[0].length);
+    const e = new RegExp(`^ (?:${WEEKDAY} (\\d{2}\\.\\d{2}\\.\\d{4}) )?(\\d{2}):(\\d{2})( und )?`).exec(rest);
+    if (!e) {
+      throw new Error(`staging-smoke path 1: C3-b: the end of a row of ${day} ${m[1]}:${m[2]} cannot be read; nothing is ordered`);
+    }
+    const sameDay = e[1] === undefined || e[1] === date;
+    // An end on a later day lies after the band's end; only its overlap matters for a foreign row.
+    const end = sameDay ? Number(e[2]) * 60 + Number(e[3]) : 24 * 60;
+    const label = `${m[1]}:${m[2]} – ${sameDay ? "" : `${e[1]} `}${e[2]}:${e[3]}${e[4] ? " (geteilt)" : ""}`;
+    const own = sameDay && !e[4] && end === start + SLOT_MINUTES
+      && start >= PATH1_FIRST_MINUTE && start + SLOT_MINUTES <= PATH1_LAST_END;
+    if (own) {
+      if (!r.id) throw new Error(`staging-smoke path 1: C3-b: a row of ${day} ${m[1]}:${m[2]} has no data-order-id; nothing is ordered`);
+      read.hits.push({ id: r.id, start: `${m[1]}:${m[2]}` });
+    } else if (start < PATH1_LAST_END && end > PATH1_FIRST_MINUTE) {
+      read.foreign.push(label);
+    }
   }
-  return hits;
+  return read;
+}
+
+/** C3-b path 1: path 1's own rows of the band (see `path1BandRead`). */
+export function path1BandRows(rows: readonly OrderRowFacts[], day: string): BandHit[] {
+  return path1BandRead(rows, day).hits;
 }
 
 /**
- * C3-b path 1: «created» when the client holds no order in the band (day probe empty, no row), «re-read» when the probe
- * reads the day and exactly one row lies in the band. Zero rows while the probe reads the day, a row while the probe is
- * empty, or two rows fail with a named message (PO condition 2026-12-13 01:39): never a second order ordered silently.
+ * C3-b path 1: «created» when the client holds no path-1 order in the band, «re-read» when exactly one path-1 row lies
+ * in it. Zero rows in the band while the day probe reads the day, a row while the probe is empty, or two path-1 rows
+ * fail with a named message (PO condition 2026-12-13 01:39): never a second order ordered silently. SMK-P1-BAND: the
+ * day probe also counts other orders in the band; when it reads the day, no path-1 row is shown and `foreign` names the
+ * visible rows that explain it, the run orders («created»), on a slot the per-slot probe of `smokeNearSlotSearch` reads
+ * free of every order, so it never lands on the foreign order.
  */
-export function path1Mode(bandDays: ReadonlySet<string>, hits: readonly BandHit[]): { mode: "created" } | { mode: "re-read"; hit: BandHit } {
+export function path1Mode(
+  bandDays: ReadonlySet<string>,
+  hits: readonly BandHit[],
+  foreign: readonly string[] = [],
+): { mode: "created"; besides?: readonly string[] } | { mode: "re-read"; hit: BandHit } {
   if (hits.length > 1) {
     throw new Error(`staging-smoke path 1: C3-b: ${hits.length} orders in the band of day +1 (${hits.map((h) => h.start).join(", ")}); at most one per Zurich day is allowed, nothing is ordered`);
   }
   if (bandDays.size === 0) {
-    if (hits.length === 0) return { mode: "created" };
+    if (hits.length === 0 && foreign.length === 0) return { mode: "created" };
     throw new Error("staging-smoke path 1: C3-b: the day probe reads the band free but /order shows a row in it; nothing is ordered");
   }
   if (hits.length === 0) {
+    if (foreign.length > 0) return { mode: "created", besides: foreign };
     throw new Error("staging-smoke path 1: C3-b: the day probe reads an order in the band of day +1 but /order shows none (row cap or another order); nothing is ordered");
   }
   return { mode: "re-read", hit: hits[0] };
+}
+
+/**
+ * SMK-P1-BAND: the named failure of `reReadOwnTake` when the nurse's card for path 1's order carries no
+ * `shift-offer-tag` (a released card shows only its release line, `shift-offers-section.tsx`). Never a wait, never green.
+ */
+export function untaggedOfferCardError(path: string, when: string, stateLine: string | null): Error {
+  const line = stateLine?.replace(/\s+/g, " ").trim();
+  return new Error(`${path} (re-read): the nurse's offer card for ${when} carries no tag (neither «Neues Angebot» nor «Übernommen»); the card reads ${line ? `«${line}»` : "no state line"}; nothing is taken`);
 }
 
 /**
