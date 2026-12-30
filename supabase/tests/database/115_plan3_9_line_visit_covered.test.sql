@@ -57,8 +57,10 @@ select is(pg_get_function_result('public.day_plan(uuid, date)'::regprocedure),
   'time_start time without time zone, time_end time without time zone, minutes_a integer, minutes_b integer, '
   'minutes_c integer, is_needs_assessment boolean, member_id uuid, member_name text, reason text, known_visits integer, '
   'not_found_reason text, changes_assignment boolean, not_continuity boolean, decision text, bulk_allowed boolean, '
-  'visit_has_responsible boolean)',
-  'PLAN3-9 (1): day_plan adds exactly one column, visit_has_responsible (boolean), after the 0109 columns');
+  'visit_has_responsible boolean, decided_by_distance boolean)',
+  -- TEAM-AUTOPLAN-2 (FE-175, 0251): one more column after it, decided_by_distance (boolean), and nothing else changed.
+  'PLAN3-9 (1): day_plan adds exactly one column, visit_has_responsible (boolean), after the 0109 columns '
+  '(and TEAM-AUTOPLAN-2 adds decided_by_distance after it)');
 select ok((select p.prosecdef and p.provolatile = 's' and has_function_privilege('authenticated', p.oid, 'execute')
                   and not has_function_privilege('anon', p.oid, 'execute')
            from pg_proc p where p.oid = 'public.day_plan(uuid, date)'::regprocedure),
