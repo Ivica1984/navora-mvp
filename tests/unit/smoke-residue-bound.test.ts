@@ -13,6 +13,7 @@ import {
   gapOrderAnchor,
   gapOrderTarget,
   path1Band,
+  path1BandRead,
   path1BandRows,
   path1Mode,
   path26Days,
@@ -45,6 +46,11 @@ const daysOf = (o: SimOrder) => (o.days ??= [...new Set([zurichDay(o.fromMs), zu
 const plusDays = (iso: string, k: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + k * DAY_MS).toISOString().slice(0, 10);
 const deDate = (iso: string) => iso.split("-").reverse().join(".");
 const minuteOf = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+const WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+const deDay = (iso: string) => `${WD[new Date(`${iso}T12:00:00Z`).getUTCDay()]} ${deDate(iso)}`;
+const zurichHHMM = (ms: number) => new Intl.DateTimeFormat("de-CH", { timeZone: "Europe/Zurich", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(ms);
+/** SMK-P1-BAND: the /order sentence shape of `private.client_order_check` (start and end with weekday and date). */
+const orderSentence = (o: SimOrder) => `Schichtauftrag · HF · ${deDay(o.day)} ${o.start} – ${deDay(zurichDay(o.toMs))} ${zurichHHMM(o.toMs)} (…) · 4051 Basel`;
 
 function shift(day: string, fromMin: number, toMin: number): { fromMs: number; toMs: number } {
   const endDay = toMin <= fromMin ? zurichDay(Date.parse(`${day}T12:00:00Z`), 1) : day;
@@ -94,8 +100,9 @@ function simulateC3(runsPerDay: number, hasGap: (day: string) => boolean): SimRe
       // Path 1: band probe and /order rows of day +1.
       const band = path1Band(now);
       const probe = new Set(orders.filter((o) => overlapsDayProbe(o, band.fromMs, band.toMs)).map(() => band.day));
-      const rows = orders.filter((o) => o.toMs > now).map((o) => ({ id: `${o.path}-${o.fromMs}`, text: `Schichtauftrag ${deDate(o.day)} ${o.start} – …` }));
-      const p1 = path1Mode(probe, path1BandRows(rows, band.day));
+      const rows = orders.filter((o) => o.toMs > now).map((o) => ({ id: `${o.path}-${o.fromMs}`, text: orderSentence(o) }));
+      const read = path1BandRead(rows, band.day);
+      const p1 = path1Mode(probe, read.hits, read.foreign);
       if (p1.mode === "created") {
         const busy = (fromMs: number, toMs: number) => orders.some((o) => overlapsDayProbe(o, fromMs, toMs));
         const slot = smokeNearSlotSearchSync(now, busy);
@@ -195,12 +202,14 @@ describe("FIELD-57014c-C3: smoke orders stay bounded (C3-a + C3-b, option A)", (
 
 describe("FIELD-57014c-C3: path 1 created / re-read", () => {
   const NOW = MIDNIGHT + 7 * 3_600_000; // 07:00 Zurich
-  const rows = (...starts: string[]) => starts.map((s, i) => ({ id: `o${i}`, text: `Schichtauftrag · HF · Mo 14.12.2026 ${s} – 07:10` }));
+  // SMK-P1-BAND: the real sentence shape (start and end with weekday and date), each row one 10-minute slot.
+  const plus10 = (s: string) => { const m = Number(s.slice(0, 2)) * 60 + Number(s.slice(3)) + 10; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+  const rows = (...starts: string[]) => starts.map((s, i) => ({ id: `o${i}`, text: `Schichtauftrag · HF · Mo 14.12.2026 ${s} – Mo 14.12.2026 ${plus10(s)} (0 Std. 10 Min.) · 4051 Basel` }));
 
   it("reads only rows of day +1 that start inside 07:00–21:50", () => {
-    expect(path1BandRows([...rows("06:50", "07:10", "22:00"), { id: "x", text: "Schichtauftrag 15.12.2026 07:10 – 07:20" }], "2026-12-14"))
+    expect(path1BandRows([...rows("06:50", "07:10", "22:00"), { id: "x", text: "Schichtauftrag · HF · Di 15.12.2026 07:10 – Di 15.12.2026 07:20 (0 Std. 10 Min.) · 4051 Basel" }], "2026-12-14"))
       .toEqual([{ id: "o1", start: "07:10" }]);
-    expect(() => path1BandRows([{ id: null, text: "14.12.2026 08:00 – 08:10" }], "2026-12-14")).toThrow(/has no data-order-id/);
+    expect(() => path1BandRows([{ id: null, text: "Mo 14.12.2026 08:00 – Mo 14.12.2026 08:10" }], "2026-12-14")).toThrow(/has no data-order-id/);
   });
 
   it("created when the probe and the rows are empty; re-read with exactly one; named failure otherwise", () => {
