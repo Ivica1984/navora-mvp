@@ -60,3 +60,16 @@ Merged by `po` as `e4ce70ec` from head `6d8ae81b` ([merge record](https://github
 | Evidence after the merge (next window run) | OPEN | PLANNED: next daily `staging-smoke` window run |
 
 PO status: **merged, evidence pending, not accepted.**
+
+## PO review 2026-12-30 12:39 CET (evidence; acceptance pending)
+
+`po` did not run tests. Source: raw log of `staging-smoke` run [52723311870](https://github.com/Ivica1984/navora-mvp/actions/runs/52723311870), click-path job 163194480877 on the merge commit `e4ce70ec`, read by `po`; staging reports of `eng` on #3094 (11:13 and 11:16 UTC).
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Evidence after the merge: path 1 passes, or fails at a named later step | **met** | log 10:19:57 UTC: «path 1: other orders in the band of 2026-12-31, not path 1's: 07:00 – 15:30» (foreign rows named, decision 1); 10:21:13 UTC: «path 1 (taken) … «Gedeckt · Person benannt, geprüft für HF»»; path 1 not in the failed set of the first pass (20 passed, 7 failed) and needed no rerun |
+
+The run was not the daily window run but the run started by the merge itself, inside the window (smoke code changed). `po` counts it: the criterion asks for path 1's behaviour on staging, and that behaviour is the same in any run with the band rule. The run as a whole was red (paths 3, 5, 9, 23, 24, 25, 26 in the first pass; 5, 9, 23, 26 after the rerun); none of them is path 1 and none is a condition of this brief.
+
+PO status: **merged, evidence met, not accepted** (acceptance with the Block TEAM record).
+
