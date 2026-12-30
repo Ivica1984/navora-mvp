@@ -1206,6 +1206,15 @@
       ]
     },
     {
+      "name": "private.plan3_choose",
+      "required": [
+        "IMMUTABLE",
+        "SET search_path TO ''",
+        "primary_nurse",
+        "not_found_reason"
+      ]
+    },
+    {
       "name": "private.plan3_lines",
       "required": [
         "SECURITY DEFINER",

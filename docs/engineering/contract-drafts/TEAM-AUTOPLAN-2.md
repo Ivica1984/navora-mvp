@@ -22,8 +22,8 @@ Honest size: in Phase A the distance is synthetic (seed matrix of 13 Basel postc
 
 | # | Item | State |
 |---|---|---|
-| W1 | Canonical source `supabase/schema/functions/private.plan3_choose.sql` (STAB1, MANIFEST, drift check); red pgTAP `258_team_autoplan2_distance_rank.test.sql` first | red test IMPLEMENTED (R1–R3 red on the base by design, G1–G9 green); canonical file PLANNED |
-| W2 | Rank change in `plan3_choose`; `km` computed in `private.plan3_lines` from a set read of the team's day once per run (no query per candidate) | PLANNED |
+| W1 | Canonical source `supabase/schema/functions/private.plan3_choose.sql` (STAB1, MANIFEST, drift check); red pgTAP `258_team_autoplan2_distance_rank.test.sql` first | IMPLEMENTED: 258 red on `cadf03a4` (CI run 52810631953, `db` job 163471171254: R1–R3 failed, G1–G9 passed); canonical file and migration `20261021000250` |
+| W2 | Rank change in `plan3_choose`; `km` computed in `private.plan3_lines` from a set read of the team's day once per run (no query per candidate) | chooser IMPLEMENTED (migration `20261021000250`, no caller passes `km` yet, so no proposal changes); `plan3_lines` PLANNED |
 | W3 | Label: one nullable column `day_plan_lines.decided_by_distance` (not a new `reason` value, so the four reasons stay true); no km figure stored or shown; `/team/tagesplan` and `/team/vorschlaege` render one sentence | PLANNED |
 | W4 | Fail-safe: no distance reading can block, delay or remove a proposal | PLANNED (tests in 258 and a `plan3_lines` case) |
 | W5 | AUT-353 (with AUT-345, AUT-352): `plan3_team_measures` stops counting night closures and R5 closures as team requests; the agent version bump opens the new evaluation window | PLANNED |
@@ -70,5 +70,6 @@ AUTOPLAN-M (mandate); cross-team cover (D-3); a real distance source; a `cases.p
 ## 10. Build record
 
 - 2026-12-30 19:09 (scheduled run, writer line taken over on #3101): branch created from `recovery/main` `0eb3169b`; this draft and red pgTAP 258 committed. Local: no database in this session (no Docker daemon), so 258 runs only in CI.
+- 2026-12-30 19:30 (same run): 258 shown red in CI as intended (above). Second commit: `plan3_choose` with `km` (whole function from its new canonical file, diff against 0109 in the PR), MANIFEST entry, guard test 157 regenerated (`fn-source guards`). Local: `node scripts/agents-check.mjs` exit 0; `fn-source migration` output equals the migration body; no app code changed, so `npm` steps not run.
 
 AI label: fixed, checkable rules only; the distance is synthetic reference data used for ordering, not a model; `plan3_day_proposal` stays a deterministic proposer in the AIG1 ledger; no model, no test substitute, no provider; D-35 rule A unchanged.
