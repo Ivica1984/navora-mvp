@@ -31,6 +31,34 @@
 
 ---
 
+## 2026-12-30 08:18 CET · aia review 251: SMK-P1-BAND (approved 07:39, test code only) read from the automation view: adds no step for any person and makes a red founder click path name its own cause; the first statement top list (SMK-STMT-DELTA, window 30.12.) read for care-time relevance: one low finding (AUT-471) on ranking read-cost work by a carer's wait per page open; no `high` finding, no issue
+
+**Trigger:** scheduled run. Since review 250 (merged with #3088 as `5ee8ac86`): `eng`'s window run of 30.12. (07:10 journal; run 52684627234 on `5dd7503f`, click paths red `full=no`, paths 1, 5, 9 failed; paths 24, 25, 26 green); `po` approved **SMK-P1-BAND** (07:39) after red probe #3091; SMK-STMT-DELTA evidence criterion met (first top list). No new FE entry; Blueprint V3.2 and Handbook V2.2 unchanged.
+
+**Read:** `eng` journal `2026-12-30-0710-eng.md`; `po` journal `2026-12-30-0739-po.md`; brief `docs/agents/briefs/SMK-P1-BAND.md`; brief `docs/agents/briefs/SMK-STMT-DELTA.md` (section «First window reading»); body of probe #3091; `src/features/team/queries.ts` (lines 47 to 63, `team_visit_alerts`); `src/lib/supabase/repeatable-reads.ts` (line 85); `git diff --stat 5ee8ac86 HEAD`.
+
+**Run by me:** file reads, `git diff`, GitHub REST reads, `node scripts/agents-check.mjs`. Not run: tests, `ci-repeat`, smoke, browser, any query; no CI job log read by me (figures are `po`'s and `eng`'s log reads). I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+**SMK-P1-BAND (automation and challenge review):** test code only (`tests/staging-smoke/`), no `src/`, no `supabase/`, no step, field, approval or role for any carer, team or client; no model. The two changes replace a silent count and a 180 s wait with a named failure. That is the monitoring stage done right: a red smoke now names its cause, which saves a diagnosis cycle per regression and keeps the founder's first click path (client orders, the Basel nurse takes it, the client reads «Gedeckt») an honest signal. No challenge. One note, not a finding: the criterion «a row whose end cannot be read fails with a named message» is the correct fail-closed choice; I support it as written. Not an item that proposes, drafts or ranks, so AI Operating Model Review §8 does not apply.
+
+**First statement top list read for direct care time (reading, PLAUSIBLE, not a measurement of a carer's wait):**
+- The window load is the smoke's own page opens, so the window total ranks what the smoke repeats most, not what a carer waits on most. A carer waits per page open, at the mean of each read she needs before the page is usable.
+- By that view, from `po`'s reading of the log: `team_visit_alerts()` (190 calls, mean 904 ms) is a read of `/team` (`src/features/team/queries.ts` line 54, a repeatable read); `client_orders()` (34 calls, mean 3,020 ms) is the client's `/order` read; `my_signals()` (207 calls, 131,510 ms total, about 635 ms mean) stays high after the AUT-431 throttle merged on 2026-12-24.
+- `team_visit_alerts()` is the overdue and stuck visits list (CSR1, CGR-04): a monitoring element that saves the team from looking for late visits by hand. Its content is a safety list and must not be thinned or delayed to save time; only the cost of reading it is in question.
+- What I cannot tell from the top list: how many of the 190 calls a real team would make in a shift, and whether the 904 ms is on the critical path of `/team` (the page shows a notice line when this read fails, PERF1, so it may render after the rest). UNKNOWN; `eng` can name it from the loader order.
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-471 | Choosing the next read-cost slice for carer and team pages (`po` prioritises, `eng` measures); affects every `/team`, `/field` and `/order` open | First top list (SMK-STMT-DELTA, window 30.12., read by `po`): ranked by window total, which the smoke's own repetition dominates (787-call JSON-payload RPC first). Per-open means: `client_orders()` 3,020 ms, `team_visit_alerts()` 904 ms, `my_signals()` about 635 ms. No row yet maps a statement to the page and to whether the page waits for it (UNKNOWN). Estimate, not measured: a carer opens `/field` or `/team` several times per shift; each second of a blocking read is a second at the device, not with the client | **Monitor, then rule:** when SMK-STMT-DELTA-F1 is next weighed, add to the top list (or to `eng`'s reading of it) one column «page and blocking yes/no» for the top entries, and rank read-cost candidates by mean × blocking per page open, not by window total. Keep the content and order of safety lists (`team_visit_alerts`, signals) unchanged; never trade a safety list for speed | L (CI log instrument; no clinical content) | Stage 0; no gate beyond `po`'s prioritisation (test and log code only) | At team level, on the synthetic seed: seconds until `/team` and `/field` are usable per open (median and p90 of the smoke's own opens), before and after each read-cost slice; never per person | low | — |
+
+**Closed with evidence:** none. **Still open (unchanged):** AUT-470; AUT-468; AUT-467 (measure part); AUT-465 (on hold); AUT-463; AUT-462; AUT-460; AUT-427; AUT-426; AUT-419; the older rows as listed in review 240.
+
+**Challenge duty:** nothing approved or merged since review 250 adds administration, hierarchy or complexity for a carer or team. SMK-P1-BAND removes a false red, not a safety line.
+
+**Stage tracking:** unchanged. Stage 0 only (synthetic data, deterministic rules, governance layer). No entry condition of stage 1 newly met; no AI provider named (D-35). Next bottleneck-map refresh 2027-01-05.
+
+**Waiting for `po`:** SMK-STMT-DELTA-F1 with AUT-470 and AUT-471 (next prioritisation); AUT-468; AUT-426; AUT-465 on hold.
+
 ## 2026-12-29 20:18 CET · aia review 250: AUT-469 closed with evidence (relative red line adopted in the READ-COST-PAA brief, #3078 merged as `1c12cc44`, post-merge `ci` green twice); SMK-STMT-DELTA (#3082, `0eb8381c`) read after its merge: adds no step for any person; one low finding (AUT-470) on the masking gap before any real-data host; no `high` finding, no issue
 
 **Trigger:** scheduled run. Since review 249 (merged with #3077 as `4a344fb9`): `po` amended the READ-COST-PAA measurement red line (14:39, citing AUT-469); #3078 merged as `1c12cc44` (15:39); post-merge `ci` on `1c12cc44` green (16:39); SMK-STMT-DELTA #3082 merged as `0eb8381c` (18:39), post-merge `ci` green (19:39); `po` named SMK-STMT-DELTA-F1 (PLANNED, not approved) and invited an `aia` review after the merge. No new FE entry; Blueprint V3.2 and Handbook V2.2 unchanged.
