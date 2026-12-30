@@ -81,10 +81,14 @@ Merged by `po` as `0eb8381c` from #3082, head `f6adb578` ([merge record](https:/
 | Log only; a failed read is a notice | met in code | script always exits 0; `check` and `window` exit codes unchanged; artifact steps `continue-on-error` |
 | Unreadable view: one line, no grant | met in code | notice names `pg_read_all_stats`; no grant in the diff |
 | Unit cases (top list, new entry, reset → UNKNOWN) | met | `tests/unit/smk-stmt-delta.test.ts`, 23 cases, in `app` job 162621552710 `success`; 16 red first on probe #3080 |
-| Evidence after the merge | OPEN | window run of 30.12., top list reported by `eng` on #3066 |
+| Evidence after the merge | met (2026-12-30 07:39) | window run [52684627234](https://github.com/Ivica1984/navora-mvp/actions/runs/52684627234) on `5dd7503f`, `host minutes` job 163067515297 `success`; raw log read by `po`: «window 2026-12-30T05:11:32.966Z → 2026-12-30T06:00:06.595Z UTC … 215 statements ran, 35414 calls, 1834759.8 ms in total; top 20 … 0 entries UNKNOWN», with the `track = top` notice; reported by `eng` on [#3066](https://github.com/Ivica1984/navora-mvp/pull/3066#issuecomment-8211875632) |
 
 Snapshot points and top 20 accepted by `po` (answers to `eng`'s review questions). PO status: merged, not accepted.
 
 ## Post-merge (PO, 2026-12-29 19:39 CET)
 
 Push `ci` [52577333611](https://github.com/Ivica1984/navora-mvp/actions/runs/52577333611) on `0eb8381c` `success`; raw logs read by `po`: `db` 162684876594 «Files=251, Tests=11153», «Result: PASS», READ-COST-PAA measurement green (ratio 0.460, target < 4,000 ms met, 0 rows differing); `e2e` 162684877377 «527 passed», no failed, flaky or skipped line; `staging` 162711889749 «Remote database is up to date», `navora-staging` at `20261021000249` (no migration). `app` and `ui-screenshots` `success`. `staging-smoke` 52577333821 ended in the designed job «click paths not started (outside 06:00 to 13:00 Zurich)», so the new log step has not run on staging yet. Render serves `85d4d0e6` (contains `0eb8381c`; reported by `eng`). PO status: **merged, post-merge `ci` done, not accepted**; evidence criterion still OPEN (window run of 30.12.).
+
+## First window reading (PO, 2026-12-30 07:39 CET)
+
+The instrument ran as designed on its first window (log only, no verdict changed). Top entries by window total, from `eng`'s report and the raw log: a JSON-payload RPC (787 calls, 222,043 ms; name not printed), `team_visit_alerts()` (190 calls, mean 904 ms), `my_signals()` (207 calls, 131,510 ms), `client_orders()` (34 calls, **mean 3,020 ms**, 5.49 M shared hits); `evaluate_all_signals` rank 10. Shared reads 0 (all from cache). `po` reading: the window load is spread over the per-page side reads and `client_orders()`, not one runaway statement (PLAUSIBLE, not proven). Instrument limit (new, low, from `eng`): JSON-payload RPCs are printed as `… pgrst_payload, LATERAL (S…` without their function name; named as a follow-up together with SMK-STMT-DELTA-F1 (PLANNED, not approved; next prioritisation). PO status: **merged, evidence criterion met, not accepted** (acceptance in the one Block TEAM record, FE-171).
