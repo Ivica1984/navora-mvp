@@ -2,7 +2,7 @@
 id: SMK-P1-BAND
 title: Smoke path 1 counts only its own 10-minute order as its own, and fails with a name on a card it does not know
 author: po (from eng's window report of 30.12. on #3066 and the red probe #3091)
-status: approved
+status: merged
 updated: 2026-12-30
 ---
 
@@ -43,3 +43,20 @@ The client flow itself is not affected: paths 3, 6, 7, 8 and 22 of the same clie
 Nothing changes for clients, teams or carers. The benefit is an honest staging signal: path 1, the founder's first click path (client orders, the Basel nurse takes it, the client reads «Gedeckt»), is read again, and a red smoke points to the product or the host, not to the test's own counting.
 
 AI label: a fixed, checkable test rule, with no model connected. Synthetic data only. Way back: revert the commit.
+
+## PO review 2026-12-30 10:39 CET (merge; acceptance pending)
+
+Merged by `po` as `e4ce70ec` from head `6d8ae81b` ([merge record](https://github.com/Ivica1984/navora-mvp/pull/3094#issuecomment-8216749879)). `po` did not run tests; results are from the check runs on the head and `eng`'s ready report.
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| Red probe #3091 first, cases green in the package | met | `tests/unit/smk-p1-band.test.ts` in the diff; `app` 163147541989 success (unit 4130) |
+| Count only rows ending at start + `SLOT_MINUTES`; unreadable end fails named | met | `path1BandRead` in `tests/staging-smoke/target.ts`, read by `po` |
+| PO condition of 2026-12-13 01:39 | met with the accepted deviation | question 1 accepted by `po`: a visible foreign row explains the probe and is named in the log; zero rows of any kind, a row with an empty probe, two path-1 rows still fail named |
+| `reReadOwnTake` fails at once on a card without tag | met | spec diff: `count()` without wait, `untaggedOfferCardError` |
+| Row shape checked against a real staging row | met (from `eng`) | `eng`: read-only SELECT of synthetic order `36dd6ac0…`; not read by `po` |
+| Nothing else changes | met | diff read by `po`; no assertion, limit or verdict changed; C3 fixtures moved to the real shape, assertions unchanged |
+| Only test files | met | files list: `tests/` and `eng` docs only; no migration |
+| Evidence after the merge (next window run) | OPEN | PLANNED: next daily `staging-smoke` window run |
+
+PO status: **merged, evidence pending, not accepted.**
