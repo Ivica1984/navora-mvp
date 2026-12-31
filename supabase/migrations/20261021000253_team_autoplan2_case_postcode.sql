@@ -3,8 +3,9 @@
 -- cases.plz; on navora-staging no case of the Basel smoke team had one (read-only count 2026-12-31), so the distance
 -- could never order a proposal there.
 -- (1) private.apply_case_facts accepts the key plz: one of the listed postcodes (public.postcodes, reference data, places
---     only, P-8) or empty. A listed postcode sets cases.plz and cases.ort (its place name); empty clears both; an unlisted
---     value is refused with 22023 «postcode_not_in_list» and nothing is written. Without the key nothing changes, as for
+--     only, P-8) or empty. A listed postcode sets cases.plz, the only location field written (data minimisation,
+--     B1.1-1c: no place name, no street); empty clears it; an unlisted value is refused with 22023
+--     «postcode_not_in_list» and nothing is written. Without the key nothing changes, as for
 --     every other fact. Every writer of case facts gets it: convert_partner_request, link_returning_referral and
 --     update_case_intake (each keeps its own access check: the intake right, Admin/Operations).
 -- Not changed: who may write case facts; the audit row of cases (the postcode is a place, kept out of the audit values
@@ -30,7 +31,6 @@ declare
   f jsonb := coalesce(p_facts, '{}'::jsonb);
   unknown text;
   pc      text;
-  place   text;
 begin
   select k into unknown from jsonb_object_keys(f) k
   where k not in ('residence_municipality','residence_canton','insurer_name','insurance_type','medical_order_status',
@@ -45,12 +45,12 @@ begin
     raise exception 'requested start out of range' using errcode = '22023';
   end if;
   -- TEAM-AUTOPLAN-2 (founder 2026-12-31): the case's service postcode, only one of the listed postcodes (reference table
-  -- public.postcodes, places only, P-8); its place name becomes the case's ort. Empty clears both. Never a member's home.
+  -- public.postcodes, places only, P-8). The postcode is the only location field written (data minimisation, B1.1-1c):
+  -- no place name, no street. Empty clears it. Never a member's home.
   if f ? 'plz' then
     pc := nullif(btrim(f ->> 'plz'), '');
     if pc is not null then
-      select p.place_name into place from public.postcodes p where p.postcode = pc;
-      if place is null then
+      if not exists (select 1 from public.postcodes p where p.postcode = pc) then
         raise exception 'postcode_not_in_list' using errcode = '22023';
       end if;
     end if;
@@ -69,8 +69,7 @@ begin
     language_notes            = case when f ? 'language_notes' then nullif(btrim(f ->> 'language_notes'), '') else c.language_notes end,
     access_notes              = case when f ? 'access_notes' then nullif(btrim(f ->> 'access_notes'), '') else c.access_notes end,
     expected_hours_per_week   = case when f ? 'expected_hours_per_week' then nullif(f ->> 'expected_hours_per_week', '')::numeric else c.expected_hours_per_week end,
-    plz                       = case when f ? 'plz' then pc else c.plz end,
-    ort                       = case when f ? 'plz' then place else c.ort end
+    plz                       = case when f ? 'plz' then pc else c.plz end
   where c.id = p_case_id;
 exception
   when invalid_text_representation or datetime_field_overflow or invalid_datetime_format then

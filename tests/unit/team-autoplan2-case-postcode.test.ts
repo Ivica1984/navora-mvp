@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { POSTCODE_NOT_IN_LIST_MESSAGE, factsFromForm } from "@/features/intake/rules";
 
 // TEAM-AUTOPLAN-2 (migration 0253; founder 2026-12-31 «PLZ-Feld einbauen»): the case's service postcode is chosen from
-// the listed postcodes in the intake facts forms; the database checks the list and sets the place name. Synthetic only.
+// the listed postcodes in the intake facts forms; the database checks the list; no place name is written. Synthetic only.
 const form = (values: Record<string, string>) => (name: string) => values[name] ?? "";
 const client = readFileSync("src/app/(protected)/intake/intake-client.tsx", "utf8");
 const commands = readFileSync("src/features/intake/commands.ts", "utf8");
@@ -28,7 +28,8 @@ describe("TEAM-AUTOPLAN-2: the case postcode in the intake facts", () => {
   });
 
   it("checks the list in the database and never patches a function body", () => {
-    expect(migration).toMatch(/from public\.postcodes p where p\.postcode = pc/);
+    expect(migration).toMatch(/select 1 from public\.postcodes p where p\.postcode = pc/);
+    expect(migration).not.toMatch(/\bort\s*=/);
     expect(migration).toMatch(/raise exception 'postcode_not_in_list' using errcode = '22023'/);
     expect(migration).not.toMatch(/pg_get_functiondef|replace\(/i);
   });

@@ -139,8 +139,8 @@ export type IntakeFacts = {
   /** J2 (offer fields): optional; shown to offered teams before acceptance. */
   expected_hours_per_week?: number;
   /**
-   * TEAM-AUTOPLAN-2 (migration 0253): the service postcode, one of the listed postcodes; the database sets the place
-   * name and refuses an unlisted value. The day proposal measures the synthetic distance between case postcodes.
+   * TEAM-AUTOPLAN-2 (migration 0253): the service postcode, one of the listed postcodes; the database refuses an
+   * unlisted value and writes no place name. The day proposal measures the synthetic distance between case postcodes.
    */
   plz?: string;
 };

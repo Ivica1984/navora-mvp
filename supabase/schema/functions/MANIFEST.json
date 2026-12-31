@@ -2279,7 +2279,7 @@
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''",
-        "from public.postcodes p where p.postcode = pc",
+        "select 1 from public.postcodes p where p.postcode = pc",
         "postcode_not_in_list"
       ]
     },
