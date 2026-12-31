@@ -60,7 +60,7 @@ import {
 import { splitSignals } from "@/features/signals/rules";
 import { SETTINGS_ITEM } from "@/lib/auth/nav";
 import { PRIORITY_LABEL, alertFlagLabels, formatAge } from "@/features/operations/exceptions";
-import { MEDICAL_ORDER_LABEL, TASK_LABEL, servicesWithSource, urgencyBadgeClass, urgencyWithSource } from "@/features/intake/rules";
+import { MEDICAL_ORDER_LABEL, TASK_LABEL, needChangedText, servicesWithSource, urgencyBadgeClass, urgencyWithSource } from "@/features/intake/rules";
 import type { ClientOverlapRow, ContinuityRow, TeamCase, TeamOffer, TeamVisitAlert } from "@/features/team/queries";
 import type { BillingPreviewRow } from "@/features/billing/queries";
 import BillingPreview from "@/components/billing/billing-preview";
@@ -467,6 +467,12 @@ function OfferCard({ offer }: { offer: TeamOffer }) {
       <p data-testid="services-source" className="mt-2 text-sm">
         {servicesWithSource(offer.required_services, offer.required_services_source)}
       </p>
+      {/* AG-2 AUT-484: a need changed after the search opened is marked for a team that has not decided. */}
+      {needChangedText(offer.required_services_changed_at, offer.my_team_declined) && (
+        <p data-testid="need-changed" className="mt-1 rounded-lg bg-amber-50 p-2 text-sm font-semibold text-amber-900">
+          {needChangedText(offer.required_services_changed_at, offer.my_team_declined)}
+        </p>
+      )}
       <dl className="mt-2 grid grid-cols-[9rem_1fr] gap-x-2 gap-y-0.5 text-sm" aria-label="Eckdaten">
         <dt className="text-secondary">Beginn</dt>
         <dd>{offer.requested_start ? formatDayLabel(offer.requested_start) : "nicht erfasst"}</dd>

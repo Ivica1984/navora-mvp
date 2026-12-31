@@ -149,6 +149,32 @@ test("a household's own care request reaches Operations, gets its need stated th
   await expect(offer.getByTestId("services-source")).toHaveText(
     "Leistungen: Grundpflege (von Operations erfasst, vor der Abklärung)");
   await expect(page.getByText(LAST)).toHaveCount(0);
+  // Not yet changed: no mark.
+  await expect(offer.getByTestId("need-changed")).toHaveCount(0);
+
+  // ── 3b. AUT-484 (migration 0262): Operations changes the need while the search is open; the team reads the new list
+  //        and when it changed, before it decides ──────────────────────────────────────────────────────────────────
+  const [openCase, ...others] = openCasesFromOwnRequests();
+  expect(others, "exactly one open case from this account's care requests").toEqual([]);
+  const opsEdit = await asPerson(OPS);
+  const { data: edited, error: editError } = await opsEdit.rpc("update_case_intake", {
+    p_case_id: openCase, p_facts: { care_needs: ["Grundpflege", "Hauswirtschaft"] }, p_idempotency_key: crypto.randomUUID(),
+  });
+  await opsEdit.auth.signOut();
+  expect(editError).toBeNull();
+  expect((edited as { result: string }).result).toBe("ok");
+  const nurseAgain = await asPerson(NURSE);
+  const { data: offersAfter, error: afterError } = await nurseAgain.rpc("team_offers");
+  await nurseAgain.auth.signOut();
+  expect(afterError).toBeNull();
+  const mineAfter = (offersAfter as OfferRow[]).filter((o) => o.request_title === OFFER_TITLE);
+  expect(mineAfter.map((o) => o.required_services), "the open offer follows the changed need").toEqual([["Grundpflege", "Hauswirtschaft"]]);
+  expect(mineAfter.map((o) => o.required_services_changed_at !== null), "the change time is shown to the team").toEqual([true]);
+  await page.reload();
+  const offerAfter = page.getByRole("article", { name: `Anfrage ${OFFER_TITLE}` });
+  await expect(offerAfter.getByTestId("services-source")).toHaveText(
+    "Leistungen: Grundpflege, Hauswirtschaft (von Operations erfasst, vor der Abklärung)");
+  await expect(offerAfter.getByTestId("need-changed")).toHaveText(/^Bedarf geändert am \d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}$/);
 
   // ── 4. The client reads the state only ─────────────────────────────────────────────────────────────────────────
   await signIn(page, CLIENT);

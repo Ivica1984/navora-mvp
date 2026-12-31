@@ -115,6 +115,23 @@ export function servicesWithSource(services: readonly string[] | null | undefine
   return `Leistungen: ${services.join(", ")} (${label})`;
 }
 
+const NEED_CHANGED_FORMAT = new Intl.DateTimeFormat("de-CH", {
+  timeZone: "Europe/Zurich", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+
+/**
+ * AG-2 AUT-484 (migration 0262): when Operations changed the care need after the team search opened, a team that has not
+ * decided reads «Bedarf geändert am 31.12.2026, 23:40» on its card (time in Zurich, from the stored instant, no clock
+ * of its own). Never changed, or a team that already declined: nothing. An unreadable time: nothing, never a guessed
+ * date. Wording PROPOSED for `uxa`.
+ */
+export function needChangedText(changedAt: string | null | undefined, myTeamDeclined: boolean): string | null {
+  if (!changedAt || myTeamDeclined) return null;
+  const at = new Date(changedAt);
+  if (Number.isNaN(at.getTime())) return null;
+  return `Bedarf geändert am ${NEED_CHANGED_FORMAT.format(at)}`;
+}
+
 export const PARTNER_TYPES = ["Spital", "Pflegeheim", "Hausarzt", "Privat / Angehörige", "Andere"] as const;
 
 // J1 (PO brief): funding facts at intake. Value sets mirror the database checks (migration 0013).

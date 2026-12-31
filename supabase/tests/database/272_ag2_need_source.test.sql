@@ -88,7 +88,7 @@ select ok(not has_column_privilege('authenticated', 'public.cases', 'care_needs_
           and not has_column_privilege('anon', 'public.cases', 'care_needs_source', 'select'),
   'Q0: no app role reads cases.care_needs_source (teams read the source through team_offers only)');
 select ok(pg_get_function_result('public.team_offers()'::regprocedure)
-            like '%, referrer_requested_start date, required_services_source text)',
+            like '%, referrer_requested_start date, required_services_source text%',  -- end pinned in 088 and 273 (0262 appends one column)
   'Q0: team_offers() appends required_services_source after every earlier column');
 select ok((select p.prosecdef and p.proconfig @> array['search_path=""']
              and position('LEAVE1-3' in p.prosrc) > 0 from pg_proc p where p.oid = 'public.team_offers()'::regprocedure),

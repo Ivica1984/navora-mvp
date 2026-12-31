@@ -2296,7 +2296,11 @@
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "begin_command(",
-        "private.apply_case_facts("
+        "private.apply_case_facts(",
+        "perform private.lock_case_pause(c.id, true);",
+        "changing insurer, insurance type or order status on a ready case needs a reason",
+        "m.status = 'open' order by m.id for update",
+        "required_services_changed_at = private.now()"
       ]
     },
     {
@@ -2393,7 +2397,8 @@
         "private.team_has_registered_nurse(t.id)",
         "not private.first_refusal_open(m.id)",
         "order by case m.urgency when 'hoch' then 0 when 'mittel' then 1 else 2 end, m.response_due_at nulls last, m.created_at;",
-        "m.required_services_source"
+        "m.required_services_source",
+        "m.required_services_changed_at"
       ]
     }
   ]

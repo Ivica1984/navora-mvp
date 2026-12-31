@@ -1589,14 +1589,14 @@ isOneToOne: false
                   ]
                 },"matching_requests": {
                   Row: {
-                    "case_id": string | null,"created_at": string,"first_refusal_until": string | null,"id": string,"notes": string | null,"organization_id": string,"preferred_team_id": string | null,"referral_type": string | null,"referrer_requested_start": string | null,"region": string,"request_title": string,"required_qualification": string | null,"required_services": (string)[] | null,"required_services_source": string | null,"response_due_at": string | null,"selected_team_id": string | null,"status": string,"urgency": string,"urgency_source": string
+                    "case_id": string | null,"created_at": string,"first_refusal_until": string | null,"id": string,"notes": string | null,"organization_id": string,"preferred_team_id": string | null,"referral_type": string | null,"referrer_requested_start": string | null,"region": string,"request_title": string,"required_qualification": string | null,"required_services": (string)[] | null,"required_services_changed_at": string | null,"required_services_source": string | null,"response_due_at": string | null,"selected_team_id": string | null,"status": string,"urgency": string,"urgency_source": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "case_id"?: string | null,"created_at"?: string,"first_refusal_until"?: string | null,"id"?: string,"notes"?: string | null,"organization_id": string,"preferred_team_id"?: string | null,"referral_type"?: string | null,"referrer_requested_start"?: string | null,"region": string,"request_title": string,"required_qualification"?: string | null,"required_services"?: (string)[] | null,"required_services_source"?: string | null,"response_due_at"?: string | null,"selected_team_id"?: string | null,"status"?: string,"urgency": string,"urgency_source"?: string
+                    "case_id"?: string | null,"created_at"?: string,"first_refusal_until"?: string | null,"id"?: string,"notes"?: string | null,"organization_id": string,"preferred_team_id"?: string | null,"referral_type"?: string | null,"referrer_requested_start"?: string | null,"region": string,"request_title": string,"required_qualification"?: string | null,"required_services"?: (string)[] | null,"required_services_changed_at"?: string | null,"required_services_source"?: string | null,"response_due_at"?: string | null,"selected_team_id"?: string | null,"status"?: string,"urgency": string,"urgency_source"?: string
                   }
                   Update: {
-                    "case_id"?: string | null,"created_at"?: string,"first_refusal_until"?: string | null,"id"?: string,"notes"?: string | null,"organization_id"?: string,"preferred_team_id"?: string | null,"referral_type"?: string | null,"referrer_requested_start"?: string | null,"region"?: string,"request_title"?: string,"required_qualification"?: string | null,"required_services"?: (string)[] | null,"required_services_source"?: string | null,"response_due_at"?: string | null,"selected_team_id"?: string | null,"status"?: string,"urgency"?: string,"urgency_source"?: string
+                    "case_id"?: string | null,"created_at"?: string,"first_refusal_until"?: string | null,"id"?: string,"notes"?: string | null,"organization_id"?: string,"preferred_team_id"?: string | null,"referral_type"?: string | null,"referrer_requested_start"?: string | null,"region"?: string,"request_title"?: string,"required_qualification"?: string | null,"required_services"?: (string)[] | null,"required_services_changed_at"?: string | null,"required_services_source"?: string | null,"response_due_at"?: string | null,"selected_team_id"?: string | null,"status"?: string,"urgency"?: string,"urgency_source"?: string
                   }
                   Relationships: [
                     {
@@ -4301,7 +4301,7 @@ isOneToOne: false
                            },
 "team_offers":
 { Args: Record<PropertyKey, never>; Returns: {
-              "created_at": string,"expected_hours_per_week": number,"first_refusal_until": string,"matching_request_id": string,"my_team_declined": boolean,"referrer_requested_start": string,"region": string,"request_title": string,"requested_start": string,"required_qualification": string,"required_services": (string)[],"required_services_source": string,"response_due_at": string,"returning_client": boolean,"team_id": string,"team_name": string,"urgency": string,"urgency_source": string
+              "created_at": string,"expected_hours_per_week": number,"first_refusal_until": string,"matching_request_id": string,"my_team_declined": boolean,"referrer_requested_start": string,"region": string,"request_title": string,"requested_start": string,"required_qualification": string,"required_services": (string)[],"required_services_changed_at": string,"required_services_source": string,"response_due_at": string,"returning_client": boolean,"team_id": string,"team_name": string,"urgency": string,"urgency_source": string
             }[]
                            },
 "team_open_reports":

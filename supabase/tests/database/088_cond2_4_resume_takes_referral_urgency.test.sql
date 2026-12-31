@@ -211,7 +211,7 @@ select is((select c.urgency || ':' || c.urgency_source || ':' || (c.referrer_req
   'hoch:referrer_stated:6/referrer_stated:6', 'convert_partner_request still carries the values to the case and the matching request (0086)');
 select ok(
   pg_get_function_result('public.team_offers()'::regprocedure) =
-    'TABLE(matching_request_id uuid, team_id uuid, team_name text, request_title text, region text, urgency text, required_services text[], created_at timestamp with time zone, my_team_declined boolean, requested_start date, expected_hours_per_week numeric, required_qualification text, response_due_at timestamp with time zone, returning_client boolean, first_refusal_until timestamp with time zone, urgency_source text, referrer_requested_start date, required_services_source text)'
+    'TABLE(matching_request_id uuid, team_id uuid, team_name text, request_title text, region text, urgency text, required_services text[], created_at timestamp with time zone, my_team_declined boolean, requested_start date, expected_hours_per_week numeric, required_qualification text, response_due_at timestamp with time zone, returning_client boolean, first_refusal_until timestamp with time zone, urgency_source text, referrer_requested_start date, required_services_source text, required_services_changed_at timestamp with time zone)'
     -- AG-2 AUT-485 (migration 0261): one column appended at the end; every earlier column, its order and the ORDER BY stay.
   and pg_get_functiondef('public.team_offers()'::regprocedure)
     ~ 'order by case m\.urgency when ''hoch'' then 0 when ''mittel'' then 1 else 2 end, m\.response_due_at nulls last, m\.created_at;'

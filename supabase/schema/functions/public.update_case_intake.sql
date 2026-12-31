@@ -38,6 +38,13 @@ begin
   end if;
   perform private.lock_case_pause(c.id, true);
 
+  -- AG-2 AUT-484: a change of the care need follows into the open team search (below). Lock order as in
+  -- decide_matching_request and close_case: the open matching request before the case row, so an intake edit and a
+  -- team's acceptance never wait on each other in a cycle. Only an edit that names the need takes this lock.
+  if coalesce(p_facts, '{}'::jsonb) ? 'care_needs' then
+    perform 1 from public.matching_requests m where m.case_id = c.id and m.status = 'open' order by m.id for update;
+  end if;
+
   select * into c from public.cases where id = p_case_id for update;
   if not found or not private.is_intake_role(c.organization_id) then
     perform private.end_command('rejected');
@@ -46,6 +53,19 @@ begin
 
   perform private.apply_case_facts(c.id, p_facts);
   select * into after from public.cases where id = c.id;
+
+  -- AG-2 AUT-484 (aia review 257, PROPOSED for the `po` release with D-AG2-2): the list a team reads while the search is
+  -- open is the case's list. A changed need updates the open request's copy in this transaction, with its source, and
+  -- marks the time of the change for the teams' cards. The same list again changes nothing. A request a team already
+  -- accepted keeps the list that team accepted (its record); no reason field and no need text in the audit.
+  if after.care_needs is distinct from c.care_needs then
+    update public.matching_requests m
+       set required_services = coalesce(after.care_needs, '{}'),   -- as private.open_matching_if_ready copies it
+           required_services_source = case when cardinality(coalesce(after.care_needs, '{}')) = 0 then null
+                                           else after.care_needs_source end,
+           required_services_changed_at = private.now()
+     where m.case_id = c.id and m.status = 'open';
+  end if;
 
   -- PO rule: changing recorded funding facts after the case went to matching needs a reason.
   if c.ready_for_matching_at is not null then
