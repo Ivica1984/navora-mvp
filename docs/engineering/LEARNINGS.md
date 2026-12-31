@@ -27,6 +27,12 @@ Muster:
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-31 / AG-2 #3115, `app` 164108939072] Gelernte Lektion: Bei gestapelten Paketen bekommt das untere Paket die tiefere Migrationsnummer
+- **Was war das Fehlerbild?** `migration-order` (B0-8) rot auf `db5ff2a5`: `20261021000255_ag2_client_care_requests.sql` liegt nicht über der höchsten Version der Basis (0256, AG-1), nachdem `feature/ag-1` in `feature/ag-2` gemergt war.
+- **Was war die technische Ursache?** Arbeitsweise: Ich hatte der AG-1-Schreibsitzung um 17:14 die Nummer 0256 vorgeschlagen, ohne zu prüfen, dass AG-1 vor AG-2 merged und AG-2 schon 0255 hielt. Der AG-1-Vertrag nannte die Umnummerierung bereits. Lokal lief `migration-order` nach dem Merge nicht; das Skript liest den Commit, nicht das Arbeitsverzeichnis.
+- **Die verbindliche Lösungsregel ab jetzt:** Wer eine Migrationsnummer für ein anderes Paket nennt, prüft die Merge-Reihenfolge des Stapels (Basis des PR): das Paket, das zuerst merged, hat die tieferen Nummern. Nach jedem Merge der Basis in einen Paketbranch läuft `MIGRATION_BASE_REF=origin/<basis> node scripts/migration-order.mjs` nach dem Commit und vor dem Push. Umnummeriert wird nur auf einem unveröffentlichten Branch, nie eine Migration auf `recovery/main`.
+- **Abgesichert durch:** `scripts/migration-order.mjs` im Job `app` (B0-8).
+
 ### [2026-12-24 / READ-COST-3 Probe #2983, `app` 159527856151; `db` 159539441682] Gelernte Lektion: LEARNINGS vor jeder Änderung an `ci.yml` lesen; ein volatiler Funktionsaufruf in `lateral` ohne Bezug auf die äussere Zeile läuft nicht pro Zeile
 - **Was war das Fehlerbild?** (1) `app` rot auf `1207331c`: `tests/unit/b0-2-ci-repeat.test.ts`, drei Tests, weil `ci-repeat.yml` nach dem neuen Probe-Schritt in `ci.yml` nicht neu erzeugt war. Die Lektion vom 2026-11-20 deckt genau diesen Fall; ich hatte diese Datei zu Beginn des Laufs nicht gelesen. (2) Im Probe-Skript meldete `confirm_client_order` 1'000-mal `ok`, es entstanden aber nur 25 Aufträge (Lauf 51615833762, «25 rows, 25 distinct starts»).
 - **Was war die technische Ursache?** (1) Arbeitsweise: Pflichtlektüre übersprungen. (2) `from generate_series(1, 25) d, generate_series(1, 40) m, lateral public.confirm_client_order(... d ...)`: der Aufruf hing nur von `d` ab. PostgreSQL führte die Function Scan einmal pro `d` aus und las ihr gespeichertes Ergebnis für jedes `m` erneut; 1'000 Ergebniszeilen, 25 Aufrufe.

@@ -448,7 +448,7 @@ function FactsFields({ initial }: { initial?: Partial<IntakeCase> }) {
           </select>
         </label>
       </div>
-      {/* AG-2 D-AG2-1 (a), migration 0257 (PROPOSED for the `po` release): Operations states the care need, as on a phone
+      {/* AG-2 D-AG2-1 (a), migration 0258 (PROPOSED for the `po` release): Operations states the care need, as on a phone
           referral; a request the client sent herself carries none, so without it the team search cannot start. */}
       <label className="grid gap-1 text-sm">
         <span className="font-semibold">Pflegebedarf (Leistungen, mit Komma getrennt)</span>

@@ -139,7 +139,7 @@ export type IntakeFacts = {
   /** J2 (offer fields): optional; shown to offered teams before acceptance. */
   expected_hours_per_week?: number;
   /**
-   * AG-2 D-AG2-1 option (a) (migration 0257, PROPOSED for the `po` release): the care need Operations states at intake,
+   * AG-2 D-AG2-1 option (a) (migration 0258, PROPOSED for the `po` release): the care need Operations states at intake,
    * the same list shape as a phone referral's services. Needed for a request the client sent herself, which carries no
    * care content; an empty field is left out (the convert step then keeps the request's services).
    */

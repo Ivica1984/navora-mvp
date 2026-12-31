@@ -2,7 +2,7 @@
 -- FE-175 (c): built with the proposed answer, reversible until the release; `aia` AUT-482: (a) only as a named Phase-A
 -- bridge, (c) as the target): Operations states the care need of a case at intake.
 --
--- Why: a care request the client sends herself (request_care_at_home, 0255) carries no care content (contract §1), so
+-- Why: a care request the client sends herself (request_care_at_home, 0257) carries no care content (contract §1), so
 -- convert_partner_request copies an empty service list into cases.care_needs, private.case_readiness names
 -- «Pflegebedarf fehlt», open_matching_if_ready opens nothing, and no command could set the need afterwards: the request
 -- never reached a team (red probe #3116, pgTAP 267 here).

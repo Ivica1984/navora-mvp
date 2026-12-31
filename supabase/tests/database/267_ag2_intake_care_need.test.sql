@@ -1,4 +1,4 @@
--- AG-2 D-AG2-1 option (a) (contract docs/engineering/contract-drafts/AG-2.md §8; migration 0257; PROPOSED by `eng` for the
+-- AG-2 D-AG2-1 option (a) (contract docs/engineering/contract-drafts/AG-2.md §8; migration 0258; PROPOSED by `eng` for the
 -- `po` release, FE-175 (c)): Operations states the care need of a case at intake, so a care request the client sends
 -- herself reaches the teams through the unchanged intake step. Replaces the red probe #3116 (pgTAP 267 there).
 --   N0 the client sends; Operations converts without a need: not ready, «Pflegebedarf fehlt» named, no matching request.

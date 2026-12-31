@@ -108,7 +108,7 @@ async function loadClientOrderCounts(
   return null;
 }
 
-/** AG-2 S2 (migration 0255): a care request the client sent herself, with its state code (`client_care_requests()`). */
+/** AG-2 S2 (migration 0257): a care request the client sent herself, with its state code (`client_care_requests()`). */
 export type ClientCareRequest = {
   request_id: string;
   client_account_id: string;

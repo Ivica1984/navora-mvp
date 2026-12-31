@@ -100,7 +100,7 @@ end $$;
 reset role;
 select pg_temp.as_owner();
 -- The converted case is not ready: a client-sent request carries no care need (the client chooses no care content, AG-Q1,
--- contract §1). Operations states it at intake (D-AG2-1 option (a), migration 0257, PROPOSED for the `po` release; pgTAP
+-- contract §1). Operations states it at intake (D-AG2-1 option (a), migration 0258, PROPOSED for the `po` release; pgTAP
 -- 267), and the existing readiness step opens matching, so the premise below is read on a case reached by commands only.
 select is(pg_temp.cmd(pg_temp.ops(), format(
             'select public.update_case_intake(%L::uuid, ''{"care_needs": ["Grundpflege"]}''::jsonb, %L::uuid)',
