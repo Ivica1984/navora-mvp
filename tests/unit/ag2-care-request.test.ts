@@ -47,6 +47,8 @@ describe("AG-2 care request words", () => {
     expect(careStateWord("received")).toBe("Eingegangen");
     expect(careStateWord("in_review")).toBe("In Prüfung");
     expect(careStateWord("case_opened")).toBe("Fall eröffnet");
+    // AG-2 (migration 0260): a closed case is never read as «Fall eröffnet».
+    expect(careStateWord("case_closed")).toBe("Fall abgeschlossen");
     expect(careStateWord("closed")).toBe("Abgeschlossen");
     expect(careStateWord("converted")).toBe("Stand unbekannt");
   });

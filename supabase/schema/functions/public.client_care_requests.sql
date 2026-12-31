@@ -12,12 +12,16 @@ AS $function$
   -- IPA1-8: the referrer's date is shown back to her only; it never orders, filters or sets a deadline.
   select r.partner_request_id, r.client_account_id, r.kind, r.requested_at, p.postcode, p.city,
          p.referrer_requested_start,
-         case when p.converted_case_id is not null or p.status = 'converted' then 'case_opened'
+         -- AG-2 (migration 0260): a closed case reads case_closed, never «Fall eröffnet»; no reason, no case content.
+         -- A reopened case (lifecycle active again) reads case_opened again; a paused case stays case_opened.
+         case when c.lifecycle = 'closed' then 'case_closed'
+              when p.converted_case_id is not null or p.status = 'converted' then 'case_opened'
               when p.status = 'open' then 'received'
               when p.status = 'ready_to_convert' then 'in_review'
               else 'closed' end
     from public.client_care_requests r
     join public.partner_requests p on p.id = r.partner_request_id and p.organization_id = r.organization_id
+    left join public.cases c on c.id = p.converted_case_id and c.organization_id = p.organization_id
    where private.is_client_member(r.client_account_id)
    order by r.requested_at desc
    limit 50;

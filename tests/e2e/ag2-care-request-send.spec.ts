@@ -11,7 +11,9 @@ import { zurichDay } from "./support/durchgang-time";
 //   2. Operations sees the request on /intake with its source in words («Haushalt Muster (synthetisch) · Privatperson,
 //      selbst»), states the care need (D-AG2-1 (a), the client chose none) and opens the case: it leaves intake;
 //   3. the team search reaches Testteam Basel (team_offers under RLS) and the offer card on /team names no client;
-//   4. the client reads «Fall eröffnet» and nothing of the team.
+//   4. the client reads «Fall eröffnet» and nothing of the team;
+//   5. Operations closes the case (close_case, the audited command): the client reads «Fall abgeschlossen» and no reason
+//      (AG-2 closed state, migration 0260).
 // Not here, and why: «a care visit before the assessment is refused» needs the team to take the case, which would leave
 // a team case in the shared seed that later specs read; it is proven in pgTAP 266 (`assessment_first`, `order_required`).
 //
@@ -152,4 +154,21 @@ test("a household's own care request reaches Operations, gets its need stated th
   await expect(opened).toContainText("Fall eröffnet");
   await expect(page.getByTestId("care-requests")).not.toContainText("Testteam");
   await expect(page.getByTestId("care-requests")).not.toContainText(LAST);
+
+  // ── 5. Operations closes the case; the client reads «Fall abgeschlossen», never «Fall eröffnet», and no reason ─────
+  const [caseId, ...more] = openCasesFromOwnRequests();
+  expect(more, "exactly one open case from this account's care requests").toEqual([]);
+  const ops = await asPerson(OPS);
+  const { data: closed, error: closeError } = await ops.rpc("close_case", {
+    p_case_id: caseId, p_reason_code: "declined", p_reason: "", p_idempotency_key: crypto.randomUUID(),
+  });
+  await ops.auth.signOut();
+  expect(closeError).toBeNull();
+  expect(closed).toBe("ok");
+  await page.reload();
+  const done = page.getByTestId("care-request-row").first();
+  await expect(done).toHaveAttribute("data-state", "case_closed");
+  await expect(done).toContainText("Fall abgeschlossen");
+  await expect(done).not.toContainText("Fall eröffnet");
+  await expect(page.getByTestId("care-requests")).not.toContainText("abgelehnt");
 });

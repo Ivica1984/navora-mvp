@@ -47,6 +47,8 @@ export const CARE_STATE_WORD: Record<string, string> = {
   received: "Eingegangen",
   in_review: "In Prüfung",
   case_opened: "Fall eröffnet",
+  // AG-2 (migration 0260): the case this request became is closed. No reason is shown. Wording PROPOSED, for `uxa`.
+  case_closed: "Fall abgeschlossen",
   closed: "Abgeschlossen",
 };
 
