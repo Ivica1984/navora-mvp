@@ -73,7 +73,15 @@ cleanup_db > /dev/null
 WORK="$(mktemp -d)"
 awk '/^CREATE OR REPLACE FUNCTION private.plan3_lines_paa_before\(/,/^\$function\$;/' "$FROZEN_FROM" > "$WORK/before_named.sql"
 grep -q 'plan3_lines_paa_before' "$WORK/before_named.sql" || { echo "frozen copy not found in $FROZEN_FROM"; exit 2; }
-sed '1s/private\.plan3_lines_paa_before(/private.plan3_lines(/' "$WORK/before_named.sql" > "$WORK/before_as_live.sql"
+# TEAM-AUTOPLAN-2 (0251): the live plan3_lines returns one more column, decided_by_distance, which plan3_propose reads.
+# The frozen body takes the live name with that column added (it never sets it, so it is null), after a drop of the live
+# function in the same rolled-back transaction (a return type cannot change in place). Its cost is the frozen body's.
+{ echo "drop function private.plan3_lines(uuid, date, boolean);"
+  sed -e '1s/private\.plan3_lines_paa_before(/private.plan3_lines(/' \
+      -e '2s/ assigned_before uuid)$/ assigned_before uuid, decided_by_distance boolean)/' "$WORK/before_named.sql"
+} > "$WORK/before_as_live.sql"
+grep -q 'assigned_before uuid, decided_by_distance boolean)$' "$WORK/before_as_live.sql" \
+  || { echo "frozen copy: return line not found, cannot add decided_by_distance (named, never silent)"; exit 2; }
 
 jwt() {  # $1 user → the lines that make the rest of the transaction run as that user (authenticated)
   printf "select set_config('request.jwt.claims', json_build_object('sub', '%s', 'role', 'authenticated')::text, true) is null;\nselect set_config('request.jwt.claim.sub', '%s', true) is null;\nset local role authenticated;\n" "$1" "$1"
@@ -123,14 +131,16 @@ open_pairs=$(qa -c "select count(*) * $MEMBERS from public.care_visits x where x
 echo "released visits: $released; open member x visit pairs over +1..+7: $open_pairs"
 [ "$released" -gt 0 ] || { echo "the absence released nothing, so there is nothing to measure (named, never silent)"; exit 2; }
 
+# TEAM-AUTOPLAN-2 (0251): the current function's seven columns of the frozen copy are compared; decided_by_distance is
+# new and has no counterpart there.
 echo "== equality: previous and current plan3_lines, each day +1..+7 (rolled back)"
 diffs=$( { echo "begin;"; cat "$WORK/before_named.sql"; cat <<SQL
 select coalesce(sum(n), 0) from (
   select (select count(*) from (
             (select * from private.plan3_lines_paa_before('$T1', (private.at_zurich(private.now()))::date + d, false)
-             except all select * from private.plan3_lines('$T1', (private.at_zurich(private.now()))::date + d, false))
+             except all select visit_id, case_id, member_id, reason, known_visits, not_found_reason, assigned_before from private.plan3_lines('$T1', (private.at_zurich(private.now()))::date + d, false))
             union all
-            (select * from private.plan3_lines('$T1', (private.at_zurich(private.now()))::date + d, false)
+            (select visit_id, case_id, member_id, reason, known_visits, not_found_reason, assigned_before from private.plan3_lines('$T1', (private.at_zurich(private.now()))::date + d, false)
              except all select * from private.plan3_lines_paa_before('$T1', (private.at_zurich(private.now()))::date + d, false))) z) n
   from generate_series(1, 7) d) y;
 SQL

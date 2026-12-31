@@ -16,6 +16,7 @@ import {
   CANTONS,
   INSURANCE_TYPES,
   MEDICAL_ORDER_STATUSES,
+  POSTCODE_NOT_IN_LIST_MESSAGE,
   URGENCIES,
   URGENCY_SOURCES,
   parseMissing,
@@ -57,6 +58,8 @@ const factsSchema = z
     expected_hours_per_week: z.number().positive().max(168),
     // AG-2 D-AG2-1 (a), migration 0258: the care need stated at intake, as a phone referral's services.
     care_needs: z.array(z.string().trim().min(1).max(80)).min(1).max(20),
+    // TEAM-AUTOPLAN-2 (0253): a listed postcode only; the list itself is checked by the database.
+    plz: z.string().regex(/^\d{4}$/),
   })
   .partial()
   .strict();
@@ -141,6 +144,8 @@ function intakeResult(data: unknown, error: { code?: string; message?: string } 
   if (error) {
     logEvent("warn", "command.failed", { op, ...errorFields(error) });
     if (codeRefused(error)) return { ok: false, error: CODE_REFUSED };
+    // TEAM-AUTOPLAN-2 (0253): an unlisted postcode is named as such, not as a generic input problem.
+    if (error.code === "22023" && error.message === "postcode_not_in_list") return { ok: false, error: POSTCODE_NOT_IN_LIST_MESSAGE };
     return { ok: false, error: error.code === "22023" ? invalid : "Speichern fehlgeschlagen." };
   }
   const res = (data ?? {}) as { result?: string; ready?: boolean; missing?: unknown };

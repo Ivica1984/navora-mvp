@@ -40,6 +40,7 @@ function line(over: Partial<DayPlanLine>): DayPlanLine {
     decision: "open",
     bulk_allowed: true,
     visit_has_responsible: false,
+    decided_by_distance: false, // TEAM-AUTOPLAN-2 (0251)
     ...over,
   };
 }

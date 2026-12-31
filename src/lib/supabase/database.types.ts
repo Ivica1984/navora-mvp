@@ -941,14 +941,14 @@ isOneToOne: true
                   ]
                 },"day_plan_line_closures": {
                   Row: {
-                    "closed_at": string,"closed_by_proposal_id": string,"id": string,"organization_id": string,"plan_date": string,"suggestion_id": string,"team_id": string
+                    "closed_at": string,"closed_by_proposal_id": string,"closure_source": string | null,"id": string,"organization_id": string,"plan_date": string,"suggestion_id": string,"team_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "closed_at"?: string,"closed_by_proposal_id": string,"id"?: string,"organization_id": string,"plan_date": string,"suggestion_id": string,"team_id": string
+                    "closed_at"?: string,"closed_by_proposal_id": string,"closure_source"?: string | null,"id"?: string,"organization_id": string,"plan_date": string,"suggestion_id": string,"team_id": string
                   }
                   Update: {
-                    "closed_at"?: string,"closed_by_proposal_id"?: string,"id"?: string,"organization_id"?: string,"plan_date"?: string,"suggestion_id"?: string,"team_id"?: string
+                    "closed_at"?: string,"closed_by_proposal_id"?: string,"closure_source"?: string | null,"id"?: string,"organization_id"?: string,"plan_date"?: string,"suggestion_id"?: string,"team_id"?: string
                   }
                   Relationships: [
                     {
@@ -973,14 +973,14 @@ isOneToOne: false
                   ]
                 },"day_plan_lines": {
                   Row: {
-                    "assigned_before": string | null,"created_at": string,"include_assigned": boolean,"known_visits": number | null,"not_found_reason": string | null,"organization_id": string,"plan_date": string,"proposal_id": string,"reason": string | null,"suggestion_id": string,"team_id": string,"visit_id": string
+                    "assigned_before": string | null,"created_at": string,"decided_by_distance": boolean | null,"include_assigned": boolean,"known_visits": number | null,"not_found_reason": string | null,"organization_id": string,"plan_date": string,"proposal_id": string,"reason": string | null,"suggestion_id": string,"team_id": string,"visit_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "assigned_before"?: string | null,"created_at"?: string,"include_assigned": boolean,"known_visits"?: number | null,"not_found_reason"?: string | null,"organization_id": string,"plan_date": string,"proposal_id": string,"reason"?: string | null,"suggestion_id": string,"team_id": string,"visit_id": string
+                    "assigned_before"?: string | null,"created_at"?: string,"decided_by_distance"?: boolean | null,"include_assigned": boolean,"known_visits"?: number | null,"not_found_reason"?: string | null,"organization_id": string,"plan_date": string,"proposal_id": string,"reason"?: string | null,"suggestion_id": string,"team_id": string,"visit_id": string
                   }
                   Update: {
-                    "assigned_before"?: string | null,"created_at"?: string,"include_assigned"?: boolean,"known_visits"?: number | null,"not_found_reason"?: string | null,"organization_id"?: string,"plan_date"?: string,"proposal_id"?: string,"reason"?: string | null,"suggestion_id"?: string,"team_id"?: string,"visit_id"?: string
+                    "assigned_before"?: string | null,"created_at"?: string,"decided_by_distance"?: boolean | null,"include_assigned"?: boolean,"known_visits"?: number | null,"not_found_reason"?: string | null,"organization_id"?: string,"plan_date"?: string,"proposal_id"?: string,"reason"?: string | null,"suggestion_id"?: string,"team_id"?: string,"visit_id"?: string
                   }
                   Relationships: [
                     {
@@ -3603,7 +3603,7 @@ isOneToOne: false
                            },
 "day_plan":
 { Args: { "p_date": string,"p_team_id": string }; Returns: {
-              "bulk_allowed": boolean,"case_id": string,"changes_assignment": boolean,"decision": string,"is_needs_assessment": boolean,"known_visits": number,"member_id": string,"member_name": string,"minutes_a": number,"minutes_b": number,"minutes_c": number,"not_continuity": boolean,"not_found_reason": string,"proposal_id": string,"proposed_at": string,"reason": string,"suggestion_id": string,"time_end": string,"time_start": string,"visit_has_responsible": boolean,"visit_id": string
+              "bulk_allowed": boolean,"case_id": string,"changes_assignment": boolean,"decided_by_distance": boolean,"decision": string,"is_needs_assessment": boolean,"known_visits": number,"member_id": string,"member_name": string,"minutes_a": number,"minutes_b": number,"minutes_c": number,"not_continuity": boolean,"not_found_reason": string,"proposal_id": string,"proposed_at": string,"reason": string,"suggestion_id": string,"time_end": string,"time_start": string,"visit_has_responsible": boolean,"visit_id": string
             }[]
                            },
 "day_plan_load":
@@ -4012,7 +4012,7 @@ isOneToOne: false
                            },
 "plan3_team_measures":
 { Args: { "p_month": string }; Returns: {
-              "confirm_actions_per_plan": number,"confirmed_unchanged_share": number,"continuity_after_base": number,"continuity_after_share": number,"continuity_before_base": number,"continuity_before_share": number,"continuity_suppressed": boolean,"corrected_share": number,"day_plans": number,"decided_lines": number,"enabled_since": string,"lines": number,"lines_closed": number,"minutes_to_last_decision_median": number,"month": string,"no_proposal": number,"no_proposal_absent": number,"no_proposal_needs_rn": number,"no_proposal_not_active": number,"no_proposal_overlap": number,"no_proposal_share": number,"proposal_suppressed": boolean,"rejected_share": number,"requests_closing": number,"team_id": string,"team_name": string
+              "absence_end_lines_closed": number,"confirm_actions_per_plan": number,"confirmed_unchanged_share": number,"continuity_after_base": number,"continuity_after_share": number,"continuity_before_base": number,"continuity_before_share": number,"continuity_suppressed": boolean,"corrected_share": number,"day_plans": number,"decided_lines": number,"enabled_since": string,"lines": number,"lines_closed": number,"minutes_to_last_decision_median": number,"month": string,"no_proposal": number,"no_proposal_absent": number,"no_proposal_needs_rn": number,"no_proposal_not_active": number,"no_proposal_overlap": number,"no_proposal_share": number,"proposal_suppressed": boolean,"rejected_share": number,"requests_closing": number,"run_lines_closed": number,"team_id": string,"team_name": string
             }[]
                            },
 "prepare_member_access_end":

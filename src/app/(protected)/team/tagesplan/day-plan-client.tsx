@@ -487,7 +487,7 @@ function Line({
       <span className="block font-semibold">{label}</span>
       <span className="block" data-testid="day-plan-minutes">{minuteCategoryText(l)}</span>
       <span className="block" data-testid="day-plan-reason">
-        {notFound ? lineNotFoundText(l.not_found_reason) : (lineReasonText(l.reason, l.known_visits) ?? "")}
+        {notFound ? lineNotFoundText(l.not_found_reason) : (lineReasonText(l.reason, l.known_visits, l.decided_by_distance) ?? "")}
       </span>
       {/* ADR-249 (7) / P4: until QUAL1-20 the qualification check reads categories, not activities. */}
       {!notFound && (

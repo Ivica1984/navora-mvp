@@ -361,6 +361,9 @@ jobs:
           STAGING_SMOKE_PW_MITARBEIT: ${{ secrets.STAGING_SMOKE_PW_MITARBEIT }}
           STAGING_SMOKE_PW_OPSBS: ${{ secrets.STAGING_SMOKE_PW_OPSBS }}
           STAGING_SMOKE_PW_ASSISTBS: ${{ secrets.STAGING_SMOKE_PW_ASSISTBS }}
+          # TEAM-AUTOPLAN-2 (FE-177 (c)): used only to switch the day proposal of org S on again after its version stop
+          # (tests/staging-smoke/agent-restart.ts); optional, a missing value fails only that case, by name.
+          STAGING_SMOKE_PW_ADMINBS: ${{ secrets.STAGING_SMOKE_PW_ADMINBS }}
         run: npx playwright test --config playwright.staging-smoke.config.ts ${GREP:+--grep "$GREP"} ${GREP_INVERT:+--grep-invert "$GREP_INVERT"}
       # SMK-GO-ON: log only, by path: held back because a needed path failed, stopped at the job limit, never started.
       - name: Paths not run or not finished (log only)
@@ -417,6 +420,9 @@ jobs:
           STAGING_SMOKE_PW_MITARBEIT: ${{ secrets.STAGING_SMOKE_PW_MITARBEIT }}
           STAGING_SMOKE_PW_OPSBS: ${{ secrets.STAGING_SMOKE_PW_OPSBS }}
           STAGING_SMOKE_PW_ASSISTBS: ${{ secrets.STAGING_SMOKE_PW_ASSISTBS }}
+          # TEAM-AUTOPLAN-2 (FE-177 (c)): used only to switch the day proposal of org S on again after its version stop
+          # (tests/staging-smoke/agent-restart.ts); optional, a missing value fails only that case, by name.
+          STAGING_SMOKE_PW_ADMINBS: ${{ secrets.STAGING_SMOKE_PW_ADMINBS }}
         run: npx playwright test --config playwright.staging-smoke.config.ts --last-failed ${GREP:+--grep "$GREP"} ${GREP_INVERT:+--grep-invert "$GREP_INVERT"}
       - name: Rerun paths not run or not finished (log only)
         if: always() && (steps.rerun.outcome == 'success' || steps.rerun.outcome == 'failure')

@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(12);
+select plan(13);
 
 create function pg_temp.team() returns uuid language sql immutable as $$ select '00000000-0000-4000-a000-000000000101'::uuid $$;
 create function pg_temp.today() returns date language sql stable as $$ select (private.at_zurich(private.now()))::date $$;
@@ -97,6 +97,10 @@ select ok((select bool_and(responsible_user_id = '00000000-0000-4000-a000-000000
 select is((select count(*)::int from public.day_plan_line_closures z
            where z.team_id = pg_temp.team() and z.closed_by_proposal_id = (select grp from abs)), 4,
           'R5: the closures name the absence group (not a proposal: AUT-345)');
+select is((select count(*)::int from public.day_plan_line_closures z
+           where z.team_id = pg_temp.team() and z.closed_by_proposal_id = (select grp from abs)
+             and z.closure_source = 'absence_end'), 4,
+          'TEAM-AUTOPLAN-2 W5 (AUT-352): the four closures are recorded as absence_end, never as a team request');
 
 -- Withdrawal: the rest returns; their lines close. A second change of a withdrawn absence closes nothing.
 create temp table c2 as select pg_temp.change(true, null) as r;
