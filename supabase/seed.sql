@@ -1013,3 +1013,45 @@ insert into auth.identities (id, user_id, provider_id, identity_data, provider, 
    '{"sub":"00000000-0000-4000-a000-000000000a02","email":"mitarbeit.test@navora.test","email_verified":true}', 'email', private.now(), private.now(), private.now()),
   ('00000000-0000-4000-a000-000000000a13', '00000000-0000-4000-a000-000000000a03', '00000000-0000-4000-a000-000000000a03',
    '{"sub":"00000000-0000-4000-a000-000000000a03","email":"stationsleitung2.test@navora.test","email_verified":true}', 'email', private.now(), private.now(), private.now());
+
+-- AG-1 S5 (contract docs/engineering/contract-drafts/AG-1.md; FE-175 (b), T-1, T-3, T-5): one synthetic local client per
+-- kind, each account with exactly one member, and one person with two client accounts (T-3 choice). Local password
+-- only; no staging account and no secret (ADR-247). None of them is an organisation member or a home lead (T-2).
+insert into auth.users (
+  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, recovery_token, email_change_token_new, email_change
+) values
+  ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-a000-00000000a101', 'authenticated', 'authenticated',
+   'privatbs.test@navora.test', extensions.crypt('navora-local-only', extensions.gen_salt('bf')), private.now(),
+   '{"provider":"email","providers":["email"]}', '{}', private.now(), private.now(), '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-a000-00000000a102', 'authenticated', 'authenticated',
+   'spitalbs.test@navora.test', extensions.crypt('navora-local-only', extensions.gen_salt('bf')), private.now(),
+   '{"provider":"email","providers":["email"]}', '{}', private.now(), private.now(), '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-a000-00000000a103', 'authenticated', 'authenticated',
+   'heimkundebs.test@navora.test', extensions.crypt('navora-local-only', extensions.gen_salt('bf')), private.now(),
+   '{"provider":"email","providers":["email"]}', '{}', private.now(), private.now(), '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-a000-00000000a104', 'authenticated', 'authenticated',
+   'zweikontenbs.test@navora.test', extensions.crypt('navora-local-only', extensions.gen_salt('bf')), private.now(),
+   '{"provider":"email","providers":["email"]}', '{}', private.now(), private.now(), '', '', '', '');
+insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at) values
+  ('00000000-0000-4000-a000-00000000a111', '00000000-0000-4000-a000-00000000a101', '00000000-0000-4000-a000-00000000a101',
+   '{"sub":"00000000-0000-4000-a000-00000000a101","email":"privatbs.test@navora.test","email_verified":true}', 'email', private.now(), private.now(), private.now()),
+  ('00000000-0000-4000-a000-00000000a112', '00000000-0000-4000-a000-00000000a102', '00000000-0000-4000-a000-00000000a102',
+   '{"sub":"00000000-0000-4000-a000-00000000a102","email":"spitalbs.test@navora.test","email_verified":true}', 'email', private.now(), private.now(), private.now()),
+  ('00000000-0000-4000-a000-00000000a113', '00000000-0000-4000-a000-00000000a103', '00000000-0000-4000-a000-00000000a103',
+   '{"sub":"00000000-0000-4000-a000-00000000a103","email":"heimkundebs.test@navora.test","email_verified":true}', 'email', private.now(), private.now(), private.now()),
+  ('00000000-0000-4000-a000-00000000a114', '00000000-0000-4000-a000-00000000a104', '00000000-0000-4000-a000-00000000a104',
+   '{"sub":"00000000-0000-4000-a000-00000000a104","email":"zweikontenbs.test@navora.test","email_verified":true}', 'email', private.now(), private.now(), private.now());
+insert into public.client_accounts (id, organization_id, display_name, client_kind) values
+  ('00000000-0000-4000-a000-00000000a121', '00000000-0000-4000-b000-000000000019', 'Haushalt Muster (synthetisch)', 'household'),
+  ('00000000-0000-4000-a000-00000000a122', '00000000-0000-4000-b000-000000000019', 'Spital Basel Station 3 (synthetisch)', 'hospital_ward'),
+  ('00000000-0000-4000-a000-00000000a123', '00000000-0000-4000-b000-000000000019', 'Testheim Birs (synthetisch, Auftraggeber)', 'home'),
+  ('00000000-0000-4000-a000-00000000a124', '00000000-0000-4000-b000-000000000019', 'Haushalt Zwei (synthetisch)', 'household'),
+  ('00000000-0000-4000-a000-00000000a125', '00000000-0000-4000-b000-000000000019', 'Testheim Zwei (synthetisch, Auftraggeber)', 'home');
+insert into public.client_account_members (client_account_id, user_id) values
+  ('00000000-0000-4000-a000-00000000a121', '00000000-0000-4000-a000-00000000a101'),
+  ('00000000-0000-4000-a000-00000000a122', '00000000-0000-4000-a000-00000000a102'),
+  ('00000000-0000-4000-a000-00000000a123', '00000000-0000-4000-a000-00000000a103'),
+  ('00000000-0000-4000-a000-00000000a124', '00000000-0000-4000-a000-00000000a104'),
+  ('00000000-0000-4000-a000-00000000a125', '00000000-0000-4000-a000-00000000a104');

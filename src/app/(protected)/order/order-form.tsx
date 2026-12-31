@@ -35,8 +35,10 @@ const field = "min-h-11 w-full min-w-0 rounded-lg border border-stone-300 bg-whi
  * and a line under each field (`aria-invalid`, `aria-describedby`); the summary opens only with zero problems.
  * UXR-201: «Datum nicht erkannt» appears only after the client left the date field.
  */
-export default function OrderForm({ accountId, today, postcodes, activities }: {
+export default function OrderForm({ accountId, showShiftLabel = true, today, postcodes, activities }: {
   accountId: string;
+  /** AG-1 S2 (T-1): the shift label is a home word; a household never reads it. */
+  showShiftLabel?: boolean;
   today: string;
   postcodes: PostcodeOption[];
   activities: ActivityOption[];
@@ -104,7 +106,7 @@ export default function OrderForm({ accountId, today, postcodes, activities }: {
 
   if (summary) {
     const { preview } = summary;
-    const label = shiftLabelLine(preview.shiftLabel);
+    const label = showShiftLabel ? shiftLabelLine(preview.shiftLabel) : null;
     const blocked = preview.problems.length > 0;
     return (
       <section aria-label="Zusammenfassung" data-testid="order-summary" className="grid gap-3 rounded-xl border border-stone-200 bg-white p-4">
