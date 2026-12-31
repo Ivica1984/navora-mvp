@@ -74,7 +74,10 @@ begin
     access_notes              = case when f ? 'access_notes' then nullif(btrim(f ->> 'access_notes'), '') else c.access_notes end,
     expected_hours_per_week   = case when f ? 'expected_hours_per_week' then nullif(f ->> 'expected_hours_per_week', '')::numeric else c.expected_hours_per_week end,
     plz                       = case when f ? 'plz' then pc else c.plz end,
-    care_needs                = case when f ? 'care_needs' then needs else c.care_needs end
+    care_needs                = case when f ? 'care_needs' then needs else c.care_needs end,
+    -- AG-2 AUT-485: a need Operations changes is marked as entered by Operations; the same list again keeps the source.
+    care_needs_source         = case when f ? 'care_needs' and needs is distinct from c.care_needs then 'operations_entered'
+                                     else c.care_needs_source end
   where c.id = p_case_id;
 exception
   when invalid_text_representation or datetime_field_overflow or invalid_datetime_format then

@@ -137,12 +137,17 @@ test("a household's own care request reaches Operations, gets its need stated th
   expect(offerError).toBeNull();
   expect((offers as OfferRow[]).filter((o) => o.request_title === OFFER_TITLE).map((o) => o.team_id),
     "the care request's team search reaches Testteam Basel").toEqual([TEAM_S]);
+  expect((offers as OfferRow[]).filter((o) => o.request_title === OFFER_TITLE).map((o) => o.required_services_source),
+    "the offer carries the need's source (AUT-485)").toEqual(["operations_entered"]);
   await nurseDb.auth.signOut();
   await page.setViewportSize({ width: 390, height: 900 });
   await signIn(page, NURSE);
   await page.goto("/team");
   const offer = page.getByRole("article", { name: `Anfrage ${OFFER_TITLE}` });
   await expect(offer).toContainText("für Testteam Basel");
+  // AUT-485 (migration 0261): the need Operations stated is shown with its source, never as the client's own.
+  await expect(offer.getByTestId("services-source")).toHaveText(
+    "Leistungen: Grundpflege (von Operations erfasst, vor der Abklärung)");
   await expect(page.getByText(LAST)).toHaveCount(0);
 
   // ── 4. The client reads the state only ─────────────────────────────────────────────────────────────────────────

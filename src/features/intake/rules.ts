@@ -98,6 +98,23 @@ export function urgencyWithSource(urgency: string | null | undefined, source: st
   return `Dringlichkeit: ${urgency} (${urgencySourceLabel(source)})`;
 }
 
+const NEED_SOURCE_LABEL: Record<string, string> = {
+  referrer_stated: "vom Zuweiser angegeben",
+  operations_entered: "von Operations erfasst, vor der Abklärung",
+};
+
+/**
+ * AG-2 AUT-485 (migration 0261): the care need on a team offer always with its source, as the urgency (IPA1-7):
+ * "Leistungen: Grundpflege (von Operations erfasst, vor der Abklärung)". An unknown or missing source (an offer opened
+ * before 0261, or an older database) reads «Quelle nicht erfasst», never a guessed source. No list: «nicht angegeben».
+ * Wording PROPOSED for `uxa`.
+ */
+export function servicesWithSource(services: readonly string[] | null | undefined, source: string | null | undefined): string {
+  if (!services || services.length === 0) return "Leistungen: nicht angegeben";
+  const label = (source && NEED_SOURCE_LABEL[source]) || URGENCY_SOURCE_LABEL.unknown;
+  return `Leistungen: ${services.join(", ")} (${label})`;
+}
+
 export const PARTNER_TYPES = ["Spital", "Pflegeheim", "Hausarzt", "Privat / Angehörige", "Andere"] as const;
 
 // J1 (PO brief): funding facts at intake. Value sets mirror the database checks (migration 0013).

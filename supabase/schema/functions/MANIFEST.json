@@ -2286,7 +2286,8 @@
         "select 1 from public.postcodes p where p.postcode = pc",
         "postcode_not_in_list",
         "'expected_hours_per_week','plz','care_needs')",
-        "at most 20 services of up to 80 characters"
+        "at most 20 services of up to 80 characters",
+        "needs is distinct from c.care_needs then 'operations_entered'"
       ]
     },
     {
@@ -2377,7 +2378,8 @@
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''",
-        "new.urgency_source := coalesce(new.urgency_source, 'unknown')"
+        "new.urgency_source := coalesce(new.urgency_source, 'unknown')",
+        "when c.care_needs_source is not null then c.care_needs_source"
       ]
     },
     {
@@ -2390,7 +2392,8 @@
         "c.assigned_team_id is null",
         "private.team_has_registered_nurse(t.id)",
         "not private.first_refusal_open(m.id)",
-        "order by case m.urgency when 'hoch' then 0 when 'mittel' then 1 else 2 end, m.response_due_at nulls last, m.created_at;"
+        "order by case m.urgency when 'hoch' then 0 when 'mittel' then 1 else 2 end, m.response_due_at nulls last, m.created_at;",
+        "m.required_services_source"
       ]
     }
   ]

@@ -3,7 +3,7 @@
 
 -- public.team_offers()
 CREATE OR REPLACE FUNCTION public.team_offers()
- RETURNS TABLE(matching_request_id uuid, team_id uuid, team_name text, request_title text, region text, urgency text, required_services text[], created_at timestamp with time zone, my_team_declined boolean, requested_start date, expected_hours_per_week numeric, required_qualification text, response_due_at timestamp with time zone, returning_client boolean, first_refusal_until timestamp with time zone, urgency_source text, referrer_requested_start date)
+ RETURNS TABLE(matching_request_id uuid, team_id uuid, team_name text, request_title text, region text, urgency text, required_services text[], created_at timestamp with time zone, my_team_declined boolean, requested_start date, expected_hours_per_week numeric, required_qualification text, response_due_at timestamp with time zone, returning_client boolean, first_refusal_until timestamp with time zone, urgency_source text, referrer_requested_start date, required_services_source text)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO ''
@@ -19,7 +19,8 @@ begin
                  where d.matching_request_id = m.id and d.team_id = t.id and d.decision = 'decline'),
          c.requested_start, c.expected_hours_per_week, m.required_qualification, m.response_due_at,
          coalesce(m.preferred_team_id = t.id, false), case when m.preferred_team_id = t.id then m.first_refusal_until end,
-         m.urgency_source, m.referrer_requested_start
+         m.urgency_source, m.referrer_requested_start,
+         m.required_services_source  -- AG-2 AUT-485: who stated the list, shown with it
   from public.team_memberships tm
   join public.teams t on t.id = tm.team_id
   join public.matching_requests m on m.organization_id = t.organization_id and m.region = t.region

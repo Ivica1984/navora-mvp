@@ -60,7 +60,7 @@ import {
 import { splitSignals } from "@/features/signals/rules";
 import { SETTINGS_ITEM } from "@/lib/auth/nav";
 import { PRIORITY_LABEL, alertFlagLabels, formatAge } from "@/features/operations/exceptions";
-import { MEDICAL_ORDER_LABEL, TASK_LABEL, urgencyBadgeClass, urgencyWithSource } from "@/features/intake/rules";
+import { MEDICAL_ORDER_LABEL, TASK_LABEL, servicesWithSource, urgencyBadgeClass, urgencyWithSource } from "@/features/intake/rules";
 import type { ClientOverlapRow, ContinuityRow, TeamCase, TeamOffer, TeamVisitAlert } from "@/features/team/queries";
 import type { BillingPreviewRow } from "@/features/billing/queries";
 import BillingPreview from "@/components/billing/billing-preview";
@@ -463,8 +463,9 @@ function OfferCard({ offer }: { offer: TeamOffer }) {
           {returningOfferText(offer.first_refusal_until)}
         </p>
       )}
-      <p className="mt-2 text-sm">
-        Leistungen: {offer.required_services?.length ? offer.required_services.join(", ") : "nicht angegeben"}
+      {/* AG-2 AUT-485: the need is never shown without who stated it. */}
+      <p data-testid="services-source" className="mt-2 text-sm">
+        {servicesWithSource(offer.required_services, offer.required_services_source)}
       </p>
       <dl className="mt-2 grid grid-cols-[9rem_1fr] gap-x-2 gap-y-0.5 text-sm" aria-label="Eckdaten">
         <dt className="text-secondary">Beginn</dt>

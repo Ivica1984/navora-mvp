@@ -10,8 +10,15 @@ CREATE OR REPLACE FUNCTION private.matching_takes_case_provenance()
 AS $function$
 begin
   if new.case_id is not null then
-    select c.urgency_source, c.referrer_requested_start
-      into new.urgency_source, new.referrer_requested_start
+    -- AG-2 AUT-485: the need's source travels with the copied list, as the urgency's does. Operations-entered when
+    -- Operations changed the case's need (apply_case_facts); otherwise the list is the converted referral's own
+    -- (referrer_stated). No source is guessed: without a source request or without a list it stays null.
+    select c.urgency_source, c.referrer_requested_start,
+           case when cardinality(coalesce(new.required_services, '{}')) = 0 then null
+                when c.care_needs_source is not null then c.care_needs_source
+                when c.source_partner_request_id is not null then 'referrer_stated'
+           end
+      into new.urgency_source, new.referrer_requested_start, new.required_services_source
       from public.cases c
      where c.id = new.case_id;
     new.urgency_source := coalesce(new.urgency_source, 'unknown');
