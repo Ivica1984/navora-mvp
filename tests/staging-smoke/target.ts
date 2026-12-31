@@ -738,6 +738,79 @@ export function path23Slots(nowMs: number, busy: readonly BusyMinutes[], careBus
 }
 
 /**
+ * PATH23-RESIDUE (FE-175 package 4, option (A) approved by `po` 2026-12-30 16:39; `eng` note on #3094 16:20): the named
+ * outcome of path 23 when its 90-minute span no longer fits today because an earlier staging-smoke run of the same day
+ * already filled the Basel nurse's day. The path still fails (never a skip, never green), so the run stays red and
+ * `full=no`; only the words change, so nobody reads a smoke residue as a product break. VIS1 (`not_today`, CGR-87) is
+ * not touched: no visit is moved to another day.
+ */
+export const PATH23_RESIDUE_OUTCOME = "not-run (smoke residue, second run today)";
+
+/** The text `firstFreeStart` throws for path 23; any other error is never re-labelled. */
+export const PATH23_NO_SPAN_REFUSAL = /^staging-smoke path 23: Vorbedingung fehlt: kein freies Zeitfenster von \d+ Minuten mehr heute/;
+
+/** The client of a /field card «Einsatz <time>, <client>[, <same-slot line>]»; null when the name does not read so. */
+export function fieldCardClient(cardName: string): string | null {
+  const m = FIELD_CARD_TIME.exec(cardName);
+  if (!m) return null;
+  const client = cardName.slice(m[0].length).trim().split(", ")[0]?.trim() ?? "";
+  return client === "" ? null : client;
+}
+
+export type Path23ResidueReading = {
+  /** (run, attempt) of the earlier path-23 runs whose cards stand on her day today, oldest first; empty: no evidence. */
+  earlierRuns: readonly (readonly [number, number])[];
+  /** Her busy cards today (`responsible` «du», not finished) whose client carries a staging-smoke run key. */
+  smokeBusy: number;
+  /** Her busy cards today with any other client (a take, a person's own visit, an unreadable name). */
+  otherBusy: number;
+};
+
+/**
+ * Evidence for «second run today»: path 23 plans both its visits for today only (`plan.getByLabel("Datum").fill(today)`),
+ * so a /field card of today whose client carries a path-23 key (`path23Names`) of a different, earlier (run, attempt)
+ * proves that an earlier staging-smoke run of this day ran path 23. Finished cards count as evidence too. The cards of
+ * this run's own first pass (same run and attempt, earlier minute: the one --last-failed rerun) are never evidence. When
+ * this run has no readable key of its own (a local run) there is no evidence. Fixed rule; no AI.
+ */
+export function path23ResidueReading(cards: readonly FieldCardFacts[], own: { last: string }): Path23ResidueReading {
+  const mine = runKeyOf("Teamablauf", `Fall Test ${own.last}`)?.key;
+  const runs = new Map<string, readonly [number, number]>();
+  let smokeBusy = 0;
+  let otherBusy = 0;
+  for (const c of cards) {
+    const client = fieldCardClient(c.name);
+    const name = client === null ? null : `Fall ${client}`;
+    const p23 = name === null ? null : runKeyOf("Teamablauf", name);
+    if (mine && p23 && (p23.key[0] < mine[0] || (p23.key[0] === mine[0] && p23.key[1] < mine[1]))) {
+      runs.set(`${p23.key[0]}.${p23.key[1]}`, [p23.key[0], p23.key[1]]);
+    }
+    if (c.responsible.trim() !== "du" || (FIELD_FINAL_STATUS as readonly string[]).includes(c.status.trim())) continue;
+    const smoke = name !== null && (["Teamablauf", "Wochenvorschlag", "Abwesenheitsvorschlag"] as const).some((w) => runKeyOf(w, name) !== null);
+    if (smoke) smokeBusy += 1;
+    else otherBusy += 1;
+  }
+  const earlierRuns = [...runs.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  return { earlierRuns, smokeBusy, otherBusy };
+}
+
+/**
+ * The error path 23 throws when `path23Slots` refused. Only the no-span refusal with evidence of an earlier run today
+ * becomes PATH23_RESIDUE_OUTCOME; every other error, and the refusal without that evidence, is returned unchanged.
+ */
+export function path23SlotRefusal(failed: unknown, reading: Path23ResidueReading): Error {
+  const error = failed instanceof Error ? failed : new Error(String(failed));
+  if (!PATH23_NO_SPAN_REFUSAL.test(error.message) || reading.earlierRuns.length === 0) return error;
+  const runs = reading.earlierRuns.map(([run, attempt]) => `${run}${attempt > 1 ? `/${attempt}` : ""}`).join(", ");
+  return new Error(
+    `staging-smoke path 23: ${PATH23_RESIDUE_OUTCOME}: ${error.message.replace(/^staging-smoke path 23: /, "")}; ` +
+    `path 23 of an earlier staging-smoke run today stands on her day (run ${runs}); ` +
+    `${reading.smokeBusy} of ${reading.smokeBusy + reading.otherBusy} busy card(s) are staging-smoke rows. ` +
+    "Not green and no delivery or R6 evidence (full=no).",
+  );
+}
+
+/**
  * SMK-P24-BUSY: the needs-assessment slot of paths 24 to 26, as `durchgangSlots(nowMs).assessment` (same window, same
  * refusal as `null`, same 45 minutes), moved behind her `busy` intervals of today. Staging-smoke 49481438697 planned
  * 08:40–09:25 over her live path-3 take 08:50–09:00, which `plan_visit` refuses correctly (CGR-289 (c)). Only the
