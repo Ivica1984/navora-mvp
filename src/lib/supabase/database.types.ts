@@ -847,6 +847,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"client_care_requests": {
+                  Row: {
+                    "client_account_id": string,"id": string,"kind": string,"organization_id": string,"partner_request_id": string,"requested_at": string,"requested_by": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_account_id": string,"id"?: string,"kind": string,"organization_id": string,"partner_request_id": string,"requested_at"?: string,"requested_by": string
+                  }
+                  Update: {
+                    "client_account_id"?: string,"id"?: string,"kind"?: string,"organization_id"?: string,"partner_request_id"?: string,"requested_at"?: string,"requested_by"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_care_requests_account_same_org"
+      columns: ["client_account_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "client_accounts"
+      referencedColumns: ["id","organization_id"]
+    },{
+      foreignKeyName: "client_care_requests_request_same_org"
+      columns: ["partner_request_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "partner_requests"
+      referencedColumns: ["id","organization_id"]
+    }
+                  ]
                 },"client_shift_plans": {
                   Row: {
                     "client_account_id": string,"ends_at": string,"label": string,"source": string,"starts_at": string
@@ -3489,6 +3515,11 @@ isOneToOne: false
 "change_absence":
 { Args: { "p_absence_id": string,"p_idempotency_key": string,"p_until": string,"p_until_time": string,"p_withdraw": boolean }; Returns: Json
                            },
+"client_care_requests":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "client_account_id": string,"kind": string,"place_name": string,"postcode": string,"request_id": string,"requested_at": string,"state": string,"wished_start": string
+            }[]
+                           },
 "client_invoices":
 { Args: Record<PropertyKey, never>; Returns: {
               "amount_chf": number,"client_account_id": string,"currency": string,"hours": number,"id": string,"price_per_hour": number,"sent_at": string,"state": string,"team_name": string,"visit_date": string,"voided_at": string
@@ -4099,6 +4130,9 @@ isOneToOne: false
 { Args: { "p_visit_id": string }; Returns: {
               "reason": string,"report_id": string,"report_version": number,"return_id": string,"returned_at": string,"returned_by_name": string,"snapshot": Json,"snapshot_hash": string,"summary": string
             }[]
+                           },
+"request_care_at_home":
+{ Args: { "p_client_account_id": string,"p_for_self": boolean,"p_idempotency_key": string,"p_kind": string,"p_postcode": string,"p_urgency": string,"p_wished_start": string }; Returns: Json
                            },
 "reschedule_visit":
 { Args: { "p_idempotency_key": string,"p_member_overlap_shown"?: boolean,"p_overlap_shown"?: boolean,"p_reason": string,"p_time_end": string,"p_time_start": string,"p_visit_date": string,"p_visit_id": string }; Returns: Json
