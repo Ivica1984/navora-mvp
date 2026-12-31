@@ -107,3 +107,29 @@ async function loadClientOrderCounts(
   }
   return null;
 }
+
+/** AG-2 S2 (migration 0255): a care request the client sent herself, with its state code (`client_care_requests()`). */
+export type ClientCareRequest = {
+  request_id: string;
+  client_account_id: string;
+  kind: string;
+  requested_at: string;
+  postcode: string | null;
+  place_name: string | null;
+  wished_start: string | null;
+  state: string;
+};
+
+/** AG-2 S2: her own care requests. A failed read returns `null` (logged as `orders.care_requests_failed`), never `[]`,
+ * so a failure never reads as «no request». */
+export async function getClientCareRequests(): Promise<ClientCareRequest[] | null> {
+  const { supabase } = await requireUser();
+  try {
+    const { data, error } = await supabase.rpc("client_care_requests");
+    if (!error) return (data ?? []) as ClientCareRequest[];
+    logEvent("error", "orders.care_requests_failed", errorFields(error));
+  } catch (e) {
+    logEvent("error", "orders.care_requests_failed", errorFields(e));
+  }
+  return null;
+}

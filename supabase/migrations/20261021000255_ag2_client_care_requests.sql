@@ -176,6 +176,8 @@ stable
 security definer
 set search_path = ''
 as $$
+  -- LEAVE1-3: private.is_client_member includes the access end, so a person whose access ended reads nothing.
+  -- IPA1-8: the referrer's date is shown back to her only; it never orders, filters or sets a deadline.
   select r.partner_request_id, r.client_account_id, r.kind, r.requested_at, p.postcode, p.city,
          p.referrer_requested_start,
          case when p.converted_case_id is not null or p.status = 'converted' then 'case_opened'

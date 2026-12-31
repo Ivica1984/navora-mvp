@@ -14,7 +14,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(26);
+select plan(28);
 
 create function pg_temp.act_as(uid text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
@@ -132,6 +132,14 @@ select is(pg_temp.cmd(pg_temp.u('a103'), 'select count(*) from public.client_car
           to_jsonb(0), 'the home client reads no care request');
 select is(pg_temp.cmd(pg_temp.u('09e5'), 'select count(*) from public.client_care_requests()'),
           to_jsonb(0), 'operations reads no care request through the client read');
+
+-- Guards of the read: LEAVE1-3 marker and IPA1-8 (the wished start never orders or filters)
+select ok(position('LEAVE1-3' in (select prosrc from pg_proc where oid = 'public.client_care_requests()'::regprocedure)) > 0,
+          'client_care_requests() carries the LEAVE1-3 access guard');
+select ok((select prosrc ~ 'order by r\.requested_at desc' and prosrc !~ 'where[^;]*referrer_requested_start'
+                  and prosrc !~ 'order by[^;]*referrer_requested_start'
+             from pg_proc where oid = 'public.client_care_requests()'::regprocedure),
+          'IPA1-8: the read orders by the sending time and never orders or filters by the wished start');
 
 -- Order readers stay blind
 select is(pg_temp.cmd(pg_temp.u('a101'), 'select count(*) from public.client_orders()'),
