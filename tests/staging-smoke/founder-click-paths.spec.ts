@@ -3453,21 +3453,31 @@ test("path 28: a household, a hospital ward and a home client each read their ow
   await expect(page.getByRole("form", { name: "Auftrag" }), "path 28: household form").toBeVisible();
   await expect(page.getByTestId("order-closed")).toHaveCount(0);
   await expect(page.getByRole("main"), "path 28: no home words for a household").not.toContainText("Dienstplan");
+  // AG-2 S6 (contract AG-2.md §3 S6), read-only like the rest of the path: no care request is sent on staging. The
+  // household asks for herself; the request for another person stays locked (AG-Q2) and the send waits for the for-self
+  // confirmation.
+  const care = page.getByTestId("care-request");
+  await expect(care, "path 28 (AG-2): household care request section").toHaveAttribute("data-kind", "self");
+  await expect(page.getByTestId("care-request-locked"), "path 28 (AG-2): request for another person locked").toContainText("Für eine andere Person anfragen");
+  await expect(page.getByTestId("care-request-send"), "path 28 (AG-2): no send before the for-self confirmation").toBeDisabled();
 
   await signInAs(page, who.hospital_ward);
   await gotoChecked(page, "/order");
   await expect(page.getByTestId("order-account"), "path 28: hospital ward account").toHaveAttribute("data-kind", "hospital_ward");
   await expect(page.getByTestId("order-closed"), "path 28: ordering closed for a hospital ward").toHaveAttribute("data-reason", "hospital_ward");
   await expect(page.getByRole("form", { name: "Auftrag" }), "path 28: no shift form for a hospital ward").toHaveCount(0);
+  await expect(page.getByTestId("care-request"), "path 28 (AG-2): hospital ward reports a discharge").toHaveAttribute("data-kind", "hospital_discharge");
+  await expect(page.getByTestId("care-request-locked"), "path 28 (AG-2): acute and transitional care locked").toContainText("Akut- und Übergangspflege");
 
   await signInAs(page, who.home);
   await gotoChecked(page, "/order");
   await expect(page.getByTestId("order-account"), "path 28: home account").toHaveAttribute("data-kind", "home");
   await expect(page.getByRole("form", { name: "Auftrag" }), "path 28: home form").toBeVisible();
+  await expect(page.getByTestId("care-request"), "path 28 (AG-2): no care request path for a home client").toHaveCount(0);
   await gotoChecked(page, "/heim");
   await expect(page.getByTestId("heim-no-institution"), "path 28 (T-2): a home client who is not a home lead reads no /heim").toBeVisible();
   await expect(page.getByRole("main")).not.toContainText("Testheim Rhein");
-  console.log("[smoke-action] path 28: household, hospital ward and home client read their own /order; /heim closed to the client");
+  console.log("[smoke-action] path 28: household, hospital ward and home client read their own /order and care request section (AG-2); /heim closed to the client");
 });
 
 test("path 19: station lead of Rhein 2 signs in, sees only Rhein 2, a forged command for Rhein 1 is refused (390 px)", async ({ page }) => {
