@@ -45,6 +45,14 @@ export const PRECONDITIONS = Object.freeze([
     paths: Object.freeze(["path 23", "path 24", "path 25", "path 26"]),
     secrets: Object.freeze(["STAGING_SMOKE_PW_OPSBS", "STAGING_SMOKE_PW_ASSISTBS"]),
   }),
+  // AG-1 S6 (contract docs/engineering/contract-drafts/AG-1.md §2 S6, §7 AG-Q6): path 28 signs in as one synthetic
+  // client per kind, created by `staging-accounts` from the founder's secret (scripts/staging/accounts-create-ag1.sql).
+  Object.freeze({
+    id: "ag-1-client-kind-accounts",
+    label: "AG-1 client accounts per kind of Testorganisation S (FE-175 (b), AG-1 S6, AG-Q6)",
+    paths: Object.freeze(["path 28"]),
+    secrets: Object.freeze(["STAGING_SMOKE_PW_AG1"]),
+  }),
 ]);
 
 /**

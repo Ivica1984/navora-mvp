@@ -58,6 +58,7 @@ export const PATH_NEEDS: Readonly<Record<string, readonly string[]>> = {
   "path 18": [SIGN_IN_CHECK],
   "path 22": [SIGN_IN_CHECK],
   "path 27": [SIGN_IN_CHECK],
+  "path 28": [SIGN_IN_CHECK],
   "path 19": [SIGN_IN_CHECK],
   "path 20": [SIGN_IN_CHECK, "path 19"],
   "path 21": [SIGN_IN_CHECK],
