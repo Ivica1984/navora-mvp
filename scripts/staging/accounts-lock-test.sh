@@ -239,6 +239,83 @@ refused_r1 "update auth.users set email = 'kunde2bs.test@navora.test' where emai
 refused_r1 "insert into public.institutions (id, display_name, kind, simulation) values ('00000000-0000-4000-a000-0000000004d1', 'Belegt (synthetisch)', 'home', true)" 'already used'
 echo "accounts-lock-test (10) ok: kunde2bs.test, its client account and home only with the secret; once; wrong preconditions refused"
 
+# (11) AG-1 S6: with STAGING_SMOKE_PW_AG1 the three client accounts per kind accept exactly that password (in the local
+# seed they exist already, so the create file leaves them as they are); without it they are banned; a short secret
+# fails; the create file alone builds the same rows as the seed (after a rolled-back delete) and a second run changes
+# nothing; wrong preconditions are refused.
+cat > "$tmp/verify11.sql" <<'SQL'
+\getenv exp_ag1 ACCOUNTS_LOCK_EXPECT_AG1
+select count(*) = 3 and bool_and(encrypted_password = extensions.crypt(:'exp_ag1', encrypted_password)) as v_exact
+  from auth.users where email in ('privatbs.test@navora.test', 'spitalbs.test@navora.test', 'heimkundebs.test@navora.test') \gset
+select string_agg(split_part(u.email, '@', 1) || '=' || c.client_kind, ',' order by u.email) as v_kinds,
+       count(*) filter (where exists (select 1 from public.organization_memberships o where o.user_id = u.id)
+                           or exists (select 1 from public.institution_members i where i.user_id = u.id)) as v_staff
+  from auth.users u join public.client_account_members m on m.user_id = u.id join public.client_accounts c on c.id = m.client_account_id
+ where u.email in ('privatbs.test@navora.test', 'spitalbs.test@navora.test', 'heimkundebs.test@navora.test') \gset
+\echo 'accounts-lock-verify: ag1 exact=' :v_exact ' kinds=' :v_kinds ' staff=' :v_staff
+SQL
+pw11="ci-$(openssl rand -hex 8) a'b\\c:d\$e\"f"
+out="$(DB_URL="$DB_URL" ACCOUNTS_LOCK_LOCAL_SEED=true APPLY=false STAGING_SMOKE_PW_AG1="$pw11" \
+  ACCOUNTS_LOCK_VERIFY_SQL="$tmp/verify11.sql" ACCOUNTS_LOCK_EXPECT_AG1="$pw11" "$HERE/accounts-lock.sh")" \
+  || fail "(11) dry run with the ag1 secret failed"
+for a in privatbs spitalbs heimkundebs; do
+  grep -Eq "^ *$a\\.test +\\|.*\\| own password *\$" <<<"$out" || fail "(11) $a.test is not «own password»"
+done
+grep -q 'accounts-lock-verify: ag1 exact= t  kinds= heimkundebs.test=home,privatbs.test=household,spitalbs.test=hospital_ward  staff= 0' <<<"$out" \
+  || fail "(11) wrong password, kind or role ($(grep 'accounts-lock-verify:' <<<"$out" || echo 'no verify line'))"
+out="$(DB_URL="$DB_URL" ACCOUNTS_LOCK_LOCAL_SEED=true APPLY=false STAGING_SMOKE_PW_AG1= "$HERE/accounts-lock.sh")" \
+  || fail "(11) dry run without the ag1 secret failed"
+for a in privatbs spitalbs heimkundebs; do
+  grep -Eq "^ *$a\\.test +\\|.*\\| banned *\$" <<<"$out" || fail "(11) $a.test without the ag1 secret is not banned"
+done
+if out="$(DB_URL="$DB_URL" ACCOUNTS_LOCK_LOCAL_SEED=true APPLY=true STAGING_SMOKE_PW_AG1="ci-12345678" "$HERE/accounts-lock.sh" 2>&1)"; then
+  fail "(11) an 11-character ag1 secret was accepted"
+fi
+grep -q 'the ag1 secret is shorter than 12 characters' <<<"$out" || fail "(11) refused, but not by the length check"
+cat > "$tmp/create11.sql" <<'SQL'
+\set ON_ERROR_STOP on
+\set QUIET on
+\pset tuples_only on
+begin;
+create temp view snap as
+select jsonb_agg(jsonb_build_object(
+  'user', (select to_jsonb(x) - '{encrypted_password,email_confirmed_at,confirmed_at,created_at,updated_at,instance_id}'::text[] from auth.users x where x.id = u.id),
+  'identity', (select jsonb_agg(to_jsonb(x) - '{last_sign_in_at,created_at,updated_at}'::text[]) from auth.identities x where x.user_id = u.id),
+  'client', (select jsonb_agg(to_jsonb(c) - '{created_at,updated_at}'::text[]) from public.client_account_members m
+              join public.client_accounts c on c.id = m.client_account_id where m.user_id = u.id)) order by u.email) as s
+from auth.users u where u.email in ('privatbs.test@navora.test', 'spitalbs.test@navora.test', 'heimkundebs.test@navora.test');
+create temp table seeded as select s from snap;
+set local session_replication_role = replica;  -- rolled back; removes the seed rows so the create file builds them again
+delete from public.client_account_members where user_id in ('00000000-0000-4000-a000-00000000a101', '00000000-0000-4000-a000-00000000a102', '00000000-0000-4000-a000-00000000a103');
+delete from public.client_accounts where id in ('00000000-0000-4000-a000-00000000a121', '00000000-0000-4000-a000-00000000a122', '00000000-0000-4000-a000-00000000a123');
+delete from auth.identities where user_id in ('00000000-0000-4000-a000-00000000a101', '00000000-0000-4000-a000-00000000a102', '00000000-0000-4000-a000-00000000a103');
+delete from auth.users where id in ('00000000-0000-4000-a000-00000000a101', '00000000-0000-4000-a000-00000000a102', '00000000-0000-4000-a000-00000000a103');
+set local session_replication_role = origin;
+select 'gone=' || coalesce(jsonb_array_length((select s from snap)), 0);
+\i :create_sql
+select 'same_as_seed=' || ((select s from snap) = (select s from seeded));
+select 'no_password=' || bool_and(encrypted_password = '') from auth.users where email in ('privatbs.test@navora.test', 'spitalbs.test@navora.test', 'heimkundebs.test@navora.test');
+create temp table counts as select (select count(*) from auth.users) u, (select count(*) from public.client_accounts) c,
+  (select count(*) from public.client_account_members) m;
+\i :create_sql
+select 'second_run_unchanged=' || (k = row((select count(*) from auth.users), (select count(*) from public.client_accounts),
+  (select count(*) from public.client_account_members))::record) from counts k;
+rollback;
+SQL
+create_ag1="$(cd "$HERE" && pwd)/accounts-create-ag1.sql"
+out="$(psql "$DB_URL" -X -v create_sql="$create_ag1" -f "$tmp/create11.sql")" || fail "(11) the create file failed"
+for want in gone=0 same_as_seed=true no_password=true second_run_unchanged=true; do
+  grep -q "$want" <<<"$out" || fail "(11) expected $want, got: $(tr -s ' \n' ' ' <<<"$out")"
+done
+refused_ag1() { # $1 statement that spoils the precondition, $2 expected message
+  local o
+  if o="$(psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c 'begin' -c "$1" -f "$create_ag1" 2>&1)"; then fail "(11) not refused: $2"; fi
+  grep -q "$2" <<<"$o" || fail "(11) refused for another reason than «$2»: $o"
+}
+refused_ag1 "update public.organizations set simulation = false where id = '00000000-0000-4000-b000-000000000019'" 'not a simulation'
+refused_ag1 "update auth.users set email = 'privatbs-alt.test@navora.test' where id = '00000000-0000-4000-a000-00000000a101'; update auth.users set email = 'privatbs.test@navora.test' where email = 'admin.test@navora.test'" 'belongs to another account'
+echo "accounts-lock-test (11) ok: the three AG-1 client accounts only with their secret; same rows as the seed; once; wrong preconditions refused"
+
 after="$(psql "$DB_URL" -X -At -c "$STATE")"
 [ "$before" = "$after" ] || fail "(5) database changed: before $before, after $after (banned/seed/sessions/tokens/users/memberships)"
 echo "accounts-lock-test (5) ok: nothing committed ($after banned/seed/sessions/tokens/users/memberships)"
