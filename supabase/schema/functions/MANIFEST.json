@@ -2300,6 +2300,28 @@
         "k.released_at is null",
         "g.state in ('prepared', 'sent')"
       ]
+    },
+    {
+      "name": "public.request_care_at_home",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "not private.is_client_member(p_client_account_id)",
+        "private.begin_command('request_care_at_home', p_idempotency_key)",
+        "'representation_open'",
+        "'kind_not_allowed'",
+        "'postcode_not_in_list'",
+        "'referrer_stated'"
+      ]
+    },
+    {
+      "name": "public.client_care_requests",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "where private.is_client_member(r.client_account_id)",
+        "limit 50"
+      ]
     }
   ]
 }
