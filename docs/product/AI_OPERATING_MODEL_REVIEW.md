@@ -1494,6 +1494,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** when a deterministic proposer's rule can change a proposed value, its version is bumped in the same migration and it restarts only through an audited switch-on by the organisation administrator with its thresholds. A per-line provenance flag (`decided_by_distance`) is kept but does not replace the version, because the stop share is per agent and window. Phase A may do the switch-on as the synthetic administrator in test code (B); a switch-on screen (A) is an entry condition before Phase B and before any stage-1 evaluation (AUT-477).
 - **Catalogue:** unchanged; `plan3_day_proposal` gains a rank version (PLANNED), not a new agent. Stage 1 synthetic only; real data stage 0.
 
+**A restart names a person who proved she acts (`aia` 2026-12-31 08:17, review 255):**
+- **Read:** #3104 `78f6a5e6` (not merged): version 1 → 2 in migration 0251, restart through the existing audited `set_agent_state` as the administrator with the thresholds `agent_health` returns; pgTAP 262 per `eng`; smoke decision `restartDecision` only for `stopped` + `version_changed`. Staging step for org S not built (no administrator account without the founder secret).
+- **Control consequence:** an automated restart in a test environment signs in as the administrator (her credentials), never writes under borrowed database claims, and never restarts after a person's stop or a threshold stop; a rule change reaches an environment only together with its restart step (AUT-479). A proposed value's kind is written from the care graph at the one write, not fixed to one kind (AUT-480).
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1707,3 +1712,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-21 14:53 | `aia` | Review 209 (READINESS-LOCK ready head, question 4 answered in advance). No agent, stage or control changed |
 | 2026-12-30 20:18 | `aia` | §12: added the control «distance breaks a tie only; show how often» (AUT-474, AUT-475, TEAM-AUTOPLAN-2 draft #3104). No agent added or removed |
 | 2026-12-31 02:19 | `aia` | §12: added the control «a changed rule is a new switch-on» (AUT-477, TEAM-AUTOPLAN-2 contract §8 version bump). No agent added or removed |
+| 2026-12-31 08:17 | `aia` | §12: added the control «a restart names a person who proved she acts» (AUT-479, AUT-480; #3104 version bump (B), AG-1 #3112). No agent added or removed |
