@@ -1,0 +1,59 @@
+# AG-1 contract draft: accounts and view per client kind (FE-175 package 2 of 4)
+
+**State:** DRAFT by `eng`, 2026-12-31 03:30 Europe/Zurich (scheduled run, session_011vs8727JnC19c2eQTVy5Nh). Written before the code, as FE-175 (c) asks; `po` releases it at the joint hand-over, before any merge. Nothing here is decided by `eng` beyond HOW. Sources: FE-154, FE-175, `docs/product/AUFTRAGGEBER_TRENNUNG.md` §1 to §7 (T-1 to T-7, AG-L1 to AG-L7, AG-Q1 to AG-Q6), and the code on `recovery/main` `ae931462`.
+
+## 1. User flow and benefit
+
+- A person who orders for **one** client account sees a page, words and an order form that fit its kind: a home (`home`) orders shifts; a private household (`household`) sees household words and no station, shift or grade words; a hospital ward (`hospital_ward`) sees that ordering is closed for now and why (T-7), and no form that could send.
+- A person who orders for **two or more** client accounts chooses visibly which one before any order (T-3). Today `/order` silently takes `data.accounts[0]` (`src/app/(protected)/order/page.tsx:23`; AG-L4).
+- The home as a client (`client_accounts`, KON-1) and the home as a software customer (`institutions`, `/heim`, KON-2/KON-5) stay two memberships (T-2). A person with only one of them never reads the other's data (T-5), proven by negative tests in CI and `staging-smoke`.
+
+Benefit: no order is placed for the wrong client; a private person never sees institution words; the hospital closure is explained, not hidden; role mixing (AG-L1) becomes testable.
+
+## 2. Scope (PLANNED)
+
+| # | Item | Where |
+|---|---|---|
+| S1 | Account choice: `/order?konto=<id>`; with one account it is chosen; with two or more and none chosen, a list of the accounts (name and kind in words), no form; an id that is not hers shows «nicht zugeordnet», never another account's data | `order/page.tsx`, `features/orders` |
+| S2 | Kind words and form per kind (T-1): `home` as today; `household` without station, shift label or grade words; `hospital_ward` closed with the T-7 sentence, form not rendered; an unknown kind fails closed (no form) | `order-form.tsx`, `features/orders/rules.ts` |
+| S3 | The database refuses an order for an account she is not a member of (exists, kept and proven) and refuses an order shape that is not allowed for the kind (to check: `partner_requests_order_shape` allows `shift` and `household`; whether a `household` account can send `shift` today is UNKNOWN, read first, red pgTAP if so) | migration only if S3 finds a gap, canonical function file (STAB-1) |
+| S4 | Role separation (T-2, T-5): negative pgTAP and e2e: a client-only member reads no `/heim` data; a home lead without a client membership reads no client orders or invoices; a client of kind A reads nothing of kind B | pgTAP, e2e |
+| S5 | Seed: synthetic local accounts per kind, each with one membership only: a `household` client, a `hospital_ward` client, a `home` client who is not the home lead, and one person with two client accounts (S1). `…@navora.test`, local password only, no staging account, no secret (ADR-247) | `supabase/seed.sql`, pgTAP 002 count |
+| S6 | `staging-smoke`: one path per available staging account (STAGING 3a). Staging accounts per kind need the founder (AG-Q6, §8); without them the path reports `not-run (secret missing)` and never turns red for a missing secret (READ-COST-3 Q9 (b) pattern) | `tests/staging-smoke/` |
+
+## 3. Non-goals
+
+The order path per kind (AG-2: private request for ongoing care, representation, hospital discharge); any qualification rule for hospitals (AG-Q3, D-27); representation basis (AG-Q2); personnel-lending question (AG-Q4); payer or invoice recipient changes (T-6, D-18); any payment path (FE-078). No change to `/heim`.
+
+## 4. Views, data and dependencies (FE-095 (1))
+
+Works after AG-1: `/order` per kind and with a choice; `/heim` unchanged; team and `/field` unchanged. Data between views: none new; the client reads only through its own functions (ADR-192 (3)). Missing after AG-1: AG-2 order paths; staging accounts per kind (founder). Stacks on nothing; independent of #3104 except for seed counts (pgTAP 002), which merge in order.
+
+## 5. Tests
+
+- `db`: pgTAP for S3 (red first if a gap is found) and S4 negatives; seed guard for S5 (one membership per new account).
+- `app`: unit tests for the kind words, the fail-closed unknown kind and the choice rule.
+- `e2e` at 390 px: one account per kind; the two-account person must choose; a foreign `konto` id shows nothing.
+- `staging-smoke`: S6.
+
+## 6. Gates (questions)
+
+- `uxa`: words per kind; the choice list; the hospital sentence.
+- `lca`: does S2 for `household` say anything that needs AG-Q2 (representation)? Expected: no, AG-1 shows no representation.
+- `cra` (advisory): is the closed hospital page enough for T-7?
+
+## 7. Open, with owners
+
+| Question | Owner | State |
+|---|---|---|
+| AG-Q6: one synthetic staging account per kind, password only as a repository secret (like FE-067) | Founder | OPEN (PO recommendation: yes) |
+| Hospital sentence wording | `uxa`, `po` | OPEN |
+| `household` and the order shape `shift` (S3). **Read 03:35 (code, not run):** `public.confirm_client_order` writes `order_kind = 'shift'` for every client kind (`supabase/schema/functions/public.confirm_client_order.sql:38`); the qualification rule is already applied per kind (`private.client_order_check` → `qual_activity_orderable(acct.client_kind, …)`, and `hospital_ward` stays unorderable), so this is a record and wording gap, not a safety bypass (PLAUSIBLE). Proposal: AG-1 derives `order_kind` from `client_kind` (`household` → `household`) in a canonical `create or replace` of the function, with a red pgTAP first and a read of every reader of `order_kind` before the change | `po` | OPEN (proposal) |
+
+## 8. Estimate (ESTIMATE)
+
+3 to 5 hourly runs including CI; S6 depends on the founder's staging accounts.
+
+## 9. Build record
+
+- 2026-12-31 03:30: draft written; no code.
