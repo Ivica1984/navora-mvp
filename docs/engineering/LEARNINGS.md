@@ -43,6 +43,12 @@ Founder-Pflicht (live an `eng`, 2026-12-31, übermittelt auf #3101): **Vor jedem
 
 ## Lektionen (neueste zuerst)
 
+### [2027-01-01 / AG-2 AUT-484 #3115, `need-follows-lock-order.sh` lokal] Gelernte Lektion: Wer einem Befehl einen neuen Schreibzugriff gibt, übernimmt die Sperrreihenfolge der bestehenden Schreiber dieser Zeile
+- **Was war das Fehlerbild?** Beim Planen gefunden, dann rot belegt: die erste Fassung von AUT-484 schrieb in `update_case_intake` die Kopie der offenen Teamsuche nach der Fallzeile. Im Zwei-Sitzungen-Test (Zusage hält die Anfrage, wartet; Aufnahme hält den Fall, wartet auf die Anfrage) endete sie mit 40P01 `deadlock detected`.
+- **Was war die technische Ursache?** `decide_matching_request` und `close_case` sperren die Teamsuche vor dem Fall; `update_case_intake` sperrte bisher nur den Fall, weil es die Teamsuche nie änderte. Der neue Schreibzugriff kehrte die Reihenfolge um. pgTAP läuft in einer Transaktion und sieht das nie.
+- **Die verbindliche Lösungsregel ab jetzt:** Bevor ein Befehl eine Tabelle neu beschreibt, sucht `eng` alle Funktionen, die dieselbe Zeile sperren oder schreiben (`prosrc ilike`), schreibt ihre Reihenfolge auf und sperrt in derselben Reihenfolge, nur wenn der neue Schreibzugriff nötig ist. Dazu ein Zwei-Sitzungen-Test, rot auf der naiven Reihenfolge.
+- **Abgesichert durch:** `scripts/db-concurrency/need-follows-lock-order.sh` (Job `db`, Schritt `concurrency-need-follows`); pgTAP 273 N0 prüft die Reihenfolge im Funktionstext.
+
 ### [2026-12-31 / AG-2 AUT-485 #3115, pgTAP 077 lokal] Gelernte Lektion: Eine neue auditierte Spalte braucht ihren Eintrag im AUD1-1-Wertekatalog
 - **Was war das Fehlerbild?** Lokal (Postgres 16, vor dem Push) pgTAP 077 Test 10 rot: `have: matching_requests.required_services_source, want: NULL`.
 - **Was war die technische Ursache?** Migration 0261 nahm die Spalte in den Auditauslöser `audit_matching_requests` auf, aber nicht in `private.audit_value_classes`. 0086 hatte für `urgency_source` beides im selben Schritt getan; ich hatte nur den Auslöser übernommen.
