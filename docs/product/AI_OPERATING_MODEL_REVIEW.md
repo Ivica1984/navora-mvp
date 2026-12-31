@@ -1489,6 +1489,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** a deterministic proposer that gains a ranking key reports, at team level, how often the key decides a line (AUT-474), so the team and `po` see whether it does anything before it is described as a gain. A rank change with a version bump names who switches the proposer on again and what the team sees meanwhile (AUT-475).
 - **Catalogue:** unchanged; `plan3_day_proposal` gains a rank version (PLANNED), not a new agent. Stage 1 synthetic only; real data stage 0.
 
+**A changed rule is a new switch-on (`aia` 2026-12-31 02:19, review 254):**
+- **Read:** TEAM-AUTOPLAN-2 draft #3104 (`f09dafd2`/`c94262b6`, not merged), contract §8 version-bump row with options (A) screen, (B) audited switch-on in `staging-smoke`, (C) no bump; AIG1-8 and CR-143 (version change → `stopped`; restart is a new audited switch-on; stop windows run from the switch-on).
+- **Control consequence:** when a deterministic proposer's rule can change a proposed value, its version is bumped in the same migration and it restarts only through an audited switch-on by the organisation administrator with its thresholds. A per-line provenance flag (`decided_by_distance`) is kept but does not replace the version, because the stop share is per agent and window. Phase A may do the switch-on as the synthetic administrator in test code (B); a switch-on screen (A) is an entry condition before Phase B and before any stage-1 evaluation (AUT-477).
+- **Catalogue:** unchanged; `plan3_day_proposal` gains a rank version (PLANNED), not a new agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1701,3 +1706,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-21 14:20 | `aia` | §12: added the control «a rule that acts late must be seen when it acts» (AUT-425, READINESS-LOCK review). No agent added or removed |
 | 2026-12-21 14:53 | `aia` | Review 209 (READINESS-LOCK ready head, question 4 answered in advance). No agent, stage or control changed |
 | 2026-12-30 20:18 | `aia` | §12: added the control «distance breaks a tie only; show how often» (AUT-474, AUT-475, TEAM-AUTOPLAN-2 draft #3104). No agent added or removed |
+| 2026-12-31 02:19 | `aia` | §12: added the control «a changed rule is a new switch-on» (AUT-477, TEAM-AUTOPLAN-2 contract §8 version bump). No agent added or removed |
