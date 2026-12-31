@@ -20,8 +20,10 @@
 -- Kept and proven per guard (MANIFEST required + pgTAP 157): security definer, search_path '', revokes, LEAVE1
 -- (access_ended), QUAL1-10, ADM2 contract, ABS1 absence, overlap and take-window checks in plan3_lines; agent check,
 -- PLAN3-15 lock, AUT-322 keep and close rules in plan3_propose.
--- Idempotent (add column if not exists, drop function if exists, create or replace, revoke, grant, comment). No data
--- change. Way back: a new migration re-creating the previous files (git history) and dropping the column.
+-- (5) Agent version bump of plan3_day_proposal 1 -> 2 (FE-177 (c), see the end of this file).
+-- Idempotent (add column if not exists, drop function if exists, create or replace, revoke, grant, comment, an update
+-- guarded by the old version). The only data change is the agent's version row (5).
+-- Way back: a new migration re-creating the previous files (git history) and dropping the column.
 -- Applied to navora-staging only through the CI `staging` job (ADR-190). Fixed rules on synthetic data; no AI.
 
 alter table public.day_plan_lines
@@ -411,3 +413,14 @@ revoke all on function public.day_plan(p_team_id uuid, p_date date) from public,
 grant execute on function public.day_plan(p_team_id uuid, p_date date) to authenticated;
 grant execute on function public.day_plan(p_team_id uuid, p_date date) to service_role;
 comment on function public.day_plan(p_team_id uuid, p_date date) is 'PLAN3-3/-9/-15: the day plan of a team and day for its active members, one line per visit: the newest line that a fresh request did not close (a line decided earlier stays). Visit time and minutes per category, proposed member and reason (or the limit for "kein Vorschlag"), "ändert bisherige Zuteilung", "nicht Bezugspflege/Stellvertretung", the decision state, and whether the visit has a responsible member now, yes/no only. No confirmer. TEAM-AUTOPLAN-2 (FE-175): decided_by_distance, true only when the synthetic distance from the previous visit of the day broke a tie between equal colleagues; no km figure.';
+
+-- (5) Agent version bump (FE-177 (c), `po` 2026-12-31 04:39 on #3104, by founder delegation; `aia` AUT-477; AIG1-8 /
+--     CR-143 unchanged). From this migration on the day proposal can name a different colleague (the distance breaks a
+--     tie), so the producer of a proposed value changes: `plan3_day_proposal` goes from version 1 to version 2. Every
+--     organisation that has it on is stopped by its next `aig1_check` with reason `version_changed` (look-back since its
+--     switch-on), and new suggestions record agent_version 2. Restarting is a new audited switch-on by an administrator
+--     through `public.set_agent_state` with the organisation's existing thresholds (Phase A: test step in `staging-smoke`
+--     and the CI fixture, pgTAP 262; an administrator screen before Phase B is follow-up package (A)). Only the row at
+--     version 1 is changed, so a re-run changes nothing (idempotent). Way back: a new migration that sets version 1 again
+--     also stops every organisation switched on at version 2 (the same rule), so it needs the same restart.
+update public.ai_agent_definitions set version = '2' where key = 'plan3_day_proposal' and version = '1';
