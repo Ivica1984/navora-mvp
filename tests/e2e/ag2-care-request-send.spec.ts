@@ -126,8 +126,8 @@ test("a household's own care request reaches Operations, gets its need stated th
   await card.getByRole("checkbox").check();
   await card.getByRole("button", { name: "Fall eröffnen" }).click();
   // Ready: the server opens the team search, so the case does not wait in intake.
-  await expect(page.getByRole("article", { name: `Fall in Aufnahme ${FIRST} ${LAST}` })).toHaveCount(0);
   await expect(page.getByRole("article", { name: `Anfrage ${TITLE}` }).filter({ hasText: "Haushalt Muster" })).toHaveCount(0);
+  await expect(page.getByRole("article", { name: `Fall in Aufnahme ${FIRST} ${LAST}` })).toHaveCount(0);
 
   // ── 3. The team search reaches Testteam Basel (RLS read, the RPC /team uses), and the card names no client ────────
   const nurseDb = await asPerson(NURSE);
