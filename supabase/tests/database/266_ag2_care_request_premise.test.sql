@@ -15,7 +15,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(14);
+select plan(15);
 
 create function pg_temp.org_s() returns uuid language sql immutable as $$ select '00000000-0000-4000-b000-000000000019'::uuid $$;
 create function pg_temp.team_s() returns uuid language sql immutable as $$ select '00000000-0000-4000-a000-0000000001b9'::uuid $$;
@@ -100,12 +100,12 @@ end $$;
 reset role;
 select pg_temp.as_owner();
 -- The converted case is not ready: a client-sent request carries no care need (the client chooses no care content, AG-Q1,
--- contract §1), and no command sets `cases.care_needs` after the conversion. Who states the need is OPEN (decision for
--- `po`, AG-2 contract §8 D-AG2-1; red probe on probe/ag2-care-need-red). FIXTURE, owner only, as pgTAP 127 sets the medical
--- order: the need is set and the existing readiness step opens matching, so the premise below is read on a matched case.
-update public.cases set care_needs = array['Grundpflege']
- where id = (select converted_case_id from public.partner_requests where id = (select req from ag2));
-select private.open_matching_if_ready((select converted_case_id from public.partner_requests where id = (select req from ag2)));
+-- contract §1). Operations states it at intake (D-AG2-1 option (a), migration 0257, PROPOSED for the `po` release; pgTAP
+-- 267), and the existing readiness step opens matching, so the premise below is read on a case reached by commands only.
+select is(pg_temp.cmd(pg_temp.ops(), format(
+            'select public.update_case_intake(%L::uuid, ''{"care_needs": ["Grundpflege"]}''::jsonb, %L::uuid)',
+            (select converted_case_id from public.partner_requests where id = (select req from ag2)), pg_temp.k(30))) ->> 'ready',
+  'true', 'P1: Operations states the care need at intake (update_case_intake); the case is ready for matching');
 select pg_temp.act_as(pg_temp.nurse());
 set local role authenticated;
 do $$ begin
