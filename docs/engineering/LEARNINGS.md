@@ -23,6 +23,22 @@ Muster:
 - **Abgesichert durch:** (Test/Check, oder OPEN)
 ```
 
+## Kernregeln (Schritt 0 jedes Laufs; Founder live 2026-12-31 ca. 16:45)
+
+Founder-Pflicht (live an `eng`, 2026-12-31, übermittelt auf #3101): **Vor jedem stündlichen Lauf liest `eng` zuerst diese Kernregeln und danach die Lektionen zu den Dateien und Risiken des Laufs, erst dann geht der Lauf weiter.** Das Journal nennt `Learnings: <Commit dieser Datei>` und die angewendeten Lektionen. Jede Kernregel fasst eine belegte Lektion unten zusammen; sie ersetzt sie nicht.
+
+1. **Aus dem Repository lesen, nicht aus dem Sitzungskontext oder dem Vorjournal:** `CLAUDE.md`, diese Datei, die neuesten Founder-Entscheide, *Active now*, der Vertrag des Pakets (sechs Wiederholungen bis 2026-12-17).
+2. **Ein Founder-Bauauftrag gilt bis zur Übergabe.** «Nichts gebaut» nur mit einer Zeile `Sperre:` je Restpunkt: andere Schreiberlinie, klinische, rechtliche oder Datenschutzfrage, oder roter CI-Job. Offene `po`-/`uxa`-/`aia`-Fragen und fehlende Secrets sind kein Baustopp (2026-12-31).
+3. **Keine Text-Patches an SQL-Funktionen:** ganze Funktion aus ihrer STAB-1-Quelldatei, `security definer`, `search_path`, Grants, Audit und LEAVE1 bleiben und werden geprüft (2026-11-20).
+4. **Rot zuerst:** ein Fehler wird mit einem roten Test belegt, bevor er behoben wird; eine Vermutung über bestehendes Verhalten wird ausgeführt, nicht angenommen (2026-12-17).
+5. **Wer einen Weg ändert, liest jeden Test und jeden Leser dieses Wegs** (Spalte, Fehlerseite, Warteschlange, Funktion), auch die Geschwister eines Smoke-Pfads (2026-12-15, 2026-12-17).
+6. **Kein Test wird übersprungen, abgeschwächt oder still ausgelassen;** eine fehlende Vorbedingung ist ein benannter Zustand, nie grün (STG-SMK-PRE, FE-071 (4)).
+7. **Commit und Push hängen am Ergebnis der Prüfung:** `agents-check` nach der letzten Änderung an `docs/agents/`, neue pgTAP-Dateien mit den Unit-Wächtern lokal (2026-11-28, 2026-12-04, 2026-12-17).
+8. **Vor `Paket prüfbereit:`** jeden roten Job des PR ansehen, jede offene Review-Feststellung beantworten, eine Probe-Zusammenführung mit `recovery/main` (2026-11-28, 2026-12-06, 2026-12-16).
+9. **Geteilte Umgebungen:** Testdaten brauchen einen freien Platz nach der Regel, die ihn später vergibt; nur eigene Datensätze zählen (2026-11-20, 2026-12-16).
+10. **Eine Ursache erst nennen, wenn sie gemessen oder im Log gelesen ist;** ein roter Staging-Pfad während eines Deploys ist kein Beleg (2026-11-25, 2026-11-26, 2026-12-08).
+11. **Nach einem roten CI-Test, Konflikt oder Bugfix** kommt die Lektion im selben Lauf auf denselben Branch wie der Fix (FE-101/FE-102).
+
 ---
 
 ## Lektionen (neueste zuerst)
