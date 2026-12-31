@@ -11,11 +11,13 @@ AS $function$
 declare
   f jsonb := coalesce(p_facts, '{}'::jsonb);
   unknown text;
+  pc      text;
+  place   text;
 begin
   select k into unknown from jsonb_object_keys(f) k
   where k not in ('residence_municipality','residence_canton','insurer_name','insurance_type','medical_order_status',
                   'medical_order_valid_until','gp_named','other_providers_active','requested_start','language_notes','access_notes',
-                  'expected_hours_per_week')
+                  'expected_hours_per_week','plz')
   limit 1;
   if unknown is not null then
     raise exception 'unknown intake field %', unknown using errcode = '22023';
@@ -23,6 +25,17 @@ begin
   if (f ? 'requested_start') and (f ->> 'requested_start') is not null
      and ((f ->> 'requested_start')::date < (private.at_zurich(private.now()))::date - 30 or (f ->> 'requested_start')::date > (private.at_zurich(private.now()))::date + 366) then
     raise exception 'requested start out of range' using errcode = '22023';
+  end if;
+  -- TEAM-AUTOPLAN-2 (founder 2026-12-31): the case's service postcode, only one of the listed postcodes (reference table
+  -- public.postcodes, places only, P-8); its place name becomes the case's ort. Empty clears both. Never a member's home.
+  if f ? 'plz' then
+    pc := nullif(btrim(f ->> 'plz'), '');
+    if pc is not null then
+      select p.place_name into place from public.postcodes p where p.postcode = pc;
+      if place is null then
+        raise exception 'postcode_not_in_list' using errcode = '22023';
+      end if;
+    end if;
   end if;
 
   update public.cases c set
@@ -37,7 +50,9 @@ begin
     requested_start           = case when f ? 'requested_start' then nullif(f ->> 'requested_start', '')::date else c.requested_start end,
     language_notes            = case when f ? 'language_notes' then nullif(btrim(f ->> 'language_notes'), '') else c.language_notes end,
     access_notes              = case when f ? 'access_notes' then nullif(btrim(f ->> 'access_notes'), '') else c.access_notes end,
-    expected_hours_per_week   = case when f ? 'expected_hours_per_week' then nullif(f ->> 'expected_hours_per_week', '')::numeric else c.expected_hours_per_week end
+    expected_hours_per_week   = case when f ? 'expected_hours_per_week' then nullif(f ->> 'expected_hours_per_week', '')::numeric else c.expected_hours_per_week end,
+    plz                       = case when f ? 'plz' then pc else c.plz end,
+    ort                       = case when f ? 'plz' then place else c.ort end
   where c.id = p_case_id;
 exception
   when invalid_text_representation or datetime_field_overflow or invalid_datetime_format then

@@ -138,6 +138,11 @@ export type IntakeFacts = {
   access_notes?: string;
   /** J2 (offer fields): optional; shown to offered teams before acceptance. */
   expected_hours_per_week?: number;
+  /**
+   * TEAM-AUTOPLAN-2 (migration 0253): the service postcode, one of the listed postcodes; the database sets the place
+   * name and refuses an unlisted value. The day proposal measures the synthetic distance between case postcodes.
+   */
+  plz?: string;
 };
 
 const yesNo = (v: string): boolean | undefined => (v === "yes" ? true : v === "no" ? false : undefined);
@@ -149,7 +154,7 @@ const yesNo = (v: string): boolean | undefined => (v === "yes" ? true : v === "n
 export function factsFromForm(get: (name: string) => string): IntakeFacts {
   const facts: IntakeFacts = {};
   const text = ["residence_municipality", "residence_canton", "insurer_name", "insurance_type", "medical_order_status",
-    "medical_order_valid_until", "requested_start", "language_notes", "access_notes"] as const;
+    "medical_order_valid_until", "requested_start", "language_notes", "access_notes", "plz"] as const;
   for (const key of text) {
     const v = get(key).trim();
     if (v) facts[key] = v;
@@ -170,3 +175,6 @@ export function parseMissing(raw: unknown): ReadinessItem[] {
     ? raw.filter((m): m is ReadinessItem => typeof m === "object" && m !== null && typeof (m as ReadinessItem).reason === "string")
     : [];
 }
+
+/** TEAM-AUTOPLAN-2 (0253): the refusal of an unlisted postcode. */
+export const POSTCODE_NOT_IN_LIST_MESSAGE = "Bitte eine Postleitzahl aus der Liste wählen.";

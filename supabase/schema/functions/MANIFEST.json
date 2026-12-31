@@ -2278,7 +2278,9 @@
       "name": "private.apply_case_facts",
       "required": [
         "SECURITY DEFINER",
-        "SET search_path TO ''"
+        "SET search_path TO ''",
+        "from public.postcodes p where p.postcode = pc",
+        "postcode_not_in_list"
       ]
     },
     {
