@@ -67,6 +67,9 @@ const PROBLEM_TEXT: Record<string, string> = {
 const REASON_TEXT: Record<string, string> = {
   representation_open: REPRESENTATION_LOCKED,
   kind_not_allowed: "Für dieses Auftraggeber-Konto ist diese Anfrage nicht freigegeben.",
+  // AG-2 `no_intake` (migration 0259): nobody in the organisation can take the request at intake; nothing was sent.
+  // Wording PROPOSED, for `uxa`.
+  no_intake: "Die Anfrage wurde nicht gesendet: Zurzeit kann niemand Ihre Anfrage entgegennehmen. Bitte rufen Sie die Organisation an.",
 };
 
 export function careProblemText(problem: string): string {

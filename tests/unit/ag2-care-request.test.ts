@@ -61,6 +61,8 @@ describe("AG-2 care request words", () => {
   it("a refusal names a reason only when the database gave a known one", () => {
     expect(careRefusalText("representation_open")).toBe(REPRESENTATION_LOCKED);
     expect(careRefusalText("kind_not_allowed")).toContain("nicht freigegeben");
+    // AG-2 `no_intake`: the refusal says that nothing was sent, never a silent failure.
+    expect(careRefusalText("no_intake")).toContain("nicht gesendet");
     expect(careRefusalText(undefined)).toContain("nicht zugeordnet");
     expect(careRefusalText("other")).toContain("nicht zugeordnet");
   });

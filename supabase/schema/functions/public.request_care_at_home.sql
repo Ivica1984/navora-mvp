@@ -34,6 +34,15 @@ begin
     perform private.end_command('rejected');
     return jsonb_build_object('result', 'rejected', 'reason', 'representation_open');
   end if;
+  -- AG-2 `no_intake` (contract §8, the receiving organisation is a `po` question): without anybody in the account's
+  -- organisation who can take it at intake (admin or operations, access not ended, LEAVE1) the request is refused with a
+  -- named reason instead of becoming an intake row nobody reads.
+  if not exists (select 1 from public.organization_memberships m
+                 where m.organization_id = acct.organization_id and m.role in ('admin', 'operations')
+                   and not private.access_ended(m.user_id)) then
+    perform private.end_command('rejected');
+    return jsonb_build_object('result', 'rejected', 'reason', 'no_intake');
+  end if;
 
   if p_urgency is null or p_urgency not in ('niedrig', 'mittel', 'hoch') then
     problems := array_append(problems, 'urgency');

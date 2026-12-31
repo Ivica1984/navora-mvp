@@ -2335,7 +2335,9 @@
         "'representation_open'",
         "'kind_not_allowed'",
         "'postcode_not_in_list'",
-        "'referrer_stated'"
+        "'referrer_stated'",
+        "'no_intake'",
+        "and not private.access_ended(m.user_id)"
       ]
     },
     {
@@ -2345,9 +2347,9 @@
         "SET search_path TO ''",
         "where private.is_client_member(r.client_account_id)",
         "limit 50"
-        ]
-      },
-      {
+      ]
+    },
+    {
       "name": "public.day_plan",
       "required": [
         "SECURITY DEFINER",
