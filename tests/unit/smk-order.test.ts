@@ -17,7 +17,9 @@ const CARE = [23, 24, 25, 26];
 const HOME_AFTER = [18, 22, 19, 20, 21];
 /** SIGN-IN-WAIT-F1 path 27: «Abmelden» ends the session of `pflegeNord` on all devices; it stands after 22, before 19–21. */
 const SIGN_OUT = 27;
-const AFTER = [18, 22, SIGN_OUT, 19, 20, 21];
+/** AG-1 S6 path 28: one client per kind reads /order (read-only); after 27, before the station paths 19–21. */
+const AG1 = 28;
+const AFTER = [18, 22, SIGN_OUT, AG1, 19, 20, 21];
 const names = (ns: number[]) => ns.map((n) => `path ${n}`);
 /** The source of one path's test, from its title to its own closing line (without the comments before the next path). */
 const body = (n: number) => {
@@ -29,7 +31,7 @@ const body = (n: number) => {
 };
 
 describe("SMK-ORDER: the order of the serial file", () => {
-  it("is the sign-in check, 1–17 as before, the care paths 23–26, then 18, 22, the sign-out path 27 and the station paths 19–21", () => {
+  it("is the sign-in check, 1–17 as before, the care paths 23–26, then 18, 22, the sign-out path 27, the AG-1 path 28 and the station paths 19–21", () => {
     expect(titles.map(label)).toEqual([
       SIGN_IN,
       ...names([1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17]),
@@ -46,10 +48,11 @@ describe("SMK-ORDER: the order of the serial file", () => {
 describe("SMK-ORDER: a left-out path is removed from the run, so the paths after it still run", () => {
   const left = (pattern: string) => titles.filter((t) => !new RegExp(pattern).test(t)).map(label);
   it("care paths left out by missing secrets or at night: 18, 22 and 19–21 stay", () => {
-    const missing = missingPreconditions(Object.fromEntries(PRECONDITIONS[0].secrets.map((s) => [s, "synthetic-not-a-password"])));
-    expect(left(grepInvert(missing)).slice(-6)).toEqual(names(AFTER));
+    const missing = missingPreconditions(Object.fromEntries(PRECONDITIONS.filter((p) => p.id !== "team-1-operations-account")
+      .flatMap((p) => p.secrets).map((s) => [s, "synthetic-not-a-password"])));
+    expect(left(grepInvert(missing)).slice(-7)).toEqual(names(AFTER));
     const night = outsideWindows(Date.parse("2026-12-05T22:30:00+01:00"));
-    expect(left(grepInvert([], night)).slice(-7)).toEqual(names([17, ...AFTER]));
+    expect(left(grepInvert([], night)).slice(-8)).toEqual(names([17, ...AFTER]));
   });
 });
 
@@ -59,15 +62,15 @@ describe("SMK-ORDER: windows, selection and verdict name the same paths as befor
       ["path 3", 30, 1270], ["path 23", 140, 1270], ["path 24", 140, 1250], ["path 25", 140, 1230], ["path 26", 140, 1210],
     ]);
     expect(outputLines({}, Date.parse("2026-12-05T22:30:00+01:00"))).toEqual([
-      "missing=STAGING_SMOKE_PW_STATIONSLEITUNG,STAGING_SMOKE_PW_STATIONSLEITUNG2,STAGING_SMOKE_PW_MITARBEIT,STAGING_SMOKE_PW_OPSBS,STAGING_SMOKE_PW_ASSISTBS",
-      "paths=path 19,path 20,path 21,path 23,path 24,path 25,path 26",
+      "missing=STAGING_SMOKE_PW_STATIONSLEITUNG,STAGING_SMOKE_PW_STATIONSLEITUNG2,STAGING_SMOKE_PW_MITARBEIT,STAGING_SMOKE_PW_OPSBS,STAGING_SMOKE_PW_ASSISTBS,STAGING_SMOKE_PW_AG1",
+      "paths=path 19,path 20,path 21,path 23,path 24,path 25,path 26,path 28",
       "outside=path 3,path 23,path 24,path 25,path 26",
-      "grep_invert=(path 19:|path 20:|path 21:|path 23:|path 24:|path 25:|path 26:|path 3:)",
+      "grep_invert=(path 19:|path 20:|path 21:|path 23:|path 24:|path 25:|path 26:|path 28:|path 3:)",
     ]);
   });
   it("a selection of moved and unmoved paths hits exactly these tests", () => {
     const known = pathNumbers(spec);
-    expect([...known].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]);
+    expect([...known].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]);
     const r = select("18, 23, 26", known);
     expect(r).toMatchObject({ ok: true, selected: names([18, 23, 26]) });
     if (!r.ok) return;

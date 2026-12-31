@@ -28,6 +28,9 @@ begin
                               'conflict_activities', coalesce(chk -> 'conflict_activities', '[]'::jsonb));
   end if;
 
+  -- AG-1 S3 (FE-175, built as proposed for the `po` release): the order kind follows the client kind. A household order
+  -- is recorded as `household`, every other orderable kind (`home`) as `shift`; `hospital_ward` never reaches this insert
+  -- (private.client_order_check refuses it). Readers test only `order_kind is not null`; `partner_type` keeps the kind.
   insert into public.partner_requests
     (organization_id, partner_name, partner_type, region, city, urgency, urgency_source, request_title, need_summary,
      status, order_kind, client_account_id, starts_at, ends_at, postcode, grade, activity_tags, required_tags,
@@ -35,7 +38,7 @@ begin
   values
     ((chk ->> 'organization_id')::uuid, chk ->> 'display_name', chk ->> 'client_kind', chk ->> 'region_name',
      chk ->> 'place_name', null, 'unknown', chk ->> 'sentence', chk ->> 'sentence',
-     'client_confirmed', 'shift', p_client_account_id, (chk ->> 'starts_at')::timestamptz,
+     'client_confirmed', case chk ->> 'client_kind' when 'household' then 'household' else 'shift' end, p_client_account_id, (chk ->> 'starts_at')::timestamptz,
      (chk ->> 'ends_at')::timestamptz, chk ->> 'postcode', p_grade,
      (select array_agg(distinct t order by t) from unnest(p_activity_tags) t),
      coalesce((select array_agg(distinct t order by t) from unnest(p_required_tags) t), '{}'),

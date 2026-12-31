@@ -6,6 +6,8 @@
 # missing (scripts/staging/accounts-create-cec.sql); without it nothing is created.
 # READ-COST-3 R1: with the secret STAGING_SMOKE_PW_KUNDE2BS it creates kunde2bs.test, its client account and its
 # simulation home if they are missing (scripts/staging/accounts-create-r1.sql); without it nothing is created.
+# AG-1 S6: with the secret STAGING_SMOKE_PW_AG1 it creates privatbs.test, spitalbs.test and heimkundebs.test (one client
+# account per kind) if they are missing (scripts/staging/accounts-create-ag1.sql); without it nothing is created.
 # Logic and checks: scripts/staging/accounts-lock.sql (one transaction; tested in the CI `db` job by
 # scripts/staging/accounts-lock-test.sh against the local seed, dry runs only). No row is deleted from auth.users; the
 # ban is reversible (banned_until = null). Not a schema change: ADR-190 (migrations only through the `ci` staging job)
@@ -40,6 +42,7 @@ jobs:
       STAGING_SMOKE_PW_ASSISTBS: ${{ secrets.STAGING_SMOKE_PW_ASSISTBS }}
       STAGING_SMOKE_PW_ADMINBS: ${{ secrets.STAGING_SMOKE_PW_ADMINBS }}
       STAGING_SMOKE_PW_KUNDE2BS: ${{ secrets.STAGING_SMOKE_PW_KUNDE2BS }}
+      STAGING_SMOKE_PW_AG1: ${{ secrets.STAGING_SMOKE_PW_AG1 }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -64,6 +67,7 @@ jobs:
           [ -n "$STAGING_SMOKE_PW_ASSISTBS" ] || echo "::notice title=staging-accounts::STAGING_SMOKE_PW_ASSISTBS not set: assistbs.test is banned (TEAM-1 C5 stays OPEN)"
           [ -n "$STAGING_SMOKE_PW_ADMINBS" ] || echo "::notice title=staging-accounts::STAGING_SMOKE_PW_ADMINBS not set: adminbs.test and kolleginbs.test are not created (STG-CEC-ADMIN)"
           [ -n "$STAGING_SMOKE_PW_KUNDE2BS" ] || echo "::notice title=staging-accounts::STAGING_SMOKE_PW_KUNDE2BS not set: kunde2bs.test, its client account and home are not created (READ-COST-3 R1)"
+          [ -n "$STAGING_SMOKE_PW_AG1" ] || echo "::notice title=staging-accounts::STAGING_SMOKE_PW_AG1 not set: privatbs.test, spitalbs.test and heimkundebs.test are not created (AG-1 S6; staging-smoke path 28 not-run)"
       - name: Dry run (every change and check, rolled back)
         run: DB_URL="$STAGING_DB_URL" APPLY=false scripts/staging/accounts-lock.sh
       - name: Lock (commit)

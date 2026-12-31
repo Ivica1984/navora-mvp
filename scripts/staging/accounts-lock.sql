@@ -17,6 +17,8 @@
 --      Without the secret nothing is created, and an existing one of the two is banned.
 --      READ-COST-3 R1 (brief READ-COST-3.md Q9): STAGING_SMOKE_PW_KUNDE2BS does the same for kunde2bs.test, the smoke's
 --      fresh client and home lead; only then accounts-create-r1.sql creates it with its client account and home.
+--      AG-1 S6: STAGING_SMOKE_PW_AG1 does the same for privatbs.test, spitalbs.test and heimkundebs.test (one secret for
+--      the three client accounts per kind); only then accounts-create-ag1.sql creates them if they are missing.
 --   3. Checks inside the same transaction; any failure raises and rolls everything back.
 --   4. Commit only with -v apply=true; otherwise roll back (dry run; CI runs it twice against the local seed).
 -- Output: one row per account, local part of the e-mail and its state; never a hash or a password.
@@ -28,6 +30,7 @@
 \getenv pw_assistbs STAGING_SMOKE_PW_ASSISTBS
 \getenv pw_adminbs STAGING_SMOKE_PW_ADMINBS
 \getenv pw_kunde2bs STAGING_SMOKE_PW_KUNDE2BS
+\getenv pw_ag1 STAGING_SMOKE_PW_AG1
 
 begin;
 
@@ -38,7 +41,9 @@ insert into lock_seed values ('navora-local-only');
 create temp table lock_keep (email text primary key, has_secret boolean not null) on commit drop;
 insert into lock_keep values ('opsbs.test@navora.test', :has_opsbs), ('assistbs.test@navora.test', :has_assistbs),
   ('adminbs.test@navora.test', :has_adminbs), ('kolleginbs.test@navora.test', :has_adminbs),
-  ('kunde2bs.test@navora.test', :has_kunde2bs);
+  ('kunde2bs.test@navora.test', :has_kunde2bs),
+  ('privatbs.test@navora.test', :has_ag1), ('spitalbs.test@navora.test', :has_ag1),
+  ('heimkundebs.test@navora.test', :has_ag1);
 
 -- Keep-list (PO 2026-12-05 02:39): the accounts every staging-smoke path signs in with (repository secrets
 -- STAGING_SMOKE_PW_PFLEGE, _PFLEGEBS, _KUNDEBS, _MITARBEIT, _STATIONSLEITUNG; stationsleitung2 shares the station
@@ -114,6 +119,20 @@ select 1/0;
 update auth.users set encrypted_password = extensions.crypt($1, extensions.gen_salt('bf', 10)), banned_until = null,
        updated_at = now()
  where email = 'kunde2bs.test@navora.test' \bind :pw_kunde2bs \g /dev/null
+\endif
+
+-- AG-1 S6: the length check comes first, so a short secret creates nothing (one secret for the three client accounts).
+\if :has_ag1
+select length($1) >= 12 as ag1_long_enough \bind :pw_ag1 \gset
+\if :ag1_long_enough
+\else
+\echo 'accounts-lock: the ag1 secret is shorter than 12 characters; nothing changed'
+select 1/0;
+\endif
+\ir accounts-create-ag1.sql
+update auth.users set encrypted_password = extensions.crypt($1, extensions.gen_salt('bf', 10)), banned_until = null,
+       updated_at = now()
+ where email in ('privatbs.test@navora.test', 'spitalbs.test@navora.test', 'heimkundebs.test@navora.test') \bind :pw_ag1 \g /dev/null
 \endif
 
 -- 1. Ban every account that still accepts the seed password (after step 2, so a kept account with a secret no longer
@@ -200,6 +219,16 @@ select count(*) = 1 and coalesce(bool_and(encrypted_password = extensions.crypt(
 \if :kunde2bs_password_set
 \else
 \echo 'accounts-lock: kunde2bs.test does not accept its secret after the update'
+select 1/0;
+\endif
+\endif
+
+\if :has_ag1
+select count(*) = 3 and coalesce(bool_and(encrypted_password = extensions.crypt($1, encrypted_password)), false) as ag1_password_set
+  from auth.users where email in ('privatbs.test@navora.test', 'spitalbs.test@navora.test', 'heimkundebs.test@navora.test') \bind :pw_ag1 \gset
+\if :ag1_password_set
+\else
+\echo 'accounts-lock: privatbs.test, spitalbs.test or heimkundebs.test does not accept the ag1 secret after the update'
 select 1/0;
 \endif
 \endif
