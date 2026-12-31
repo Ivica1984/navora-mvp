@@ -1504,6 +1504,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** a value that a confirmed clinical step sets later is not entered earlier by a central role as a guess; where a Phase-A bridge enters it anyway, it carries its source («von Operations erfasst, vor der Abklärung») and is replaced by the confirmed step (AUT-482). A kind written at one place is checked where another path chooses the record by it (AUT-483).
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**A copied value follows its source, and says where it came from (`aia` 2026-12-31 20:17, review 257):**
+- **Read:** AG-2 #3115 `2b5195ff` (not merged): D-AG2-1 (a) built in migration 0258 (Operations states `care_needs` at intake); the team offer card shows the need without source while the urgency shows its source; `matching_requests.required_services` is copied once at the opening and never updated (D-AG2-2). AG-1 #3112 `d6c724b6`: order kind from the client kind, gap order refuses `account_not_home`.
+- **Control consequence:** a value shown to the people who decide carries its source per value (AUT-485); a copy shown for a decision follows its source while the decision is open, and a change is marked to those who see it, instead of asking the changer for a reason (AUT-484).
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1719,3 +1724,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-31 02:19 | `aia` | §12: added the control «a changed rule is a new switch-on» (AUT-477, TEAM-AUTOPLAN-2 contract §8 version bump). No agent added or removed |
 | 2026-12-31 08:17 | `aia` | §12: added the control «a restart names a person who proved she acts» (AUT-479, AUT-480; #3104 version bump (B), AG-1 #3112). No agent added or removed |
 | 2026-12-31 14:17 | `aia` | §12: added the control «a need is stated once, by the person who assesses it» (AUT-482, AUT-483; AG-2 #3115 D-AG2-1, AG-1 #3112). No agent added or removed |
+| 2026-12-31 20:17 | `aia` | §12: added the control «a copied value follows its source, and says where it came from» (AUT-484, AUT-485; AG-2 #3115 D-AG2-1 (a), D-AG2-2). No agent added or removed |

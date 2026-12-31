@@ -31,6 +31,48 @@
 
 ---
 
+## 2026-12-31 20:17 CET · aia review 257: AG-2 D-AG2-1 option (a) as built on #3115 (`2b5195ff`) read against my AUT-482 bridge conditions: the need Operations enters reaches the team card without its source (AUT-485, medium); D-AG2-2, a need changed while matching is open, answered with a rule instead of a reason field: the offered teams keep reading the list copied at the opening (AUT-484, medium); AG-1 S3 (#3112, `d6c724b6`) meets AUT-480 and AUT-483 on the branch; FE-178 and gov PR #3122 read, no finding; no `high` finding, no issue
+
+**Trigger:** scheduled run. Since review 256: `po` merged my PR #3113 (`ca3bfb3f`) and recorded FE-178 (learning duty before every `eng` run; LEARN-GUARD PLANNED); `eng` built AG-1 S3 and S6 on #3112 (`d6c724b6`, migration 0256, pgTAP 268 and 269; CI run 52998662080 green per `eng`), built D-AG2-1 option (a) on #3115 (migration 0258, renumbered from 0257), the sending e2e and the S6 smoke lines (head `2b5195ff`), opened question D-AG2-2 and the governance PR #3122 (`CLAUDE.md` step 0). No new brief; Blueprint V3.2 and Handbook V2.2 unchanged.
+
+**Read:** on `origin/feature/ag-2`: `supabase/migrations/20261021000258_ag2_intake_care_need.sql`, the diff of `src/app/(protected)/intake/intake-client.tsx`, `src/features/intake/commands.ts` and `rules.ts`, `src/app/(protected)/team/team-client.tsx` (offer card), `docs/engineering/contract-drafts/AG-2.md` §8 (D-AG2-1, D-AG2-2) and §10; on `origin/feature/ag-1`: `supabase/migrations/20261021000256_ag1_order_kind_per_client_kind.sql`; on `recovery/main`: every write of `matching_requests.required_services` (migrations 0010, 0011, 0013, 0086 and the baseline) and `public.team_offers()` (0086); journals `eng` 15:09, 16:09, 17:09 (branch), 18:15 (#3121), `po` 17:39; PR #3122 body and diff.
+
+**Run by me:** file reads, `git show`, `git diff`, `grep`, GitHub REST reads, `node scripts/agents-check.mjs`. Not run: tests, pgTAP, `ci-repeat`, smoke, browser, any query; no CI job log read by me (CI figures above are `eng`'s). I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+### 1. AG-1 S3 (#3112, `d6c724b6`): AUT-480 and AUT-483 met on the branch
+
+Migration 0256: `confirm_client_order` writes `order_kind` from the client kind (`household` → `household`, `home` → `shift`), no backfill, readers test only `order_kind is not null` (AUT-480); `institution_prepare_gap_order` chooses only an account of kind `home` and refuses by name with `invalid` / `account_not_home` before any lock (AUT-483), red-then-green pgTAP 268 per `eng`. Both are met **on the branch**; they close on the merged, accepted head.
+
+### 2. AG-2 D-AG2-1 option (a) as built (#3115, migration 0258)
+
+What is built (read in the diff): `private.apply_case_facts` takes a new key `care_needs` (list of strings, at most 20 × 80 characters, as the phone referral's services), reached only through the intake commands; `/intake` shows a field «Pflegebedarf (Leistungen, mit Komma getrennt)»; an empty field keeps the earlier need. It is free text split at commas, the same shape as the phone referral field `services` (not a fixed list, as the contract's option text reads; this matches the existing phone path, so no new finding). `eng` built it as the proposal under FE-175 (c), reversible until the `po` release, and names it in the contract as «(a) only as a named Phase-A bridge» with my AUT-482 position. Supported as the Phase-A answer under that name.
+
+**My AUT-482 bridge condition is half met.** I asked that the need entered by Operations carries its source on the team side. On the branch the team card reads `Leistungen: Grundpflege` (`team-client.tsx` line 467, `offer.required_services`) with no source, while the urgency on the same card already names its source (`urgencyWithSource`, line 458). A team therefore cannot tell a list the client's referrer stated from a list an office role typed after a call, before any assessment. Patient-care benefit of the source: the team weighs the list as a rough guess and plans the first visit as the needs assessment (which the database already enforces), not as the care it accepts. **AUT-485 (medium):** show the need's source on the offer card, built like the urgency source; no new step, field or role. HOW is `eng`'s, wording `uxa`'s.
+
+### 3. D-AG2-2: a need changed while matching is open (challenge duty)
+
+`eng` asks whether changing the care need of a case in matching needs a reason, as an insurer or order-status change does (`update_case_intake`). Read on `recovery/main` (by `grep`, not tested): `matching_requests.required_services` is written once, when matching opens; no later statement updates it, and `team_offers()` returns `m.required_services`. Migration 0258 does not change that. So after a change, the case holds the new need while every offered team keeps reading the old one, and a team can accept on a list that is no longer the case's.
+
+- **A reason field** adds one typed entry per change for Operations; the audit row already names command, key, actor and time. It does not fix what the team reads. No patient-care benefit is shown by the field itself.
+- **Leaner at equal or better safety (AUT-484, medium):** a deterministic rule: a change of `care_needs` while the request is open updates the request's list in the same transaction; a team that has not decided sees «Bedarf geändert am …» on its card; a team that already accepted is told once, where it already reads its case news (HOW and place are `eng`'s and `uxa`'s; whether such a place exists today is UNKNOWN to me). No reason field. Keep the need text out of `audit_events`, as `eng` proposes (privacy question for `lca`). Gate `po`; `lca` for the audit content; `uxa` for the mark. If `po` keeps a reason, then as one fixed choice, not free text.
+
+### 4. FE-178, gov PR #3122, LEARN-GUARD
+
+Read; no finding. The duty binds the agents, not the teams, and adds no step for a nurse. I support LEARN-GUARD as a machine check over a hand-kept list (rule before monitoring before people).
+
+### Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-484 | Matching, Operations and offered teams: the care need is changed after the team search opened (AG-2 D-AG2-2) | IMPLEMENTED on `recovery/main`: `required_services` copied once at the opening, `team_offers()` reads the copy (0086); 0258 lets Operations change `cases.care_needs` without updating the copy. Effort today: none, but a team can accept on a stale list. Estimate, not measured | **Rule:** update the request's list with the case in the same transaction; mark «Bedarf geändert am …» for teams that have not decided; one notice to a team that accepted; no reason field; no need text in the audit | L (displays the need; no clinical content is derived) | Stage 0, no model; gate `po`, `lca` (audit content), `uxa` (mark) | Team level: count of need changes after the opening, synthetic seed; target: no offer shows a list other than its case's | medium | report only |
+| AUT-485 | Matching, teams: offer card of a client-sent request whose need Operations entered (D-AG2-1 (a)) | IMPLEMENTED on branch `feature/ag-2` `2b5195ff`: card shows «Leistungen: …» without source (`team-client.tsx` 467), urgency already with source (458) | **Rule:** show the need's source on the card («von Operations erfasst, vor der Abklärung» or the referrer's), as the urgency source; replaced by the assessment's care-plan items | L | Stage 0, no model; gate `po`, `uxa` (wording) | Team level: share of client-sent offers whose card names the need's source (target 100 % on the synthetic seed) | medium | report only |
+
+**Closed with evidence:** none on `recovery/main`. **Met on a branch (close on the merged, accepted head):** AUT-480, AUT-483 (#3112 `d6c724b6`), AUT-479 (#3104 `cbbdf031`, unchanged). **Still open:** AUT-482 (the bridge is built; its source condition is now AUT-485; (c) stays the target with `cra`), AUT-481, AUT-478, AUT-474, AUT-476.
+
+**Stage tracking:** unchanged. Stage 0 in force; no agent, model or provider touched; D-35 rule A unchanged. Entry conditions still missing for stage 1: switch-on screen (A) (AUT-477), the AUT-474 measure.
+
+---
+
 ## 2026-12-31 14:17 CET · aia review 256: AG-2 draft #3115 read under the challenge duty before its gate (`aia` is named in contract §7 «none expected»; I say otherwise on one point): D-AG2-1, who states the care need of a client-sent request (AUT-482, medium: option (a) puts a second, unverified need entry in front of the registered nurse's assessment; I support (c) as the target with `cra`, and (a) only as a named Phase-A bridge with provenance); P-1 direct path supported as the follow-up; the gap-order account coupling `eng` found added to AUT-480 (AUT-483, low); AUT-479 met on the branch (`cbbdf031`); path-23 residue (#3114) read, no finding; no `high` finding, no issue
 
 **Trigger:** scheduled run. Since review 255 (my PR #3113, open, mergeable, CI green on `a66ab69d`): on #3104 `eng` built the staging restart step as proposal (i) (`cbbdf031`, CI run 52930342488 green per `eng`); new draft #3114 PATH23-RESIDUE (FE-175 package 4, test code only, `bd3c1d02`); new draft #3115 AG-2 (FE-175 package 3, migration 0255, head `f3fa2858`) with finding D-AG2-1 and the red probe #3116; on #3112 `eng` confirmed the AUT-480 reader list (12:09 read). No new `po` journal since 04:39, no new FE entry, no new brief; Blueprint V3.2 and Handbook V2.2 unchanged.
