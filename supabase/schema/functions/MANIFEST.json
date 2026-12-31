@@ -2371,6 +2371,27 @@
         "< 3 as suppressed",
         "x.closure_source is distinct from 'run' and x.closure_source is distinct from 'absence_end'"
       ]
+    },
+    {
+      "name": "private.matching_takes_case_provenance",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "new.urgency_source := coalesce(new.urgency_source, 'unknown')"
+      ]
+    },
+    {
+      "name": "public.team_offers",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "private.access_ended((select auth.uid()))",
+        "private.is_org_member(t.organization_id)",
+        "c.assigned_team_id is null",
+        "private.team_has_registered_nurse(t.id)",
+        "not private.first_refusal_open(m.id)",
+        "order by case m.urgency when 'hoch' then 0 when 'mittel' then 1 else 2 end, m.response_due_at nulls last, m.created_at;"
+      ]
     }
   ]
 }
