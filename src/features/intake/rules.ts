@@ -138,6 +138,11 @@ export type IntakeFacts = {
   access_notes?: string;
   /** J2 (offer fields): optional; shown to offered teams before acceptance. */
   expected_hours_per_week?: number;
+  /**
+   * AG-2 D-AG2-1 (a), migration 0258: the care need of a case that has none yet (a care request the client sent
+   * herself names no services). Same comma list as the phone referral; the database fills an empty need only.
+   */
+  care_needs?: string[];
 };
 
 const yesNo = (v: string): boolean | undefined => (v === "yes" ? true : v === "no" ? false : undefined);
@@ -160,6 +165,8 @@ export function factsFromForm(get: (name: string) => string): IntakeFacts {
   if (other !== undefined) facts.other_providers_active = other;
   const hours = Number.parseFloat(get("expected_hours_per_week").replace(",", "."));
   if (Number.isFinite(hours) && hours > 0) facts.expected_hours_per_week = Math.round(hours * 10) / 10;
+  const needs = parseServices(get("care_needs"));
+  if (needs.length > 0) facts.care_needs = needs;
   return facts;
 }
 

@@ -3453,17 +3453,25 @@ test("path 28: a household, a hospital ward and a home client each read their ow
   await expect(page.getByRole("form", { name: "Auftrag" }), "path 28: household form").toBeVisible();
   await expect(page.getByTestId("order-closed")).toHaveCount(0);
   await expect(page.getByRole("main"), "path 28: no home words for a household").not.toContainText("Dienstplan");
+  // AG-2 S6 (read-only on staging: nothing is sent, so no intake row is left in Testorganisation S): the household asks
+  // for care at home for herself only; the request for another person is locked (AG-Q2).
+  await expect(page.getByTestId("care-request"), "path 28 (AG-2): household care request section").toHaveAttribute("data-kind", "self");
+  await expect(page.getByTestId("care-request-locked"), "path 28 (AG-2): request for another person locked").toContainText("Für eine andere Person anfragen");
 
   await signInAs(page, who.hospital_ward);
   await gotoChecked(page, "/order");
   await expect(page.getByTestId("order-account"), "path 28: hospital ward account").toHaveAttribute("data-kind", "hospital_ward");
   await expect(page.getByTestId("order-closed"), "path 28: ordering closed for a hospital ward").toHaveAttribute("data-reason", "hospital_ward");
   await expect(page.getByRole("form", { name: "Auftrag" }), "path 28: no shift form for a hospital ward").toHaveCount(0);
+  // AG-2 S6: the hospital ward reports a discharge home (AG-Q5); acute and transitional care stays locked.
+  await expect(page.getByTestId("care-request"), "path 28 (AG-2): discharge section").toHaveAttribute("data-kind", "hospital_discharge");
+  await expect(page.getByTestId("care-request-locked"), "path 28 (AG-2): acute and transitional care locked").toContainText("Akut- und Übergangspflege");
 
   await signInAs(page, who.home);
   await gotoChecked(page, "/order");
   await expect(page.getByTestId("order-account"), "path 28: home account").toHaveAttribute("data-kind", "home");
   await expect(page.getByRole("form", { name: "Auftrag" }), "path 28: home form").toBeVisible();
+  await expect(page.getByTestId("care-request"), "path 28 (AG-2): a home client gets no care request path").toHaveCount(0);
   await gotoChecked(page, "/heim");
   await expect(page.getByTestId("heim-no-institution"), "path 28 (T-2): a home client who is not a home lead reads no /heim").toBeVisible();
   await expect(page.getByRole("main")).not.toContainText("Testheim Rhein");

@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
 // AG-2 S3 (contract docs/engineering/contract-drafts/AG-2.md; FE-175 (b), AG-Q1, AG-Q5) at 390 px. Synthetic local-only
-// accounts (supabase/seed.sql, AG-1 S5). Read-only: no spec here sends a request, so nothing is added to the database and
-// the spec is safe under `ci-repeat`; the write and every refusal are proven in pgTAP 265.
+// accounts (supabase/seed.sql, AG-1 S5). The first three cases are read-only; the last one sends one request (see its
+// comment). The write and every refusal are proven in pgTAP 265, the conversion with a stated care need in pgTAP 267.
 const PASSWORD = "navora-local-only";
 
 async function signIn(page: Page, email: string) {
@@ -50,4 +50,40 @@ test("a home client gets no care request path", async ({ page }) => {
   await signIn(page, "heimkundebs.test@navora.test");
   await expect(page.getByTestId("order-account")).toHaveAttribute("data-kind", "home");
   await expect(page.getByTestId("care-request")).toHaveCount(0);
+});
+
+// AG-2 S4 and D-AG2-1 (a) (FE-175 (c), built as proposed): the one writing case of this file. A household client sends a
+// request; she reads it in her own list; Operations of Testorganisation S reads it on /intake with its source in words
+// and, because it names no services, the form asks for the care need (the conversion with a stated need is proven in
+// pgTAP 267, so this case does not convert). It leaves one open intake row in organisation S per run, found only by its
+// own source line; no other spec counts the open requests of organisation S (checked 2026-12-31: intake.spec.ts uses
+// organisation A, durchgang-ambulant and team2-absence-release find their own requests by name).
+test("a household client sends a care request; Operations reads its source and is asked for the care need", async ({ page }) => {
+  await signIn(page, "privatbs.test@navora.test");
+  const section = page.getByTestId("care-request");
+  const before = await page.getByTestId("care-request-row").count();
+  await page.getByTestId("care-request-for-self").check();
+  await page.getByTestId("care-request-postcode").selectOption("4051");
+  const start = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
+  await page.getByTestId("care-request-start").fill(start);
+  await page.getByTestId("care-request-urgency").selectOption("mittel");
+  await page.getByTestId("care-request-send").click();
+  await expect(section.getByTestId("care-request-sent")).toHaveText("Anfrage gesendet.");
+  await expect(page.getByTestId("care-request-row")).toHaveCount(before + 1);
+
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await page.getByLabel("E-Mail").fill("opsbs.test@navora.test");
+  await page.getByLabel("Passwort").fill(PASSWORD);
+  await page.getByRole("button", { name: "Anmelden" }).click();
+  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+  await page.goto("/intake");
+  const card = page.getByRole("article", { name: "Anfrage Pflege zu Hause angefragt (Privatperson, selbst)" })
+    .filter({ hasText: "Haushalt Muster (synthetisch) · Privatperson, selbst" }).last();
+  await expect(card).toBeVisible();
+  await expect(card).not.toContainText("Leistungen:");
+  await card.getByRole("button", { name: "Prüfen und in Fall überführen" }).click();
+  await expect(card.getByTestId("care-need-missing")).toHaveText("Noch kein Pflegebedarf erfasst. Ohne Bedarf startet keine Teamsuche.");
+  await expect(card.getByLabel("Pflegebedarf (Leistungen)")).toBeVisible();
+  await card.getByRole("button", { name: "Abbrechen" }).click();
 });

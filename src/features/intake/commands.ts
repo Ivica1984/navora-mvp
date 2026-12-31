@@ -55,6 +55,8 @@ const factsSchema = z
     // DOOR1-12 (migration 0080): never a door or key-safe code; the database refuses it again for every writer.
     access_notes: z.string().trim().max(500).refine((v) => !looksLikeCode(v), { message: CODE_REFUSED }),
     expected_hours_per_week: z.number().positive().max(168),
+    // AG-2 D-AG2-1 (a), migration 0258: fills an empty care need only (the database refuses an overwrite).
+    care_needs: z.array(z.string().trim().min(1).max(80)).min(1).max(20),
   })
   .partial()
   .strict();

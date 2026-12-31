@@ -71,3 +71,15 @@ describe("intake facts (J1, PO brief)", () => {
     expect(urgencyWithSource("mittel", "unknown")).toBe("Dringlichkeit: mittel (Quelle nicht erfasst)");
   });
 });
+
+describe("AG-2 D-AG2-1 (a): the care need as an intake fact", () => {
+  const form = (values: Record<string, string>) => (k: string) => values[k] ?? "";
+  it("an empty need field adds no fact, so an update never sends one", () => {
+    expect(factsFromForm(form({ care_needs: "  " })).care_needs).toBeUndefined();
+    expect("care_needs" in factsFromForm(form({}))).toBe(false);
+  });
+  it("a comma list becomes trimmed entries without duplicates, as the phone referral's services", () => {
+    expect(factsFromForm(form({ care_needs: " Grundpflege, Hauswirtschaft;Grundpflege\nBegleitung " })).care_needs)
+      .toEqual(["Grundpflege", "Hauswirtschaft", "Begleitung"]);
+  });
+});

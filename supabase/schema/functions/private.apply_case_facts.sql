@@ -11,11 +11,12 @@ AS $function$
 declare
   f jsonb := coalesce(p_facts, '{}'::jsonb);
   unknown text;
+  needs text[];
 begin
   select k into unknown from jsonb_object_keys(f) k
   where k not in ('residence_municipality','residence_canton','insurer_name','insurance_type','medical_order_status',
                   'medical_order_valid_until','gp_named','other_providers_active','requested_start','language_notes','access_notes',
-                  'expected_hours_per_week')
+                  'expected_hours_per_week','care_needs')
   limit 1;
   if unknown is not null then
     raise exception 'unknown intake field %', unknown using errcode = '22023';
@@ -23,6 +24,26 @@ begin
   if (f ? 'requested_start') and (f ->> 'requested_start') is not null
      and ((f ->> 'requested_start')::date < (private.at_zurich(private.now()))::date - 30 or (f ->> 'requested_start')::date > (private.at_zurich(private.now()))::date + 366) then
     raise exception 'requested start out of range' using errcode = '22023';
+  end if;
+
+  -- AG-2 D-AG2-1 option (a) (FE-175 (c), built as proposed for the `po` release): the intake role states the care need
+  -- of a case that has none yet (a client-sent request carries no services, the client chooses no care content), from
+  -- the same comma list the phone referral uses. Only to fill an empty need: a recorded need is never overwritten here.
+  -- 1–20 entries of 1–80 characters, trimmed, duplicates dropped; anything else is refused as an invalid value.
+  if f ? 'care_needs' then
+    if jsonb_typeof(f -> 'care_needs') <> 'array' then
+      raise exception 'invalid intake value' using errcode = '22023';
+    end if;
+    select array_agg(distinct btrim(v) order by btrim(v)) into needs
+      from jsonb_array_elements_text(f -> 'care_needs') v where btrim(v) <> '';
+    if needs is null or cardinality(needs) > 20
+       or exists (select 1 from unnest(needs) n where char_length(n) > 80) then
+      raise exception 'invalid intake value' using errcode = '22023';
+    end if;
+    if exists (select 1 from public.cases c where c.id = p_case_id
+               and c.care_needs is not null and cardinality(c.care_needs) > 0) then
+      raise exception 'care need already recorded' using errcode = '22023';
+    end if;
   end if;
 
   update public.cases c set
@@ -37,7 +58,8 @@ begin
     requested_start           = case when f ? 'requested_start' then nullif(f ->> 'requested_start', '')::date else c.requested_start end,
     language_notes            = case when f ? 'language_notes' then nullif(btrim(f ->> 'language_notes'), '') else c.language_notes end,
     access_notes              = case when f ? 'access_notes' then nullif(btrim(f ->> 'access_notes'), '') else c.access_notes end,
-    expected_hours_per_week   = case when f ? 'expected_hours_per_week' then nullif(f ->> 'expected_hours_per_week', '')::numeric else c.expected_hours_per_week end
+    expected_hours_per_week   = case when f ? 'expected_hours_per_week' then nullif(f ->> 'expected_hours_per_week', '')::numeric else c.expected_hours_per_week end,
+    care_needs                = case when f ? 'care_needs' then needs else c.care_needs end
   where c.id = p_case_id;
 exception
   when invalid_text_representation or datetime_field_overflow or invalid_datetime_format then

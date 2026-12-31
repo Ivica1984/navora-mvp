@@ -340,7 +340,7 @@ export function RequestCard({ request, linkable }: { request: OpenPartnerRequest
               </label>
             </div>
           )}
-          <FactsFields />
+          <FactsFields askNeed={!request.requested_services || request.requested_services.length === 0} />
           <label className="flex items-start gap-2 text-sm">
             <input name="consent" type="checkbox" required className="mt-1 size-5 shrink-0" />
             <span>
@@ -367,13 +367,25 @@ export function RequestCard({ request, linkable }: { request: OpenPartnerRequest
   );
 }
 
-function FactsFields({ initial }: { initial?: Partial<IntakeCase> }) {
+function FactsFields({ initial, askNeed = false }: { initial?: Partial<IntakeCase>; askNeed?: boolean }) {
   const helpId = useId();
+  const needHelpId = useId();
   const sel = "min-h-11 w-full min-w-0 rounded-lg border border-stone-300 bg-white px-2";
   const yn = (v: boolean | null | undefined) => (v === true ? "yes" : v === false ? "no" : "");
   return (
     <fieldset className="grid gap-2 rounded-xl border border-stone-200 bg-white p-3">
       <legend className="px-1 text-sm font-bold">Angaben für Versorgung und Finanzierung</legend>
+      {/* AG-2 D-AG2-1 (a): only where no care need is recorded yet (a care request the client sent herself names no
+          services). The database fills an empty need only; wording for `uxa` at the release. */}
+      {askNeed && (
+        <label className="grid gap-1 text-sm">
+          <span className="font-semibold">Pflegebedarf (Leistungen)</span>
+          <input name="care_needs" maxLength={1000} className={sel} placeholder="Grundpflege, Hauswirtschaft" aria-describedby={needHelpId} />
+          <span id={needHelpId} data-testid="care-need-missing" className="text-xs text-secondary">
+            Noch kein Pflegebedarf erfasst. Ohne Bedarf startet keine Teamsuche.
+          </span>
+        </label>
+      )}
       <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-2">
         <label className="grid gap-1 text-sm">
           <span className="font-semibold">Wohngemeinde</span>
@@ -549,7 +561,7 @@ function IntakeCaseCard({ intakeCase, alertCategories }: { intakeCase: IntakeCas
         </button>
       ) : (
         <form action={save} aria-label="Angaben ergänzen" className="mt-3 grid gap-2">
-          <FactsFields initial={intakeCase} />
+          <FactsFields initial={intakeCase} askNeed={!intakeCase.care_needs || intakeCase.care_needs.length === 0} />
           <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-2">
             <button type="submit" disabled={pending} className="min-h-11 rounded-xl bg-emerald-800 font-bold text-white disabled:opacity-60">
               {pending ? "Wird gespeichert …" : "Speichern und prüfen"}
