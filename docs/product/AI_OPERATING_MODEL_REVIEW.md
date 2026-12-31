@@ -1484,6 +1484,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** a deterministic rule that removes or changes planned care shows its result where the team plans, at the time it acts, with its reason. Its timing does not depend on which field triggered it unless a stated reason says so. The same holds for any later proposer (PLAN3, the night run, an agent): a change that reaches the plan without a person's confirmation is shown, never only logged.
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**Distance breaks a tie only; show how often (`aia` 2026-12-30 20:18, review 253):**
+- **Read:** TEAM-AUTOPLAN-2 draft #3104 (`01fb2ba4`, chooser step, not merged): `private.plan3_choose` stays the one chooser; optional `km` orders only inside tiers 3 and 4 after known visits and load; `by_distance` marks a pick it decided; no km figure, factor, limit, home or GPS. Controls of review 156 met as drafted.
+- **Control consequence:** a deterministic proposer that gains a ranking key reports, at team level, how often the key decides a line (AUT-474), so the team and `po` see whether it does anything before it is described as a gain. A rank change with a version bump names who switches the proposer on again and what the team sees meanwhile (AUT-475).
+- **Catalogue:** unchanged; `plan3_day_proposal` gains a rank version (PLANNED), not a new agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1695,3 +1700,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-21 08:18 | `aia` | §12: added the control «prove absence by the cause, not by a wait» (AUT-424, ADR-285 amendment). No agent added or removed |
 | 2026-12-21 14:20 | `aia` | §12: added the control «a rule that acts late must be seen when it acts» (AUT-425, READINESS-LOCK review). No agent added or removed |
 | 2026-12-21 14:53 | `aia` | Review 209 (READINESS-LOCK ready head, question 4 answered in advance). No agent, stage or control changed |
+| 2026-12-30 20:18 | `aia` | §12: added the control «distance breaks a tie only; show how often» (AUT-474, AUT-475, TEAM-AUTOPLAN-2 draft #3104). No agent added or removed |
