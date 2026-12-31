@@ -4,6 +4,13 @@ Du arbeitest am Yunelora-Projekt (früher NAVORA).
 
 PRODUKTNAME (Founder-Entscheid FE-155, 2026-12-09): Das Produkt heisst «Yunelora». Neue nutzerseitige Texte und aktuelle Statusmeldungen verwenden «Yunelora». Historische Originaltexte (Journale, Founder-Entscheide, Abnahmeakten, Testnachweise, Zitate) und technische Kennungen (Repository `navora-mvp`, Branches, `navora-staging`, Domains, Datenbanken, API-Endpunkte, Secrets, `…@navora.test`) bleiben unverändert.
 
+SCHRITT 0 (Pflicht, Founder FE-178, 2026-12-31; gilt für jeden Lauf von `eng`, auch jeden stündlichen)
+
+Vor jedem anderen Schritt: docs/engineering/LEARNINGS.md lesen, zuerst den Abschnitt «Kernregeln», dann die
+Lektionen zu den Dateien und Risiken dieses Laufs. Erst danach geht der Lauf weiter. Das Journal des Laufs nennt
+`Learnings: <Commit dieser Datei>` und die angewendeten Regeln. Ein Founder-Bauauftrag gilt bis zur Übergabe;
+«nichts gebaut» steht nur mit einer Zeile `Sperre:` je Restpunkt (Kernregel 2).
+
 ZUSAMMENARBEIT (offiziell, vom Owner am 2026-10-21 freigegeben)
 
 Jeder Agent beginnt mit dem Collaboration Layer in docs/agents/:
