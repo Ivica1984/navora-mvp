@@ -98,8 +98,10 @@ begin
       -- release, when it was open: the absence run, the night or a member run) are closed in this transaction; the team
       -- never sees a line it cannot confirm. Decided lines stay; nothing is deleted. closed_by_proposal_id holds the
       -- absence group (no proposal closed them); these closures are not team requests or corrections (AUT-345).
-      insert into public.day_plan_line_closures (suggestion_id, organization_id, team_id, plan_date, closed_by_proposal_id)
-      select dl.suggestion_id, dl.organization_id, dl.team_id, dl.plan_date, a.absence_group
+      -- TEAM-AUTOPLAN-2 W5 (AUT-352): recorded as closed because the absence ended, never as a team request.
+      insert into public.day_plan_line_closures (suggestion_id, organization_id, team_id, plan_date, closed_by_proposal_id,
+                                                 closure_source)
+      select dl.suggestion_id, dl.organization_id, dl.team_id, dl.plan_date, a.absence_group, 'absence_end'
       from public.day_plan_lines dl
       where dl.visit_id = v.id and dl.team_id = v.team_id
         and not exists (select 1 from public.ai_confirmations c where c.suggestion_id = dl.suggestion_id)

@@ -254,7 +254,8 @@
         "private.qual_may_perform_in(x.id, g.team_id, g.user_id) /* QUAL1-10 */",
         "/* ADM2-11 */",
         "from public.team_day_proposal_settings t",
-        "on conflict (suggestion_id) do nothing"
+        "on conflict (suggestion_id) do nothing",
+        "a.absence_group, 'absence_end'"
       ]
     },
     {
@@ -1287,7 +1288,9 @@
         "'held_by_take', hb",
         "dl.suggestion_id <> all (kept)",
         "and dl.include_assigned = p_include_assigned",
-        "dl.decided_by_distance is not distinct from l.decided_by_distance"
+        "dl.decided_by_distance is not distinct from l.decided_by_distance",
+        "plan_date, pid, 'run'",
+        "plan_date, pid, 'request'"
       ]
     },
     {
@@ -2323,6 +2326,18 @@
         "private.is_org_member(dl.organization_id) and private.is_team_member(dl.team_id)",
         "day_plan_line_closures",
         "dl.decided_by_distance is true and not s.not_found"
+      ]
+    },
+    {
+      "name": "public.plan3_team_measures",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "not private.access_ended((select auth.uid()))",
+        "private.is_org_member(t.organization_id)",
+        "(private.is_team_member(t.id) or private.is_coordinator(t.organization_id))",
+        "< 3 as suppressed",
+        "x.closure_source is distinct from 'run' and x.closure_source is distinct from 'absence_end'"
       ]
     }
   ]

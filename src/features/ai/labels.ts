@@ -336,6 +336,12 @@ export type PlanTeamMeasure = {
   /** PLAN3-15 (0116, ADR-157): requests that closed earlier undecided lines, and the lines closed. Not decisions. */
   requests_closing?: number;
   lines_closed?: number;
+  /**
+   * TEAM-AUTOPLAN-2 W5 (0252, `aia` AUT-345, AUT-352): lines closed by a run (night, «Woche jetzt vorschlagen», proposal
+   * after an absence) and lines closed because an absence ended. Counted apart; never a request, never a decision.
+   */
+  run_lines_closed?: number;
+  absence_end_lines_closed?: number;
 };
 
 /** PLAN3-7: the text for a value hidden by the three-person rule (AIG1-7 confirmers, AN1 performers). */
@@ -384,6 +390,19 @@ function replacedCell(m: PlanTeamMeasure): { key: string; label: string; value: 
   return [{ key: "replaced", label: "Neu angefragt (frühere offene Zeilen ersetzt)", value }];
 }
 
+/**
+ * TEAM-AUTOPLAN-2 W5: lines closed without a member's request, apart from «Neu angefragt». No cell for a row without
+ * the 0252 columns. Wording Engineering's, open for `uxa`.
+ */
+function closedWithoutRequestCell(m: PlanTeamMeasure): { key: string; label: string; value: string }[] {
+  if (m.run_lines_closed === undefined || m.absence_end_lines_closed === undefined) return [];
+  const run = m.run_lines_closed;
+  const end = m.absence_end_lines_closed;
+  const lines = (n: number) => `${n} ${n === 1 ? "Zeile" : "Zeilen"}`;
+  const value = run === 0 && end === 0 ? "keine" : `Vorschlagslauf ${lines(run)} · Abwesenheit beendet ${lines(end)}`;
+  return [{ key: "closed_without_request", label: "Ohne Anfrage geschlossen", value }];
+}
+
 /** PLAN3-7: the cells of one team's month in a fixed order (labels are Engineering's, open for `uxa`). */
 export function planTeamMeasureCells(m: PlanTeamMeasure): { key: string; label: string; value: string }[] {
   const hidden = m.proposal_suppressed;
@@ -398,6 +417,7 @@ export function planTeamMeasureCells(m: PlanTeamMeasure): { key: string; label: 
     { key: "corrected", label: "Geändert (Gegenmass)", value: or(formatShare(m.corrected_share)) },
     { key: "rejected", label: "Abgelehnt", value: or(formatShare(m.rejected_share)) }, // CGR-140 (ADR-153)
     ...replacedCell(m),
+    ...closedWithoutRequestCell(m),
     {
       key: "actions",
       label: "Bestätigungen pro Tagesvorschlag",

@@ -110,8 +110,10 @@ begin
   if p_mode = 'night' then
     -- AUT-322: close only the undecided lines of still-open visits that this run did not keep and did not write.
     -- Decided lines are never closed; nothing is deleted; care_visits is not written.
-    insert into public.day_plan_line_closures (suggestion_id, organization_id, team_id, plan_date, closed_by_proposal_id)
-    select dl.suggestion_id, dl.organization_id, dl.team_id, dl.plan_date, pid
+    -- TEAM-AUTOPLAN-2 W5 (AUT-345): a run's closures are recorded as such, never as a team request.
+    insert into public.day_plan_line_closures (suggestion_id, organization_id, team_id, plan_date, closed_by_proposal_id,
+                                               closure_source)
+    select dl.suggestion_id, dl.organization_id, dl.team_id, dl.plan_date, pid, 'run'
     from public.day_plan_lines dl
     join public.care_visits v on v.id = dl.visit_id
     where dl.team_id = p_team_id and dl.plan_date = p_date and dl.proposal_id <> pid
@@ -145,8 +147,10 @@ begin
   end if;
   -- PLAN3-15: the earlier proposals' undecided lines of still-open visits are closed with their own outcome. Decided
   -- lines (confirmed, corrected, rejected, not_found) are never closed; nothing is deleted; care_visits is not written.
-  insert into public.day_plan_line_closures (suggestion_id, organization_id, team_id, plan_date, closed_by_proposal_id)
-  select dl.suggestion_id, dl.organization_id, dl.team_id, dl.plan_date, pid
+  -- TEAM-AUTOPLAN-2 W5: recorded as a member's fresh request (the one closure plan3_team_measures counts as a request).
+  insert into public.day_plan_line_closures (suggestion_id, organization_id, team_id, plan_date, closed_by_proposal_id,
+                                             closure_source)
+  select dl.suggestion_id, dl.organization_id, dl.team_id, dl.plan_date, pid, 'request'
   from public.day_plan_lines dl
   join public.care_visits v on v.id = dl.visit_id
   where dl.team_id = p_team_id and dl.plan_date = p_date and dl.proposal_id <> pid
