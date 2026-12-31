@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(16);
+select plan(19);
 
 create function pg_temp.act_as(uid text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
@@ -49,6 +49,15 @@ begin
                                              closure_source)
   select dl.suggestion_id, dl.organization_id, dl.team_id, dl.plan_date, gen_random_uuid(), 'member'
   from public.day_plan_lines dl where dl.team_id = pg_temp.team() limit 1;
+  return 'none';
+exception when others then
+  return sqlstate;
+end $$;
+-- W5-F1 (migration 0254): a closure without a source is refused (fail closed), never counted as a request.
+create function pg_temp.null_source() returns text language plpgsql as $$
+begin
+  insert into public.day_plan_line_closures (suggestion_id, organization_id, team_id, plan_date, closed_by_proposal_id)
+  select pg_temp.open_line(0), '00000000-0000-4000-b000-000000000018', pg_temp.team(), pg_temp.d(), gen_random_uuid();
   return 'none';
 exception when others then
   return sqlstate;
@@ -105,8 +114,24 @@ select is(pg_temp.by_source(), jsonb_build_object('request', 5, 'run', (select (
 -- An absence end (change_absence R5; its own path is pgTAP 226) and a pre-0252 row, written directly as fixtures ----------
 insert into public.day_plan_line_closures (suggestion_id, organization_id, team_id, plan_date, closed_by_proposal_id, closure_source)
 select pg_temp.open_line(0), '00000000-0000-4000-b000-000000000018', pg_temp.team(), pg_temp.d(), gen_random_uuid(), 'absence_end';
+-- W5-F1 (0254): from now on a closure without a source fails closed. The constraint is NOT VALID on purpose: the
+-- closures recorded before 0252 keep their null. The pre-0252 row below can only be written with the guard lifted, so
+-- it is lifted inside this test transaction (rolled back at the end) and put back exactly as the migration defined it.
+create temp table guard as
+  select c.conname::text as name, pg_get_constraintdef(c.oid) as def, c.convalidated as validated
+  from pg_constraint c
+  where c.conrelid = 'public.day_plan_line_closures'::regclass and c.conname = 'day_plan_line_closures_closure_source_required';
+select is((select (def, validated)::text from guard), '("CHECK ((closure_source IS NOT NULL)) NOT VALID",f)',
+  'W5-F1: closure_source is required for new closures (check constraint, NOT VALID: old rows are not re-checked)');
+select is(pg_temp.null_source(), '23514', 'W5-F1: a closure written without a source is refused (check violation)');
+alter table public.day_plan_line_closures drop constraint day_plan_line_closures_closure_source_required;
 insert into public.day_plan_line_closures (suggestion_id, organization_id, team_id, plan_date, closed_by_proposal_id)
 select pg_temp.open_line(0), '00000000-0000-4000-b000-000000000018', pg_temp.team(), pg_temp.d(), gen_random_uuid();
+do $$ begin
+  execute format('alter table public.day_plan_line_closures add constraint %I %s', (select name from guard), (select def from guard));
+end $$;
+select is(pg_temp.null_source(), '23514',
+  'W5-F1: the guard goes back on over a closure without a source (the staging state: pre-0252 rows) and refuses again');
 select is(pg_temp.by_source(), jsonb_build_object('request', 5, 'run', (select (r ->> 'closed')::int from run1),
                                                   'absence_end', 1, 'null', 1),
   'fixture: one absence-end closure and one closure without a source (as recorded before 0252)');

@@ -105,8 +105,9 @@ end $$;
 -- run writes day +1 again and then fails on day +2.
 create temp table before_fault as select count(*)::int n from public.day_plan_lines where team_id = pg_temp.team();
 create trigger zz_r4_fault before insert on public.day_plan_lines for each row execute function pg_temp.fault();
-insert into public.day_plan_line_closures (suggestion_id, organization_id, team_id, plan_date, closed_by_proposal_id)
-select dl.suggestion_id, dl.organization_id, dl.team_id, dl.plan_date, gen_random_uuid() from public.day_plan_lines dl
+insert into public.day_plan_line_closures (suggestion_id, organization_id, team_id, plan_date, closed_by_proposal_id,
+                                           closure_source)   -- W5-F1 (0254): every closure names its source
+select dl.suggestion_id, dl.organization_id, dl.team_id, dl.plan_date, gen_random_uuid(), 'request' from public.day_plan_lines dl
 where dl.team_id = pg_temp.team() and dl.plan_date in (pg_temp.today() + 1, pg_temp.today() + 2);
 select is(pg_temp.run(pg_temp.team()) ->> 'result', 'failed', 'R4: a fault on day +2 → failed');
 select is((select (r.failed_step, r.failed_sqlstate, r.days, r.lines_written)::text from pg_temp.newest(pg_temp.team()) r),
