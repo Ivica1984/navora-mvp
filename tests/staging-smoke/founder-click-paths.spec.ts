@@ -6,6 +6,7 @@ import { MOVE_LEAVES_PATH } from "@/features/visits/move-leaves-read";
 import { SIGNALS_READ_PATH, SIGNAL_RUN_STATE_PATH } from "@/features/signals/signal-reads";
 import { TEAM_OFFERS_HEADING } from "@/features/field/todo";
 import { formatDayLabel } from "@/features/field/rules";
+import { DAY_PLAN_BY_DISTANCE } from "@/features/planning/day-plan-labels";
 import { REFERENCE_NOT_VALIDATED } from "@/features/billing/rules";
 import { TAKE_HEADING } from "@/features/field/heading";
 import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
@@ -2485,6 +2486,9 @@ test("path 24: the care assistant's absence releases her visit into «Offen im T
 // clean-up logs a count, never a name (R2); no free day fails «residue not cleaned» (R3); no assertion changes (R4).
 // Writes only through the app (as path 23's clean-up), audited like every closure. Test code only.
 
+/** TEAM-AUTOPLAN-2 (0253): path 25's case gets this listed Basel-Stadt postcode at intake (synthetic). */
+const PATH25_POSTCODE = "4052";
+
 /** R1: the case of the running path 25 or 26 that the path has not closed itself yet. */
 const ownCases: OwnCases = new Map();
 
@@ -2666,6 +2670,8 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   await request.getByLabel("Verordnung gültig bis").fill(zurichDay(Date.now(), 90));
   await request.getByLabel("Gewünschter Beginn").fill(today);
   await request.getByLabel("Erwartete Stunden pro Woche").fill("2");
+  // TEAM-AUTOPLAN-2 (0253, founder 2026-12-31): the service postcode is chosen from the list (Basel-Stadt, synthetic).
+  await request.getByTestId("intake-postcode").selectOption(PATH25_POSTCODE);
   await request.getByRole("checkbox").check();
   await clickAndSettle(page, request.getByRole("button", { name: "Fall eröffnen" }), "open case");
   await expect(request, "path 25: the referral became a case").toHaveCount(0);
@@ -2691,6 +2697,10 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan assessment");
   await guardedStored(page, "path 25 plan assessment", async () => (await plan.count()) === 0, plan.getByTestId("command-error"));
   await expect(plan, "path 25: the assessment visit is saved").toHaveCount(0);
+  // TEAM-AUTOPLAN-2 (0253): the postcode chosen at intake reached the case: her /field card names it (no street yet).
+  await gotoChecked(page, "/field");
+  await expect(page.getByRole("article", { name: new RegExp(`${assessment.from} – ${assessment.to}, ${client}`) }),
+    "path 25 (TEAM-AUTOPLAN-2): the case postcode from intake is on her /field card").toContainText(`${PATH25_POSTCODE} · `);
   await path23Visit(page, assessment, client, CORRECTION_BACK.assessment, "Abklärungsbesuch", "Bericht abgeschlossen", 25);
 
   // ── The care visit on day +2, for the team, nobody responsible (the line the week proposal is for). ───────────────
@@ -2735,6 +2745,9 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   const line = page.getByTestId("day-plan-line").filter({ hasText: `${slot.from}–${slot.to}` }).filter({ hasText: last });
   await dayPlanReasonLog(page, 25, slot, last, openBefore); // (c) AUT-438: why, before the assertion; no names
   await expect(line, "path 25: the visit has one proposed line").toHaveCount(1);
+  // TEAM-AUTOPLAN-2 (P-5): a synthetic distance is never shown as a figure; whether it decided this line is logged.
+  await expect(line, "path 25 (TEAM-AUTOPLAN-2): no km figure on the line").not.toContainText(/\d\s*km\b/i);
+  console.log(`[smoke-note] path 25: distance sentence ${(await line.getByText(DAY_PLAN_BY_DISTANCE).count()) > 0 ? "shown" : "not shown"} on the line (TEAM-AUTOPLAN-2; shown only on an exact tie)`);
   await expect(line.getByTestId("day-plan-qual-label"), "path 25: someone is proposed (not «kein Vorschlag»)")
     .toHaveText("Qualifikation geprüft nach Kategorie, nicht nach Tätigkeit");
   await clickAndSettle(page, line.getByRole("button", { name: "Bestätigen", exact: true }), "confirm line");
