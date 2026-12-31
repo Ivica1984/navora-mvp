@@ -3,7 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 // AG-1 S1, S2, S4 (contract docs/engineering/contract-drafts/AG-1.md; FE-175 (b); T-1, T-3, T-5, T-7) at 390 px.
 // Synthetic local-only accounts (supabase/seed.sql, AG-1 S5): privatbs.test (household), spitalbs.test (hospital
 // ward), heimkundebs.test (home client, not a home lead), zweikontenbs.test (two client accounts). Read-only: no spec
-// here sends an order, so nothing is added to the database and the spec is safe under `ci-repeat`.
+// here sends an order, so nothing is added to the database and the spec is safe under `ci-repeat`. heim60.test (home
+// lead, no client membership) is read only for the T-2 negative.
 const PASSWORD = "navora-local-only";
 const HAUSHALT_ZWEI = "00000000-0000-4000-a000-00000000a124";
 const HEIM_ZWEI = "00000000-0000-4000-a000-00000000a125";
@@ -77,4 +78,22 @@ test("negative (T-2, T-5): a home client who is not a home lead reads no /heim d
   await page.goto("/heim");
   await expect(page.getByTestId("heim-no-institution")).toBeVisible();
   await expect(page.getByRole("main")).not.toContainText("Testheim Rhein");
+});
+
+test("negative (T-2): a home lead without a client membership reads no client account, order or invoice", async ({ page }) => {
+  // heim60.test (seed, HD-3a): lead of «Testheim Sechzig (synthetisch)», no client membership (pgTAP 264). Read-only.
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto("/login");
+  await page.getByLabel("E-Mail").fill("heim60.test@navora.test");
+  await page.getByLabel("Passwort").fill(PASSWORD);
+  await page.getByRole("button", { name: "Anmelden" }).click();
+  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+  await page.goto("/order");
+  await expect(page.getByTestId("order-no-account")).toHaveText("Ihr Zugang ist keinem Auftraggeber-Konto zugeordnet.");
+  await expect(page.getByRole("form", { name: "Auftrag" })).toHaveCount(0);
+  await expect(page.getByTestId("client-orders")).toHaveCount(0);
+  await expect(page.getByTestId("client-invoices")).toHaveCount(0);
+  await page.goto(`/order?konto=${HAUSHALT_MUSTER}`);
+  await expect(page.getByRole("main")).not.toContainText("Haushalt Muster");
+  await expect(page.getByRole("form", { name: "Auftrag" })).toHaveCount(0);
 });
