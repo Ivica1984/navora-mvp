@@ -62,7 +62,7 @@ export default function CareRequestForm({ accountId, kind, today, postcodes }: {
   }
 
   return (
-    <form className="grid gap-3" data-testid="care-request-form" aria-label={kind === "self" ? "Pflegeanfrage" : "Austrittsmeldung"} onSubmit={(e) => { e.preventDefault(); if (ready && !pending) send(); }}>
+    <form method="post" className="grid gap-3" data-testid="care-request-form" aria-label={kind === "self" ? "Pflegeanfrage" : "Austrittsmeldung"} onSubmit={(e) => { e.preventDefault(); if (ready && !pending) send(); }}>
       {kind === "self" && (
         <label className="flex min-h-11 items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1 h-5 w-5" checked={forSelf} data-testid="care-request-for-self"
