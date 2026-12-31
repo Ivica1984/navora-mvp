@@ -38,13 +38,23 @@ const REFUSALS: Readonly<Record<string, string>> = {
  */
 export const DAY_PLAN_REFUSAL_CODES: readonly string[] = Object.keys(REFUSALS);
 
+/**
+ * TEAM-AUTOPLAN-2 (FE-175, contract W3): added to the reason when `day_plan.decided_by_distance` is true, i.e. the
+ * synthetic distance from her previous visit of the day broke a tie between equal colleagues. Words only, never a
+ * figure. Engineering's text, open for `uxa` (contract §8, also whether it shows in Phase A).
+ */
+export const DAY_PLAN_BY_DISTANCE = "vorheriger Einsatz liegt näher";
+
 /** The stated reason of a proposed line, or null for a code the database does not return. */
-export function lineReasonText(reason: string, knownVisits: number | null): string | null {
+export function lineReasonText(reason: string, knownVisits: number | null, byDistance = false): string | null {
   const text = DAY_PLAN_REASONS[reason];
   if (!text) return null;
-  if (reason !== "knows_client") return text;
   const n = knownVisits ?? 0;
-  return `${text} (${n} ${n === 1 ? "Besuch" : "Besuche"})`;
+  const base = reason === "knows_client" ? `${text} (${n} ${n === 1 ? "Besuch" : "Besuche"})` : text;
+  // Only the two tiers where distance may decide (plan3_choose): a primary nurse or deputy line never carries it.
+  return byDistance === true && (reason === "knows_client" || reason === "free_capacity")
+    ? `${base} · ${DAY_PLAN_BY_DISTANCE}`
+    : base;
 }
 
 /** "kein Vorschlag" with the limit the closest member failed. */

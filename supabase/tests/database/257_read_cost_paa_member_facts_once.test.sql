@@ -205,10 +205,12 @@ create function pg_temp.old_rows(p_day int, p_incl boolean) returns jsonb langua
   select coalesce(jsonb_agg(to_jsonb(l) order by o), '[]')
   from private.plan3_lines_paa_before(pg_temp.team(), pg_temp.t() + p_day, p_incl) with ordinality l(visit_id, case_id,
        member_id, reason, known_visits, not_found_reason, assigned_before, o) $$;
+-- TEAM-AUTOPLAN-2 (0251): plan3_lines gained decided_by_distance after the frozen copy; it is named here so that the
+-- ordinality stays `o`, and left out of the row compared with the frozen copy (which has no such column).
 create function pg_temp.new_rows(p_day int, p_incl boolean) returns jsonb language sql as $$
-  select coalesce(jsonb_agg(to_jsonb(l) order by o), '[]')
+  select coalesce(jsonb_agg(to_jsonb(l) - 'decided_by_distance' order by o), '[]')
   from private.plan3_lines(pg_temp.team(), pg_temp.t() + p_day, p_incl) with ordinality l(visit_id, case_id,
-       member_id, reason, known_visits, not_found_reason, assigned_before, o) $$;
+       member_id, reason, known_visits, not_found_reason, assigned_before, decided_by_distance, o) $$;
 create temp table eq (d int, incl boolean, old_rows jsonb, new_rows jsonb, old_ms numeric, new_ms numeric);
 create function pg_temp.compare(p_day int, p_incl boolean) returns void language plpgsql as $$
 declare a timestamptz; o jsonb; n jsonb; om numeric;

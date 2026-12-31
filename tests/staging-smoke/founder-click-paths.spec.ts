@@ -6,6 +6,7 @@ import { MOVE_LEAVES_PATH } from "@/features/visits/move-leaves-read";
 import { SIGNALS_READ_PATH, SIGNAL_RUN_STATE_PATH } from "@/features/signals/signal-reads";
 import { TEAM_OFFERS_HEADING } from "@/features/field/todo";
 import { formatDayLabel } from "@/features/field/rules";
+import { DAY_PLAN_BY_DISTANCE } from "@/features/planning/day-plan-labels";
 import { REFERENCE_NOT_VALIDATED } from "@/features/billing/rules";
 import { TAKE_HEADING } from "@/features/field/heading";
 import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
@@ -14,6 +15,8 @@ import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift as openShiftUntimed, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
 import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRead, path1Mode, untaggedOfferCardError, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, PATH23_LIMIT_MS, path23Timeout, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, type FlowPath, type OwnCases, flowLeftovers, flowDays, flowFreeDay, slotOpenVisits, residueNotCleaned, residueCounts, dayPlanReasonLine, ownCaseCleanUp, FLOW_LEFTOVER_BUDGET_MS, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, GUARD_LOOK_MS, awaitGuardedStored, awaitOfferTaken, correctionShown, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, teamFlowBusyFromFieldCards, isFieldTakeCardName, liveTakeOnDay, path2NightCards, path23CareBusyFromFieldCards, path23Slots, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine, path27SignOutScopeLine, tokenHeaderLine, SMOKE_CREATE_WINDOW_DAYS, assertCreateWithinWindow, path6Day, PATH6_FIRST_OFFSET, orderResidueLine, type KeptReason, r1Client, usesR1Client, r1AccountLine, ag1Clients, AG1_NOT_RUN } from "./target";
 import { appendLedger, gate, pathLabel } from "./go-on";
+import { ensureDayProposalRestarted } from "./agent-restart";
+import { randomUUID } from "node:crypto";
 
 // ADR-205 — staging smoke (founder decision 2026-11-18 ca. 23:00, «Variante b»). The founder's two click paths of
 // `docs/product/FOUNDER_STAGING_UEBERSICHT.md`, in the real staging app, with the three demo accounts (FE-086b):
@@ -1862,6 +1865,21 @@ test("path 17: the home lowers a minimum staffing in the form, is asked first, l
 // «Testlauf: simulierte Einsatzdauer» (F3), as in CI. AI label: none; the /field report draft stays the rule-based test
 // substitute («regelbasiert, keine KI», AI1) and is not asserted as AI. Synthetic data only; D-35 rule A unchanged.
 const teamFlow = () => teamFlowAccounts(process.env);
+
+/**
+ * TEAM-AUTOPLAN-2, FE-177 (c) option (B): after migration 0251 the day proposal of org S is stopped with
+ * `version_changed` at its next check, so paths 23 to 26 would refuse with `agent_stopped`. Before each of them the
+ * step in agent-restart.ts reads `agent_health` as the Operations account and, only after a version stop, switches it
+ * on again as the organisation's administrator with its own thresholds (audited `set_agent_state`). Once per worker
+ * (Playwright starts a new worker after a failed path, so a later path reads again; the read is idempotent).
+ */
+let dayProposalChecked = false;
+async function dayProposalReady(path: string): Promise<void> {
+  if (dayProposalChecked) return;
+  const line = await ensureDayProposalRestarted(teamFlow().ops, process.env, (url, init) => fetch(url, init), randomUUID);
+  console.log(`${line} (before ${path})`);
+  dayProposalChecked = true;
+}
 const F3_REASON = "Testlauf: simulierte Einsatzdauer";
 const NURSE_ID_S = "00000000-0000-4000-a000-0000000009e6"; //    pflegebs.test (seed id; read on navora-staging 2026-12-05)
 const INSTRUMENT_S = "00000000-0000-4000-a000-000000000974"; // «Testinstrument Bedarf 1.0» of org S (same)
@@ -1989,6 +2007,7 @@ async function closePath23Leftovers(page: Page, own: { last: string }) {
 test("path 23: referral → case → the Basel team takes it → assessment → care plan → day proposal → care visit → report → billable facts, then the case is closed (390 px)", async ({ page }) => {
   test.setTimeout(PATH23_LIMIT_MS);
   if (durchgangSlots() === null) throw new Error(PATH23_WINDOW_REFUSAL);
+  await dayProposalReady("path 23");
   const names = path23Names(Number(process.env.GITHUB_RUN_NUMBER ?? 0), Number(process.env.GITHUB_RUN_ATTEMPT ?? 1), Date.now());
   // SMK-P3-REOPEN: the clean-up has its own time; the path keeps its 10 minutes for its own steps.
   const cleanUp = Date.now();
@@ -2317,6 +2336,7 @@ async function withdrawPath24Absences(page: Page): Promise<number> {
 test("path 24: the care assistant's absence releases her visit into «Offen im Team» once, the Basel nurse takes it with one tap; then the absence is withdrawn and the case closed (390 px)", async ({ page }) => {
   test.setTimeout(600_000);
   if (durchgangSlots() === null) throw new Error(PATH24_WINDOW_REFUSAL);
+  await dayProposalReady("path 24");
   // SMK-P24-BUSY: the slot comes after the Basel nurse's live takes and open visits of today, as in path 23.
   const busy = await nurseBusyOn(page, zurichDay(), "path 24", teamFlowBusyFromFieldCards);
   const assessment = assessmentSlot(24, Date.now(), busy);
@@ -2487,6 +2507,9 @@ test("path 24: the care assistant's absence releases her visit into «Offen im T
 // clean-up logs a count, never a name (R2); no free day fails «residue not cleaned» (R3); no assertion changes (R4).
 // Writes only through the app (as path 23's clean-up), audited like every closure. Test code only.
 
+/** TEAM-AUTOPLAN-2 (0253): path 25's case gets this listed Basel-Stadt postcode at intake (synthetic). */
+const PATH25_POSTCODE = "4052";
+
 /** R1: the case of the running path 25 or 26 that the path has not closed itself yet. */
 const ownCases: OwnCases = new Map();
 
@@ -2618,6 +2641,7 @@ test.afterEach(async ({ browser }, info) => {
 test("path 25: the team proposes the week now, reads the day's open line on the week strip and confirms it on the day list; then the case is closed (390 px)", async ({ page }) => {
   test.setTimeout(600_000);
   if (durchgangSlots() === null) throw new Error(PATH25_WINDOW_REFUSAL);
+  await dayProposalReady("path 25");
   // SMK-P24-BUSY: the slot comes after the Basel nurse's live takes and open visits of today, as in path 23.
   const busy = await nurseBusyOn(page, zurichDay(), "path 25", teamFlowBusyFromFieldCards);
   const assessment = assessmentSlot(25, Date.now(), busy);
@@ -2668,6 +2692,8 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   await request.getByLabel("Verordnung gültig bis").fill(zurichDay(Date.now(), 90));
   await request.getByLabel("Gewünschter Beginn").fill(today);
   await request.getByLabel("Erwartete Stunden pro Woche").fill("2");
+  // TEAM-AUTOPLAN-2 (0253, founder 2026-12-31): the service postcode is chosen from the list (Basel-Stadt, synthetic).
+  await request.getByTestId("intake-postcode").selectOption(PATH25_POSTCODE);
   await request.getByRole("checkbox").check();
   await clickAndSettle(page, request.getByRole("button", { name: "Fall eröffnen" }), "open case");
   await expect(request, "path 25: the referral became a case").toHaveCount(0);
@@ -2693,6 +2719,10 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   await clickAndSettle(page, plan.getByRole("button", { name: "Einsatz speichern" }), "plan assessment");
   await guardedStored(page, "path 25 plan assessment", async () => (await plan.count()) === 0, plan.getByTestId("command-error"));
   await expect(plan, "path 25: the assessment visit is saved").toHaveCount(0);
+  // TEAM-AUTOPLAN-2 (0253): the postcode chosen at intake reached the case: her /field card names it (no street yet).
+  await gotoChecked(page, "/field");
+  await expect(page.getByRole("article", { name: new RegExp(`${assessment.from} – ${assessment.to}, ${client}`) }),
+    "path 25 (TEAM-AUTOPLAN-2): the case postcode from intake is on her /field card").toContainText(`${PATH25_POSTCODE} · `);
   await path23Visit(page, assessment, client, CORRECTION_BACK.assessment, "Abklärungsbesuch", "Bericht abgeschlossen", 25);
 
   // ── The care visit on day +2, for the team, nobody responsible (the line the week proposal is for). ───────────────
@@ -2737,6 +2767,9 @@ test("path 25: the team proposes the week now, reads the day's open line on the 
   const line = page.getByTestId("day-plan-line").filter({ hasText: `${slot.from}–${slot.to}` }).filter({ hasText: last });
   await dayPlanReasonLog(page, 25, slot, last, openBefore); // (c) AUT-438: why, before the assertion; no names
   await expect(line, "path 25: the visit has one proposed line").toHaveCount(1);
+  // TEAM-AUTOPLAN-2 (P-5): a synthetic distance is never shown as a figure; whether it decided this line is logged.
+  await expect(line, "path 25 (TEAM-AUTOPLAN-2): no km figure on the line").not.toContainText(/\d\s*km\b/i);
+  console.log(`[smoke-note] path 25: distance sentence ${(await line.getByText(DAY_PLAN_BY_DISTANCE).count()) > 0 ? "shown" : "not shown"} on the line (TEAM-AUTOPLAN-2; shown only on an exact tie)`);
   await expect(line.getByTestId("day-plan-qual-label"), "path 25: someone is proposed (not «kein Vorschlag»)")
     .toHaveText("Qualifikation geprüft nach Kategorie, nicht nach Tätigkeit");
   await clickAndSettle(page, line.getByRole("button", { name: "Bestätigen", exact: true }), "confirm line");
@@ -2856,6 +2889,7 @@ async function withdrawPath26Absences(page: Page): Promise<number> {
 test("path 26: the care assistant's absence releases her visit, the dialog names the proposal at once, the nurse confirms it on the day list; then the absence is withdrawn and the case closed (390 px)", async ({ page }) => {
   test.setTimeout(600_000);
   if (durchgangSlots() === null) throw new Error(PATH26_WINDOW_REFUSAL);
+  await dayProposalReady("path 26");
   // SMK-P24-BUSY: the slot comes after the Basel nurse's live takes and open visits of today, as in path 23.
   const busy = await nurseBusyOn(page, zurichDay(), "path 26", teamFlowBusyFromFieldCards);
   const assessment = assessmentSlot(26, Date.now(), busy);
