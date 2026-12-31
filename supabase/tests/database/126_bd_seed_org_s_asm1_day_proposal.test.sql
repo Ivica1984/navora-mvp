@@ -88,11 +88,11 @@ select is((pg_temp.rows_as(pg_temp.assist_a(),
           '[]',
   '(G-a): a member of Testorganisation A reads no org S entry (RLS)');
 
--- 2. (G-b) the day proposal is on for org H, org S and org W only (W: TEAM-AUTOPLAN-2 e2e, seed 2026-12-31) ---------------------------------------------------------------------
+-- 2. (G-b) the day proposal is on for org H and org S only ---------------------------------------------------------------------
 select set_eq(
   $$ select organization_id from public.ai_agent_settings where agent_key = 'plan3_day_proposal' and state = 'on' $$,
-  format('values (%L::uuid), (%L::uuid), (%L::uuid)', pg_temp.org_h(), pg_temp.org_s(), '00000000-0000-4000-b000-00000000001a'),
-  '(G-b): only Testorganisation H, Testorganisation S and Testorganisation W have plan3_day_proposal on');
+  format('values (%L::uuid), (%L::uuid)', pg_temp.org_h(), pg_temp.org_s()),
+  '(G-b): only Testorganisation H and Testorganisation S have plan3_day_proposal on');
 select ok((select a.on_version = d.version and a.on_provider is not distinct from d.provider
                   and a.on_region is not distinct from d.region
                   and a.stop_share is not null and a.stop_min_proposals is not null and a.stop_window_days is not null

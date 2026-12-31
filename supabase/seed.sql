@@ -1016,8 +1016,9 @@ insert into auth.identities (id, user_id, provider_id, identity_data, provider, 
 
 -- TEAM-AUTOPLAN-2 (FE-175; e2e team-autoplan2-distance.spec at 390 px): Testorganisation W, an organisation of its own
 -- (no org-A to org-H fixture counts change). Synthetic data only; each case carries the postcode of its region (pgTAP 134).
--- The administrator has switched `plan3_day_proposal` on (as set_agent_state would write it; test threshold, not a
--- default); the team's own switch is off as by default (the e2e switches it on). Tomorrow:
+-- `plan3_day_proposal` is NOT seeded on for org W: the accepted BD record (G-b, pgTAP 126, unit GB-1) keeps it on for
+-- org H and org S only (`po` on PR #3104, 2026-12-31 01:39). The e2e switches it on through set_agent_state as a
+-- temporary administrator and off again afterwards. Org W has no staging account and no secret (ADR-247). Tomorrow:
 --   …5aa 08:00 Testfall W1 (4052) assigned to «Pflegekraft W Nah»; …5ab 08:00 Testfall W2 (4410) to «Pflegekraft W Fern»;
 --   …5ac 10:00 Testfall W2 to teamw.test (so she overlaps the open visit and is no candidate);
 --   …5ad 10:00 Testfall W3 (4052) open, no primary nurse: tier 4, both colleagues 30 minutes, so the nearer previous visit
@@ -1068,8 +1069,3 @@ from (values ('00000000-0000-4000-a000-0000000005aa', '00000000-0000-4000-a000-0
              ('00000000-0000-4000-a000-0000000005ab', '00000000-0000-4000-a000-0000000002ab', '08:00', '00000000-0000-4000-a000-000000000aa3'),
              ('00000000-0000-4000-a000-0000000005ac', '00000000-0000-4000-a000-0000000002ab', '10:00', '00000000-0000-4000-a000-000000000aa1'),
              ('00000000-0000-4000-a000-0000000005ad', '00000000-0000-4000-a000-0000000002ac', '10:00', null)) v(id, case_id, t0, who);
-insert into public.ai_agent_settings (organization_id, agent_key, state, stop_share, stop_min_proposals, stop_window_days,
-                                      switched_on_by, switched_on_at, on_version, on_provider, on_region)
-select '00000000-0000-4000-b000-00000000001a', d.key, 'on', 50, 10, 30, '00000000-0000-4000-a000-000000000aa1',
-       private.now() - interval '1 day', d.version, d.provider, d.region
-from public.ai_agent_definitions d where d.key = 'plan3_day_proposal';

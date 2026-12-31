@@ -15,9 +15,6 @@ const PGTAP = readFileSync("supabase/tests/database/126_bd_seed_org_s_asm1_day_p
 const ORG_A = "00000000-0000-4000-b000-000000000011";
 const ORG_H = "00000000-0000-4000-b000-000000000018";
 const ORG_S = "00000000-0000-4000-b000-000000000019";
-// TEAM-AUTOPLAN-2 (FE-175, 2026-12-31): Testorganisation W, the e2e fixture of the distance rule, has the agent on too.
-// Named on PR #3104 for `po`: the (G-b) wording of the acceptance assertion now lists W; the guard stays exact.
-const ORG_W = "00000000-0000-4000-b000-00000000001a";
 const noComments = (sql: string) => sql.replace(/--[^\n]*/g, "");
 const statements = (re: RegExp) => [...noComments(SEED).matchAll(re)].map((m) => m[0]);
 
@@ -56,11 +53,11 @@ describe("BD seed Testorganisation S: ASM1 instrument (G-a) and day proposal (G-
     expect(noComments(SEED)).not.toMatch(/insert\s+into\s+public\.assessment_records/i);
   });
 
-  it("GB-1: only org H, org S and org W have plan3_day_proposal seeded on", () => {
+  it("GB-1: only org H and org S have plan3_day_proposal seeded on", () => {
     const on = statements(/insert\s+into\s+public\.ai_agent_settings[^;]*;/gi)
       .filter((s) => /d\.key\s*=\s*'plan3_day_proposal'/.test(s) && /,\s*'on',/.test(s))
       .map((s) => s.match(/select\s+'([0-9a-f-]{36})'/i)?.[1]);
-    expect(on.sort()).toEqual([ORG_H, ORG_S, ORG_W].sort());
+    expect(on.sort()).toEqual([ORG_H, ORG_S].sort());
   });
 
   it("GB-2: the team's own switch is not seeded and org S gets no administrator", () => {
@@ -81,7 +78,7 @@ describe("BD seed Testorganisation S: ASM1 instrument (G-a) and day proposal (G-
     for (const label of [
       "(G-a): Testorganisation S has exactly the instrument entries of Testorganisation A",
       "(G-a): no assessment record is seeded for org S",
-      "(G-b): only Testorganisation H, Testorganisation S and Testorganisation W have plan3_day_proposal on",
+      "(G-b): only Testorganisation H and Testorganisation S have plan3_day_proposal on",
       "(G-b): org S has no administrator",
       "(G-b): a member of Testteam Basel switches the day proposal on for her team",
     ]) {
