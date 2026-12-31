@@ -43,6 +43,18 @@ Founder-Pflicht (live an `eng`, 2026-12-31, übermittelt auf #3101): **Vor jedem
 
 ## Lektionen (neueste zuerst)
 
+### [2026-12-31 / AG-2 AUT-485 #3115, pgTAP 077 lokal] Gelernte Lektion: Eine neue auditierte Spalte braucht ihren Eintrag im AUD1-1-Wertekatalog
+- **Was war das Fehlerbild?** Lokal (Postgres 16, vor dem Push) pgTAP 077 Test 10 rot: `have: matching_requests.required_services_source, want: NULL`.
+- **Was war die technische Ursache?** Migration 0261 nahm die Spalte in den Auditauslöser `audit_matching_requests` auf, aber nicht in `private.audit_value_classes`. 0086 hatte für `urgency_source` beides im selben Schritt getan; ich hatte nur den Auslöser übernommen.
+- **Die verbindliche Lösungsregel ab jetzt:** Wer eine Spalte in die Liste eines `write_audit_event`-Auslösers aufnimmt, trägt sie in derselben Migration in `private.audit_value_classes` ein (`code` oder `free_text`) und lässt pgTAP 077 vor dem Push laufen.
+- **Abgesichert durch:** `supabase/tests/database/077_aud1_audit_purpose_reader.test.sql` (Test 10).
+
+### [2026-12-31 / AG-2 #3115, Lauf 23:09] Gelernte Lektion (Arbeitsweise): Die Uhr lesen, bevor eine Zeit in die Schreiberlinie kommt
+- **Was war das Fehlerbild?** Ich setzte die Schreiberlinie auf «since 23:21», die Uhr zeigte 23:13. Die 60-Minuten-Grenze nach dem letzten Push lief erst um 23:21 ab. Korrigiert nach einer Minute auf «since 23:14, no push before 23:21». Code wurde erst um 23:24 gepusht.
+- **Was war die technische Ursache?** Ich hatte die Zeit aus meiner Rechnung eingesetzt, nicht aus `date`. Die Befehle davor liefen schneller, als ich annahm.
+- **Die verbindliche Lösungsregel ab jetzt:** Die Zeit in der Schreiberlinie und im Journal kommt aus `TZ=Europe/Zurich date` im selben Befehl, der die Zeile schreibt. Vor dem Push wird die 60-Minuten-Grenze mit derselben Uhr geprüft.
+- **Abgesichert durch:** OPEN (Arbeitsregel ohne Test; Teil des Vorschlags LEARN-GUARD).
+
 ### [2026-12-31 / FE-175 Übergabe, #3112 mit #3104 und #3114] Gelernte Lektion: Pakete eines Founder-Auftrags werden vor der Übergabe gemeinsam probe-gemergt
 - **Was war das Fehlerbild?** Kein roter Test: Die Probe-Zusammenführung der vier FE-175-Köpfe in Merge-Reihenfolge (#3104 → #3114 → #3112 → #3115) brach bei AG-1 ab. Konflikte in `supabase/seed.sql`, `002_auth_seed` (Benutzerzahl 24 gegen 27), dem erzeugten Guard-Test 157 und der Importzeile von `founder-click-paths.spec.ts`. Jede PR war für sich grün und `clean` gegen `recovery/main`.
 - **Was war die technische Ursache?** Die Pakete wurden nebeneinander gegen `recovery/main` gebaut und teilen Dateien, die jedes Paket am selben Ort erweitert (Seed-Ende, Zähler, erzeugte Datei, Sammelimport). Eine Probe nur gegen `recovery/main` (Kernregel 8) sieht das nicht.
