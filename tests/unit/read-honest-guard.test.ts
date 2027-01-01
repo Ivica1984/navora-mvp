@@ -98,6 +98,7 @@ const ALLOWED: Record<Kind, Allowed> = {
     "planning#getPlanStatus": [1, "the refresh of the series; the read after it throws when it fails"],
     "orders#loadClientOrders": [1, "the function ends with null and the list on /order says so (ORDER-F1)"],
     "orders#loadClientOrderCounts": [1, "the function ends with null; /order says that it cannot compare, where that matters (ORDER-CAP)"],
+    "orders#getClientCareRequests": [1, "AG-2: the function ends with null and the requests list on /order says so"],
     "orders/team-queries#getTeamShiftOffers": [3, "the candidates become null and every card says so (CGR-377); the third place is only the display names"],
     "push#getAdminPush": [1, "each part becomes null after its error (ADR-264)"],
     "push#getMyPushState": [1, `${REST}/settings says «nicht aktiv»`],

@@ -53,6 +53,14 @@ describe("intake facts (J1, PO brief)", () => {
     expect(factsFromForm((k) => (k === "expected_hours_per_week" ? "0" : ""))).toEqual({});
   });
 
+  it("AG-2 D-AG2-1 (a): the care need stated at intake is a trimmed, unique list; an empty field is left out", () => {
+    expect(factsFromForm((k) => (k === "care_needs" ? " Grundpflege, Hauswirtschaft,,Grundpflege " : ""))).toEqual({
+      care_needs: ["Grundpflege", "Hauswirtschaft"],
+    });
+    expect(factsFromForm((k) => (k === "care_needs" ? " , ; " : ""))).toEqual({});
+    expect(factsFromForm(() => "")).toEqual({});
+  });
+
   it("parses the readiness list defensively", () => {
     expect(parseMissing([{ item: "insurer", reason: "Krankenversicherer fehlt" }, { item: 1 }, null])).toEqual([
       { item: "insurer", reason: "Krankenversicherer fehlt" },

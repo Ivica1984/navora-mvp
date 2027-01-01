@@ -121,6 +121,9 @@ export const SINCE_LAST_MISSING_HINT = "Es kann Neues geben, das du hier nicht s
 /** At an entry from before her last visit that was never recorded as shown to her. LOOK-BACK-UNSEEN (UXR-481): a hint for her, not a record. */
 export const MISSED_ENTRY_TEXT = "Von früher, vielleicht neu für dich";
 
+/** AG-2 AUT-484: the one line of a need change; the entry carries no need text (migration 0265). */
+export const CARE_NEED_CHANGED_LINE = "Was jetzt gilt, steht auf dieser Karte unter «Pflegebedarf». Fehlt die Zeile, ist kein Bedarf erfasst.";
+
 export const ENTRY_TITLE: Record<string, string> = {
   observation: "Beobachtung",
   care_plan_added: "Pflegeplan: Leistung aufgenommen",
@@ -144,6 +147,9 @@ export const ENTRY_TITLE: Record<string, string> = {
   case_reopen: "Fall wiedereröffnet",
   primary_nurse: "Bezugspflege geändert",
   medical_order: "Ärztliche Verordnung geändert",
+  // AG-2 AUT-484 (migration 0265): the need of the case changed after it went to matching. Who and when only, never the
+  // need text or the reason; the card shows the current need. Words PROPOSED by `eng`; place and words for `uxa`.
+  care_need_changed: "Pflegebedarf geändert",
   quality_event: "Qualitätsereignis",
   // DOOR1-7 (migration 0073): a new safety-alert value (category, value, source, note; who and when as every entry).
   safety_alert: "Sicherheitshinweis erfasst",
@@ -280,6 +286,9 @@ export function entryLines(kind: string, detail: Record<string, unknown>): strin
       add(str(detail.reason) && `Begründung: ${detail.reason}`);
       break;
     }
+    case "care_need_changed":
+      add(CARE_NEED_CHANGED_LINE);
+      break;
     case "gp_informed":
       add(gpInformedEntryLine(detail));
       break;

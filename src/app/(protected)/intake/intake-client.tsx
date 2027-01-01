@@ -478,6 +478,16 @@ function FactsFields({ initial }: { initial?: Partial<IntakeCase> }) {
           </select>
         </label>
       </div>
+      {/* AG-2 D-AG2-1 (a), migration 0258 (PROPOSED for the `po` release): Operations states the care need, as on a phone
+          referral; a request the client sent herself carries none, so without it the team search cannot start. */}
+      <label className="grid gap-1 text-sm">
+        <span className="font-semibold">Pflegebedarf (Leistungen, mit Komma getrennt)</span>
+        <input name="care_needs" maxLength={1000} defaultValue={initial?.care_needs?.join(", ") ?? ""} className={sel}
+               placeholder="Grundpflege, Hauswirtschaft" aria-describedby={`${helpId}-needs`} />
+        <span id={`${helpId}-needs`} className="text-xs text-secondary">
+          Leer lassen behält den bisherigen Bedarf (bei einer neuen Anfrage: die Leistungen der Anfrage).
+        </span>
+      </label>
       <label className="grid gap-1 text-sm">
         <span className="font-semibold">Sprache / Verständigung</span>
         <input name="language_notes" maxLength={500} defaultValue={initial?.language_notes ?? ""} className={sel} />

@@ -185,7 +185,10 @@ select ok(
                 and p.proname not in ('record_partner_request', 'team_offers', 'case_takes_request_provenance',
                                       'matching_takes_case_provenance',
                                       -- COND2-4 (0088, ADR-102): the resume records it on the case; team_cases shows it.
-                                      'link_returning_referral', 'team_cases')),
+                                      'link_returning_referral', 'team_cases',
+                                      -- AG-2 (0257): the client's own request writes it as the referrer states it and
+                                      -- shows it back to her only; no order, filter or deadline (pgTAP 265 checks the read).
+                                      'request_care_at_home', 'client_care_requests')),
   'IPA1-8: no other function reads the referrer''s date (no order, filter, escalation or deadline)');
 
 select * from finish();
