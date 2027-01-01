@@ -13,7 +13,9 @@
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''",
-        "begin_command"
+        "begin_command",
+        "is_client_member",
+        "when 'household' then 'household' else 'shift' end"
       ]
     },
     {
@@ -254,7 +256,8 @@
         "private.qual_may_perform_in(x.id, g.team_id, g.user_id) /* QUAL1-10 */",
         "/* ADM2-11 */",
         "from public.team_day_proposal_settings t",
-        "on conflict (suggestion_id) do nothing"
+        "on conflict (suggestion_id) do nothing",
+        "a.absence_group, 'absence_end'"
       ]
     },
     {
@@ -805,7 +808,9 @@
         "private.institution_cell_lock(",
         "institution_plan_cell",
         "institution_audit",
-        "block2_start_time"
+        "block2_start_time",
+        "ca.client_kind = 'home'",
+        "account_not_home"
       ]
     },
     {
@@ -1206,6 +1211,15 @@
       ]
     },
     {
+      "name": "private.plan3_choose",
+      "required": [
+        "IMMUTABLE",
+        "SET search_path TO ''",
+        "primary_nurse",
+        "not_found_reason"
+      ]
+    },
+    {
       "name": "private.plan3_lines",
       "required": [
         "SECURITY DEFINER",
@@ -1219,7 +1233,10 @@
         "ctr[i] := private.adm2_in_contract(org, mem[i], p_date)",
         "opn[i] := not private.access_ended(mem[i])",
         "when not may[i] or not ctr[i] then 'not_active'",
-        "private.qual_may_perform_in_on(v.id, p_team, mem[i], opn[i])"
+        "private.qual_may_perform_in_on(v.id, p_team, mem[i], opn[i])",
+        "e_plz text[]",
+        "from public.postcode_distances d",
+        "decided_by_distance := case when m is not null"
       ]
     },
     {
@@ -1274,7 +1291,10 @@
         "dl.proposal_id = pid and dl.visit_id = x.id",
         "'held_by_take', hb",
         "dl.suggestion_id <> all (kept)",
-        "and dl.include_assigned = p_include_assigned"
+        "and dl.include_assigned = p_include_assigned",
+        "dl.decided_by_distance is not distinct from l.decided_by_distance",
+        "plan_date, pid, 'run'",
+        "plan_date, pid, 'request'"
       ]
     },
     {
@@ -2262,7 +2282,9 @@
       "name": "private.apply_case_facts",
       "required": [
         "SECURITY DEFINER",
-        "SET search_path TO ''"
+        "SET search_path TO ''",
+        "select 1 from public.postcodes p where p.postcode = pc",
+        "postcode_not_in_list"
       ]
     },
     {
@@ -2299,6 +2321,29 @@
         "private.member_qual_rows(",
         "k.released_at is null",
         "g.state in ('prepared', 'sent')"
+      ]
+    },
+    {
+      "name": "public.day_plan",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "not private.access_ended((select auth.uid()))",
+        "private.is_org_member(dl.organization_id) and private.is_team_member(dl.team_id)",
+        "day_plan_line_closures",
+        "dl.decided_by_distance is true and not s.not_found"
+      ]
+    },
+    {
+      "name": "public.plan3_team_measures",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "not private.access_ended((select auth.uid()))",
+        "private.is_org_member(t.organization_id)",
+        "(private.is_team_member(t.id) or private.is_coordinator(t.organization_id))",
+        "< 3 as suppressed",
+        "x.closure_source is distinct from 'run' and x.closure_source is distinct from 'absence_end'"
       ]
     }
   ]

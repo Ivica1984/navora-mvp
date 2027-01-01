@@ -98,7 +98,9 @@ select is(pg_temp.g('teamg') - 'team_id' - 'month' - 'enabled_since' - 'continui
                      'no_proposal_not_active', null, 'no_proposal_needs_rn', null, 'no_proposal_absent', null,
                      'no_proposal_overlap', null, 'proposal_suppressed', true,
                      -- PLAN3-15 (0116): the closing counts are request counts, not decisions; never suppressed.
-                     'requests_closing', 0, 'lines_closed', 0),
+                     'requests_closing', 0, 'lines_closed', 0,
+                     -- TEAM-AUTOPLAN-2 W5 (0252): closures by a run or an absence end, counted apart; never suppressed.
+                     'run_lines_closed', 0, 'absence_end_lines_closed', 0),
   'PLAN3-7: with two confirmers in the month the team sees its 2 day plans and 5 lines, every share suppressed');
 
 -- The third confirmer -------------------------------------------------------------------------------------------------

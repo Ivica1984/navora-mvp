@@ -138,6 +138,33 @@ export function usesR1Client(title: string, r1Present: boolean): boolean {
   return r1Present && m !== null && R1_PATHS.includes(Number(m[1]));
 }
 
+/**
+ * AG-1 S6 (contract docs/engineering/contract-drafts/AG-1.md §2 S6, §7 AG-Q6; FE-175 (b)): one synthetic staging client
+ * per client kind, created by the `staging-accounts` workflow (scripts/staging/accounts-create-ag1.sql) only when the
+ * founder has set STAGING_SMOKE_PW_AG1 (one secret for the three accounts). Path 28 reads /order and /heim with them,
+ * read-only (no order is placed, nothing is left on staging). Without the secret path 28 is a named precondition
+ * (scripts/staging-smoke-preconditions.mjs, «Vorbedingung fehlt»): left out by name, the run is never green and never
+ * full, so it is never counted as staging evidence for AG-1. Started without the secret it fails with `AG1_NOT_RUN`.
+ */
+export const AG1_PASSWORD_VAR = "STAGING_SMOKE_PW_AG1";
+export const AG1_CLIENT_EMAILS = Object.freeze({
+  household: "privatbs.test@navora.test",
+  hospital_ward: "spitalbs.test@navora.test",
+  home: "heimkundebs.test@navora.test",
+} as const);
+export const AG1_NOT_RUN = `path 28: not-run (secret missing): ${AG1_PASSWORD_VAR}`;
+
+/** The three AG-1 client accounts, or null when their secret is not set (never throws for it; never prints the value). */
+export function ag1Clients(env: Env): Record<keyof typeof AG1_CLIENT_EMAILS, { email: string; password: string }> | null {
+  const password = (env[AG1_PASSWORD_VAR] ?? "").trim();
+  if (!password) return null;
+  return {
+    household: { email: AG1_CLIENT_EMAILS.household, password },
+    hospital_ward: { email: AG1_CLIENT_EMAILS.hospital_ward, password },
+    home: { email: AG1_CLIENT_EMAILS.home, password },
+  };
+}
+
 /** One log line per run that says which client account the order and plan paths use (addresses only, synthetic). */
 export function r1AccountLine(r1Present: boolean): string {
   return r1Present
@@ -708,6 +735,79 @@ export function path23Slots(nowMs: number, busy: readonly BusyMinutes[], careBus
   const aTo = a + ASSESSMENT_MINUTES;
   const cFrom = aTo + DELEGATED_GAP_MINUTES;
   return { assessment: { from: hhmm(a), to: hhmm(aTo) }, care: { from: hhmm(cFrom), to: hhmm(cFrom + CARE_MINUTES) } };
+}
+
+/**
+ * PATH23-RESIDUE (FE-175 package 4, option (A) approved by `po` 2026-12-30 16:39; `eng` note on #3094 16:20): the named
+ * outcome of path 23 when its 90-minute span no longer fits today because an earlier staging-smoke run of the same day
+ * already filled the Basel nurse's day. The path still fails (never a skip, never green), so the run stays red and
+ * `full=no`; only the words change, so nobody reads a smoke residue as a product break. VIS1 (`not_today`, CGR-87) is
+ * not touched: no visit is moved to another day.
+ */
+export const PATH23_RESIDUE_OUTCOME = "not-run (smoke residue, second run today)";
+
+/** The text `firstFreeStart` throws for path 23; any other error is never re-labelled. */
+export const PATH23_NO_SPAN_REFUSAL = /^staging-smoke path 23: Vorbedingung fehlt: kein freies Zeitfenster von \d+ Minuten mehr heute/;
+
+/** The client of a /field card «Einsatz <time>, <client>[, <same-slot line>]»; null when the name does not read so. */
+export function fieldCardClient(cardName: string): string | null {
+  const m = FIELD_CARD_TIME.exec(cardName);
+  if (!m) return null;
+  const client = cardName.slice(m[0].length).trim().split(", ")[0]?.trim() ?? "";
+  return client === "" ? null : client;
+}
+
+export type Path23ResidueReading = {
+  /** (run, attempt) of the earlier path-23 runs whose cards stand on her day today, oldest first; empty: no evidence. */
+  earlierRuns: readonly (readonly [number, number])[];
+  /** Her busy cards today (`responsible` «du», not finished) whose client carries a staging-smoke run key. */
+  smokeBusy: number;
+  /** Her busy cards today with any other client (a take, a person's own visit, an unreadable name). */
+  otherBusy: number;
+};
+
+/**
+ * Evidence for «second run today»: path 23 plans both its visits for today only (`plan.getByLabel("Datum").fill(today)`),
+ * so a /field card of today whose client carries a path-23 key (`path23Names`) of a different, earlier (run, attempt)
+ * proves that an earlier staging-smoke run of this day ran path 23. Finished cards count as evidence too. The cards of
+ * this run's own first pass (same run and attempt, earlier minute: the one --last-failed rerun) are never evidence. When
+ * this run has no readable key of its own (a local run) there is no evidence. Fixed rule; no AI.
+ */
+export function path23ResidueReading(cards: readonly FieldCardFacts[], own: { last: string }): Path23ResidueReading {
+  const mine = runKeyOf("Teamablauf", `Fall Test ${own.last}`)?.key;
+  const runs = new Map<string, readonly [number, number]>();
+  let smokeBusy = 0;
+  let otherBusy = 0;
+  for (const c of cards) {
+    const client = fieldCardClient(c.name);
+    const name = client === null ? null : `Fall ${client}`;
+    const p23 = name === null ? null : runKeyOf("Teamablauf", name);
+    if (mine && p23 && (p23.key[0] < mine[0] || (p23.key[0] === mine[0] && p23.key[1] < mine[1]))) {
+      runs.set(`${p23.key[0]}.${p23.key[1]}`, [p23.key[0], p23.key[1]]);
+    }
+    if (c.responsible.trim() !== "du" || (FIELD_FINAL_STATUS as readonly string[]).includes(c.status.trim())) continue;
+    const smoke = name !== null && (["Teamablauf", "Wochenvorschlag", "Abwesenheitsvorschlag"] as const).some((w) => runKeyOf(w, name) !== null);
+    if (smoke) smokeBusy += 1;
+    else otherBusy += 1;
+  }
+  const earlierRuns = [...runs.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  return { earlierRuns, smokeBusy, otherBusy };
+}
+
+/**
+ * The error path 23 throws when `path23Slots` refused. Only the no-span refusal with evidence of an earlier run today
+ * becomes PATH23_RESIDUE_OUTCOME; every other error, and the refusal without that evidence, is returned unchanged.
+ */
+export function path23SlotRefusal(failed: unknown, reading: Path23ResidueReading): Error {
+  const error = failed instanceof Error ? failed : new Error(String(failed));
+  if (!PATH23_NO_SPAN_REFUSAL.test(error.message) || reading.earlierRuns.length === 0) return error;
+  const runs = reading.earlierRuns.map(([run, attempt]) => `${run}${attempt > 1 ? `/${attempt}` : ""}`).join(", ");
+  return new Error(
+    `staging-smoke path 23: ${PATH23_RESIDUE_OUTCOME}: ${error.message.replace(/^staging-smoke path 23: /, "")}; ` +
+    `path 23 of an earlier staging-smoke run today stands on her day (run ${runs}); ` +
+    `${reading.smokeBusy} of ${reading.smokeBusy + reading.otherBusy} busy card(s) are staging-smoke rows. ` +
+    "Not green and no delivery or R6 evidence (full=no).",
+  );
 }
 
 /**

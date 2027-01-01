@@ -2,7 +2,7 @@
 
 import type { RegionOption } from "@/features/regions/rules";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { createContext, useContext, useId, useState } from "react";
 import { convertPartnerRequest, linkReturningReferral, recordPartnerRequest, updateCaseIntake } from "@/features/intake/commands";
 import { linkEffect, linkableLabel } from "@/features/returning/rules";
 import type { IntakeCase, LinkableCase, OpenPartnerRequest } from "@/features/intake/queries";
@@ -31,11 +31,18 @@ import {
   type ReadinessItem,
 } from "@/features/intake/rules";
 import { formatDayLabel, todayInZurich } from "@/features/field/rules";
+import type { PostcodeOption } from "@/features/reach/queries";
 
 const field = "min-h-11 w-full min-w-0 rounded-lg border border-stone-300 bg-white px-3";
 
 // One value for every render: a new array each time would look like a new read.
 const NO_CATEGORIES: AlertCategory[] = [];
+
+/**
+ * TEAM-AUTOPLAN-2 (0253): the listed postcodes (reference table, places only) for the case's service postcode in every
+ * facts form of this page. null: the list could not be read; the field then says so and offers no value.
+ */
+const PostcodesContext = createContext<PostcodeOption[] | null>(null);
 
 export default function IntakeClient({
   organizationId,
@@ -44,6 +51,7 @@ export default function IntakeClient({
   cases,
   linkable,
   alertCategories = NO_CATEGORIES,
+  postcodes = null,
 }: {
   organizationId: string;
   /** B1.1-1 (ADR-186): the organisation's region list; the region is chosen, never typed. */
@@ -53,6 +61,8 @@ export default function IntakeClient({
   linkable: Record<string, LinkableCase[]>;
   /** DOOR1-4 (migration 0073): the active safety-alert categories (labels only); null: could not be loaded. */
   alertCategories?: AlertCategory[] | null;
+  /** TEAM-AUTOPLAN-2 (0253): listed postcodes; null when the list could not be read. */
+  postcodes?: PostcodeOption[] | null;
 }) {
   // TEAM-DEGRADE 1 (ADR-265): the last categories that were read stay when a later read fails, so an open note is not
   // taken away. «Erneut laden» reads only the categories, never the page: nothing she has typed can be lost by it.
@@ -63,6 +73,7 @@ export default function IntakeClient({
     if (alertCategories !== null) setCategories(alertCategories);
   }
   return (
+    <PostcodesContext.Provider value={postcodes}>
     <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <NewRequestForm organizationId={organizationId} regions={regions} />
       <div className="grid content-start gap-6">
@@ -101,6 +112,7 @@ export default function IntakeClient({
       </section>
       </div>
     </div>
+    </PostcodesContext.Provider>
   );
 }
 
@@ -371,6 +383,8 @@ function FactsFields({ initial }: { initial?: Partial<IntakeCase> }) {
   const helpId = useId();
   const sel = "min-h-11 w-full min-w-0 rounded-lg border border-stone-300 bg-white px-2";
   const yn = (v: boolean | null | undefined) => (v === true ? "yes" : v === false ? "no" : "");
+  const postcodes = useContext(PostcodesContext);
+  const postcodeHelp = useId();
   return (
     <fieldset className="grid gap-2 rounded-xl border border-stone-200 bg-white p-3">
       <legend className="px-1 text-sm font-bold">Angaben für Versorgung und Finanzierung</legend>
@@ -387,6 +401,22 @@ function FactsFields({ initial }: { initial?: Partial<IntakeCase> }) {
               <option key={c}>{c}</option>
             ))}
           </select>
+        </label>
+        {/* TEAM-AUTOPLAN-2 (0253): the service postcode, chosen from the list, never typed. «–» leaves it as it is. */}
+        <label className="grid gap-1 text-sm">
+          <span className="font-semibold">Postleitzahl Einsatzort</span>
+          {postcodes === null ? (
+            <span id={postcodeHelp} data-testid="intake-postcode-unavailable" className="text-xs text-secondary">
+              PLZ-Liste nicht geladen. Die Postleitzahl kann später ergänzt werden.
+            </span>
+          ) : (
+            <select name="plz" data-testid="intake-postcode" defaultValue="" className={sel}>
+              <option value="">–</option>
+              {postcodes.map((p) => (
+                <option key={p.postcode} value={p.postcode}>{`${p.postcode} ${p.place_name}`}</option>
+              ))}
+            </select>
+          )}
         </label>
         <label className="grid gap-1 text-sm">
           <span className="font-semibold">Krankenversicherer</span>

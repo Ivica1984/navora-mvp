@@ -7,14 +7,14 @@ Owner: `eng`. Founder FE-178 (c), tool LEARN-GUARD (ADR-294). This file says whi
 
 States: `building` (code still to be written), `in-review` (`Paket prüfbereit:` posted, stable head), `merged` (merged by `po`, staging report still owed, STAGING 3), `delivered` (staging report posted; the row may then be removed).
 
-Derived: 2027-01-01 14:40 Europe/Zurich from `FOUNDER_DECISIONS.md` FE-175 and FE-178 (c), *Active now* in `NEXT_CAPABILITY.md` (PO run 13:39), the PR heads read from GitHub, and the founder's live order of 2027-01-01 to start LEARN-GUARD now.
+Derived: 2027-01-01 16:18 Europe/Zurich from `FOUNDER_DECISIONS.md` FE-175, FE-178 (c), FE-179 and FE-180, *Active now* in `NEXT_CAPABILITY.md` (PO run 14:39), the PR states and merge records read from GitHub (#3104, #3112, #3114, #3115, #3136).
 
 ## Open items
 
 | Item | Founder order | PR | Branch | State | Next |
 |---|---|---|---|---|---|
-| TEAM-AUTOPLAN-2 | FE-175 (#3101) | #3104 | feature/team-autoplan-2 | in-review | head `498ab302`; waits for the `aia` gate, then the `po` merge (first in *Active now*) |
-| PATH23-RESIDUE | FE-175 (#3101) | #3114 | feature/path23-residue | in-review | head `bd3c1d02`; waits for the `po` merge after #3104 |
-| AG-1 | FE-175 (#3101) | #3112 | feature/ag-1 | in-review | head `9d2b719a`; waits for the `po` merge after #3114 |
-| AG-2 | FE-175 (#3101) | #3115 | feature/ag-2 | in-review | head `48730fb1`; `cra`, `uxa`, `lca` clear; waits for the `aia` gate, then the `po` merge |
-| LEARN-GUARD | FE-178 (c), founder live 2027-01-01 | #3136 | feature/learn-guard | in-review | `Paket prüfbereit:` after CI on the status head; waits for the `po` review and merge |
+| TEAM-AUTOPLAN-2 | FE-175 (#3101) | #3104 | feature/team-autoplan-2 | delivered | merged as `cca9c178`; staging report posted on #3104 (14:13 UTC, migrations 0250–0254 on `navora-staging`); not yet accepted (`ci-repeat`, click paths) |
+| PATH23-RESIDUE | FE-175 (#3101) | #3114 | feature/path23-residue | delivered | merged as `ea552dee`; staging report posted on #3104 (14:13 UTC); not yet accepted |
+| AG-1 | FE-175 (#3101) | #3112 | feature/ag-1 | merged | merged as `c8d173b6` (15:05 UTC); staging report owed (STAGING 3) |
+| AG-2 | FE-175 (#3101) | #3115 | feature/ag-2 | in-review | merged-up head `08d486d9`; waits for the `po` merge (FE-179) |
+| LEARN-GUARD | FE-178 (c), FE-180 | #3136 | feature/learn-guard | in-review | `Paket prüfbereit:` on the green head; `po` review under `PO_MERGE_PROCESS.md` §4 (FE-180 (c)) |
