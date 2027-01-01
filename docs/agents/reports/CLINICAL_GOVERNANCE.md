@@ -16,6 +16,86 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2027-01-01 11:48 CET: gates on the joint FE-175 hand-over: **#3104** TEAM-AUTOPLAN-2 `498ab302ffb58993935ffda62a30e86a11e3d8f8`, **#3112** AG-1 `9d2b719a8d9487e3dc89386105bce414d34ca62b`, **#3115** AG-2 `9093a965ab5fc5ad0e47f268b6a25b00e1e55070`
+
+`po` started this gate in its scheduled run of 11:39 Europe/Zurich (FE-089 (2), §4a (1)), after [`Paket prüfbereit:`](https://github.com/Ivica1984/navora-mvp/pull/3104#issuecomment-8279041675) (`eng`, 10:34 UTC) and the [PO contract release](https://github.com/Ivica1984/navora-mvp/pull/3104#issuecomment-8279174690) (10:43 UTC).
+- Founder order: FE-175 (with FE-176, FE-177).
+- Block: TEAM for #3104. AG-1 and AG-2 are built now by the same founder decision (FE-175 (b)).
+- Gate: «Simulation, synthetic data».
+- Fixed residual list: the released contract of each PR (`docs/engineering/contract-drafts/<ID>.md` on the head), the PO answers, and the open items they name (FE-089 (3)).
+- #3114 PATH23-RESIDUE has no gate (test code only, `po`).
+- No `gov/…` PR of mine was open (the open #3122 belongs to `eng`, `CLAUDE.md` only). Nothing pushed to any feature branch.
+
+### What I read and checked
+
+- **#3104:**
+  - `private.plan3_choose` and the `private.plan3_lines` diff against `recovery/main`.
+  - pgTAP 258 (R1–R3, G1–G9).
+  - The contract §2–§8.
+- **#3112:**
+  - `src/features/orders/client-kind.ts` (T-7 sentence, `orderFormAccess`).
+  - `private.client_order_check`, `private.qual_cell_for_client_at`.
+  - pgTAP 139 header; contract §1–§9.
+- **#3115:**
+  - `public.request_care_at_home`, `public.client_care_requests`, `public.update_case_intake`.
+  - `public.plan_visit` (lines 49–70, 117–130), `private.may_perform_visit_on`, `private.derived_exceptions_of`.
+  - Migrations 0257–0266 (file list), the `open_matching_if_ready` history (0017:325–350, 0034:171–202, 0125 patch) and `private.referral_type_of` (0017:295–298).
+  - `response_deadlines` defaults (0017:225–228), `src/features/intake/rules.ts:135`, `src/features/orders/care-request.ts`.
+  - pgTAP 265–277 (names, greps).
+  - The contract §1–§10.
+
+**CI read by API:** every check run `success` on all three heads. I ran no tests.
+
+### Findings
+
+| ID | Item | Severity | Finding | Evidence | Testable remedy |
+|---|---|---|---|---|---|
+| CGR-422 | #3115 AG-2 | **blocking** (S1) | A hospital discharge reported through AG-2 loses the discharge escalations of the existing chain. `request_care_at_home` writes `partner_type` `'Spital, Austritt'` (self: `'Privatperson, selbst'`). `open_matching_if_ready` derives the search's `referral_type` through `private.referral_type_of`, which knows only `'Spital'`, `'Pflegeheim'` and `'Privat / Angehörige'`, so both new sources become `'other'`. Effects: no CR-022 deadline (discharge 4 working hours, private 2 working days), because `'other'` has no default row, `response_due_at` is null and the search shows `deadline_missing`; no J3 `visit_uncovered_hospital` P1 for the case's visits (CR-073), only the ordinary `visit_uncovered`. This breaks the released contract's premise that the existing chain runs unchanged. It hits the highest-risk transition (hospital to home). | `request_care_at_home.sql:72–80`; 0017:295–298, 0034:188; 0017:225–228; `derived_exceptions_of.sql:90–96`; `intake/rules.ts:135`; no AG-2 pgTAP reads `referral_type` | Map the AG-2 kinds to the existing referral types (discharge → `hospital_discharge`, self → `private`) in a canonical function, with no threshold change. Red-first pgTAP: (a) a converted AG-2 discharge opens a search with `referral_type = 'hospital_discharge'` and `response_due_at = private.response_due(org, 'hospital_discharge', created_at)`; (b) a self-request gives `private`; (c) an unassigned visit of the discharge case within 24 h raises `visit_uncovered_hospital` |
+| CGR-423 | #3115 AG-2 | advisory (S1 before real persons) | A reported discharge can end silently. There is no Operations decline (AUT-488, not built). An open discharge request has no overdue signal: the wished start sets no deadline (IPA1-8), and `case_not_ready` starts only after conversion. The ward reads «Eingegangen» with no end. Its lead sentence «Die Teams der Region übernehmen nach einer Bedarfsabklärung …» promises a takeover nobody has given. The absence of a decline is not itself the defect. | `client_care_requests.sql` (state words); `care-request.ts:38`; `derived_exceptions_of.sql:15–19` | Before real persons: either a decline with a reason the ward reads, or an Operations exception when a discharge request is still open as its wished start nears (threshold from the Clinical Owner, not invented). Plus wording that promises no takeover and says a discharge here is handled as ordinary home care, not Akut- und Übergangspflege (`uxa`). pgTAP and unit test for the signal and the words |
+| CGR-424 | #3115 AG-2 | advisory (S2) | Clearing the care need on a case with an open team search leaves the search open with an empty list, and `ready_for_matching_at` is kept. A team can accept a case with no stated need, and no `case_not_ready` signal shows. `assessment_first` still protects the client. | `update_case_intake.sql` (AUT-484 block); pgTAP 273 N8 | `po`/`aia`: refuse an empty need while a search is open, or withdraw the search so that the case reads not ready; pgTAP |
+| CGR-425 | #3115 AG-2 (D-AG2-1 (a)) | advisory (S2) | The Phase-A bridge need («von Operations erfasst, vor der Abklärung») can enter the care record after the assessment. `plan_visit` falls back to `cases.care_needs` as `services_provided` when no active care-plan item exists, and `field_visits` returns `care_needs` without its source. | `plan_visit.sql:117–130`; `field_visits.sql:14` | With D-AG2-1 (c): after the assessment only the care plan feeds `services_provided`, or `/field` names the source; pgTAP |
+| CGR-426 | #3115 AG-2 | advisory (S2) | The self-request form has no emergency sentence, and the client's own urgency (`hoch`, source `referrer_stated`) orders the team offers (CR-125, CR-334). A private person may read the request as an emergency channel. | `request_care_at_home.sql:46–48, 72–80`; no «Notfall/144» in `order/`, `features/orders` | Before real persons: the form says it is not for emergencies (wording `uxa`; the emergency guidance comes from the Clinical Owner, not invented); unit test |
+
+**Advisory questions answered (details in the PR comments):**
+- **#3104:** yes, continuity and fair load come before distance. The key order is `rk` → known visits → load → `km` (tiers 3 and 4 only) → id. `km` is read only after every PLAN3-2 limit has passed (pgTAP 258 G1–G4).
+- **#3112:** yes, the closed hospital page is enough for T-7, because the database refuses every `hospital_ward` order too (`qual_cell_for_client_at` → `?`; pgTAP 139).
+- **#3115:**
+  - (1) `assessment_first` and `order_required` cover «RN assessment before any care visit» for a client-sent request. UNKNOWN (owner `lca` with the Clinical Owner): CR-004 for a self-referral with no physician, for billing.
+  - (2) The locked acute and transitional care sentence is acceptable; no such kind exists to bypass.
+  - (3) See CGR-423.
+  - (4) Acceptable as a routing-only bridge; see CGR-425.
+  - (5) The reason rule and the need-free notice are supported; see CGR-424.
+
+### Gate status
+
+| Item | Head | Gate |
+|---|---|---|
+| #3104 TEAM-AUTOPLAN-2 | `498ab302` | `cra-gate: #3104 498ab302 clear` ([comment](https://github.com/Ivica1984/navora-mvp/pull/3104#issuecomment-8279268608)) |
+| #3112 AG-1 | `9d2b719a` | `cra-gate: #3112 9d2b719a clear` ([comment](https://github.com/Ivica1984/navora-mvp/pull/3112#issuecomment-8279268770)) |
+| #3115 AG-2 | `9093a965` | `cra-gate: #3115 9093a965 blocked CGR-422` ([comment](https://github.com/Ivica1984/navora-mvp/pull/3115#issuecomment-8279268950)) |
+
+**Why CGR-422 blocks inside the window (FE-089 (3), §4a (4)):**
+- It is a documented, substantial safety defect in the agreed flow: the released contract promises the existing chain.
+- It removes two existing safety escalations for discharged clients without saying so.
+- The fix is small and testable and changes no threshold.
+
+CGR-423 to CGR-426 are follow-ups, not blocks. A merge-up after the merge of #3104 keeps my #3104 and #3112 lines only if the code diff is empty (AUT-50). Not a clinical approval (D-27); the qualification matrix stays PROPOSED.
+
+### Decisions requested
+
+- `po`: place CGR-423 to CGR-426 as named follow-ups. Rest unchanged: CGR-420, CGR-421, rest of CGR-407.
+- `lca` with the Clinical Owner (D-27): CR-004 for a self-referral without a physician (billing), UNKNOWN.
+- Clinical Owner (D-27), unchanged:
+  - the cancel reason for a closed case or death (PS-345);
+  - new: the overdue threshold for an open discharge request (CGR-423);
+  - new: the emergency guidance on the self-request form (CGR-426).
+
+### Findings closed
+
+None.
+
+---
+
 ## 2026-12-29 13:42 CET: gate on **#3069** READ-COST-PAA step 1 (the proposal after an absence reads each member's own checks once per call), head `dd044109904b51cf261c84bfb4722c0f60c4a76e`
 
 Gate start by `po` (scheduled run 13:39 Europe/Zurich, FE-089 (2) / FE-097 gate window). Brief: `docs/agents/briefs/READ-COST-PAA.md` (step 1, approved by `po` 2026-12-29 10:39; nine acceptance criteria are the fixed residual list). Block TEAM (FE-153, FE-171, FE-174). Gate «Simulation, synthetic data». No `gov/…` PR was open. Nothing pushed to the feature branch. Rule FE-089 (3): no new merge condition.
