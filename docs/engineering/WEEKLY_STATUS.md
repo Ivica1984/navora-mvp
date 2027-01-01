@@ -31,6 +31,129 @@ Each names the cause, the date at risk, the new estimate and what is needed. M5 
 
 ---
 
+## 2026-W53 (Mon 2026-12-28 to Sun 2027-01-03) · Friday entry, Fri 2027-01-01 13:00
+
+Read at about 11:56–12:10 UTC on `recovery/main` `c67871ef` (PO merge #3123, 01.01. 11:51 CET), by the GitHub REST API (search of PRs merged into `recovery/main` since Fri 25.12. 12:00 UTC: **119**; merge commit and `ci` push run of each Engineering package; `ci` push runs on `recovery/main` since then: **117**; `staging-smoke`: **117**; `staging-version`: **117**; `ci-repeat`: **1**; `staging-accounts`: **0**; open PRs with head, checks and mergeability; open `agent:eng` issues), Render (service `navora-staging`, deploy list, read only) and Supabase `navora-staging` (`list_migrations`; one read-only count of the AI call reservation and switch-event tables, counts only, no rows). Engineering ran no test for this entry; every CI statement is a read of a named GitHub run. The entry covers Fri 25.12. 13:00 to Fri 01.01. 13:00 CET. Product name «Yunelora» (FE-155); technical identifiers unchanged. `Learnings: 729036b8` (FE-178 (a); applied Kernregeln 1 and 10: steering read from the repository, no cause named without a read).
+
+**Headline (escalation, see «Milestone and date risks»):** **The four FE-175 packages were handed over today, but BK-d can no longer start in its window, and Block TEAM is still not accepted.** The joint `Paket prüfbereit:` of TEAM-AUTOPLAN-2, PATH23-RESIDUE, AG-1 and AG-2 came on #3104 at 11:34 CET. `po` released the four contracts at 11:43 and opened the gate window. Three gates are clear; `aia` is missing (its gate start was refused by a permission check); `cra` blocked AG-2 with **CGR-422 (S1)**: a reported hospital discharge lost its 4-hour deadline and its P1 escalation. `eng` pushed a red-first fix at 12:29 (head `48730fb1`, CI running). 11 Engineering packages were merged this week (3 migrations, 0247–0249). **No `staging-smoke` window was green this week (0 of 117 runs).** The Block TEAM acceptance still waits for R1, which needs a founder secret. **BK-d (planned KW 2–3, 11.–22.01.2027) cannot start on time, and BK-g (KW 3–4, 18.–29.01.2027) will be missed.** Their predecessor AI1-F1 is not started or placed, and the founder order FE-175 puts AG-1, AG-2, RN-3 and PROD1–3 ahead of it. **M9 Phase A (2027-03-12) stays at high risk.** New estimate: **UNKNOWN**; Engineering's rough guess is BK-d not before February and BK-g not before March 2027 (low confidence). Needed: `po` re-dates `BK_ROADMAP.md`, and the founder decides whether M9 keeps its date with less content or moves; also the three founder secrets (row 1 of «Blocked»).
+
+### Contradictions found (README rule 10; documented, nothing changed)
+1. **FE-150 (5) vs this task's step 6** (fifth week): the founder wants yes/no questions with a recommendation, not summaries. The newer founder decision holds. The push of this run carries the escalation sentence, one yes/no question with a recommendation, and the PR link.
+2. **`BK_ROADMAP.md` v3 and `FOUNDER_STAGING_UEBERSICHT.md`** (sixth week): still dated 27.11. («JETZT» = HEIM-DP; BK-d/BK-g «directly after HD-3d»). They contradict FE-153, FE-156, FE-161, FE-166, FE-170, FE-171, FE-174 and FE-175. Proposal for `po` unchanged: re-date both.
+3. **Blueprint V3.2 §8** (no change since 14.12.): still marks HEIM-DP «aktiv» and has no row for Block TEAM or for the FE-175 sub-block (AG-1, AG-2) (fifth week).
+4. **Escalation table at the top of this file** (M2, M4 2026-12-18, M6, M8) is pre-FE-077 history (README rule 13); the M4 date has passed. Proposal unchanged: mark the table archived.
+5. **This task's escalation rule** asks for a line in `IMPLEMENTATION_STATUS.md`; this task's hard rules forbid editing that file. The escalation is here, in the journal and in the push only.
+6. **`CLAUDE.md`** still names the archived root handover documents (FE-077) as required reading. `eng`'s `gov/` PR #3122 (FE-178 (b), step 0) is open since 31.12. 19:39 and touches only step 0. Repository and `FOUNDER_DECISIONS.md` followed.
+7. **Count, not a conflict:** the PO Friday report (`FOUNDER_EXECUTIVE_REPORT.md` KW 53, PR #3130) counts 9 Engineering merges. This entry counts 11 for its window (Fri 13:00 to Fri 13:00), listed below with their merge commits; the difference is the window and whether the fix-forward #3078 and the test-only packages are counted. UNKNOWN which window `po` used.
+
+### Active block and package
+- **Block TEAM «Selbstorganisiertes Team»** (FE-153, FE-171, FE-174). **State: in progress; partly accepted.** TEAM-1 with TEAM-1-F3 and TEAM-2 were accepted on `3f7db184` (07.12.). SMK-SCOPE-DOCS was accepted for the simulation on `bd3e62ca` (`ci-repeat` 52258803433, 22/22, 28.12., per `po` 10:39; evidence goes into the one Block TEAM record, `ABNAHMEAKTE.md` itself unchanged since 11.12.). Every other package merged since 07.12. is **merged, not accepted**. The TEAM follow-up list was built and merged as one PR (#3012, FE-174, 26.12.). The Block TEAM acceptance now waits for: R1 (READ-COST-3; founder secret `STAGING_SMOKE_PW_KUNDE2BS`, OPEN) → R6 window → `ci-repeat` 10/10 → record on a named commit (FE-175 (b)).
+- **Package now (FE-175, four PRs, one hand-over): IN REVIEW, in gates.** The joint `Paket prüfbereit:` was posted on #3104 at 11:34 CET ([8279041675](https://github.com/Ivica1984/navora-mvp/pull/3104#issuecomment-8279041675)). `po` released the contracts at 11:43 ([8279174690](https://github.com/Ivica1984/navora-mvp/pull/3104#issuecomment-8279174690)). Merge order #3104 → #3114 → #3112 → #3115, only by `po`.
+  - TEAM-AUTOPLAN-2 (#3104): when two colleagues are equally suitable and neither is the primary nurse, the proposal prefers the one whose previous visit is closer by a synthetic postcode table. Also the case postcode field at intake (W8, FE-177).
+  - PATH23-RESIDUE (#3114): smoke path 23 names a day filled by an earlier smoke run as `not-run`, not green (test code only).
+  - AG-1 (#3112): accounts and views per client kind.
+  - AG-2 (#3115): order path per client kind. Parts that need AG-Q2, AG-Q3, AG-Q4 or the medical-order question stay blocked and fail closed (FE-175 (d)).
+- **Next (FE-175 (a), FE-178 (c)):** after the four packages: RN-3 rest, PROD1–3, LEARN-GUARD. AI1-F1, BK-d and BK-g are not placed. PLANNED.
+
+### Delivered this week
+**Acceptances:** SMK-SCOPE-DOCS only (CI instrument, above). No product package was accepted. The gate of every merge below is «Simulation, synthetic data»; none is «released for real persons and data».
+
+**`ci-repeat`:** one run, 52258803433 on `bd3e62ca` (28.12.), `success` (db and e2e 10/10 per `po`). 8 packages were merged after `bd3e62ca`; none of them is covered by a `ci-repeat`.
+
+**Engineering PRs merged into `recovery/main`, Fri 25.12. 13:00 to Fri 01.01. 13:00** (merge commit; `ci` push run on it, all jobs `success` unless noted). Merged is not accepted (IMPLEMENTED = in `recovery/main` only).
+- **Product and database:**
+  - #2996 READ-COST-3, migration 0247 (`1d8ba3f0`, 51923507404): smoke leftovers cleanup; the home plan reads the qualification facts once per call.
+  - #3012 TEAM-FOLLOWUPS, 17 items, migration 0248 (`5b49f42a`, 52013334662): form inputs kept after a refusal (decision, reopen, intake link); «settled by someone else» line; closed-case words; neutral «wieder aktuell» line; a 404 read as a failed read; a 30 s limit on every JSON question; two indexes.
+  - #3069 READ-COST-PAA step 1, migration 0249 (`bb533779`, 52523434032: **`db` job 162498377210 `failure`**, other jobs green): the proposal after an absence reads each member's own checks once. It was fixed forward by #3078 (`1c12cc44`, 52543675594, measurement red line, `success`).
+- **CI and test instruments only:**
+  - #3005 SMK-SCOPE-DOCS (`9e608b9e`, 51955766784; accepted, above).
+  - #3031 CI-E2E-BUDGET (`eca904d9`, 52051960315).
+  - #3034 CI-SMOKE-CI-WAIT (`45222256`, 52070206937).
+  - #3053 SMK-GAP-DAYS step 1 (`3751b559`, 52306995664) and #3057 step 1b (`cfc6101a`, 52328350140). Probe #3051 shows «merged» only because its head is contained.
+  - #3082 SMK-STMT-DELTA (`0eb8381c`, 52577333611; probe #3080 the same).
+  - #3094 SMK-P1-BAND (`e4ce70ec`, 52723311786).
+- **`ci` push runs on `recovery/main`:** 117 runs: 112 `success`, 3 `failure` (`bb533779` above, and `3cdcb46b` and `4a344fb9` on 29.12., before the fix forward), 2 `cancelled`. The newest, 53128097238 on `c67871ef`, is `success`.
+
+**Not Engineering:** of the 119 merged PRs, the rest are PO cycles, `eng` journals and documents, and role reviews (`aia`, `uxa`, `cra`/`gov`, `lca`).
+
+### Operable on staging
+- **App:** Render `navora-staging`, deploy `dep-dcroacp3iqcc73fq5frg`, commit **`c67871ef`** (= `recovery/main` head), live since 01.01. 11:54 CET.
+- **Database:** `navora-staging`, highest migration **20261021000249** `read_cost_paa_plan3_lines` = highest file in `supabase/migrations` on `recovery/main`. **App and database match: yes.** `staging-version` 53128097209 on `c67871ef` is `success`. The FE-175 branches carry migrations 0250–0259 and newer (AG-2 fix 0267, per `eng` 12:09). They are not merged and not on staging.
+- **Executed on staging:** by automation only; no person's click-through is recorded. `staging-smoke` since 25.12. 13:00: 117 runs, **0 `success`**, 97 `failure`, 18 `cancelled`, 2 running. The click paths actually ran in 7 runs (26.12. ×5, 27.12., 30.12.), all red. Example: 52723311870 on `e4ce70ec`, 30.12.: first pass 20 passed and 7 failed, rerun 4 failed (paths 5, 9, 23, 26). `po` read paths 5 and 9 as R1 (missing fresh smoke client), 23 as smoke residue, and 26 as `57014`, once at a time with no bad host minute (cause UNKNOWN). The other window runs carried an earlier verdict («already ran this window on the same code»). **Today's first window run, 53128081093 on `141609c8`,** started its click paths at 12:29 CET after 37 minutes of host readiness. At the time of writing it was still running: **result UNKNOWN**.
+
+| Newly merged this week (merged, not accepted) | Role and click path | Run on staging? |
+|---|---|---|
+| After a refusal, the decision form, the «Wiedereröffnen» form and the `/intake` case link keep what she entered or show the case that would really be linked (FOLLOWUP-FORM-RESET, REOPEN-FORM-KEEP, INTAKE-LINK-RESET) | team nurse `/team` → case card; intake `/intake` | no (CI e2e and unit) |
+| A line when her decision row was settled by someone else; closed-case words; a neutral «wieder aktuell» line; a second failed «Erneut laden» is announced again (KEPT-ROW-GONE, CASE-CLOSED-WORDS, SIGNAL-AGAIN-STYLE, UXR-498) | team nurse `/team`; carer `/field` | partly (the pages load in every smoke; the words only in CI) |
+| A read answered «not found» counts as failed, not empty; every JSON question gives up after 30 s (EMPTY-404, ASK-JSON-LIMIT) | all roles | no visible change intended; fault cases in CI only |
+| The home plan and the proposal after an absence read their facts once per call (READ-COST-3, READ-COST-PAA step 1) | home management; team nurse after an absence | read in every smoke; whether `57014` is gone: **not shown** (no green window) |
+
+**Not yet built or not accepted:** the Block TEAM acceptance; the four FE-175 packages (in gates, not merged); R1 (founder secret); CONTRACT-END-COVER and the org-S restart step on staging (secret `STAGING_SMOKE_PW_ADMINBS`); the AG-1 smoke path (secret `STAGING_SMOKE_PW_AG1`); PROD1 (#2373, draft since 09.12., last change 15.12.) to PROD3; LEARN-GUARD; AI1-F1, BK-d, BK-g, INTAKE-E2E; DEMO1 (#1540) and PLATFORM1 (#1541), held. `app.yunelora.ch` not read this run (UNKNOWN).
+
+### AI
+- **Fixed rule (IMPLEMENTED):** the TEAM follow-ups, READ-COST-3 and READ-COST-PAA read rules, plus all earlier TEAM and HEIM-DP rules. **Fixed rule (IN REVIEW):** the distance tie rule of TEAM-AUTOPLAN-2 (a synthetic table of 13 service postcodes, never a home or GPS), the AG-1 views and the AG-2 order path.
+- **Test substitute (mock) (IMPLEMENTED, unchanged):** report draft from notes (BK-e2, AI1): a fake provider in CI; on staging the rule substitute «regelbasiert, keine KI».
+- **Connected AI model: none has run.** Read-only count on `navora-staging` this run: **0** model call reservations, **0** switch events. AI1-F1 is not placed. D-35 rule A unchanged.
+
+### In review and gates
+| PR | Item | Head | CI on head | Ready report | Gate lines | Waiting |
+|---|---|---|---|---|---|---|
+| #3104 | TEAM-AUTOPLAN-2 | `498ab302` | all 6 `success`, `clean` | 01.01. 11:34 (joint) | `cra` clear (advisory), `uxa` clear, `lca` clear; **`aia` missing** | `aia`: start refused by a permission check; asked on #3104 at 11:44 |
+| #3114 | PATH23-RESIDUE | `bd3c1d02` | all 6 `success`, `clean` | joint | none needed (`po`) | merge order |
+| #3112 | AG-1 | `9d2b719a` | all 7 `success`, `clean` | joint | `cra`, `uxa`, `lca` clear | merge order |
+| #3115 | AG-2 | `48730fb1` (gates read on `9093a965`) | `e2e` running, rest `success`, `unstable` | joint; CGR-422 fix 12:29 «not a ready report» | **`cra` blocked CGR-422 (S1)**, `uxa` clear, `lca` clear; **`aia` missing** | `eng` addendum with the new head, then new `cra` and `aia` lines |
+| #3122 | `CLAUDE.md` step 0 (FE-178 (b), gov) | `97505038` | not read | docs | – | `po`, since 31.12. 19:39 (~17 h) |
+| #3124, #3125, #3128, #3129, #3130 | `eng` journals, `lca`/`uxa`/`cra` gate reviews, PO cycle 11:39 | – | not read | docs | – | `po`, after today's click-path run (sharpened rule, `po` 11:39) |
+| #2373 (draft) | PROD1 | `bcd19e6a` | not re-read | none | not named | after FE-175 (a) |
+| ~55 probe PRs | red-test probes, draft, do not merge | – | not read | – | – | 63 open draft PRs in total |
+| #1611, #1612, #1540, #1541 | HEIM1, floor plan V1, DEMO1, PLATFORM1 | – | not read | – | – | held since 19./20.11. |
+| #1716 | Dependabot against `main` | `a49b06f3` | not read | – | – | targets `main` |
+| #3 | M2 `recovery/main` → `main` | `c67871ef` | – | – | – | blocked by D-7, D-8 (owner) |
+
+**Gate latency:** fast where the start worked. The joint ready report came at 11:34, contracts were released at 11:43, three roles were started at 11:43:49–51, and their lines were read at 11:55. The `cra` finding was answered by a pushed fix in 34 minutes. What waits: `aia` (the start was refused, so a person must «Run now» or the next `aia` schedule picks it up), and the `cra`/`aia` re-read of AG-2 on the new head.
+
+**Open `agent:eng` issues: 39** (W52: 36). Not triaged by this task.
+
+### Blocked
+| Item | Owner | Needed by | Safe path |
+|---|---|---|---|
+| **Three smoke secrets:** `STAGING_SMOKE_PW_KUNDE2BS` (R1, the Block TEAM acceptance), `STAGING_SMOKE_PW_ADMINBS` (org-S restart, contract-end path), `STAGING_SMOKE_PW_AG1` (AG-1 path) | **founder** | now: the Block TEAM acceptance cannot start without R1 | GitHub → repository → Settings → Secrets and variables → Actions → New repository secret, one name each; the value never goes in chat, a document or a comment. Then `eng` starts `staging-accounts` |
+| `aia` gate on #3104 and #3115 | founder (optional «Run now» of the `aia` task) or the next `aia` schedule | before the FE-175 merges | claude.ai → scheduled tasks → «Yunelora AI & Automation Architect» → Run now. This task does not start or change tasks |
+| CGR-422 fix re-gate on #3115 | `eng` (addendum), `cra` | before the AG-2 merge | as asked by `po` on #3115 (10:50 UTC) |
+| FE-178 (b) step 0 in the hourly Engineering task prompt | founder | now (the duty is in force) | edit the prompt of the hourly Engineering scheduled task; only the founder may |
+| **Render build filter for documents-only merges** (FE-165 (e), open since 27.11.) | founder (free, one setting) | now | Render dashboard → service `navora-staging` → Settings → Build & Deploy → Build Filters → ignored path `docs/**`. Way back: delete the filter. Today two docs merges again deployed inside the window start (11:51 and 11:52 CET) |
+| Placement of AI1-F1 and BK-d/BK-g; M9 content and date | `po`, founder | now | re-date `BK_ROADMAP.md`. Model values later go in Render → `navora-staging` → Environment (names in `briefs/AI1.md`), never in chat, GitHub or a document |
+| Clinical owner (G-1, D-27); AG-Q2/Q3/Q4 and the medical-order question (`cra`/`lca`); B0-6 repository protection (D-7) | owner | before the blocked AG-2 parts and Phase B | unchanged |
+
+### Milestone and date risks (read this run)
+- **`BK_ROADMAP.md` v3 (27.11., unchanged):**
+  - «AI1-F1, AI1 (b), INTAKE-E2E, HD-3c, HD-3d KW 51 – KW 2 (bis ca. 15.1.2027)»: **missed**. None is started or placed, and two weeks are left.
+  - **BK-d KW 2–3 (11.–22.01.2027): cannot start on time** (its predecessor «AI1 Schritt (b) abgenommen» has not begun).
+  - **BK-g KW 3–4 (18.–29.01.2027): will be missed** (escalation, fourth week).
+  - Cause: founder order FE-175 put TEAM-AUTOPLAN-2, AG-1, AG-2 and path 23 first, then RN-3 rest and PROD1–3. Block TEAM is not accepted (R1 waits on a founder secret), and no staging window was green this week.
+  - New estimate: UNKNOWN; Engineering's guess is BK-d not before February and BK-g not before March 2027, low confidence.
+- **Blueprint §10 M9 Phase A 2027-03-12** («beide Abläufe und der BK-Auftragsablauf auf einem benannten Commit im Staging, alle Stoppfälle belegt»):
+  - the home flow is accepted;
+  - the outpatient team flow is partly accepted, and its acceptance has no date;
+  - the BK flow lacks BK-d and BK-g;
+  - B2-Kern to B11 have no estimate.
+  - 10 weeks are left. **At high risk (escalation).**
+- **Blueprint §10 M10:** OPEN.
+
+### Architecture and platform concerns
+1. **Staging evidence is stuck, not the code.** 0 green `staging-smoke` runs in a week, while `ci` is green on 112 of 117 pushes. The red paths are named causes: R1 (5, 9), smoke residue (23), and `57014` (26, cause UNKNOWN). Three of these need a founder secret or a test-data reset, not a product fix. As long as no window is green, no acceptance is possible, and the stock of merged, not accepted work grows: at least 90 package merges and 27 migrations (0223–0249) since 07.12.
+2. **Host readiness takes long.** Today's window waited 37 minutes for three clean pg_cron minutes (limit «at most 15 min» per the workflow comment; UNKNOWN why it passed after 37). The pg_cron startup timeouts named in W52 are not explained.
+3. **Stacked migrations on four branches** (0250–0267) land together. `eng` proved a clean probe merge in order (31.12. 21:09). After the AG-2 fix, the order and numbering must be checked again before the merge (Kernregel 8).
+4. **The gate start depends on a permission check.** The `aia` start was refused today, and the FE-175 merges wait for it. One refused click can hold four packages.
+5. **63 open draft PRs** and planning documents that are five weeks old make the state hard to read for the founder.
+
+### Innovation proposals for the PO (PROPOSED, not decided)
+1. **One «founder settings» list, kept current by `po`:** a fixed section at the top of `FOUNDER_STAGING_UEBERSICHT.md` listing each open founder setting (secret names, the Render filter, prompt steps) with the safe path and what it unblocks. Benefit: three secrets and one filter currently block the Block TEAM acceptance and make the smoke red; one list makes that one sitting. Cost: one PO edit per week. Way back: drop the section.
+2. **Weekly `ci-repeat` on the `recovery/main` head, Sunday night** (repeated from W52, not decided): integrated evidence never older than a week. Cost: about 45 CI minutes per week, one workflow line (`eng`, no gate). Way back: remove the schedule.
+3. **A fallback for a refused gate start:** if `fire_trigger` is refused, `po` posts the gate request (as today) and the role's next scheduled run reads open gate requests first. Benefit: no package waits on one refused click. Cost: one line in each role's prompt (founder) and in `PO_MERGE_PROCESS.md` §4a. Way back: remove the line.
+
+---
+
 ## 2026-W52 (Mon 2026-12-21 to Sun 2026-12-27) · Friday entry, Fri 2026-12-25 13:00
 
 Read at about 11:56–12:15 UTC on `recovery/main` `1254c2a9` (PO merge #2988, 24.12. 18:41 CET; nothing merged since), by the GitHub REST API (search of PRs merged into `recovery/main` since Fri 18.12. 12:00 UTC: **156**; merge commit and `ci` push run of each Engineering package; `ci` push runs on `recovery/main` since then: **155**; `staging-smoke` runs: **157**; `ci-repeat`: **3**; `staging-version`; `staging-accounts`: **0**; open PRs; open `agent:eng` issues), Render (service `navora-staging`, deploy list, read only) and Supabase `navora-staging` (`list_migrations`; one read-only count of the AI call reservation and switch-event tables, counts only, no rows). Engineering ran no test for this entry; every CI statement is a read of a named GitHub run. The entry covers Fri 18.12. 13:00 to Fri 25.12. 13:00 CET. Product name «Yunelora» (FE-155); technical identifiers unchanged.
