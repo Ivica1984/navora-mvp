@@ -217,3 +217,80 @@ describe("agents-check with LEARN-GUARD", () => {
     }
   });
 });
+
+// LEARN-GUARD-F1: on a PR whose base is older than the integration branch (PR #3, recovery/main → main, `app` red
+// on 4ba4d4bd: job 164665270873), every journal already merged into recovery/main was read as «new» and turned
+// red. A merged journal can never be fixed (FE-053), so a journal the integration branch already holds is never
+// new. Real git history in a temporary repository; synthetic coordination texts only.
+describe("LEARN-GUARD-F1: journals already on the integration branch are not new", () => {
+  const BAD = "## 2099-01-01 09:09 CET · eng\n\n- **What:** nothing built.\n";
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+
+  function repo() {
+    const root = mkdtempSync(join(tmpdir(), "learn-guard-f1-"));
+    const agents = join(root, "docs", "agents");
+    cpSync(REAL, agents, { recursive: true });
+    git(root, "init", "-q", "-b", "main");
+    git(root, "-c", "user.email=t@navora.test", "-c", "user.name=t", "add", "-A");
+    git(root, "-c", "user.email=t@navora.test", "-c", "user.name=t", "commit", "-q", "-m", "base");
+    git(root, "checkout", "-q", "-b", "recovery/main");
+    writeFileSync(join(agents, "journal", "2099-01-01-0909-eng.md"), BAD);
+    git(root, "-c", "user.email=t@navora.test", "-c", "user.name=t", "add", "-A");
+    git(root, "-c", "user.email=t@navora.test", "-c", "user.name=t", "commit", "-q", "-m", "merged journal");
+    return { root, agents };
+  }
+
+  function check(agents: string, env: Record<string, string>) {
+    const base: Record<string, string | undefined> = { ...process.env, AGENTS_DIR: agents };
+    delete base.AGENTS_ADDED_JOURNALS;
+    delete base.AGENTS_BASE_REF;
+    delete base.AGENTS_HEAD_REF;
+    delete base.AGENTS_INTEGRATION_REF;
+    try {
+      const out = execFileSync(process.execPath, [SCRIPT], { env: { ...base, ...env }, encoding: "utf8", stdio: "pipe" });
+      return { code: 0, out };
+    } catch (e) {
+      const err = e as { status: number; stderr: string };
+      return { code: err.status, out: err.stderr };
+    }
+  }
+
+  it("PR recovery/main → main: a journal merged into recovery/main is not checked again", () => {
+    const { root, agents } = repo();
+    try {
+      const r = check(agents, { AGENTS_BASE_REF: "main", AGENTS_HEAD_REF: "recovery/main", AGENTS_INTEGRATION_REF: "recovery/main" });
+      expect(r.out).not.toContain("2099-01-01-0909-eng.md");
+      expect(r.code).toBe(0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("a PR into recovery/main that adds a bad journal still fails, for that journal only", () => {
+    const { root, agents } = repo();
+    try {
+      git(root, "checkout", "-q", "-b", "eng/docs-2099-01-01");
+      writeFileSync(join(agents, "journal", "2099-01-01-1010-eng.md"), BAD.replace("09:09", "10:10"));
+      git(root, "-c", "user.email=t@navora.test", "-c", "user.name=t", "add", "-A");
+      git(root, "-c", "user.email=t@navora.test", "-c", "user.name=t", "commit", "-q", "-m", "new journal");
+      const r = check(agents, { AGENTS_BASE_REF: "recovery/main", AGENTS_HEAD_REF: "eng/docs-2099-01-01", AGENTS_INTEGRATION_REF: "recovery/main" });
+      expect(r.code).toBe(1);
+      expect(r.out).toContain("journal/2099-01-01-1010-eng.md: LG-1 no line");
+      expect(r.out).not.toContain("2099-01-01-0909-eng.md");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("an integration ref that does not resolve changes nothing (the base diff still counts)", () => {
+    const { root, agents } = repo();
+    try {
+      const r = check(agents, { AGENTS_BASE_REF: "main", AGENTS_HEAD_REF: "recovery/main", AGENTS_INTEGRATION_REF: "origin/no-such-branch" });
+      expect(r.code).toBe(1);
+      expect(r.out).toContain("journal/2099-01-01-0909-eng.md: LG-1 no line");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
