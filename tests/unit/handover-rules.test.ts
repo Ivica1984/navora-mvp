@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authorLabel, emptyText, entryLines, groupSinceLast, ruleText, sourceText, type SinceLastRow } from "@/features/handover/rules";
+import { authorLabel, CARE_NEED_CHANGED_LINE, emptyText, ENTRY_TITLE, entryLines, groupSinceLast, ruleText, sourceText, type SinceLastRow } from "@/features/handover/rules";
 
 // HAND1: labels only; the database selects, scopes and orders the entries (migration 0033, pgTAP 033).
 describe("handover rules (HAND1)", () => {
@@ -39,6 +39,13 @@ describe("handover rules (HAND1)", () => {
       .toEqual(["Kompressionsstrümpfe · Kategorie B", "Begründung: Synthetisch: ärztlich beendet"]);
     expect(entryLines("quality_event", { title: "Synthetisch: Sturz", severity: "medium", status: "open" }))
       .toEqual(["Synthetisch: Sturz", "Schwere: mittel · Status jetzt: offen"]);
+  });
+
+  it("AG-2 AUT-484: a need change has a title and one fixed line, never a need text or reason (migration 0265)", () => {
+    expect(ENTRY_TITLE.care_need_changed).toBe("Pflegebedarf geändert");
+    expect(entryLines("care_need_changed", {})).toEqual([CARE_NEED_CHANGED_LINE]);
+    // Even if a later server sent text, the entry shows only the fixed line.
+    expect(entryLines("care_need_changed", { content: "Synthetisch: Wundversorgung", reason: "Synthetisch" })).toEqual([CARE_NEED_CHANGED_LINE]);
   });
 
   it("turns recorded codes into labels, old → new", () => {

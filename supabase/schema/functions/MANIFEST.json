@@ -2173,7 +2173,8 @@
         "public.team_memberships",
         "private.access_ended(",
         "private.handover_rule(",
-        "private.handover_missed_from("
+        "private.handover_missed_from(",
+        "'care_need_changed', 'clog:' || cl.id"
       ]
     },
     {
