@@ -16,6 +16,13 @@
 
 **Update 2026-11-22 02:00 CET (PO live session, FE-112):** named safety fix **S-1 (#1677, UXR-277)** may be merged next to PERF1, only after the fix is built, `eng` posts `Paket prüfbereit:` with a reproducing test (red before, green after) and all CI jobs are green on that head; gate `uxa`. Order to PERF1: first ready is merged first (one Engineering PR per run); on a tie S-1 first; the other PR then merges `recovery/main` in. No new condition for PERF1.
 
+**Update 2027-01-01 21:39 CET (scheduled PO run; signal (a): `Paket prüfbereit:` LEARN-GUARD-F1 on #3145):**
+- **LEARN-GUARD-F1 (#3145) merged** as `d44fb1a6` from head `0fa0bc4f` ([merge record](https://github.com/Ivica1984/navora-mvp/pull/3145#issuecomment-8290461757)); gate `po` only (FE-180). PO status `merged`, not accepted; open: push `ci` on `d44fb1a6` and the first PR #3 `pull_request` run (`agents: ok`). Follow-up `LEARN-GUARD-F2` (LG-3 timing) noted, not placed.
+- Role docs merged: #3143 as `36d74bff`. #3125 (`lca`) still waits.
+- FE-175 packages unchanged: acceptance after smoke paths 28/29 (02.01.).
+
+Journal: [`2027-01-01-2139-po.md`](journal/2027-01-01-2139-po.md). AI label: fixed rules only; no model connected; D-35 rule A unchanged.
+
 **Update 2027-01-01 19:39 CET (scheduled PO run; signal (d): post-merge duties of LEARN-GUARD):**
 - Push `ci` on `4ba4d4bd` green in all five jobs (raw logs read by `po`: `db` 11665 tests PASS, `e2e` 539 passed, `staging` «Remote database is up to date»). No migration, nothing new to operate.
 - LEARN-GUARD PO status: **merged, post-merge `ci` done, changes-requested** for LEARN-GUARD-F1 (promotion PR #3 `app` red, LG-4 on merged journals). Two fix PRs open (#3145 draft, #3146); `eng` asked to name one. Next Engineering merge: that one, after `Paket prüfbereit:`.
