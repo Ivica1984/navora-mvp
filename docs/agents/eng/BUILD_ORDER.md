@@ -17,4 +17,4 @@ Derived: 2027-01-01 14:40 Europe/Zurich from `FOUNDER_DECISIONS.md` FE-175 and F
 | PATH23-RESIDUE | FE-175 (#3101) | #3114 | feature/path23-residue | in-review | head `bd3c1d02`; waits for the `po` merge after #3104 |
 | AG-1 | FE-175 (#3101) | #3112 | feature/ag-1 | in-review | head `9d2b719a`; waits for the `po` merge after #3114 |
 | AG-2 | FE-175 (#3101) | #3115 | feature/ag-2 | in-review | head `48730fb1`; `cra`, `uxa`, `lca` clear; waits for the `aia` gate, then the `po` merge |
-| LEARN-GUARD | FE-178 (c), founder live 2027-01-01 | – | feature/learn-guard | building | this tool; PR, CI, ready report |
+| LEARN-GUARD | FE-178 (c), founder live 2027-01-01 | #3136 | feature/learn-guard | building | this tool; CI, ready report |
