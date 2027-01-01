@@ -16,6 +16,13 @@
 
 **Update 2026-11-22 02:00 CET (PO live session, FE-112):** named safety fix **S-1 (#1677, UXR-277)** may be merged next to PERF1, only after the fix is built, `eng` posts `Paket prüfbereit:` with a reproducing test (red before, green after) and all CI jobs are green on that head; gate `uxa`. Order to PERF1: first ready is merged first (one Engineering PR per run); on a tie S-1 first; the other PR then merges `recovery/main` in. No new condition for PERF1.
 
+**Update 2027-01-01 22:39 CET (scheduled PO run; signal (d): post-merge duties of LEARN-GUARD-F1):**
+- **LEARN-GUARD-F1 post-merge done (IMPLEMENTED):** push `ci` 53196631128 on `d44fb1a6` five of five jobs `success` (`staging` «up to date», no migration); push `ci` on `db070ed3` five of five `success`; first PR #3 `pull_request` `ci` 53197898383 on `db070ed3` all five jobs `success`, `app` step `agents-check`: `agents: ok (51 priorities, 216 status rows, 26 open / 42 decided decisions)`, no LG line. Render `navora-staging` on `db070ed3` (`eng`, [report](https://github.com/Ivica1984/navora-mvp/pull/3145)); database unchanged at `20261021000267`.
+- PO status LEARN-GUARD and LEARN-GUARD-F1: **merged, post-merge done, changes-requested lifted; not accepted** (acceptance with the next `ci-repeat` 10/10 on an integrated commit). Nothing new to operate on staging (CI tool).
+- Role docs merged: #3149 as `9f3ea886`. #3125 (`lca`) still waits (`staging` check `cancelled` on `a0dfdc3e`).
+
+Journal: [`2027-01-01-2239-po.md`](journal/2027-01-01-2239-po.md). AI label: fixed rules only; no model connected; D-35 rule A unchanged.
+
 **Update 2027-01-01 21:39 CET (scheduled PO run; signal (a): `Paket prüfbereit:` LEARN-GUARD-F1 on #3145):**
 - **LEARN-GUARD-F1 (#3145) merged** as `d44fb1a6` from head `0fa0bc4f` ([merge record](https://github.com/Ivica1984/navora-mvp/pull/3145#issuecomment-8290461757)); gate `po` only (FE-180). PO status `merged`, not accepted; open: push `ci` on `d44fb1a6` and the first PR #3 `pull_request` run (`agents: ok`). Follow-up `LEARN-GUARD-F2` (LG-3 timing) noted, not placed.
 - Role docs merged: #3143 as `36d74bff`. #3125 (`lca`) still waits.
