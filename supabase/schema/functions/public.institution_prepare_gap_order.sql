@@ -21,9 +21,16 @@ begin
   if p_institution_id is null or not private.is_institution_member(p_institution_id, array['lead', 'planner']) then
     return jsonb_build_object('result', 'rejected');
   end if;
-  select ca.id into acct from public.client_accounts ca where ca.institution_id = p_institution_id
+  -- AG-1 S3 / AUT-483 (built as proposed for the `po` release): a gap order is a shift order of the home, so only an
+  -- account of kind `home` linked to this home may carry it. Another linked kind is refused by name, before any lock,
+  -- row or audit event; no account at all stays `no_client_account`.
+  select ca.id into acct from public.client_accounts ca
+    where ca.institution_id = p_institution_id and ca.client_kind = 'home'
     order by ca.created_at, ca.id limit 1;
   if acct is null then
+    if exists (select 1 from public.client_accounts ca where ca.institution_id = p_institution_id) then
+      return jsonb_build_object('result', 'invalid', 'problems', jsonb_build_array('account_not_home'));
+    end if;
     return jsonb_build_object('result', 'invalid', 'problems', jsonb_build_array('no_client_account'));
   end if;
   -- Double-order lock: one transaction per cell at a time (the partial unique index is the backstop). The same cell lock

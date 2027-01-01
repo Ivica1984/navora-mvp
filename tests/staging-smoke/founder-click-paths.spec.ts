@@ -13,7 +13,7 @@ import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift as openShiftUntimed, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRead, path1Mode, untaggedOfferCardError, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, PATH23_LIMIT_MS, path23Timeout, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, type FlowPath, type OwnCases, flowLeftovers, flowDays, flowFreeDay, slotOpenVisits, residueNotCleaned, residueCounts, dayPlanReasonLine, ownCaseCleanUp, FLOW_LEFTOVER_BUDGET_MS, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, GUARD_LOOK_MS, awaitGuardedStored, awaitOfferTaken, correctionShown, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, teamFlowBusyFromFieldCards, isFieldTakeCardName, liveTakeOnDay, path2NightCards, path23CareBusyFromFieldCards, path23Slots, path23ResidueReading, path23SlotRefusal, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine, path27SignOutScopeLine, tokenHeaderLine, SMOKE_CREATE_WINDOW_DAYS, assertCreateWithinWindow, path6Day, PATH6_FIRST_OFFSET, orderResidueLine, type KeptReason, r1Client, usesR1Client, r1AccountLine } from "./target";
+import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRead, path1Mode, untaggedOfferCardError, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, PATH23_LIMIT_MS, path23Timeout, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, type FlowPath, type OwnCases, flowLeftovers, flowDays, flowFreeDay, slotOpenVisits, residueNotCleaned, residueCounts, dayPlanReasonLine, ownCaseCleanUp, FLOW_LEFTOVER_BUDGET_MS, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, GUARD_LOOK_MS, awaitGuardedStored, awaitOfferTaken, correctionShown, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, teamFlowBusyFromFieldCards, isFieldTakeCardName, liveTakeOnDay, path2NightCards, path23CareBusyFromFieldCards, path23Slots, path23ResidueReading, path23SlotRefusal, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine, path27SignOutScopeLine, tokenHeaderLine, SMOKE_CREATE_WINDOW_DAYS, assertCreateWithinWindow, path6Day, PATH6_FIRST_OFFSET, orderResidueLine, type KeptReason, r1Client, usesR1Client, r1AccountLine, ag1Clients, AG1_NOT_RUN } from "./target";
 import { appendLedger, gate, pathLabel } from "./go-on";
 import { ensureDayProposalRestarted } from "./agent-restart";
 import { randomUUID } from "node:crypto";
@@ -33,6 +33,8 @@ import { randomUUID } from "node:crypto";
 const accounts = smokeAccounts(process.env);
 // READ-COST-3 R1 (Q9 (b)): the fresh client for the order and plan paths, only when its secret is set.
 const r1 = r1Client(process.env);
+// AG-1 S6: the three client accounts per kind for path 28, only when their secret is set.
+const ag1 = ag1Clients(process.env);
 console.log(r1AccountLine(r1 !== null));
 const offsets = smokeDayOffsets(Number(process.env.GITHUB_RUN_NUMBER ?? 0));
 const deDate = (iso: string) => iso.split("-").reverse().join(".");
@@ -3478,6 +3480,39 @@ async function heimAclOnly(page: Page, stationName: string) {
   await expect(page.getByTestId("heim-station-select").locator("option")).toHaveCount(1);
   await expect(page.getByTestId("heim-station-select").locator("option")).toHaveText([stationName]);
 }
+
+// AG-1 S6 (contract docs/engineering/contract-drafts/AG-1.md §2 S6; FE-175 (b); T-1, T-2, T-5, T-7): one client per
+// kind signs in on staging and reads /order; the home client reads no /heim data. Read-only: no order is placed. It runs
+// before the station paths 19–21, which stay the last tests (STG-SMK-PRE). Without STAGING_SMOKE_PW_AG1 the workflow
+// leaves it out by name (scripts/staging-smoke-preconditions.mjs, «Vorbedingung fehlt», never green, never a silent
+// skip); started anyway (a local run without the secret), it fails with AG1_NOT_RUN.
+test("path 28: a household, a hospital ward and a home client each read their own /order; the home client reads no /heim (390 px)", async ({ page }) => {
+  if (!ag1) throw new Error(AG1_NOT_RUN);
+  const who = ag1;
+  await page.setViewportSize({ width: 390, height: 900 });
+
+  await signInAs(page, who.household);
+  await gotoChecked(page, "/order");
+  await expect(page.getByTestId("order-account"), "path 28: household account").toHaveAttribute("data-kind", "household");
+  await expect(page.getByRole("form", { name: "Auftrag" }), "path 28: household form").toBeVisible();
+  await expect(page.getByTestId("order-closed")).toHaveCount(0);
+  await expect(page.getByRole("main"), "path 28: no home words for a household").not.toContainText("Dienstplan");
+
+  await signInAs(page, who.hospital_ward);
+  await gotoChecked(page, "/order");
+  await expect(page.getByTestId("order-account"), "path 28: hospital ward account").toHaveAttribute("data-kind", "hospital_ward");
+  await expect(page.getByTestId("order-closed"), "path 28: ordering closed for a hospital ward").toHaveAttribute("data-reason", "hospital_ward");
+  await expect(page.getByRole("form", { name: "Auftrag" }), "path 28: no shift form for a hospital ward").toHaveCount(0);
+
+  await signInAs(page, who.home);
+  await gotoChecked(page, "/order");
+  await expect(page.getByTestId("order-account"), "path 28: home account").toHaveAttribute("data-kind", "home");
+  await expect(page.getByRole("form", { name: "Auftrag" }), "path 28: home form").toBeVisible();
+  await gotoChecked(page, "/heim");
+  await expect(page.getByTestId("heim-no-institution"), "path 28 (T-2): a home client who is not a home lead reads no /heim").toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText("Testheim Rhein");
+  console.log("[smoke-action] path 28: household, hospital ward and home client read their own /order; /heim closed to the client");
+});
 
 test("path 19: station lead of Rhein 2 signs in, sees only Rhein 2, a forged command for Rhein 1 is refused (390 px)", async ({ page }) => {
   test.setTimeout(300_000);

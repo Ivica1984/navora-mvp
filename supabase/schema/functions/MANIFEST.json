@@ -13,7 +13,9 @@
       "required": [
         "SECURITY DEFINER",
         "SET search_path TO ''",
-        "begin_command"
+        "begin_command",
+        "is_client_member",
+        "when 'household' then 'household' else 'shift' end"
       ]
     },
     {
@@ -806,7 +808,9 @@
         "private.institution_cell_lock(",
         "institution_plan_cell",
         "institution_audit",
-        "block2_start_time"
+        "block2_start_time",
+        "ca.client_kind = 'home'",
+        "account_not_home"
       ]
     },
     {

@@ -11,6 +11,8 @@ export type PostcodeOption = { postcode: string; place_name: string; region_name
 export type ActivityOption = { code: string; label_de: string };
 export type ClientOrder = {
   id: string;
+  /** AG-1 (T-3): the account the order belongs to; `client_orders()` returns it, the page filters by the chosen one. */
+  client_account_id: string;
   sentence: string;
   shift_label: string | null;
   radius_km: number | null;

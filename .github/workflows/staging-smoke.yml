@@ -325,6 +325,7 @@ jobs:
           STAGING_SMOKE_PW_MITARBEIT: ${{ secrets.STAGING_SMOKE_PW_MITARBEIT }}
           STAGING_SMOKE_PW_OPSBS: ${{ secrets.STAGING_SMOKE_PW_OPSBS }}
           STAGING_SMOKE_PW_ASSISTBS: ${{ secrets.STAGING_SMOKE_PW_ASSISTBS }}
+          STAGING_SMOKE_PW_AG1: ${{ secrets.STAGING_SMOKE_PW_AG1 }}
         run: node scripts/staging-smoke-preconditions.mjs >> "$GITHUB_OUTPUT"
       # STG-SMK-SELECT: a manual selection of paths. The input reaches the script only as an environment value (never
       # inside the shell text); a malformed or unknown path number fails the job before any path runs.
@@ -352,6 +353,7 @@ jobs:
           GREP_INVERT: ${{ steps.pre.outputs.grep_invert }}
           STAGING_SMOKE_PW_KUNDEBS: ${{ secrets.STAGING_SMOKE_PW_KUNDEBS }}
           STAGING_SMOKE_PW_KUNDE2BS: ${{ secrets.STAGING_SMOKE_PW_KUNDE2BS }}
+          STAGING_SMOKE_PW_AG1: ${{ secrets.STAGING_SMOKE_PW_AG1 }}
           STAGING_SMOKE_PW_PFLEGEBS: ${{ secrets.STAGING_SMOKE_PW_PFLEGEBS }}
           STAGING_SMOKE_PW_PFLEGE: ${{ secrets.STAGING_SMOKE_PW_PFLEGE }}
           STAGING_SMOKE_PW_STATIONSLEITUNG: ${{ secrets.STAGING_SMOKE_PW_STATIONSLEITUNG }}
@@ -410,6 +412,7 @@ jobs:
           GREP_INVERT: ${{ steps.pre.outputs.grep_invert }}
           STAGING_SMOKE_PW_KUNDEBS: ${{ secrets.STAGING_SMOKE_PW_KUNDEBS }}
           STAGING_SMOKE_PW_KUNDE2BS: ${{ secrets.STAGING_SMOKE_PW_KUNDE2BS }}
+          STAGING_SMOKE_PW_AG1: ${{ secrets.STAGING_SMOKE_PW_AG1 }}
           STAGING_SMOKE_PW_PFLEGEBS: ${{ secrets.STAGING_SMOKE_PW_PFLEGEBS }}
           STAGING_SMOKE_PW_PFLEGE: ${{ secrets.STAGING_SMOKE_PW_PFLEGE }}
           STAGING_SMOKE_PW_STATIONSLEITUNG: ${{ secrets.STAGING_SMOKE_PW_STATIONSLEITUNG }}

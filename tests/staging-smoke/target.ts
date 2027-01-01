@@ -138,6 +138,33 @@ export function usesR1Client(title: string, r1Present: boolean): boolean {
   return r1Present && m !== null && R1_PATHS.includes(Number(m[1]));
 }
 
+/**
+ * AG-1 S6 (contract docs/engineering/contract-drafts/AG-1.md §2 S6, §7 AG-Q6; FE-175 (b)): one synthetic staging client
+ * per client kind, created by the `staging-accounts` workflow (scripts/staging/accounts-create-ag1.sql) only when the
+ * founder has set STAGING_SMOKE_PW_AG1 (one secret for the three accounts). Path 28 reads /order and /heim with them,
+ * read-only (no order is placed, nothing is left on staging). Without the secret path 28 is a named precondition
+ * (scripts/staging-smoke-preconditions.mjs, «Vorbedingung fehlt»): left out by name, the run is never green and never
+ * full, so it is never counted as staging evidence for AG-1. Started without the secret it fails with `AG1_NOT_RUN`.
+ */
+export const AG1_PASSWORD_VAR = "STAGING_SMOKE_PW_AG1";
+export const AG1_CLIENT_EMAILS = Object.freeze({
+  household: "privatbs.test@navora.test",
+  hospital_ward: "spitalbs.test@navora.test",
+  home: "heimkundebs.test@navora.test",
+} as const);
+export const AG1_NOT_RUN = `path 28: not-run (secret missing): ${AG1_PASSWORD_VAR}`;
+
+/** The three AG-1 client accounts, or null when their secret is not set (never throws for it; never prints the value). */
+export function ag1Clients(env: Env): Record<keyof typeof AG1_CLIENT_EMAILS, { email: string; password: string }> | null {
+  const password = (env[AG1_PASSWORD_VAR] ?? "").trim();
+  if (!password) return null;
+  return {
+    household: { email: AG1_CLIENT_EMAILS.household, password },
+    hospital_ward: { email: AG1_CLIENT_EMAILS.hospital_ward, password },
+    home: { email: AG1_CLIENT_EMAILS.home, password },
+  };
+}
+
 /** One log line per run that says which client account the order and plan paths use (addresses only, synthetic). */
 export function r1AccountLine(r1Present: boolean): string {
   return r1Present
