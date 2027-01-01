@@ -14,6 +14,8 @@ import { fileURLToPath } from "node:url";
 import { AWAITING, PACKAGE_STATUS, readPackageIndex } from "./agents-coordination/parse.mjs";
 import { approvalRecordErrors, clinicalCategoryErrors } from "./agents-coordination/clinical-categories.mjs";
 import { freezeFindings, frozenMarkerErrors, readBase } from "./agents-coordination/freeze.mjs";
+import { GUARD_FLOOR, guardedJournal, learningsErrors, parseBuildOrder, sperreErrors } from "./agents-coordination/learn-guard.mjs";
+import { execFileSync } from "node:child_process";
 
 const DIR = process.env.AGENTS_DIR ?? join(dirname(fileURLToPath(import.meta.url)), "..", "docs", "agents");
 
@@ -205,6 +207,48 @@ if (existsSync(indexPath)) errors.push(...frozenMarkerErrors(readFileSync(indexP
     const f = freezeFindings({ base: side(base.show), head: side(headText), now });
     errors.push(...f.errors);
     warnings.push(...f.warnings);
+  }
+}
+
+// LEARN-GUARD (FE-178 (c), ADR-294): new `eng` journals prove step 0 (LG-1) and, while the founder build order in
+// eng/BUILD_ORDER.md has open items, a run without a package push names a `Sperre:` per open item (LG-3, LG-4).
+// "New" = added against the base revision (AGENTS_BASE_REF, as COORD6); AGENTS_ADDED_JOURNALS (comma list, tests)
+// replaces that list. Without a base (sandbox copy, watcher) no journal is checked, with a warning: it is unknown
+// which journals are new, and a merged journal must never turn red later (journals are never edited, FE-053).
+{
+  const boPath = join(DIR, "eng", "BUILD_ORDER.md");
+  const bo = existsSync(boPath) ? parseBuildOrder(readFileSync(boPath, "utf8")) : { items: [], errors: ["eng/BUILD_ORDER.md: missing (LEARN-GUARD)"] };
+  errors.push(...bo.errors);
+  const jdir = join(DIR, "journal");
+  const present = existsSync(jdir) ? readdirSync(jdir).filter(guardedJournal) : [];
+  let added = null;
+  if (process.env.AGENTS_ADDED_JOURNALS !== undefined) {
+    added = process.env.AGENTS_ADDED_JOURNALS.split(",").map((s) => s.trim()).filter(Boolean);
+  } else {
+    try {
+      const g = (args) => execFileSync("git", ["-C", DIR, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+      const ref = process.env.AGENTS_BASE_REF || "origin/recovery/main";
+      const rev = g(["merge-base", g(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]).trim(), "HEAD"]).trim();
+      const names = [
+        ...g(["diff", "--name-only", "--relative", "--diff-filter=A", rev, "--", "journal"]).split("\n"),
+        ...g(["ls-files", "--others", "--exclude-standard", "--", "journal"]).split("\n"),
+      ];
+      added = names.map((n) => n.trim().replace(/^journal\//, "")).filter(Boolean);
+    } catch {
+      added = null;
+    }
+  }
+  const journalText = (n) => readFileSync(join(jdir, n), "utf8");
+  if (added === null) {
+    // Without a base it is unknown which journals are new; merged ones cannot be fixed (FE-053), so none is checked.
+    console.warn(`agents: LEARN-GUARD journal checks skipped (no base revision; ${present.length} eng journals named from ${GUARD_FLOOR} not read)`);
+  } else {
+    for (const n of added.filter(guardedJournal)) {
+      if (!existsSync(join(jdir, n))) continue;
+      const text = journalText(n);
+      errors.push(...learningsErrors(n, text));
+      errors.push(...sperreErrors(n, text, bo.items, process.env.AGENTS_HEAD_REF || undefined));
+    }
   }
 }
 
