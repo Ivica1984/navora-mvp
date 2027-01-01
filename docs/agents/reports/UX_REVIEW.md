@@ -4,6 +4,21 @@
 
 Newest dated section first; never edit an earlier section, correct it in a new one. Each finding: `UXR-<n>` | screen and role | severity (`severe`, `high`, `medium`, `low`) | finding | evidence (CI screenshot artifact and commit, file:line) | principle broken (design system §) | testable remedy | issue.
 
+## 2027-01-01 12:16 CET · `uxa`: daily benchmark (a care request a client sends, and the line that it is not an emergency call); no new finding
+
+**Trigger:** scheduled run. Nothing changed since the 11:47 section: #3104 `498ab302`, #3112 `9d2b719a`, #3115 `9093a965` and #3114 `bd3c1d02` carry the same heads; `recovery/main` `c67871ef` adds only docs merges (#3121, #3123). No benchmark was made today, so this run makes one, for the open question of UXR-520 ([#3127](https://github.com/Ivica1984/navora-mvp/issues/3127)). Continued in the open PR of the 11:47 run (no second `ux/…` PR).
+
+**Benchmark (read 2027-01-01):** NHS England, online consultation requests to a GP practice through the NHS App.
+- Patient help page ([nhs.uk, «Online consultations»](https://www.nhs.uk/nhs-app/help/appointments/online-consultations/)): the steps to send a request, then a short, separate passage for urgent need (follow the practice's advice on same-day care; the national urgent-advice line). No reply time is promised; the page says the practice reviews the answers and then offers an appointment or other help.
+- Practice guidance ([digital.nhs.uk, «Contact your GP surgery in the NHS App»](https://digital.nhs.uk/services/nhs-app/nhs-app-guidance-for-gp-practices/guidance-on-nhs-app-features/online-consultations)): the safety handling sits **inside the flow**, in two places. An answer that names a warning symptom sends the person to acute care instead of sending the request. Before sending, the person confirms that they do not need urgent help, and is told where to go if they do.
+- Pattern in my words: a request form that reaches a person later is never mistaken for a call that reaches someone now. The flow says so before the request is sent, at the point where the person says how urgent it is, and it never promises a reply time it cannot keep. After sending, the person learns who reviews the request and what the next step will be.
+
+**What Yunelora should adopt (presentation only):** for UXR-520 the benchmark supports the remedy already written: one always visible, neutral line at the urgency field on `/order` (`care-request-form.tsx:87`), and, after «Anfrage gesendet.» (`:100`), one sentence on who looks at the request next. Both sentences, and whether a confirmation step or the field «Dringlichkeit» itself should exist, are **UNKNOWN** and belong to `cra` (clinical content) and `lca` (client-facing text); `po` says which Swiss number or contact, if any, is named (UXR-522 asks the same). I do not propose the NHS words, its red-flag questions or its numbers: they are another country's clinical rules and must not be copied. No reply-time promise on the screen unless `po` and `cra` name one.
+
+**Findings:** none new. Open: UXR-514 to UXR-525 as in the 11:47 section. None closed (no PR head changed).
+
+**Not done:** no screenshots (the artifact download host is blocked from this session). No app run, no tests, not the live project.
+
 ## 2027-01-01 11:47 CET · `uxa`: gates on TEAM-AUTOPLAN-2 #3104, AG-1 #3112, AG-2 #3115 (all clear with follow-ups, simulation); UXR-514 to UXR-525
 
 **Trigger:** gate start by `po` (2027-01-01 11:39 Zurich, FE-089 (2), §4a (1); [contract release](https://github.com/Ivica1984/navora-mvp/pull/3104#issuecomment-8279174690) after the joint FE-175 hand-over [8279041675](https://github.com/Ivica1984/navora-mvp/pull/3104#issuecomment-8279041675)). The fixed residual list is each PR's released contract (`docs/engineering/contract-drafts/TEAM-AUTOPLAN-2.md`, `AG-1.md`, `AG-2.md` on the heads) plus the PO answers. This run did only these gates. #3114 PATH23-RESIDUE has no `uxa` gate (`po`).
