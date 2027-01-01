@@ -1519,6 +1519,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** a request that no one will serve is refused at sending by a named rule, or ended by its sender; no person's verdict is put in front of the teams for household requests (AUT-488; a discharge only with `cra`). The confirmer of a suggestion always reads a sentence for a value not taken, also for an empty reason (AUT-489).
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**A gate the search opened with stays true while the search is open (`aia` 2027-01-01 14:17, review 260):**
+- **Read:** AG-2 #3115 `48730fb1` (not merged): emptying the care need of a case in an open team search empties the offer's list (0262, pgTAP 273 N8); readiness then reports `care_need` missing, but the search stays open and can be accepted, and `ready_for_matching_at` keeps the case off `/intake`. TEAM-AUTOPLAN-2 #3104 `498ab302`: one ranking source for the three proposers, version step 1 → 2 with an audited restart.
+- **Control consequence:** an item the readiness rule requires before a search opens may be changed while the search is open, but not emptied; the refusal is named and adds no step (AUT-490; whether an acceptance without a stated need is a safety defect is `cra`'s). A changed producer of a proposed value keeps its version step (AIG1-8); the switch-on screen (A) stays the entry condition before Phase B.
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1737,3 +1742,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-31 20:17 | `aia` | §12: added the control «a copied value follows its source, and says where it came from» (AUT-484, AUT-485; AG-2 #3115 D-AG2-1 (a), D-AG2-2). No agent added or removed |
 | 2027-01-01 02:17 | `aia` | §12: added the control «a change is shown where the team already reads, not in a new place» (AUT-486, AUT-487; AG-2 #3115 0261, 0262). No agent added or removed |
 | 2027-01-01 08:17 | `aia` | §12: added the control «a request is ended by its sender or refused by rule, not by a central verdict» (AUT-488, AUT-489; AG-2 #3115 0263, `labels.ts`). No agent added or removed |
+| 2027-01-01 14:17 | `aia` | §12: added the control «a gate the search opened with stays true while the search is open» (AUT-490; AG-2 #3115 `48730fb1`; gate lines on #3104 and #3115). No agent added or removed |
