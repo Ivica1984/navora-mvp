@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { AWAITING, PACKAGE_STATUS, readPackageIndex } from "./agents-coordination/parse.mjs";
 import { approvalRecordErrors, clinicalCategoryErrors } from "./agents-coordination/clinical-categories.mjs";
 import { freezeFindings, frozenMarkerErrors, readBase } from "./agents-coordination/freeze.mjs";
-import { GUARD_FLOOR, guardedJournal, learningsErrors, parseBuildOrder, sperreErrors } from "./agents-coordination/learn-guard.mjs";
+import { GUARD_FLOOR, PROMOTION_HEADS, guardedJournal, learningsErrors, parseBuildOrder, sperreErrors } from "./agents-coordination/learn-guard.mjs";
 import { execFileSync } from "node:child_process";
 
 const DIR = process.env.AGENTS_DIR ?? join(dirname(fileURLToPath(import.meta.url)), "..", "docs", "agents");
@@ -239,7 +239,11 @@ if (existsSync(indexPath)) errors.push(...frozenMarkerErrors(readFileSync(indexP
     }
   }
   const journalText = (n) => readFileSync(join(jdir, n), "utf8");
-  if (added === null) {
+  const headRef = process.env.AGENTS_HEAD_REF || undefined;
+  if (headRef && PROMOTION_HEADS.includes(headRef)) {
+    // PR #3 (recovery/main → main): every journal since main counts as added, and none was written on that head.
+    console.warn(`agents: LEARN-GUARD journal checks skipped (promotion PR from ${headRef}; journals were checked on entry)`);
+  } else if (added === null) {
     // Without a base it is unknown which journals are new; merged ones cannot be fixed (FE-053), so none is checked.
     console.warn(`agents: LEARN-GUARD journal checks skipped (no base revision; ${present.length} eng journals named from ${GUARD_FLOOR} not read)`);
   } else {
@@ -247,7 +251,7 @@ if (existsSync(indexPath)) errors.push(...frozenMarkerErrors(readFileSync(indexP
       if (!existsSync(join(jdir, n))) continue;
       const text = journalText(n);
       errors.push(...learningsErrors(n, text));
-      errors.push(...sperreErrors(n, text, bo.items, process.env.AGENTS_HEAD_REF || undefined));
+      errors.push(...sperreErrors(n, text, bo.items, headRef));
     }
   }
 }

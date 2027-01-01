@@ -197,6 +197,21 @@ describe("agents-check with LEARN-GUARD", () => {
     expect(r.code).toBe(0);
   });
 
+  it("a promotion PR (head recovery/main → main) checks no journal: its journals were checked on entry", () => {
+    // PR #3: base main, head recovery/main. Every journal since main counts as added, and `Push: feature/…` never equals
+    // the head `recovery/main`, so LG-4 turned `app` red on 4ba4d4bd (run 53174877444) for journals that cannot be fixed.
+    const text = journal("- **Push:** feature/learn-guard");
+    for (const head of ["recovery/main", "main"]) {
+      const r = runWith({ [`journal/${NAME}`]: text }, { AGENTS_ADDED_JOURNALS: NAME, AGENTS_HEAD_REF: head });
+      expect(r.out).not.toContain("LG-");
+      expect(r.code).toBe(0);
+    }
+    // a package PR is still checked
+    const bad = runWith({ [`journal/${NAME}`]: text }, { AGENTS_ADDED_JOURNALS: NAME, AGENTS_HEAD_REF: "eng/docs-2099-01-01" });
+    expect(bad.code).toBe(1);
+    expect(bad.out).toContain("LG-4");
+  });
+
   it("a missing BUILD_ORDER.md fails", () => {
     const dir = mkdtempSync(join(tmpdir(), "learn-guard-"));
     try {
