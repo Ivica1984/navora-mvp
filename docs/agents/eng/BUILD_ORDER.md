@@ -7,7 +7,7 @@ Owner: `eng`. Founder FE-178 (c), tool LEARN-GUARD (ADR-294). This file says whi
 
 States: `building` (code still to be written), `in-review` (`Paket prüfbereit:` posted, stable head), `merged` (merged by `po`, staging report still owed, STAGING 3), `delivered` (staging report posted; the row may then be removed).
 
-Derived: 2027-01-01 17:04 Europe/Zurich from `FOUNDER_DECISIONS.md` FE-175, FE-178 (c), FE-179 and FE-180, *Active now* in `NEXT_CAPABILITY.md` (PO run 15:39), the PR states, merge records and staging reports read from GitHub (#3104, #3112, #3114, #3115, #3136).
+Derived: 2027-01-01 19:20 Europe/Zurich from `FOUNDER_DECISIONS.md` FE-175, FE-178 (c), FE-179 and FE-180, *Active now* in `NEXT_CAPABILITY.md` (PO run 17:39), the PR states, merge records and staging reports read from GitHub (#3104, #3112, #3114, #3115, #3136; founder report on #3112 at 16:23 UTC, LEARN-GUARD merge record on #3136 at 17:41 UTC).
 
 ## Open items
 
@@ -15,6 +15,7 @@ Derived: 2027-01-01 17:04 Europe/Zurich from `FOUNDER_DECISIONS.md` FE-175, FE-1
 |---|---|---|---|---|---|
 | TEAM-AUTOPLAN-2 | FE-175 (#3101) | #3104 | feature/team-autoplan-2 | delivered | merged as `cca9c178`; staging report posted on #3104 (14:13 UTC, migrations 0250–0254 on `navora-staging`); not yet accepted (`ci-repeat`, click paths) |
 | PATH23-RESIDUE | FE-175 (#3101) | #3114 | feature/path23-residue | delivered | merged as `ea552dee`; staging report posted on #3104 (14:13 UTC); not yet accepted |
-| AG-1 | FE-175 (#3101) | #3112 | feature/ag-1 | merged | merged as `c8d173b6`; staging report part 1 on #3112 (15:44 UTC, migration 0256); founder report still owed |
-| AG-2 | FE-175 (#3101) | #3115 | feature/ag-2 | merged | merged as `2355d9ca` (15:41 UTC); migrations 0257–0267 follow with its `staging` job; founder report still owed |
-| LEARN-GUARD | FE-178 (c), FE-180 | #3136 | feature/learn-guard | in-review | `Paket prüfbereit:` on the green head; `po` review under `PO_MERGE_PROCESS.md` §4 (FE-180 (c)) |
+| AG-1 | FE-175 (#3101) | #3112 | feature/ag-1 | delivered | merged as `c8d173b6`; staging report parts 1 and 2 with the founder report on #3112; `ci-repeat` 10/10 met; not yet accepted (paths 28/29, window 02.01.) |
+| AG-2 | FE-175 (#3101) | #3115 | feature/ag-2 | delivered | merged as `2355d9ca`; migrations 0257–0267 on `navora-staging`; founder report on #3112, pointer on #3115; not yet accepted (paths 28/29, window 02.01.) |
+| LEARN-GUARD | FE-178 (c), FE-180 | #3136 | feature/learn-guard | delivered | merged as `4ba4d4bd`; staging report on #3136 (no staging effect, CI tool); defect on PR #3 fixed in LEARN-GUARD-F1 |
+| LEARN-GUARD-F1 | FE-180 (defect of the merged tool) | #3145 | feature/learn-guard-f1 | building | fix PR for the red `app` job of PR #3; ready report when CI is green |
