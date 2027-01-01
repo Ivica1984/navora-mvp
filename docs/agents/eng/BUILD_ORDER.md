@@ -18,4 +18,4 @@ Derived: 2027-01-01 19:20 Europe/Zurich from `FOUNDER_DECISIONS.md` FE-175, FE-1
 | AG-1 | FE-175 (#3101) | #3112 | feature/ag-1 | delivered | merged as `c8d173b6`; staging report parts 1 and 2 with the founder report on #3112; `ci-repeat` 10/10 met; not yet accepted (paths 28/29, window 02.01.) |
 | AG-2 | FE-175 (#3101) | #3115 | feature/ag-2 | delivered | merged as `2355d9ca`; migrations 0257–0267 on `navora-staging`; founder report on #3112, pointer on #3115; not yet accepted (paths 28/29, window 02.01.) |
 | LEARN-GUARD | FE-178 (c), FE-180 | #3136 | feature/learn-guard | delivered | merged as `4ba4d4bd`; staging report on #3136 (no staging effect, CI tool); defect on PR #3 fixed in LEARN-GUARD-F1 |
-| LEARN-GUARD-F1 | FE-180 (defect of the merged tool) | #3145 | feature/learn-guard-f1 | building | fix PR for the red `app` job of PR #3; ready report when CI is green |
+| LEARN-GUARD-F1 | FE-180 (defect of the merged tool) | #3145 | feature/learn-guard-f1 | in-review | fix PR for the red `app` job of PR #3; `Paket prüfbereit:` on the green head, `po` review |
