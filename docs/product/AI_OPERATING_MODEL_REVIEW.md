@@ -1514,6 +1514,11 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 - **Control consequence:** a change to a value a team has already accepted is marked, with its source, on the card the team already reads (AUT-486); no inbox or acknowledgement is added for it. A decision on a value that changed while the person read it is refused by name and offered again in one tap, never logged against the person (AUT-487).
 - **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
 
+**A request is ended by its sender or refused by rule, not by a central verdict (`aia` 2027-01-01 08:17, review 259):**
+- **Read:** AG-2 #3115 (not merged): 0263 the client withdraws her own request before a case exists, two taps, no reason; an Operations decline left OPEN (D-AG2-3); on `recovery/main` `refusalText("")` in `src/features/ai/labels.ts` returns an empty sentence.
+- **Control consequence:** a request that no one will serve is refused at sending by a named rule, or ended by its sender; no person's verdict is put in front of the teams for household requests (AUT-488; a discharge only with `cra`). The confirmer of a suggestion always reads a sentence for a value not taken, also for an empty reason (AUT-489).
+- **Catalogue:** unchanged; no agent. Stage 1 synthetic only; real data stage 0.
+
 ## Change log
 
 | Date (Europe/Zurich) | Who | Change |
@@ -1731,3 +1736,4 @@ The current state of each entry condition is in the newest section of [`AUTOMATI
 | 2026-12-31 14:17 | `aia` | §12: added the control «a need is stated once, by the person who assesses it» (AUT-482, AUT-483; AG-2 #3115 D-AG2-1, AG-1 #3112). No agent added or removed |
 | 2026-12-31 20:17 | `aia` | §12: added the control «a copied value follows its source, and says where it came from» (AUT-484, AUT-485; AG-2 #3115 D-AG2-1 (a), D-AG2-2). No agent added or removed |
 | 2027-01-01 02:17 | `aia` | §12: added the control «a change is shown where the team already reads, not in a new place» (AUT-486, AUT-487; AG-2 #3115 0261, 0262). No agent added or removed |
+| 2027-01-01 08:17 | `aia` | §12: added the control «a request is ended by its sender or refused by rule, not by a central verdict» (AUT-488, AUT-489; AG-2 #3115 0263, `labels.ts`). No agent added or removed |
