@@ -2417,6 +2417,19 @@
         "'case_opened'",
         "'not_open'"
       ]
+    },
+    {
+      "name": "private.referral_type_of",
+      "required": [
+        "SET search_path TO ''",
+        "IMMUTABLE",
+        "when 'Spital' then 'hospital_discharge'",
+        "when 'Pflegeheim' then 'nursing_home'",
+        "when 'Privat / Angehörige' then 'private'",
+        "when 'Spital, Austritt' then 'hospital_discharge'",
+        "when 'Privatperson, selbst' then 'private'",
+        "else 'other'"
+      ]
     }
   ]
 }
