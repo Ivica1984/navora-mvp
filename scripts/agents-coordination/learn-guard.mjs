@@ -134,9 +134,11 @@ export function sperreErrors(name, text, items, headRef) {
   const open = openItems(items);
   const errors = [];
   const push = field(text, "Push");
-  const pushed = push !== null && !NONE.test(bare(push).split(/\s/)[0] ?? "");
+  // first word of the field, without punctuation that ends it in prose ("feature/ag-2: the fix …")
+  const first = push === null ? "" : (bare(push).split(/\s/)[0] ?? "").replace(/[:;,.]+$/, "");
+  const pushed = push !== null && !NONE.test(first);
   if (pushed) {
-    const branch = bare(push).split(/\s/)[0];
+    const branch = first;
     const known = items.map((i) => i.branch).filter(Boolean);
     if (!known.includes(branch)) {
       errors.push(`journal/${name}: LG-3 "Push: ${branch}" is not a package branch of eng/BUILD_ORDER.md (${known.join(", ") || "none"})`);

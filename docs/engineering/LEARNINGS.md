@@ -44,6 +44,12 @@ Founder-Pflicht (live an `eng`, 2026-12-31, übermittelt auf #3101): **Vor jedem
 
 ## Lektionen (neueste zuerst)
 
+### [2027-01-01 / LEARN-GUARD #3136, Commit `2e247dfa`] Gelernte Lektion: Push nur mit `&&` hinter der Prüfung; ein Feldwert verliert sein Satzzeichen am Ende
+- **Was war das Fehlerbild?** (1) `agents-check` war lokal rot (LG-3 «Push: feature/learn-guard:» ist kein Paket-Branch), und ich habe trotzdem committet und gepusht. (2) Der Guard las den Doppelpunkt hinter dem Branch-Namen als Teil des Namens.
+- **Was war die technische Ursache?** (1) Arbeitsweise: Im Shell-Befehl standen `agents-check` und `git commit && git push` mit `;` hintereinander; das Ergebnis der Prüfung wurde nur ausgegeben, nicht ausgewertet (Kernregel 7 verletzt). (2) `learn-guard.mjs` nahm das erste Wort des Felds `Push:` unverändert.
+- **Die verbindliche Lösungsregel ab jetzt:** (1) `node scripts/agents-check.mjs && git commit … && git push`: Commit und Push stehen hinter der Prüfung mit `&&`, nie mit `;`. (2) Der Branch ist das erste Wort ohne `:;,.` am Ende.
+- **Abgesichert durch:** (1) OPEN, Arbeitsregel ohne Test; der CI-Job `app` hätte den Eintrag rot gefärbt. (2) `tests/unit/learn-guard.test.ts` «trailing punctuation after the branch is not part of it».
+
 ### [2027-01-01 / LEARN-GUARD #3136, `codeql` 164576117853] Gelernte Lektion: Text in einem `new RegExp` immer ganz maskieren, auch wenn die Eingabe geprüft ist
 - **Was war das Fehlerbild?** `codeql` rot auf `9c22a5f9`: `js/incomplete-sanitization` (security-severity 7.8) in `scripts/agents-coordination/learn-guard.mjs:119`.
 - **Was war die technische Ursache?** `item.id.replace(/[-]/g, "\\-")` maskierte nur den Bindestrich. Die ID-Prüfung von LG-2 meldet eine ungültige ID als Fehler, behält die Zeile aber in `items`; so hätte eine ID `A.1` auch `AX1` im `Sperre:`-Block getroffen (roter Unit-Fall vor dem Fix).

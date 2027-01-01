@@ -137,6 +137,11 @@ describe("LG-3 and LG-4 push line", () => {
     expect(errors[0]).toContain("not a package branch");
   });
 
+  it("trailing punctuation after the branch is not part of it", () => {
+    expect(sperreErrors("x-eng.md", journal("- **Push:** feature/ag-2: the fix and this entry."), ITEMS, "feature/ag-2")).toEqual([]);
+    expect(sperreErrors("x-eng.md", journal("- **Push:** feature/ag-2, `abc1234`"), ITEMS)).toEqual([]);
+  });
+
   it("Push: keine counts as no push", () => {
     expect(sperreErrors("x-eng.md", journal("- **Push:** keine"), ITEMS)[0]).toContain("needs a \"Sperre:\"");
   });
