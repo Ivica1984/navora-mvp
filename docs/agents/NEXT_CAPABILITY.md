@@ -16,6 +16,14 @@
 
 **Update 2026-11-22 02:00 CET (PO live session, FE-112):** named safety fix **S-1 (#1677, UXR-277)** may be merged next to PERF1, only after the fix is built, `eng` posts `Paket prüfbereit:` with a reproducing test (red before, green after) and all CI jobs are green on that head; gate `uxa`. Order to PERF1: first ready is merged first (one Engineering PR per run); on a tie S-1 first; the other PR then merges `recovery/main` in. No new condition for PERF1.
 
+**Update 2027-01-01 15:39 CET (scheduled PO run; signal (e): founder order FE-179, open merge of #3112 and #3115 after `eng`'s merge-up):**
+- **AG-1 (#3112) merged:** head `9550f00c` → merge commit `c8d173b6` ([merge record](https://github.com/Ivica1984/navora-mvp/pull/3112#issuecomment-8283877745)). Gate lines were `clear` on `9d2b719a`; `git diff 9d2b719a 9550f00c -- src supabase tests e2e .github` is empty (AUT-50). CI on the head: all six check runs `success` (`db` after one ADR-174 infrastructure re-run; `db` PASS 260 files / 11333 tests, `e2e` 534 passed). Brings migration `20261021000256`.
+- PO status AG-1: `merged`, not `accepted`. Open: `ci` and the `staging` job on `c8d173b6`, the Render commit and migration version from `eng`, `ci-repeat` 10/10.
+- **Next:** #3115 (AG-2, head `08d486d9`, AUT-50 diff against the cleared head `48730fb1` empty) in the next run, one Engineering PR per run. Then LEARN-GUARD (#3136) after `Paket prüfbereit:`.
+- Own PO PR #3137 merged as `fd48d403`. #3125 (`lca`) still waits (cancelled `staging` check, see 14:39 proposal).
+
+Journal: [`2027-01-01-1539-po.md`](journal/2027-01-01-1539-po.md). AI label: fixed rules only; no model connected; D-35 rule A unchanged.
+
 **Update 2027-01-01 14:39 CET (scheduled PO run; signal (d): post-merge duties of #3104 and #3114 (FE-179); signal (e): founder order relayed by `eng` on [#3101](https://github.com/Ivica1984/navora-mvp/issues/3101), 13:37 UTC):**
 - **(1) Post-merge:** push `ci` is green in all five jobs on `cca9c178` (#3104) and on `ea552dee` (#3114).
   - The `staging` job 164584613908 on `ea552dee` applied migrations 0250–0254 to `navora-staging`; the database version is 20261021000254.
