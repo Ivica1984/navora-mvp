@@ -165,6 +165,69 @@ export function ag1Clients(env: Env): Record<keyof typeof AG1_CLIENT_EMAILS, { e
   };
 }
 
+/**
+ * AG-2 S6 sending path 29 (contract docs/engineering/contract-drafts/AG-2.md §3 S6, FE-175 (b), AG-Q1): the household
+ * client asks for care at home for herself, Operations of Testorganisation S states the need and opens the case, the Basel
+ * nurse reads the offer with the need's source (AUT-485) and no client name, takes it, reads that the needs assessment
+ * comes first, and closes the case; the household then reads «Fall abgeschlossen». It needs the household account
+ * (STAGING_SMOKE_PW_AG1) and the Operations account (STAGING_SMOKE_PW_OPSBS); without either it is a named
+ * precondition (scripts/staging-smoke-preconditions.mjs), started anyway it fails with ag2SendNotRun's text.
+ *
+ * Own records only (LEARNINGS Kernregel 9): the request carries no free text, so the run marks it by its wished start,
+ * AG2_SEND_FIRST_OFFSET + (run number mod AG2_SEND_OFFSET_SPAN) days ahead, which differs between consecutive runs; the
+ * case gets the run's own name (path29Names). The path acts only on the one /intake card and the one /team offer that
+ * carry this run's wished start, and on the case with this run's name. Earlier residue is counted, never touched.
+ */
+export const AG2_SEND_PASSWORD_VARS = Object.freeze([AG1_PASSWORD_VAR, "STAGING_SMOKE_PW_OPSBS"] as const);
+/** The fixed title `request_care_at_home` gives a household's own request, and the team search's title of it. */
+export const AG2_SELF_TITLE = "Pflege zu Hause angefragt (Privatperson, selbst)";
+export const AG2_SELF_OFFER_TITLE = `Teamsuche: ${AG2_SELF_TITLE}`;
+/** The source in words on the /intake card (the household account's display name and kind). */
+export const AG2_SELF_SOURCE = "Haushalt Muster (synthetisch) · Privatperson, selbst";
+/** A Basel-Stadt service postcode of the synthetic list (the same as the CI e2e). */
+export const AG2_SEND_POSTCODE = "4051";
+export const AG2_SEND_FIRST_OFFSET = 20;
+export const AG2_SEND_OFFSET_SPAN = 60;
+
+/** The named not-run text when a secret path 29 needs is missing (names only), or null when both are set. */
+export function ag2SendNotRun(env: Env): string | null {
+  const missing = AG2_SEND_PASSWORD_VARS.filter((v) => !(env[v] ?? "").trim());
+  return missing.length ? `path 29: not-run (secret missing): ${missing.join(", ")}` : null;
+}
+
+/** Days ahead of the run's wished start: 20 … 79, the next run number gives the next day (wraps after 60 runs). */
+export function path29WishedOffset(runNumber: number): number {
+  const run = Number.isInteger(runNumber) && runNumber > 0 ? runNumber : 0;
+  return AG2_SEND_FIRST_OFFSET + (run % AG2_SEND_OFFSET_SPAN);
+}
+
+/** The run's synthetic client name for the case (as path23Names: digits of run, attempt and minute as letters, «Test»). */
+export function path29Names(runNumber: number, attempt: number, nowMs: number): { first: string; last: string } {
+  const run = Number.isInteger(runNumber) && runNumber > 0 ? runNumber : 0;
+  const att = Number.isInteger(attempt) && attempt > 0 ? attempt : 1;
+  const key = `${run}${att}${zurichMinuteOfDay(nowMs).toString().padStart(4, "0")}`;
+  return { first: "Test", last: `Pflegeanfrage${key.replace(/\d/g, (d) => String.fromCharCode(97 + Number(d)))}` };
+}
+
+/** The line «Gewünschter Beginn (laut Zuweiser): …» of the /intake card for the run's wished start. */
+export function path29IntakeStartLine(wished: string): string {
+  return `Gewünschter Beginn (laut Zuweiser): ${formatDayLabel(wished)}`;
+}
+
+/**
+ * Named failure when the run does not find exactly one own card (counts only). More than one means an earlier run with
+ * the same wished start left its request (60 runs back or a re-run of the same number); none means the send did not land.
+ */
+export function path29OwnCardError(site: "/intake" | "/team", found: number): string | null {
+  if (found === 1) return null;
+  return `staging-smoke path 29: ${found} own card(s) with this run's wished start on ${site}, expected exactly 1${found > 1 ? " (residue of an earlier run with the same wished start; not touched)" : ""}`;
+}
+
+/** The `[smoke-residue]` line of path 29: how many household requests and offers are open before the run (counts only). */
+export function path29ResidueLine(intakeCards: number, offers: number): string {
+  return `[smoke-residue] path 29: before the send, ${intakeCards} household request card(s) on /intake and ${offers} household offer(s) on /team are open (earlier runs; not touched)`;
+}
+
 /** One log line per run that says which client account the order and plan paths use (addresses only, synthetic). */
 export function r1AccountLine(r1Present: boolean): string {
   return r1Present
