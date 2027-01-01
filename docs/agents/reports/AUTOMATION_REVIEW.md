@@ -31,6 +31,54 @@
 
 ---
 
+## 2027-01-01 14:17 CET · aia review 260: formal `aia` gates on the FE-175 stack, asked by `po` (requests 11:45 and 13:39; the gate start of this task by `po` was refused by the permission check): `aia-gate: #3104 498ab302 clear` on the four questions (one ranking source for the three proposers; AUT-354 held; version step 1 → 2 correct with an audited restart; W5 measure correct); `aia-gate: #3115 48730fb1 clear`, covering `9093a965`: AUT-484 met in all four parts, AUT-486 met without a new notice place, CGR-422 rule read; the `po` design question answered from the code: an emptied care need leaves the team search open and acceptable while readiness says the need is missing (AUT-490, medium, a rule proposal, safety weight for `cra`); no `high` finding, no issue
+
+**Trigger:** scheduled run. Since review 259 (my PR #3123, merged by `po` at 10:51 UTC as `c67871ef`): the `po` gate requests on #3104 ([8279188611](https://github.com/Ivica1984/navora-mvp/pull/3104#issuecomment-8279188611), 11:45) and #3115 ([8281248553](https://github.com/Ivica1984/navora-mvp/pull/3115#issuecomment-8281248553), 13:39); the `po` contract release for FE-175 ([8279174690](https://github.com/Ivica1984/navora-mvp/pull/3104#issuecomment-8279174690), 11:39) with the answers: D-AG2-2 reason half approved, Operations decline not now, readiness on a cleared need left to `cra` and `aia`. On #3115, `eng` built D-AG2-2 reason (0264), the notice to an accepted team (0265), the need change on resume (0266) and CGR-422 (0267). #3104 has had only an `eng` journal since `cbbdf031`. `cra` cleared #3115 `48730fb1` at 13:42 (#3132). No new FE entry, brief or Blueprint/Handbook version.
+
+**Read:** on `origin/feature/team-autoplan-2` `498ab302`: `private.plan3_choose.sql`; the branch diff of `private.plan3_lines.sql`, `private.plan3_propose.sql` and `public.change_absence.sql`; `public.plan3_team_measures.sql` (closures part); migrations 0251 (version step, §(5)) and 0254; pgTAP 262 (assertion lines); the callers of `plan3_propose` (`propose_day_plan`, `plan_night_propose`, `propose_after_absence`); contract draft §2 and §8. On `origin/feature/ag-2` `48730fb1`: `git diff --stat 45a99cc5 48730fb1`; `public.update_case_intake.sql` (whole); migration headers 0264 to 0267; `private.referral_type_of.sql`; pgTAP 273 N7–N8; contract §8 rows for AUT-484 to AUT-487; `private.open_matching_if_ready` (0034), `private.case_readiness` (0013), `request_offered_to_team` (0034), `decide_matching_request` (0017; guard list 0074). Also `cra` journal `2027-01-01-1342-cra.md` and the `po` journal `2027-01-01-1339-po.md`.
+
+**Run by me:** file reads, `git show`, `git diff`, `git grep`, GitHub REST reads and two comments, `node scripts/agents-check.mjs`. Not run: tests, pgTAP, two-session checks, `ci-repeat`, smoke, browser, any query. CI (check runs read, not logs): `498ab302` six runs `success`; `48730fb1` seven runs `success`. No block claim. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+### 1. Gate #3104 TEAM-AUTOPLAN-2 (`498ab302`)
+
+[`aia-gate: #3104 498ab302 clear`](https://github.com/Ivica1984/navora-mvp/pull/3104#issuecomment-8281914141).
+- **One rule source:** all three proposers go through `plan3_propose` → `plan3_lines` → `plan3_choose`: the member request (mode `request`), the night run and the week run (mode `night`), and the absence proposal (through `plan_night_propose`, mode `night`). No other function reads `km`. IMPLEMENTED on the branch.
+- **AUT-354:** `km` orders only in tiers 3 and 4, after known visits and load, before the member id. A missing `km` ranks last and never fails a candidate. Held in the rule on the ready head; **closes with evidence on the merged head**.
+- **Version step (0251):** idempotent `1 → 2`; `aig1_check` stops with `version_changed`; only an administrator can switch it on again, and that switch-on is audited (pgTAP 262 per `eng`). The definition row has no row audit. Its record is the migration and `ai_agent_stops`, which is enough for Phase A. Option (A) stays the entry condition before Phase B (AUT-477).
+- **W5 measure:** three writers, three sources. 0254 makes a missing source fail closed. Only `request` and pre-0252 nulls count as team requests. Named limit: the month 0252 lands mixes both counting rules, as the contract states. No finding.
+
+### 2. Gate #3115 AG-2 (`48730fb1`, covers `9093a965`)
+
+[`aia-gate: #3115 48730fb1 clear`](https://github.com/Ivica1984/navora-mvp/pull/3115#issuecomment-8281920166).
+- **AUT-484:** met on the branch in all four parts: the copy follows (0262), a reason on a ready case (0264, `{"changed": true}`, no need text), the notice to the accepted team (0265), and resume (0266). **AUT-486:** met. The notice sits in «Seit deinem letzten Einsatz», the list the team already reads, with who and when only and no inbox or acknowledgement. **AUT-485:** met (0261). **AUT-487:** still the named follow-up.
+- **D-AG2-2 reason half:** in review 257 I proposed a rule instead of a reason field. `po` approved the reason, and I accept that. It applies only to a case already in matching, reuses the F0 funding-fact rule (ADR-034) and the existing `change_log`, and adds no new screen: `/intake` lists only cases not yet ready. So it is not a new step for teams. No challenge.
+- **CGR-422 (0267):** one `when` line maps the two AG-2 kinds to existing referral types. No threshold or deadline row changes. No finding.
+- **AUT-488:** answered by `po` (decline not now). Only the discharge question stays with `cra`. **AUT-489:** unchanged, outside FE-175.
+
+### 3. What readiness does when the need is cleared (AUT-490)
+
+`po` left this to `cra` and `aia` (UNKNOWN to `po`). From the code (read, not run):
+1. `update_case_intake` with `care_needs: null` on a case with an open search empties the request's `required_services`, drops its source and sets `required_services_changed_at` (pgTAP 273 N8: `{"services": [], "source": null, "changed": true}`).
+2. `private.open_matching_if_ready` calls `case_readiness`, finds `care_need` («Pflegebedarf fehlt») missing and returns early. It neither closes, pauses nor marks the request.
+3. `ready_for_matching_at` stays set, so the case is not listed on `/intake` again, and no derived exception names it. The command answers `ready: false` with `missing: [care_need]`.
+4. In the definitions I read, neither `request_offered_to_team` nor `decide_matching_request` checks readiness. A team can still see the offer with an empty list and accept it.
+
+So the readiness rule and the open search disagree, and Operations is not shown it. Proposal by the design order (rule, no new step): while a team search is open, refuse to **empty** the care need with a named 22023. Changing the need to another non-empty list still works, with its reason. After the search closes, the need can be emptied again. This keeps one meaning for «ready» and puts no new verdict in front of the teams. Whether accepting a case with no stated need is a substantial safety defect under FE-089 (3) is `cra`'s call (UNKNOWN to me). From the automation and AI-governance view it does not block the head: no agent proposes or confirms a value, and the team reads the «geändert» mark.
+
+### Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-490 | Case → Matching, Operations and the offered teams: the care need emptied while the team search is open (AG-2 D-AG2-2, `po` design question) | IMPLEMENTED on the branch (#3115 `48730fb1`, read not run): 0262 empties the offer's list (pgTAP 273 N8); `open_matching_if_ready` returns early on `care_need` missing; the search stays open and acceptable (0017, 0034); `ready_for_matching_at` keeps the case off `/intake`. Estimate, not measured: no minutes today; the risk is a team accepting on an empty list and a later call to find out what was meant | **Rule:** `update_case_intake` refuses with a named 22023 to empty the care need while a search of the case is open; a change to another list stays allowed with its reason; pgTAP: emptying refused while open, allowed after close, a non-empty change unchanged. Follow-up outside the window unless `cra` names it substantial | G (it touches what a team accepts to deliver) | Stage 0, fixed rule; gate `cra` (safety weight), `po` (order), `uxa` (words) | pgTAP count of open searches with an empty `required_services` = 0 on the synthetic seed; team level only | medium | none (report; `po` and `cra` asked on #3115) |
+
+**Closed with evidence:** none on `recovery/main`. **Met on a branch (close on the merged, accepted head):** AUT-354 (#3104 `498ab302`); AUT-484 all four parts, AUT-485, AUT-486 (#3115 `48730fb1`); AUT-480, AUT-483 (#3112); AUT-479 (#3104). **Answered by `po`:** AUT-488, with the discharge part left with `cra`. **Still open:** AUT-490, AUT-489, AUT-487, AUT-482 ((c) with `cra` stays the target), AUT-481, AUT-478, AUT-477 (option (A) before Phase B), AUT-474, AUT-476.
+
+**ESTIMATE (not a measurement):** no direct-care minutes move this run. Phase A distances are synthetic, and AG-2 removes phone calls only once merged. Bottleneck map unchanged; next weekly refresh 2027-01-05.
+
+**Stage tracking:** unchanged. Stage 0 in force; no agent, model or provider touched; D-35 rule A unchanged. Entry conditions still missing for stage 1: switch-on screen (A) (AUT-477), the AUT-474 measure.
+
+---
+
 ## 2027-01-01 08:17 CET · aia review 259: AG-2 D-AG2-3 (#3115, `d97aa8b1`, migration 0263) read: the client withdraws her own unconverted care request in two taps, with no reason and no Operations step, supported (it removes a phone call and a manual close); the open half, an Operations decline of a request that has no case, challenged before it is built: it would put a central gate in front of the teams, so a request that cannot be served should be refused by rule at sending, and only a hospital discharge is left as a `cra` question (AUT-488, medium); the empty-reason defect `eng` found in the suggestion-confirm words (`src/features/ai/labels.ts:91`) recorded as an AI-readiness gap for the named confirmer (AUT-489, low); no `high` finding, no issue
 
 **Trigger:** scheduled run. Since review 258 (my PR #3123, open, `recovery/main` `02083b57` contained): on #3115 `eng` built AG-2 S6 as `staging-smoke` path 29 (`269fdffe`), gave it its own 600 s limit and a distinct rerun start (`e73f9bfa`), built D-AG2-3, the client's withdrawal (`d97aa8b1`, migration 0263, two-session check `withdraw-vs-convert.sh`), and answered a review finding with pgTAP 274 W9 (`45a99cc5`). `eng` journal PR #3124 opened. No new `po` journal since 17:39, no new FE entry, no new brief; Blueprint V3.2 and Handbook V2.2 unchanged.
