@@ -43,6 +43,18 @@ Founder-Pflicht (live an `eng`, 2026-12-31, übermittelt auf #3101): **Vor jedem
 
 ## Lektionen (neueste zuerst)
 
+### [2027-01-01 / AG-2 D-AG2-3 #3115, Unit `ag2-care-request.test.ts`] Gelernte Lektion: `(x && MAP[x]) ?? fallback` gibt bei `x = ""` einen leeren Text zurück
+- **Was war das Fehlerbild?** Der neue Fall «ein leerer Ablehnungsgrund nennt trotzdem eine Ablehnung» war rot: `careRefusalText("")` lieferte `""`, auf `/order` also eine leere Fehlerzeile statt eines Satzes.
+- **Was war die technische Ursache?** `"" && MAP[""]` ergibt `""`; `??` ersetzt nur `null` und `undefined`, nicht `""`. Das Muster stand in `careRefusalText` und in meiner ersten Fassung von `withdrawRefusalText`; die bisherigen Tests prüften nur `undefined` und unbekannte Gründe.
+- **Die verbindliche Lösungsregel ab jetzt:** Ein Nachschlagen mit Rückfall schreibt `(x ? MAP[x] : undefined) ?? fallback`, und jeder Worttest prüft `undefined`, `""` und einen unbekannten Wert. Dasselbe Muster an anderer Stelle (`src/features/ai/labels.ts:91`) wird als Fund gemeldet, nicht im fremden Paket geändert.
+- **Abgesichert durch:** `tests/unit/ag2-care-request.test.ts` («an empty refusal reason …», «words each refusal …»).
+
+### [2027-01-01 / AG-2 D-AG2-3 #3115, `withdraw-vs-convert.sh` lokal] Gelernte Lektion: Als `authenticated` sieht eine Sitzung den Wartezustand anderer Sitzungen nicht
+- **Was war das Fehlerbild?** Die erste Fassung des Zwei-Sitzungen-Tests meldete «session … was never seen waiting» und danach zwei `ok`: die wartende Sitzung wurde nie gesehen, die haltende Transaktion lief nach 30 s ab und rollte zurück, die zweite lief dann durch. Der Befehl selbst wartete richtig (von Hand gemessen: 2 s Warten, danach `ok`).
+- **Was war die technische Ursache?** Die haltende Sitzung lief nach `set local role authenticated` noch in dieser Rolle, als sie `pg_stat_activity` las; ohne Superuser- oder `pg_read_all_stats`-Recht zeigt die Sicht für fremde Sitzungen keinen `wait_event_type`. `need-follows-lock-order.sh` hält mit einer Sitzung ohne Rolle und traf das nie.
+- **Die verbindliche Lösungsregel ab jetzt:** Eine Sitzung, die in einem Zwei-Sitzungen-Test auf den Wartezustand einer anderen schaut, führt vorher `reset role` aus. Ein Test, der «nie gesehen» meldet, ist ein Testfehler, bis der Befehl von Hand gemessen ist.
+- **Abgesichert durch:** `scripts/db-concurrency/withdraw-vs-convert.sh` (`reset role` vor der Warteschleife; Job `db`, Schritt `concurrency-withdraw-vs-convert`).
+
 ### [2027-01-01 / AG-2 AUT-484 #3115, `e2e` 164303317142] Gelernte Lektion: `signOut()` eines API-Clients meldet dieselbe Person auch im Browser ab
 - **Was war das Fehlerbild?** `ag2-care-request-send.spec.ts` Schritt 3b rot: die RPC-Prüfungen als Pflegekraft waren grün, nach `page.reload()` fand der Test die Karte auf `/team` nicht mehr («element(s) not found»).
 - **Was war die technische Ursache?** `asPerson(NURSE)` meldet sich mit einem eigenen supabase-js-Client an; dessen `auth.signOut()` hat den Standard `scope: 'global'` (gelesen in `@supabase/auth-js`, `GoTrueClient.signOut`) und beendet alle Sitzungen der Person, auch die des Browsers. Schritt 3 meldet den API-Client vor der Browser-Anmeldung ab und traf das nie; mein neuer Schritt danach schon.
