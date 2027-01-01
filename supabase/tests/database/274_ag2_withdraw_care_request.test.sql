@@ -6,12 +6,16 @@
 -- a duplicate, a new key on a withdrawn request is refused with not_open; after the withdrawal Operations can neither
 -- convert nor link it, /intake no longer lists it (status outside open, ready_to_convert) and she reads «withdrawn»; the
 -- status change is audited with her as actor and no free text; grants (authenticated only).
+-- W9 (review of 2027-01-01 06:15 on #3115, finding 1, executed here instead of assumed): a refused command writes no
+-- audit row, so private.begin_command does not read its key as used. A second tap with the same key after a refusal gets
+-- the refusal again, never «duplicate» (which the /order page would show as success); and a corrected send with the key
+-- of an invalid one (the form keeps its key when the answer is not ok) writes the request.
 -- Red before migration 0263 (the command does not exist, W3 fails). Synthetic data only (seed: household account a121 of
 -- organisation S, client a101, operations a9e5, hospital ward a102); rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(19);
+select plan(24);
 
 create function pg_temp.u2(n text) returns uuid language sql immutable as $$ select ('00000000-0000-4000-a000-00000000' || n)::uuid $$;
 create function pg_temp.org_s() returns uuid language sql immutable as $$ select '00000000-0000-4000-b000-000000000019'::uuid $$;
@@ -130,6 +134,24 @@ select isnt((select converted_case_id from public.partner_requests where id = pg
 select is(pg_temp.cmd(pg_temp.client(), format('select public.withdraw_care_request(%L::uuid, %L::uuid)',
             pg_temp.req(2), pg_temp.k(17))), '{"result": "rejected", "reason": "case_opened"}'::jsonb,
   'W7: a converted request is refused with case_opened');
+
+-- W9: a refusal leaves its key unused, for both commands of /order.
+select is((select count(*) from public.audit_events a where a.idempotency_key = pg_temp.k(17))::int, 0,
+  'W9: the case_opened refusal wrote no audit row with its key');
+select is(pg_temp.cmd(pg_temp.client(), format('select public.withdraw_care_request(%L::uuid, %L::uuid)',
+            pg_temp.req(2), pg_temp.k(17))), '{"result": "rejected", "reason": "case_opened"}'::jsonb,
+  'W9: the same key again after a refusal is refused again with case_opened, not read as a duplicate');
+select is(pg_temp.cmd(pg_temp.client(), format(
+            'select public.request_care_at_home(%L::uuid, ''self'', true, ''9999'', ''mittel'', %L::date, %L::uuid)',
+            pg_temp.acct(), pg_temp.today() + 11, pg_temp.k(20))) ->> 'result',
+  'invalid', 'W9: a send with a postcode outside the list is invalid');
+select is(pg_temp.cmd(pg_temp.client(), format(
+            'select public.request_care_at_home(%L::uuid, ''self'', true, ''4051'', ''mittel'', %L::date, %L::uuid)',
+            pg_temp.acct(), pg_temp.today() + 11, pg_temp.k(20))) ->> 'result',
+  'ok', 'W9: the corrected send with the same key is written, not read as a duplicate');
+select is((select count(*) from public.client_care_requests r join public.partner_requests p on p.id = r.partner_request_id
+            where r.client_account_id = pg_temp.acct() and p.referrer_requested_start = pg_temp.today() + 11)::int, 1,
+  'W9: exactly one request with that start exists');
 
 -- W8: grants (authenticated only).
 select ok(has_function_privilege('authenticated', 'public.withdraw_care_request(uuid, uuid)', 'execute'),
