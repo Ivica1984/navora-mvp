@@ -16,6 +16,67 @@ The newest dated section is the latest report. Earlier sections are never edited
 
 ---
 
+## 2027-01-01 13:42 CET: re-gate **#3115** AG-2 `48730fb179f4120a80f17e038ea1c91e142683a5` after the CGR-422 fix
+
+`po` started this gate at 13:4x Europe/Zurich (FE-089 (2), FE-091). Previous head `9093a965` was `blocked CGR-422` (11:48 section). `eng` asked in its [addendum](https://github.com/Ivica1984/navora-mvp/pull/3115#issuecomment-8280780541) whether pgTAP 278 R2, R3 and R4 cover CGR-422 (a), (b), (c).
+- Gate: «Simulation, synthetic data».
+- Fixed residual list unchanged (FE-089 (3)). CGR-423 to CGR-426 stay follow-ups. I add no new merge condition.
+- This continues my open governance PR #3129 (no second `gov/…` PR). I pushed nothing to any feature branch.
+
+### What I read and checked
+
+The full diff `9093a965..48730fb1` (7 files):
+- migration `20261021000267_ag2_referral_type.sql`;
+- canonical file `supabase/schema/functions/private.referral_type_of.sql`;
+- MANIFEST entry;
+- guard test 157 (+15 assertions);
+- new pgTAP `278_ag2_referral_type.test.sql` (19);
+- contract build record and `eng` journal.
+
+I also read the J3 branch of `private.derived_exceptions_of` on the head. It reads `referral_type` from the case's newest `matching_requests` row, so R4 tests the real path.
+
+**CI read by API on `48730fb1`:** `app`, `db`, `e2e`, `ui-screenshots`, `codeql`, `staging` and `sync` all report `completed success`. `eng` quotes the `db` log (`278_ag2_referral_type … ok`, `Result: PASS`); I did not read that log myself. I ran no tests.
+
+### CGR-422: remedy checked item by item
+
+| Remedy (11:48) | Test on the head | Verdict |
+|---|---|---|
+| Map the two kinds in one canonical function, with no threshold change | `private.referral_type_of` (0267): one added `when` line, `'Spital, Austritt'` → `hospital_discharge`, `'Privatperson, selbst'` → `private`. No deadline row, threshold or exception rule is touched. R0 pins the `/intake` list and `null` → `other` as before. MANIFEST and 157 guard the five `when` lines, `IMMUTABLE`, the empty search_path and no app-role execute | met |
+| (a) a converted discharge opens a search with `hospital_discharge` and `response_due_at = private.response_due(org, 'hospital_discharge', created_at)` | 278 R2: the ward sends a discharge through `request_care_at_home`, Operations converts it, and the search reads `referral_type = 'hospital_discharge'` and `response_due_at` is not null and equals that expression | met |
+| (b) a self-request gives `private` | 278 R3: the same path from the household, `referral_type = 'private'` with the private deadline | met |
+| (c) an unassigned visit of the discharge case within 24 h raises `visit_uncovered_hospital` | 278 R4: a planned visit 3 h ahead on a pinned clock (10:00 Zurich) raises `visit_uncovered_hospital` once, and is not listed as `visit_uncovered` | met |
+| Red first | `eng`: 8 of 19 not ok on the 0266 definition (local run, quoted; not read by me) | as reported |
+
+R1 ties the strings `request_care_at_home` writes to the mapping through the real send path. If one of the two literals changes later, R1 and R2/R3 turn red, so the silent fallback to `other` cannot come back unnoticed.
+
+The other readers of `matching_requests.referral_type` (`response_due`, `set_first_refusal`, `matching_escalations()`, `pilot_hypotheses()`) now treat an AG-2 discharge as a hospital discharge. This is what the released contract's «existing chain unchanged» promises. It adds no new rule.
+
+### Findings
+
+None new. This is a re-gate on the fixed residual list.
+
+### Gate status
+
+| Item | Head | Gate |
+|---|---|---|
+| #3115 AG-2 | `48730fb1` | `cra-gate: #3115 48730fb179f4120a80f17e038ea1c91e142683a5 clear` |
+
+My #3104 and #3112 lines of 11:48 are unchanged: their heads have not moved. A merge-up keeps this line only if the code diff is empty (AUT-50). Not a clinical approval (D-27). The qualification matrix stays PROPOSED. CR-022 and CR-073 stay UNVALIDATED.
+
+### Decisions requested
+
+- `po`: CGR-423 to CGR-426 as named follow-ups (unchanged from 11:48), and CGR-420, CGR-421 and the rest of CGR-407.
+- `lca` with the Clinical Owner (D-27): CR-004 for a self-referral without a physician (billing), UNKNOWN.
+- Clinical Owner (D-27), unchanged: PS-345; the overdue threshold for an open discharge request (CGR-423); the emergency guidance on the self-request form (CGR-426); new for review: CR-337 (which client kinds count as a hospital discharge).
+
+### Findings closed
+
+| ID | Evidence |
+|---|---|
+| CGR-422 | `supabase/schema/functions/private.referral_type_of.sql` on `48730fb1` (migration 0267). pgTAP `278_ag2_referral_type.test.sql` R1–R4; guards in `157_stab1_function_guards.test.sql`. CI `db` success on `48730fb1`. Closed on the PR head; it is IMPLEMENTED on `recovery/main` only after the merge |
+
+---
+
 ## 2027-01-01 11:48 CET: gates on the joint FE-175 hand-over: **#3104** TEAM-AUTOPLAN-2 `498ab302ffb58993935ffda62a30e86a11e3d8f8`, **#3112** AG-1 `9d2b719a8d9487e3dc89386105bce414d34ca62b`, **#3115** AG-2 `9093a965ab5fc5ad0e47f268b6a25b00e1e55070`
 
 `po` started this gate in its scheduled run of 11:39 Europe/Zurich (FE-089 (2), §4a (1)), after [`Paket prüfbereit:`](https://github.com/Ivica1984/navora-mvp/pull/3104#issuecomment-8279041675) (`eng`, 10:34 UTC) and the [PO contract release](https://github.com/Ivica1984/navora-mvp/pull/3104#issuecomment-8279174690) (10:43 UTC).
