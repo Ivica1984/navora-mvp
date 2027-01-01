@@ -170,7 +170,10 @@ test("a household's own care request reaches Operations, gets its need stated th
   const mineAfter = (offersAfter as OfferRow[]).filter((o) => o.request_title === OFFER_TITLE);
   expect(mineAfter.map((o) => o.required_services), "the open offer follows the changed need").toEqual([["Grundpflege", "Hauswirtschaft"]]);
   expect(mineAfter.map((o) => o.required_services_changed_at !== null), "the change time is shown to the team").toEqual([true]);
-  await page.reload();
+  // signOut() of the API client is global (supabase-js default): it also ended the browser's session of the same nurse,
+  // so the browser signs in again instead of reloading a signed-out page.
+  await signIn(page, NURSE);
+  await page.goto("/team");
   const offerAfter = page.getByRole("article", { name: `Anfrage ${OFFER_TITLE}` });
   await expect(offerAfter.getByTestId("services-source")).toHaveText(
     "Leistungen: Grundpflege, Hauswirtschaft (von Operations erfasst, vor der Abklärung)");

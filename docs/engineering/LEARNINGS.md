@@ -43,6 +43,12 @@ Founder-Pflicht (live an `eng`, 2026-12-31, übermittelt auf #3101): **Vor jedem
 
 ## Lektionen (neueste zuerst)
 
+### [2027-01-01 / AG-2 AUT-484 #3115, `e2e` 164303317142] Gelernte Lektion: `signOut()` eines API-Clients meldet dieselbe Person auch im Browser ab
+- **Was war das Fehlerbild?** `ag2-care-request-send.spec.ts` Schritt 3b rot: die RPC-Prüfungen als Pflegekraft waren grün, nach `page.reload()` fand der Test die Karte auf `/team` nicht mehr («element(s) not found»).
+- **Was war die technische Ursache?** `asPerson(NURSE)` meldet sich mit einem eigenen supabase-js-Client an; dessen `auth.signOut()` hat den Standard `scope: 'global'` (gelesen in `@supabase/auth-js`, `GoTrueClient.signOut`) und beendet alle Sitzungen der Person, auch die des Browsers. Schritt 3 meldet den API-Client vor der Browser-Anmeldung ab und traf das nie; mein neuer Schritt danach schon.
+- **Die verbindliche Lösungsregel ab jetzt:** Wird in einem e2e-Test eine Person über die API gelesen, während der Browser als dieselbe Person angemeldet ist, meldet sich der Browser danach mit `signIn` neu an (oder der API-Client meldet sich mit `{ scope: "local" }` ab). Nie `page.reload()` auf eine Sitzung, die ein API-Client beendet hat.
+- **Abgesichert durch:** `tests/e2e/ag2-care-request-send.spec.ts` Schritt 3b (Neuanmeldung); die Regel selbst: OPEN (ohne eigenen Test).
+
 ### [2027-01-01 / AG-2 AUT-484 #3115, `need-follows-lock-order.sh` lokal] Gelernte Lektion: Wer einem Befehl einen neuen Schreibzugriff gibt, übernimmt die Sperrreihenfolge der bestehenden Schreiber dieser Zeile
 - **Was war das Fehlerbild?** Beim Planen gefunden, dann rot belegt: die erste Fassung von AUT-484 schrieb in `update_case_intake` die Kopie der offenen Teamsuche nach der Fallzeile. Im Zwei-Sitzungen-Test (Zusage hält die Anfrage, wartet; Aufnahme hält den Fall, wartet auf die Anfrage) endete sie mit 40P01 `deadlock detected`.
 - **Was war die technische Ursache?** `decide_matching_request` und `close_case` sperren die Teamsuche vor dem Fall; `update_case_intake` sperrte bisher nur den Fall, weil es die Teamsuche nie änderte. Der neue Schreibzugriff kehrte die Reihenfolge um. pgTAP läuft in einer Transaktion und sieht das nie.
