@@ -43,6 +43,12 @@ Founder-Pflicht (live an `eng`, 2026-12-31, übermittelt auf #3101): **Vor jedem
 
 ## Lektionen (neueste zuerst)
 
+### [2027-01-01 / Arbeitsweise, #3115 Push 09:47:59 UTC] Gelernte Lektion: Die 60-Minuten-Grenze der Schreiberlinie nach GitHubs Uhr messen
+- **Was war das Fehlerbild?** Ich pushte Code auf `feature/ag-2` 57½ Minuten nach dem letzten Push der vorigen Schreib-Sitzung (GitHub: 08:50:30 und 09:47:59 UTC), also 2½ Minuten innerhalb der Sperre von WORKING MODE 2a.
+- **Was war die technische Ursache?** Ich schätzte die Zeit aus Hinweisen über verstrichene Minuten und aus der Uhr des Containers, statt den Zeitpunkt des letzten Pushs und die aktuelle Zeit bei GitHub zu vergleichen.
+- **Die verbindliche Lösungsregel ab jetzt:** Direkt vor einem Code-Push auf einen fremden Paket-Branch liest `eng` `created_at` des neuesten `ci`-Laufs des Branches und die Zeit einer frischen API-Antwort (`Date`-Kopf) und pusht erst, wenn die Differenz 60 Minuten übersteigt.
+- **Abgesichert durch:** OPEN (Arbeitsregel ohne Test); Kandidat für LEARN-GUARD (FE-178 (c)).
+
 ### [2027-01-01 / AG-2 #3115, pgTAP 277, Migration 0266] Gelernte Lektion: Ein neuer Schlüssel in einer geteilten Hilfsfunktion braucht die Protokollierung in jedem Aufrufer
 - **Was war das Fehlerbild?** Kein roter CI-Test, gefunden durch Ausführen einer offenen Review-Frage: Operations nimmt über `/intake` einen pausierten Fall mit einer neuen Zuweisung wieder auf und ändert dabei den Pflegebedarf. Der Bedarf des Falls ändert sich, aber es entsteht kein `change_log`-Eintrag mit `care_needs`, und das Team liest kein «Pflegebedarf geändert» (pgTAP 277: 5 von 12 rot).
 - **Was war die technische Ursache?** Der Schlüssel `care_needs` kam in `private.apply_case_facts` dazu (0258), die Protokollierung aber nur in einen Aufrufer, `update_case_intake` (0264). `link_returning_referral` ruft dieselbe Hilfsfunktion auf und führt eine eigene Liste der protokollierten Felder. Die Annahme «der Wiederaufnahmezweig trifft den Fall nicht» war nur gelesen, nicht ausgeführt; für die offene Suche stimmte sie, für ein Team mit dem Fall nicht.
