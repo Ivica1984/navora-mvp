@@ -13,7 +13,7 @@ import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift as openShiftUntimed, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRead, path1Mode, untaggedOfferCardError, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, PATH23_LIMIT_MS, path23Timeout, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, type FlowPath, type OwnCases, flowLeftovers, flowDays, flowFreeDay, slotOpenVisits, residueNotCleaned, residueCounts, dayPlanReasonLine, ownCaseCleanUp, FLOW_LEFTOVER_BUDGET_MS, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, GUARD_LOOK_MS, awaitGuardedStored, awaitOfferTaken, correctionShown, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, teamFlowBusyFromFieldCards, isFieldTakeCardName, liveTakeOnDay, path2NightCards, path23CareBusyFromFieldCards, path23Slots, path23ResidueReading, path23SlotRefusal, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine, path27SignOutScopeLine, tokenHeaderLine, SMOKE_CREATE_WINDOW_DAYS, assertCreateWithinWindow, path6Day, PATH6_FIRST_OFFSET, orderResidueLine, type KeptReason, r1Client, usesR1Client, r1AccountLine, ag1Clients, AG1_NOT_RUN, ag2SendNotRun, path29WishedOffset, path29Names, path29IntakeStartLine, path29OwnCardError, path29ResidueLine, AG2_SELF_TITLE, AG2_SELF_OFFER_TITLE, AG2_SELF_SOURCE, AG2_SEND_POSTCODE } from "./target";
+import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRead, path1Mode, untaggedOfferCardError, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, PATH23_LIMIT_MS, path23Timeout, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, type FlowPath, type OwnCases, flowLeftovers, flowDays, flowFreeDay, slotOpenVisits, residueNotCleaned, residueCounts, dayPlanReasonLine, ownCaseCleanUp, FLOW_LEFTOVER_BUDGET_MS, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, GUARD_LOOK_MS, awaitGuardedStored, awaitOfferTaken, correctionShown, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, teamFlowBusyFromFieldCards, isFieldTakeCardName, liveTakeOnDay, path2NightCards, path23CareBusyFromFieldCards, path23Slots, path23ResidueReading, path23SlotRefusal, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine, path27SignOutScopeLine, tokenHeaderLine, SMOKE_CREATE_WINDOW_DAYS, assertCreateWithinWindow, path6Day, PATH6_FIRST_OFFSET, orderResidueLine, type KeptReason, r1Client, usesR1Client, r1AccountLine, ag1Clients, AG1_NOT_RUN, ag2SendNotRun, path29WishedOffset, path29Pass, PATH29_LIMIT_MS, path29Names, path29IntakeStartLine, path29OwnCardError, path29ResidueLine, AG2_SELF_TITLE, AG2_SELF_OFFER_TITLE, AG2_SELF_SOURCE, AG2_SEND_POSTCODE } from "./target";
 import { appendLedger, gate, pathLabel } from "./go-on";
 import { ensureDayProposalRestarted } from "./agent-restart";
 import { randomUUID } from "node:crypto";
@@ -3532,15 +3532,16 @@ test("path 28: a household, a hospital ward and a home client each read their ow
 // the run acts on the one card and the one offer with its own wished start and on the case with its own name; older
 // residue is counted in a `[smoke-residue]` line, never touched. An unfinished run's case is closed by the afterEach
 // below (the offer is taken first if the run stopped before the take). Runs before the station paths 19–21 (STG-SMK-PRE).
-let path29Own: { wished: string; client: string; stage: "sent" | "converted" | "taken" } | null = null;
+let path29Own: { wished: string; client: string; stage: "send-pressed" | "converted" | "taken" } | null = null;
 
 test("path 29: a household asks for care for herself → Operations states the need and opens the case → the Basel team reads its source, takes it, the assessment comes first → closed; the household reads «Fall abgeschlossen» (390 px)", async ({ page }) => {
+  test.setTimeout(PATH29_LIMIT_MS);
   const notRun = ag2SendNotRun(process.env);
   if (notRun || !ag1) throw new Error(notRun ?? AG1_NOT_RUN);
   const household = ag1.household;
   const { ops } = teamFlow();
   const run = Number(process.env.GITHUB_RUN_NUMBER ?? 0);
-  const wished = zurichDay(Date.now(), path29WishedOffset(run));
+  const wished = zurichDay(Date.now(), path29WishedOffset(run, path29Pass(process.env)));
   const { first, last } = path29Names(run, Number(process.env.GITHUB_RUN_ATTEMPT ?? 1), Date.now());
   const client = `${first} ${last}`;
   const startLine = path29IntakeStartLine(wished);
@@ -3568,10 +3569,11 @@ test("path 29: a household asks for care for herself → Operations states the n
   await page.getByTestId("care-request-postcode").selectOption(AG2_SEND_POSTCODE);
   await page.getByTestId("care-request-start").fill(wished);
   await page.getByTestId("care-request-urgency").selectOption("mittel");
+  // Marked before the press: a send that lands while its «sent» text comes late is still named by the afterEach.
+  path29Own = { wished, client, stage: "send-pressed" };
   await clickAndSettle(page, page.getByTestId("care-request-send"), "path 29 care request");
   await expect(page.getByTestId("care-request-sent"), "path 29: the request is sent").toHaveText("Anfrage gesendet.");
   await expect(page.getByTestId("care-request-error")).toHaveCount(0);
-  path29Own = { wished, client, stage: "sent" };
   // client_care_requests() lists the newest first: her new request is the first row.
   const newest = page.getByTestId("care-request-row").first();
   await expect(newest, "path 29: her new request is received").toHaveAttribute("data-state", "received");
@@ -3653,7 +3655,7 @@ test.afterEach(async ({ browser }, info) => {
   const own = path29Own;
   path29Own = null;
   if (own === null) return console.log("[smoke-residue] path 29: own clean-up: 0 case(s) to close");
-  if (own.stage === "sent") return console.log("[smoke-residue] path 29: own clean-up: 1 request sent but not converted, left on /intake (no command closes a request without a case)");
+  if (own.stage === "send-pressed") return console.log("[smoke-residue] path 29: own clean-up: send pressed, request not converted; up to 1 request left on /intake (no command closes a request without a case)");
   const started = Date.now();
   const context = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: { width: 390, height: 844 } });
   try {

@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { PRECONDITIONS } from "../../scripts/staging-smoke-preconditions.mjs";
 import { PATH_NEEDS, SIGN_IN_CHECK } from "../staging-smoke/go-on";
 import {
-  AG1_PASSWORD_VAR, AG2_SEND_FIRST_OFFSET, AG2_SEND_OFFSET_SPAN, AG2_SEND_PASSWORD_VARS, AG2_SELF_OFFER_TITLE, AG2_SELF_TITLE,
-  TEAM_FLOW_PASSWORD_VARS, ag2SendNotRun, path29IntakeStartLine, path29Names, path29OwnCardError, path29ResidueLine, path29WishedOffset,
+  AG1_PASSWORD_VAR, AG2_RERUN_PASS, AG2_SEND_FIRST_OFFSET, PATH29_LIMIT_MS, AG2_SEND_OFFSET_SPAN, AG2_SEND_PASSWORD_VARS, AG2_SELF_OFFER_TITLE, AG2_SELF_TITLE,
+  TEAM_FLOW_PASSWORD_VARS, ag2SendNotRun, path29IntakeStartLine, path29Pass, path29Names, path29OwnCardError, path29ResidueLine, path29WishedOffset,
 } from "../staging-smoke/target";
 
 // AG-2 S6 sending path 29 (contract docs/engineering/contract-drafts/AG-2.md §3 S6): the household sends her own care
@@ -13,6 +13,7 @@ import {
 // start and the run's case name mark what the path may act on.
 
 const spec = readFileSync(join(__dirname, "..", "staging-smoke", "founder-click-paths.spec.ts"), "utf8");
+const workflow = readFileSync(join(__dirname, "..", "..", ".github", "workflows", "staging-smoke.yml"), "utf8");
 const canonical = readFileSync(join(__dirname, "..", "..", "supabase", "schema", "functions", "public.request_care_at_home.sql"), "utf8");
 const body = (() => {
   const start = spec.indexOf('\ntest("path 29:');
@@ -44,7 +45,7 @@ describe("path 29 preconditions", () => {
 describe("path 29 marks its own records", () => {
   it("the wished start lies 20 to 79 days ahead and differs between consecutive runs", () => {
     expect(path29WishedOffset(0)).toBe(AG2_SEND_FIRST_OFFSET);
-    expect(path29WishedOffset(1234)).toBe(AG2_SEND_FIRST_OFFSET + (1234 % AG2_SEND_OFFSET_SPAN));
+    expect(path29WishedOffset(1234)).toBe(AG2_SEND_FIRST_OFFSET + ((2 * 1234) % AG2_SEND_OFFSET_SPAN));
     for (let run = 1; run < 200; run++) {
       expect(path29WishedOffset(run)).not.toBe(path29WishedOffset(run + 1));
       expect(path29WishedOffset(run)).toBeGreaterThanOrEqual(20);
@@ -52,6 +53,32 @@ describe("path 29 marks its own records", () => {
     }
     expect(path29WishedOffset(-3)).toBe(20);
     expect(path29WishedOffset(Number.NaN)).toBe(20);
+  });
+  // 03:12 review on #3115, finding (2): the one rerun runs in the same job with the same run number, so a first-pass
+  // residue after the send (an open request with the same wished start) made the rerun red by construction.
+  it("the rerun of the same run gets its own wished start, and no later run takes it either", () => {
+    for (let run = 1; run < 200; run++) {
+      const first = path29WishedOffset(run, 1);
+      const rerun = path29WishedOffset(run, 2);
+      expect(rerun).not.toBe(first);
+      expect(rerun).toBeGreaterThanOrEqual(20);
+      expect(rerun).toBeLessThanOrEqual(79);
+      // consecutive runs (either pass) never repeat an offset of the run before them until the span wraps
+      expect(path29WishedOffset(run + 1, 1)).not.toBe(rerun);
+      expect(path29WishedOffset(run + 1, 1)).not.toBe(first);
+    }
+    expect(path29WishedOffset(7)).toBe(path29WishedOffset(7, 1));
+    expect(path29WishedOffset(7, 0)).toBe(path29WishedOffset(7, 1));
+    expect(path29WishedOffset(7, Number.NaN)).toBe(path29WishedOffset(7, 1));
+  });
+  it("reads the pass from the rerun step's own marker, and the workflow sets it only on the rerun", () => {
+    expect(path29Pass({})).toBe(1);
+    expect(path29Pass({ STAGING_SMOKE_PASS: "first" })).toBe(1);
+    expect(path29Pass({ STAGING_SMOKE_PASS: AG2_RERUN_PASS })).toBe(2);
+    const rerun = workflow.slice(workflow.indexOf("- name: Rerun the failed click paths once"), workflow.indexOf("- name: Rerun paths not run or not finished"));
+    expect(rerun).toContain(`STAGING_SMOKE_PASS: ${AG2_RERUN_PASS}`);
+    expect(workflow.split(`STAGING_SMOKE_PASS: ${AG2_RERUN_PASS}`).length).toBe(2);
+    expect(body).toContain("path29WishedOffset(run, path29Pass(process.env))");
   });
   it("the case name carries the run key as letters only and says «Test»", () => {
     const n = path29Names(4711, 2, Date.parse("2027-01-01T09:05:00+01:00"));
@@ -72,6 +99,21 @@ describe("path 29 marks its own records", () => {
   it("uses the fixed title of request_care_at_home and its team search", () => {
     expect(canonical).toContain(`'${AG2_SELF_TITLE}'`);
     expect(AG2_SELF_OFFER_TITLE).toBe(`Teamsuche: ${AG2_SELF_TITLE}`);
+  });
+});
+
+describe("path 29 has its own time limit", () => {
+  // 03:12 review on #3115, finding (1): without its own limit the path inherits the config's 180 s, while the paths of
+  // the same shape (sign-ins of three roles, a take, a close) ran 2.1–7.6 min on staging (job 163194480877).
+  it("sets the same 10 minutes as paths 24–26 as its first statement", () => {
+    expect(PATH29_LIMIT_MS).toBe(600_000);
+    expect(body.split("\n")[2].trim()).toBe("test.setTimeout(PATH29_LIMIT_MS);");
+  });
+  it("marks the request as possibly sent before the send is pressed, so a late «sent» text still names the residue", () => {
+    expect(body.indexOf('stage: "send-pressed"')).toBeGreaterThan(-1);
+    expect(body.indexOf('stage: "send-pressed"')).toBeLessThan(body.indexOf('"path 29 care request"'));
+    const hook = spec.slice(spec.indexOf("if (!/^path 29:/.test(info.title)) return;"));
+    expect(hook).toContain('own.stage === "send-pressed"');
   });
 });
 

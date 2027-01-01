@@ -174,7 +174,7 @@ export function ag1Clients(env: Env): Record<keyof typeof AG1_CLIENT_EMAILS, { e
  * precondition (scripts/staging-smoke-preconditions.mjs), started anyway it fails with ag2SendNotRun's text.
  *
  * Own records only (LEARNINGS Kernregel 9): the request carries no free text, so the run marks it by its wished start,
- * AG2_SEND_FIRST_OFFSET + (run number mod AG2_SEND_OFFSET_SPAN) days ahead, which differs between consecutive runs; the
+ * AG2_SEND_FIRST_OFFSET + (2 × run number + pass mod AG2_SEND_OFFSET_SPAN) days ahead, which differs between consecutive runs and between a run and its one rerun; the
  * case gets the run's own name (path29Names). The path acts only on the one /intake card and the one /team offer that
  * carry this run's wished start, and on the case with this run's name. Earlier residue is counted, never touched.
  */
@@ -195,10 +195,25 @@ export function ag2SendNotRun(env: Env): string | null {
   return missing.length ? `path 29: not-run (secret missing): ${missing.join(", ")}` : null;
 }
 
-/** Days ahead of the run's wished start: 20 … 79, the next run number gives the next day (wraps after 60 runs). */
-export function path29WishedOffset(runNumber: number): number {
+/** The value the workflow's one rerun step sets in STAGING_SMOKE_PASS (.github/workflows/staging-smoke.yml). */
+export const AG2_RERUN_PASS = "rerun";
+/** Path 29's own limit: three roles sign in, a take and a close, as paths 24–26 (10 minutes each). */
+export const PATH29_LIMIT_MS = 600_000;
+
+/** 1 for the first pass of the click paths, 2 for the one rerun in the same job (same run number and attempt). */
+export function path29Pass(env: Env): 1 | 2 {
+  return (env.STAGING_SMOKE_PASS ?? "").trim() === AG2_RERUN_PASS ? 2 : 1;
+}
+
+/**
+ * Days ahead of the run's wished start: 20 … 79. The first pass takes 2 × run, the rerun of the same run 2 × run + 1
+ * (mod 60), so a first-pass residue with its own wished start is never the rerun's own card, and the next run number
+ * gives the next two days (wraps after 30 runs). Review of 2027-01-01 03:12 on #3115, finding (2).
+ */
+export function path29WishedOffset(runNumber: number, pass = 1): number {
   const run = Number.isInteger(runNumber) && runNumber > 0 ? runNumber : 0;
-  return AG2_SEND_FIRST_OFFSET + (run % AG2_SEND_OFFSET_SPAN);
+  const second = pass === 2 ? 1 : 0;
+  return AG2_SEND_FIRST_OFFSET + ((2 * run + second) % AG2_SEND_OFFSET_SPAN);
 }
 
 /** The run's synthetic client name for the case (as path23Names: digits of run, attempt and minute as letters, «Test»). */

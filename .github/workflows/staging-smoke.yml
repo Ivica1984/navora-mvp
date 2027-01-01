@@ -423,6 +423,9 @@ jobs:
           # TEAM-AUTOPLAN-2 (FE-177 (c)): used only to switch the day proposal of org S on again after its version stop
           # (tests/staging-smoke/agent-restart.ts); optional, a missing value fails only that case, by name.
           STAGING_SMOKE_PW_ADMINBS: ${{ secrets.STAGING_SMOKE_PW_ADMINBS }}
+          # Path 29 (AG-2 S6) takes another wished start in the rerun than in the first pass of the same run, so its own
+          # first-pass residue is never the rerun's own card (tests/staging-smoke/target.ts, path29Pass). No secret.
+          STAGING_SMOKE_PASS: rerun
         run: npx playwright test --config playwright.staging-smoke.config.ts --last-failed ${GREP:+--grep "$GREP"} ${GREP_INVERT:+--grep-invert "$GREP_INVERT"}
       - name: Rerun paths not run or not finished (log only)
         if: always() && (steps.rerun.outcome == 'success' || steps.rerun.outcome == 'failure')
