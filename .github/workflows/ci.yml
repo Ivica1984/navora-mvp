@@ -30,6 +30,8 @@ jobs:
       # COORD6 (ADR-110): agents-check compares docs/agents with the PR's base (merge base). On a push the change
       # is already merged, so the base is HEAD itself (nothing to compare).
       AGENTS_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD' }}
+      # LEARN-GUARD LG-4 (ADR-294): a journal's `Push: <branch>` must be the branch the PR comes from (empty on a push).
+      AGENTS_HEAD_REF: ${{ github.head_ref }}
     steps:
       - uses: actions/checkout@v5
         with:

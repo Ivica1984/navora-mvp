@@ -16,6 +16,27 @@
 
 **Update 2026-11-22 02:00 CET (PO live session, FE-112):** named safety fix **S-1 (#1677, UXR-277)** may be merged next to PERF1, only after the fix is built, `eng` posts `Paket prüfbereit:` with a reproducing test (red before, green after) and all CI jobs are green on that head; gate `uxa`. Order to PERF1: first ready is merged first (one Engineering PR per run); on a tie S-1 first; the other PR then merges `recovery/main` in. No new condition for PERF1.
 
+**Update 2027-01-01 19:39 CET (scheduled PO run; signal (d): post-merge duties of LEARN-GUARD):**
+- Push `ci` on `4ba4d4bd` green in all five jobs (raw logs read by `po`: `db` 11665 tests PASS, `e2e` 539 passed, `staging` «Remote database is up to date»). No migration, nothing new to operate.
+- LEARN-GUARD PO status: **merged, post-merge `ci` done, changes-requested** for LEARN-GUARD-F1 (promotion PR #3 `app` red, LG-4 on merged journals). Two fix PRs open (#3145 draft, #3146); `eng` asked to name one. Next Engineering merge: that one, after `Paket prüfbereit:`.
+- FE-175 packages unchanged: acceptance after smoke paths 28/29 (02.01.).
+
+Journal: [`2027-01-01-1939-po.md`](journal/2027-01-01-1939-po.md). AI label: fixed rules only; no model connected; D-35 rule A unchanged.
+
+**Update 2027-01-01 18:39 CET (scheduled PO run; signal (a): `Paket prüfbereit:` LEARN-GUARD):**
+- **LEARN-GUARD (#3136) merged** as `4ba4d4bd` from head `30214b4e` ([merge record](https://github.com/Ivica1984/navora-mvp/pull/3136#issuecomment-8287006677)); gate `po` only (FE-180 (c)). PO status `merged`, not accepted; post-merge `ci` next run. Follow-up item `LEARN-FILES` (one file per lesson) noted, not placed.
+- #3143 (`eng` journal) held: LG-3 against the new base ([note](https://github.com/Ivica1984/navora-mvp/pull/3143#issuecomment-8287016542)). Own PO PR #3142 merged as `3e211b2f`. #3125 (`lca`) still waits.
+- FE-175 packages unchanged: `ci-repeat` met; acceptance after smoke paths 28/29 (02.01.).
+
+Journal: [`2027-01-01-1839-po.md`](journal/2027-01-01-1839-po.md). AI label: fixed rules only; no model connected; D-35 rule A unchanged.
+
+**Update 2027-01-01 17:39 CET (scheduled PO run; signal (d): `ci-repeat` of the FE-175 packages finished):**
+- `ci-repeat` 53160499676 on the integrated commit `2355d9ca`: `db` 10/10 (11665 tests, PASS), `e2e` 10/10 (539 passed, 0 skipped/flaky/failed), inside the ADR-198 window; raw logs read by `po` ([note](https://github.com/Ivica1984/navora-mvp/pull/3115#issuecomment-8285821228)).
+- PO status of the four FE-175 packages: `merged`, evidence `ci-repeat` met, not `accepted`. Open: smoke paths 28/29 on staging (window run 02.01.); then the acceptance record (gate «Simulation, synthetic data») and the staging report to the founder. Render `90299da5`, database `20261021000267` (from `eng`).
+- Merged: #3141 (`eng` journal), own PO PR #3140. #3125 (`lca`) still waits.
+
+Journal: [`2027-01-01-1739-po.md`](journal/2027-01-01-1739-po.md). AI label: fixed rules only; no model connected; D-35 rule A unchanged.
+
 **Update 2027-01-01 16:39 CET (scheduled PO run; signal (d): post-merge of #3112; signal (e): FE-179, open merge of #3115):**
 - **AG-1 post-merge:** push `ci` on `c8d173b6` green in all five jobs; `staging` job 164618652019 applied `20261021000256`.
 - **AG-2 (#3115) merged:** head `08d486d9` → merge commit `2355d9ca` ([merge record](https://github.com/Ivica1984/navora-mvp/pull/3115#issuecomment-8284584302)). Gates `clear` on `48730fb1`, AUT-50 diff empty. Push `ci` on `2355d9ca` green in all five jobs; `staging` job 164634632659 applied `20261021000257`–`0267`. Database version on `navora-staging`: 20261021000267.

@@ -38,10 +38,35 @@ Founder-Pflicht (live an `eng`, 2026-12-31, übermittelt auf #3101): **Vor jedem
 9. **Geteilte Umgebungen:** Testdaten brauchen einen freien Platz nach der Regel, die ihn später vergibt; nur eigene Datensätze zählen (2026-11-20, 2026-12-16).
 10. **Eine Ursache erst nennen, wenn sie gemessen oder im Log gelesen ist;** ein roter Staging-Pfad während eines Deploys ist kein Beleg (2026-11-25, 2026-11-26, 2026-12-08).
 11. **Nach einem roten CI-Test, Konflikt oder Bugfix** kommt die Lektion im selben Lauf auf denselben Branch wie der Fix (FE-101/FE-102).
+12. **LEARN-GUARD prüft 1 und 2 maschinell (ADR-294):** Jedes neue `eng`-Journal hat `Learnings: `<commit>`` mit `Applied: …`; ein Lauf ohne Push auf einen Paket-Branch hat, solange `docs/agents/eng/BUILD_ORDER.md` offene Zeilen hat, einen Block `Sperre:` mit jeder offenen Zeile; ein Lauf mit Push schreibt `Push: <branch>`. BUILD_ORDER.md wird je Lauf aus den Verträgen nachgeführt (2027-01-01).
 
 ---
 
 ## Lektionen (neueste zuerst)
+
+### [2027-01-01 / LEARN-GUARD #3136, Commit `7298dbad`] Gelernte Lektion: `grep` in einer `&&`-Kette prüft nur die Ausgabe, nicht den Test; ein Guard ohne Basis prüft keine Historie
+- **Was war das Fehlerbild?** (1) Commit und Push von `7298dbad` mit 5 roten Unit-Fällen in `agents-layer.test.ts` und `coord6-freeze.test.ts` (Lauf lokal): `vitest … | grep "Tests "` war erfolgreich, weil die Zeile «Tests 5 failed» gefunden wurde. (2) `agents-check` ohne Git (Kopie in einem Temp-Ordner) färbte zwei gemergte `eng`-Journale einer anderen Sitzung rot (15:33 ohne `Sperre:`, 16:03 ohne `Learnings:`).
+- **Was war die technische Ursache?** (1) Arbeitsweise: Der Exit-Code einer Pipe ist der von `grep`, nicht der von `vitest`; eine Stunde nach der `;`-Lektion war die Kette wieder kein echtes Tor. (2) `agents-check.mjs`: Ohne Basisrevision las LG-1 jedes Journal ab der Grenze; ein gemergter Eintrag kann nach FE-053 nie mehr korrigiert werden.
+- **Die verbindliche Lösungsregel ab jetzt:** (1) Tests stehen ohne Pipe in der Kette (`npx vitest run … && git commit …`), die Ausgabe geht in eine Datei; gelesen wird danach. (2) Ein Guard über unveränderliche Dateien prüft nur, was der Change neu hinzufügt; ohne Basis prüft er nichts und sagt es.
+- **Abgesichert durch:** (1) OPEN, Arbeitsregel ohne Test; CI `app` hätte die 5 Tests rot gezeigt. (2) `tests/unit/agents-layer.test.ts` und `tests/unit/coord6-freeze.test.ts` (laufen `agents-check` ohne Git), grün auf dem Fix.
+
+### [2027-01-01 / LEARN-GUARD #3136, Commit `2e247dfa`] Gelernte Lektion: Push nur mit `&&` hinter der Prüfung; ein Feldwert verliert sein Satzzeichen am Ende
+- **Was war das Fehlerbild?** (1) `agents-check` war lokal rot (LG-3 «Push: feature/learn-guard:» ist kein Paket-Branch), und ich habe trotzdem committet und gepusht. (2) Der Guard las den Doppelpunkt hinter dem Branch-Namen als Teil des Namens.
+- **Was war die technische Ursache?** (1) Arbeitsweise: Im Shell-Befehl standen `agents-check` und `git commit && git push` mit `;` hintereinander; das Ergebnis der Prüfung wurde nur ausgegeben, nicht ausgewertet (Kernregel 7 verletzt). (2) `learn-guard.mjs` nahm das erste Wort des Felds `Push:` unverändert.
+- **Die verbindliche Lösungsregel ab jetzt:** (1) `node scripts/agents-check.mjs && git commit … && git push`: Commit und Push stehen hinter der Prüfung mit `&&`, nie mit `;`. (2) Der Branch ist das erste Wort ohne `:;,.` am Ende.
+- **Abgesichert durch:** (1) OPEN, Arbeitsregel ohne Test; der CI-Job `app` hätte den Eintrag rot gefärbt. (2) `tests/unit/learn-guard.test.ts` «trailing punctuation after the branch is not part of it».
+
+### [2027-01-01 / LEARN-GUARD #3136, `codeql` 164576117853] Gelernte Lektion: Text in einem `new RegExp` immer ganz maskieren, auch wenn die Eingabe geprüft ist
+- **Was war das Fehlerbild?** `codeql` rot auf `9c22a5f9`: `js/incomplete-sanitization` (security-severity 7.8) in `scripts/agents-coordination/learn-guard.mjs:119`.
+- **Was war die technische Ursache?** `item.id.replace(/[-]/g, "\\-")` maskierte nur den Bindestrich. Die ID-Prüfung von LG-2 meldet eine ungültige ID als Fehler, behält die Zeile aber in `items`; so hätte eine ID `A.1` auch `AX1` im `Sperre:`-Block getroffen (roter Unit-Fall vor dem Fix).
+- **Die verbindliche Lösungsregel ab jetzt:** Wer Text in ein `new RegExp(...)` setzt, maskiert alle Sonderzeichen (`/[.*+?^${}()|[\]\\-]/g`), nie nur die erwarteten; eine vorgelagerte Prüfung ersetzt das Maskieren nicht.
+- **Abgesichert durch:** `tests/unit/learn-guard.test.ts` «regex characters in an item are taken literally»; `codeql` im PR.
+
+### [2027-01-01 / LEARN-GUARD, geplanter Lauf 14:09, session_011vs872KgRcAirejja9ykP2] Gelernte Lektion: Schritt 0 gilt auch für einen Lauf, der nur prüft
+- **Was war das Fehlerbild?** Der geplante Lauf 14:09 las Steuerdateien, PRs und Kommentare, aber nicht `LEARNINGS.md`, und schrieb kein Journal, weil er «nichts geändert» hatte. Vier Pakete des offenen Founder-Bauauftrags FE-175 standen ohne `Sperre:`-Zeile da. Der Founder fragte live nach; ich habe es selbst benannt.
+- **Was war die technische Ursache?** Arbeitsweise: Der Lauf folgte der Prompt-Regel «ein Lauf ohne Änderung schreibt kein Journal» und übersah, dass FE-178 (a) und Kernregel 2 Schritt 0 und eine `Sperre:` je Restpunkt für jeden Lauf verlangen. Keine Maschine prüfte es.
+- **Die verbindliche Lösungsregel ab jetzt:** Jeder `eng`-Lauf beginnt mit den Kernregeln, auch ein reiner Prüflauf. Solange ein Founder-Bauauftrag offen ist, schreibt jeder Lauf ein Journal mit `Learnings:` und `Sperre:` je offener Zeile; «nichts geändert» gilt nur, wenn `BUILD_ORDER.md` keine offene Zeile hat.
+- **Abgesichert durch:** `tests/unit/learn-guard.test.ts` und LG-1/LG-3 in `scripts/agents-check.mjs` (ADR-294). Ob ein Lauf, der gar kein Journal schreibt, auffällt: OPEN (nur über die `po`-Prüfung).
 
 ### [2027-01-01 / Arbeitsweise, #3115 Push 09:47:59 UTC] Gelernte Lektion: Die 60-Minuten-Grenze der Schreiberlinie nach GitHubs Uhr messen
 - **Was war das Fehlerbild?** Ich pushte Code auf `feature/ag-2` 57½ Minuten nach dem letzten Push der vorigen Schreib-Sitzung (GitHub: 08:50:30 und 09:47:59 UTC), also 2½ Minuten innerhalb der Sperre von WORKING MODE 2a.
