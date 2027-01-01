@@ -21,7 +21,7 @@ The newest dated section is the latest report. Earlier sections are never edited
 `po` started this gate at 13:4x Europe/Zurich (FE-089 (2), FE-091). Previous head `9093a965` was `blocked CGR-422` (11:48 section). `eng` asked in its [addendum](https://github.com/Ivica1984/navora-mvp/pull/3115#issuecomment-8280780541) whether pgTAP 278 R2, R3 and R4 cover CGR-422 (a), (b), (c).
 - Gate: «Simulation, synthetic data».
 - Fixed residual list unchanged (FE-089 (3)). CGR-423 to CGR-426 stay follow-ups. I add no new merge condition.
-- This continues my open governance PR #3129 (no second `gov/…` PR). I pushed nothing to any feature branch.
+- My 11:48 PR #3129 was merged during this run, so this section is in the new governance PR #3132. I pushed nothing to any feature branch.
 
 ### What I read and checked
 
