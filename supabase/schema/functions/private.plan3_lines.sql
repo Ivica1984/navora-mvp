@@ -3,7 +3,7 @@
 
 -- private.plan3_lines(p_team uuid, p_date date, p_include_assigned boolean)
 CREATE OR REPLACE FUNCTION private.plan3_lines(p_team uuid, p_date date, p_include_assigned boolean)
- RETURNS TABLE(visit_id uuid, case_id uuid, member_id uuid, reason text, known_visits integer, not_found_reason text, assigned_before uuid)
+ RETURNS TABLE(visit_id uuid, case_id uuid, member_id uuid, reason text, known_visits integer, not_found_reason text, assigned_before uuid, decided_by_distance boolean)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO ''
@@ -27,6 +27,17 @@ declare
   k     integer;
   i     integer;
   m     uuid;
+  -- TEAM-AUTOPLAN-2 (FE-175, contract W2): her previous visit of the day IN THIS TEAM, per member (postcode, start).
+  pz    text[];
+  pt    timestamptz[];
+  e_mem uuid[];
+  e_ts  timestamptz[];
+  e_plz text[];
+  ep    integer := 1;
+  j     integer;
+  vplz  text;
+  dist  jsonb;
+  km    numeric;
 begin
   select coalesce(array_agg(tm.user_id order by tm.user_id::text), '{}') into mem
   from public.team_memberships tm where tm.team_id = p_team;
@@ -51,14 +62,47 @@ begin
     ctr[i] := private.adm2_in_contract(org, mem[i], p_date);
     opn[i] := not private.access_ended(mem[i]);
   end loop;
+  -- TEAM-AUTOPLAN-2 (W2): the team's visits of the day assigned before the run and not re-proposed now (the same set as
+  -- load above), with the case postcode, read ONCE per call in start order. Only this team's visits: another team's
+  -- visit is never her «previous visit» here (ABS1-N1 principle). No home, no GPS (P-4, P-5): only case postcodes.
+  pz := array_fill(null::text, array[cardinality(mem)]);
+  pt := array_fill(null::timestamptz, array[cardinality(mem)]);
+  select coalesce(array_agg(x.responsible_user_id order by lower(private.visit_interval(x)), x.id::text), '{}'),
+         coalesce(array_agg(lower(private.visit_interval(x)) order by lower(private.visit_interval(x)), x.id::text), '{}'),
+         coalesce(array_agg(c.plz order by lower(private.visit_interval(x)), x.id::text), '{}')
+    into e_mem, e_ts, e_plz
+  from public.care_visits x
+  join public.cases c on c.id = x.case_id
+  where x.team_id = p_team and x.visit_date = p_date and x.status <> 'cancelled'
+    and x.responsible_user_id = any (mem) and lower(private.visit_interval(x)) is not null
+    and not private.plan3_visit_open_run(x, p_include_assigned);
 
   for v in
     select x.* from public.care_visits x
     where x.team_id = p_team and x.visit_date = p_date and private.plan3_visit_open_run(x, p_include_assigned)
     order by x.time_start nulls last, x.time_end nulls last, x.id::text
   loop
-    select c.primary_nurse_id, c.deputy_nurse_id into pn, dp from public.cases c where c.id = v.case_id;
+    select c.primary_nurse_id, c.deputy_nurse_id, c.plz into pn, dp, vplz from public.cases c where c.id = v.case_id;
     rng := private.visit_interval(v);
+    -- TEAM-AUTOPLAN-2 (W2): bring each member's previous visit up to this visit's start (entries strictly before it).
+    -- Then one read of the synthetic distances from those postcodes to this case's postcode, once per visit, never
+    -- per candidate. A missing start, postcode or pair leaves km null: it never fails, blocks or removes a line (W4).
+    dist := '{}'::jsonb;
+    if lower(rng) is not null then
+      while ep <= cardinality(e_ts) and e_ts[ep] < lower(rng) loop
+        j := array_position(mem, e_mem[ep]);
+        if pt[j] is null or e_ts[ep] >= pt[j] then
+          pz[j] := e_plz[ep];
+          pt[j] := e_ts[ep];
+        end if;
+        ep := ep + 1;
+      end loop;
+      if vplz is not null then
+        select coalesce(jsonb_object_agg(d.from_postcode, d.distance_km), '{}'::jsonb) into dist
+        from public.postcode_distances d
+        where d.to_postcode = vplz and d.from_postcode = any (pz);
+      end if;
+    end if;
     cands := '[]'::jsonb;
     for i in 1 .. cardinality(mem) loop
       f := case
@@ -78,7 +122,8 @@ begin
         where h.case_id = v.case_id and h.team_id = p_team and h.status = 'completed'
           and h.visit_date between today - 90 and today and private.visit_performer(h.id) = mem[i];
       end if;
-      cands := cands || jsonb_build_array(jsonb_build_object('id', mem[i], 'fail', f, 'known', k, 'load', lod[i]));
+      km := case when f is null and pz[i] is not null and pt[i] < lower(rng) then (dist ->> pz[i])::numeric end;
+      cands := cands || jsonb_build_array(jsonb_build_object('id', mem[i], 'fail', f, 'known', k, 'load', lod[i], 'km', km));
     end loop;
     pick := private.plan3_choose(cands, pn, dp);
     m := (pick ->> 'member')::uuid;
@@ -86,6 +131,11 @@ begin
       i := array_position(mem, m);
       lod[i] := lod[i] + private.plan3_visit_minutes(v);
       bus[i] := bus[i] + tstzmultirange(rng);
+      -- TEAM-AUTOPLAN-2 (W2): a line proposed earlier in this greedy run is her previous visit for later visits.
+      if lower(rng) is not null and (pt[i] is null or lower(rng) >= pt[i]) then
+        pz[i] := vplz;
+        pt[i] := lower(rng);
+      end if;
     end if;
     visit_id := v.id;
     case_id := v.case_id;
@@ -94,10 +144,12 @@ begin
     known_visits := case when m is null then null else (pick ->> 'known')::int end;
     not_found_reason := pick ->> 'not_found_reason';
     assigned_before := v.responsible_user_id;
+    -- TEAM-AUTOPLAN-2 (W3): true only when km decided between otherwise equal colleagues; otherwise null (no km figure).
+    decided_by_distance := case when m is not null and (pick ->> 'by_distance')::boolean then true end;
     return next;
   end loop;
 end;
 $function$;
 
 revoke all on function private.plan3_lines(p_team uuid, p_date date, p_include_assigned boolean) from public, anon, authenticated, service_role;
-comment on function private.plan3_lines(p_team uuid, p_date date, p_include_assigned boolean) is 'PLAN3-1/-2/-3/-14: the proposal for one team and day, computed (writes nothing). Every PLAN3-2 limit is an existing check (ADM2-6/LEAVE1 membership and access, ADM2 contract, J3 RN rule, ABS1 absence) plus the overlap with her visits of that day in any team of the organisation (PLAN3-14). Returns only that team''s visits and cases. HD-3s-F2-F1-F1 (CGR-291, ADR-230): the window of her live take, pause included, is busy too (member_take_window, one source with the hand path).';
+comment on function private.plan3_lines(p_team uuid, p_date date, p_include_assigned boolean) is 'PLAN3-1/-2/-3/-14: the proposal for one team and day, computed (writes nothing). Every PLAN3-2 limit is an existing check (ADM2-6/LEAVE1 membership and access, ADM2 contract, J3 RN rule, ABS1 absence) plus the overlap with her visits of that day in any team of the organisation (PLAN3-14). Returns only that team''s visits and cases. HD-3s-F2-F1-F1 (CGR-291, ADR-230): the window of her live take, pause included, is busy too (member_take_window, one source with the hand path). TEAM-AUTOPLAN-2 (FE-175): each candidate carries km, the synthetic distance from her previous visit of the day in this team (case postcodes only, never a home or GPS); decided_by_distance is true only when km broke a tie in plan3_choose.';

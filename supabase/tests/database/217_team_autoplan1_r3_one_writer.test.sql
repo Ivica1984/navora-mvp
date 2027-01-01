@@ -144,7 +144,12 @@ create function pg_temp.run_with(p_def text) returns jsonb language plpgsql as $
 declare r jsonb;
 begin
   begin
-    if p_def is not null then execute p_def; end if;
+    -- The frozen pre-0211 bodies (OLD, MUTANT) predate closure_source (0252) and write none; the W5-F1 guard (0254) is
+    -- lifted for their run only and comes back with this run's rollback. NEW runs with the guard in place.
+    if p_def is not null then
+      execute 'alter table public.day_plan_line_closures drop constraint day_plan_line_closures_closure_source_required';
+      execute p_def;
+    end if;
     r := jsonb_build_object(
       'live_body', position('plan3_propose' in (select prosrc from pg_proc
         where oid = 'public.propose_day_plan(uuid, date, boolean, uuid)'::regprocedure)) > 0) || pg_temp.run_seq();

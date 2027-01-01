@@ -14,8 +14,9 @@ AS $function$
 -- `request`: exactly the 0116 / HD-TXT-F2 behaviour (a fresh request with at least one line closes every earlier
 -- undecided line of still-open visits). `night` (AUT-322): a visit whose current line (the newest one not closed, the
 -- line day_plan shows, decided or not) has the same proposed member (or no member) with the same not_found_reason,
--- assigned_before and include_assigned is kept, never re-written; only changed lines are written, and only undecided
--- lines of still-open visits that were not kept are closed. A second night run without change writes 0 and closes 0.
+-- assigned_before, include_assigned and distance label (TEAM-AUTOPLAN-2) is kept, never re-written; only changed
+-- lines are written, and only undecided lines of still-open visits that were not kept are closed. A second night run
+-- without change writes 0 and closes 0.
 -- The result key `result` is the bare outcome; the request wrapper passes it through private.end_command.
 declare
   org   uuid;
@@ -81,7 +82,9 @@ begin
              and (s0.proposed_value #>> '{}') is not distinct from l.member_id::text
              and dl.not_found_reason is not distinct from l.not_found_reason
              and dl.assigned_before is not distinct from l.assigned_before
-             and dl.include_assigned = p_include_assigned) then
+             and dl.include_assigned = p_include_assigned
+             -- TEAM-AUTOPLAN-2 (W3): a changed distance label is a changed line (true or null on both sides).
+             and dl.decided_by_distance is not distinct from l.decided_by_distance) then
         kept := kept || cur;
         kp := kp + 1;
         continue;
@@ -96,9 +99,10 @@ begin
             l.member_id is null, case when l.member_id is null then null else to_jsonb(l.member_id::text) end)
     returning id into sid;
     insert into public.day_plan_lines (suggestion_id, proposal_id, organization_id, team_id, visit_id, plan_date,
-                                       include_assigned, reason, known_visits, not_found_reason, assigned_before)
+                                       include_assigned, reason, known_visits, not_found_reason, assigned_before,
+                                       decided_by_distance)
     values (sid, pid, org, p_team_id, l.visit_id, p_date, p_include_assigned, l.reason, l.known_visits,
-            l.not_found_reason, l.assigned_before);
+            l.not_found_reason, l.assigned_before, l.decided_by_distance);
     n := n + 1;
     if l.member_id is null then nf := nf + 1; end if;
   end loop;
@@ -106,8 +110,10 @@ begin
   if p_mode = 'night' then
     -- AUT-322: close only the undecided lines of still-open visits that this run did not keep and did not write.
     -- Decided lines are never closed; nothing is deleted; care_visits is not written.
-    insert into public.day_plan_line_closures (suggestion_id, organization_id, team_id, plan_date, closed_by_proposal_id)
-    select dl.suggestion_id, dl.organization_id, dl.team_id, dl.plan_date, pid
+    -- TEAM-AUTOPLAN-2 W5 (AUT-345): a run's closures are recorded as such, never as a team request.
+    insert into public.day_plan_line_closures (suggestion_id, organization_id, team_id, plan_date, closed_by_proposal_id,
+                                               closure_source)
+    select dl.suggestion_id, dl.organization_id, dl.team_id, dl.plan_date, pid, 'run'
     from public.day_plan_lines dl
     join public.care_visits v on v.id = dl.visit_id
     where dl.team_id = p_team_id and dl.plan_date = p_date and dl.proposal_id <> pid
@@ -141,8 +147,10 @@ begin
   end if;
   -- PLAN3-15: the earlier proposals' undecided lines of still-open visits are closed with their own outcome. Decided
   -- lines (confirmed, corrected, rejected, not_found) are never closed; nothing is deleted; care_visits is not written.
-  insert into public.day_plan_line_closures (suggestion_id, organization_id, team_id, plan_date, closed_by_proposal_id)
-  select dl.suggestion_id, dl.organization_id, dl.team_id, dl.plan_date, pid
+  -- TEAM-AUTOPLAN-2 W5: recorded as a member's fresh request (the one closure plan3_team_measures counts as a request).
+  insert into public.day_plan_line_closures (suggestion_id, organization_id, team_id, plan_date, closed_by_proposal_id,
+                                             closure_source)
+  select dl.suggestion_id, dl.organization_id, dl.team_id, dl.plan_date, pid, 'request'
   from public.day_plan_lines dl
   join public.care_visits v on v.id = dl.visit_id
   where dl.team_id = p_team_id and dl.plan_date = p_date and dl.proposal_id <> pid

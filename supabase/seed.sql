@@ -1013,3 +1013,59 @@ insert into auth.identities (id, user_id, provider_id, identity_data, provider, 
    '{"sub":"00000000-0000-4000-a000-000000000a02","email":"mitarbeit.test@navora.test","email_verified":true}', 'email', private.now(), private.now(), private.now()),
   ('00000000-0000-4000-a000-000000000a13', '00000000-0000-4000-a000-000000000a03', '00000000-0000-4000-a000-000000000a03',
    '{"sub":"00000000-0000-4000-a000-000000000a03","email":"stationsleitung2.test@navora.test","email_verified":true}', 'email', private.now(), private.now(), private.now());
+
+-- TEAM-AUTOPLAN-2 (FE-175; e2e team-autoplan2-distance.spec at 390 px): Testorganisation W, an organisation of its own
+-- (no org-A to org-H fixture counts change). Synthetic data only; each case carries the postcode of its region (pgTAP 134).
+-- `plan3_day_proposal` is NOT seeded on for org W: the accepted BD record (G-b, pgTAP 126, unit GB-1) keeps it on for
+-- org H and org S only (`po` on PR #3104, 2026-12-31 01:39). The e2e switches it on through set_agent_state as a
+-- temporary administrator and off again afterwards. Org W has no staging account and no secret (ADR-247). Tomorrow:
+--   …5aa 08:00 Testfall W1 (4052) assigned to «Pflegekraft W Nah»; …5ab 08:00 Testfall W2 (4410) to «Pflegekraft W Fern»;
+--   …5ac 10:00 Testfall W2 to teamw.test (so she overlaps the open visit and is no candidate);
+--   …5ad 10:00 Testfall W3 (4052) open, no primary nurse: tier 4, both colleagues 30 minutes, so the nearer previous visit
+--   (4052 → 4052, nearer than 4410 → 4052) decides and the line names it («vorheriger Einsatz liegt näher»).
+--   teamw.test (…aa1): registered nurse of Testteam W who signs in; …aa2 Nah and …aa3 Fern never sign in.
+insert into public.organizations (id, name) values ('00000000-0000-4000-b000-00000000001a', 'Testorganisation W');
+insert into public.teams (organization_id, id, created_at, name, region, care_focus, status, open_slots, utilization, lead_name, next_step, priority, coach_name) values
+  ('00000000-0000-4000-b000-00000000001a', '00000000-0000-4000-a000-0000000001aa', private.now() - interval '200 days', 'Testteam W', 'Basel-Stadt', 'Ambulante Pflege', 'active', 2, 60, 'Leitung Test W', 'Keine Massnahme', false, null);
+insert into public.cases (organization_id, id, created_at, name, first_name, last_name, region, plz, status, urgency, bedarf, care_needs, next_step, assigned_team, assigned_team_id, needs_assessment_done_at) values
+  ('00000000-0000-4000-b000-00000000001a', '00000000-0000-4000-a000-0000000002aa', private.now() - interval '100 days', 'Testfall W1', 'Testfall', 'W1', 'Basel-Stadt', '4052', 'laufend', 'mittel', 'Grundpflege', array['Grundpflege'], 'Laufende Versorgung', 'Testteam W', '00000000-0000-4000-a000-0000000001aa', private.now() - interval '99 days'),
+  ('00000000-0000-4000-b000-00000000001a', '00000000-0000-4000-a000-0000000002ab', private.now() - interval '100 days', 'Testfall W2', 'Testfall', 'W2', 'Basel-Landschaft', '4410', 'laufend', 'mittel', 'Grundpflege', array['Grundpflege'], 'Laufende Versorgung', 'Testteam W', '00000000-0000-4000-a000-0000000001aa', private.now() - interval '99 days'),
+  ('00000000-0000-4000-b000-00000000001a', '00000000-0000-4000-a000-0000000002ac', private.now() - interval '100 days', 'Testfall W3', 'Testfall', 'W3', 'Basel-Stadt', '4052', 'laufend', 'mittel', 'Grundpflege', array['Grundpflege'], 'Laufende Versorgung', 'Testteam W', '00000000-0000-4000-a000-0000000001aa', private.now() - interval '99 days');
+insert into auth.users (
+  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, recovery_token, email_change_token_new, email_change
+) values
+  ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-a000-000000000aa1', 'authenticated', 'authenticated',
+   'teamw.test@navora.test', extensions.crypt('navora-local-only', extensions.gen_salt('bf')), private.now(),
+   '{"provider":"email","providers":["email"]}', '{}', private.now(), private.now(), '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-a000-000000000aa2', 'authenticated', 'authenticated',
+   'nahw.test@navora.test', '', null,
+   '{"provider":"email","providers":["email"]}', '{}', private.now(), private.now(), '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-a000-000000000aa3', 'authenticated', 'authenticated',
+   'fernw.test@navora.test', '', null,
+   '{"provider":"email","providers":["email"]}', '{}', private.now(), private.now(), '', '', '', '');
+insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at) values
+  ('00000000-0000-4000-a000-000000000aa9', '00000000-0000-4000-a000-000000000aa1', '00000000-0000-4000-a000-000000000aa1',
+   '{"sub":"00000000-0000-4000-a000-000000000aa1","email":"teamw.test@navora.test","email_verified":true}', 'email', private.now(), private.now(), private.now());
+insert into public.organization_memberships (organization_id, user_id, role) values
+  ('00000000-0000-4000-b000-00000000001a', '00000000-0000-4000-a000-000000000aa1', 'nurse'),
+  ('00000000-0000-4000-b000-00000000001a', '00000000-0000-4000-a000-000000000aa2', 'nurse'),
+  ('00000000-0000-4000-b000-00000000001a', '00000000-0000-4000-a000-000000000aa3', 'nurse');
+insert into public.team_memberships (team_id, user_id, qualification) values
+  ('00000000-0000-4000-a000-0000000001aa', '00000000-0000-4000-a000-000000000aa1', 'registered_nurse'),
+  ('00000000-0000-4000-a000-0000000001aa', '00000000-0000-4000-a000-000000000aa2', 'registered_nurse'),
+  ('00000000-0000-4000-a000-0000000001aa', '00000000-0000-4000-a000-000000000aa3', 'registered_nurse');
+insert into public.member_profiles (organization_id, user_id, display_name, updated_by) values
+  ('00000000-0000-4000-b000-00000000001a', '00000000-0000-4000-a000-000000000aa1', 'Pflegekraft Team W', '00000000-0000-4000-a000-000000000aa1'),
+  ('00000000-0000-4000-b000-00000000001a', '00000000-0000-4000-a000-000000000aa2', 'Pflegekraft W Nah', '00000000-0000-4000-a000-000000000aa1'),
+  ('00000000-0000-4000-b000-00000000001a', '00000000-0000-4000-a000-000000000aa3', 'Pflegekraft W Fern', '00000000-0000-4000-a000-000000000aa1');
+insert into public.care_visits (organization_id, id, created_at, case_id, team_id, visit_date, time_start, time_end,
+                                services_provided, billable, status, planned_minutes_a, planned_minutes_b, responsible_user_id)
+select '00000000-0000-4000-b000-00000000001a', v.id::uuid, private.now() - interval '2 days', v.case_id::uuid,
+       '00000000-0000-4000-a000-0000000001aa', (private.now() at time zone 'Europe/Zurich')::date + 1,
+       v.t0::time, v.t0::time + interval '30 minutes', array['Grundpflege'], false, 'planned', 30, 0, v.who::uuid
+from (values ('00000000-0000-4000-a000-0000000005aa', '00000000-0000-4000-a000-0000000002aa', '08:00', '00000000-0000-4000-a000-000000000aa2'),
+             ('00000000-0000-4000-a000-0000000005ab', '00000000-0000-4000-a000-0000000002ab', '08:00', '00000000-0000-4000-a000-000000000aa3'),
+             ('00000000-0000-4000-a000-0000000005ac', '00000000-0000-4000-a000-0000000002ab', '10:00', '00000000-0000-4000-a000-000000000aa1'),
+             ('00000000-0000-4000-a000-0000000005ad', '00000000-0000-4000-a000-0000000002ac', '10:00', null)) v(id, case_id, t0, who);
