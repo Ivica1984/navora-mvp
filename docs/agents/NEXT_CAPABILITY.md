@@ -33,6 +33,8 @@
 - TA2-F-lca1, AG1-F-lca1, AG2-F-lca1 to lca3;
 - UXR-514 to UXR-525.
 
+**Update 2027-01-01 13:39 CET (scheduled PO run; signal (a): [addendum `Paket prüfbereit:` for #3115](https://github.com/Ivica1984/navora-mvp/pull/3115#issuecomment-8280780541) after the CGR-422 fix):** #3115 head is now `48730fb1` (migration 0267, pgTAP 278; every check run `success`, `clean`). Gate window on it opened at 13:41 (`cra` CGR-422 re-gate, `uxa` and `lca` confirmation; FE-091 (fb)). `aia` asked by comment for #3104 and #3115. PO status AG-2 stays `changes-requested` until `cra` clears `48730fb1`. No Engineering merge in this run (`aia` missing on #3104). The order in (5) is unchanged.
+
 **(5) Order of *Active now*:** #3104 (after `aia` clear) → #3114 → #3112 → #3115 (after the CGR-422 fix and `cra` clear on its new head). One Engineering PR per run; after each merge the `staging` job log, the Render commit and the migration version from `eng`, then `staging-smoke`. Sub-block acceptance after the last merge (`ci` green, `ci-repeat` 10/10, gate «Simulation, synthetic data»). Block TEAM acceptance steps (R1, founder secret `STAGING_SMOKE_PW_KUNDE2BS`) run alongside. LEARN-GUARD after the four merges.
 
 **(6) Role docs merged:** #3121 as `141609c8`, #3123 as `c67871ef`. The merge of #3123 fell seconds after the scope job of the first click-path window run of today (run 53128081093 on `141609c8`), before its click paths started. It is recorded as a finding against `po` in the journal. Nothing more was merged while that run was open.
