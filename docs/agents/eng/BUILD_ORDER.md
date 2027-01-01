@@ -7,7 +7,7 @@ Owner: `eng`. Founder FE-178 (c), tool LEARN-GUARD (ADR-294). This file says whi
 
 States: `building` (code still to be written), `in-review` (`Paket prüfbereit:` posted, stable head), `merged` (merged by `po`, staging report still owed, STAGING 3), `delivered` (staging report posted; the row may then be removed).
 
-Derived: 2027-01-01 19:20 Europe/Zurich from `FOUNDER_DECISIONS.md` FE-175, FE-178 (c), FE-179 and FE-180, *Active now* in `NEXT_CAPABILITY.md` (PO run 17:39), the PR states, merge records and staging reports read from GitHub (#3104, #3112, #3114, #3115, #3136; founder report on #3112 at 16:23 UTC, LEARN-GUARD merge record on #3136 at 17:41 UTC).
+Derived: 2027-01-02 00:10 Europe/Zurich (LEARN-GUARD-F1 row after its merge `d44fb1a6` and the post-merge report on #3145; before: 2027-01-01 19:20) from `FOUNDER_DECISIONS.md` FE-175, FE-178 (c), FE-179 and FE-180, *Active now* in `NEXT_CAPABILITY.md` (PO run 17:39), the PR states, merge records and staging reports read from GitHub (#3104, #3112, #3114, #3115, #3136; founder report on #3112 at 16:23 UTC, LEARN-GUARD merge record on #3136 at 17:41 UTC).
 
 ## Open items
 
@@ -18,4 +18,4 @@ Derived: 2027-01-01 19:20 Europe/Zurich from `FOUNDER_DECISIONS.md` FE-175, FE-1
 | AG-1 | FE-175 (#3101) | #3112 | feature/ag-1 | delivered | merged as `c8d173b6`; staging report parts 1 and 2 with the founder report on #3112; `ci-repeat` 10/10 met; not yet accepted (paths 28/29, window 02.01.) |
 | AG-2 | FE-175 (#3101) | #3115 | feature/ag-2 | delivered | merged as `2355d9ca`; migrations 0257–0267 on `navora-staging`; founder report on #3112, pointer on #3115; not yet accepted (paths 28/29, window 02.01.) |
 | LEARN-GUARD | FE-178 (c), FE-180 | #3136 | feature/learn-guard | delivered | merged as `4ba4d4bd`; staging report on #3136 (no staging effect, CI tool); defect on PR #3 fixed in LEARN-GUARD-F1 |
-| LEARN-GUARD-F1 | FE-180 (defect of the merged tool) | #3145 | feature/learn-guard-f1 | in-review | fix PR for the red `app` job of PR #3; `Paket prüfbereit:` on the green head, `po` review |
+| LEARN-GUARD-F1 | FE-180 (defect of the merged tool) | #3145 | feature/learn-guard-f1 | delivered | merged as `d44fb1a6`; post-merge report on #3145 (2027-01-01 21:24 UTC: push `ci` 53196631128 five of five `success`, PR #3 `app` `agents: ok`); no staging effect (CI tool); not yet accepted |
