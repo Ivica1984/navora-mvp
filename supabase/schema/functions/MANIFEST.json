@@ -2311,7 +2311,9 @@
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "begin_command(",
-        "private.apply_case_facts("
+        "private.apply_case_facts(",
+        "private.lock_case_pause(p_case_id, true)",
+        "diff := diff || jsonb_build_object('care_needs', jsonb_build_object('changed', true))"
       ]
     },
     {
