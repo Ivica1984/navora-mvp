@@ -6,6 +6,8 @@ import {
   careRefusalText,
   careRequestSection,
   careStateWord,
+  canWithdrawCareRequest,
+  withdrawRefusalText,
 } from "@/features/orders/care-request";
 
 // AG-2 S3 (contract docs/engineering/contract-drafts/AG-2.md): the care request section per client kind, the locked
@@ -67,5 +69,35 @@ describe("AG-2 care request words", () => {
     expect(careRefusalText("no_intake")).toContain("nicht gesendet");
     expect(careRefusalText(undefined)).toContain("nicht zugeordnet");
     expect(careRefusalText("other")).toContain("nicht zugeordnet");
+  });
+});
+
+// AG-2 withdrawal (migration 0263): she withdraws her own request before it became a case.
+describe("AG-2 care request withdrawal", () => {
+  it("an empty refusal reason of a send still names a refusal, never an empty line", () => {
+    expect(careRefusalText("")).toBe(careRefusalText(undefined));
+    expect(careRefusalText("")).not.toBe("");
+  });
+
+  it("names the withdrawn state, never as «Abgeschlossen»", () => {
+    expect(careStateWord("withdrawn")).toBe("Zurückgezogen");
+  });
+
+  it("offers the withdrawal only before a case exists", () => {
+    expect(canWithdrawCareRequest("received")).toBe(true);
+    expect(canWithdrawCareRequest("in_review")).toBe(true);
+    for (const s of ["case_opened", "case_closed", "closed", "withdrawn", "converted", ""]) {
+      expect(canWithdrawCareRequest(s)).toBe(false);
+    }
+  });
+
+  it("words each refusal and never claims a withdrawal that did not happen", () => {
+    expect(withdrawRefusalText("case_opened")).toContain("bereits ein Fall eröffnet");
+    expect(withdrawRefusalText("not_open")).toContain("nicht mehr offen");
+    for (const r of [undefined, "", "something_else"]) {
+      const t = withdrawRefusalText(r);
+      expect(t).toMatch(/^Nicht zurückgezogen:/);
+      expect(t).not.toMatch(/^Zurückgezogen/);
+    }
   });
 });

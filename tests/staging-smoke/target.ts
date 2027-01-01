@@ -238,6 +238,19 @@ export function path29OwnCardError(site: "/intake" | "/team", found: number): st
   return `staging-smoke path 29: ${found} own card(s) with this run's wished start on ${site}, expected exactly 1${found > 1 ? " (residue of an earlier run with the same wished start; not touched)" : ""}`;
 }
 
+/** Path 29's own row on /order, by the run's wished start as the page prints it («ab dd.mm.yyyy»). */
+export function path29RowDay(wished: string): string {
+  const [y, m, d] = wished.split("-");
+  return `ab ${d}.${m}.${y}`;
+}
+
+/** AG-2 withdrawal (migration 0263): the `[smoke-residue]` line of a run stopped after the send (counts only). */
+export function path29WithdrawLine(withdrawn: number, ms: number): string {
+  return withdrawn > 0
+    ? `[smoke-residue] path 29: own clean-up: send pressed, ${withdrawn} own request withdrawn by the household in ${ms} ms`
+    : `[smoke-residue] path 29: own clean-up: send pressed, 0 own request(s) open on /order (nothing withdrawn) in ${ms} ms`;
+}
+
 /** The `[smoke-residue]` line of path 29: how many household requests and offers are open before the run (counts only). */
 export function path29ResidueLine(intakeCards: number, offers: number): string {
   return `[smoke-residue] path 29: before the send, ${intakeCards} household request card(s) on /intake and ${offers} household offer(s) on /team are open (earlier runs; not touched)`;

@@ -13,7 +13,7 @@ import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift as openShiftUntimed, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRead, path1Mode, untaggedOfferCardError, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, PATH23_LIMIT_MS, path23Timeout, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, type FlowPath, type OwnCases, flowLeftovers, flowDays, flowFreeDay, slotOpenVisits, residueNotCleaned, residueCounts, dayPlanReasonLine, ownCaseCleanUp, FLOW_LEFTOVER_BUDGET_MS, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, GUARD_LOOK_MS, awaitGuardedStored, awaitOfferTaken, correctionShown, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, teamFlowBusyFromFieldCards, isFieldTakeCardName, liveTakeOnDay, path2NightCards, path23CareBusyFromFieldCards, path23Slots, path23ResidueReading, path23SlotRefusal, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine, path27SignOutScopeLine, tokenHeaderLine, SMOKE_CREATE_WINDOW_DAYS, assertCreateWithinWindow, path6Day, PATH6_FIRST_OFFSET, orderResidueLine, type KeptReason, r1Client, usesR1Client, r1AccountLine, ag1Clients, AG1_NOT_RUN, ag2SendNotRun, path29WishedOffset, path29Pass, PATH29_LIMIT_MS, path29Names, path29IntakeStartLine, path29OwnCardError, path29ResidueLine, AG2_SELF_TITLE, AG2_SELF_OFFER_TITLE, AG2_SELF_SOURCE, AG2_SEND_POSTCODE } from "./target";
+import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRead, path1Mode, untaggedOfferCardError, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, PATH23_LIMIT_MS, path23Timeout, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, type FlowPath, type OwnCases, flowLeftovers, flowDays, flowFreeDay, slotOpenVisits, residueNotCleaned, residueCounts, dayPlanReasonLine, ownCaseCleanUp, FLOW_LEFTOVER_BUDGET_MS, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, GUARD_LOOK_MS, awaitGuardedStored, awaitOfferTaken, correctionShown, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, teamFlowBusyFromFieldCards, isFieldTakeCardName, liveTakeOnDay, path2NightCards, path23CareBusyFromFieldCards, path23Slots, path23ResidueReading, path23SlotRefusal, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine, path27SignOutScopeLine, tokenHeaderLine, SMOKE_CREATE_WINDOW_DAYS, assertCreateWithinWindow, path6Day, PATH6_FIRST_OFFSET, orderResidueLine, type KeptReason, r1Client, usesR1Client, r1AccountLine, ag1Clients, AG1_NOT_RUN, ag2SendNotRun, path29WishedOffset, path29Pass, PATH29_LIMIT_MS, path29Names, path29IntakeStartLine, path29OwnCardError, path29ResidueLine, path29RowDay, path29WithdrawLine, AG2_SELF_TITLE, AG2_SELF_OFFER_TITLE, AG2_SELF_SOURCE, AG2_SEND_POSTCODE } from "./target";
 import { appendLedger, gate, pathLabel } from "./go-on";
 import { ensureDayProposalRestarted } from "./agent-restart";
 import { randomUUID } from "node:crypto";
@@ -3647,7 +3647,7 @@ test("path 29: a household asks for care for herself → Operations states the n
 /**
  * Path 29's own clean-up after a failed or timed-out body (Playwright runs afterEach also after a time-out, see OwnCases):
  * a taken case is closed; an offer the run opened but did not take is taken (only the offer with the run's wished start)
- * and closed. A request that was sent but never converted cannot be closed without a case: named, left for `po`.
+ * and closed. A request that was sent but never converted is withdrawn by the household (AG-2, migration 0263).
  * Never throws; one `[smoke-residue]` line.
  */
 test.afterEach(async ({ browser }, info) => {
@@ -3655,13 +3655,33 @@ test.afterEach(async ({ browser }, info) => {
   const own = path29Own;
   path29Own = null;
   if (own === null) return console.log("[smoke-residue] path 29: own clean-up: 0 case(s) to close");
-  if (own.stage === "send-pressed") return console.log("[smoke-residue] path 29: own clean-up: send pressed, request not converted; up to 1 request left on /intake (no command closes a request without a case)");
   const started = Date.now();
   const context = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: { width: 390, height: 844 } });
   try {
     const page = await context.newPage();
     page.setDefaultTimeout(20_000);
     page.setDefaultNavigationTimeout(90_000);
+    if (own.stage === "send-pressed") {
+      // AG-2 withdrawal (migration 0263): sent but not converted. The household withdraws her own request, the one row
+      // with this run's wished start that still has no case; a converted one is left to the case clean-up of a rerun.
+      if (!ag1) return console.log("[smoke-residue] path 29: own clean-up: send pressed, no household account (AG-1 secret missing); nothing withdrawn");
+      await signInAs(page, ag1.household);
+      await gotoChecked(page, "/order");
+      await expect(page.getByTestId("care-request")).toHaveAttribute("data-kind", "self");
+      const row = page.getByTestId("care-request-row").filter({ hasText: path29RowDay(own.wished) })
+        .and(page.locator('[data-state="received"], [data-state="in_review"]'));
+      const open = await row.count();
+      if (open === 1) {
+        // «ask» only opens the question on the page (no request); «confirm» is the onClick write.
+        await clickAndSettle(page, row.getByTestId("care-request-withdraw-ask"), "path 29 clean-up withdraw ask");
+        await tapWriteAndSettle(page, row.getByTestId("care-request-withdraw-confirm"), "path 29 clean-up withdraw");
+        await expect(page.getByTestId("care-request-row").filter({ hasText: path29RowDay(own.wished) }).first())
+          .toHaveAttribute("data-state", "withdrawn");
+      }
+      return console.log(open > 1
+        ? `[smoke-residue] path 29: own clean-up: send pressed, ${open} open rows with this wished start on /order, none touched`
+        : path29WithdrawLine(open === 1 ? 1 : 0, Date.now() - started));
+    }
     await signIn(page, "pflegeBs");
     await gotoChecked(page, "/team");
     await expect(page.getByRole("region", { name: "Abrechnungsvorschau" })).toBeVisible();

@@ -5,7 +5,7 @@ import { PRECONDITIONS } from "../../scripts/staging-smoke-preconditions.mjs";
 import { PATH_NEEDS, SIGN_IN_CHECK } from "../staging-smoke/go-on";
 import {
   AG1_PASSWORD_VAR, AG2_RERUN_PASS, AG2_SEND_FIRST_OFFSET, PATH29_LIMIT_MS, AG2_SEND_OFFSET_SPAN, AG2_SEND_PASSWORD_VARS, AG2_SELF_OFFER_TITLE, AG2_SELF_TITLE,
-  TEAM_FLOW_PASSWORD_VARS, ag2SendNotRun, path29IntakeStartLine, path29Pass, path29Names, path29OwnCardError, path29ResidueLine, path29WishedOffset,
+  TEAM_FLOW_PASSWORD_VARS, ag2SendNotRun, path29IntakeStartLine, path29Pass, path29Names, path29OwnCardError, path29ResidueLine, path29RowDay, path29WishedOffset, path29WithdrawLine,
 } from "../staging-smoke/target";
 
 // AG-2 S6 sending path 29 (contract docs/engineering/contract-drafts/AG-2.md §3 S6): the household sends her own care
@@ -132,5 +132,18 @@ describe("path 29 acts only on its own records and closes what it opened", () =>
     const hook = spec.slice(spec.indexOf("if (!/^path 29:/.test(info.title)) return;"));
     expect(hook).toContain('closeTeamCase(page, 29, own.client, "Eigener Testfall nach Abbruch")');
     expect(hook).toContain("own clean-up FAILED");
+  });
+});
+
+// AG-2 withdrawal (migration 0263): a run stopped after the send but before the conversion withdraws its own request.
+describe("path 29 withdraws its own unconverted request", () => {
+  it("finds her row by the run's wished start as /order prints it", () => {
+    expect(path29RowDay("2027-02-03")).toBe("ab 03.02.2027");
+    expect(path29RowDay("2027-12-31")).toBe("ab 31.12.2027");
+  });
+
+  it("names the clean-up of a sent request in one residue line, counts only", () => {
+    expect(path29WithdrawLine(1, 812)).toBe("[smoke-residue] path 29: own clean-up: send pressed, 1 own request withdrawn by the household in 812 ms");
+    expect(path29WithdrawLine(0, 90)).toBe("[smoke-residue] path 29: own clean-up: send pressed, 0 own request(s) open on /order (nothing withdrawn) in 90 ms");
   });
 });

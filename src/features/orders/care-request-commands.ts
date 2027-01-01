@@ -8,7 +8,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { errorFields, logEvent } from "@/lib/log";
 import { CLIENT_ORDER_PATH } from "./rules";
-import { careProblemText, careRefusalText } from "./care-request";
+import { careProblemText, careRefusalText, withdrawRefusalText } from "./care-request";
 
 const fields = z.object({
   clientAccountId: z.uuid(),
@@ -50,4 +50,31 @@ export async function requestCareAtHome(input: unknown): Promise<CareRequestResu
     return { ok: false, error: problems.map(careProblemText).join(" "), problems };
   }
   return { ok: false, error: careRefusalText(r.reason) };
+}
+
+const withdrawFields = z.object({ requestId: z.uuid(), idempotencyKey: z.uuid() });
+
+/**
+ * AG-2 withdrawal (migration 0263): she withdraws her own request before it became a case. The database checks her
+ * account membership (LEAVE1 access end) and the state under the row lock (`withdraw_care_request`); a lost answer
+ * repeated with the same key is a duplicate, never a second change.
+ */
+export async function withdrawCareRequest(input: unknown): Promise<CareRequestResult> {
+  const p = withdrawFields.safeParse(input);
+  if (!p.success) return { ok: false, error: withdrawRefusalText(undefined) };
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.rpc("withdraw_care_request", {
+    p_request_id: p.data.requestId,
+    p_idempotency_key: p.data.idempotencyKey,
+  });
+  if (error) {
+    logEvent("warn", "command.failed", { op: "withdraw_care_request", ...errorFields(error) });
+    return { ok: false, error: "Zurückziehen fehlgeschlagen. Die Anfrage ist unverändert; bitte erneut versuchen." };
+  }
+  const r = (data ?? {}) as { result?: string; reason?: string };
+  if (r.result === "ok" || r.result === "duplicate") {
+    revalidatePath(CLIENT_ORDER_PATH);
+    return { ok: true };
+  }
+  return { ok: false, error: withdrawRefusalText(r.reason) };
 }

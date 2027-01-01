@@ -2351,7 +2351,8 @@
         "SECURITY DEFINER",
         "SET search_path TO ''",
         "where private.is_client_member(r.client_account_id)",
-        "limit 50"
+        "limit 50",
+        "when p.status = 'withdrawn' then 'withdrawn'"
       ]
     },
     {
@@ -2399,6 +2400,18 @@
         "order by case m.urgency when 'hoch' then 0 when 'mittel' then 1 else 2 end, m.response_due_at nulls last, m.created_at;",
         "m.required_services_source",
         "m.required_services_changed_at"
+      ]
+    },
+    {
+      "name": "public.withdraw_care_request",
+      "required": [
+        "SECURITY DEFINER",
+        "SET search_path TO ''",
+        "not private.is_client_member(acct)",
+        "private.begin_command('withdraw_care_request', p_idempotency_key)",
+        "for update",
+        "'case_opened'",
+        "'not_open'"
       ]
     }
   ]

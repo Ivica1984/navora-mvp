@@ -4405,6 +4405,9 @@ isOneToOne: false
 "void_assessment":
 { Args: { "p_idempotency_key": string,"p_reason": string,"p_reason_kind": string,"p_record_id": string }; Returns: Json
                            },
+"withdraw_care_request":
+{ Args: { "p_idempotency_key": string,"p_request_id": string }; Returns: Json
+                           },
 "withdraw_cover":
 { Args: { "p_idempotency_key": string,"p_reason": string,"p_visit_id": string }; Returns: string
                            },

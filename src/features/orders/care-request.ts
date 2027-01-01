@@ -50,6 +50,8 @@ export const CARE_STATE_WORD: Record<string, string> = {
   // AG-2 (migration 0260): the case this request became is closed. No reason is shown. Wording PROPOSED, for `uxa`.
   case_closed: "Fall abgeschlossen",
   closed: "Abgeschlossen",
+  // AG-2 (migration 0263): she withdrew the request before it became a case. Wording PROPOSED, for `uxa`.
+  withdrawn: "Zurückgezogen",
 };
 
 /** A state the page does not know is never shown as a known one. */
@@ -80,5 +82,25 @@ export function careProblemText(problem: string): string {
 
 /** Words for a refused or failed send; a refusal without a known reason never names one. */
 export function careRefusalText(reason: string | undefined): string {
-  return (reason && REASON_TEXT[reason]) ?? "Anfrage nicht gesendet: Ihr Zugang ist diesem Konto nicht zugeordnet.";
+  // An empty reason is no reason: `"" ?? fallback` would keep the empty string and show an empty line.
+  return (reason ? REASON_TEXT[reason] : undefined) ?? "Anfrage nicht gesendet: Ihr Zugang ist diesem Konto nicht zugeordnet.";
+}
+
+/**
+ * AG-2 withdrawal (migration 0263): she may withdraw her own request only while it has no case (received, in review).
+ * The database decides again under the row lock (`withdraw_care_request`); this only chooses whether to offer it.
+ */
+export function canWithdrawCareRequest(state: string): boolean {
+  return state === "received" || state === "in_review";
+}
+
+const WITHDRAW_REASON_TEXT: Record<string, string> = {
+  // Operations opened a case in the meantime: the case is their record now; closing it is theirs (close_case).
+  case_opened: "Nicht zurückgezogen: Für diese Anfrage wurde bereits ein Fall eröffnet. Bitte rufen Sie die Organisation an.",
+  not_open: "Nicht zurückgezogen: Die Anfrage ist nicht mehr offen.",
+};
+
+/** Words for a refused or failed withdrawal; it never reads as if the request were withdrawn. Wording PROPOSED, `uxa`. */
+export function withdrawRefusalText(reason: string | undefined): string {
+  return (reason ? WITHDRAW_REASON_TEXT[reason] : undefined) ?? "Nicht zurückgezogen: Ihr Zugang ist dieser Anfrage nicht zugeordnet.";
 }

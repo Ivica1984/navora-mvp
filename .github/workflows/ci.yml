@@ -223,6 +223,8 @@ jobs:
           scripts/ci-step.sh concurrency-readiness-lock scripts/db-concurrency/readiness-lock.sh
           # AG-2 AUT-484 (migration 0262): a care need changed by Operations crossing a team's acceptance of the same case; no deadlock.
           scripts/ci-step.sh concurrency-need-follows scripts/db-concurrency/need-follows-lock-order.sh
+          # AG-2 withdrawal (migration 0263): a client withdrawing her care request crossing Operations converting it; one wins.
+          scripts/ci-step.sh concurrency-withdraw-vs-convert scripts/db-concurrency/withdraw-vs-convert.sh
           # TEAM-AUTOPLAN-1 R2-L1 (ADR-249 amendment, migration 0210): a care plan save (PLAN2) racing a reschedule of a later visit.
           scripts/ci-step.sh concurrency-plan2-lock-order scripts/db-concurrency/plan2-member-lock-order.sh
           # TEAM-AUTOPLAN-1 R3 (ADR-249 (6), migration 0211): the night mode of the PLAN3 writer racing a member's request for the same team and day.

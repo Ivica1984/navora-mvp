@@ -206,3 +206,59 @@ test("a household's own care request reaches Operations, gets its need stated th
   await expect(done).not.toContainText("Fall eröffnet");
   await expect(page.getByTestId("care-requests")).not.toContainText("abgelehnt");
 });
+
+// AG-2 withdrawal (migration 0263): she withdraws her own request before it became a case. Two steps (ask, confirm), a
+// cancel changes nothing; afterwards she reads «Zurückgezogen» without a withdraw button, and Operations' /intake holds
+// as many of these requests as before her send. Leaves one withdrawn intake row (no case, no team search), which no
+// other reader lists: /intake shows only open and in-review rows, no order reader sees an intake row.
+test("a household withdraws her own care request before it became a case; it leaves Operations' intake", async ({ page }) => {
+  const wished = zurichDay(Date.now(), 11);
+  const intakeCards = () => page.getByRole("article", { name: `Anfrage ${TITLE}` });
+
+  // Operations' intake before her send.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page, OPS);
+  await page.goto("/intake");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  const intakeBefore = await intakeCards().count();
+
+  // ── The client sends (390 px) ──────────────────────────────────────────────────────────────────────────────────
+  await page.setViewportSize({ width: 390, height: 900 });
+  await signIn(page, CLIENT);
+  await page.waitForURL(/\/order$/);
+  const before = await page.getByTestId("care-request-row").count();
+  await page.getByTestId("care-request-for-self").check();
+  await page.getByTestId("care-request-postcode").selectOption("4051");
+  await page.getByTestId("care-request-start").fill(wished);
+  await page.getByTestId("care-request-urgency").selectOption("niedrig");
+  await page.getByTestId("care-request-send").click();
+  await expect(page.getByTestId("care-request-sent")).toHaveText("Anfrage gesendet.");
+  const rows = page.getByTestId("care-request-row");
+  await expect(rows).toHaveCount(before + 1);
+  const mine = rows.first();
+  await expect(mine).toHaveAttribute("data-state", "received");
+
+  // ── A cancel changes nothing ──────────────────────────────────────────────────────────────────────────────────
+  await mine.getByTestId("care-request-withdraw-ask").click();
+  await expect(mine.getByTestId("care-request-withdraw-question")).toBeFocused();
+  await mine.getByTestId("care-request-withdraw-cancel").click();
+  await expect(mine.getByTestId("care-request-withdraw-question")).toHaveCount(0);
+  await page.reload();
+  await expect(rows.first()).toHaveAttribute("data-state", "received");
+
+  // ── She withdraws it ────────────────────────────────────────────────────────────────────────────────────────────
+  await rows.first().getByTestId("care-request-withdraw-ask").click();
+  await rows.first().getByTestId("care-request-withdraw-confirm").click();
+  await expect(rows.first()).toHaveAttribute("data-state", "withdrawn");
+  await expect(rows.first()).toContainText("Zurückgezogen");
+  await expect(rows.first().getByTestId("care-request-withdraw")).toHaveCount(0);
+  await expect(page.getByTestId("care-request-withdraw-error")).toHaveCount(0);
+  await expect(rows).toHaveCount(before + 1);
+
+  // ── Operations' intake holds as many of these requests as before her send ────────────────────────────────────────
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page, OPS);
+  await page.goto("/intake");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(intakeCards()).toHaveCount(intakeBefore);
+});

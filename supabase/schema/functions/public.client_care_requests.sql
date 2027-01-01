@@ -14,10 +14,12 @@ AS $function$
          p.referrer_requested_start,
          -- AG-2 (migration 0260): a closed case reads case_closed, never «Fall eröffnet»; no reason, no case content.
          -- A reopened case (lifecycle active again) reads case_opened again; a paused case stays case_opened.
+         -- AG-2 (migration 0263): a request she withdrew before it became a case reads withdrawn, never «closed».
          case when c.lifecycle = 'closed' then 'case_closed'
               when p.converted_case_id is not null or p.status = 'converted' then 'case_opened'
               when p.status = 'open' then 'received'
               when p.status = 'ready_to_convert' then 'in_review'
+              when p.status = 'withdrawn' then 'withdrawn'
               else 'closed' end
     from public.client_care_requests r
     join public.partner_requests p on p.id = r.partner_request_id and p.organization_id = r.organization_id

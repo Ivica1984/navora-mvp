@@ -1,6 +1,7 @@
 import { getClientCareRequests, getClientOrderPage } from "@/features/orders/queries";
-import { careRequestSection, careStateWord } from "@/features/orders/care-request";
+import { canWithdrawCareRequest, careRequestSection, careStateWord } from "@/features/orders/care-request";
 import CareRequestForm from "./care-request-form";
+import WithdrawCareRequest from "./withdraw-care-request";
 import { ORDERS_UNAVAILABLE } from "@/features/orders/rules";
 import {
   accountHref,
@@ -127,6 +128,8 @@ export default async function OrderPage({ searchParams }: PageProps<"/order">) {
                   className="grid gap-0.5 rounded-lg border border-stone-200 bg-white p-3 text-sm">
                   <p role="status" className="font-semibold">{careStateWord(r.state)}</p>
                   <p>{r.postcode} {r.place_name} · ab {dayText(r.wished_start)}</p>
+                  {/* AG-2 (migration 0263): only before a case exists; the database decides again under the row lock. */}
+                  {canWithdrawCareRequest(r.state) && <WithdrawCareRequest requestId={r.request_id} />}
                 </li>
               ))}
             </ul>
