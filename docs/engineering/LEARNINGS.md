@@ -44,6 +44,12 @@ Founder-Pflicht (live an `eng`, 2026-12-31, übermittelt auf #3101): **Vor jedem
 
 ## Lektionen (neueste zuerst)
 
+### [2027-01-01 / LEARN-GUARD #3136, `codeql` 164576117853] Gelernte Lektion: Text in einem `new RegExp` immer ganz maskieren, auch wenn die Eingabe geprüft ist
+- **Was war das Fehlerbild?** `codeql` rot auf `9c22a5f9`: `js/incomplete-sanitization` (security-severity 7.8) in `scripts/agents-coordination/learn-guard.mjs:119`.
+- **Was war die technische Ursache?** `item.id.replace(/[-]/g, "\\-")` maskierte nur den Bindestrich. Die ID-Prüfung von LG-2 meldet eine ungültige ID als Fehler, behält die Zeile aber in `items`; so hätte eine ID `A.1` auch `AX1` im `Sperre:`-Block getroffen (roter Unit-Fall vor dem Fix).
+- **Die verbindliche Lösungsregel ab jetzt:** Wer Text in ein `new RegExp(...)` setzt, maskiert alle Sonderzeichen (`/[.*+?^${}()|[\]\\-]/g`), nie nur die erwarteten; eine vorgelagerte Prüfung ersetzt das Maskieren nicht.
+- **Abgesichert durch:** `tests/unit/learn-guard.test.ts` «regex characters in an item are taken literally»; `codeql` im PR.
+
 ### [2027-01-01 / LEARN-GUARD, geplanter Lauf 14:09, session_011vs872KgRcAirejja9ykP2] Gelernte Lektion: Schritt 0 gilt auch für einen Lauf, der nur prüft
 - **Was war das Fehlerbild?** Der geplante Lauf 14:09 las Steuerdateien, PRs und Kommentare, aber nicht `LEARNINGS.md`, und schrieb kein Journal, weil er «nichts geändert» hatte. Vier Pakete des offenen Founder-Bauauftrags FE-175 standen ohne `Sperre:`-Zeile da. Der Founder fragte live nach; ich habe es selbst benannt.
 - **Was war die technische Ursache?** Arbeitsweise: Der Lauf folgte der Prompt-Regel «ein Lauf ohne Änderung schreibt kein Journal» und übersah, dass FE-178 (a) und Kernregel 2 Schritt 0 und eine `Sperre:` je Restpunkt für jeden Lauf verlangen. Keine Maschine prüfte es.

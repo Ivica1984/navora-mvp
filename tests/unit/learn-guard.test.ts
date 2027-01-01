@@ -107,6 +107,12 @@ describe("LG-3 Sperre per open item", () => {
     expect(sperreErrors("x-eng.md", text, ITEMS)).toHaveLength(2);
   });
 
+  it("regex characters in an item are taken literally (CodeQL js/incomplete-sanitization)", () => {
+    const odd = [{ id: "A.1", pr: "", branch: "feature/a", state: "building" }];
+    expect(sperreErrors("x-eng.md", journal("- **Sperre:** AX1 waits."), odd)).toHaveLength(1);
+    expect(sperreErrors("x-eng.md", journal("- **Sperre:** A.1 waits."), odd)).toEqual([]);
+  });
+
   it("delivered items need no Sperre; no open items → nothing required", () => {
     const done = parseBuildOrder(buildOrder(row("OLD-1", "#3000", "feature/old-1", "delivered"))).items;
     expect(sperreErrors("x-eng.md", journal(), done)).toEqual([]);

@@ -115,9 +115,13 @@ export function sperreBlock(text) {
   return out.join("\n");
 }
 
+/** @param {string} s */
+const literal = (s) => s.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&");
+
+/** @param {string} block @param {BuildItem} item */
 const mentions = (block, item) =>
-  new RegExp(`(^|[^A-Za-z0-9-])${item.id.replace(/[-]/g, "\\-")}($|[^A-Za-z0-9-])`).test(block) ||
-  (item.pr && new RegExp(`${item.pr}(?!\\d)`).test(block));
+  new RegExp(`(^|[^A-Za-z0-9-])${literal(item.id)}($|[^A-Za-z0-9-])`).test(block) ||
+  Boolean(item.pr && new RegExp(`${literal(item.pr)}(?!\\d)`).test(block));
 
 /**
  * LG-3 and LG-4 for one new journal.
