@@ -213,8 +213,8 @@ if (existsSync(indexPath)) errors.push(...frozenMarkerErrors(readFileSync(indexP
 // LEARN-GUARD (FE-178 (c), ADR-294): new `eng` journals prove step 0 (LG-1) and, while the founder build order in
 // eng/BUILD_ORDER.md has open items, a run without a package push names a `Sperre:` per open item (LG-3, LG-4).
 // "New" = added against the base revision (AGENTS_BASE_REF, as COORD6); AGENTS_ADDED_JOURNALS (comma list, tests)
-// replaces that list. Without a base, LG-1 reads every journal named at or after GUARD_FLOOR and LG-3 is skipped,
-// because an old journal must not turn red when the build order changes later (journals are never edited, FE-053).
+// replaces that list. Without a base (sandbox copy, watcher) no journal is checked, with a warning: it is unknown
+// which journals are new, and a merged journal must never turn red later (journals are never edited, FE-053).
 {
   const boPath = join(DIR, "eng", "BUILD_ORDER.md");
   const bo = existsSync(boPath) ? parseBuildOrder(readFileSync(boPath, "utf8")) : { items: [], errors: ["eng/BUILD_ORDER.md: missing (LEARN-GUARD)"] };
@@ -240,8 +240,8 @@ if (existsSync(indexPath)) errors.push(...frozenMarkerErrors(readFileSync(indexP
   }
   const journalText = (n) => readFileSync(join(jdir, n), "utf8");
   if (added === null) {
-    console.warn(`agents: LEARN-GUARD LG-3 skipped (no base revision); LG-1 reads the ${present.length} eng journals named from ${GUARD_FLOOR}`);
-    for (const n of present) errors.push(...learningsErrors(n, journalText(n)));
+    // Without a base it is unknown which journals are new; merged ones cannot be fixed (FE-053), so none is checked.
+    console.warn(`agents: LEARN-GUARD journal checks skipped (no base revision; ${present.length} eng journals named from ${GUARD_FLOOR} not read)`);
   } else {
     for (const n of added.filter(guardedJournal)) {
       if (!existsSync(join(jdir, n))) continue;

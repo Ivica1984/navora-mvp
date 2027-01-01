@@ -44,6 +44,12 @@ Founder-Pflicht (live an `eng`, 2026-12-31, übermittelt auf #3101): **Vor jedem
 
 ## Lektionen (neueste zuerst)
 
+### [2027-01-01 / LEARN-GUARD #3136, Commit `7298dbad`] Gelernte Lektion: `grep` in einer `&&`-Kette prüft nur die Ausgabe, nicht den Test; ein Guard ohne Basis prüft keine Historie
+- **Was war das Fehlerbild?** (1) Commit und Push von `7298dbad` mit 5 roten Unit-Fällen in `agents-layer.test.ts` und `coord6-freeze.test.ts` (Lauf lokal): `vitest … | grep "Tests "` war erfolgreich, weil die Zeile «Tests 5 failed» gefunden wurde. (2) `agents-check` ohne Git (Kopie in einem Temp-Ordner) färbte zwei gemergte `eng`-Journale einer anderen Sitzung rot (15:33 ohne `Sperre:`, 16:03 ohne `Learnings:`).
+- **Was war die technische Ursache?** (1) Arbeitsweise: Der Exit-Code einer Pipe ist der von `grep`, nicht der von `vitest`; eine Stunde nach der `;`-Lektion war die Kette wieder kein echtes Tor. (2) `agents-check.mjs`: Ohne Basisrevision las LG-1 jedes Journal ab der Grenze; ein gemergter Eintrag kann nach FE-053 nie mehr korrigiert werden.
+- **Die verbindliche Lösungsregel ab jetzt:** (1) Tests stehen ohne Pipe in der Kette (`npx vitest run … && git commit …`), die Ausgabe geht in eine Datei; gelesen wird danach. (2) Ein Guard über unveränderliche Dateien prüft nur, was der Change neu hinzufügt; ohne Basis prüft er nichts und sagt es.
+- **Abgesichert durch:** (1) OPEN, Arbeitsregel ohne Test; CI `app` hätte die 5 Tests rot gezeigt. (2) `tests/unit/agents-layer.test.ts` und `tests/unit/coord6-freeze.test.ts` (laufen `agents-check` ohne Git), grün auf dem Fix.
+
 ### [2027-01-01 / LEARN-GUARD #3136, Commit `2e247dfa`] Gelernte Lektion: Push nur mit `&&` hinter der Prüfung; ein Feldwert verliert sein Satzzeichen am Ende
 - **Was war das Fehlerbild?** (1) `agents-check` war lokal rot (LG-3 «Push: feature/learn-guard:» ist kein Paket-Branch), und ich habe trotzdem committet und gepusht. (2) Der Guard las den Doppelpunkt hinter dem Branch-Namen als Teil des Namens.
 - **Was war die technische Ursache?** (1) Arbeitsweise: Im Shell-Befehl standen `agents-check` und `git commit && git push` mit `;` hintereinander; das Ergebnis der Prüfung wurde nur ausgegeben, nicht ausgewertet (Kernregel 7 verletzt). (2) `learn-guard.mjs` nahm das erste Wort des Felds `Push:` unverändert.
