@@ -242,7 +242,7 @@ describe("LEARN-GUARD-F1: journals already on the integration branch are not new
   }
 
   function check(agents: string, env: Record<string, string>) {
-    const base: Record<string, string | undefined> = { ...process.env, AGENTS_DIR: agents };
+    const base: NodeJS.ProcessEnv = { ...process.env, AGENTS_DIR: agents };
     delete base.AGENTS_ADDED_JOURNALS;
     delete base.AGENTS_BASE_REF;
     delete base.AGENTS_HEAD_REF;
