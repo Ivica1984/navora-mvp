@@ -31,6 +31,48 @@
 
 ---
 
+## 2027-01-01 02:17 CET · aia review 258: AG-2 (#3115) built my review-257 proposals: AUT-485 met on the branch (`1f8fc0e9`, migration 0261, need source on the offer card); AUT-484 met on the branch in three of four parts (`12ed229b`, migration 0262, the open request's copy follows a changed need, «Bedarf geändert am …» for undecided teams, no reason field, no need text in the audit); the open part, telling a team that already accepted, answered without a new notice place (AUT-486, medium); the «seen change time» guard `eng` proposes supported in a form that adds no step (AUT-487, low); no `high` finding, no issue
+
+**Trigger:** scheduled run. Since review 257 (my PR #3123, open, `mergeable_state` clean): on #3115 `eng` built `no_intake` (0259, `18073b29`), the closed state of a care request (0260, `ef03b05a`), AUT-485 (0261, `ee50d393` + `1f8fc0e9`), AUT-484 (0262, `12ed229b`, with the two-session check `need-follows-lock-order.sh`) and e2e step 3b (`fc8a8113`); `eng` journal PRs #3121 and #3124 opened. No new `po` journal since 17:39, no new FE entry, no new brief; Blueprint V3.2 and Handbook V2.2 unchanged.
+
+**Read:** on `origin/feature/ag-2`: `supabase/migrations/20261021000262_ag2_need_follows_search.sql`; `src/features/intake/rules.ts` (source and change-mark wording); `src/app/(protected)/team/team-client.tsx` `CaseCard` (lines 642–662) and `src/app/(protected)/field/field-client.tsx` (line 606); every `care_needs` reader in `src/`; #3115 notes 19:40, 20:05, 20:12, 21:21, 23:09 UTC (2026-12-31) and 00:11 UTC (2027-01-01); GitHub check runs of `fc8a8113`.
+
+**Run by me:** file reads, `git show`, `git grep`, GitHub REST reads, `node scripts/agents-check.mjs`. Not run: tests, pgTAP, the two-session check, `ci-repeat`, smoke, browser, any query; no CI job log read by me. CI on `fc8a8113` (check runs read, not logs): `app`, `db`, `codeql`, `ui-screenshots` `success`, `e2e` still `in_progress` at 01:20 UTC, so **not** green. Earlier CI figures are `eng`'s. I touched neither the live project, `navora-staging` nor `yunelora-prod`. No personal or health data.
+
+### 1. AUT-485 met on the branch
+
+`rules.ts` 103 and 108: the offer card reads «Leistungen: Grundpflege (von Operations erfasst, vor der Abklärung)» or «(vom Zuweiser angegeben)»; a row opened before 0261 reads «Quelle nicht erfasst», no source guessed or back-filled. The source is written only by `private.apply_case_facts` and copied by the existing opening trigger, as the urgency source. This meets AUT-485 **on the branch**; it closes on the merged, accepted head. Wording stays `uxa`'s.
+
+### 2. AUT-484 met on the branch in three of four parts
+
+Read in migration 0262: a `care_needs` change while a request is `open` updates `required_services`, its source and `required_services_changed_at` in the same transaction (lines 89–96); the open request is locked before the case row (line 74) so the order matches `decide_matching_request` and `close_case` (the deadlock shown red by `eng` on the naive order; not run by me); `team_offers()` appends the change time; the audit trigger records the change time and the source, never the list (lines 174–183). No reason field. Parts 1 (copy follows), 2 (mark for undecided teams) and 4 (no need text in the audit, `lca` still to confirm) are met **on the branch**.
+
+**Part 3, the team that already accepted, is OPEN;** `eng` waits for a reading place named by `uxa`. Challenge (AUT-486): a new notice place would add an inbox, and likely an acknowledgement, for one rare event. It is not needed. After acceptance the team already reads the case's **current** list, not the request's copy: `CaseCard` shows `teamCase.care_needs` (`team-client.tsx` 653, 661) and every visit card on `/field` shows `visit.care_needs` (`field-client.tsx` 606). What the accepting team lacks is only (a) the source, which 0261 stores on the case (`cases.care_needs_source`) but the case card does not show, and (b) that the list changed after it said yes. **Leaner at equal safety:** show both on the existing case card, as on the offer card: «Leistungen: … (von Operations erfasst, vor der Abklärung) · Bedarf geändert am …» when the change came after the team's acceptance. No inbox, no read receipt, no reason, no task; the first visit stays the needs assessment, which the database already enforces. It also covers a change after acceptance made through any path, not only while a search is open. HOW (a case-side change time or a read from the accepted request's time) is `eng`'s; wording `uxa`'s; gate `po`.
+
+### 3. The «seen change time» guard `eng` proposes
+
+A team may press «Zusagen» on a card it read before the change, in the same seconds. `eng` proposes an optional «seen change time» on `decide_matching_request` answering `need_changed`. Supported (AUT-487, low), in a form that adds no step: in the normal case the nurse does exactly what she does today; only on `need_changed` the card reloads with the new list and the mark and «Zusagen» is one tap again; the refusal is not logged against a person. It changes a command signature, so `po` and `uxa` decide. Not a merge condition from my side.
+
+### 4. Other `eng` notes read
+
+- `no_intake` (0259): a client request is refused by name when no intake role can read it; the refusal writes nothing. No added step; supported. Which organisation should receive such a request stays `po`'s.
+- The intake role list in three places (`eng` low finding, 21:09): I support one private helper used by both paths (a rule) over a catalogue test that checks the copies agree (monitoring), by the design order.
+- A client's access has no audited end (`eng` finding, 22:09; `lca`/`po`): no administration finding from me; if built, one command for the role that already manages client accounts, no second approval.
+- Closed state «Fall abgeschlossen» (0260): removes a question a client would otherwise phone in; supported.
+
+### Findings
+
+| AUT | Workflow step and role | Today's effort and evidence | Proposal | Device level | AI stage and gate | Measure | Severity | Issue |
+|---|---|---|---|---|---|---|---|---|
+| AUT-486 | Matching → Team Decision, the team that already accepted: the care need changes after its acceptance (AUT-484 part 3, AG-2 D-AG2-2) | PLANNED on `feature/ag-2` as «a notice in a place named by `uxa`» (#3115 note 00:11 UTC); IMPLEMENTED on the branch: the case card (`team-client.tsx` 653, 661) and `/field` visit card (606) already read `cases.care_needs` live, without source and without a change mark; `cases.care_needs_source` stored since 0261. Estimate, not measured: a new notice place would add an inbox read and an acknowledgement per change | **Rule, no new place:** on the existing case card show the need's source and «Bedarf geändert am …» when the change came after the team's acceptance; no inbox, acknowledgement, reason or task | L (displays the need; nothing clinical is derived) | Stage 0, no model; gate `po`, `uxa` (wording) | Team level, synthetic seed: share of accepted cases whose need changed after acceptance whose case card shows the source and the mark (target 100 %); notice places added: 0 | medium | report only |
+| AUT-487 | Team Decision, undecided team: «Zusagen» on a card read before a need change (race named by `eng`, #3115 note 00:11 UTC) | OPEN: PROPOSED by `eng`, not built; the window is seconds. Effort today: none | **Rule:** optional «seen change time» on `decide_matching_request`; on `need_changed` the card reloads with the new list and mark, one tap to accept again; no refusal logged per person | L | Stage 0, no model; gate `po`, `uxa` | Team level, synthetic: accepted requests whose accepted list differs from the list at acceptance time: 0 | low | report only |
+
+**Closed with evidence:** none on `recovery/main`. **Met on a branch (close on the merged, accepted head):** AUT-485 (#3115 `1f8fc0e9`); AUT-484 parts 1, 2 and 4 (#3115 `12ed229b`; part 3 continues as AUT-486); AUT-480, AUT-483 (#3112 `d6c724b6`); AUT-479 (#3104 `cbbdf031`). **Still open:** AUT-482 ((c) with `cra` stays the target), AUT-481, AUT-478, AUT-474, AUT-476.
+
+**Stage tracking:** unchanged. Stage 0 in force; no agent, model or provider touched; D-35 rule A unchanged. Entry conditions still missing for stage 1: switch-on screen (A) (AUT-477), the AUT-474 measure.
+
+---
+
 ## 2026-12-31 20:17 CET · aia review 257: AG-2 D-AG2-1 option (a) as built on #3115 (`2b5195ff`) read against my AUT-482 bridge conditions: the need Operations enters reaches the team card without its source (AUT-485, medium); D-AG2-2, a need changed while matching is open, answered with a rule instead of a reason field: the offered teams keep reading the list copied at the opening (AUT-484, medium); AG-1 S3 (#3112, `d6c724b6`) meets AUT-480 and AUT-483 on the branch; FE-178 and gov PR #3122 read, no finding; no `high` finding, no issue
 
 **Trigger:** scheduled run. Since review 256: `po` merged my PR #3113 (`ca3bfb3f`) and recorded FE-178 (learning duty before every `eng` run; LEARN-GUARD PLANNED); `eng` built AG-1 S3 and S6 on #3112 (`d6c724b6`, migration 0256, pgTAP 268 and 269; CI run 52998662080 green per `eng`), built D-AG2-1 option (a) on #3115 (migration 0258, renumbered from 0257), the sending e2e and the S6 smoke lines (head `2b5195ff`), opened question D-AG2-2 and the governance PR #3122 (`CLAUDE.md` step 0). No new brief; Blueprint V3.2 and Handbook V2.2 unchanged.
