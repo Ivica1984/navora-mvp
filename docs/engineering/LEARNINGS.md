@@ -38,10 +38,17 @@ Founder-Pflicht (live an `eng`, 2026-12-31, übermittelt auf #3101): **Vor jedem
 9. **Geteilte Umgebungen:** Testdaten brauchen einen freien Platz nach der Regel, die ihn später vergibt; nur eigene Datensätze zählen (2026-11-20, 2026-12-16).
 10. **Eine Ursache erst nennen, wenn sie gemessen oder im Log gelesen ist;** ein roter Staging-Pfad während eines Deploys ist kein Beleg (2026-11-25, 2026-11-26, 2026-12-08).
 11. **Nach einem roten CI-Test, Konflikt oder Bugfix** kommt die Lektion im selben Lauf auf denselben Branch wie der Fix (FE-101/FE-102).
+12. **LEARN-GUARD prüft 1 und 2 maschinell (ADR-294):** Jedes neue `eng`-Journal hat `Learnings: `<commit>`` mit `Applied: …`; ein Lauf ohne Push auf einen Paket-Branch hat, solange `docs/agents/eng/BUILD_ORDER.md` offene Zeilen hat, einen Block `Sperre:` mit jeder offenen Zeile; ein Lauf mit Push schreibt `Push: <branch>`. BUILD_ORDER.md wird je Lauf aus den Verträgen nachgeführt (2027-01-01).
 
 ---
 
 ## Lektionen (neueste zuerst)
+
+### [2027-01-01 / LEARN-GUARD, geplanter Lauf 14:09, session_011vs872KgRcAirejja9ykP2] Gelernte Lektion: Schritt 0 gilt auch für einen Lauf, der nur prüft
+- **Was war das Fehlerbild?** Der geplante Lauf 14:09 las Steuerdateien, PRs und Kommentare, aber nicht `LEARNINGS.md`, und schrieb kein Journal, weil er «nichts geändert» hatte. Vier Pakete des offenen Founder-Bauauftrags FE-175 standen ohne `Sperre:`-Zeile da. Der Founder fragte live nach; ich habe es selbst benannt.
+- **Was war die technische Ursache?** Arbeitsweise: Der Lauf folgte der Prompt-Regel «ein Lauf ohne Änderung schreibt kein Journal» und übersah, dass FE-178 (a) und Kernregel 2 Schritt 0 und eine `Sperre:` je Restpunkt für jeden Lauf verlangen. Keine Maschine prüfte es.
+- **Die verbindliche Lösungsregel ab jetzt:** Jeder `eng`-Lauf beginnt mit den Kernregeln, auch ein reiner Prüflauf. Solange ein Founder-Bauauftrag offen ist, schreibt jeder Lauf ein Journal mit `Learnings:` und `Sperre:` je offener Zeile; «nichts geändert» gilt nur, wenn `BUILD_ORDER.md` keine offene Zeile hat.
+- **Abgesichert durch:** `tests/unit/learn-guard.test.ts` und LG-1/LG-3 in `scripts/agents-check.mjs` (ADR-294). Ob ein Lauf, der gar kein Journal schreibt, auffällt: OPEN (nur über die `po`-Prüfung).
 
 ### [2026-12-24 / READ-COST-3 Probe #2983, `app` 159527856151; `db` 159539441682] Gelernte Lektion: LEARNINGS vor jeder Änderung an `ci.yml` lesen; ein volatiler Funktionsaufruf in `lateral` ohne Bezug auf die äussere Zeile läuft nicht pro Zeile
 - **Was war das Fehlerbild?** (1) `app` rot auf `1207331c`: `tests/unit/b0-2-ci-repeat.test.ts`, drei Tests, weil `ci-repeat.yml` nach dem neuen Probe-Schritt in `ci.yml` nicht neu erzeugt war. Die Lektion vom 2026-11-20 deckt genau diesen Fall; ich hatte diese Datei zu Beginn des Laufs nicht gelesen. (2) Im Probe-Skript meldete `confirm_client_order` 1'000-mal `ok`, es entstanden aber nur 25 Aufträge (Lauf 51615833762, «25 rows, 25 distinct starts»).
