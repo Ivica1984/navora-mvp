@@ -213,7 +213,8 @@ if (existsSync(indexPath)) errors.push(...frozenMarkerErrors(readFileSync(indexP
 // LEARN-GUARD (FE-178 (c), ADR-294): new `eng` journals prove step 0 (LG-1) and, while the founder build order in
 // eng/BUILD_ORDER.md has open items, a run without a package push names a `Sperre:` per open item (LG-3, LG-4).
 // "New" = added against the base revision (AGENTS_BASE_REF, as COORD6); AGENTS_ADDED_JOURNALS (comma list, tests)
-// replaces that list. Without a base (sandbox copy, watcher) no journal is checked, with a warning: it is unknown
+// replaces that list; a journal already on AGENTS_INTEGRATION_REF (default origin/recovery/main) is never new
+// (LEARN-GUARD-F1). Without a base (sandbox copy, watcher) no journal is checked, with a warning: it is unknown
 // which journals are new, and a merged journal must never turn red later (journals are never edited, FE-053).
 {
   const boPath = join(DIR, "eng", "BUILD_ORDER.md");
@@ -234,6 +235,18 @@ if (existsSync(indexPath)) errors.push(...frozenMarkerErrors(readFileSync(indexP
         ...g(["ls-files", "--others", "--exclude-standard", "--", "journal"]).split("\n"),
       ];
       added = names.map((n) => n.trim().replace(/^journal\//, "")).filter(Boolean);
+      // LEARN-GUARD-F1: a journal the integration branch already holds is merged and can never be fixed (FE-053),
+      // so it is not new, whatever the PR base is (PR #3 compares recovery/main with the much older main).
+      // If the integration ref does not resolve, the base diff alone counts (checks more, never less).
+      const integration = process.env.AGENTS_INTEGRATION_REF || "origin/recovery/main";
+      let merged = null;
+      try {
+        const rev = g(["rev-parse", "--verify", "--quiet", `${integration}^{commit}`]).trim();
+        merged = new Set(g(["ls-tree", "--name-only", rev, "--", "journal/"]).split("\n").map((n) => n.trim().replace(/^journal\//, "")).filter(Boolean));
+      } catch {
+        merged = null;
+      }
+      if (merged) added = added.filter((n) => !merged.has(n));
     } catch {
       added = null;
     }

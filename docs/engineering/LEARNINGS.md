@@ -44,6 +44,12 @@ Founder-Pflicht (live an `eng`, 2026-12-31, übermittelt auf #3101): **Vor jedem
 
 ## Lektionen (neueste zuerst)
 
+### [2027-01-01 / LEARN-GUARD-F1, PR #3 `app` Job 164665270873] Gelernte Lektion: «neu» heisst «nicht schon auf dem Integrationszweig», nicht «neu gegenüber der PR-Basis»
+- **Was war das Fehlerbild?** Nach dem Merge von LEARN-GUARD (`4ba4d4bd`) war der `app`-Job von PR #3 (`recovery/main` → `main`) rot: zehn längst gemergte `eng`-Journale verletzten LG-1, LG-3 oder LG-4. Push-`ci` und PRs nach `recovery/main` blieben grün.
+- **Was war die technische Ursache?** `agents-check.mjs` nahm als neue Journale alles, was gegenüber `AGENTS_BASE_REF` (= PR-Basis) hinzukam. Bei PR #3 ist die Basis `main` vom Oktober 2026, also galten alle Journale ab der Grenze als neu. Ich habe nur PRs nach `recovery/main` geprüft, nicht jeden Leser des Wegs (Kernregel 5): jeder PR-Lauf von `ci` ist ein Leser.
+- **Die verbindliche Lösungsregel ab jetzt:** Ein Guard über unveränderliche Dateien schliesst alles aus, was der Integrationszweig schon enthält; und vor `Paket prüfbereit:` eines CI-Werkzeugs liste ich jeden Workflow-Auslöser mit seiner Basis (Push, PR nach `recovery/main`, PR #3 nach `main`) und prüfe jeden.
+- **Abgesichert durch:** `tests/unit/learn-guard.test.ts`, Block «LEARN-GUARD-F1» (echte Git-Historie in einem Temp-Ordner; rot zuerst auf `3e211b2f`, grün mit dem Fix).
+
 ### [2027-01-01 / LEARN-GUARD #3136, Commit `7298dbad`] Gelernte Lektion: `grep` in einer `&&`-Kette prüft nur die Ausgabe, nicht den Test; ein Guard ohne Basis prüft keine Historie
 - **Was war das Fehlerbild?** (1) Commit und Push von `7298dbad` mit 5 roten Unit-Fällen in `agents-layer.test.ts` und `coord6-freeze.test.ts` (Lauf lokal): `vitest … | grep "Tests "` war erfolgreich, weil die Zeile «Tests 5 failed» gefunden wurde. (2) `agents-check` ohne Git (Kopie in einem Temp-Ordner) färbte zwei gemergte `eng`-Journale einer anderen Sitzung rot (15:33 ohne `Sperre:`, 16:03 ohne `Learnings:`).
 - **Was war die technische Ursache?** (1) Arbeitsweise: Der Exit-Code einer Pipe ist der von `grep`, nicht der von `vitest`; eine Stunde nach der `;`-Lektion war die Kette wieder kein echtes Tor. (2) `agents-check.mjs`: Ohne Basisrevision las LG-1 jedes Journal ab der Grenze; ein gemergter Eintrag kann nach FE-053 nie mehr korrigiert werden.
