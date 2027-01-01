@@ -55,6 +55,7 @@ describe("guarded journals", () => {
     expect(guardedJournal("2027-01-02-0909-eng.md")).toBe(true);
     expect(guardedJournal("2027-01-02-0909-2-eng.md")).toBe(true);
     expect(guardedJournal("2027-01-01-1309-eng.md")).toBe(false); // history, never edited (FE-053)
+    expect(guardedJournal("2027-01-01-1441-eng.md")).toBe(true); // first journal written with the guard
     expect(guardedJournal("2027-01-02-0909-po.md")).toBe(false);
     expect(guardedJournal("README.md")).toBe(false);
   });

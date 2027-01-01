@@ -7,7 +7,7 @@
 //   LG-4  a `Push:` branch must be the branch the journal is committed on, when CI names it (AGENTS_HEAD_REF).
 // Pure functions only (no file or git access), so the unit tests need no repository. No care data.
 
-export const GUARD_FLOOR = "2027-01-01-1500"; // journals named before this are history (FE-053: never edited)
+export const GUARD_FLOOR = "2027-01-01-1441"; // first eng journal written with the guard; older ones are history (FE-053: never edited)
 export const ENG_JOURNAL = /^(\d{4}-\d{2}-\d{2}-\d{4})(-\d+)?-eng\.md$/;
 export const BUILD_ORDER_STATES = ["building", "in-review", "merged", "delivered"];
 export const BUILD_ORDER_COLUMNS = ["Item", "Founder order", "PR", "Branch", "State", "Next"];
