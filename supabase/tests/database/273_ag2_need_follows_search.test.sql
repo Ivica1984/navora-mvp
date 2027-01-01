@@ -68,10 +68,12 @@ begin
     p_req, p_last, pg_temp.base_facts(), pg_temp.k(p_key)));
   return (select id from public.cases where last_name = p_last);
 end $$;
--- update_case_intake as uid; its result code.
-create function pg_temp.intake(uid uuid, p_case uuid, p_facts jsonb, p_key int) returns text language sql as $$
-  select pg_temp.cmd(uid, format('select public.update_case_intake(%L::uuid, %L::jsonb, %L::uuid)',
-                                 p_case, p_facts, pg_temp.k(p_key))) ->> 'result' $$;
+-- update_case_intake as uid; its result code. Every case here is ready for matching, so a changed need carries a
+-- reason since 0264 (D-AG2-2 reason half, pgTAP 275); a call that changes no need sends none.
+create function pg_temp.intake(uid uuid, p_case uuid, p_facts jsonb, p_key int, p_reason text default null) returns text
+language sql as $$
+  select pg_temp.cmd(uid, format('select public.update_case_intake(%L::uuid, %L::jsonb, %L::uuid, %L)',
+                                 p_case, p_facts, pg_temp.k(p_key), p_reason)) ->> 'result' $$;
 -- What the nurse of Testteam Basel reads on her offer for the case, through team_offers() under RLS.
 create function pg_temp.offer(p_case uuid) returns jsonb language plpgsql as $$
 begin
@@ -116,7 +118,8 @@ select is((pg_temp.req((select case_id from n1))).required_services_changed_at, 
   'N1: no change time before any change');
 
 -- N2 ------------------------------------------------------------------------------------------------------------------------
-select is(pg_temp.intake(pg_temp.ops(), (select case_id from n1), '{"care_needs": ["Grundpflege", "Wundpflege"]}', 2), 'ok',
+select is(pg_temp.intake(pg_temp.ops(), (select case_id from n1), '{"care_needs": ["Grundpflege", "Wundpflege"]}', 2,
+                          'Synthetischer Grund'), 'ok',
   'N2: Operations changes the need while the search is open');
 select is((pg_temp.req((select case_id from n1))).required_services, array['Grundpflege', 'Wundpflege'],
   'N2: the open request carries the changed list');
@@ -156,7 +159,8 @@ select ok(not exists (select 1 from public.audit_events a
   'N5: no audit row of the request or the case holds the need text');
 
 -- N6 ------------------------------------------------------------------------------------------------------------------------
-select is(pg_temp.intake(pg_temp.client(), (select case_id from n1), '{"care_needs": ["Begleitung"]}', 6), 'rejected',
+select is(pg_temp.intake(pg_temp.client(), (select case_id from n1), '{"care_needs": ["Begleitung"]}', 6,
+                          'Synthetischer Grund'), 'rejected',
   'N6: the client herself cannot change the need');
 select is((pg_temp.req((select case_id from n1))).required_services, array['Grundpflege', 'Wundpflege'],
   'N6: the refused change leaves the copy as it was');
@@ -168,7 +172,8 @@ select is(pg_temp.cmd(pg_temp.nurse(), format(
                and t.organization_id = %L::uuid), ''accept'', null, %L::uuid)',
             (pg_temp.req((select case_id from n7))).id, pg_temp.org_s(), pg_temp.k(71))) #>> '{}', 'ok',
   'N7: the team accepts on the referral''s list');
-select is(pg_temp.intake(pg_temp.ops(), (select case_id from n7), '{"care_needs": ["Grundpflege", "Wundpflege"]}', 72), 'ok',
+select is(pg_temp.intake(pg_temp.ops(), (select case_id from n7), '{"care_needs": ["Grundpflege", "Wundpflege"]}', 72,
+                          'Synthetischer Grund'), 'ok',
   'N7: Operations changes the need after the acceptance');
 select is((pg_temp.req((select case_id from n7))).required_services, array['Grundpflege'],
   'N7: the accepted request keeps the list the team accepted, without a mark');
@@ -176,7 +181,7 @@ select is((select care_needs from public.cases where id = (select case_id from n
   'N7: the case carries the new list');
 
 -- N8 ------------------------------------------------------------------------------------------------------------------------
-select is(pg_temp.intake(pg_temp.ops(), (select case_id from n1), '{"care_needs": null}', 8), 'ok',
+select is(pg_temp.intake(pg_temp.ops(), (select case_id from n1), '{"care_needs": null}', 8, 'Synthetischer Grund'), 'ok',
   'N8: Operations clears the need while the search is open');
 select is(pg_temp.offer((select case_id from n1)), '{"services": [], "source": null, "changed": true}'::jsonb,
   'N8: the copy is empty, without a source, and marked as changed');

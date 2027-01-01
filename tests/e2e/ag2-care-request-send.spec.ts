@@ -157,8 +157,15 @@ test("a household's own care request reaches Operations, gets its need stated th
   const [openCase, ...others] = openCasesFromOwnRequests();
   expect(others, "exactly one open case from this account's care requests").toEqual([]);
   const opsEdit = await asPerson(OPS);
+  // D-AG2-2 reason half (migration 0264): on a case already in matching a changed need without a reason is refused and
+  // changes nothing; with a reason it is saved.
+  const { error: noReasonError } = await opsEdit.rpc("update_case_intake", {
+    p_case_id: openCase, p_facts: { care_needs: ["Grundpflege", "Hauswirtschaft"] }, p_idempotency_key: crypto.randomUUID(),
+  });
+  expect(noReasonError?.code).toBe("22023");
   const { data: edited, error: editError } = await opsEdit.rpc("update_case_intake", {
     p_case_id: openCase, p_facts: { care_needs: ["Grundpflege", "Hauswirtschaft"] }, p_idempotency_key: crypto.randomUUID(),
+    p_reason: "Synthetischer Grund: Abklärung ergänzt",
   });
   await opsEdit.auth.signOut();
   expect(editError).toBeNull();

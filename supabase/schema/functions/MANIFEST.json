@@ -2298,7 +2298,8 @@
         "begin_command(",
         "private.apply_case_facts(",
         "perform private.lock_case_pause(c.id, true);",
-        "changing insurer, insurance type or order status on a ready case needs a reason",
+        "changing insurer, insurance type, order status or care need on a ready case needs a reason",
+        "jsonb_build_object('care_needs', jsonb_build_object('changed', true))",
         "m.status = 'open' order by m.id for update",
         "required_services_changed_at = private.now()"
       ]

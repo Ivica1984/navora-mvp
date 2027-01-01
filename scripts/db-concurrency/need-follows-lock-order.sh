@@ -91,7 +91,7 @@ change_need() { # case id, application name
 begin;
 set application_name = '$2';
 $(as_user "$OPS")
-select public.update_case_intake('$1', '{"care_needs": ["Grundpflege", "Wundpflege"]}'::jsonb, gen_random_uuid()) ->> 'result';
+select public.update_case_intake('$1', '{"care_needs": ["Grundpflege", "Wundpflege"]}'::jsonb, gen_random_uuid(), 'Synthetischer Grund') ->> 'result';
 commit;
 SQL
 }
