@@ -13,7 +13,7 @@ import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift as openShiftUntimed, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRead, path1Mode, untaggedOfferCardError, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, PATH23_LIMIT_MS, path23Timeout, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, type FlowPath, type OwnCases, flowLeftovers, flowDays, flowFreeDay, slotOpenVisits, residueNotCleaned, residueCounts, dayPlanReasonLine, ownCaseCleanUp, FLOW_LEFTOVER_BUDGET_MS, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, GUARD_LOOK_MS, awaitGuardedStored, awaitOfferTaken, correctionShown, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, teamFlowBusyFromFieldCards, isFieldTakeCardName, liveTakeOnDay, path2NightCards, path23CareBusyFromFieldCards, path23Slots, path23ResidueReading, path23SlotRefusal, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine, path27SignOutScopeLine, tokenHeaderLine, SMOKE_CREATE_WINDOW_DAYS, assertCreateWithinWindow, path6Day, PATH6_FIRST_OFFSET, orderResidueLine, type KeptReason, r1Client, usesR1Client, r1AccountLine, ag1Clients, AG1_NOT_RUN } from "./target";
+import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRead, path1Mode, untaggedOfferCardError, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, PATH23_LIMIT_MS, path23Timeout, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, type FlowPath, type OwnCases, flowLeftovers, flowDays, flowFreeDay, slotOpenVisits, residueNotCleaned, residueCounts, dayPlanReasonLine, ownCaseCleanUp, FLOW_LEFTOVER_BUDGET_MS, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, GUARD_LOOK_MS, awaitGuardedStored, awaitOfferTaken, correctionShown, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, teamFlowBusyFromFieldCards, isFieldTakeCardName, liveTakeOnDay, path2NightCards, path23CareBusyFromFieldCards, path23Slots, path23ResidueReading, path23SlotRefusal, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine, path27SignOutScopeLine, tokenHeaderLine, SMOKE_CREATE_WINDOW_DAYS, assertCreateWithinWindow, path6Day, PATH6_FIRST_OFFSET, orderResidueLine, type KeptReason, r1Client, usesR1Client, r1AccountLine, ag1Clients, AG1_NOT_RUN, ag2SendNotRun, path29WishedOffset, path29Pass, PATH29_LIMIT_MS, path29Names, path29IntakeStartLine, path29OwnCardError, path29ResidueLine, path29RowDay, path29WithdrawLine, AG2_SELF_TITLE, AG2_SELF_OFFER_TITLE, AG2_SELF_SOURCE, AG2_SEND_POSTCODE } from "./target";
 import { appendLedger, gate, pathLabel } from "./go-on";
 import { ensureDayProposalRestarted } from "./agent-restart";
 import { randomUUID } from "node:crypto";
@@ -2532,7 +2532,7 @@ async function teamCaseCards(page: Page): Promise<TeamCaseCard[]> {
 }
 
 /** Closes one case of her /team page with «Fall abschliessen» (as closePath23Leftovers); false when it is not listed. */
-async function closeTeamCase(page: Page, path: FlowPath, client: string, why: string): Promise<boolean> {
+async function closeTeamCase(page: Page, path: FlowPath | 29, client: string, why: string): Promise<boolean> {
   const card = page.getByRole("article", { name: `Fall ${client}`, exact: true });
   if ((await card.count()) === 0) return false;
   const lifecycle = card.getByTestId("case-lifecycle");
@@ -3497,21 +3497,211 @@ test("path 28: a household, a hospital ward and a home client each read their ow
   await expect(page.getByRole("form", { name: "Auftrag" }), "path 28: household form").toBeVisible();
   await expect(page.getByTestId("order-closed")).toHaveCount(0);
   await expect(page.getByRole("main"), "path 28: no home words for a household").not.toContainText("Dienstplan");
+  // AG-2 S6 (contract AG-2.md §3 S6), read-only like the rest of the path: no care request is sent on staging. The
+  // household asks for herself; the request for another person stays locked (AG-Q2) and the send waits for the for-self
+  // confirmation.
+  const care = page.getByTestId("care-request");
+  await expect(care, "path 28 (AG-2): household care request section").toHaveAttribute("data-kind", "self");
+  await expect(page.getByTestId("care-request-locked"), "path 28 (AG-2): request for another person locked").toContainText("Für eine andere Person anfragen");
+  await expect(page.getByTestId("care-request-send"), "path 28 (AG-2): no send before the for-self confirmation").toBeDisabled();
 
   await signInAs(page, who.hospital_ward);
   await gotoChecked(page, "/order");
   await expect(page.getByTestId("order-account"), "path 28: hospital ward account").toHaveAttribute("data-kind", "hospital_ward");
   await expect(page.getByTestId("order-closed"), "path 28: ordering closed for a hospital ward").toHaveAttribute("data-reason", "hospital_ward");
   await expect(page.getByRole("form", { name: "Auftrag" }), "path 28: no shift form for a hospital ward").toHaveCount(0);
+  await expect(page.getByTestId("care-request"), "path 28 (AG-2): hospital ward reports a discharge").toHaveAttribute("data-kind", "hospital_discharge");
+  await expect(page.getByTestId("care-request-locked"), "path 28 (AG-2): acute and transitional care locked").toContainText("Akut- und Übergangspflege");
 
   await signInAs(page, who.home);
   await gotoChecked(page, "/order");
   await expect(page.getByTestId("order-account"), "path 28: home account").toHaveAttribute("data-kind", "home");
   await expect(page.getByRole("form", { name: "Auftrag" }), "path 28: home form").toBeVisible();
+  await expect(page.getByTestId("care-request"), "path 28 (AG-2): no care request path for a home client").toHaveCount(0);
   await gotoChecked(page, "/heim");
   await expect(page.getByTestId("heim-no-institution"), "path 28 (T-2): a home client who is not a home lead reads no /heim").toBeVisible();
   await expect(page.getByRole("main")).not.toContainText("Testheim Rhein");
-  console.log("[smoke-action] path 28: household, hospital ward and home client read their own /order; /heim closed to the client");
+  console.log("[smoke-action] path 28: household, hospital ward and home client read their own /order and care request section (AG-2); /heim closed to the client");
+});
+
+// AG-2 S6 sending path (contract docs/engineering/contract-drafts/AG-2.md §3 S6; FE-175 (b), AG-Q1, D-AG2-1 (a),
+// AUT-485): the household asks for care at home for herself (390 px) and reads «Eingegangen»; Operations of org S reads
+// the source in words, states the need and opens the case; the Basel nurse reads the offer with the need's source and no
+// client name, takes it, reads that the needs assessment comes first (no care minutes before it), and closes the case;
+// the household reads «Fall abgeschlossen» and nothing of the team. Own records only (target.ts, path29WishedOffset):
+// the run acts on the one card and the one offer with its own wished start and on the case with its own name; older
+// residue is counted in a `[smoke-residue]` line, never touched. An unfinished run's case is closed by the afterEach
+// below (the offer is taken first if the run stopped before the take). Runs before the station paths 19–21 (STG-SMK-PRE).
+let path29Own: { wished: string; client: string; stage: "send-pressed" | "converted" | "taken" } | null = null;
+
+test("path 29: a household asks for care for herself → Operations states the need and opens the case → the Basel team reads its source, takes it, the assessment comes first → closed; the household reads «Fall abgeschlossen» (390 px)", async ({ page }) => {
+  test.setTimeout(PATH29_LIMIT_MS);
+  const notRun = ag2SendNotRun(process.env);
+  if (notRun || !ag1) throw new Error(notRun ?? AG1_NOT_RUN);
+  const household = ag1.household;
+  const { ops } = teamFlow();
+  const run = Number(process.env.GITHUB_RUN_NUMBER ?? 0);
+  const wished = zurichDay(Date.now(), path29WishedOffset(run, path29Pass(process.env)));
+  const { first, last } = path29Names(run, Number(process.env.GITHUB_RUN_ATTEMPT ?? 1), Date.now());
+  const client = `${first} ${last}`;
+  const startLine = path29IntakeStartLine(wished);
+  const intakeCards = (p: Page) => p.getByRole("article", { name: `Anfrage ${AG2_SELF_TITLE}`, exact: true }).filter({ hasText: AG2_SELF_SOURCE });
+  const teamOffers = (p: Page) => p.getByRole("article", { name: `Anfrage ${AG2_SELF_OFFER_TITLE}`, exact: true }).filter({ has: p.getByTestId("services-source") });
+
+  // ── Residue before the send (counts only, nothing is touched) ───────────────────────────────────────────────────
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signInAs(page, ops);
+  await gotoChecked(page, "/intake");
+  await expect(page.getByRole("form", { name: "Neue Anfrage" }), "path 29: Operations reads /intake").toBeVisible();
+  const intakeBefore = await intakeCards(page).count();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, "pflegeBs");
+  await gotoChecked(page, "/team");
+  await expect(page.getByRole("region", { name: "Abrechnungsvorschau" }), "path 29: her /team page is read").toBeVisible();
+  console.log(path29ResidueLine(intakeBefore, await teamOffers(page).count()));
+
+  // ── 1. The household sends her request for herself (390 px) and reads «Eingegangen» ─────────────────────────────
+  await page.setViewportSize({ width: 390, height: 900 });
+  await signInAs(page, household);
+  await gotoChecked(page, "/order");
+  await expect(page.getByTestId("care-request"), "path 29: household care request section").toHaveAttribute("data-kind", "self");
+  await page.getByTestId("care-request-for-self").check();
+  await page.getByTestId("care-request-postcode").selectOption(AG2_SEND_POSTCODE);
+  await page.getByTestId("care-request-start").fill(wished);
+  await page.getByTestId("care-request-urgency").selectOption("mittel");
+  // Marked before the press: a send that lands while its «sent» text comes late is still named by the afterEach.
+  path29Own = { wished, client, stage: "send-pressed" };
+  await clickAndSettle(page, page.getByTestId("care-request-send"), "path 29 care request");
+  await expect(page.getByTestId("care-request-sent"), "path 29: the request is sent").toHaveText("Anfrage gesendet.");
+  await expect(page.getByTestId("care-request-error")).toHaveCount(0);
+  // client_care_requests() lists the newest first: her new request is the first row.
+  const newest = page.getByTestId("care-request-row").first();
+  await expect(newest, "path 29: her new request is received").toHaveAttribute("data-state", "received");
+  await expect(newest).toContainText(AG2_SEND_POSTCODE);
+  await expect(newest).toContainText("Eingegangen");
+
+  // ── 2. Operations: the source in words, the need stated (D-AG2-1 (a)), the case opened ──────────────────────────
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signInAs(page, ops);
+  await gotoChecked(page, "/intake");
+  const own = intakeCards(page).filter({ hasText: startLine });
+  const ownError = path29OwnCardError("/intake", await own.count());
+  if (ownError) throw new Error(ownError);
+  await expect(own.getByTestId("urgency-source"), "path 29: urgency with its source").toHaveText("Dringlichkeit: mittel (vom Zuweiser angegeben)");
+  await expect(own, "path 29: the household chose no care content").not.toContainText("Leistungen:");
+  await clickAndSettle(page, own.getByRole("button", { name: "Prüfen und in Fall überführen" }));
+  await own.getByLabel("Vorname").fill(first);
+  await own.getByLabel("Nachname").fill(last);
+  await own.getByLabel("Wohngemeinde").fill("Basel");
+  await own.getByLabel("Kanton").selectOption("BS");
+  await own.getByLabel("Krankenversicherer").fill("Testkasse");
+  await own.getByLabel("Versicherungsart").selectOption("KVG");
+  await own.getByLabel("Gewünschter Beginn").fill(wished);
+  await own.getByLabel("Pflegebedarf (Leistungen, mit Komma getrennt)").fill("Grundpflege");
+  await own.getByRole("checkbox").check();
+  await clickAndSettle(page, own.getByRole("button", { name: "Fall eröffnen" }), "path 29 open case");
+  // Ready: the team search opens at once, so neither the request nor a case in intake stays on the page.
+  await expect(own, "path 29: the request became a case").toHaveCount(0);
+  await expect(page.getByRole("article", { name: `Fall in Aufnahme ${client}` }), "path 29: the case does not wait in intake").toHaveCount(0);
+  path29Own = { wished, client, stage: "converted" };
+
+  // ── 3. The Basel nurse reads the offer with the need's source (AUT-485) and no client name, and takes it ──────────
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, "pflegeBs");
+  await gotoChecked(page, "/team");
+  const offer = teamOffers(page).filter({ hasText: formatDayLabel(wished) });
+  const offerError = path29OwnCardError("/team", await offer.count());
+  if (offerError) throw new Error(offerError);
+  await expect(offer).toContainText("für Testteam Basel");
+  await expect(offer.getByTestId("services-source"), "path 29 (AUT-485): the need's source").toHaveText("Leistungen: Grundpflege (von Operations erfasst, vor der Abklärung)");
+  await expect(offer.getByTestId("need-changed"), "path 29 (AUT-484): the need did not change").toHaveCount(0);
+  await expect(page.locator("body"), "path 29: the offer names no client").not.toContainText(last);
+  await tapWriteAndSettle(page, offer.getByRole("button", { name: "Fall übernehmen" }), "path 29 take case");
+  const take = await offerTaken(page, offer, "path 29 take case");
+  path29Own = { wished, client, stage: "taken" };
+
+  // ── 4. The needs assessment comes first (AG-Q1): no care minutes can be planned before it (nothing is saved) ─────
+  const teamCase = page.getByRole("article", { name: `Fall ${client}`, exact: true });
+  await expect(teamCase).toContainText("Testteam Basel");
+  await expect(teamCase, "path 29: the assessment is pending").toContainText("Bedarfsabklärung ausstehend");
+  await logTake(take, offer);
+  await clickAndSettle(page, teamCase.getByRole("button", { name: "Abklärungsbesuch planen" }));
+  await expect(teamCase.getByRole("form", { name: "Einsatz planen" }).getByLabel("B", { exact: true }), "path 29: no care visit before the assessment").toBeDisabled();
+
+  // ── 5. She closes the case; the household reads «Fall abgeschlossen», never «Fall eröffnet», and nothing of the team ─
+  await gotoChecked(page, "/team");
+  expect(await closeTeamCase(page, 29, client, "Ende des Testlaufs"), "path 29: her case is on /team and is closed").toBe(true);
+  path29Own = null;
+  await page.setViewportSize({ width: 390, height: 900 });
+  await signInAs(page, household);
+  await gotoChecked(page, "/order");
+  const closed = page.getByTestId("care-request-row").first();
+  await expect(closed, "path 29: her request reads the closed case").toHaveAttribute("data-state", "case_closed");
+  await expect(closed).toContainText("Fall abgeschlossen");
+  await expect(closed).not.toContainText("Fall eröffnet");
+  await expect(page.getByTestId("care-requests")).not.toContainText("Testteam");
+  await expect(page.getByTestId("care-requests")).not.toContainText(last);
+  console.log("[smoke-action] path 29: household request → Operations stated the need → Basel team read the source, took the case, assessment first → closed; the household reads «Fall abgeschlossen»");
+});
+
+/**
+ * Path 29's own clean-up after a failed or timed-out body (Playwright runs afterEach also after a time-out, see OwnCases):
+ * a taken case is closed; an offer the run opened but did not take is taken (only the offer with the run's wished start)
+ * and closed. A request that was sent but never converted is withdrawn by the household (AG-2, migration 0263).
+ * Never throws; one `[smoke-residue]` line.
+ */
+test.afterEach(async ({ browser }, info) => {
+  if (!/^path 29:/.test(info.title)) return;
+  const own = path29Own;
+  path29Own = null;
+  if (own === null) return console.log("[smoke-residue] path 29: own clean-up: 0 case(s) to close");
+  const started = Date.now();
+  const context = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: { width: 390, height: 844 } });
+  try {
+    const page = await context.newPage();
+    page.setDefaultTimeout(20_000);
+    page.setDefaultNavigationTimeout(90_000);
+    if (own.stage === "send-pressed") {
+      // AG-2 withdrawal (migration 0263): sent but not converted. The household withdraws her own request, the one row
+      // with this run's wished start that still has no case; a converted one is left to the case clean-up of a rerun.
+      if (!ag1) return console.log("[smoke-residue] path 29: own clean-up: send pressed, no household account (AG-1 secret missing); nothing withdrawn");
+      await signInAs(page, ag1.household);
+      await gotoChecked(page, "/order");
+      await expect(page.getByTestId("care-request")).toHaveAttribute("data-kind", "self");
+      const row = page.getByTestId("care-request-row").filter({ hasText: path29RowDay(own.wished) })
+        .and(page.locator('[data-state="received"], [data-state="in_review"]'));
+      const open = await row.count();
+      if (open === 1) {
+        // «ask» only opens the question on the page (no request); «confirm» is the onClick write.
+        await clickAndSettle(page, row.getByTestId("care-request-withdraw-ask"), "path 29 clean-up withdraw ask");
+        await tapWriteAndSettle(page, row.getByTestId("care-request-withdraw-confirm"), "path 29 clean-up withdraw");
+        await expect(page.getByTestId("care-request-row").filter({ hasText: path29RowDay(own.wished) }).first())
+          .toHaveAttribute("data-state", "withdrawn");
+      }
+      return console.log(open > 1
+        ? `[smoke-residue] path 29: own clean-up: send pressed, ${open} open rows with this wished start on /order, none touched`
+        : path29WithdrawLine(open === 1 ? 1 : 0, Date.now() - started));
+    }
+    await signIn(page, "pflegeBs");
+    await gotoChecked(page, "/team");
+    await expect(page.getByRole("region", { name: "Abrechnungsvorschau" })).toBeVisible();
+    if (own.stage === "converted") {
+      const offer = page.getByRole("article", { name: `Anfrage ${AG2_SELF_OFFER_TITLE}`, exact: true })
+        .filter({ has: page.getByTestId("services-source") }).filter({ hasText: formatDayLabel(own.wished) });
+      if ((await offer.count()) === 1) {
+        await tapWriteAndSettle(page, offer.getByRole("button", { name: "Fall übernehmen" }), "path 29 clean-up take");
+        await offerTaken(page, offer, "path 29 clean-up take");
+        await gotoChecked(page, "/team");
+      }
+    }
+    const closed = await closeTeamCase(page, 29, own.client, "Eigener Testfall nach Abbruch");
+    console.log(`[smoke-residue] path 29: own clean-up: ${closed ? 1 : 0} case(s) closed in ${Date.now() - started} ms${closed ? "" : " (not on her /team list)"}`);
+  } catch (failed) {
+    const reason = (failed instanceof Error ? failed.message : String(failed)).split("\n")[0];
+    console.log(`[smoke-residue] path 29: own clean-up FAILED after ${Date.now() - started} ms: ${reason}`);
+  } finally {
+    await context.close().catch(() => undefined);
+  }
 });
 
 test("path 19: station lead of Rhein 2 signs in, sees only Rhein 2, a forged command for Rhein 1 is refused (390 px)", async ({ page }) => {

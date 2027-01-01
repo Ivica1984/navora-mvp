@@ -98,6 +98,40 @@ export function urgencyWithSource(urgency: string | null | undefined, source: st
   return `Dringlichkeit: ${urgency} (${urgencySourceLabel(source)})`;
 }
 
+const NEED_SOURCE_LABEL: Record<string, string> = {
+  referrer_stated: "vom Zuweiser angegeben",
+  operations_entered: "von Operations erfasst, vor der Abklärung",
+};
+
+/**
+ * AG-2 AUT-485 (migration 0261): the care need on a team offer always with its source, as the urgency (IPA1-7):
+ * "Leistungen: Grundpflege (von Operations erfasst, vor der Abklärung)". An unknown or missing source (an offer opened
+ * before 0261, or an older database) reads «Quelle nicht erfasst», never a guessed source. No list: «nicht angegeben».
+ * Wording PROPOSED for `uxa`.
+ */
+export function servicesWithSource(services: readonly string[] | null | undefined, source: string | null | undefined): string {
+  if (!services || services.length === 0) return "Leistungen: nicht angegeben";
+  const label = (source && NEED_SOURCE_LABEL[source]) || URGENCY_SOURCE_LABEL.unknown;
+  return `Leistungen: ${services.join(", ")} (${label})`;
+}
+
+const NEED_CHANGED_FORMAT = new Intl.DateTimeFormat("de-CH", {
+  timeZone: "Europe/Zurich", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+
+/**
+ * AG-2 AUT-484 (migration 0262): when Operations changed the care need after the team search opened, a team that has not
+ * decided reads «Bedarf geändert am 31.12.2026, 23:40» on its card (time in Zurich, from the stored instant, no clock
+ * of its own). Never changed, or a team that already declined: nothing. An unreadable time: nothing, never a guessed
+ * date. Wording PROPOSED for `uxa`.
+ */
+export function needChangedText(changedAt: string | null | undefined, myTeamDeclined: boolean): string | null {
+  if (!changedAt || myTeamDeclined) return null;
+  const at = new Date(changedAt);
+  if (Number.isNaN(at.getTime())) return null;
+  return `Bedarf geändert am ${NEED_CHANGED_FORMAT.format(at)}`;
+}
+
 export const PARTNER_TYPES = ["Spital", "Pflegeheim", "Hausarzt", "Privat / Angehörige", "Andere"] as const;
 
 // J1 (PO brief): funding facts at intake. Value sets mirror the database checks (migration 0013).
@@ -139,6 +173,12 @@ export type IntakeFacts = {
   /** J2 (offer fields): optional; shown to offered teams before acceptance. */
   expected_hours_per_week?: number;
   /**
+   * AG-2 D-AG2-1 option (a) (migration 0258, PROPOSED for the `po` release): the care need Operations states at intake,
+   * the same list shape as a phone referral's services. Needed for a request the client sent herself, which carries no
+   * care content; an empty field is left out (the convert step then keeps the request's services).
+   */
+  care_needs?: string[];
+  /**
    * TEAM-AUTOPLAN-2 (migration 0253): the service postcode, one of the listed postcodes; the database refuses an
    * unlisted value and writes no place name. The day proposal measures the synthetic distance between case postcodes.
    */
@@ -165,6 +205,8 @@ export function factsFromForm(get: (name: string) => string): IntakeFacts {
   if (other !== undefined) facts.other_providers_active = other;
   const hours = Number.parseFloat(get("expected_hours_per_week").replace(",", "."));
   if (Number.isFinite(hours) && hours > 0) facts.expected_hours_per_week = Math.round(hours * 10) / 10;
+  const needs = parseServices(get("care_needs"));
+  if (needs.length > 0) facts.care_needs = needs;
   return facts;
 }
 

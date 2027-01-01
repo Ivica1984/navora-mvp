@@ -739,14 +739,14 @@ isOneToOne: false
                   ]
                 },"cases": {
                   Row: {
-                    "access_notes": string | null,"address": string | null,"assigned_team": string | null,"assigned_team_id": string | null,"auto_planning": boolean,"bedarf": string | null,"care_level": string | null,"care_needs": (string)[] | null,"cognitive_status": string | null,"created_at": string,"date_of_birth": string | null,"deputy_nurse_id": string | null,"diagnosis_tags": (string)[] | null,"emergency_contact_name": string | null,"emergency_contact_phone": string | null,"expected_hours_per_week": number | null,"first_name": string | null,"gender": string | null,"gp_named": boolean | null,"id": string,"insurance_provider": string | null,"insurance_type": string | null,"insurer_name": string | null,"intake_consent_confirmed_at": string | null,"intake_consent_confirmed_by": string | null,"language_notes": string | null,"last_name": string | null,"lifecycle": string,"medical_order_status": string | null,"medical_order_valid_until": string | null,"mobility_status": string | null,"name": string | null,"needs_assessment_done_at": string | null,"next_step": string | null,"notes": string | null,"organization_id": string,"ort": string | null,"other_providers_active": boolean | null,"phone": string | null,"plan_generated_on": string | null,"plz": string | null,"previous_case_id": string | null,"primary_nurse_id": string | null,"proposed_primary_nurse_id": string | null,"ready_for_matching_at": string | null,"referral_source": string | null,"referrer_requested_start": string | null,"region": string | null,"reopened_at": string | null,"requested_start": string | null,"residence_canton": string | null,"residence_municipality": string | null,"source_partner_request_id": string | null,"start_date": string | null,"status": string | null,"time_info": string | null,"urgency": string | null,"urgency_source": string
+                    "access_notes": string | null,"address": string | null,"assigned_team": string | null,"assigned_team_id": string | null,"auto_planning": boolean,"bedarf": string | null,"care_level": string | null,"care_needs": (string)[] | null,"care_needs_source": string | null,"cognitive_status": string | null,"created_at": string,"date_of_birth": string | null,"deputy_nurse_id": string | null,"diagnosis_tags": (string)[] | null,"emergency_contact_name": string | null,"emergency_contact_phone": string | null,"expected_hours_per_week": number | null,"first_name": string | null,"gender": string | null,"gp_named": boolean | null,"id": string,"insurance_provider": string | null,"insurance_type": string | null,"insurer_name": string | null,"intake_consent_confirmed_at": string | null,"intake_consent_confirmed_by": string | null,"language_notes": string | null,"last_name": string | null,"lifecycle": string,"medical_order_status": string | null,"medical_order_valid_until": string | null,"mobility_status": string | null,"name": string | null,"needs_assessment_done_at": string | null,"next_step": string | null,"notes": string | null,"organization_id": string,"ort": string | null,"other_providers_active": boolean | null,"phone": string | null,"plan_generated_on": string | null,"plz": string | null,"previous_case_id": string | null,"primary_nurse_id": string | null,"proposed_primary_nurse_id": string | null,"ready_for_matching_at": string | null,"referral_source": string | null,"referrer_requested_start": string | null,"region": string | null,"reopened_at": string | null,"requested_start": string | null,"residence_canton": string | null,"residence_municipality": string | null,"source_partner_request_id": string | null,"start_date": string | null,"status": string | null,"time_info": string | null,"urgency": string | null,"urgency_source": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "access_notes"?: string | null,"address"?: string | null,"assigned_team"?: string | null,"assigned_team_id"?: string | null,"auto_planning"?: boolean,"bedarf"?: string | null,"care_level"?: string | null,"care_needs"?: (string)[] | null,"cognitive_status"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"deputy_nurse_id"?: string | null,"diagnosis_tags"?: (string)[] | null,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"expected_hours_per_week"?: number | null,"first_name"?: string | null,"gender"?: string | null,"gp_named"?: boolean | null,"id"?: string,"insurance_provider"?: string | null,"insurance_type"?: string | null,"insurer_name"?: string | null,"intake_consent_confirmed_at"?: string | null,"intake_consent_confirmed_by"?: string | null,"language_notes"?: string | null,"last_name"?: string | null,"lifecycle"?: string,"medical_order_status"?: string | null,"medical_order_valid_until"?: string | null,"mobility_status"?: string | null,"name"?: string | null,"needs_assessment_done_at"?: string | null,"next_step"?: string | null,"notes"?: string | null,"organization_id": string,"ort"?: string | null,"other_providers_active"?: boolean | null,"phone"?: string | null,"plan_generated_on"?: string | null,"plz"?: string | null,"previous_case_id"?: string | null,"primary_nurse_id"?: string | null,"proposed_primary_nurse_id"?: string | null,"ready_for_matching_at"?: string | null,"referral_source"?: string | null,"referrer_requested_start"?: string | null,"region"?: string | null,"reopened_at"?: string | null,"requested_start"?: string | null,"residence_canton"?: string | null,"residence_municipality"?: string | null,"source_partner_request_id"?: string | null,"start_date"?: string | null,"status"?: string | null,"time_info"?: string | null,"urgency"?: string | null,"urgency_source"?: string
+                    "access_notes"?: string | null,"address"?: string | null,"assigned_team"?: string | null,"assigned_team_id"?: string | null,"auto_planning"?: boolean,"bedarf"?: string | null,"care_level"?: string | null,"care_needs"?: (string)[] | null,"care_needs_source"?: string | null,"cognitive_status"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"deputy_nurse_id"?: string | null,"diagnosis_tags"?: (string)[] | null,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"expected_hours_per_week"?: number | null,"first_name"?: string | null,"gender"?: string | null,"gp_named"?: boolean | null,"id"?: string,"insurance_provider"?: string | null,"insurance_type"?: string | null,"insurer_name"?: string | null,"intake_consent_confirmed_at"?: string | null,"intake_consent_confirmed_by"?: string | null,"language_notes"?: string | null,"last_name"?: string | null,"lifecycle"?: string,"medical_order_status"?: string | null,"medical_order_valid_until"?: string | null,"mobility_status"?: string | null,"name"?: string | null,"needs_assessment_done_at"?: string | null,"next_step"?: string | null,"notes"?: string | null,"organization_id": string,"ort"?: string | null,"other_providers_active"?: boolean | null,"phone"?: string | null,"plan_generated_on"?: string | null,"plz"?: string | null,"previous_case_id"?: string | null,"primary_nurse_id"?: string | null,"proposed_primary_nurse_id"?: string | null,"ready_for_matching_at"?: string | null,"referral_source"?: string | null,"referrer_requested_start"?: string | null,"region"?: string | null,"reopened_at"?: string | null,"requested_start"?: string | null,"residence_canton"?: string | null,"residence_municipality"?: string | null,"source_partner_request_id"?: string | null,"start_date"?: string | null,"status"?: string | null,"time_info"?: string | null,"urgency"?: string | null,"urgency_source"?: string
                   }
                   Update: {
-                    "access_notes"?: string | null,"address"?: string | null,"assigned_team"?: string | null,"assigned_team_id"?: string | null,"auto_planning"?: boolean,"bedarf"?: string | null,"care_level"?: string | null,"care_needs"?: (string)[] | null,"cognitive_status"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"deputy_nurse_id"?: string | null,"diagnosis_tags"?: (string)[] | null,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"expected_hours_per_week"?: number | null,"first_name"?: string | null,"gender"?: string | null,"gp_named"?: boolean | null,"id"?: string,"insurance_provider"?: string | null,"insurance_type"?: string | null,"insurer_name"?: string | null,"intake_consent_confirmed_at"?: string | null,"intake_consent_confirmed_by"?: string | null,"language_notes"?: string | null,"last_name"?: string | null,"lifecycle"?: string,"medical_order_status"?: string | null,"medical_order_valid_until"?: string | null,"mobility_status"?: string | null,"name"?: string | null,"needs_assessment_done_at"?: string | null,"next_step"?: string | null,"notes"?: string | null,"organization_id"?: string,"ort"?: string | null,"other_providers_active"?: boolean | null,"phone"?: string | null,"plan_generated_on"?: string | null,"plz"?: string | null,"previous_case_id"?: string | null,"primary_nurse_id"?: string | null,"proposed_primary_nurse_id"?: string | null,"ready_for_matching_at"?: string | null,"referral_source"?: string | null,"referrer_requested_start"?: string | null,"region"?: string | null,"reopened_at"?: string | null,"requested_start"?: string | null,"residence_canton"?: string | null,"residence_municipality"?: string | null,"source_partner_request_id"?: string | null,"start_date"?: string | null,"status"?: string | null,"time_info"?: string | null,"urgency"?: string | null,"urgency_source"?: string
+                    "access_notes"?: string | null,"address"?: string | null,"assigned_team"?: string | null,"assigned_team_id"?: string | null,"auto_planning"?: boolean,"bedarf"?: string | null,"care_level"?: string | null,"care_needs"?: (string)[] | null,"care_needs_source"?: string | null,"cognitive_status"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"deputy_nurse_id"?: string | null,"diagnosis_tags"?: (string)[] | null,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"expected_hours_per_week"?: number | null,"first_name"?: string | null,"gender"?: string | null,"gp_named"?: boolean | null,"id"?: string,"insurance_provider"?: string | null,"insurance_type"?: string | null,"insurer_name"?: string | null,"intake_consent_confirmed_at"?: string | null,"intake_consent_confirmed_by"?: string | null,"language_notes"?: string | null,"last_name"?: string | null,"lifecycle"?: string,"medical_order_status"?: string | null,"medical_order_valid_until"?: string | null,"mobility_status"?: string | null,"name"?: string | null,"needs_assessment_done_at"?: string | null,"next_step"?: string | null,"notes"?: string | null,"organization_id"?: string,"ort"?: string | null,"other_providers_active"?: boolean | null,"phone"?: string | null,"plan_generated_on"?: string | null,"plz"?: string | null,"previous_case_id"?: string | null,"primary_nurse_id"?: string | null,"proposed_primary_nurse_id"?: string | null,"ready_for_matching_at"?: string | null,"referral_source"?: string | null,"referrer_requested_start"?: string | null,"region"?: string | null,"reopened_at"?: string | null,"requested_start"?: string | null,"residence_canton"?: string | null,"residence_municipality"?: string | null,"source_partner_request_id"?: string | null,"start_date"?: string | null,"status"?: string | null,"time_info"?: string | null,"urgency"?: string | null,"urgency_source"?: string
                   }
                   Relationships: [
                     {
@@ -845,6 +845,32 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "organizations"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"client_care_requests": {
+                  Row: {
+                    "client_account_id": string,"id": string,"kind": string,"organization_id": string,"partner_request_id": string,"requested_at": string,"requested_by": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_account_id": string,"id"?: string,"kind": string,"organization_id": string,"partner_request_id": string,"requested_at"?: string,"requested_by": string
+                  }
+                  Update: {
+                    "client_account_id"?: string,"id"?: string,"kind"?: string,"organization_id"?: string,"partner_request_id"?: string,"requested_at"?: string,"requested_by"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_care_requests_account_same_org"
+      columns: ["client_account_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "client_accounts"
+      referencedColumns: ["id","organization_id"]
+    },{
+      foreignKeyName: "client_care_requests_request_same_org"
+      columns: ["partner_request_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "partner_requests"
+      referencedColumns: ["id","organization_id"]
     }
                   ]
                 },"client_shift_plans": {
@@ -1563,14 +1589,14 @@ isOneToOne: false
                   ]
                 },"matching_requests": {
                   Row: {
-                    "case_id": string | null,"created_at": string,"first_refusal_until": string | null,"id": string,"notes": string | null,"organization_id": string,"preferred_team_id": string | null,"referral_type": string | null,"referrer_requested_start": string | null,"region": string,"request_title": string,"required_qualification": string | null,"required_services": (string)[] | null,"response_due_at": string | null,"selected_team_id": string | null,"status": string,"urgency": string,"urgency_source": string
+                    "case_id": string | null,"created_at": string,"first_refusal_until": string | null,"id": string,"notes": string | null,"organization_id": string,"preferred_team_id": string | null,"referral_type": string | null,"referrer_requested_start": string | null,"region": string,"request_title": string,"required_qualification": string | null,"required_services": (string)[] | null,"required_services_changed_at": string | null,"required_services_source": string | null,"response_due_at": string | null,"selected_team_id": string | null,"status": string,"urgency": string,"urgency_source": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "case_id"?: string | null,"created_at"?: string,"first_refusal_until"?: string | null,"id"?: string,"notes"?: string | null,"organization_id": string,"preferred_team_id"?: string | null,"referral_type"?: string | null,"referrer_requested_start"?: string | null,"region": string,"request_title": string,"required_qualification"?: string | null,"required_services"?: (string)[] | null,"response_due_at"?: string | null,"selected_team_id"?: string | null,"status"?: string,"urgency": string,"urgency_source"?: string
+                    "case_id"?: string | null,"created_at"?: string,"first_refusal_until"?: string | null,"id"?: string,"notes"?: string | null,"organization_id": string,"preferred_team_id"?: string | null,"referral_type"?: string | null,"referrer_requested_start"?: string | null,"region": string,"request_title": string,"required_qualification"?: string | null,"required_services"?: (string)[] | null,"required_services_changed_at"?: string | null,"required_services_source"?: string | null,"response_due_at"?: string | null,"selected_team_id"?: string | null,"status"?: string,"urgency": string,"urgency_source"?: string
                   }
                   Update: {
-                    "case_id"?: string | null,"created_at"?: string,"first_refusal_until"?: string | null,"id"?: string,"notes"?: string | null,"organization_id"?: string,"preferred_team_id"?: string | null,"referral_type"?: string | null,"referrer_requested_start"?: string | null,"region"?: string,"request_title"?: string,"required_qualification"?: string | null,"required_services"?: (string)[] | null,"response_due_at"?: string | null,"selected_team_id"?: string | null,"status"?: string,"urgency"?: string,"urgency_source"?: string
+                    "case_id"?: string | null,"created_at"?: string,"first_refusal_until"?: string | null,"id"?: string,"notes"?: string | null,"organization_id"?: string,"preferred_team_id"?: string | null,"referral_type"?: string | null,"referrer_requested_start"?: string | null,"region"?: string,"request_title"?: string,"required_qualification"?: string | null,"required_services"?: (string)[] | null,"required_services_changed_at"?: string | null,"required_services_source"?: string | null,"response_due_at"?: string | null,"selected_team_id"?: string | null,"status"?: string,"urgency"?: string,"urgency_source"?: string
                   }
                   Relationships: [
                     {
@@ -3489,6 +3515,11 @@ isOneToOne: false
 "change_absence":
 { Args: { "p_absence_id": string,"p_idempotency_key": string,"p_until": string,"p_until_time": string,"p_withdraw": boolean }; Returns: Json
                            },
+"client_care_requests":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "client_account_id": string,"kind": string,"place_name": string,"postcode": string,"request_id": string,"requested_at": string,"state": string,"wished_start": string
+            }[]
+                           },
 "client_invoices":
 { Args: Record<PropertyKey, never>; Returns: {
               "amount_chf": number,"client_account_id": string,"currency": string,"hours": number,"id": string,"price_per_hour": number,"sent_at": string,"state": string,"team_name": string,"visit_date": string,"voided_at": string
@@ -4100,6 +4131,9 @@ isOneToOne: false
               "reason": string,"report_id": string,"report_version": number,"return_id": string,"returned_at": string,"returned_by_name": string,"snapshot": Json,"snapshot_hash": string,"summary": string
             }[]
                            },
+"request_care_at_home":
+{ Args: { "p_client_account_id": string,"p_for_self": boolean,"p_idempotency_key": string,"p_kind": string,"p_postcode": string,"p_urgency": string,"p_wished_start": string }; Returns: Json
+                           },
 "reschedule_visit":
 { Args: { "p_idempotency_key": string,"p_member_overlap_shown"?: boolean,"p_overlap_shown"?: boolean,"p_reason": string,"p_time_end": string,"p_time_start": string,"p_visit_date": string,"p_visit_id": string }; Returns: Json
                            },
@@ -4267,7 +4301,7 @@ isOneToOne: false
                            },
 "team_offers":
 { Args: Record<PropertyKey, never>; Returns: {
-              "created_at": string,"expected_hours_per_week": number,"first_refusal_until": string,"matching_request_id": string,"my_team_declined": boolean,"referrer_requested_start": string,"region": string,"request_title": string,"requested_start": string,"required_qualification": string,"required_services": (string)[],"response_due_at": string,"returning_client": boolean,"team_id": string,"team_name": string,"urgency": string,"urgency_source": string
+              "created_at": string,"expected_hours_per_week": number,"first_refusal_until": string,"matching_request_id": string,"my_team_declined": boolean,"referrer_requested_start": string,"region": string,"request_title": string,"requested_start": string,"required_qualification": string,"required_services": (string)[],"required_services_changed_at": string,"required_services_source": string,"response_due_at": string,"returning_client": boolean,"team_id": string,"team_name": string,"urgency": string,"urgency_source": string
             }[]
                            },
 "team_open_reports":
@@ -4370,6 +4404,9 @@ isOneToOne: false
                            },
 "void_assessment":
 { Args: { "p_idempotency_key": string,"p_reason": string,"p_reason_kind": string,"p_record_id": string }; Returns: Json
+                           },
+"withdraw_care_request":
+{ Args: { "p_idempotency_key": string,"p_request_id": string }; Returns: Json
                            },
 "withdraw_cover":
 { Args: { "p_idempotency_key": string,"p_reason": string,"p_visit_id": string }; Returns: string

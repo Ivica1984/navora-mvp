@@ -53,6 +53,15 @@ export const PRECONDITIONS = Object.freeze([
     paths: Object.freeze(["path 28"]),
     secrets: Object.freeze(["STAGING_SMOKE_PW_AG1"]),
   }),
+  // AG-2 S6 (contract docs/engineering/contract-drafts/AG-2.md §3 S6): path 29 sends the household's own care request
+  // (household account, AG-1 secret) and opens its case as Operations of org S (TEAM-1 secret). It needs both; a secret
+  // may stand in more than one entry, so the output lines name each secret and each path once.
+  Object.freeze({
+    id: "ag-2-care-request-send",
+    label: "AG-2 household client and Operations accounts of Testorganisation S (FE-175 (b), AG-2 S6)",
+    paths: Object.freeze(["path 29"]),
+    secrets: Object.freeze(["STAGING_SMOKE_PW_AG1", "STAGING_SMOKE_PW_OPSBS"]),
+  }),
 ]);
 
 /**
@@ -170,8 +179,8 @@ export function outputLines(env, nowMs, table = PRECONDITIONS, windows = TIME_WI
   const m = missingPreconditions(env, table);
   const o = outsideWindows(nowMs, windows);
   return [
-    `missing=${m.flatMap((x) => x.missing).join(",")}`,
-    `paths=${m.flatMap((x) => x.paths).join(",")}`,
+    `missing=${[...new Set(m.flatMap((x) => x.missing))].join(",")}`,
+    `paths=${[...new Set(m.flatMap((x) => x.paths))].join(",")}`,
     `outside=${o.flatMap((x) => x.paths).join(",")}`,
     `grep_invert=${grepInvert(m, o)}`,
   ];

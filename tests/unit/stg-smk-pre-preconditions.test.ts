@@ -28,7 +28,7 @@ const noon = Date.parse("2026-12-05T11:00:00Z");
 
 describe("the precondition table matches the click paths", () => {
   it("names exactly the station, TEAM-1 and AG-1 secrets the paths read (target.ts)", () => {
-    const names = PRECONDITIONS.flatMap((p) => p.secrets);
+    const names = new Set(PRECONDITIONS.flatMap((p) => p.secrets));
     expect([...names].sort()).toEqual([...Object.values(STATION_PASSWORD_VARS), ...Object.values(TEAM_FLOW_PASSWORD_VARS), AG1_PASSWORD_VAR].sort());
   });
   it("every named path exists exactly once in the spec", () => {
@@ -45,7 +45,9 @@ describe("the precondition table matches the click paths", () => {
     for (const p of PRECONDITIONS) {
       const env = Object.fromEntries(Object.keys(all).filter((k) => !p.secrets.includes(k)).map((k) => [k, "synthetic-not-a-password"]));
       const re = new RegExp(grepInvert(missingPreconditions(env)));
-      expect(titles.filter((t) => !re.test(t)).map((t) => t.split(":")[0]), p.id).toEqual(labels.filter((l) => !p.paths.includes(l)));
+      // Every entry that needs one of these secrets is left out too (AG-2 S6 path 29 needs the AG-1 and the TEAM-1 secret).
+      const out = PRECONDITIONS.filter((q) => q.secrets.some((s) => p.secrets.includes(s))).flatMap((q) => q.paths);
+      expect(titles.filter((t) => !re.test(t)).map((t) => t.split(":")[0]), p.id).toEqual(labels.filter((l) => !out.includes(l)));
     }
   });
 });
@@ -69,27 +71,38 @@ describe("missingPreconditions and the grep pattern", () => {
     expect(out).not.toContain("synthetic-value-xyz");
     expect(out).toContain("missing=STAGING_SMOKE_PW_STATIONSLEITUNG2,STAGING_SMOKE_PW_MITARBEIT,STAGING_SMOKE_PW_OPSBS,STAGING_SMOKE_PW_ASSISTBS,STAGING_SMOKE_PW_AG1");
   });
-  it("the pattern leaves out exactly paths 19–21, 23–26 and 28 of the real titles (not path 1, 2 or 3)", () => {
+  it("the pattern leaves out exactly paths 19–21, 23–26, 28 and 29 of the real titles (not path 1, 2 or 3)", () => {
     const re = new RegExp(grepInvert(missingPreconditions({})));
     const left = titles.filter((t) => re.test(t)).map((t) => t.split(":")[0]);
-    expect(left).toEqual(["path 23", "path 24", "path 25", "path 26", "path 28", "path 19", "path 20", "path 21"]);
-    expect(titles.filter((t) => !re.test(t))).toHaveLength(titles.length - 8);
+    expect(left).toEqual(["path 23", "path 24", "path 25", "path 26", "path 28", "path 29", "path 19", "path 20", "path 21"]);
+    expect(titles.filter((t) => !re.test(t))).toHaveLength(titles.length - 9);
   });
-  it("TEAM-1, TEAM-2, TEAM-AUTOPLAN-1, TEAM-AUTOPLAN-3: only the Operations secret missing → only paths 23–26 are left out, paths 19–21 run", () => {
+  it("TEAM-1, TEAM-2, TEAM-AUTOPLAN-1, TEAM-AUTOPLAN-3, AG-2 S6: only the Operations secret missing → only paths 23–26 and 29 are left out, paths 19–21 run", () => {
     const m = missingPreconditions({ ...all, [OPSBS]: "" });
-    expect(m).toEqual([{ id: "team-1-operations-account", label: expect.any(String), paths: ["path 23", "path 24", "path 25", "path 26"], missing: [OPSBS] }]);
+    expect(m).toEqual([
+      { id: "team-1-operations-account", label: expect.any(String), paths: ["path 23", "path 24", "path 25", "path 26"], missing: [OPSBS] },
+      { id: "ag-2-care-request-send", label: expect.any(String), paths: ["path 29"], missing: [OPSBS] },
+    ]);
     const re = new RegExp(grepInvert(m));
-    expect(titles.filter((t) => re.test(t)).map((t) => t.split(":")[0])).toEqual(["path 23", "path 24", "path 25", "path 26"]);
+    expect(titles.filter((t) => re.test(t)).map((t) => t.split(":")[0])).toEqual(["path 23", "path 24", "path 25", "path 26", "path 29"]);
   });
   it("TEAM-1 C5, TEAM-2 A4, TEAM-AUTOPLAN-3 R7: only the care-assistant secret missing → only paths 23–26 are left out, named by that secret alone", () => {
     const m = missingPreconditions({ ...all, [ASSISTBS]: " " });
     expect(m).toEqual([{ id: "team-1-operations-account", label: expect.any(String), paths: ["path 23", "path 24", "path 25", "path 26"], missing: [ASSISTBS] }]);
   });
-  it("AG-1 S6: only the AG-1 secret missing → only path 28 is left out, named by that secret alone", () => {
+  it("AG-1 S6, AG-2 S6: only the AG-1 secret missing → only paths 28 and 29 are left out, named by that secret alone", () => {
     const m = missingPreconditions({ ...all, [AG1]: "" });
-    expect(m).toEqual([{ id: "ag-1-client-kind-accounts", label: expect.any(String), paths: ["path 28"], missing: [AG1] }]);
+    expect(m).toEqual([
+      { id: "ag-1-client-kind-accounts", label: expect.any(String), paths: ["path 28"], missing: [AG1] },
+      { id: "ag-2-care-request-send", label: expect.any(String), paths: ["path 29"], missing: [AG1] },
+    ]);
     const re = new RegExp(grepInvert(m));
-    expect(titles.filter((t) => re.test(t)).map((t) => t.split(":")[0])).toEqual(["path 28"]);
+    expect(titles.filter((t) => re.test(t)).map((t) => t.split(":")[0])).toEqual(["path 28", "path 29"]);
+    // A secret in two entries is named once in the output lines, and so is each path.
+    expect(outputLines({ ...all, [AG1]: "", [OPSBS]: "" }, noon).slice(0, 2)).toEqual([
+      `missing=${OPSBS},${AG1}`,
+      "paths=path 23,path 24,path 25,path 26,path 28,path 29",
+    ]);
   });
   it("AG-1 S6: the precondition step and every step that runs the click paths get the AG-1 secret", () => {
     expect(workflow.match(/STAGING_SMOKE_PW_AG1: \$\{\{ secrets\.STAGING_SMOKE_PW_AG1 \}\}/g)).toHaveLength(3);

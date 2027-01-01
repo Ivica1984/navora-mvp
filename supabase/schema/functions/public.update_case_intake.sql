@@ -38,6 +38,13 @@ begin
   end if;
   perform private.lock_case_pause(c.id, true);
 
+  -- AG-2 AUT-484: a change of the care need follows into the open team search (below). Lock order as in
+  -- decide_matching_request and close_case: the open matching request before the case row, so an intake edit and a
+  -- team's acceptance never wait on each other in a cycle. Only an edit that names the need takes this lock.
+  if coalesce(p_facts, '{}'::jsonb) ? 'care_needs' then
+    perform 1 from public.matching_requests m where m.case_id = c.id and m.status = 'open' order by m.id for update;
+  end if;
+
   select * into c from public.cases where id = p_case_id for update;
   if not found or not private.is_intake_role(c.organization_id) then
     perform private.end_command('rejected');
@@ -47,16 +54,34 @@ begin
   perform private.apply_case_facts(c.id, p_facts);
   select * into after from public.cases where id = c.id;
 
+  -- AG-2 AUT-484 (aia review 257, PROPOSED for the `po` release with D-AG2-2): the list a team reads while the search is
+  -- open is the case's list. A changed need updates the open request's copy in this transaction, with its source, and
+  -- marks the time of the change for the teams' cards. The same list again changes nothing. A request a team already
+  -- accepted keeps the list that team accepted (its record); no need text in the audit. The reason: below (0264).
+  if after.care_needs is distinct from c.care_needs then
+    update public.matching_requests m
+       set required_services = coalesce(after.care_needs, '{}'),   -- as private.open_matching_if_ready copies it
+           required_services_source = case when cardinality(coalesce(after.care_needs, '{}')) = 0 then null
+                                           else after.care_needs_source end,
+           required_services_changed_at = private.now()
+     where m.case_id = c.id and m.status = 'open';
+  end if;
+
   -- PO rule: changing recorded funding facts after the case went to matching needs a reason.
+  -- AG-2 D-AG2-2, reason half (migration 0264, PROPOSED for the `po` release): so does a changed care need. The change
+  -- log names the need as changed, never its text (the audit half of D-AG2-2 is a privacy question for `lca`).
   if c.ready_for_matching_at is not null then
     foreach f in array array['insurer_name', 'insurance_type', 'medical_order_status'] loop
       if to_jsonb(c) -> f is distinct from to_jsonb(after) -> f then
         diff := diff || jsonb_build_object(f, jsonb_build_object('old', to_jsonb(c) -> f, 'new', to_jsonb(after) -> f));
       end if;
     end loop;
+    if after.care_needs is distinct from c.care_needs then
+      diff := diff || jsonb_build_object('care_needs', jsonb_build_object('changed', true));
+    end if;
     if diff <> '{}'::jsonb then
       if why is null then
-        raise exception 'changing insurer, insurance type or order status on a ready case needs a reason' using errcode = '22023';
+        raise exception 'changing insurer, insurance type, order status or care need on a ready case needs a reason' using errcode = '22023';
       end if;
       insert into public.change_log (organization_id, entity_table, entity_id, command, changes, reason, actor_id, idempotency_key)
       values (c.organization_id, 'cases', c.id::text, 'update_case_intake', diff, why, (select auth.uid()), p_idempotency_key);

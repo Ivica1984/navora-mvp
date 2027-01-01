@@ -73,6 +73,13 @@ begin
         diff := diff || jsonb_build_object(f, jsonb_build_object('old', to_jsonb(prev) -> f, 'new', to_jsonb(after) -> f));
       end if;
     end loop;
+    -- AG-2 AUT-484 on the resume path (migration 0266, PROPOSED for the `po` release with D-AG2-2): a care need changed
+    -- on resume is named as changed, never its text, as update_case_intake does (0264). The team that has the case then
+    -- reads «Pflegebedarf geändert» in «Seit deinem letzten Einsatz» (0265). No open team search can meet this branch: only a
+    -- member of the assigned team can pause a case (pause_case, pgTAP 277 R1), and a search opens only without a team.
+    if after.care_needs is distinct from prev.care_needs then
+      diff := diff || jsonb_build_object('care_needs', jsonb_build_object('changed', true));
+    end if;
     if diff <> '{}'::jsonb then
       insert into public.change_log (organization_id, entity_table, entity_id, command, changes, reason, actor_id, idempotency_key)
       values (prev.organization_id, 'cases', prev.id::text, 'update_case_intake', diff, why, uid, p_idempotency_key);

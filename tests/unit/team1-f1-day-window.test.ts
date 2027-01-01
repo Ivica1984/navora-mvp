@@ -110,10 +110,10 @@ describe("output lines and the grep pattern", () => {
     const lines = outputLines(secrets, winter("20:20"));
     expect(lines.slice(0, 3)).toEqual(["missing=", "paths=", "outside=path 26"]);
   });
-  it("missing secret and outside the windows name paths 23–26 once each in the pattern", () => {
+  it("missing secret and outside the windows name paths 23–26 once each in the pattern (and path 29, which needs the Operations secret too, AG-2 S6)", () => {
     const m = missingPreconditions({ ...secrets, STAGING_SMOKE_PW_OPSBS: "" });
     const o = outsideWindows(winter("01:00"));
-    expect(grepInvert(m, o)).toBe("(path 23:|path 24:|path 25:|path 26:)");
+    expect(grepInvert(m, o)).toBe("(path 23:|path 24:|path 25:|path 26:|path 29:)");
   });
 });
 

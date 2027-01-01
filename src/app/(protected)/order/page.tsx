@@ -1,4 +1,7 @@
-import { getClientOrderPage } from "@/features/orders/queries";
+import { getClientCareRequests, getClientOrderPage } from "@/features/orders/queries";
+import { canWithdrawCareRequest, careRequestSection, careStateWord } from "@/features/orders/care-request";
+import CareRequestForm from "./care-request-form";
+import WithdrawCareRequest from "./withdraw-care-request";
 import { ORDERS_UNAVAILABLE } from "@/features/orders/rules";
 import {
   accountHref,
@@ -69,6 +72,11 @@ export default async function OrderPage({ searchParams }: PageProps<"/order">) {
   const notices = data.orders === null ? null : accountOrderNotices(data.orders.length, data.orderCounts, several);
   // BK-f (0156): sent invoices of this client account only (client_invoices); read-only.
   const invoices = (await getClientInvoices()).filter((i) => i.client_account_id === account.id);
+  // AG-2 S2, S3: the care request section per kind; her requests of the chosen account only.
+  const care = careRequestSection(account.client_kind);
+  const careRequests = care.state === "open"
+    ? (await getClientCareRequests())?.filter((r) => r.client_account_id === account.id) ?? null
+    : [];
   return (
     <main className="mx-auto grid w-full max-w-2xl min-w-0 gap-6 p-4">
       <header className="grid gap-1">
@@ -92,6 +100,41 @@ export default async function OrderPage({ searchParams }: PageProps<"/order">) {
           className="rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm font-semibold text-amber-950">
           {access.text}
         </p>
+      )}
+      {/* AG-2 S3 (FE-175, AG-Q1, AG-Q5): household asks for care for herself; a hospital ward reports a discharge. Both
+          become intake referrals, never orders; the locked options are shown, and refused by the database too. */}
+      {care.state === "open" && (
+        <section aria-labelledby="care-request-heading" className="grid gap-2" data-testid="care-request" data-kind={care.kind}>
+          <h2 id="care-request-heading" className="text-lg font-bold">{care.title}</h2>
+          <p className="text-sm">{care.lead}</p>
+          <CareRequestForm accountId={account.id} kind={care.kind} today={data.today} postcodes={data.postcodes} />
+          <ul className="grid gap-1" aria-label="Noch gesperrt">
+            {care.locked.map((t) => (
+              <li key={t} data-testid="care-request-locked"
+                className="rounded-lg border border-amber-400 bg-amber-50 p-2 text-sm text-amber-950">{t}</li>
+            ))}
+          </ul>
+          <h3 className="text-base font-bold">Ihre Anfragen{careRequests === null ? "" : ` (${careRequests.length})`}</h3>
+          {careRequests === null && (
+            <p role="alert" data-testid="care-requests-failed" className="rounded-lg border border-rose-300 bg-rose-50 p-2 text-sm font-semibold text-rose-800">
+              Ihre Anfragen konnten gerade nicht geladen werden. Bitte die Seite neu laden.
+            </p>
+          )}
+          {careRequests !== null && careRequests.length === 0 && <p className="text-sm text-secondary">Noch keine Anfrage gesendet.</p>}
+          {careRequests !== null && careRequests.length > 0 && (
+            <ul className="grid gap-2" data-testid="care-requests">
+              {careRequests.map((r) => (
+                <li key={r.request_id} data-testid="care-request-row" data-state={r.state}
+                  className="grid gap-0.5 rounded-lg border border-stone-200 bg-white p-3 text-sm">
+                  <p role="status" className="font-semibold">{careStateWord(r.state)}</p>
+                  <p>{r.postcode} {r.place_name} · ab {dayText(r.wished_start)}</p>
+                  {/* AG-2 (migration 0263): only before a case exists; the database decides again under the row lock. */}
+                  {canWithdrawCareRequest(r.state) && <WithdrawCareRequest requestId={r.request_id} />}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
       <section aria-label="Ihre Aufträge" className="grid gap-2">
         {/* ORDER-F1 (b): a failed list read shows here only, never as «Noch kein Auftrag» or a count of 0. */}

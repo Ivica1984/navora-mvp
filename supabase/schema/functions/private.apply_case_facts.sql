@@ -12,11 +12,12 @@ declare
   f jsonb := coalesce(p_facts, '{}'::jsonb);
   unknown text;
   pc      text;
+  needs   text[];
 begin
   select k into unknown from jsonb_object_keys(f) k
   where k not in ('residence_municipality','residence_canton','insurer_name','insurance_type','medical_order_status',
                   'medical_order_valid_until','gp_named','other_providers_active','requested_start','language_notes','access_notes',
-                  'expected_hours_per_week','plz')
+                  'expected_hours_per_week','plz','care_needs')
   limit 1;
   if unknown is not null then
     raise exception 'unknown intake field %', unknown using errcode = '22023';
@@ -37,6 +38,28 @@ begin
     end if;
   end if;
 
+  -- AG-2 D-AG2-1 option (a), PROPOSED for the `po` release (Phase-A bridge, aia AUT-482): Operations states the care
+  -- need at intake, as the phone referral's services: up to 20 distinct entries of up to 80 characters, trimmed, order
+  -- kept; JSON null or an empty list clears it (the case is then «Pflegebedarf fehlt» again). The client never chooses
+  -- care content; this key is reached only through the intake commands (intake role).
+  if f ? 'care_needs' then
+    if jsonb_typeof(f -> 'care_needs') = 'null' then
+      needs := null;
+    elsif jsonb_typeof(f -> 'care_needs') <> 'array'
+       or exists (select 1 from jsonb_array_elements(f -> 'care_needs') e(v) where jsonb_typeof(e.v) <> 'string') then
+      raise exception 'invalid intake value' using errcode = '22023';
+    else
+      select array_agg(t.s order by t.first_ord) into needs
+      from (select btrim(e.v) as s, min(e.ord) as first_ord
+            from jsonb_array_elements_text(f -> 'care_needs') with ordinality e(v, ord)
+            where btrim(e.v) <> ''
+            group by btrim(e.v)) t;
+      if cardinality(needs) > 20 or exists (select 1 from unnest(needs) n(s) where char_length(n.s) > 80) then
+        raise exception 'at most 20 services of up to 80 characters' using errcode = '22023';
+      end if;
+    end if;
+  end if;
+
   update public.cases c set
     residence_municipality    = case when f ? 'residence_municipality' then nullif(btrim(f ->> 'residence_municipality'), '') else c.residence_municipality end,
     residence_canton          = case when f ? 'residence_canton' then nullif(upper(btrim(f ->> 'residence_canton')), '') else c.residence_canton end,
@@ -50,7 +73,11 @@ begin
     language_notes            = case when f ? 'language_notes' then nullif(btrim(f ->> 'language_notes'), '') else c.language_notes end,
     access_notes              = case when f ? 'access_notes' then nullif(btrim(f ->> 'access_notes'), '') else c.access_notes end,
     expected_hours_per_week   = case when f ? 'expected_hours_per_week' then nullif(f ->> 'expected_hours_per_week', '')::numeric else c.expected_hours_per_week end,
-    plz                       = case when f ? 'plz' then pc else c.plz end
+    plz                       = case when f ? 'plz' then pc else c.plz end,
+    care_needs                = case when f ? 'care_needs' then needs else c.care_needs end,
+    -- AG-2 AUT-485: a need Operations changes is marked as entered by Operations; the same list again keeps the source.
+    care_needs_source         = case when f ? 'care_needs' and needs is distinct from c.care_needs then 'operations_entered'
+                                     else c.care_needs_source end
   where c.id = p_case_id;
 exception
   when invalid_text_representation or datetime_field_overflow or invalid_datetime_format then

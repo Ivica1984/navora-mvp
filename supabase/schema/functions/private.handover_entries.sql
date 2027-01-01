@@ -133,6 +133,17 @@ AS $function$
                                    and cl.actor_id = a.actor_id and cl.idempotency_key = a.idempotency_key
     where a.occurred_at > k.since_at
     union all
+    -- AG-2 AUT-484 (migration 0265, PROPOSED for the `po` release; place for `uxa`): the care need of the case was changed
+    -- after it went to matching (D-AG2-2 change_log row of update_case_intake naming care_needs). For the team that
+    -- accepted the case (case_ok), whose accepted offer keeps the list it accepted. The fact, who and when only: never the
+    -- need text, never the reason (the audit half of D-AG2-2 is with `lca`); the card shows the current need.
+    select 'care_need_changed', 'clog:' || cl.id, cl.created_at, null, null, private.member_code(k.team_id, cl.actor_id, p_user),
+           '{}'::jsonb
+    from case_ok k
+    join public.change_log cl on cl.entity_table = 'cases' and cl.entity_id = k.case_id::text
+                             and cl.organization_id = k.organization_id and cl.command = 'update_case_intake'
+    where cl.created_at > k.since_at and cl.changes ? 'care_needs'
+    union all
     -- ORD0-3: the doctor was informed (date and channel code, member code; no free text).
     select 'gp_informed', g.id::text, g.recorded_at, null, null, private.member_code(k.team_id, g.recorded_by, p_user),
            jsonb_build_object('informed_on', g.informed_on, 'channel', g.channel)
