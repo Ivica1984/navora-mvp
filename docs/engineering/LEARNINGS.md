@@ -44,6 +44,12 @@ Founder-Pflicht (live an `eng`, 2026-12-31, übermittelt auf #3101): **Vor jedem
 
 ## Lektionen (neueste zuerst)
 
+### [2027-01-02 / SMK-NEAR-OWN, Review R-1 auf #3159 (09:09)] Gelernte Lektion: wer Zeilen für ein Zeitfenster liest, liest auch die Zeilen, die vor dem Fenster beginnen
+- **Was war das Fehlerbild?** `path1OrderBusy` gab einen Slot frei, auf dem eine zurückgezogene Zeile und eine aktive Nacht vom Vortag lagen (Sa 22:00 – So 07:30). Ein späterer Lauf hat das im Review gefunden und lokal rot gezeigt. Die PO-Bedingung 3 («eine aktive fremde Zeile bleibt belegt») war damit verletzt.
+- **Was war die technische Ursache?** `path1DayRows` las nur Zeilen, die an Tag +1 beginnen. `path2NightRead` im selben Commit las dagegen beide Starttage. Ich hatte die Regel nur an der Stelle angewendet, an der mir das Fenster über Mitternacht auffiel. Der Kommentar behauptete sogar das Gegenteil des Codes.
+- **Die verbindliche Lösungsregel ab jetzt:** Jede Funktion, die ein Fenster gegen Zeilen prüft, liest alle Zeilen, die das Fenster nach der Prüfregel (`starts_at < to and ends_at >= from`) berühren, auch die, die vorher beginnen. Für jeden Kommentarsatz der Art «X bleibt belegt» gibt es einen Unit-Fall.
+- **Abgesichert durch:** `tests/unit/smk-near-own.test.ts` («review R-1»: aktive Nacht vom Vortag plus zurückgezogene Zeile ergibt belegt; nach dem Ende der Nacht ist der Slot frei).
+
 ### [2027-01-02 / SMK-NEAR-OWN, Entwurf vor dem Push] Gelernte Lektion: ein Schutz gegen eine abgeschnittene Liste muss am realen Zustand der Umgebung geprüft werden
 - **Was war das Fehlerbild?** Der erste Entwurf von (b′) und (a) liess eine zurückgezogene fremde Zeile nur dann frei, wenn `/order` unter der API-Zeilengrenze lag. Alle Unit-Fälle waren grün. Der Kunde `kunde` zeigt auf `navora-staging` aber 1000 Zeilen (Pfad 6, Job 164912760804: «/order shows 1000 rows (row cap)»). Auf Staging hätte der Schutz den Fix also ganz abgeschaltet: Pfad 1 wäre weiter rot gewesen, Pfad 2 mit einer neuen Fehlermeldung.
 - **Was war die technische Ursache?** Ich habe den Schutz aus der Regel «an der Grenze kann eine Zeile fehlen» abgeleitet und nicht aus dem Zustand, in dem der Smoke tatsächlich läuft. `client_orders()` sortiert laufende und kommende Aufträge aufsteigend nach Beginn (`public.client_orders.sql`). Abgeschnitten wird also nur am fernen Ende, nicht bei Tag +1.

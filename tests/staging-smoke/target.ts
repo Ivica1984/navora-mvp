@@ -1091,6 +1091,8 @@ export function path1BandRead(rows: readonly OrderRowFacts[], day: string): Band
  * ORDER-CAP OC1/OC2), and the API cuts the list at API_ROW_CAP. Below the cap the list is whole. At the cap (the smoke
  * client `kunde` shows 1000 rows, path 6 log of 02.01., job 164912760804) it is whole up to any shown row that starts
  * later than that instant: every upcoming order starting before it ranks before it. Otherwise a row may be cut: false.
+ * The heading counts the rows of the chosen client account (`order/page.tsx`, AG-1), so this holds while the smoke
+ * client has one account, as today (review N-1 on #3159; the R-SMK-CAP assumption).
  */
 export function orderRowsCoverUntil(rows: readonly OrderRowFacts[], atCap: boolean, untilDay: string, untilMinute: number): boolean {
   if (!atCap) return true;
@@ -1104,12 +1106,25 @@ export function orderRowsCoverUntil(rows: readonly OrderRowFacts[], atCap: boole
 /** SMK-NEAR-OWN (b′): one shown row of day +1 as minutes of that day (end clipped at 24:00), its status and its shape. */
 export type DayRow = { start: number; end: number; withdrawn: boolean; own: boolean };
 
-/** SMK-NEAR-OWN (b′): every shown /order row starting on `day` (see `path1BandRead` for the parse and its failures). */
+/**
+ * SMK-NEAR-OWN (b′): every shown /order row lying on `day`: the rows starting on `day` (see `path1BandRead` for the
+ * parse and its failures) and (review R-1 on #3159) the rows starting the day before and ending on `day` or later,
+ * read from 00:00 of `day` to their end. A row of the day before is never path 1's (path 1 orders within one day).
+ */
 export function path1DayRows(rows: readonly OrderRowFacts[], day: string): DayRow[] {
+  const prev = zurichDay(Date.parse(`${day}T12:00:00Z`), -1);
+  const date = day.split("-").reverse().join(".");
   const out: DayRow[] = [];
   for (const r of rows) {
     const w = rowOnDay(r, day, "path 1: C3-b");
-    if (w) out.push({ start: w.start, end: w.end, withdrawn: isWithdrawnOrderRow(r), own: isPath1Shape(w) });
+    if (w) {
+      out.push({ start: w.start, end: w.end, withdrawn: isWithdrawnOrderRow(r), own: isPath1Shape(w) });
+      continue;
+    }
+    const before = rowOnDay(r, prev, "path 1: C3-b");
+    if (!before || before.sameDay) continue;
+    const end = before.endDate === date ? Number(before.eh) * 60 + Number(before.em) : 24 * 60;
+    out.push({ start: 0, end, withdrawn: isWithdrawnOrderRow(r), own: false });
   }
   return out;
 }
@@ -1120,8 +1135,8 @@ export function path1DayRows(rows: readonly OrderRowFacts[], day: string): DayRo
  * whatever its state (`client_order_days()`). The slot is free only when the probe is empty, or when the /order list is
  * complete (not at the row cap) and every shown row the probe rule (`starts_at < to and ends_at >= from`) puts on the
  * slot is a **withdrawn foreign** row: no team is offered a withdrawn order, so it never meets path 1's take. An active
- * foreign row, a withdrawn row of path 1's shape, a probe hit that no shown row explains (a row starting the day before,
- * or not listed) and a cut list all keep the slot busy. A slot starting at the minute a shown row starts stays busy too:
+ * foreign row (also one starting the day before, review R-1), a withdrawn row of path 1's shape, a probe hit that no
+ * shown row explains (a row not listed) and a cut list all keep the slot busy. A slot starting at the minute a shown row starts stays busy too:
  * the spec finds path 1's order by «DD.MM.YYYY HH:MM –», which would then name two rows.
  */
 export function path1OrderBusy(probeBusy: boolean, fromMin: number, toMin: number, dayRows: readonly DayRow[], listComplete: boolean): boolean {
@@ -1238,7 +1253,7 @@ export function path2Mode(
 ): { mode: "created"; besides?: readonly string[] } | { mode: "re-read"; hit: BandHit } {
   const day = [...nightDays][0];
   if (read.own.length > 1) {
-    throw new Error(`staging-smoke path 2: C3-b: ${read.own.length} night rows of path 2 on ${day}; at most one per Zurich day is allowed, nothing is ordered`);
+    throw new Error(`staging-smoke path 2: C3-b: ${read.own.length} night rows of path 2${day ? ` on ${day}` : ""}; at most one per Zurich day is allowed, nothing is ordered`);
   }
   if (nightDays.size === 0) {
     if (read.own.length === 0 && read.foreign.length === 0) return { mode: "created" };
