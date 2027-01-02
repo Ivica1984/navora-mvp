@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page, type Request, type Response } from "@playwright/test";
 import { LostWriteTapError, isNotArgumentlessAction, tapWrite } from "../e2e/support/write-tap";
-import { ASSESSMENT_MINUTES, CARE_MINUTES, CORRECTION_BACK, durchgangSlots, minutesBack, zurichDay, zurichWall } from "../e2e/support/durchgang-time";
+import { ASSESSMENT_MINUTES, CARE_MINUTES, CORRECTION_BACK, durchgangSlots, minutesBack, zurichDay, zurichMinuteOfDay, zurichWall } from "../e2e/support/durchgang-time";
 import { OVERLAP_READ_PATH } from "@/features/visits/overlap-read";
 import { MOVE_LEAVES_PATH } from "@/features/visits/move-leaves-read";
 import { SIGNALS_READ_PATH, SIGNAL_RUN_STATE_PATH } from "@/features/signals/signal-reads";
@@ -13,7 +13,7 @@ import { INVOICE_LABEL, SEND_BUTTON } from "@/features/invoices/rules";
 import { WARNING_RETURN_TEXT, addDays, dayLabel, isoWeek, isoWeekYear, messageText, monthStart, periodTitle, weekStart } from "@/features/home-plan/rules";
 import { TAKE_ENDED_STATUS } from "@/features/field/take-end";
 import { chooseStation, openPersonEdit, openShift as openShiftUntimed, openStationPeriod, openStationWeek, selectPerson, shiftCell, stationChoices, weekCell } from "../e2e/support/heim-views";
-import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRead, path1Mode, untaggedOfferCardError, path2Night, path2Mode, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, PATH23_LIMIT_MS, path23Timeout, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, type FlowPath, type OwnCases, flowLeftovers, flowDays, flowFreeDay, slotOpenVisits, residueNotCleaned, residueCounts, dayPlanReasonLine, ownCaseCleanUp, FLOW_LEFTOVER_BUDGET_MS, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, GUARD_LOOK_MS, awaitGuardedStored, awaitOfferTaken, correctionShown, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, teamFlowBusyFromFieldCards, isFieldTakeCardName, liveTakeOnDay, path2NightCards, path23CareBusyFromFieldCards, path23Slots, path23ResidueReading, path23SlotRefusal, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine, path27SignOutScopeLine, tokenHeaderLine, SMOKE_CREATE_WINDOW_DAYS, assertCreateWithinWindow, path6Day, PATH6_FIRST_OFFSET, orderResidueLine, type KeptReason, r1Client, usesR1Client, r1AccountLine, ag1Clients, AG1_NOT_RUN, ag2SendNotRun, path29WishedOffset, path29Pass, PATH29_LIMIT_MS, path29Names, path29IntakeStartLine, path29OwnCardError, path29ResidueLine, path29RowDay, path29WithdrawLine, AG2_SELF_TITLE, AG2_SELF_OFFER_TITLE, AG2_SELF_SOURCE, AG2_SEND_POSTCODE } from "./target";
+import { bodySettleBudget, settleBody, type HandChange, path18HandChange, path13UsableProposal, mondaysOverlapping, monthCellCodes, orderDaysQuery, parseOrderDays, orderListShown, orderListAtCap, orderRowBeyondCapError, orderStateQuery, parseOrderState, PATH18_MAX_MONTHS, path18FirstDayOffset, PATH5_MAX_WEEKS, smokeAccounts, smokeDayOffsets, smokePath3SlotSearch, smokeNearSlotSearch, path1Band, path1BandRead, path1DayRows, path1OrderBusy, orderRowsCoverUntil, path1Mode, untaggedOfferCardError, path2Night, path2NightRead, path2Mode, type OrderRowFacts, gapOrderAnchor, gapOrderTarget, type GapCell, PATH5_ANCHOR_RESIDUE, PATH9_ANCHOR_RESIDUE, NEAR_WINDOW_DAYS, PATH1_DAY_OFFSET, PATH2_NIGHT_OFFSET, nurseBusyFromFieldCards, overlapsBusyMinutes, stagingTarget, zurichDayWindow, stationSmokeAccounts, billableVisitCount, path23Names, path23Leftovers, PATH23_LEFTOVER_BUDGET_MS, PATH23_LIMIT_MS, path23Timeout, type TeamCaseCard, PATH23_WINDOW_REFUSAL, teamFlowAccounts, path23DelegatedSlot, DELEGATED_MINUTES, DELEGATED_BACK, path24Names, PATH24_WINDOW_REFUSAL, PATH24_SLOT, PATH24_MINUTES, path24Days, isPath24AbsenceText, path25Names, PATH25_WINDOW_REFUSAL, PATH25_SLOT, PATH25_MINUTES, WEEK_STATE_LINE, path26Names, PATH26_WINDOW_REFUSAL, PATH26_SLOT, PATH26_MINUTES, path26Days, isPath26AbsenceText, AFTER_ABSENCE_PROPOSED, type FlowPath, type OwnCases, flowLeftovers, flowDays, flowFreeDay, slotOpenVisits, residueNotCleaned, residueCounts, dayPlanReasonLine, ownCaseCleanUp, FLOW_LEFTOVER_BUDGET_MS, ACTION_BUDGET_MS, ACTION_START_GRACE_MS, GUARD_LOOK_MS, awaitGuardedStored, awaitOfferTaken, correctionShown, offerTakeState, GUARD_LINE_TEST_IDS, GUARD_POLL_MS, type GuardPhase, path23BusyFromFieldCards, teamFlowBusyFromFieldCards, isFieldTakeCardName, liveTakeOnDay, path2NightCards, path23CareBusyFromFieldCards, path23Slots, path23ResidueReading, path23SlotRefusal, assessmentSlot, type FieldCardFacts, type BusyMinutes, type Role, awaitNavigationSettled, hasRouteErrorBoundary, awaitLateCount, lateCountLine, path27SignOutScopeLine, tokenHeaderLine, SMOKE_CREATE_WINDOW_DAYS, assertCreateWithinWindow, path6Day, PATH6_FIRST_OFFSET, orderResidueLine, type KeptReason, r1Client, usesR1Client, r1AccountLine, ag1Clients, AG1_NOT_RUN, ag2SendNotRun, path29WishedOffset, path29Pass, PATH29_LIMIT_MS, path29Names, path29IntakeStartLine, path29OwnCardError, path29ResidueLine, path29RowDay, path29WithdrawLine, AG2_SELF_TITLE, AG2_SELF_OFFER_TITLE, AG2_SELF_SOURCE, AG2_SEND_POSTCODE } from "./target";
 import { appendLedger, gate, pathLabel } from "./go-on";
 import { ensureDayProposalRestarted } from "./agent-restart";
 import { randomUUID } from "node:crypto";
@@ -346,6 +346,24 @@ async function clientOrderDaysBetween(page: Page, fromMs: number, toMs: number):
   return parseOrderDays(await res.json());
 }
 
+/**
+ * SMK-NEAR-OWN: the client's /order rows (already open) with id, text and `order-cover-state` headline, and whether the
+ * list is at the API row cap (R-SMK-CAP; `orderRowsCoverUntil` then says up to when it is whole). The heading must
+ * name its count.
+ */
+async function readOrderRows(page: Page, site: string): Promise<{ facts: OrderRowFacts[]; atCap: boolean }> {
+  const heading = page.getByRole("heading", { level: 2, name: /^Ihre Aufträge/ });
+  await expect(heading, `${site}: /order list heading`).toHaveText(/^Ihre Aufträge \(\d+\)$/);
+  const atCap = orderListAtCap(orderListShown((await heading.textContent()) ?? ""));
+  const facts = await page.getByTestId("client-orders").locator(":scope > li").evaluateAll((lis) =>
+    lis.map((li) => ({
+      id: li.getAttribute("data-order-id"),
+      text: li.textContent ?? "",
+      state: li.querySelector('[data-testid="order-cover-state"]')?.textContent ?? null,
+    })));
+  return { facts, atCap };
+}
+
 /** The client's used days of the Zurich days [fromDay, toDay) (an `OrderDayReader` for `freeDayOffsetPaged`). */
 function clientOrderDays(page: Page) {
   return (fromDay: string, toDay: string) => {
@@ -539,12 +557,10 @@ test("path 1: client orders → another team never sees it → Basel nurse takes
   await signIn(page, "kunde");
   const bandDays = await clientOrderDaysBetween(page, band.fromMs, band.toMs);
   await gotoChecked(page, "/order");
-  await expect(page.getByRole("heading", { level: 2, name: /^Ihre Aufträge/ }), "path 1: /order list heading").toHaveText(/^Ihre Aufträge \(\d+\)$/);
-  const rows = await page.getByTestId("client-orders").locator(":scope > li").evaluateAll((lis) =>
-    lis.map((li) => ({ id: li.getAttribute("data-order-id"), text: li.textContent ?? "" })));
+  const rows = await readOrderRows(page, "path 1");
   // SMK-P1-BAND: only rows of one SLOT_MINUTES slot are path 1's; other orders in the band (a home's gap order of the
   // same client aged onto day +1) are named and never re-read as path 1's.
-  const bandRead = path1BandRead(rows, band.day);
+  const bandRead = path1BandRead(rows.facts, band.day);
   const choice = path1Mode(bandDays, bandRead.hits, bandRead.foreign);
   if (bandRead.foreign.length > 0) console.log(`[smoke-action] path 1: other orders in the band of ${band.day}, not path 1's: ${bandRead.foreign.join("; ")}`);
   const residue: OrderResidue = { created: 0 };
@@ -554,8 +570,13 @@ test("path 1: client orders → another team never sees it → Basel nurse takes
   if (choice.mode === "created") {
     const nurseBusy = await nurseBusyOn(page, band.day, "path 1", path23BusyFromFieldCards);
     await signIn(page, "kunde");
+    // SMK-NEAR-OWN (b′): a withdrawn foreign row (path 6's late shift aged onto day +1, 02.01.) does not hold a slot;
+    // an active foreign row, a probe hit no shown row explains and a cut list do (`path1OrderBusy`).
+    const dayRows = path1DayRows(rows.facts, band.day);
+    const whole = orderRowsCoverUntil(rows.facts, rows.atCap, band.day, 24 * 60 - 1);
     const { day, from, to } = await smokeNearSlotSearch(now, PATH1_DAY_OFFSET, async (fromMs, toMs) =>
-      overlapsBusyMinutes(band.day, nurseBusy, fromMs, toMs) || (await clientOrderDaysBetween(page, fromMs, toMs)).size > 0);
+      overlapsBusyMinutes(band.day, nurseBusy, fromMs, toMs)
+        || path1OrderBusy((await clientOrderDaysBetween(page, fromMs, toMs)).size > 0, zurichMinuteOfDay(fromMs), zurichMinuteOfDay(toMs) || 24 * 60, dayRows, whole));
     // The start followed by « –» names this order only: a contiguous slot's sentence ends at the same time.
     when = `${deDate(day)} ${from} –`;
     assertCreateWithinWindow(now, day, 1);
@@ -600,7 +621,15 @@ test("path 2: a 22:00–07:00 night taken by the nurse is one «Übernommene Sch
   const night = path2Night(Date.now());
   const day = night.day;
   const when = `${deDate(day)} 22:00 –`;
-  const mode = path2Mode(await clientOrderDaysBetween(page, night.fromMs, night.toMs));
+  // SMK-NEAR-OWN (a): the mode follows path 2's own night row in /order (22:00 on day +1 to 07:00 the next day), not
+  // any order in the night's window; a foreign row there (path 6's withdrawn late shift 14:30–23:00, 02.01.) is named.
+  const nightDays = await clientOrderDaysBetween(page, night.fromMs, night.toMs);
+  await gotoChecked(page, "/order");
+  const rows = await readOrderRows(page, "path 2");
+  const whole = orderRowsCoverUntil(rows.facts, rows.atCap, zurichDay(Date.parse(`${day}T12:00:00Z`), 1), 7 * 60 - 1);
+  const choice = path2Mode(nightDays, path2NightRead(rows.facts, day), whole);
+  const mode = choice.mode;
+  if (choice.mode === "created" && choice.besides) console.log(`[smoke-action] path 2: other orders in the night of ${day}, not path 2's: ${choice.besides.join("; ")}`);
   const residue: OrderResidue = { created: 0 };
   orderResidue.set(2, residue);
   if (mode === "created") {
@@ -610,7 +639,7 @@ test("path 2: a 22:00–07:00 night taken by the nurse is one «Übernommene Sch
     const orderId = await order(page, day, "22:00", "07:00");
     console.log(`[smoke-action] path 2: night ${day} 22:00–07:00 created (order ${orderId ?? "id not shown"}; offset ${PATH2_NIGHT_OFFSET} of at most ${NEAR_WINDOW_DAYS}; run at ${zurichWallNow()} Zurich)`);
   } else {
-    console.log(`[smoke-action] path 2: night ${day} 22:00–07:00 re-read (ordered by an earlier run today; nothing ordered; run at ${zurichWallNow()} Zurich)`);
+    console.log(`[smoke-action] path 2: night ${day} 22:00–07:00 re-read (order ${choice.mode === "re-read" ? choice.hit.id : "?"}; ordered by an earlier run today; nothing ordered; run at ${zurichWallNow()} Zurich)`);
   }
 
   await signIn(page, "pflegeBs");

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { path1BandRead, path1DayRows, path1Mode, path1OrderBusy, path2Mode, path2NightRead, smokeNearSlotSearch, zurichInstants } from "../staging-smoke/target";
+import { orderRowsCoverUntil, path1BandRead, path1DayRows, path1Mode, path1OrderBusy, path2Mode, path2NightRead, smokeNearSlotSearch, zurichInstants } from "../staging-smoke/target";
 
 // SMK-NEAR-OWN (PO decision 2027-01-02 07:39 on #3101, variant (a) + (b′); `eng` finding 07:25 on #3101). Window run of
 // 02.01. (run 53256069354's predecessor, job 164912760804): the late shift 03.01. 14:30–23:00 that path 6 ordered and
@@ -138,5 +138,23 @@ describe("SMK-NEAR-OWN (b′): path 1's slot search counts only a withdrawn fore
 
   it("the slot instants of 15:40 are the Zurich minutes the rule reads", () => {
     expect(minute(Math.min(...zurichInstants(DAY, 940)))).toBe(940);
+  });
+});
+
+describe("SMK-NEAR-OWN: a /order list at the API row cap (the smoke client shows 1000 rows, job 164912760804)", () => {
+  const later = { id: "later", state: "Zurückgezogen · Beginn So 10.01., 14:30", text: "Zurückgezogen · Beginn So 10.01., 14:30Schichtauftrag · HF · So 10.01.2027 14:30 – So 10.01.2027 23:00 (8 Std. 30 Min.) · 4051 Basel" };
+
+  it("below the cap the list is whole", () => {
+    expect(orderRowsCoverUntil([early], false, DAY, 24 * 60 - 1)).toBe(true);
+  });
+
+  it("at the cap it is whole up to a shown row starting later (upcoming rows rank by start ascending)", () => {
+    expect(orderRowsCoverUntil([early, lateWithdrawn, later], true, DAY, 24 * 60 - 1)).toBe(true);
+    expect(orderRowsCoverUntil([early, lateWithdrawn, later], true, NEXT, 7 * 60 - 1)).toBe(true);
+  });
+
+  it("red: at the cap with no shown row after the window a row may be cut: not whole, so nothing is freed", () => {
+    expect(orderRowsCoverUntil([early, lateWithdrawn], true, DAY, 24 * 60 - 1)).toBe(false);
+    expect(orderRowsCoverUntil([early, ownNight], true, NEXT, 7 * 60 - 1)).toBe(false);
   });
 });
