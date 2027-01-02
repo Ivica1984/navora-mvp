@@ -44,6 +44,12 @@ Founder-Pflicht (live an `eng`, 2026-12-31, übermittelt auf #3101): **Vor jedem
 
 ## Lektionen (neueste zuerst)
 
+### [2027-01-02 / staging-smoke 53252441883, Job 164912760804, Pfade 1 und 2] Gelernte Lektion: ein naher Testdatensatz altert in die Tage der Geschwisterpfade
+- **Was war das Fehlerbild?** Im Fensterlauf vom 02.01. waren die Pfade 1 und 2 neu rot. Pfad 1 fand am 03.01. keinen freien 10-Minuten-Slot (Band 07:00–15:30 und 14:30–23:00 belegt). Pfad 2 ging auf «re-read», ohne dass eine eigene Nacht vorhanden war, und fand deshalb keine Angebotskarte.
+- **Was war die technische Ursache?** READ-COST-3 Scope 1 (`be08ae6e`, 26.12.) legte den zurückgezogenen Spätauftrag von Pfad 6 (14:30–23:00) auf +8. Laut Kommentar sollte das die Pfade 5 und 9 schützen. Nicht bedacht wurde, dass der Auftrag jeden Tag einen Tag näher rückt und nach sieben Tagen auf Tag +1 der Pfade 1 und 2 liegt. `client_order_days()` zählt jeden Status, und `path2Mode` wertet *jeden* Auftrag im Nachtfenster als eigenen (Lauf 51927799259 vom 26.12.: «Zurückgezogen · Beginn So 03.01., 14:30»).
+- **Die verbindliche Lösungsregel ab jetzt:** Wer den Tag oder die Form eines Smoke-Datensatzes ändert, rechnet dessen Alterung über das ganze Lesefenster durch (jeder Tag von +N bis heute). Für jeden Geschwisterpfad, dessen Tag er dabei kreuzt, gibt es einen Unit-Fall. Ein Pfad erkennt «schon angelegt» nur an seiner eigenen Zeile (Kernregel 9), nie an einer reinen Belegt-Prüfung.
+- **Abgesichert durch:** OPEN. Vorschlag `SMK-NEAR-OWN` auf #3101 (Unit-Fälle mit den Zeilen vom 03.01., erst rot, dann grün).
+
 ### [2027-01-02 / LEARN-GUARD-EMPTY, PR #3151 `app` Job 164790416656] Gelernte Lektion: ein Test einer Regel über Live-Zustand bringt seinen eigenen Zustand mit
 - **Was war das Fehlerbild?** Der Docs-PR #3151 setzte die letzte offene Zeile von `docs/agents/eng/BUILD_ORDER.md` (LEARN-GUARD-F1) auf `delivered`. Der `app`-Job wurde rot: `learn-guard.test.ts` «a new eng journal without Learnings and without Sperre fails» erwartete `LG-3 the build order has open items`, das gab es nicht mehr.
 - **Was war die technische Ursache?** Der Integrationstest las die echte `BUILD_ORDER.md` und setzte voraus, dass sie offene Zeilen hat. «Alle Zeilen geliefert» ist ein gültiger Zustand; ab diesem Moment wäre jeder PR nach `recovery/main` rot gewesen, ohne Fehler im Werkzeug.
