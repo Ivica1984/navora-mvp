@@ -1,0 +1,23 @@
+// virtual: src/features/fixture-ok/commands.ts
+"use server";
+
+import { requireUser } from "@/lib/auth/session";
+import { getThings } from "./queries";
+
+export type Thing = { id: string };
+
+async function run(op: string) {
+  const { supabase } = await requireUser();
+  return supabase.rpc(op);
+}
+
+export async function viaHelper() {
+  return run("fixture_write");
+}
+
+export const viaQueries = async () => getThings();
+
+export async function direct() {
+  const { supabase } = await requireUser();
+  return supabase.rpc("fixture_write");
+}

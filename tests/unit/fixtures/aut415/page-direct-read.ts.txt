@@ -1,0 +1,9 @@
+// virtual: src/app/(protected)/fixture/page.tsx
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+// GUARD-ORDER rule 7 red (PAGE-GUARD): the page reads with its own client; the layout's check does not cover it.
+export default async function FixturePage() {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.from("fixture_rows").select("id");
+  return <ul>{(data ?? []).map((r: { id: string }) => <li key={r.id}>{r.id}</li>)}</ul>;
+}

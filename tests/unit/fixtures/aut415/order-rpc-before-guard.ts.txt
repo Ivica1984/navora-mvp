@@ -1,0 +1,13 @@
+// virtual: src/features/fixture-order/commands.ts
+"use server";
+
+import { requireUser } from "@/lib/auth/session";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+// GUARD-ORDER rule 5 red (a): reads with its own client before requireUser.
+export async function saveEarly(id: string) {
+  const early = await createSupabaseServerClient();
+  const { data } = await early.rpc("fixture_read", { id });
+  const { supabase } = await requireUser();
+  return supabase.rpc("fixture_write", { id, data });
+}

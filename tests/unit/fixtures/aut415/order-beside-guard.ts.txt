@@ -1,0 +1,9 @@
+// virtual: src/features/fixture-beside/queries.ts
+import { requireUser } from "@/lib/auth/session";
+import { readOpen } from "@/lib/fixture/load";
+
+// GUARD-ORDER rule 5 red (d): a read beside requireUser in one Promise.all runs while the check is pending.
+export async function getBoth() {
+  const [{ supabase }, open] = await Promise.all([requireUser(), readOpen()]);
+  return { open, mine: await supabase.rpc("fixture_mine") };
+}

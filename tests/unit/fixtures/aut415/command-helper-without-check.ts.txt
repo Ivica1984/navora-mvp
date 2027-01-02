@@ -1,0 +1,13 @@
+// virtual: src/features/fixture/commands.ts
+"use server";
+
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+async function run(op: string) {
+  const supabase = await createSupabaseServerClient();
+  return supabase.rpc(op);
+}
+
+export async function doThing() {
+  return run("fixture_write");
+}

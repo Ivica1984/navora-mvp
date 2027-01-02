@@ -1,0 +1,16 @@
+// virtual: src/features/fixture-order/queries.ts
+import { requireUser } from "@/lib/auth/session";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+async function peek() {
+  const client = await createSupabaseServerClient();
+  return client.from("fixture_rows").select("id");
+}
+
+// GUARD-ORDER rule 5 red (b): a queries function that awaits a same-file reader before requireUser.
+export async function getRowsLate() {
+  const rows = await peek();
+  const { supabase } = await requireUser();
+  await supabase.rpc("fixture_touch");
+  return rows;
+}

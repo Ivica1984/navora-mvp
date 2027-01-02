@@ -1,0 +1,8 @@
+// virtual: src/components/fixture/rows-panel.tsx
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+export async function RowsPanel() {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.rpc("fixture_rows");
+  return <p>{String((data as unknown[] | null)?.length ?? 0)}</p>;
+}

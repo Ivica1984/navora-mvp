@@ -1,0 +1,12 @@
+// virtual: src/features/fixture-import/commands.ts
+"use server";
+
+import { requireUser } from "@/lib/auth/session";
+import { loadUnchecked } from "@/lib/fixture/load";
+
+// GUARD-ORDER rule 5 red (c): awaits an imported function that reads and is not guard-first, then requireUser.
+export async function importEarly() {
+  const rows = await loadUnchecked();
+  const { supabase } = await requireUser();
+  return supabase.rpc("fixture_write", { n: rows.length });
+}

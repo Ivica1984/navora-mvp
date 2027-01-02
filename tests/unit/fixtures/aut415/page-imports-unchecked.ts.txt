@@ -1,0 +1,8 @@
+// virtual: src/app/(protected)/fixture/page.tsx
+import { RowsPanel } from "@/components/fixture/rows-panel";
+
+// GUARD-ORDER rule 7 red (PAGE-GUARD): the page reads nothing itself, but renders a server component that reads
+// without a session check.
+export default async function FixturePage() {
+  return <RowsPanel />;
+}

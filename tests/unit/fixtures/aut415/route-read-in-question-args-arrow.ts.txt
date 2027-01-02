@@ -1,0 +1,13 @@
+// virtual: src/app/api/fixture/read-in-question-args-arrow/route.ts
+import { z } from "zod";
+import { answerJsonQuestion } from "@/lib/http/json-question";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+// R3, expression-bodied arrow form.
+export const GET = async (request: Request) =>
+  answerJsonQuestion(
+    request,
+    z.strictObject({}),
+    { event: "e", op: String(await (await createSupabaseServerClient()).rpc("x")) },
+    async (supabase) => ({ data: (await supabase.rpc("fixture_read")).data }),
+  );

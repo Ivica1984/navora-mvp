@@ -1,0 +1,18 @@
+// virtual: src/app/api/fixture/public/route.ts
+import { timingSafeEqual } from "node:crypto";
+import { dispatchAll } from "@/lib/fixture/dispatch";
+
+function authorised(header: string | null): boolean {
+  const given = Buffer.from(header ?? "");
+  const want = Buffer.from(process.env.FIXTURE_SECRET ?? "");
+  return given.length === want.length && timingSafeEqual(given, want);
+}
+
+// GUARD-ORDER rule 6 red (AUT-421): awaits the work before its bearer check.
+export async function POST(request: Request): Promise<Response> {
+  const summary = await dispatchAll();
+  if (!authorised(request.headers.get("authorization"))) {
+    return new Response(null, { status: 401 });
+  }
+  return Response.json(summary);
+}

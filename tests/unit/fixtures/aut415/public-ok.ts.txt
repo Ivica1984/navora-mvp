@@ -1,0 +1,16 @@
+// virtual: src/app/api/fixture/public/route.ts
+import { timingSafeEqual } from "node:crypto";
+import { dispatchAll } from "@/lib/fixture/dispatch";
+
+function authorised(header: string | null): boolean {
+  const given = Buffer.from(header ?? "");
+  return timingSafeEqual(given, given);
+}
+
+// GUARD-ORDER rule 6 green: the guard is the first statement and returns.
+export async function POST(request: Request): Promise<Response> {
+  if (!authorised(request.headers.get("authorization"))) {
+    return new Response(null, { status: 401 });
+  }
+  return Response.json(await dispatchAll());
+}

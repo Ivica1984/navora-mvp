@@ -1,0 +1,8 @@
+// virtual: src/app/api/fixture/no-check/route.ts
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+export async function POST() {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.rpc("fixture_read");
+  return Response.json({ data });
+}

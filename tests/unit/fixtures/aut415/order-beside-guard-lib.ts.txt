@@ -1,0 +1,7 @@
+// virtual: src/lib/fixture/load.ts
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+export async function readOpen() {
+  const client = await createSupabaseServerClient();
+  return client.from("fixture_open").select("id");
+}

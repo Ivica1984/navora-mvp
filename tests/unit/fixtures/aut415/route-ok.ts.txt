@@ -1,0 +1,23 @@
+// virtual: src/app/api/fixture/ok/route.ts
+import { z } from "zod";
+import { answerJsonQuestion, refuseWithoutSession } from "@/lib/http/json-question";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+async function readIt(supabase: unknown) {
+  return (supabase as { rpc: (n: string) => Promise<unknown> }).rpc("fixture_read");
+}
+
+export async function GET() {
+  const ids = Array.from([1, 2]);
+  const supabase = await createSupabaseServerClient();
+  const refused = await refuseWithoutSession(supabase, "fixture_read");
+  if (refused) return refused;
+  return Response.json({ ids, data: await readIt(supabase) });
+}
+
+export async function POST(request: Request) {
+  return answerJsonQuestion(request, z.strictObject({}), { event: "x", op: "fixture_read" }, async (supabase) => {
+    const { data } = await supabase.rpc("fixture_read");
+    return { data };
+  });
+}

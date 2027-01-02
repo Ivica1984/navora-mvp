@@ -1,0 +1,8 @@
+// virtual: src/app/(protected)/fixture-ok/page.tsx
+import { getDraft, label } from "@/features/fixture-order-ok/queries";
+
+// GUARD-ORDER rule 7 green: the page reads only through a guard-first queries function.
+export default async function FixtureOkPage() {
+  const draft = await getDraft("1");
+  return <p>{label("1")} {String(Boolean(draft))}</p>;
+}

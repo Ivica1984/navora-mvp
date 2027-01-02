@@ -1,0 +1,20 @@
+// virtual: src/features/fixture-order-ok/commands.ts
+"use server";
+
+import { requireUser } from "@/lib/auth/session";
+import { getDraft, getOptions } from "./queries";
+
+// GUARD-ORDER rule 5 green: the proposePlan shape (a guard-first queries function before its own requireUser) and
+// the client-parameter shape (the caller holds the session and hands its client in).
+export async function propose(id: string) {
+  const draft = await getDraft(id);
+  const { supabase } = await requireUser();
+  const options = await getOptions(supabase);
+  return supabase.rpc("fixture_propose", { id, draft, options });
+}
+
+export async function parallelAfter() {
+  const { supabase } = await requireUser();
+  const [a, b] = await Promise.all([getOptions(supabase), supabase.from("fixture_rows").select("id")]);
+  return { a, b };
+}
