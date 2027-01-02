@@ -44,6 +44,12 @@ Founder-Pflicht (live an `eng`, 2026-12-31, übermittelt auf #3101): **Vor jedem
 
 ## Lektionen (neueste zuerst)
 
+### [2027-01-02 / LEARN-GUARD-EMPTY, PR #3151 `app` Job 164790416656] Gelernte Lektion: ein Test einer Regel über Live-Zustand bringt seinen eigenen Zustand mit
+- **Was war das Fehlerbild?** Der Docs-PR #3151 setzte die letzte offene Zeile von `docs/agents/eng/BUILD_ORDER.md` (LEARN-GUARD-F1) auf `delivered`. Der `app`-Job wurde rot: `learn-guard.test.ts` «a new eng journal without Learnings and without Sperre fails» erwartete `LG-3 the build order has open items`, das gab es nicht mehr.
+- **Was war die technische Ursache?** Der Integrationstest las die echte `BUILD_ORDER.md` und setzte voraus, dass sie offene Zeilen hat. «Alle Zeilen geliefert» ist ein gültiger Zustand; ab diesem Moment wäre jeder PR nach `recovery/main` rot gewesen, ohne Fehler im Werkzeug.
+- **Die verbindliche Lösungsregel ab jetzt:** Ein Test, der eine Regel über eine Zustandsdatei (Build-Order, Status-Tabelle, Register) prüft, schreibt die Zustandsdatei für seinen Fall selbst; nur ein ausdrücklicher Test «die echten Dateien bestehen» liest den echten Zustand, und er darf keinen bestimmten Inhalt voraussetzen. Vor `Paket prüfbereit:` eines solchen Werkzeugs prüfe ich die Grenzfälle der Zustandsdatei (leer, alles erledigt) als eigene Fälle.
+- **Abgesichert durch:** `tests/unit/learn-guard.test.ts`, die zwei Fälle mit eigener Build-Order (offen, alles geliefert); rot zuerst lokal mit der Build-Order von #3151 (1 von 28 rot), grün mit dem Fix (29 von 29) sowohl mit dieser als auch mit der Build-Order von `recovery/main`.
+
 ### [2027-01-01 / LEARN-GUARD-F1, PR #3 `app` Job 164665270873] Gelernte Lektion: «neu» heisst «nicht schon auf dem Integrationszweig», nicht «neu gegenüber der PR-Basis»
 - **Was war das Fehlerbild?** Nach dem Merge von LEARN-GUARD (`4ba4d4bd`) war der `app`-Job von PR #3 (`recovery/main` → `main`) rot: zehn längst gemergte `eng`-Journale verletzten LG-1, LG-3 oder LG-4. Push-`ci` und PRs nach `recovery/main` blieben grün.
 - **Was war die technische Ursache?** `agents-check.mjs` nahm als neue Journale alles, was gegenüber `AGENTS_BASE_REF` (= PR-Basis) hinzukam. Bei PR #3 ist die Basis `main` vom Oktober 2026, also galten alle Journale ab der Grenze als neu. Ich habe nur PRs nach `recovery/main` geprüft, nicht jeden Leser des Wegs (Kernregel 5): jeder PR-Lauf von `ci` ist ein Leser.

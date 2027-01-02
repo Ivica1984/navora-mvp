@@ -181,11 +181,31 @@ describe("agents-check with LEARN-GUARD", () => {
     expect(runWith({}, { AGENTS_ADDED_JOURNALS: "" }).code).toBe(0);
   });
 
+  // LEARN-GUARD-EMPTY: the two cases below bring their own build order. They used to read the real
+  // BUILD_ORDER.md and went red (job 164790416656 on PR #3151) the moment every real row was `delivered`,
+  // a legal state. A test of LG-3 must not depend on today's open items.
+  const OPEN_ORDER = buildOrder(
+    row("TEAM-AUTOPLAN-2", "#3104", "feature/team-autoplan-2", "in-review"),
+    row("OLD-1", "#3000", "feature/old-1", "delivered"),
+  );
+  const DONE_ORDER = buildOrder(row("OLD-1", "#3000", "feature/old-1", "delivered"));
+  const BARE = "## 2099-01-01 09:09 CET · eng\n\n- **What:** nothing built.\n";
+
   it("a new eng journal without Learnings and without Sperre fails", () => {
-    const r = runWith({ [`journal/${NAME}`]: "## 2099-01-01 09:09 CET · eng\n\n- **What:** nothing built.\n" }, env);
+    const r = runWith({ "eng/BUILD_ORDER.md": OPEN_ORDER, [`journal/${NAME}`]: BARE }, env);
     expect(r.code).toBe(1);
     expect(r.out).toContain("LG-1 no line");
-    expect(r.out).toContain("LG-3 the build order has open items");
+    expect(r.out).toContain("LG-3 the build order has open items (TEAM-AUTOPLAN-2)");
+  });
+
+  it("every row delivered: no Sperre is needed, the Learnings line still is", () => {
+    const ok = runWith({ "eng/BUILD_ORDER.md": DONE_ORDER, [`journal/${NAME}`]: journal("- **What:** nothing built.") }, env);
+    expect(ok.out).not.toContain("LG-");
+    expect(ok.code).toBe(0);
+    const bare = runWith({ "eng/BUILD_ORDER.md": DONE_ORDER, [`journal/${NAME}`]: BARE }, env);
+    expect(bare.code).toBe(1);
+    expect(bare.out).toContain("LG-1 no line");
+    expect(bare.out).not.toContain("LG-3");
   });
 
   it("a new eng journal naming every open item of the real build order passes", () => {
