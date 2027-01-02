@@ -19,6 +19,7 @@ import {
   path26Days,
   path2Mode,
   path2Night,
+  path2NightRead,
   smokeNearSlotSearch,
   zurichInstants,
   type GapCell,
@@ -112,7 +113,9 @@ function simulateC3(runsPerDay: number, hasGap: (day: string) => boolean): SimRe
       // Path 2: the night of day +1.
       const night = path2Night(now);
       const nightDays = new Set(orders.filter((o) => overlapsDayProbe(o, night.fromMs, night.toMs)).map(() => night.day));
-      if (path2Mode(nightDays) === "created") create({ path: 2, ...shift(night.day, 22 * 60, 7 * 60), day: night.day, start: "22:00" }, now);
+      // SMK-NEAR-OWN (a): the mode follows path 2's own night row among the shown rows.
+      const nightRows = orders.filter((o) => o.toMs > now).map((o) => ({ id: `${o.path}-${o.fromMs}`, text: orderSentence(o) }));
+      if (path2Mode(nightDays, path2NightRead(nightRows, night.day)).mode === "created") create({ path: 2, ...shift(night.day, 22 * 60, 7 * 60), day: night.day, start: "22:00" }, now);
       else res.reReads++;
 
       // Paths 5 and 9: anchor, cells of the path from the anchor + 7, used days of the client.
@@ -244,8 +247,8 @@ describe("FIELD-57014c-C3: path 2 night and the Zurich-day key at the clock bord
     expect(n.day).toBe("2026-12-14");
     expect(new Date(n.fromMs).toISOString()).toBe("2026-12-14T21:01:00.000Z");
     expect(new Date(n.toMs).toISOString()).toBe("2026-12-15T06:00:00.000Z");
-    expect(path2Mode(new Set())).toBe("created");
-    expect(path2Mode(new Set(["2026-12-14"]))).toBe("re-read");
+    expect(path2Mode(new Set(), { own: [], foreign: [] })).toEqual({ mode: "created" });
+    expect(path2Mode(new Set(["2026-12-14"]), { own: [{ id: "n", start: "22:00" }], foreign: [] })).toEqual({ mode: "re-read", hit: { id: "n", start: "22:00" } });
   });
 
   it("01:50 and 23:55 Zurich key the same Zurich day (UTC dates differ)", () => {

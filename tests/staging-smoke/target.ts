@@ -1009,8 +1009,11 @@ export function path1Band(nowMs: number): { day: string; fromMs: number; toMs: n
   return { day, fromMs: Math.min(...zurichInstants(day, PATH1_FIRST_MINUTE + 1)), toMs: Math.max(...zurichInstants(day, PATH1_LAST_END)) };
 }
 
-/** One /order row as the spec reads it: its `data-order-id` and its text. */
-export type OrderRowFacts = { id: string | null; text: string };
+/**
+ * One /order row as the spec reads it: its `data-order-id`, its text and (SMK-NEAR-OWN) the text of its
+ * `order-cover-state` headline (`clientCoverLines`), when read.
+ */
+export type OrderRowFacts = { id: string | null; text: string; state?: string | null };
 export type BandHit = { id: string; start: string };
 
 /** The rows of the path-1 band of one day: path 1's own 10-minute orders and the other orders lying in the band. */
@@ -1018,42 +1021,130 @@ export type BandRead = { hits: BandHit[]; foreign: string[] };
 
 const WEEKDAY = "(?:Mo|Di|Mi|Do|Fr|Sa|So)";
 
+/** SMK-NEAR-OWN: a row whose headline reads «Zurückgezogen · …» (`clientCoverLines`, cover_state `withdrawn`). */
+export function isWithdrawnOrderRow(r: OrderRowFacts): boolean {
+  return (r.state ?? r.text).trimStart().startsWith("Zurückgezogen ·");
+}
+
+/** SMK-NEAR-OWN: « [Status]» for a foreign row's log label (the headline before its first « · »), empty when not read. */
+function statusSuffix(r: OrderRowFacts): string {
+  const head = r.state?.replace(/\s+/g, " ").trim().split(" · ")[0];
+  return head ? ` [${head}]` : "";
+}
+
+type RowOnDay = { start: number; end: number; endDate: string | undefined; sameDay: boolean; split: boolean; hh: string; mm: string; eh: string; em: string };
+
 /**
- * C3-b path 1 (SMK-P1-BAND): the /order rows of `day` read against the path-1 band (07:00 to 22:00), from the order
- * sentence «… Do 31.12.2026 07:00 – Do 31.12.2026 15:30 (8 Std. 30 Min.) · …» (`private.client_order_check`; a split
- * shift reads «07:00 – 11:30 und 16:00 – 20:00», `private.order_split_sentence`). Path 1 only ever orders one slot of
- * SLOT_MINUTES, so a row is path 1's (`hits`) only when it starts 07:00 to 21:50 on `day` and ends on the same day at
- * start + SLOT_MINUTES. Every other row starting on `day` whose window touches the band (a home's gap order of the same
- * client that has aged onto day +1, as on 30.12.) is `foreign`: named, never taken for path 1's order. A row of `day`
- * whose end cannot be read, or a path-1 row without `data-order-id`, fails named; nothing is ordered.
+ * The window of a /order row starting on `day` (DD.MM.YYYY), from the order sentence «… Do 31.12.2026 07:00 – Do
+ * 31.12.2026 15:30 (…)» (`private.client_order_check`; a split shift reads «07:00 – 11:30 und 16:00 – 20:00»). `null`
+ * when the row does not start on that day; a row of the day whose end cannot be read fails named (`site`).
  */
-export function path1BandRead(rows: readonly OrderRowFacts[], day: string): BandRead {
+function rowOnDay(r: OrderRowFacts, day: string, site: string): RowOnDay | null {
   const date = day.split("-").reverse().join(".");
   const dateRe = date.replace(/\./g, "\\.");
+  const m = new RegExp(`(?:^|\\D)${dateRe} (\\d{2}):(\\d{2}) –`).exec(r.text);
+  if (!m) return null;
+  const start = Number(m[1]) * 60 + Number(m[2]);
+  const rest = r.text.slice(m.index + m[0].length);
+  const e = new RegExp(`^ (?:${WEEKDAY} (\\d{2}\\.\\d{2}\\.\\d{4}) )?(\\d{2}):(\\d{2})( und )?`).exec(rest);
+  if (!e) {
+    throw new Error(`staging-smoke ${site}: the end of a row of ${day} ${m[1]}:${m[2]} cannot be read; nothing is ordered`);
+  }
+  const sameDay = e[1] === undefined || e[1] === date;
+  // An end on a later day lies after the day's end; only its overlap with the day matters.
+  const end = sameDay ? Number(e[2]) * 60 + Number(e[3]) : 24 * 60;
+  return { start, end, endDate: sameDay ? undefined : e[1], sameDay, split: Boolean(e[4]), hh: m[1], mm: m[2], eh: e[2], em: e[3] };
+}
+
+/** Path 1 only ever orders one slot of SLOT_MINUTES between PATH1_FIRST_MINUTE and PATH1_LAST_END of one day. */
+function isPath1Shape(w: RowOnDay): boolean {
+  return w.sameDay && !w.split && w.end === w.start + SLOT_MINUTES && w.start >= PATH1_FIRST_MINUTE && w.start + SLOT_MINUTES <= PATH1_LAST_END;
+}
+
+/**
+ * C3-b path 1 (SMK-P1-BAND): the /order rows of `day` read against the path-1 band (07:00 to 22:00). A row is path 1's
+ * (`hits`) only when it starts 07:00 to 21:50 on `day` and ends on the same day at start + SLOT_MINUTES. Every other row
+ * starting on `day` whose window touches the band (a home's gap order of the same client that has aged onto day +1, as
+ * on 30.12.; path 6's withdrawn late shift, as on 02.01.) is `foreign`: named with its status when read (SMK-NEAR-OWN),
+ * never taken for path 1's order. A row of `day` whose end cannot be read, or a path-1 row without `data-order-id`,
+ * fails named; nothing is ordered.
+ */
+export function path1BandRead(rows: readonly OrderRowFacts[], day: string): BandRead {
   const read: BandRead = { hits: [], foreign: [] };
   for (const r of rows) {
-    const m = new RegExp(`(?:^|\\D)${dateRe} (\\d{2}):(\\d{2}) –`).exec(r.text);
-    if (!m) continue;
-    const start = Number(m[1]) * 60 + Number(m[2]);
-    const rest = r.text.slice(m.index + m[0].length);
-    const e = new RegExp(`^ (?:${WEEKDAY} (\\d{2}\\.\\d{2}\\.\\d{4}) )?(\\d{2}):(\\d{2})( und )?`).exec(rest);
-    if (!e) {
-      throw new Error(`staging-smoke path 1: C3-b: the end of a row of ${day} ${m[1]}:${m[2]} cannot be read; nothing is ordered`);
-    }
-    const sameDay = e[1] === undefined || e[1] === date;
-    // An end on a later day lies after the band's end; only its overlap matters for a foreign row.
-    const end = sameDay ? Number(e[2]) * 60 + Number(e[3]) : 24 * 60;
-    const label = `${m[1]}:${m[2]} – ${sameDay ? "" : `${e[1]} `}${e[2]}:${e[3]}${e[4] ? " (geteilt)" : ""}`;
-    const own = sameDay && !e[4] && end === start + SLOT_MINUTES
-      && start >= PATH1_FIRST_MINUTE && start + SLOT_MINUTES <= PATH1_LAST_END;
-    if (own) {
-      if (!r.id) throw new Error(`staging-smoke path 1: C3-b: a row of ${day} ${m[1]}:${m[2]} has no data-order-id; nothing is ordered`);
-      read.hits.push({ id: r.id, start: `${m[1]}:${m[2]}` });
-    } else if (start < PATH1_LAST_END && end > PATH1_FIRST_MINUTE) {
+    const w = rowOnDay(r, day, "path 1: C3-b");
+    if (!w) continue;
+    const label = `${w.hh}:${w.mm} – ${w.sameDay ? "" : `${w.endDate} `}${w.eh}:${w.em}${w.split ? " (geteilt)" : ""}${statusSuffix(r)}`;
+    if (isPath1Shape(w)) {
+      if (!r.id) throw new Error(`staging-smoke path 1: C3-b: a row of ${day} ${w.hh}:${w.mm} has no data-order-id; nothing is ordered`);
+      read.hits.push({ id: r.id, start: `${w.hh}:${w.mm}` });
+    } else if (w.start < PATH1_LAST_END && w.end > PATH1_FIRST_MINUTE) {
       read.foreign.push(label);
     }
   }
   return read;
+}
+
+/**
+ * SMK-NEAR-OWN: whether the shown /order rows hold every order starting before `untilDay` `untilMinute` (Zurich).
+ * `client_orders()` lists running and upcoming orders first, by start ascending (`public.client_orders.sql`,
+ * ORDER-CAP OC1/OC2), and the API cuts the list at API_ROW_CAP. Below the cap the list is whole. At the cap (the smoke
+ * client `kunde` shows 1000 rows, path 6 log of 02.01., job 164912760804) it is whole up to any shown row that starts
+ * later than that instant: every upcoming order starting before it ranks before it. Otherwise a row may be cut: false.
+ * The heading counts the rows of the chosen client account (`order/page.tsx`, AG-1), so this holds while the smoke
+ * client has one account, as today (review N-1 on #3159; the R-SMK-CAP assumption).
+ */
+export function orderRowsCoverUntil(rows: readonly OrderRowFacts[], atCap: boolean, untilDay: string, untilMinute: number): boolean {
+  if (!atCap) return true;
+  const limit = epochDay(untilDay) * 24 * 60 + untilMinute;
+  return rows.some((r) => {
+    const m = /(?:^|\D)(\d{2})\.(\d{2})\.(\d{4}) (\d{2}):(\d{2}) –/.exec(r.text);
+    return m !== null && epochDay(`${m[3]}-${m[2]}-${m[1]}`) * 24 * 60 + Number(m[4]) * 60 + Number(m[5]) > limit;
+  });
+}
+
+/** SMK-NEAR-OWN (b′): one shown row of day +1 as minutes of that day (end clipped at 24:00), its status and its shape. */
+export type DayRow = { start: number; end: number; withdrawn: boolean; own: boolean };
+
+/**
+ * SMK-NEAR-OWN (b′): every shown /order row lying on `day`: the rows starting on `day` (see `path1BandRead` for the
+ * parse and its failures) and (review R-1 on #3159) the rows starting the day before and ending on `day` or later,
+ * read from 00:00 of `day` to their end. A row of the day before is never path 1's (path 1 orders within one day).
+ */
+export function path1DayRows(rows: readonly OrderRowFacts[], day: string): DayRow[] {
+  const prev = zurichDay(Date.parse(`${day}T12:00:00Z`), -1);
+  const date = day.split("-").reverse().join(".");
+  const out: DayRow[] = [];
+  for (const r of rows) {
+    const w = rowOnDay(r, day, "path 1: C3-b");
+    if (w) {
+      out.push({ start: w.start, end: w.end, withdrawn: isWithdrawnOrderRow(r), own: isPath1Shape(w) });
+      continue;
+    }
+    const before = rowOnDay(r, prev, "path 1: C3-b");
+    if (!before || before.sameDay) continue;
+    const end = before.endDate === date ? Number(before.eh) * 60 + Number(before.em) : 24 * 60;
+    out.push({ start: 0, end, withdrawn: isWithdrawnOrderRow(r), own: false });
+  }
+  return out;
+}
+
+/**
+ * SMK-NEAR-OWN (b′, PO decision 2027-01-02 07:39, condition 3): whether a path-1 slot `fromMin`..`toMin` of day +1 counts
+ * as busy by the client's orders. `probeBusy` is GET /api/order/days over the slot's instants, which counts every order
+ * whatever its state (`client_order_days()`). The slot is free only when the probe is empty, or when the /order list is
+ * complete (not at the row cap) and every shown row the probe rule (`starts_at < to and ends_at >= from`) puts on the
+ * slot is a **withdrawn foreign** row: no team is offered a withdrawn order, so it never meets path 1's take. An active
+ * foreign row (also one starting the day before, review R-1), a withdrawn row of path 1's shape, a probe hit that no
+ * shown row explains (a row not listed) and a cut list all keep the slot busy. A slot starting at the minute a shown row starts stays busy too:
+ * the spec finds path 1's order by «DD.MM.YYYY HH:MM –», which would then name two rows.
+ */
+export function path1OrderBusy(probeBusy: boolean, fromMin: number, toMin: number, dayRows: readonly DayRow[], listComplete: boolean): boolean {
+  if (dayRows.some((w) => w.start === fromMin)) return true;
+  if (!probeBusy) return false;
+  if (!listComplete) return true;
+  const onSlot = dayRows.filter((w) => w.start < toMin && w.end >= fromMin);
+  return !(onSlot.length > 0 && onSlot.every((w) => w.withdrawn && !w.own));
 }
 
 /** C3-b path 1: path 1's own rows of the band (see `path1BandRead`). */
@@ -1108,13 +1199,72 @@ export function path2Night(nowMs: number): { day: string; fromMs: number; toMs: 
   return { day, fromMs: Math.min(...zurichInstants(day, 22 * 60 + 1)), toMs: Math.max(...zurichInstants(next, 7 * 60)) };
 }
 
+/** SMK-NEAR-OWN (a): the /order rows touching the night of day +1: path 2's own night row and the other rows, named. */
+export type NightRead = { own: BandHit[]; foreign: string[] };
+
+const NIGHT_FROM = 22 * 60 + 1; // `path2Night`: one minute after 22:00 of the day
+const NIGHT_TO = 24 * 60 + 7 * 60; // to 07:00 of the next day
+
 /**
- * C3-b path 2: «created» when the client holds no order in the night's window (this run orders it), «re-read» when she
- * does (an earlier run of the same Zurich day ordered it; this run asserts its states and orders nothing). A re-read run
- * never counts as proof of creation; the `[smoke-action]` line names the mode.
+ * SMK-NEAR-OWN (a): the /order rows of the night `day` 22:00 to the next day 07:00. Path 2's own row starts at 22:00 on
+ * `day` and ends at 07:00 on the next day, not split (`order(page, day, "22:00", "07:00")`); it must carry its
+ * `data-order-id` and must not read «Zurückgezogen» (path 2 never withdraws): both fail named. Every other row starting
+ * on `day` or on the next day that the probe rule (`starts_at < to and ends_at >= from`) puts in the night is `foreign`,
+ * named with its status when read (the withdrawn late shift 14:30–23:00 of 03.01.), never read as path 2's night.
  */
-export function path2Mode(nightDays: ReadonlySet<string>): "created" | "re-read" {
-  return nightDays.size === 0 ? "created" : "re-read";
+export function path2NightRead(rows: readonly OrderRowFacts[], day: string): NightRead {
+  const next = zurichDay(Date.parse(`${day}T12:00:00Z`), 1);
+  const nextDate = next.split("-").reverse().join(".");
+  const read: NightRead = { own: [], foreign: [] };
+  for (const r of rows) {
+    for (const [startDay, offset] of [[day, 0], [next, 24 * 60]] as const) {
+      const w = rowOnDay(r, startDay, "path 2");
+      if (!w) continue;
+      const start = offset + w.start;
+      // End of the row in minutes from `day` 00:00: on its start day, on the next day, or later (past the night).
+      const end = w.sameDay ? offset + w.end : w.endDate === nextDate ? 24 * 60 + Number(w.eh) * 60 + Number(w.em) : 48 * 60;
+      if (offset === 0 && !w.split && start === 22 * 60 && end === NIGHT_TO) {
+        if (!r.id) throw new Error(`staging-smoke path 2: the night row of ${day} 22:00 has no data-order-id; nothing is ordered`);
+        if (isWithdrawnOrderRow(r)) throw new Error(`staging-smoke path 2: path 2's night row of ${day} reads «Zurückgezogen»; path 2 never withdraws, nothing is ordered`);
+        read.own.push({ id: r.id, start: "22:00" });
+      } else if (start < NIGHT_TO && end >= NIGHT_FROM) {
+        const startLabel = `${offset === 0 ? "" : `${nextDate} `}${w.hh}:${w.mm}`;
+        read.foreign.push(`${startLabel} – ${w.sameDay ? "" : `${w.endDate} `}${w.eh}:${w.em}${w.split ? " (geteilt)" : ""}${statusSuffix(r)}`);
+      }
+      break;
+    }
+  }
+  return read;
+}
+
+/**
+ * C3-b path 2 (SMK-NEAR-OWN (a)): «created» when /order shows no own night row of path 2 (this run orders it), «re-read»
+ * when exactly one is shown (an earlier run of the same Zurich day ordered it; this run asserts its states and orders
+ * nothing). Like `path1Mode`, the night probe (`nightDays`, GET /api/order/days) and the rows must agree: an own row while
+ * the probe is empty, two own rows, or a probe hit with neither an own nor a foreign row shown fail named. A foreign row
+ * in the night (02.01.: path 6's withdrawn late shift 14:30–23:00) is named in `besides`, never read as path 2's night.
+ * With a cut /order list (`listComplete` false) an own row may be hidden, so a probe hit without an own row fails named.
+ * A re-read run never counts as proof of creation; the `[smoke-action]` line names the mode.
+ */
+export function path2Mode(
+  nightDays: ReadonlySet<string>,
+  read: NightRead,
+  listComplete = true,
+): { mode: "created"; besides?: readonly string[] } | { mode: "re-read"; hit: BandHit } {
+  const day = [...nightDays][0];
+  if (read.own.length > 1) {
+    throw new Error(`staging-smoke path 2: C3-b: ${read.own.length} night rows of path 2${day ? ` on ${day}` : ""}; at most one per Zurich day is allowed, nothing is ordered`);
+  }
+  if (nightDays.size === 0) {
+    if (read.own.length === 0 && read.foreign.length === 0) return { mode: "created" };
+    throw new Error("staging-smoke path 2: C3-b: the day probe reads the night free but /order shows a row in it; nothing is ordered");
+  }
+  if (read.own.length === 1) return { mode: "re-read", hit: read.own[0] };
+  if (!listComplete) {
+    throw new Error(`staging-smoke path 2: C3-b: the day probe reads an order in the night of ${day}, /order is at the row cap and shows no night row of path 2; nothing is ordered`);
+  }
+  if (read.foreign.length > 0) return { mode: "created", besides: read.foreign };
+  throw new Error(`staging-smoke path 2: the day probe reads an order in the night of ${day} but /order shows none (row cap or another order); nothing is ordered`);
 }
 
 /**
