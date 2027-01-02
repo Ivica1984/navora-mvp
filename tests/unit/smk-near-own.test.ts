@@ -158,3 +158,33 @@ describe("SMK-NEAR-OWN: a /order list at the API row cap (the smoke client shows
     expect(orderRowsCoverUntil([early, ownNight], true, NEXT, 7 * 60 - 1)).toBe(false);
   });
 });
+
+describe("SMK-NEAR-OWN review R-1 (#3159, 09:09): an active foreign row from the day before stays busy", () => {
+  const overnight = {
+    id: "overnight",
+    state: "Gedeckt · Person benannt, geprüft für HF",
+    text: "Gedeckt · Person benannt, geprüft für HFSchichtauftrag · HF · Sa 02.01.2027 22:00 – So 03.01.2027 07:30 (9 Std. 30 Min.) · 4051 Basel",
+  };
+  const withdrawnMorning = {
+    id: "wm",
+    state: "Zurückgezogen · Beginn So 03.01., 06:30",
+    text: "Zurückgezogen · Beginn So 03.01., 06:30Schichtauftrag · HF · So 03.01.2027 06:30 – So 03.01.2027 14:00 (7 Std. 30 Min.) · 4051 Basel",
+  };
+
+  it("red: the overnight active row and a withdrawn row on 07:10–07:20: busy", () => {
+    expect(path1OrderBusy(true, 7 * 60 + 10, 7 * 60 + 20, path1DayRows([overnight, withdrawnMorning], DAY), true)).toBe(true);
+  });
+
+  it("the overnight row is read as a row of day +1 from 00:00 to its end, active and not path 1's", () => {
+    expect(path1DayRows([overnight], DAY)).toEqual([{ start: 0, end: 450, withdrawn: false, own: false }]);
+  });
+
+  it("after the overnight row ends, the withdrawn row alone frees the slot", () => {
+    expect(path1OrderBusy(true, 7 * 60 + 40, 7 * 60 + 50, path1DayRows([overnight, withdrawnMorning], DAY), true)).toBe(false);
+  });
+
+  it("a row of the day before that ends that day is not a row of day +1", () => {
+    const evening = { id: "e", state: "Gedeckt", text: "GedecktSchichtauftrag · HF · Sa 02.01.2027 14:00 – Sa 02.01.2027 20:00 (6 Std.) · 4051 Basel" };
+    expect(path1DayRows([evening], DAY)).toEqual([]);
+  });
+});
