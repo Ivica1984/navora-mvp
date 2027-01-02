@@ -16,6 +16,14 @@
 
 **Update 2026-11-22 02:00 CET (PO live session, FE-112):** named safety fix **S-1 (#1677, UXR-277)** may be merged next to PERF1, only after the fix is built, `eng` posts `Paket prüfbereit:` with a reproducing test (red before, green after) and all CI jobs are green on that head; gate `uxa`. Order to PERF1: first ready is merged first (one Engineering PR per run); on a tie S-1 first; the other PR then merges `recovery/main` in. No new condition for PERF1.
 
+**Update 2027-01-02 11:39 CET (scheduled PO run; signal (a): [`Paket prüfbereit:` SMK-NEAR-OWN](https://github.com/Ivica1984/navora-mvp/pull/3159#issuecomment-8303984049) on #3159, head `ea5b6fd2`, 10:42 Zurich):**
+- **SMK-NEAR-OWN placed and merged:** remedy of the open FE-175 acceptance duty (PO decision 07:39 on [#3101](https://github.com/Ivica1984/navora-mvp/issues/3101#issuecomment-8301019449), variant (a) + (b′)), smoke test code only. Merged as `0f685bd6` ([merge record](https://github.com/Ivica1984/navora-mvp/pull/3159#issuecomment-8304963029)); six of six check runs `success` on `ea5b6fd2`; gate `po` only. Review questions: (i) completeness rule at the 1000-row cap accepted (fails closed); (ii) N-4 accepted as recorded limit without code.
+- PO status SMK-NEAR-OWN: **merged, not accepted**; open: push `ci` on `0f685bd6`, then one selected `staging-smoke` with paths 1 and 2 in the window (`eng`, PLANNED). No migration; `navora-staging` unchanged.
+- **Order of *Active now*:** post-merge of SMK-NEAR-OWN (push `ci`, selected smoke paths 1/2) → window run with paths 28/29 green and no new red → acceptance of the four FE-175 packages and founder staging report → PROD1–3 (FE-175).
+- Role docs merged: #3160 as `68bcc2d4`. #3125 (`lca`) still waits (`staging` check `cancelled` on `a0dfdc3e`).
+
+Journal: [`2027-01-02-1139-po.md`](journal/2027-01-02-1139-po.md). AI label: fixed rules only; no model connected; D-35 rule A unchanged.
+
 **Update 2027-01-02 01:39 CET (scheduled PO run; signal (a): [`Paket prüfbereit:` LEARN-GUARD-EMPTY](https://github.com/Ivica1984/navora-mvp/pull/3152) on #3152, head `56766335`, 01:02 Zurich):**
 - **LEARN-GUARD-EMPTY placed and merged:** remedy of a defect of the merged tool item LEARN-GUARD (FE-180), like LEARN-GUARD-F1; `learn-guard.test.ts` read the real build order and went red on #3151 once every row was `delivered` (a valid state). Merged as `6f6dbd8b` ([merge record](https://github.com/Ivica1984/navora-mvp/pull/3152#issuecomment-8294909370)); six of six check runs `success`; test and `eng` docs only; gate `po` only.
 - PO status LEARN-GUARD-EMPTY: **merged, not accepted**; open: push `ci` on `6f6dbd8b` and the next PR #3 `pull_request` run. LEARN-GUARD-F2 stays PLANNED, not placed.
